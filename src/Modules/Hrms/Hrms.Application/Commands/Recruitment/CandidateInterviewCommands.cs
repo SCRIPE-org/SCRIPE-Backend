@@ -1,8 +1,8 @@
-using Core.Application.Idempotency;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 using Core.Application.Localization;
 using FluentValidation;
 using Hrms.Application.Abstractions;
@@ -34,7 +34,8 @@ public sealed record ScheduleCandidateInterviewCommand(
     public string[] CachePrefixesToInvalidate => ["Candidates:"];
 }
 
-public sealed class ScheduleCandidateInterviewCommandValidator : AbstractValidator<ScheduleCandidateInterviewCommand>
+public sealed class ScheduleCandidateInterviewCommandValidator
+    : AbstractValidator<ScheduleCandidateInterviewCommand>
 {
     public ScheduleCandidateInterviewCommandValidator()
     {
@@ -44,10 +45,17 @@ public sealed class ScheduleCandidateInterviewCommandValidator : AbstractValidat
             .GreaterThan(x => x.ScheduledStartUtc)
             .WithMessage("Interview end time must be after start time.");
         RuleFor(x => x)
-            .Must(x => !string.IsNullOrWhiteSpace(x.InterviewerStaffMemberId) || !string.IsNullOrWhiteSpace(x.InterviewerName))
+            .Must(x =>
+                !string.IsNullOrWhiteSpace(x.InterviewerStaffMemberId)
+                || !string.IsNullOrWhiteSpace(x.InterviewerName)
+            )
             .WithMessage("Either an interviewer staff member or interviewer name is required.");
-        RuleFor(x => x.InterviewerName).MaximumLength(200).When(x => !string.IsNullOrWhiteSpace(x.InterviewerName));
-        RuleFor(x => x.LocationOrLink).MaximumLength(500).When(x => !string.IsNullOrWhiteSpace(x.LocationOrLink));
+        RuleFor(x => x.InterviewerName)
+            .MaximumLength(200)
+            .When(x => !string.IsNullOrWhiteSpace(x.InterviewerName));
+        RuleFor(x => x.LocationOrLink)
+            .MaximumLength(500)
+            .When(x => !string.IsNullOrWhiteSpace(x.LocationOrLink));
         RuleFor(x => x.Notes).MaximumLength(2000).When(x => !string.IsNullOrWhiteSpace(x.Notes));
     }
 }
@@ -68,7 +76,8 @@ public sealed class ScheduleCandidateInterviewCommandHandler
         IIdEncryptionService idEncryption,
         IHrmsUnitOfWork unitOfWork,
         ILocalizer localizer,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser
+    )
     {
         _candidateRepository = candidateRepository;
         _staffMemberRepository = staffMemberRepository;
@@ -80,12 +89,16 @@ public sealed class ScheduleCandidateInterviewCommandHandler
 
     public async Task<Result<CandidateInterviewResponse>> Handle(
         ScheduleCandidateInterviewCommand request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var candidateId = _idEncryption.TryDecrypt(request.CandidateId);
         if (candidateId is null || candidateId == Guid.Empty)
         {
-            return Error.NotFound(ErrorCodes.InvalidId, _l["entity.invalidId", new { entity = "Candidate" }]);
+            return Error.NotFound(
+                ErrorCodes.InvalidId,
+                _l["entity.invalidId", new { entity = "Candidate" }]
+            );
         }
 
         var candidate = await _candidateRepository.GetByIdAsync(candidateId.Value, ct);
@@ -98,7 +111,10 @@ public sealed class ScheduleCandidateInterviewCommandHandler
         {
             if (candidate.TenantId != _currentUser.TenantId)
             {
-                return Error.Forbidden(ErrorCodes.TenantAccessDenied, "Cross-tenant access forbidden.");
+                return Error.Forbidden(
+                    ErrorCodes.TenantAccessDenied,
+                    "Cross-tenant access forbidden."
+                );
             }
         }
         else if (!_currentUser.IsSuperAdmin)
@@ -110,19 +126,24 @@ public sealed class ScheduleCandidateInterviewCommandHandler
         {
             return Error.Conflict(
                 "CandidateAlreadyConverted",
-                "Cannot schedule an interview for a candidate that has already been converted to an employee.");
+                "Cannot schedule an interview for a candidate that has already been converted to an employee."
+            );
         }
 
         if (candidate.Status is CandidateStatus.Rejected or CandidateStatus.Withdrawn)
         {
             return Error.Validation(
                 "InvalidStatus",
-                $"Cannot schedule an interview when candidate status is '{candidate.Status}'.");
+                $"Cannot schedule an interview when candidate status is '{candidate.Status}'."
+            );
         }
 
         if (request.ScheduledEndUtc <= request.ScheduledStartUtc)
         {
-            return Error.Validation(ErrorCodes.ValidationFailed, "Interview end time must be after start time.");
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                "Interview end time must be after start time."
+            );
         }
 
         Guid? interviewerStaffId = null;
@@ -132,13 +153,23 @@ public sealed class ScheduleCandidateInterviewCommandHandler
             var decStaffId = _idEncryption.TryDecrypt(request.InterviewerStaffMemberId);
             if (decStaffId is null || decStaffId == Guid.Empty)
             {
-                return Error.NotFound(ErrorCodes.InvalidId, _l["entity.invalidId", new { entity = _l.Entity("staffMember") }]);
+                return Error.NotFound(
+                    ErrorCodes.InvalidId,
+                    _l["entity.invalidId", new { entity = _l.Entity("staffMember") }]
+                );
             }
 
             var interviewer = await _staffMemberRepository.GetByIdAsync(decStaffId.Value, ct);
-            if (interviewer == null || interviewer.IsDeleted || interviewer.TenantId != candidate.TenantId)
+            if (
+                interviewer == null
+                || interviewer.IsDeleted
+                || interviewer.TenantId != candidate.TenantId
+            )
             {
-                return Error.NotFound(ErrorCodes.NotFound, "Interviewer staff member not found in tenant.");
+                return Error.NotFound(
+                    ErrorCodes.NotFound,
+                    "Interviewer staff member not found in tenant."
+                );
             }
 
             interviewerStaffId = interviewer.Id;
@@ -153,10 +184,12 @@ public sealed class ScheduleCandidateInterviewCommandHandler
             return Error.Validation(ErrorCodes.ValidationFailed, "Interviewer name is required.");
         }
 
-        var existingInterviews = await _candidateRepository.GetInterviewsByCandidateIdAsync(candidate.Id, ct);
-        var nextRound = existingInterviews.Count == 0
-            ? 1
-            : existingInterviews.Max(i => i.RoundNumber) + 1;
+        var existingInterviews = await _candidateRepository.GetInterviewsByCandidateIdAsync(
+            candidate.Id,
+            ct
+        );
+        var nextRound =
+            existingInterviews.Count == 0 ? 1 : existingInterviews.Max(i => i.RoundNumber) + 1;
 
         var startUtc = DateTime.SpecifyKind(request.ScheduledStartUtc, DateTimeKind.Utc);
         var endUtc = DateTime.SpecifyKind(request.ScheduledEndUtc, DateTimeKind.Utc);
@@ -175,7 +208,7 @@ public sealed class ScheduleCandidateInterviewCommandHandler
             LocationOrLink = request.LocationOrLink?.Trim(),
             Status = InterviewStatus.Scheduled,
             Recommendation = InterviewRecommendation.Pending,
-            Notes = request.Notes?.Trim()
+            Notes = request.Notes?.Trim(),
         };
 
         await _candidateRepository.AddInterviewAsync(interview, ct);
@@ -187,20 +220,24 @@ public sealed class ScheduleCandidateInterviewCommandHandler
             candidate.AdvanceRowVersion();
         }
 
-        await _candidateRepository.AddActivityAsync(new CandidateActivity
-        {
-            Id = Guid.NewGuid(),
-            TenantId = candidate.TenantId,
-            CandidateId = candidate.Id,
-            ActivityType = "InterviewScheduled",
-            PreviousStatus = prevStatus,
-            NewStatus = candidate.Status,
-            Summary = $"Round {nextRound} ({request.InterviewType}) interview scheduled with {interviewerName}.",
-            Details = request.LocationOrLink?.Trim(),
-            PerformedByUserId = _currentUser.Id,
-            PerformedByName = _currentUser.Username,
-            OccurredAtUtc = DateTime.UtcNow
-        }, ct);
+        await _candidateRepository.AddActivityAsync(
+            new CandidateActivity
+            {
+                Id = Guid.NewGuid(),
+                TenantId = candidate.TenantId,
+                CandidateId = candidate.Id,
+                ActivityType = "InterviewScheduled",
+                PreviousStatus = prevStatus,
+                NewStatus = candidate.Status,
+                Summary =
+                    $"Round {nextRound} ({request.InterviewType}) interview scheduled with {interviewerName}.",
+                Details = request.LocationOrLink?.Trim(),
+                PerformedByUserId = _currentUser.Id,
+                PerformedByName = _currentUser.Username,
+                OccurredAtUtc = DateTime.UtcNow,
+            },
+            ct
+        );
 
         await _unitOfWork.SaveChangesAsync(ct);
 
@@ -227,7 +264,8 @@ public sealed record RescheduleCandidateInterviewCommand(
     public string[] CachePrefixesToInvalidate => ["Candidates:"];
 }
 
-public sealed class RescheduleCandidateInterviewCommandValidator : AbstractValidator<RescheduleCandidateInterviewCommand>
+public sealed class RescheduleCandidateInterviewCommandValidator
+    : AbstractValidator<RescheduleCandidateInterviewCommand>
 {
     public RescheduleCandidateInterviewCommandValidator()
     {
@@ -236,7 +274,9 @@ public sealed class RescheduleCandidateInterviewCommandValidator : AbstractValid
         RuleFor(x => x.ScheduledEndUtc)
             .GreaterThan(x => x.ScheduledStartUtc)
             .WithMessage("Interview end time must be after start time.");
-        RuleFor(x => x.LocationOrLink).MaximumLength(500).When(x => !string.IsNullOrWhiteSpace(x.LocationOrLink));
+        RuleFor(x => x.LocationOrLink)
+            .MaximumLength(500)
+            .When(x => !string.IsNullOrWhiteSpace(x.LocationOrLink));
         RuleFor(x => x.Notes).MaximumLength(2000).When(x => !string.IsNullOrWhiteSpace(x.Notes));
         RuleFor(x => x.Reason).MaximumLength(1000).When(x => !string.IsNullOrWhiteSpace(x.Reason));
     }
@@ -256,7 +296,8 @@ public sealed class RescheduleCandidateInterviewCommandHandler
         IIdEncryptionService idEncryption,
         IHrmsUnitOfWork unitOfWork,
         ILocalizer localizer,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser
+    )
     {
         _candidateRepository = candidateRepository;
         _idEncryption = idEncryption;
@@ -267,18 +308,25 @@ public sealed class RescheduleCandidateInterviewCommandHandler
 
     public async Task<Result<CandidateInterviewResponse>> Handle(
         RescheduleCandidateInterviewCommand request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var candidateId = _idEncryption.TryDecrypt(request.CandidateId);
         if (candidateId is null || candidateId == Guid.Empty)
         {
-            return Error.NotFound(ErrorCodes.InvalidId, _l["entity.invalidId", new { entity = "Candidate" }]);
+            return Error.NotFound(
+                ErrorCodes.InvalidId,
+                _l["entity.invalidId", new { entity = "Candidate" }]
+            );
         }
 
         var interviewId = _idEncryption.TryDecrypt(request.InterviewId);
         if (interviewId is null || interviewId == Guid.Empty)
         {
-            return Error.NotFound(ErrorCodes.InvalidId, _l["entity.invalidId", new { entity = "Interview" }]);
+            return Error.NotFound(
+                ErrorCodes.InvalidId,
+                _l["entity.invalidId", new { entity = "Interview" }]
+            );
         }
 
         var candidate = await _candidateRepository.GetByIdAsync(candidateId.Value, ct);
@@ -291,7 +339,10 @@ public sealed class RescheduleCandidateInterviewCommandHandler
         {
             if (candidate.TenantId != _currentUser.TenantId)
             {
-                return Error.Forbidden(ErrorCodes.TenantAccessDenied, "Cross-tenant access forbidden.");
+                return Error.Forbidden(
+                    ErrorCodes.TenantAccessDenied,
+                    "Cross-tenant access forbidden."
+                );
             }
         }
         else if (!_currentUser.IsSuperAdmin)
@@ -309,12 +360,16 @@ public sealed class RescheduleCandidateInterviewCommandHandler
         {
             return Error.Validation(
                 "InvalidInterviewStatus",
-                $"Cannot reschedule an interview in '{interview.Status}' status.");
+                $"Cannot reschedule an interview in '{interview.Status}' status."
+            );
         }
 
         if (request.ScheduledEndUtc <= request.ScheduledStartUtc)
         {
-            return Error.Validation(ErrorCodes.ValidationFailed, "Interview end time must be after start time.");
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                "Interview end time must be after start time."
+            );
         }
 
         var rescheduleReason = !string.IsNullOrWhiteSpace(request.Reason)
@@ -322,7 +377,10 @@ public sealed class RescheduleCandidateInterviewCommandHandler
             : request.Notes?.Trim();
 
         interview.RescheduledFromUtc = interview.ScheduledStartUtc;
-        interview.ScheduledStartUtc = DateTime.SpecifyKind(request.ScheduledStartUtc, DateTimeKind.Utc);
+        interview.ScheduledStartUtc = DateTime.SpecifyKind(
+            request.ScheduledStartUtc,
+            DateTimeKind.Utc
+        );
         interview.ScheduledEndUtc = DateTime.SpecifyKind(request.ScheduledEndUtc, DateTimeKind.Utc);
         interview.RescheduleReason = rescheduleReason;
         if (!string.IsNullOrWhiteSpace(request.LocationOrLink))
@@ -331,28 +389,40 @@ public sealed class RescheduleCandidateInterviewCommandHandler
         }
         // Preserve separate interview notes when an explicit Reason is supplied; only update Notes
         // if explicit Notes were passed separately from Reason (or legacy caller sent only Notes).
-        if (!string.IsNullOrWhiteSpace(request.Notes) &&
-            (string.IsNullOrWhiteSpace(request.Reason) ||
-             !string.Equals(request.Notes.Trim(), request.Reason.Trim(), StringComparison.Ordinal)))
+        if (
+            !string.IsNullOrWhiteSpace(request.Notes)
+            && (
+                string.IsNullOrWhiteSpace(request.Reason)
+                || !string.Equals(
+                    request.Notes.Trim(),
+                    request.Reason.Trim(),
+                    StringComparison.Ordinal
+                )
+            )
+        )
         {
             interview.Notes = request.Notes.Trim();
         }
         interview.Status = InterviewStatus.Rescheduled;
 
-        await _candidateRepository.AddActivityAsync(new CandidateActivity
-        {
-            Id = Guid.NewGuid(),
-            TenantId = candidate.TenantId,
-            CandidateId = candidate.Id,
-            ActivityType = "InterviewRescheduled",
-            PreviousStatus = candidate.Status,
-            NewStatus = candidate.Status,
-            Summary = $"Round {interview.RoundNumber} ({interview.InterviewType}) rescheduled from {interview.RescheduledFromUtc:u} to {interview.ScheduledStartUtc:u}.",
-            Details = rescheduleReason,
-            PerformedByUserId = _currentUser.Id,
-            PerformedByName = _currentUser.Username,
-            OccurredAtUtc = DateTime.UtcNow
-        }, ct);
+        await _candidateRepository.AddActivityAsync(
+            new CandidateActivity
+            {
+                Id = Guid.NewGuid(),
+                TenantId = candidate.TenantId,
+                CandidateId = candidate.Id,
+                ActivityType = "InterviewRescheduled",
+                PreviousStatus = candidate.Status,
+                NewStatus = candidate.Status,
+                Summary =
+                    $"Round {interview.RoundNumber} ({interview.InterviewType}) rescheduled from {interview.RescheduledFromUtc:u} to {interview.ScheduledStartUtc:u}.",
+                Details = rescheduleReason,
+                PerformedByUserId = _currentUser.Id,
+                PerformedByName = _currentUser.Username,
+                OccurredAtUtc = DateTime.UtcNow,
+            },
+            ct
+        );
 
         await _unitOfWork.SaveChangesAsync(ct);
 
@@ -375,7 +445,8 @@ public sealed record CancelCandidateInterviewCommand(
     public string[] CachePrefixesToInvalidate => ["Candidates:"];
 }
 
-public sealed class CancelCandidateInterviewCommandValidator : AbstractValidator<CancelCandidateInterviewCommand>
+public sealed class CancelCandidateInterviewCommandValidator
+    : AbstractValidator<CancelCandidateInterviewCommand>
 {
     public CancelCandidateInterviewCommandValidator()
     {
@@ -399,7 +470,8 @@ public sealed class CancelCandidateInterviewCommandHandler
         IIdEncryptionService idEncryption,
         IHrmsUnitOfWork unitOfWork,
         ILocalizer localizer,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser
+    )
     {
         _candidateRepository = candidateRepository;
         _idEncryption = idEncryption;
@@ -410,18 +482,25 @@ public sealed class CancelCandidateInterviewCommandHandler
 
     public async Task<Result<CandidateInterviewResponse>> Handle(
         CancelCandidateInterviewCommand request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var candidateId = _idEncryption.TryDecrypt(request.CandidateId);
         if (candidateId is null || candidateId == Guid.Empty)
         {
-            return Error.NotFound(ErrorCodes.InvalidId, _l["entity.invalidId", new { entity = "Candidate" }]);
+            return Error.NotFound(
+                ErrorCodes.InvalidId,
+                _l["entity.invalidId", new { entity = "Candidate" }]
+            );
         }
 
         var interviewId = _idEncryption.TryDecrypt(request.InterviewId);
         if (interviewId is null || interviewId == Guid.Empty)
         {
-            return Error.NotFound(ErrorCodes.InvalidId, _l["entity.invalidId", new { entity = "Interview" }]);
+            return Error.NotFound(
+                ErrorCodes.InvalidId,
+                _l["entity.invalidId", new { entity = "Interview" }]
+            );
         }
 
         var candidate = await _candidateRepository.GetByIdAsync(candidateId.Value, ct);
@@ -434,7 +513,10 @@ public sealed class CancelCandidateInterviewCommandHandler
         {
             if (candidate.TenantId != _currentUser.TenantId)
             {
-                return Error.Forbidden(ErrorCodes.TenantAccessDenied, "Cross-tenant access forbidden.");
+                return Error.Forbidden(
+                    ErrorCodes.TenantAccessDenied,
+                    "Cross-tenant access forbidden."
+                );
             }
         }
         else if (!_currentUser.IsSuperAdmin)
@@ -452,26 +534,31 @@ public sealed class CancelCandidateInterviewCommandHandler
         {
             return Error.Validation(
                 "InvalidInterviewStatus",
-                $"Cannot cancel an interview in '{interview.Status}' status.");
+                $"Cannot cancel an interview in '{interview.Status}' status."
+            );
         }
 
         interview.Status = InterviewStatus.Cancelled;
         interview.CancellationReason = request.Reason?.Trim();
 
-        await _candidateRepository.AddActivityAsync(new CandidateActivity
-        {
-            Id = Guid.NewGuid(),
-            TenantId = candidate.TenantId,
-            CandidateId = candidate.Id,
-            ActivityType = "InterviewCancelled",
-            PreviousStatus = candidate.Status,
-            NewStatus = candidate.Status,
-            Summary = $"Round {interview.RoundNumber} ({interview.InterviewType}) interview cancelled.",
-            Details = interview.CancellationReason,
-            PerformedByUserId = _currentUser.Id,
-            PerformedByName = _currentUser.Username,
-            OccurredAtUtc = DateTime.UtcNow
-        }, ct);
+        await _candidateRepository.AddActivityAsync(
+            new CandidateActivity
+            {
+                Id = Guid.NewGuid(),
+                TenantId = candidate.TenantId,
+                CandidateId = candidate.Id,
+                ActivityType = "InterviewCancelled",
+                PreviousStatus = candidate.Status,
+                NewStatus = candidate.Status,
+                Summary =
+                    $"Round {interview.RoundNumber} ({interview.InterviewType}) interview cancelled.",
+                Details = interview.CancellationReason,
+                PerformedByUserId = _currentUser.Id,
+                PerformedByName = _currentUser.Username,
+                OccurredAtUtc = DateTime.UtcNow,
+            },
+            ct
+        );
 
         await _unitOfWork.SaveChangesAsync(ct);
 
@@ -497,15 +584,20 @@ public sealed record EvaluateCandidateInterviewCommand(
     public string[] CachePrefixesToInvalidate => ["Candidates:"];
 }
 
-public sealed class EvaluateCandidateInterviewCommandValidator : AbstractValidator<EvaluateCandidateInterviewCommand>
+public sealed class EvaluateCandidateInterviewCommandValidator
+    : AbstractValidator<EvaluateCandidateInterviewCommand>
 {
     public EvaluateCandidateInterviewCommandValidator()
     {
         RuleFor(x => x.CandidateId).NotEmpty().WithMessage("Candidate ID is required.");
         RuleFor(x => x.InterviewId).NotEmpty().WithMessage("Interview ID is required.");
-        RuleFor(x => x.Score).InclusiveBetween(0, 100).WithMessage("Score must be between 0 and 100.");
+        RuleFor(x => x.Score)
+            .InclusiveBetween(0, 100)
+            .WithMessage("Score must be between 0 and 100.");
         RuleFor(x => x.Recommendation).IsInEnum().WithMessage("Invalid interview recommendation.");
-        RuleFor(x => x.EvaluationSummary).MaximumLength(2000).When(x => !string.IsNullOrWhiteSpace(x.EvaluationSummary));
+        RuleFor(x => x.EvaluationSummary)
+            .MaximumLength(2000)
+            .When(x => !string.IsNullOrWhiteSpace(x.EvaluationSummary));
         RuleFor(x => x.Notes).MaximumLength(2000).When(x => !string.IsNullOrWhiteSpace(x.Notes));
     }
 }
@@ -524,7 +616,8 @@ public sealed class EvaluateCandidateInterviewCommandHandler
         IIdEncryptionService idEncryption,
         IHrmsUnitOfWork unitOfWork,
         ILocalizer localizer,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser
+    )
     {
         _candidateRepository = candidateRepository;
         _idEncryption = idEncryption;
@@ -535,18 +628,25 @@ public sealed class EvaluateCandidateInterviewCommandHandler
 
     public async Task<Result<CandidateInterviewResponse>> Handle(
         EvaluateCandidateInterviewCommand request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var candidateId = _idEncryption.TryDecrypt(request.CandidateId);
         if (candidateId is null || candidateId == Guid.Empty)
         {
-            return Error.NotFound(ErrorCodes.InvalidId, _l["entity.invalidId", new { entity = "Candidate" }]);
+            return Error.NotFound(
+                ErrorCodes.InvalidId,
+                _l["entity.invalidId", new { entity = "Candidate" }]
+            );
         }
 
         var interviewId = _idEncryption.TryDecrypt(request.InterviewId);
         if (interviewId is null || interviewId == Guid.Empty)
         {
-            return Error.NotFound(ErrorCodes.InvalidId, _l["entity.invalidId", new { entity = "Interview" }]);
+            return Error.NotFound(
+                ErrorCodes.InvalidId,
+                _l["entity.invalidId", new { entity = "Interview" }]
+            );
         }
 
         var candidate = await _candidateRepository.GetByIdAsync(candidateId.Value, ct);
@@ -559,7 +659,10 @@ public sealed class EvaluateCandidateInterviewCommandHandler
         {
             if (candidate.TenantId != _currentUser.TenantId)
             {
-                return Error.Forbidden(ErrorCodes.TenantAccessDenied, "Cross-tenant access forbidden.");
+                return Error.Forbidden(
+                    ErrorCodes.TenantAccessDenied,
+                    "Cross-tenant access forbidden."
+                );
             }
         }
         else if (!_currentUser.IsSuperAdmin)
@@ -575,7 +678,10 @@ public sealed class EvaluateCandidateInterviewCommandHandler
 
         if (interview.Status == InterviewStatus.Cancelled)
         {
-            return Error.Validation("InvalidInterviewStatus", "Cannot evaluate a cancelled interview.");
+            return Error.Validation(
+                "InvalidInterviewStatus",
+                "Cannot evaluate a cancelled interview."
+            );
         }
 
         interview.Score = request.Score;
@@ -587,10 +693,14 @@ public sealed class EvaluateCandidateInterviewCommandHandler
         }
         interview.Status = InterviewStatus.Completed;
 
-        var existingInterviews = await _candidateRepository.GetInterviewsByCandidateIdAsync(candidate.Id, ct);
+        var existingInterviews = await _candidateRepository.GetInterviewsByCandidateIdAsync(
+            candidate.Id,
+            ct
+        );
         var hasOpenRounds = existingInterviews.Any(i =>
-            i.Id != interview.Id &&
-            (i.Status == InterviewStatus.Scheduled || i.Status == InterviewStatus.Rescheduled));
+            i.Id != interview.Id
+            && (i.Status == InterviewStatus.Scheduled || i.Status == InterviewStatus.Rescheduled)
+        );
 
         var prevStatus = candidate.Status;
         if (!hasOpenRounds && candidate.Status == CandidateStatus.InterviewScheduled)
@@ -599,20 +709,24 @@ public sealed class EvaluateCandidateInterviewCommandHandler
             candidate.AdvanceRowVersion();
         }
 
-        await _candidateRepository.AddActivityAsync(new CandidateActivity
-        {
-            Id = Guid.NewGuid(),
-            TenantId = candidate.TenantId,
-            CandidateId = candidate.Id,
-            ActivityType = "InterviewEvaluated",
-            PreviousStatus = prevStatus,
-            NewStatus = candidate.Status,
-            Summary = $"Round {interview.RoundNumber} ({interview.InterviewType}) evaluated: {request.Recommendation} (Score: {request.Score}/100).",
-            Details = interview.EvaluationSummary,
-            PerformedByUserId = _currentUser.Id,
-            PerformedByName = _currentUser.Username,
-            OccurredAtUtc = DateTime.UtcNow
-        }, ct);
+        await _candidateRepository.AddActivityAsync(
+            new CandidateActivity
+            {
+                Id = Guid.NewGuid(),
+                TenantId = candidate.TenantId,
+                CandidateId = candidate.Id,
+                ActivityType = "InterviewEvaluated",
+                PreviousStatus = prevStatus,
+                NewStatus = candidate.Status,
+                Summary =
+                    $"Round {interview.RoundNumber} ({interview.InterviewType}) evaluated: {request.Recommendation} (Score: {request.Score}/100).",
+                Details = interview.EvaluationSummary,
+                PerformedByUserId = _currentUser.Id,
+                PerformedByName = _currentUser.Username,
+                OccurredAtUtc = DateTime.UtcNow,
+            },
+            ct
+        );
 
         await _unitOfWork.SaveChangesAsync(ct);
 

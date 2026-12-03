@@ -9,7 +9,8 @@ using Hrms.Domain.Interfaces;
 
 namespace Hrms.Application.Commands;
 
-public sealed class ChangeEmployeeJobCommandHandler : IRequestHandler<ChangeEmployeeJobCommand, Result>
+public sealed class ChangeEmployeeJobCommandHandler
+    : IRequestHandler<ChangeEmployeeJobCommand, Result>
 {
     private readonly IStaffMemberRepository _repository;
     private readonly IEmploymentLifecycleChangeRepository _lifecycleRepository;
@@ -28,7 +29,8 @@ public sealed class ChangeEmployeeJobCommandHandler : IRequestHandler<ChangeEmpl
         IIdEncryptionService idEncryption,
         IHrmsUnitOfWork unitOfWork,
         ILocalizer localizer,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser
+    )
     {
         _repository = repository;
         _lifecycleRepository = lifecycleRepository;
@@ -45,17 +47,27 @@ public sealed class ChangeEmployeeJobCommandHandler : IRequestHandler<ChangeEmpl
         var staffId = _idEncryption.TryDecrypt(request.StaffMemberId);
         if (staffId is null || staffId == Guid.Empty)
         {
-            return Error.NotFound(ErrorCodes.InvalidId, _l["entity.invalidId", new { entity = _l.Entity("staffMember") }]);
+            return Error.NotFound(
+                ErrorCodes.InvalidId,
+                _l["entity.invalidId", new { entity = _l.Entity("staffMember") }]
+            );
         }
 
         var entity = await _repository.GetByIdAsync(staffId.Value, ct);
         if (entity is null || entity.IsDeleted)
         {
-            return Error.NotFound(ErrorCodes.NotFound, _l["entity.notFound", new { entity = _l.Entity("staffMember") }]);
+            return Error.NotFound(
+                ErrorCodes.NotFound,
+                _l["entity.notFound", new { entity = _l.Entity("staffMember") }]
+            );
         }
 
         var tenantId = _currentUser.TenantId;
-        if (tenantId.HasValue && entity.TenantId.HasValue && entity.TenantId.Value != tenantId.Value)
+        if (
+            tenantId.HasValue
+            && entity.TenantId.HasValue
+            && entity.TenantId.Value != tenantId.Value
+        )
         {
             return Error.Forbidden(ErrorCodes.TenantAccessDenied, "Cross-tenant access forbidden.");
         }
@@ -72,9 +84,16 @@ public sealed class ChangeEmployeeJobCommandHandler : IRequestHandler<ChangeEmpl
             }
 
             var jobDef = await _jobDefinitionRepository.GetByIdAsync(decJob.Value, ct);
-            if (jobDef == null || jobDef.IsDeleted || (tenantId.HasValue && jobDef.TenantId != tenantId.Value))
+            if (
+                jobDef == null
+                || jobDef.IsDeleted
+                || (tenantId.HasValue && jobDef.TenantId != tenantId.Value)
+            )
             {
-                return Error.NotFound(ErrorCodes.NotFound, "Job position definition not found in tenant.");
+                return Error.NotFound(
+                    ErrorCodes.NotFound,
+                    "Job position definition not found in tenant."
+                );
             }
 
             newJobDefGuid = decJob.Value;
@@ -95,9 +114,16 @@ public sealed class ChangeEmployeeJobCommandHandler : IRequestHandler<ChangeEmpl
             }
 
             var jobGrade = await _jobGradeRepository.GetByIdAsync(decGrade.Value, ct);
-            if (jobGrade == null || jobGrade.IsDeleted || (tenantId.HasValue && jobGrade.TenantId != tenantId.Value))
+            if (
+                jobGrade == null
+                || jobGrade.IsDeleted
+                || (tenantId.HasValue && jobGrade.TenantId != tenantId.Value)
+            )
             {
-                return Error.NotFound(ErrorCodes.NotFound, "Job grade definition not found in tenant.");
+                return Error.NotFound(
+                    ErrorCodes.NotFound,
+                    "Job grade definition not found in tenant."
+                );
             }
 
             newJobGradeGuid = decGrade.Value;
@@ -126,8 +152,9 @@ public sealed class ChangeEmployeeJobCommandHandler : IRequestHandler<ChangeEmpl
             NewJobDefinitionId = newJobDefGuid,
             PreviousJobGradeId = prevJobGrade,
             NewJobGradeId = newJobGradeGuid,
-            PreviousSummary = $"Title: {prevTitle ?? "None"}, Grade: {prevJobGrade?.ToString() ?? "None"}",
-            NewSummary = $"Title: {resolvedTitle}, Grade: {newJobGradeGuid?.ToString() ?? "None"}"
+            PreviousSummary =
+                $"Title: {prevTitle ?? "None"}, Grade: {prevJobGrade?.ToString() ?? "None"}",
+            NewSummary = $"Title: {resolvedTitle}, Grade: {newJobGradeGuid?.ToString() ?? "None"}",
         };
 
         await _lifecycleRepository.AddAsync(change, ct);

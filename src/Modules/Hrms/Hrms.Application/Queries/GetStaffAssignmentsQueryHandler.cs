@@ -38,22 +38,27 @@ public sealed class GetStaffAssignmentsQueryHandler
             ? await _restrictedFieldsResolver.GetRestrictedFieldsAsync("staff-assignments", ct)
             : null;
 
-        if (!string.IsNullOrWhiteSpace(request.Search) &&
-            restricted is not null &&
-            restricted.Contains("AssignmentType", StringComparer.OrdinalIgnoreCase))
+        if (
+            !string.IsNullOrWhiteSpace(request.Search)
+            && restricted is not null
+            && restricted.Contains("AssignmentType", StringComparer.OrdinalIgnoreCase)
+        )
         {
             return new PagedResult<StaffAssignmentListResponse>(
                 Array.Empty<StaffAssignmentListResponse>(),
                 0,
                 request.Page,
-                request.PageSize);
+                request.PageSize
+            );
         }
 
         var effectiveSortBy = request.SortBy;
         var effectiveSortDirection = request.SortDirection;
-        if (!string.IsNullOrWhiteSpace(request.SortBy) &&
-            restricted is not null &&
-            restricted.Contains(request.SortBy.Trim(), StringComparer.OrdinalIgnoreCase))
+        if (
+            !string.IsNullOrWhiteSpace(request.SortBy)
+            && restricted is not null
+            && restricted.Contains(request.SortBy.Trim(), StringComparer.OrdinalIgnoreCase)
+        )
         {
             effectiveSortBy = null;
             effectiveSortDirection = null;

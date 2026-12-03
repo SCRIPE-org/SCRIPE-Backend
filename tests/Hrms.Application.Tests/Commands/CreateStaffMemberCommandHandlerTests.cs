@@ -1,12 +1,12 @@
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Assertions;
-using NSubstitute;
-using Hrms.Application.Commands;
 using Hrms.Application.Abstractions;
+using Hrms.Application.Commands;
 using Hrms.Domain.Entities;
 using Hrms.Domain.Interfaces;
+using NSubstitute;
 
 namespace Hrms.Application.Tests.Commands;
 
@@ -21,8 +21,10 @@ public sealed class CreateStaffMemberCommandHandlerTests
     private readonly IUserReader _userReader = Substitute.For<IUserReader>();
     private readonly IBranchReader _branchReader = Substitute.For<IBranchReader>();
     private readonly IDepartmentReader _departmentReader = Substitute.For<IDepartmentReader>();
-    private readonly IJobDefinitionRepository _jobDefinitionRepository = Substitute.For<IJobDefinitionRepository>();
-    private readonly IJobGradeRepository _jobGradeRepository = Substitute.For<IJobGradeRepository>();
+    private readonly IJobDefinitionRepository _jobDefinitionRepository =
+        Substitute.For<IJobDefinitionRepository>();
+    private readonly IJobGradeRepository _jobGradeRepository =
+        Substitute.For<IJobGradeRepository>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IFeatureChecker _featureChecker = Substitute.For<IFeatureChecker>();
@@ -30,14 +32,30 @@ public sealed class CreateStaffMemberCommandHandlerTests
 
     public CreateStaffMemberCommandHandlerTests()
     {
-        _featureChecker.IsEnabledAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(true);
-        _featureChecker.GetLimitAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(-1);
-        _repository.GetNextEmployeeCodeAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns("EMP-000001");
+        _featureChecker
+            .IsEnabledAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(true);
+        _featureChecker
+            .GetLimitAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(-1);
+        _repository
+            .GetNextEmployeeCodeAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns("EMP-000001");
 
         _handler = new CreateStaffMemberCommandHandler(
-            _repository, _idEncryption, _unitOfWork, _adminReader, _userReader,
-            _branchReader, _departmentReader, _jobDefinitionRepository, _jobGradeRepository,
-            _l, _currentUser, _featureChecker);
+            _repository,
+            _idEncryption,
+            _unitOfWork,
+            _adminReader,
+            _userReader,
+            _branchReader,
+            _departmentReader,
+            _jobDefinitionRepository,
+            _jobGradeRepository,
+            _l,
+            _currentUser,
+            _featureChecker
+        );
     }
 
     [Fact]
@@ -45,7 +63,14 @@ public sealed class CreateStaffMemberCommandHandlerTests
     {
         // Arrange
         _currentUser.TenantId.Returns(Guid.NewGuid());
-        var command = new CreateStaffMemberCommand(null, "Layla", "Haddad", "layla.haddad@academy.eg", JobTitle: "Head Coach", IsActive: true);
+        var command = new CreateStaffMemberCommand(
+            null,
+            "Layla",
+            "Haddad",
+            "layla.haddad@academy.eg",
+            JobTitle: "Head Coach",
+            IsActive: true
+        );
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("enc-id");
 
         // Act
@@ -69,7 +94,14 @@ public sealed class CreateStaffMemberCommandHandlerTests
         Entity? captured = null;
         await _repository.AddAsync(Arg.Do<Entity>(e => captured = e), Arg.Any<CancellationToken>());
 
-        var command = new CreateStaffMemberCommand(null, "Layla", "Haddad", "layla.haddad@academy.eg", JobTitle: "Head Coach", IsActive: true);
+        var command = new CreateStaffMemberCommand(
+            null,
+            "Layla",
+            "Haddad",
+            "layla.haddad@academy.eg",
+            JobTitle: "Head Coach",
+            IsActive: true
+        );
 
         // Act
         await _handler.Handle(command, CancellationToken.None);
@@ -88,13 +120,21 @@ public sealed class CreateStaffMemberCommandHandlerTests
         _currentUser.TenantId.Returns(tenantId);
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("enc-id");
         _idEncryption.TryDecrypt("encrypted-admin-id").Returns(adminId);
-        _adminReader.GetByIdAsync(tenantId, adminId, Arg.Any<CancellationToken>())
+        _adminReader
+            .GetByIdAsync(tenantId, adminId, Arg.Any<CancellationToken>())
             .Returns(new AdminSummary(adminId, tenantId, "admin1", "admin1@example.com"));
 
         Entity? captured = null;
         await _repository.AddAsync(Arg.Do<Entity>(e => captured = e), Arg.Any<CancellationToken>());
 
-        var command = new CreateStaffMemberCommand("encrypted-admin-id", "Layla", "Haddad", "layla.haddad@academy.eg", JobTitle: "Head Coach", IsActive: true);
+        var command = new CreateStaffMemberCommand(
+            "encrypted-admin-id",
+            "Layla",
+            "Haddad",
+            "layla.haddad@academy.eg",
+            JobTitle: "Head Coach",
+            IsActive: true
+        );
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -115,15 +155,24 @@ public sealed class CreateStaffMemberCommandHandlerTests
         _currentUser.TenantId.Returns(tenantId);
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("enc-id");
         _idEncryption.TryDecrypt("encrypted-user-id").Returns(userId);
-        _adminReader.GetByIdAsync(tenantId, userId, Arg.Any<CancellationToken>())
+        _adminReader
+            .GetByIdAsync(tenantId, userId, Arg.Any<CancellationToken>())
             .Returns(Error.NotFound(ErrorCodes.NotFound, "The referenced admin was not found."));
-        _userReader.GetByIdAsync(tenantId, userId, Arg.Any<CancellationToken>())
+        _userReader
+            .GetByIdAsync(tenantId, userId, Arg.Any<CancellationToken>())
             .Returns(new UserSummary(userId, tenantId, "user1", "user1@example.com"));
 
         Entity? captured = null;
         await _repository.AddAsync(Arg.Do<Entity>(e => captured = e), Arg.Any<CancellationToken>());
 
-        var command = new CreateStaffMemberCommand("encrypted-user-id", "Layla", "Haddad", "layla.haddad@academy.eg", JobTitle: "Head Coach", IsActive: true);
+        var command = new CreateStaffMemberCommand(
+            "encrypted-user-id",
+            "Layla",
+            "Haddad",
+            "layla.haddad@academy.eg",
+            JobTitle: "Head Coach",
+            IsActive: true
+        );
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -142,13 +191,22 @@ public sealed class CreateStaffMemberCommandHandlerTests
         var foreignId = Guid.NewGuid();
         _currentUser.TenantId.Returns(tenantId);
         _idEncryption.TryDecrypt("encrypted-foreign-id").Returns(foreignId);
-        _adminReader.GetByIdAsync(tenantId, foreignId, Arg.Any<CancellationToken>())
+        _adminReader
+            .GetByIdAsync(tenantId, foreignId, Arg.Any<CancellationToken>())
             .Returns(Error.NotFound(ErrorCodes.NotFound, "The referenced admin was not found."));
-        _userReader.GetByIdAsync(tenantId, foreignId, Arg.Any<CancellationToken>())
+        _userReader
+            .GetByIdAsync(tenantId, foreignId, Arg.Any<CancellationToken>())
             .Returns(Error.NotFound(ErrorCodes.NotFound, "The referenced user was not found."));
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
-        var command = new CreateStaffMemberCommand("encrypted-foreign-id", "Layla", "Haddad", "layla.haddad@academy.eg", JobTitle: "Head Coach", IsActive: true);
+        var command = new CreateStaffMemberCommand(
+            "encrypted-foreign-id",
+            "Layla",
+            "Haddad",
+            "layla.haddad@academy.eg",
+            JobTitle: "Head Coach",
+            IsActive: true
+        );
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -167,7 +225,14 @@ public sealed class CreateStaffMemberCommandHandlerTests
         _currentUser.TenantId.Returns(Guid.NewGuid());
         _idEncryption.TryDecrypt("not-a-real-token").Returns((Guid?)null);
 
-        var command = new CreateStaffMemberCommand("not-a-real-token", "Layla", "Haddad", "layla.haddad@academy.eg", JobTitle: "Head Coach", IsActive: true);
+        var command = new CreateStaffMemberCommand(
+            "not-a-real-token",
+            "Layla",
+            "Haddad",
+            "layla.haddad@academy.eg",
+            JobTitle: "Head Coach",
+            IsActive: true
+        );
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -188,7 +253,14 @@ public sealed class CreateStaffMemberCommandHandlerTests
         var identityUserId = Guid.NewGuid();
         _idEncryption.TryDecrypt("encrypted-identity-id").Returns(identityUserId);
 
-        var command = new CreateStaffMemberCommand("encrypted-identity-id", "Layla", "Haddad", "layla.haddad@academy.eg", JobTitle: "Head Coach", IsActive: true);
+        var command = new CreateStaffMemberCommand(
+            "encrypted-identity-id",
+            "Layla",
+            "Haddad",
+            "layla.haddad@academy.eg",
+            JobTitle: "Head Coach",
+            IsActive: true
+        );
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -220,7 +292,8 @@ public sealed class CreateStaffMemberCommandHandlerTests
             Email: "ahmed.sayed@academy.eg",
             FullName: "أحمد محمد عبد الرحمن السيد",
             JobTitle: "Senior Coach",
-            IsActive: true);
+            IsActive: true
+        );
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -253,7 +326,8 @@ public sealed class CreateStaffMemberCommandHandlerTests
             Email: "long.arabic@academy.eg",
             FullName: longArabicName,
             JobTitle: "Lead Specialist",
-            IsActive: true);
+            IsActive: true
+        );
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -273,13 +347,18 @@ public sealed class CreateStaffMemberCommandHandlerTests
         var branchId = Guid.NewGuid();
         _currentUser.TenantId.Returns(tenantId);
         _idEncryption.TryDecrypt("enc-inactive-branch").Returns(branchId);
-        _branchReader.GetByIdAsync(tenantId, branchId, Arg.Any<CancellationToken>())
+        _branchReader
+            .GetByIdAsync(tenantId, branchId, Arg.Any<CancellationToken>())
             .Returns(new BranchSummary(branchId, tenantId, "Closed Branch", "CB", false));
 
         var command = new CreateStaffMemberCommand(
-            null, "Layla", "Haddad", "layla@academy.eg",
+            null,
+            "Layla",
+            "Haddad",
+            "layla@academy.eg",
             HomeBranchId: "enc-inactive-branch",
-            IsActive: true);
+            IsActive: true
+        );
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -302,16 +381,33 @@ public sealed class CreateStaffMemberCommandHandlerTests
         _currentUser.TenantId.Returns(tenantId);
         _idEncryption.TryDecrypt("enc-branch").Returns(branchId);
         _idEncryption.TryDecrypt("enc-inactive-dept").Returns(deptId);
-        _branchReader.GetByIdAsync(tenantId, branchId, Arg.Any<CancellationToken>())
+        _branchReader
+            .GetByIdAsync(tenantId, branchId, Arg.Any<CancellationToken>())
             .Returns(new BranchSummary(branchId, tenantId, "Main Branch", "MB", true));
-        _departmentReader.GetByIdAsync(tenantId, deptId, Arg.Any<CancellationToken>())
-            .Returns(new DepartmentSummary(deptId, tenantId, "Archived Dept", branchId, false, "ARC", "Archived Dept", "قسم مؤرشف"));
+        _departmentReader
+            .GetByIdAsync(tenantId, deptId, Arg.Any<CancellationToken>())
+            .Returns(
+                new DepartmentSummary(
+                    deptId,
+                    tenantId,
+                    "Archived Dept",
+                    branchId,
+                    false,
+                    "ARC",
+                    "Archived Dept",
+                    "قسم مؤرشف"
+                )
+            );
 
         var command = new CreateStaffMemberCommand(
-            null, "Layla", "Haddad", "layla@academy.eg",
+            null,
+            "Layla",
+            "Haddad",
+            "layla@academy.eg",
             HomeBranchId: "enc-branch",
             PrimaryDepartmentId: "enc-inactive-dept",
-            IsActive: true);
+            IsActive: true
+        );
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -335,19 +431,28 @@ public sealed class CreateStaffMemberCommandHandlerTests
         _idEncryption.TryDecrypt("enc-branch").Returns(branchId);
         _idEncryption.TryDecrypt("enc-primary-dept").Returns(primaryDeptId);
         _idEncryption.TryDecrypt("enc-inactive-add-dept").Returns(additionalDeptId);
-        _branchReader.GetByIdAsync(tenantId, branchId, Arg.Any<CancellationToken>())
+        _branchReader
+            .GetByIdAsync(tenantId, branchId, Arg.Any<CancellationToken>())
             .Returns(new BranchSummary(branchId, tenantId, "Main Branch", "MB", true));
-        _departmentReader.GetByIdAsync(tenantId, primaryDeptId, Arg.Any<CancellationToken>())
+        _departmentReader
+            .GetByIdAsync(tenantId, primaryDeptId, Arg.Any<CancellationToken>())
             .Returns(new DepartmentSummary(primaryDeptId, tenantId, "Coaching", branchId, true));
-        _departmentReader.GetByIdAsync(tenantId, additionalDeptId, Arg.Any<CancellationToken>())
-            .Returns(new DepartmentSummary(additionalDeptId, tenantId, "Inactive Ops", branchId, false));
+        _departmentReader
+            .GetByIdAsync(tenantId, additionalDeptId, Arg.Any<CancellationToken>())
+            .Returns(
+                new DepartmentSummary(additionalDeptId, tenantId, "Inactive Ops", branchId, false)
+            );
 
         var command = new CreateStaffMemberCommand(
-            null, "Layla", "Haddad", "layla@academy.eg",
+            null,
+            "Layla",
+            "Haddad",
+            "layla@academy.eg",
             HomeBranchId: "enc-branch",
             PrimaryDepartmentId: "enc-primary-dept",
             AdditionalDepartmentIds: new List<string> { "enc-inactive-add-dept" },
-            IsActive: true);
+            IsActive: true
+        );
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -369,16 +474,22 @@ public sealed class CreateStaffMemberCommandHandlerTests
         _currentUser.TenantId.Returns(tenantId);
         _idEncryption.TryDecrypt("enc-branch").Returns(branchId);
         _idEncryption.TryDecrypt("enc-foreign-dept").Returns(foreignDeptId);
-        _branchReader.GetByIdAsync(tenantId, branchId, Arg.Any<CancellationToken>())
+        _branchReader
+            .GetByIdAsync(tenantId, branchId, Arg.Any<CancellationToken>())
             .Returns(new BranchSummary(branchId, tenantId, "Main Branch", "MB", true));
-        _departmentReader.GetByIdAsync(tenantId, foreignDeptId, Arg.Any<CancellationToken>())
+        _departmentReader
+            .GetByIdAsync(tenantId, foreignDeptId, Arg.Any<CancellationToken>())
             .Returns(Error.NotFound(ErrorCodes.NotFound, "Department not found in tenant."));
 
         var command = new CreateStaffMemberCommand(
-            null, "Layla", "Haddad", "layla@academy.eg",
+            null,
+            "Layla",
+            "Haddad",
+            "layla@academy.eg",
             HomeBranchId: "enc-branch",
             PrimaryDepartmentId: "enc-foreign-dept",
-            IsActive: true);
+            IsActive: true
+        );
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -400,9 +511,20 @@ public sealed class CreateStaffMemberCommandHandlerTests
         var lifecycleRepo = Substitute.For<IEmploymentLifecycleChangeRepository>();
 
         var handler = new CreateStaffMemberCommandHandler(
-            _repository, _idEncryption, _unitOfWork, _adminReader, _userReader,
-            _branchReader, _departmentReader, _jobDefinitionRepository, _jobGradeRepository,
-            _l, _currentUser, _featureChecker, lifecycleRepo);
+            _repository,
+            _idEncryption,
+            _unitOfWork,
+            _adminReader,
+            _userReader,
+            _branchReader,
+            _departmentReader,
+            _jobDefinitionRepository,
+            _jobGradeRepository,
+            _l,
+            _currentUser,
+            _featureChecker,
+            lifecycleRepo
+        );
 
         _currentUser.TenantId.Returns(tenantId);
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("enc-id");
@@ -410,26 +532,58 @@ public sealed class CreateStaffMemberCommandHandlerTests
         _idEncryption.TryDecrypt("enc-primary").Returns(primaryDeptId);
         _idEncryption.TryDecrypt("enc-extra").Returns(extraDeptId);
 
-        _branchReader.GetByIdAsync(tenantId, branchId, Arg.Any<CancellationToken>())
+        _branchReader
+            .GetByIdAsync(tenantId, branchId, Arg.Any<CancellationToken>())
             .Returns(new BranchSummary(branchId, tenantId, "Maadi Campus", "MC", true));
-        _departmentReader.GetByIdAsync(tenantId, primaryDeptId, Arg.Any<CancellationToken>())
-            .Returns(new DepartmentSummary(primaryDeptId, tenantId, "Engineering", branchId, true, "ENG", "Engineering", "الهندسة"));
-        _departmentReader.GetByIdAsync(tenantId, extraDeptId, Arg.Any<CancellationToken>())
-            .Returns(new DepartmentSummary(extraDeptId, tenantId, "Product", branchId, true, "PRD", "Product", "المنتج"));
+        _departmentReader
+            .GetByIdAsync(tenantId, primaryDeptId, Arg.Any<CancellationToken>())
+            .Returns(
+                new DepartmentSummary(
+                    primaryDeptId,
+                    tenantId,
+                    "Engineering",
+                    branchId,
+                    true,
+                    "ENG",
+                    "Engineering",
+                    "الهندسة"
+                )
+            );
+        _departmentReader
+            .GetByIdAsync(tenantId, extraDeptId, Arg.Any<CancellationToken>())
+            .Returns(
+                new DepartmentSummary(
+                    extraDeptId,
+                    tenantId,
+                    "Product",
+                    branchId,
+                    true,
+                    "PRD",
+                    "Product",
+                    "المنتج"
+                )
+            );
 
         Entity? captured = null;
         await _repository.AddAsync(Arg.Do<Entity>(e => captured = e), Arg.Any<CancellationToken>());
 
         EmploymentLifecycleChange? capturedChange = null;
-        await lifecycleRepo.AddAsync(Arg.Do<EmploymentLifecycleChange>(c => capturedChange = c), Arg.Any<CancellationToken>());
+        await lifecycleRepo.AddAsync(
+            Arg.Do<EmploymentLifecycleChange>(c => capturedChange = c),
+            Arg.Any<CancellationToken>()
+        );
 
         var command = new CreateStaffMemberCommand(
-            null, "Layla", "Haddad", "layla@academy.eg",
+            null,
+            "Layla",
+            "Haddad",
+            "layla@academy.eg",
             JobTitle: "Lead Engineer",
             HomeBranchId: "enc-branch",
             PrimaryDepartmentId: "enc-primary",
             AdditionalDepartmentIds: new List<string> { "enc-primary", "enc-extra" },
-            IsActive: true);
+            IsActive: true
+        );
 
         // Act
         var result = await handler.Handle(command, CancellationToken.None);

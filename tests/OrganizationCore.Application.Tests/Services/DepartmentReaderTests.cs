@@ -31,7 +31,7 @@ public sealed class DepartmentReaderTests
             Name = "Legacy Eng",
             NameEn = "Engineering",
             NameAr = "الهندسة",
-            IsActive = true
+            IsActive = true,
         };
         _repository.GetByIdAsync(dept.Id, Arg.Any<CancellationToken>()).Returns(dept);
 
@@ -59,7 +59,7 @@ public sealed class DepartmentReaderTests
             BranchId = Guid.NewGuid(),
             Name = "Operations",
             NameEn = string.Empty,
-            IsActive = false
+            IsActive = false,
         };
         _repository.GetByIdAsync(dept.Id, Arg.Any<CancellationToken>()).Returns(dept);
 
@@ -75,12 +75,27 @@ public sealed class DepartmentReaderTests
     {
         var callerTenantId = Guid.NewGuid();
         var deptId = Guid.NewGuid();
-        var foreignDept = new Department { Id = deptId, TenantId = Guid.NewGuid(), Name = "Other" };
+        var foreignDept = new Department
+        {
+            Id = deptId,
+            TenantId = Guid.NewGuid(),
+            Name = "Other",
+        };
         _repository.GetByIdAsync(deptId, Arg.Any<CancellationToken>()).Returns(foreignDept);
-        _repository.GetByIdAsync(Guid.Empty, Arg.Any<CancellationToken>()).Returns((Department?)null);
+        _repository
+            .GetByIdAsync(Guid.Empty, Arg.Any<CancellationToken>())
+            .Returns((Department?)null);
 
-        var foreignResult = await _reader.GetByIdAsync(callerTenantId, deptId, CancellationToken.None);
-        var absentResult = await _reader.GetByIdAsync(callerTenantId, Guid.Empty, CancellationToken.None);
+        var foreignResult = await _reader.GetByIdAsync(
+            callerTenantId,
+            deptId,
+            CancellationToken.None
+        );
+        var absentResult = await _reader.GetByIdAsync(
+            callerTenantId,
+            Guid.Empty,
+            CancellationToken.None
+        );
 
         foreignResult.IsSuccess.Should().BeFalse();
         foreignResult.Error.Code.Should().Be(ErrorCodes.NotFound);

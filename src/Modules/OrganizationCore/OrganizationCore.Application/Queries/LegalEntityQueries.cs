@@ -15,8 +15,7 @@ public sealed record GetLegalEntitiesQuery(
     string? Search = null,
     string? SortBy = null,
     string? SortDirection = null
-)
-    : IQuery<Result<PagedResult<LegalEntityListResponse>>>, IRequireFeature
+) : IQuery<Result<PagedResult<LegalEntityListResponse>>>, IRequireFeature
 {
     public string RequiredFeatureName => "OrganizationCore.Enabled";
 }
@@ -26,7 +25,8 @@ public sealed record GetLegalEntitiesQuery(
 /// </summary>
 public sealed record GetLegalEntityByIdQuery(string Id)
     : IQuery<Result<LegalEntityResponse>>,
-        ICacheable, IRequireFeature
+        ICacheable,
+        IRequireFeature
 {
     public string RequiredFeatureName => "OrganizationCore.Enabled";
     public string CacheKey => $"LegalEntities:{Id}";

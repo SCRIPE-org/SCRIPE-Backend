@@ -1,5 +1,5 @@
-using Core.Application.Abstractions;
 using AstraFlow.Assertions;
+using Core.Application.Abstractions;
 using Hrms.Application.Abstractions;
 using Hrms.Application.Commands.Payroll;
 using Hrms.Application.DTOs;
@@ -22,18 +22,27 @@ public class MultiPeriodPayrollIntegrityTests
     private readonly EgyptianStatutoryCalculator _statutoryCalculator = new();
     private readonly GrossEarningsCalculator _grossCalculator = new();
 
-    private readonly IPayrollPeriodRepository _periodRepository = Substitute.For<IPayrollPeriodRepository>();
+    private readonly IPayrollPeriodRepository _periodRepository =
+        Substitute.For<IPayrollPeriodRepository>();
     private readonly IPayrollRunRepository _runRepository = Substitute.For<IPayrollRunRepository>();
-    private readonly IStaffMemberRepository _staffRepository = Substitute.For<IStaffMemberRepository>();
-    private readonly ICompensationRecordRepository _compensationRepository = Substitute.For<ICompensationRecordRepository>();
-    private readonly ICompensationComponentRepository _componentRepository = Substitute.For<ICompensationComponentRepository>();
-    private readonly IAttendanceRecordRepository _attendanceRepository = Substitute.For<IAttendanceRecordRepository>();
-    private readonly IStaffPersonalRecordRepository _personalRecordRepository = Substitute.For<IStaffPersonalRecordRepository>();
+    private readonly IStaffMemberRepository _staffRepository =
+        Substitute.For<IStaffMemberRepository>();
+    private readonly ICompensationRecordRepository _compensationRepository =
+        Substitute.For<ICompensationRecordRepository>();
+    private readonly ICompensationComponentRepository _componentRepository =
+        Substitute.For<ICompensationComponentRepository>();
+    private readonly IAttendanceRecordRepository _attendanceRepository =
+        Substitute.For<IAttendanceRecordRepository>();
+    private readonly IStaffPersonalRecordRepository _personalRecordRepository =
+        Substitute.For<IStaffPersonalRecordRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IHrmsUnitOfWork _unitOfWork = Substitute.For<IHrmsUnitOfWork>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
-    private readonly ILogger<RecalculateDraftPayrollRunCommandHandler> _recalcLogger = Substitute.For<ILogger<RecalculateDraftPayrollRunCommandHandler>>();
-    private readonly ILogger<FinalizePayrollRunCommandHandler> _finalizeLogger = Substitute.For<ILogger<FinalizePayrollRunCommandHandler>>();
+    private readonly ILogger<RecalculateDraftPayrollRunCommandHandler> _recalcLogger =
+        Substitute.For<ILogger<RecalculateDraftPayrollRunCommandHandler>>();
+    private readonly ILogger<FinalizePayrollRunCommandHandler> _finalizeLogger = Substitute.For<
+        ILogger<FinalizePayrollRunCommandHandler>
+    >();
 
     private readonly Guid _staffId = Guid.NewGuid();
     private readonly Guid _periodId = Guid.NewGuid();
@@ -46,14 +55,19 @@ public class MultiPeriodPayrollIntegrityTests
         _currentUser.HasPermission("compensation.view").Returns(true);
 
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns(ci => $"enc-{ci.Arg<Guid>()}");
-        _idEncryption.TryDecrypt(Arg.Any<string>()).Returns(ci =>
-        {
-            var str = ci.Arg<string>();
-            if (str == $"enc-{_periodId}") return _periodId;
-            if (str == $"enc-{_runId}") return _runId;
-            if (str == $"enc-{_staffId}") return _staffId;
-            return null;
-        });
+        _idEncryption
+            .TryDecrypt(Arg.Any<string>())
+            .Returns(ci =>
+            {
+                var str = ci.Arg<string>();
+                if (str == $"enc-{_periodId}")
+                    return _periodId;
+                if (str == $"enc-{_runId}")
+                    return _runId;
+                if (str == $"enc-{_staffId}")
+                    return _staffId;
+                return null;
+            });
     }
 
     [Fact]
@@ -74,7 +88,8 @@ public class MultiPeriodPayrollIntegrityTests
             startDate,
             endDate,
             components: Array.Empty<CompensationComponent>(),
-            nationalId);
+            nationalId
+        );
 
         // Assert
         // Insurable wage is 15,000 (within 2,700 - 16,700)
@@ -114,7 +129,8 @@ public class MultiPeriodPayrollIntegrityTests
             startDate,
             endDate,
             components: Array.Empty<CompensationComponent>(),
-            nationalId);
+            nationalId
+        );
 
         // Assert
         // Insurable wage is capped at 16,700 EGP (2026 statutory cap)
@@ -159,7 +175,7 @@ public class MultiPeriodPayrollIntegrityTests
             IsSubjectToSocialInsurance = false, // Bonus not part of base insurable wage
             Status = CompensationComponentStatus.Active,
             EffectiveFrom = startDate,
-            EffectiveTo = endDate
+            EffectiveTo = endDate,
         };
 
         // Act
@@ -170,7 +186,8 @@ public class MultiPeriodPayrollIntegrityTests
             startDate,
             endDate,
             components: new[] { bonusComponent },
-            nationalId);
+            nationalId
+        );
 
         // Assert
         // Insurable wage remains capped at 16,700 EGP
@@ -203,7 +220,7 @@ public class MultiPeriodPayrollIntegrityTests
             FirstName = "Karim",
             LastName = "Nabil",
             HireDate = new DateTime(2026, 4, 16, 0, 0, 0, DateTimeKind.Utc),
-            IsActive = true
+            IsActive = true,
         };
 
         var compRecord = new CompensationRecord
@@ -212,7 +229,7 @@ public class MultiPeriodPayrollIntegrityTests
             StaffMemberId = _staffId,
             WageBasis = WageBasis.Monthly,
             BaseRate = 20_000m,
-            EffectiveFrom = new DateOnly(2026, 4, 16)
+            EffectiveFrom = new DateOnly(2026, 4, 16),
         };
 
         var periodStart = new DateOnly(2026, 4, 1);
@@ -226,7 +243,8 @@ public class MultiPeriodPayrollIntegrityTests
             Array.Empty<AttendanceRecord>(),
             periodStart,
             periodEnd,
-            _runId);
+            _runId
+        );
 
         // Assert
         // Proration: 15 active days out of 30 days = 50% of 20,000 = 10,000 EGP
@@ -245,7 +263,7 @@ public class MultiPeriodPayrollIntegrityTests
             FirstName = "Youssef",
             LastName = "Sherif",
             HireDate = new DateTime(2025, 1, 1, 0, 0, 0, DateTimeKind.Utc),
-            IsActive = true
+            IsActive = true,
         };
 
         var compRecord = new CompensationRecord
@@ -254,7 +272,7 @@ public class MultiPeriodPayrollIntegrityTests
             StaffMemberId = _staffId,
             WageBasis = WageBasis.Monthly,
             BaseRate = 20_000m,
-            EffectiveFrom = new DateOnly(2025, 1, 1)
+            EffectiveFrom = new DateOnly(2025, 1, 1),
         };
 
         var periodStart = new DateOnly(2026, 5, 1);
@@ -273,7 +291,7 @@ public class MultiPeriodPayrollIntegrityTests
             IsSubjectToSocialInsurance = false,
             Status = CompensationComponentStatus.Active,
             EffectiveFrom = periodStart,
-            EffectiveTo = periodEnd
+            EffectiveTo = periodEnd,
         };
 
         // Act
@@ -284,7 +302,8 @@ public class MultiPeriodPayrollIntegrityTests
             periodStart,
             periodEnd,
             components: new[] { unpaidLeaveDeduction },
-            nationalId: "29001011234567");
+            nationalId: "29001011234567"
+        );
 
         // Assert
         result.InsurableWage.Should().Be(16_700.00m); // Still above 16,700 cap
@@ -311,11 +330,10 @@ public class MultiPeriodPayrollIntegrityTests
             RunNumber = "PR-2026-01-01",
             Status = PayrollRunStatus.Finalized,
             FinalizedAtUtc = DateTimeOffset.UtcNow,
-            FinalizedBy = "Auditor"
+            FinalizedBy = "Auditor",
         };
 
-        _runRepository.GetByIdAsync(_runId, Arg.Any<CancellationToken>())
-            .Returns(finalizedRun);
+        _runRepository.GetByIdAsync(_runId, Arg.Any<CancellationToken>()).Returns(finalizedRun);
 
         var handler = new RecalculateDraftPayrollRunCommandHandler(
             _periodRepository,
@@ -329,11 +347,13 @@ public class MultiPeriodPayrollIntegrityTests
             _personalRecordRepository,
             _idEncryption,
             _unitOfWork,
-            _recalcLogger);
+            _recalcLogger
+        );
 
         var command = new RecalculateDraftPayrollRunCommand(
             $"enc-{_runId}",
-            new RecalculateDraftPayrollRunRequest(null));
+            new RecalculateDraftPayrollRunRequest(null)
+        );
 
         // Act
         var result = await handler.Handle(command, CancellationToken.None);

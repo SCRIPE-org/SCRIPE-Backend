@@ -933,7 +933,8 @@ public class AthleteTests
         var partyId = Guid.NewGuid();
         var profileId = Guid.NewGuid();
         var tenantInfoResolver = Substitute.For<ITenantInfoResolver>();
-        tenantInfoResolver.GetByIdAsync(tenantId, Arg.Any<CancellationToken>())
+        tenantInfoResolver
+            .GetByIdAsync(tenantId, Arg.Any<CancellationToken>())
             .Returns(new TenantBasicInfo(tenantId, "Ahly SC", "AHLY", CountryCode: "EG"));
         var handler = new RegisterAdultAthleteCommandHandler(
             _athleteRepository,
@@ -944,20 +945,42 @@ public class AthleteTests
             _currentUser,
             AcademyTestDoubles.EnabledFeatures(),
             AcademyTestDoubles.AllowAllBranches(),
-            tenantInfoResolver);
+            tenantInfoResolver
+        );
 
         _currentUser.TenantId.Returns(tenantId);
         _currentUser.CanAccessTenant(tenantId).Returns(true);
         _currentUser.HasPermission("academy-overview.view").Returns(true);
         _currentUser.HasPermission("academy-programs.manage").Returns(true);
-        _numberGenerator.NextAthleteNumberAsync(tenantId, Arg.Any<CancellationToken>())
+        _numberGenerator
+            .NextAthleteNumberAsync(tenantId, Arg.Any<CancellationToken>())
             .Returns("ATH-00099");
-        _partyContract.GetOrCreatePersonPartyAsync(
-                tenantId, Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(),
-                Arg.Any<DateOnly>(), false, "+201012345678", Arg.Any<string?>(), Arg.Any<CancellationToken>())
+        _partyContract
+            .GetOrCreatePersonPartyAsync(
+                tenantId,
+                Arg.Any<string>(),
+                Arg.Any<string>(),
+                Arg.Any<string>(),
+                Arg.Any<DateOnly>(),
+                false,
+                "+201012345678",
+                Arg.Any<string?>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(Result.Success(partyId));
-        _sportsContract.GetOrCreateAthleteProfileAsync(tenantId, partyId, Arg.Any<CancellationToken>())
-            .Returns(Result.Success(new AthleteProfileDto(profileId, partyId, tenantId, true, Array.Empty<AthleteSportParticipationDto>())));
+        _sportsContract
+            .GetOrCreateAthleteProfileAsync(tenantId, partyId, Arg.Any<CancellationToken>())
+            .Returns(
+                Result.Success(
+                    new AthleteProfileDto(
+                        profileId,
+                        partyId,
+                        tenantId,
+                        true,
+                        Array.Empty<AthleteSportParticipationDto>()
+                    )
+                )
+            );
 
         var validCmd = new RegisterAdultAthleteCommand(
             PrimaryBranchId: Guid.NewGuid(),
@@ -972,17 +995,30 @@ public class AthleteTests
             EmergencyContactName: null,
             EmergencyContactPhone: null,
             MedicalClearanceSigned: true,
-            MedicalNotes: null);
+            MedicalNotes: null
+        );
 
         var ok = await handler.Handle(validCmd, CancellationToken.None);
         ok.IsSuccess.Should().BeTrue();
         ok.Value.PhoneNumber.Should().Be("+201012345678");
 
-        var invalidPhone = await handler.Handle(validCmd with { PhoneNumber = "01312345678" }, CancellationToken.None);
+        var invalidPhone = await handler.Handle(
+            validCmd with
+            {
+                PhoneNumber = "01312345678",
+            },
+            CancellationToken.None
+        );
         invalidPhone.IsFailure.Should().BeTrue();
         invalidPhone.Error.Code.Should().Be("PhoneNumber");
 
-        var invalidNationalId = await handler.Handle(validCmd with { NationalId = "29002300101234" }, CancellationToken.None);
+        var invalidNationalId = await handler.Handle(
+            validCmd with
+            {
+                NationalId = "29002300101234",
+            },
+            CancellationToken.None
+        );
         invalidNationalId.IsFailure.Should().BeTrue();
         invalidNationalId.Error.Code.Should().Be("NationalId");
     }

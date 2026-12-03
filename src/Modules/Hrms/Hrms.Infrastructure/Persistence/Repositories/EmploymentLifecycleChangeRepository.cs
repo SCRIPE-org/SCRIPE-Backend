@@ -5,15 +5,20 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hrms.Infrastructure.Persistence.Repositories;
 
-public class EmploymentLifecycleChangeRepository : Repository<EmploymentLifecycleChange, Guid>, IEmploymentLifecycleChangeRepository
+public class EmploymentLifecycleChangeRepository
+    : Repository<EmploymentLifecycleChange, Guid>,
+        IEmploymentLifecycleChangeRepository
 {
-    public EmploymentLifecycleChangeRepository(HrmsDbContext context) : base(context)
-    {
-    }
+    public EmploymentLifecycleChangeRepository(HrmsDbContext context)
+        : base(context) { }
 
-    public async Task<IReadOnlyList<EmploymentLifecycleChange>> GetByStaffMemberIdAsync(Guid staffMemberId, CancellationToken ct = default)
+    public async Task<IReadOnlyList<EmploymentLifecycleChange>> GetByStaffMemberIdAsync(
+        Guid staffMemberId,
+        CancellationToken ct = default
+    )
     {
-        return await Context.Set<EmploymentLifecycleChange>()
+        return await Context
+            .Set<EmploymentLifecycleChange>()
             .AsNoTracking()
             .Where(c => c.StaffMemberId == staffMemberId)
             .OrderByDescending(c => c.EffectiveDate)

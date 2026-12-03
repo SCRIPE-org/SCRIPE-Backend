@@ -1,15 +1,16 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Abstractions;
-using AstraFlow.Mediator;
 using Hrms.Application.Abstractions;
 using Hrms.Domain.Entities;
 using Hrms.Domain.Interfaces;
 
 namespace Hrms.Application.Commands;
 
-public sealed class CreateJobGradeCommandHandler : IRequestHandler<CreateJobGradeCommand, Result<string>>
+public sealed class CreateJobGradeCommandHandler
+    : IRequestHandler<CreateJobGradeCommand, Result<string>>
 {
     private readonly IJobGradeRepository _repository;
     private readonly IIdEncryptionService _idEncryption;
@@ -20,7 +21,8 @@ public sealed class CreateJobGradeCommandHandler : IRequestHandler<CreateJobGrad
         IJobGradeRepository repository,
         IIdEncryptionService idEncryption,
         IHrmsUnitOfWork unitOfWork,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser
+    )
     {
         _repository = repository;
         _idEncryption = idEncryption;
@@ -40,7 +42,10 @@ public sealed class CreateJobGradeCommandHandler : IRequestHandler<CreateJobGrad
         var existing = await _repository.GetByCodeAsync(code, tenantId.Value, ct);
         if (existing != null)
         {
-            return Error.Validation(ErrorCodes.AlreadyExists, "A job grade with this code already exists.");
+            return Error.Validation(
+                ErrorCodes.AlreadyExists,
+                "A job grade with this code already exists."
+            );
         }
 
         var entity = new JobGrade
@@ -50,7 +55,7 @@ public sealed class CreateJobGradeCommandHandler : IRequestHandler<CreateJobGrad
             Label = request.Label.Trim(),
             Description = request.Description?.Trim(),
             SortOrder = request.SortOrder,
-            IsActive = request.IsActive
+            IsActive = request.IsActive,
         };
 
         await _repository.AddAsync(entity, ct);

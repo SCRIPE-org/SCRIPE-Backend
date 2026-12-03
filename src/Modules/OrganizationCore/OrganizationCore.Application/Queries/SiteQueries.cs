@@ -15,8 +15,7 @@ public sealed record GetSitesQuery(
     string? Search = null,
     string? SortBy = null,
     string? SortDirection = null
-)
-    : IQuery<Result<PagedResult<SiteListResponse>>>, IRequireFeature
+) : IQuery<Result<PagedResult<SiteListResponse>>>, IRequireFeature
 {
     public string RequiredFeatureName => "OrganizationCore.Enabled";
 }
@@ -24,7 +23,10 @@ public sealed record GetSitesQuery(
 /// <summary>
 /// Get site by ID — cached for 10 minutes
 /// </summary>
-public sealed record GetSiteByIdQuery(string Id) : IQuery<Result<SiteResponse>>, ICacheable, IRequireFeature
+public sealed record GetSiteByIdQuery(string Id)
+    : IQuery<Result<SiteResponse>>,
+        ICacheable,
+        IRequireFeature
 {
     public string RequiredFeatureName => "OrganizationCore.Enabled";
     public string CacheKey => $"Sites:{Id}";

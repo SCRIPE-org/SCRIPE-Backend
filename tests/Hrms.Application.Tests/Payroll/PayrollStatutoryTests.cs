@@ -26,7 +26,8 @@ public class PayrollStatutoryTests
             startDate,
             endDate,
             components: Array.Empty<CompensationComponent>(),
-            nationalId);
+            nationalId
+        );
 
         // 1. Insurable Wage within 2026 bounds (2,700 - 16,700)
         Assert.Equal(10_000m, result.InsurableWage);
@@ -46,9 +47,18 @@ public class PayrollStatutoryTests
         Assert.Equal(8_302.50m, result.NetPayable);
 
         Assert.False(result.RequiresReview);
-        Assert.Contains(result.StatutoryLines, l => l.LineType == PayrollLineType.EmployeeSocialInsurance);
-        Assert.Contains(result.StatutoryLines, l => l.LineType == PayrollLineType.EmployerSocialInsurance);
-        Assert.Contains(result.StatutoryLines, l => l.LineType == PayrollLineType.IncomeTaxWithholding);
+        Assert.Contains(
+            result.StatutoryLines,
+            l => l.LineType == PayrollLineType.EmployeeSocialInsurance
+        );
+        Assert.Contains(
+            result.StatutoryLines,
+            l => l.LineType == PayrollLineType.EmployerSocialInsurance
+        );
+        Assert.Contains(
+            result.StatutoryLines,
+            l => l.LineType == PayrollLineType.IncomeTaxWithholding
+        );
         Assert.Contains(result.StatutoryLines, l => l.LineType == PayrollLineType.MartyrsFund);
     }
 
@@ -69,7 +79,8 @@ public class PayrollStatutoryTests
             startDate,
             endDate,
             components: Array.Empty<CompensationComponent>(),
-            nationalId);
+            nationalId
+        );
 
         // Insurable Wage capped at 2026 max limit of 16,700 EGP
         Assert.Equal(16_700.00m, result.InsurableWage);
@@ -104,7 +115,8 @@ public class PayrollStatutoryTests
             new DateOnly(2025, 11, 1),
             new DateOnly(2025, 11, 30),
             Array.Empty<CompensationComponent>(),
-            nationalId);
+            nationalId
+        );
 
         Assert.Equal(14_500.00m, result2025.InsurableWage);
         Assert.Equal(1_595.00m, result2025.EmployeeSocialInsurance); // 11% of 14,500
@@ -117,7 +129,8 @@ public class PayrollStatutoryTests
             new DateOnly(2026, 1, 1),
             new DateOnly(2026, 1, 31),
             Array.Empty<CompensationComponent>(),
-            nationalId);
+            nationalId
+        );
 
         Assert.Equal(16_700.00m, result2026.InsurableWage);
         Assert.Equal(1_837.00m, result2026.EmployeeSocialInsurance); // 11% of 16,700
@@ -136,7 +149,8 @@ public class PayrollStatutoryTests
             new DateOnly(2026, 2, 1),
             new DateOnly(2026, 2, 28),
             Array.Empty<CompensationComponent>(),
-            nationalId);
+            nationalId
+        );
 
         Assert.Equal(2_700.00m, result.InsurableWage);
         Assert.Equal(297.00m, result.EmployeeSocialInsurance); // 11% of 2,700
@@ -154,7 +168,8 @@ public class PayrollStatutoryTests
             new DateOnly(2026, 3, 1),
             new DateOnly(2026, 3, 31),
             Array.Empty<CompensationComponent>(),
-            nationalId: null); // Missing National ID
+            nationalId: null
+        ); // Missing National ID
 
         Assert.True(result.RequiresReview);
         Assert.NotNull(result.ReviewNotes);
@@ -173,7 +188,7 @@ public class PayrollStatutoryTests
             Title = "Club Membership Fee",
             Amount = 500m,
             Category = CompensationComponentCategory.Deduction,
-            Status = CompensationComponentStatus.Active
+            Status = CompensationComponentStatus.Active,
         };
 
         var draftDeduction = new CompensationComponent
@@ -182,7 +197,7 @@ public class PayrollStatutoryTests
             Title = "Unapproved Penalty",
             Amount = 1000m,
             Category = CompensationComponentCategory.Deduction,
-            Status = CompensationComponentStatus.Inactive // Inactive should not be deducted
+            Status = CompensationComponentStatus.Inactive, // Inactive should not be deducted
         };
 
         var result = _calculator.Calculate(
@@ -192,10 +207,14 @@ public class PayrollStatutoryTests
             new DateOnly(2026, 4, 1),
             new DateOnly(2026, 4, 30),
             new[] { approvedDeduction, draftDeduction },
-            nationalId);
+            nationalId
+        );
 
         Assert.Equal(500m, result.TotalAuthorizedDeductions);
-        Assert.Contains(result.StatutoryLines, l => l.LineType == PayrollLineType.AuthorizedDeduction && l.Amount == 500m);
+        Assert.Contains(
+            result.StatutoryLines,
+            l => l.LineType == PayrollLineType.AuthorizedDeduction && l.Amount == 500m
+        );
         Assert.DoesNotContain(result.StatutoryLines, l => l.Amount == 1000m);
     }
 
@@ -212,7 +231,8 @@ public class PayrollStatutoryTests
             new DateOnly(2026, 5, 1),
             new DateOnly(2026, 5, 31),
             Array.Empty<CompensationComponent>(),
-            nationalId);
+            nationalId
+        );
 
         // Employer share is 1,875.00
         Assert.Equal(1_875.00m, result.EmployerSocialInsurance);
@@ -227,7 +247,10 @@ public class PayrollStatutoryTests
     [InlineData(10_000.75, 86_800.00)] // 10,000.75 * 12 = 120,009 - 13,200 - 20,000 = 86,809 -> rounds down to 86,800
     [InlineData(10_000.40, 86_800.00)] // 10,000.40 * 12 = 120,004.80 - 13,200 - 20,000 = 86,804.80 -> rounds down to 86,800
     [InlineData(10_001.00, 86_810.00)] // 10,001.00 * 12 = 120,012 - 13,200 - 20,000 = 86,812 -> rounds down to 86,810
-    public void Calculate_StatutoryArticle8Rounding_RoundsNetTaxableIncomeDownToNearestLower10EGP(decimal gross, decimal expectedTaxable)
+    public void Calculate_StatutoryArticle8Rounding_RoundsNetTaxableIncomeDownToNearestLower10EGP(
+        decimal gross,
+        decimal expectedTaxable
+    )
     {
         var result = _calculator.Calculate(
             gross,
@@ -236,10 +259,14 @@ public class PayrollStatutoryTests
             new DateOnly(2026, 6, 1),
             new DateOnly(2026, 6, 30),
             Array.Empty<CompensationComponent>(),
-            nationalId: "29010151234567");
+            nationalId: "29010151234567"
+        );
 
         Assert.Equal(expectedTaxable, result.AnnualTaxableIncome);
-        Assert.True(result.AnnualTaxableIncome % 10m == 0m, "Taxable income must be a multiple of 10 EGP per Article 8.");
+        Assert.True(
+            result.AnnualTaxableIncome % 10m == 0m,
+            "Taxable income must be a multiple of 10 EGP per Article 8."
+        );
     }
 
     [Fact]
@@ -255,7 +282,7 @@ public class PayrollStatutoryTests
             Status = CompensationComponentStatus.Active,
             IsTaxable = false, // Statutory tax exemption
             IsSubjectToSocialInsurance = false,
-            EffectiveFrom = new DateOnly(2026, 1, 1)
+            EffectiveFrom = new DateOnly(2026, 1, 1),
         };
 
         var gross = baseSalary + nonTaxableTransport.Amount; // 12,000 gross
@@ -267,7 +294,8 @@ public class PayrollStatutoryTests
             new DateOnly(2026, 6, 1),
             new DateOnly(2026, 6, 30),
             new[] { nonTaxableTransport },
-            nationalId: "29010151234567");
+            nationalId: "29010151234567"
+        );
 
         // Taxable monthly gross is 10,000 (12,000 - 2,000 non-taxable allowance)
         // Annual taxable: 120,000 - 13,200 - 20,000 = 86,800
@@ -288,7 +316,7 @@ public class PayrollStatutoryTests
             Status = CompensationComponentStatus.Active,
             IsTaxable = true,
             IsSubjectToSocialInsurance = true, // Statutory insurance inclusion
-            EffectiveFrom = new DateOnly(2026, 1, 1)
+            EffectiveFrom = new DateOnly(2026, 1, 1),
         };
 
         var gross = 10_000m;
@@ -300,7 +328,8 @@ public class PayrollStatutoryTests
             new DateOnly(2026, 6, 1),
             new DateOnly(2026, 6, 30),
             new[] { insurableRepresentation },
-            nationalId: "29010151234567");
+            nationalId: "29010151234567"
+        );
 
         // Insurable Wage is baseSalary (8,000) + allowance (2,000) = 10,000 EGP
         Assert.Equal(10_000.00m, result.InsurableWage);
@@ -312,7 +341,10 @@ public class PayrollStatutoryTests
     [InlineData(WageBasis.Daily, 0.00)]
     [InlineData(WageBasis.Hourly, 0.00)]
     [InlineData(WageBasis.Monthly, 5.00)]
-    public void Calculate_MartyrsFund_ExemptsDailyAndHourlyIrregularWorkers(WageBasis wageBasis, decimal expectedMartyrsFund)
+    public void Calculate_MartyrsFund_ExemptsDailyAndHourlyIrregularWorkers(
+        WageBasis wageBasis,
+        decimal expectedMartyrsFund
+    )
     {
         var gross = 10_000m;
         var result = _calculator.Calculate(
@@ -323,7 +355,8 @@ public class PayrollStatutoryTests
             new DateOnly(2026, 7, 31),
             Array.Empty<CompensationComponent>(),
             nationalId: "29010151234567",
-            wageBasis: wageBasis);
+            wageBasis: wageBasis
+        );
 
         Assert.Equal(expectedMartyrsFund, result.MartyrsFund);
     }
@@ -347,11 +380,14 @@ public class PayrollStatutoryTests
     public void Calculate_HighEarnerTransitionThresholds_MatchesOfficialGoldenVectors(
         decimal annualTaxableIncome,
         decimal expectedAnnualTax,
-        decimal expectedMonthlyTax)
+        decimal expectedMonthlyTax
+    )
     {
         // Use reflection to verify private CalculateAnnualTax method directly
-        var method = typeof(EgyptianStatutoryCalculator)
-            .GetMethod("CalculateAnnualTax", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+        var method = typeof(EgyptianStatutoryCalculator).GetMethod(
+            "CalculateAnnualTax",
+            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static
+        );
 
         Assert.NotNull(method);
         var annualTax = (decimal)method.Invoke(null, new object[] { annualTaxableIncome })!;

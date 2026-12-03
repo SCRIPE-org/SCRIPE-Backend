@@ -8,7 +8,8 @@ using Hrms.Domain.Interfaces;
 
 namespace Hrms.Application.Commands;
 
-public sealed class CreateScheduleAssignmentCommandHandler : IRequestHandler<CreateScheduleAssignmentCommand, Result<string>>
+public sealed class CreateScheduleAssignmentCommandHandler
+    : IRequestHandler<CreateScheduleAssignmentCommand, Result<string>>
 {
     private readonly IStaffScheduleAssignmentRepository _assignmentRepo;
     private readonly IStaffMemberRepository _staffRepo;
@@ -23,7 +24,8 @@ public sealed class CreateScheduleAssignmentCommandHandler : IRequestHandler<Cre
         IWorkScheduleRepository scheduleRepo,
         IHrmsUnitOfWork unitOfWork,
         ICurrentUser currentUser,
-        IIdEncryptionService idEncryption)
+        IIdEncryptionService idEncryption
+    )
     {
         _assignmentRepo = assignmentRepo;
         _staffRepo = staffRepo;
@@ -33,7 +35,10 @@ public sealed class CreateScheduleAssignmentCommandHandler : IRequestHandler<Cre
         _idEncryption = idEncryption;
     }
 
-    public async Task<Result<string>> Handle(CreateScheduleAssignmentCommand command, CancellationToken ct)
+    public async Task<Result<string>> Handle(
+        CreateScheduleAssignmentCommand command,
+        CancellationToken ct
+    )
     {
         var req = command.Request;
         var tenantId = _currentUser.TenantId;
@@ -53,13 +58,19 @@ public sealed class CreateScheduleAssignmentCommandHandler : IRequestHandler<Cre
         var staff = await _staffRepo.GetByIdAsync(staffMemberId.Value, ct);
         if (staff == null || staff.TenantId != tenantId || staff.IsDeleted)
         {
-            return Error.NotFound(ErrorCodes.NotFound, "Staff member not found or does not belong to your tenant.");
+            return Error.NotFound(
+                ErrorCodes.NotFound,
+                "Staff member not found or does not belong to your tenant."
+            );
         }
 
         var schedule = await _scheduleRepo.GetByIdAsync(workScheduleId.Value, ct);
         if (schedule == null || schedule.TenantId != tenantId || schedule.IsDeleted)
         {
-            return Error.NotFound(ErrorCodes.NotFound, "Work schedule not found or does not belong to your tenant.");
+            return Error.NotFound(
+                ErrorCodes.NotFound,
+                "Work schedule not found or does not belong to your tenant."
+            );
         }
 
         if (req.IsPrimary)
@@ -89,7 +100,7 @@ public sealed class CreateScheduleAssignmentCommandHandler : IRequestHandler<Cre
             EffectiveEndDate = req.EffectiveEndDate,
             IsPrimary = req.IsPrimary,
             IsActive = true,
-            Notes = req.Notes
+            Notes = req.Notes,
         };
 
         await _assignmentRepo.AddAsync(assignment, ct);
@@ -99,7 +110,8 @@ public sealed class CreateScheduleAssignmentCommandHandler : IRequestHandler<Cre
     }
 }
 
-public sealed class UpdateScheduleAssignmentCommandHandler : IRequestHandler<UpdateScheduleAssignmentCommand, Result>
+public sealed class UpdateScheduleAssignmentCommandHandler
+    : IRequestHandler<UpdateScheduleAssignmentCommand, Result>
 {
     private readonly IStaffScheduleAssignmentRepository _assignmentRepo;
     private readonly IWorkScheduleRepository _scheduleRepo;
@@ -112,7 +124,8 @@ public sealed class UpdateScheduleAssignmentCommandHandler : IRequestHandler<Upd
         IWorkScheduleRepository scheduleRepo,
         IHrmsUnitOfWork unitOfWork,
         ICurrentUser currentUser,
-        IIdEncryptionService idEncryption)
+        IIdEncryptionService idEncryption
+    )
     {
         _assignmentRepo = assignmentRepo;
         _scheduleRepo = scheduleRepo;
@@ -126,7 +139,10 @@ public sealed class UpdateScheduleAssignmentCommandHandler : IRequestHandler<Upd
         var id = _idEncryption.TryDecrypt(command.Id);
         if (!id.HasValue || id.Value == Guid.Empty)
         {
-            return Error.Validation(ErrorCodes.InvalidId, "Invalid schedule assignment identifier.");
+            return Error.Validation(
+                ErrorCodes.InvalidId,
+                "Invalid schedule assignment identifier."
+            );
         }
 
         var workScheduleId = _idEncryption.TryDecrypt(command.Request.WorkScheduleId);
@@ -136,7 +152,11 @@ public sealed class UpdateScheduleAssignmentCommandHandler : IRequestHandler<Upd
         }
 
         var assignment = await _assignmentRepo.GetByIdAsync(id.Value, ct);
-        if (assignment == null || assignment.TenantId != _currentUser.TenantId || assignment.IsDeleted)
+        if (
+            assignment == null
+            || assignment.TenantId != _currentUser.TenantId
+            || assignment.IsDeleted
+        )
         {
             return Error.NotFound(ErrorCodes.NotFound, "Schedule assignment not found.");
         }
@@ -159,7 +179,8 @@ public sealed class UpdateScheduleAssignmentCommandHandler : IRequestHandler<Upd
     }
 }
 
-public sealed class DeleteScheduleAssignmentCommandHandler : IRequestHandler<DeleteScheduleAssignmentCommand, Result>
+public sealed class DeleteScheduleAssignmentCommandHandler
+    : IRequestHandler<DeleteScheduleAssignmentCommand, Result>
 {
     private readonly IStaffScheduleAssignmentRepository _assignmentRepo;
     private readonly IHrmsUnitOfWork _unitOfWork;
@@ -170,7 +191,8 @@ public sealed class DeleteScheduleAssignmentCommandHandler : IRequestHandler<Del
         IStaffScheduleAssignmentRepository assignmentRepo,
         IHrmsUnitOfWork unitOfWork,
         ICurrentUser currentUser,
-        IIdEncryptionService idEncryption)
+        IIdEncryptionService idEncryption
+    )
     {
         _assignmentRepo = assignmentRepo;
         _unitOfWork = unitOfWork;
@@ -183,11 +205,18 @@ public sealed class DeleteScheduleAssignmentCommandHandler : IRequestHandler<Del
         var id = _idEncryption.TryDecrypt(command.Id);
         if (!id.HasValue || id.Value == Guid.Empty)
         {
-            return Error.Validation(ErrorCodes.InvalidId, "Invalid schedule assignment identifier.");
+            return Error.Validation(
+                ErrorCodes.InvalidId,
+                "Invalid schedule assignment identifier."
+            );
         }
 
         var assignment = await _assignmentRepo.GetByIdAsync(id.Value, ct);
-        if (assignment == null || assignment.TenantId != _currentUser.TenantId || assignment.IsDeleted)
+        if (
+            assignment == null
+            || assignment.TenantId != _currentUser.TenantId
+            || assignment.IsDeleted
+        )
         {
             return Error.NotFound(ErrorCodes.NotFound, "Schedule assignment not found.");
         }
@@ -198,7 +227,8 @@ public sealed class DeleteScheduleAssignmentCommandHandler : IRequestHandler<Del
     }
 }
 
-public sealed class BulkAssignScheduleCommandHandler : IRequestHandler<BulkAssignScheduleCommand, Result<int>>
+public sealed class BulkAssignScheduleCommandHandler
+    : IRequestHandler<BulkAssignScheduleCommand, Result<int>>
 {
     private readonly IStaffScheduleAssignmentRepository _assignmentRepo;
     private readonly IStaffMemberRepository _staffRepo;
@@ -213,7 +243,8 @@ public sealed class BulkAssignScheduleCommandHandler : IRequestHandler<BulkAssig
         IWorkScheduleRepository scheduleRepo,
         IHrmsUnitOfWork unitOfWork,
         ICurrentUser currentUser,
-        IIdEncryptionService idEncryption)
+        IIdEncryptionService idEncryption
+    )
     {
         _assignmentRepo = assignmentRepo;
         _staffRepo = staffRepo;
@@ -240,7 +271,10 @@ public sealed class BulkAssignScheduleCommandHandler : IRequestHandler<BulkAssig
             var decStaffId = _idEncryption.TryDecrypt(encStaffId);
             if (!decStaffId.HasValue || decStaffId.Value == Guid.Empty)
             {
-                return Error.Validation(ErrorCodes.InvalidId, "Invalid staff member identifier in batch.");
+                return Error.Validation(
+                    ErrorCodes.InvalidId,
+                    "Invalid staff member identifier in batch."
+                );
             }
             staffIds.Add(decStaffId.Value);
         }
@@ -255,7 +289,8 @@ public sealed class BulkAssignScheduleCommandHandler : IRequestHandler<BulkAssig
         foreach (var staffId in staffIds)
         {
             var staff = await _staffRepo.GetByIdAsync(staffId, ct);
-            if (staff == null || staff.TenantId != tenantId || staff.IsDeleted) continue;
+            if (staff == null || staff.TenantId != tenantId || staff.IsDeleted)
+                continue;
 
             if (req.IsPrimary)
             {
@@ -283,7 +318,7 @@ public sealed class BulkAssignScheduleCommandHandler : IRequestHandler<BulkAssig
                 EffectiveEndDate = req.EffectiveEndDate,
                 IsPrimary = req.IsPrimary,
                 IsActive = true,
-                Notes = req.Notes
+                Notes = req.Notes,
             };
 
             await _assignmentRepo.AddAsync(assignment, ct);

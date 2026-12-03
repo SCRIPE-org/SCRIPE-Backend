@@ -1,5 +1,5 @@
-using AstraFlow.Mapper;
 using AstraFlow.Assertions;
+using AstraFlow.Mapper;
 using AstraFlow.Testing;
 using Core.Application.Abstractions;
 using Core.Application.Common;
@@ -31,7 +31,8 @@ public sealed class GetStaffMembersQueryHandlerTests
             _idEncryption,
             _ids,
             _branchReader,
-            _departmentReader);
+            _departmentReader
+        );
     }
 
     [Fact]
@@ -54,23 +55,46 @@ public sealed class GetStaffMembersQueryHandlerTests
             HomeBranchId = branchId,
             PrimaryDepartmentId = deptId,
             HireDate = DateTime.UtcNow.Date.AddMonths(-3),
-            IsActive = true
+            IsActive = true,
         };
 
         _idEncryption.Encrypt(staffId).Returns("enc-staff");
         _idEncryption.Encrypt(branchId).Returns("enc-branch");
         _idEncryption.Encrypt(deptId).Returns("enc-dept");
 
-        _repository.GetScopedPagedAsync(1, 20, null, null, null, null, null, null, Arg.Any<CancellationToken>())
+        _repository
+            .GetScopedPagedAsync(
+                1,
+                20,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                Arg.Any<CancellationToken>()
+            )
             .Returns((new List<StaffMember> { staff }, 1));
 
-        _branchReader.GetByIdAsync(tenantId, branchId, Arg.Any<CancellationToken>())
+        _branchReader
+            .GetByIdAsync(tenantId, branchId, Arg.Any<CancellationToken>())
             .Returns(new BranchSummary(branchId, tenantId, "Zamalek HQ", "ZHQ", true));
 
-        var summary = new DepartmentSummary(deptId, tenantId, "Human Resources", branchId, true, "HR", "Human Resources", "الموارد البشرية");
-        _departmentReader.GetByIdAsync(tenantId, deptId, Arg.Any<CancellationToken>())
+        var summary = new DepartmentSummary(
+            deptId,
+            tenantId,
+            "Human Resources",
+            branchId,
+            true,
+            "HR",
+            "Human Resources",
+            "الموارد البشرية"
+        );
+        _departmentReader
+            .GetByIdAsync(tenantId, deptId, Arg.Any<CancellationToken>())
             .Returns(summary);
-        _departmentReader.GetByIdsAsync(tenantId, Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
+        _departmentReader
+            .GetByIdsAsync(tenantId, Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(new Dictionary<Guid, DepartmentSummary> { [deptId] = summary });
 
         // Act
@@ -98,7 +122,8 @@ public sealed class GetStaffMembersQueryHandlerTests
         // Act
         var result = await _handler.Handle(
             new GetStaffMembersQuery(PrimaryDepartmentId: "bad-dept-token"),
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
         // Assert
         result.IsFailure.Should().BeTrue();
@@ -115,7 +140,8 @@ public sealed class GetStaffMembersQueryHandlerTests
         // Act
         var result = await _handler.Handle(
             new GetStaffMembersQuery(HomeBranchId: "bad-branch-token"),
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
         // Assert
         result.IsFailure.Should().BeTrue();
@@ -134,7 +160,11 @@ public sealed class GetStaffMembersQueryHandlerTests
         var options = new DbContextOptionsBuilder<SqlServerHrmsDbContext>()
             .UseInMemoryDatabase(Guid.NewGuid().ToString("N"))
             .Options;
-        await using var context = new SqlServerHrmsDbContext(options, new DatabaseOptions(), currentUser);
+        await using var context = new SqlServerHrmsDbContext(
+            options,
+            new DatabaseOptions(),
+            currentUser
+        );
 
         var today = DateTime.UtcNow.Date;
         var activeStaff = new StaffMember
@@ -145,7 +175,7 @@ public sealed class GetStaffMembersQueryHandlerTests
             FirstName = "Active",
             LastName = "User",
             HireDate = today.AddDays(-30),
-            IsActive = true
+            IsActive = true,
         };
         var probationStaff = new StaffMember
         {
@@ -158,7 +188,7 @@ public sealed class GetStaffMembersQueryHandlerTests
             ProbationStartDate = today.AddDays(-10),
             ProbationEndDate = today.AddDays(80),
             ProbationOutcome = "Pending",
-            IsActive = true
+            IsActive = true,
         };
         var endedByEndDateStaff = new StaffMember
         {
@@ -169,7 +199,7 @@ public sealed class GetStaffMembersQueryHandlerTests
             LastName = "ByDate",
             HireDate = today.AddDays(-120),
             EndDate = today.AddDays(-1),
-            IsActive = true
+            IsActive = true,
         };
         var terminatedStaff = new StaffMember
         {
@@ -179,7 +209,7 @@ public sealed class GetStaffMembersQueryHandlerTests
             FirstName = "Terminated",
             LastName = "Inactive",
             HireDate = today.AddDays(-120),
-            IsActive = false
+            IsActive = false,
         };
         var pendingStartStaff = new StaffMember
         {
@@ -189,30 +219,60 @@ public sealed class GetStaffMembersQueryHandlerTests
             FirstName = "Future",
             LastName = "Hire",
             HireDate = today.AddDays(10),
-            IsActive = true
+            IsActive = true,
         };
 
-        context.StaffMembers.AddRange(activeStaff, probationStaff, endedByEndDateStaff, terminatedStaff, pendingStartStaff);
+        context.StaffMembers.AddRange(
+            activeStaff,
+            probationStaff,
+            endedByEndDateStaff,
+            terminatedStaff,
+            pendingStartStaff
+        );
         await context.SaveChangesAsync();
 
         var repo = new StaffMemberRepository(context);
 
         // Act
         var (endedItems, endedCount) = await repo.GetScopedPagedAsync(1, 20, status: "ended");
-        var (terminatedItems, terminatedCount) = await repo.GetScopedPagedAsync(1, 20, status: "terminated");
+        var (terminatedItems, terminatedCount) = await repo.GetScopedPagedAsync(
+            1,
+            20,
+            status: "terminated"
+        );
         var (activeItems, activeCount) = await repo.GetScopedPagedAsync(1, 20, status: "active");
-        var (probationItems, probationCount) = await repo.GetScopedPagedAsync(1, 20, status: "probation");
-        var (pendingItems, pendingCount) = await repo.GetScopedPagedAsync(1, 20, status: "pendingstart");
+        var (probationItems, probationCount) = await repo.GetScopedPagedAsync(
+            1,
+            20,
+            status: "probation"
+        );
+        var (pendingItems, pendingCount) = await repo.GetScopedPagedAsync(
+            1,
+            20,
+            status: "pendingstart"
+        );
 
         // Assert
         endedCount.Should().Be(2);
-        endedItems.Select(x => x.Id).Should().Contain(endedByEndDateStaff.Id).And.Contain(terminatedStaff.Id);
+        endedItems
+            .Select(x => x.Id)
+            .Should()
+            .Contain(endedByEndDateStaff.Id)
+            .And.Contain(terminatedStaff.Id);
 
         terminatedCount.Should().Be(2);
-        terminatedItems.Select(x => x.Id).Should().Contain(endedByEndDateStaff.Id).And.Contain(terminatedStaff.Id);
+        terminatedItems
+            .Select(x => x.Id)
+            .Should()
+            .Contain(endedByEndDateStaff.Id)
+            .And.Contain(terminatedStaff.Id);
 
         activeCount.Should().Be(2);
-        activeItems.Select(x => x.Id).Should().Contain(activeStaff.Id).And.Contain(probationStaff.Id);
+        activeItems
+            .Select(x => x.Id)
+            .Should()
+            .Contain(activeStaff.Id)
+            .And.Contain(probationStaff.Id);
 
         probationCount.Should().Be(1);
         probationItems.Single().Id.Should().Be(probationStaff.Id);

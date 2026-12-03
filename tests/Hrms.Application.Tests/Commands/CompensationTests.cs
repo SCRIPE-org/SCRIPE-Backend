@@ -1,7 +1,7 @@
+using AstraFlow.Assertions;
 using AstraFlow.Mapper;
 using Core.Application.Abstractions;
 using Core.Application.Security;
-using AstraFlow.Assertions;
 using Hrms.Application.Abstractions;
 using Hrms.Application.Commands.Compensation;
 using Hrms.Application.DTOs;
@@ -16,9 +16,12 @@ namespace Hrms.Application.Tests.Commands;
 
 public class CompensationTests
 {
-    private readonly ICompensationRecordRepository _compensationRepository = Substitute.For<ICompensationRecordRepository>();
-    private readonly IStaffMemberRepository _staffRepository = Substitute.For<IStaffMemberRepository>();
-    private readonly IEmploymentContractRepository _contractRepository = Substitute.For<IEmploymentContractRepository>();
+    private readonly ICompensationRecordRepository _compensationRepository =
+        Substitute.For<ICompensationRecordRepository>();
+    private readonly IStaffMemberRepository _staffRepository =
+        Substitute.For<IStaffMemberRepository>();
+    private readonly IEmploymentContractRepository _contractRepository =
+        Substitute.For<IEmploymentContractRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IHrmsUnitOfWork _unitOfWork = Substitute.For<IHrmsUnitOfWork>();
     private readonly SecureIdMapper _ids;
@@ -43,9 +46,22 @@ public class CompensationTests
     [Fact]
     public async Task RegisterCompensationRate_WithValidData_ShouldSucceed()
     {
-        var staff = new StaffMember { Id = _staffId, TenantId = _tenantId, FirstName = "Ahmed", LastName = "Ali" };
+        var staff = new StaffMember
+        {
+            Id = _staffId,
+            TenantId = _tenantId,
+            FirstName = "Ahmed",
+            LastName = "Ali",
+        };
         _staffRepository.GetByIdAsync(_staffId, Arg.Any<CancellationToken>()).Returns(staff);
-        _compensationRepository.HasOverlappingRateAsync(_staffId, Arg.Any<DateOnly>(), Arg.Any<DateOnly?>(), null, Arg.Any<CancellationToken>())
+        _compensationRepository
+            .HasOverlappingRateAsync(
+                _staffId,
+                Arg.Any<DateOnly>(),
+                Arg.Any<DateOnly?>(),
+                null,
+                Arg.Any<CancellationToken>()
+            )
             .Returns(false);
 
         var handler = new RegisterCompensationRateCommandHandler(
@@ -55,7 +71,8 @@ public class CompensationTests
             _idEncryption,
             _unitOfWork,
             _ids,
-            _currentUser);
+            _currentUser
+        );
 
         var req = new RegisterCompensationRequest(
             _staffEncryptedId,
@@ -69,7 +86,10 @@ public class CompensationTests
             "Approved by management"
         );
 
-        var result = await handler.Handle(new RegisterCompensationRateCommand(req), CancellationToken.None);
+        var result = await handler.Handle(
+            new RegisterCompensationRateCommand(req),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Should().NotBeNull();
@@ -77,21 +97,40 @@ public class CompensationTests
         result.Value.WageBasis.Should().Be(WageBasis.Monthly);
         result.Value.Currency.Should().Be("EGP");
 
-        await _compensationRepository.Received(1).AddAsync(Arg.Is<CompensationRecord>(c =>
-            c.StaffMemberId == _staffId &&
-            c.BaseRate == 35000m &&
-            c.WageBasis == WageBasis.Monthly &&
-            c.Currency == "EGP" &&
-            c.IsActive), Arg.Any<CancellationToken>());
+        await _compensationRepository
+            .Received(1)
+            .AddAsync(
+                Arg.Is<CompensationRecord>(c =>
+                    c.StaffMemberId == _staffId
+                    && c.BaseRate == 35000m
+                    && c.WageBasis == WageBasis.Monthly
+                    && c.Currency == "EGP"
+                    && c.IsActive
+                ),
+                Arg.Any<CancellationToken>()
+            );
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task RegisterCompensationRate_WithOverlappingDate_ShouldFailConflict()
     {
-        var staff = new StaffMember { Id = _staffId, TenantId = _tenantId, FirstName = "Ahmed", LastName = "Ali" };
+        var staff = new StaffMember
+        {
+            Id = _staffId,
+            TenantId = _tenantId,
+            FirstName = "Ahmed",
+            LastName = "Ali",
+        };
         _staffRepository.GetByIdAsync(_staffId, Arg.Any<CancellationToken>()).Returns(staff);
-        _compensationRepository.HasOverlappingRateAsync(_staffId, Arg.Any<DateOnly>(), Arg.Any<DateOnly?>(), null, Arg.Any<CancellationToken>())
+        _compensationRepository
+            .HasOverlappingRateAsync(
+                _staffId,
+                Arg.Any<DateOnly>(),
+                Arg.Any<DateOnly?>(),
+                null,
+                Arg.Any<CancellationToken>()
+            )
             .Returns(true);
 
         var handler = new RegisterCompensationRateCommandHandler(
@@ -101,7 +140,8 @@ public class CompensationTests
             _idEncryption,
             _unitOfWork,
             _ids,
-            _currentUser);
+            _currentUser
+        );
 
         var req = new RegisterCompensationRequest(
             _staffEncryptedId,
@@ -112,11 +152,16 @@ public class CompensationTests
             null
         );
 
-        var result = await handler.Handle(new RegisterCompensationRateCommand(req), CancellationToken.None);
+        var result = await handler.Handle(
+            new RegisterCompensationRateCommand(req),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be("OverlappingRate");
-        await _compensationRepository.DidNotReceive().AddAsync(Arg.Any<CompensationRecord>(), Arg.Any<CancellationToken>());
+        await _compensationRepository
+            .DidNotReceive()
+            .AddAsync(Arg.Any<CompensationRecord>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -136,11 +181,20 @@ public class CompensationTests
             Currency = "EGP",
             EffectiveFrom = new DateOnly(2026, 1, 1),
             EffectiveTo = null,
-            IsActive = true
+            IsActive = true,
         };
 
-        _compensationRepository.GetByIdAsync(recordId, Arg.Any<CancellationToken>()).Returns(existing);
-        _compensationRepository.HasOverlappingRateAsync(_staffId, Arg.Any<DateOnly>(), Arg.Any<DateOnly?>(), recordId, Arg.Any<CancellationToken>())
+        _compensationRepository
+            .GetByIdAsync(recordId, Arg.Any<CancellationToken>())
+            .Returns(existing);
+        _compensationRepository
+            .HasOverlappingRateAsync(
+                _staffId,
+                Arg.Any<DateOnly>(),
+                Arg.Any<DateOnly?>(),
+                recordId,
+                Arg.Any<CancellationToken>()
+            )
             .Returns(false);
 
         var handler = new UpdateCompensationRateCommandHandler(
@@ -148,7 +202,8 @@ public class CompensationTests
             _idEncryption,
             _unitOfWork,
             _ids,
-            _currentUser);
+            _currentUser
+        );
 
         var req = new UpdateCompensationRequest(
             WageBasis.Monthly,
@@ -161,7 +216,10 @@ public class CompensationTests
             true
         );
 
-        var result = await handler.Handle(new UpdateCompensationRateCommand(encRecordId, req), CancellationToken.None);
+        var result = await handler.Handle(
+            new UpdateCompensationRateCommand(encRecordId, req),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         existing.BaseRate.Should().Be(32000m);
@@ -173,7 +231,13 @@ public class CompensationTests
     [Fact]
     public async Task GetStaffCompensation_WhenActiveRecordExists_ShouldReturnCompensationRecordSource()
     {
-        var staff = new StaffMember { Id = _staffId, TenantId = _tenantId, FirstName = "Sara", LastName = "Nabil" };
+        var staff = new StaffMember
+        {
+            Id = _staffId,
+            TenantId = _tenantId,
+            FirstName = "Sara",
+            LastName = "Nabil",
+        };
         _staffRepository.GetByIdAsync(_staffId, Arg.Any<CancellationToken>()).Returns(staff);
 
         var activeRecord = new CompensationRecord
@@ -184,13 +248,15 @@ public class CompensationTests
             BaseRate = 42000m,
             Currency = "EGP",
             EffectiveFrom = new DateOnly(2026, 1, 1),
-            IsActive = true
+            IsActive = true,
         };
 
-        _compensationRepository.GetActiveRateOnDateAsync(_staffId, Arg.Any<DateOnly>(), Arg.Any<CancellationToken>())
+        _compensationRepository
+            .GetActiveRateOnDateAsync(_staffId, Arg.Any<DateOnly>(), Arg.Any<CancellationToken>())
             .Returns(activeRecord);
 
-        _compensationRepository.GetByStaffMemberIdAsync(_staffId, Arg.Any<CancellationToken>())
+        _compensationRepository
+            .GetByStaffMemberIdAsync(_staffId, Arg.Any<CancellationToken>())
             .Returns(new List<CompensationRecord> { activeRecord });
 
         var handler = new GetStaffCompensationQueryHandler(
@@ -199,9 +265,13 @@ public class CompensationTests
             _contractRepository,
             _idEncryption,
             _ids,
-            _currentUser);
+            _currentUser
+        );
 
-        var result = await handler.Handle(new GetStaffCompensationQuery(_staffEncryptedId), CancellationToken.None);
+        var result = await handler.Handle(
+            new GetStaffCompensationQuery(_staffEncryptedId),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Source.Should().Be("CompensationRecord");
@@ -213,10 +283,17 @@ public class CompensationTests
     [Fact]
     public async Task GetStaffCompensation_WhenNoRecordButContractExists_ShouldSynthesizeBaseline()
     {
-        var staff = new StaffMember { Id = _staffId, TenantId = _tenantId, FirstName = "Tarek", LastName = "Adel" };
+        var staff = new StaffMember
+        {
+            Id = _staffId,
+            TenantId = _tenantId,
+            FirstName = "Tarek",
+            LastName = "Adel",
+        };
         _staffRepository.GetByIdAsync(_staffId, Arg.Any<CancellationToken>()).Returns(staff);
 
-        _compensationRepository.GetActiveRateOnDateAsync(_staffId, Arg.Any<DateOnly>(), Arg.Any<CancellationToken>())
+        _compensationRepository
+            .GetActiveRateOnDateAsync(_staffId, Arg.Any<DateOnly>(), Arg.Any<CancellationToken>())
             .Returns((CompensationRecord?)null);
 
         var contract = new EmploymentContract
@@ -228,13 +305,15 @@ public class CompensationTests
             Currency = "EGP",
             StartDate = new DateTime(2026, 1, 1),
             EndDate = new DateTime(2027, 1, 1),
-            IsActive = true
+            IsActive = true,
         };
 
-        _contractRepository.GetActiveContractByStaffMemberIdAsync(_staffId, Arg.Any<CancellationToken>())
+        _contractRepository
+            .GetActiveContractByStaffMemberIdAsync(_staffId, Arg.Any<CancellationToken>())
             .Returns(contract);
 
-        _compensationRepository.GetByStaffMemberIdAsync(_staffId, Arg.Any<CancellationToken>())
+        _compensationRepository
+            .GetByStaffMemberIdAsync(_staffId, Arg.Any<CancellationToken>())
             .Returns(new List<CompensationRecord>());
 
         var handler = new GetStaffCompensationQueryHandler(
@@ -243,9 +322,13 @@ public class CompensationTests
             _contractRepository,
             _idEncryption,
             _ids,
-            _currentUser);
+            _currentUser
+        );
 
-        var result = await handler.Handle(new GetStaffCompensationQuery(_staffEncryptedId), CancellationToken.None);
+        var result = await handler.Handle(
+            new GetStaffCompensationQuery(_staffEncryptedId),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Source.Should().Be("EmploymentContractBaseline");
@@ -258,7 +341,13 @@ public class CompensationTests
     [Fact]
     public async Task GetStaffCompensation_WhenCallerLacksPermission_ShouldRedactBaseRate()
     {
-        var staff = new StaffMember { Id = _staffId, TenantId = _tenantId, FirstName = "Sara", LastName = "Nabil" };
+        var staff = new StaffMember
+        {
+            Id = _staffId,
+            TenantId = _tenantId,
+            FirstName = "Sara",
+            LastName = "Nabil",
+        };
         _staffRepository.GetByIdAsync(_staffId, Arg.Any<CancellationToken>()).Returns(staff);
 
         var activeRecord = new CompensationRecord
@@ -269,13 +358,15 @@ public class CompensationTests
             BaseRate = 42000m,
             Currency = "EGP",
             EffectiveFrom = new DateOnly(2026, 1, 1),
-            IsActive = true
+            IsActive = true,
         };
 
-        _compensationRepository.GetActiveRateOnDateAsync(_staffId, Arg.Any<DateOnly>(), Arg.Any<CancellationToken>())
+        _compensationRepository
+            .GetActiveRateOnDateAsync(_staffId, Arg.Any<DateOnly>(), Arg.Any<CancellationToken>())
             .Returns(activeRecord);
 
-        _compensationRepository.GetByStaffMemberIdAsync(_staffId, Arg.Any<CancellationToken>())
+        _compensationRepository
+            .GetByStaffMemberIdAsync(_staffId, Arg.Any<CancellationToken>())
             .Returns(new List<CompensationRecord> { activeRecord });
 
         // User has NO salary viewing permissions
@@ -291,9 +382,13 @@ public class CompensationTests
             _contractRepository,
             _idEncryption,
             _ids,
-            restrictedUser);
+            restrictedUser
+        );
 
-        var result = await handler.Handle(new GetStaffCompensationQuery(_staffEncryptedId), CancellationToken.None);
+        var result = await handler.Handle(
+            new GetStaffCompensationQuery(_staffEncryptedId),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         result.Value.ActiveRate.Should().NotBeNull();
@@ -301,4 +396,3 @@ public class CompensationTests
         result.Value.History[0].BaseRate.Should().BeNull(); // REDACTED
     }
 }
-

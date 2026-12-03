@@ -51,7 +51,14 @@ public sealed class EgyptAnnualLeaveCalculator : IEgyptAnnualLeaveCalculator
             if (input.DateOfBirth.HasValue && input.DateOfBirth.Value != default)
             {
                 age = input.LeaveYear - input.DateOfBirth.Value.Year;
-                if (input.DateOfBirth.Value > new DateOnly(input.LeaveYear, input.DateOfBirth.Value.Month, input.DateOfBirth.Value.Day))
+                if (
+                    input.DateOfBirth.Value
+                    > new DateOnly(
+                        input.LeaveYear,
+                        input.DateOfBirth.Value.Month,
+                        input.DateOfBirth.Value.Day
+                    )
+                )
                 {
                     age--;
                 }
@@ -60,7 +67,9 @@ public sealed class EgyptAnnualLeaveCalculator : IEgyptAnnualLeaveCalculator
             if (input.HireDate >= yearStart)
             {
                 // Hired during the calculation year
-                var effectiveMonthsInYear = ((yearEnd.Year - input.HireDate.Year) * 12) + (yearEnd.Month - input.HireDate.Month);
+                var effectiveMonthsInYear =
+                    ((yearEnd.Year - input.HireDate.Year) * 12)
+                    + (yearEnd.Month - input.HireDate.Month);
                 if (yearEnd.Day >= input.HireDate.Day)
                 {
                     effectiveMonthsInYear++;
@@ -88,20 +97,24 @@ public sealed class EgyptAnnualLeaveCalculator : IEgyptAnnualLeaveCalculator
                     statutoryDays = 0m;
                     ruleApplied = "Law14_2025_Art124_UnderSixMonths0";
                     requiresReview = true;
-                    reviewReason = $"Continuous service during {input.LeaveYear} is {effectiveMonthsInYear} months (< 6 months statutory threshold under Law 14/2025 Art. 124).";
+                    reviewReason =
+                        $"Continuous service during {input.LeaveYear} is {effectiveMonthsInYear} months (< 6 months statutory threshold under Law 14/2025 Art. 124).";
                 }
             }
             else
             {
                 // Hired prior to calculation year
-                int monthsBeforeYearStart = ((yearStart.Year - input.HireDate.Year) * 12) + (yearStart.Month - input.HireDate.Month);
+                int monthsBeforeYearStart =
+                    ((yearStart.Year - input.HireDate.Year) * 12)
+                    + (yearStart.Month - input.HireDate.Month);
                 if (input.HireDate.Day > 1)
                 {
                     monthsBeforeYearStart--;
                 }
 
                 int completedServiceYears = monthsBeforeYearStart / 12;
-                int totalCreditedYears = completedServiceYears + Math.Max(0, input.PriorServiceYears);
+                int totalCreditedYears =
+                    completedServiceYears + Math.Max(0, input.PriorServiceYears);
 
                 // 2. Age 50 or 10-Year Service Tier (Art. 124 - 30 days)
                 if (input.DateOfBirth.HasValue && age >= 50)
@@ -131,7 +144,8 @@ public sealed class EgyptAnnualLeaveCalculator : IEgyptAnnualLeaveCalculator
                     statutoryDays = 0m;
                     ruleApplied = "Law14_2025_Art124_UnderSixMonths0";
                     requiresReview = true;
-                    reviewReason = $"Continuous service as of start of {input.LeaveYear} is {monthsBeforeYearStart} months (< 6 months statutory threshold under Law 14/2025 Art. 124).";
+                    reviewReason =
+                        $"Continuous service as of start of {input.LeaveYear} is {monthsBeforeYearStart} months (< 6 months statutory threshold under Law 14/2025 Art. 124).";
                 }
             }
         }
@@ -150,16 +164,19 @@ public sealed class EgyptAnnualLeaveCalculator : IEgyptAnnualLeaveCalculator
             if (input.CompanyPolicyDaysOverride.Value >= statutoryDays)
             {
                 finalDays = input.CompanyPolicyDaysOverride.Value;
-                ruleApplied = $"CompanyPolicyOverride: {input.CompanyPolicyDaysOverride.Value:0.##} days (Statutory: {statutoryDays:0.##})";
+                ruleApplied =
+                    $"CompanyPolicyOverride: {input.CompanyPolicyDaysOverride.Value:0.##} days (Statutory: {statutoryDays:0.##})";
                 requiresReview = false;
             }
             else
             {
                 // Company policy cannot undercut statutory minimum floor
                 finalDays = statutoryDays;
-                ruleApplied += $" (Company override {input.CompanyPolicyDaysOverride.Value:0.##} days was below statutory floor {statutoryDays:0.##})";
+                ruleApplied +=
+                    $" (Company override {input.CompanyPolicyDaysOverride.Value:0.##} days was below statutory floor {statutoryDays:0.##})";
                 requiresReview = true;
-                reviewReason = $"Company policy override ({input.CompanyPolicyDaysOverride.Value:0.##} days) cannot undercut statutory minimum floor ({statutoryDays:0.##} days under Law 14/2025 Art. 124). Statutory floor applied.";
+                reviewReason =
+                    $"Company policy override ({input.CompanyPolicyDaysOverride.Value:0.##} days) cannot undercut statutory minimum floor ({statutoryDays:0.##} days under Law 14/2025 Art. 124). Statutory floor applied.";
             }
         }
 

@@ -48,5 +48,6 @@ public interface IStaffMemberCreationService
 {
     Task<Result<StaffMemberCreationResult>> CreateAsync(
         StaffMemberCreationInput input,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 }

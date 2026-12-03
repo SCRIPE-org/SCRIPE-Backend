@@ -67,7 +67,10 @@ public static class DependencyInjection
         services.AddScoped<IStaffAvailabilityRepository, StaffAvailabilityRepository>();
         services.AddScoped<IJobDefinitionRepository, JobDefinitionRepository>();
         services.AddScoped<IJobGradeRepository, JobGradeRepository>();
-        services.AddScoped<IEmploymentLifecycleChangeRepository, EmploymentLifecycleChangeRepository>();
+        services.AddScoped<
+            IEmploymentLifecycleChangeRepository,
+            EmploymentLifecycleChangeRepository
+        >();
         services.AddScoped<IEmploymentContractRepository, EmploymentContractRepository>();
         services.AddScoped<IStaffPersonalRecordRepository, StaffPersonalRecordRepository>();
         services.AddScoped<IStaffDocumentRepository, StaffDocumentRepository>();
@@ -76,7 +79,10 @@ public static class DependencyInjection
         services.AddScoped<IStaffScheduleAssignmentRepository, StaffScheduleAssignmentRepository>();
         services.AddScoped<IStaffShiftAssignmentRepository, StaffShiftAssignmentRepository>();
         services.AddScoped<IAttendanceRecordRepository, AttendanceRecordRepository>();
-        services.AddScoped<IAttendanceRecordCorrectionRepository, AttendanceRecordCorrectionRepository>();
+        services.AddScoped<
+            IAttendanceRecordCorrectionRepository,
+            AttendanceRecordCorrectionRepository
+        >();
         services.AddScoped<ILeaveTypeRepository, LeaveTypeRepository>();
         services.AddScoped<IPublicHolidayRepository, PublicHolidayRepository>();
         services.AddScoped<ILeaveBalanceRepository, LeaveBalanceRepository>();

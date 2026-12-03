@@ -29,7 +29,10 @@ public sealed record GetWorkforceCensusReportQuery(
 }
 
 public sealed class GetWorkforceCensusReportQueryHandler
-    : IRequestHandler<GetWorkforceCensusReportQuery, Result<PagedResult<WorkforceCensusReportItemDto>>>
+    : IRequestHandler<
+        GetWorkforceCensusReportQuery,
+        Result<PagedResult<WorkforceCensusReportItemDto>>
+    >
 {
     private readonly IHrmsOverviewRepository _overviewRepo;
     private readonly IIdEncryptionService _idEncryption;
@@ -46,7 +49,8 @@ public sealed class GetWorkforceCensusReportQueryHandler
         IDepartmentReader? departmentReader = null,
         ICurrentUser? currentUser = null,
         IRestrictedFieldsResolver? restrictedFieldsResolver = null,
-        IOperationalScopeAccessResolver? scopeResolver = null)
+        IOperationalScopeAccessResolver? scopeResolver = null
+    )
     {
         _overviewRepo = overviewRepo;
         _idEncryption = idEncryption;
@@ -59,7 +63,8 @@ public sealed class GetWorkforceCensusReportQueryHandler
 
     public async Task<Result<PagedResult<WorkforceCensusReportItemDto>>> Handle(
         GetWorkforceCensusReportQuery query,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         Guid? branchGuid = null;
         if (!string.IsNullOrEmpty(query.BranchId))
@@ -67,12 +72,24 @@ public sealed class GetWorkforceCensusReportQueryHandler
             branchGuid = _idEncryption.TryDecrypt(query.BranchId);
             if (!branchGuid.HasValue || branchGuid.Value == Guid.Empty)
             {
-                return Error.Validation(ErrorCodes.InvalidFormat, "Invalid branch filter identifier.");
+                return Error.Validation(
+                    ErrorCodes.InvalidFormat,
+                    "Invalid branch filter identifier."
+                );
             }
 
-            if (!await HrmsBranchScopeHelper.CanAccessExplicitBranchAsync(_scopeResolver, _currentUser, branchGuid.Value, ct))
+            if (
+                !await HrmsBranchScopeHelper.CanAccessExplicitBranchAsync(
+                    _scopeResolver,
+                    _currentUser,
+                    branchGuid.Value,
+                    ct
+                )
+            )
             {
-                return Error.Forbidden("Access to workforce census in this branch is not authorized.");
+                return Error.Forbidden(
+                    "Access to workforce census in this branch is not authorized."
+                );
             }
         }
 
@@ -82,7 +99,10 @@ public sealed class GetWorkforceCensusReportQueryHandler
             deptGuid = _idEncryption.TryDecrypt(query.DepartmentId);
             if (!deptGuid.HasValue || deptGuid.Value == Guid.Empty)
             {
-                return Error.Validation(ErrorCodes.InvalidFormat, "Invalid department filter identifier.");
+                return Error.Validation(
+                    ErrorCodes.InvalidFormat,
+                    "Invalid department filter identifier."
+                );
             }
         }
 
@@ -93,16 +113,35 @@ public sealed class GetWorkforceCensusReportQueryHandler
             ? await _restrictedFieldsResolver.GetRestrictedFieldsAsync("staff-members", ct)
             : null;
 
-        var includeFullName = restrictedFields is null || !restrictedFields.Contains("FullName", StringComparer.OrdinalIgnoreCase);
-        var includeFirstName = restrictedFields is null || !restrictedFields.Contains("FirstName", StringComparer.OrdinalIgnoreCase);
-        var includeLastName = restrictedFields is null || !restrictedFields.Contains("LastName", StringComparer.OrdinalIgnoreCase);
-        var includeEmployeeCode = restrictedFields is null || !restrictedFields.Contains("EmployeeCode", StringComparer.OrdinalIgnoreCase);
+        var includeFullName =
+            restrictedFields is null
+            || !restrictedFields.Contains("FullName", StringComparer.OrdinalIgnoreCase);
+        var includeFirstName =
+            restrictedFields is null
+            || !restrictedFields.Contains("FirstName", StringComparer.OrdinalIgnoreCase);
+        var includeLastName =
+            restrictedFields is null
+            || !restrictedFields.Contains("LastName", StringComparer.OrdinalIgnoreCase);
+        var includeEmployeeCode =
+            restrictedFields is null
+            || !restrictedFields.Contains("EmployeeCode", StringComparer.OrdinalIgnoreCase);
 
-        if (!string.IsNullOrWhiteSpace(query.Search) &&
-            !includeFullName && !includeFirstName && !includeLastName && !includeEmployeeCode)
+        if (
+            !string.IsNullOrWhiteSpace(query.Search)
+            && !includeFullName
+            && !includeFirstName
+            && !includeLastName
+            && !includeEmployeeCode
+        )
         {
             return Result<PagedResult<WorkforceCensusReportItemDto>>.Success(
-                new PagedResult<WorkforceCensusReportItemDto>(Array.Empty<WorkforceCensusReportItemDto>(), 0, page, pageSize));
+                new PagedResult<WorkforceCensusReportItemDto>(
+                    Array.Empty<WorkforceCensusReportItemDto>(),
+                    0,
+                    page,
+                    pageSize
+                )
+            );
         }
 
         var (shortCircuitEmpty, allowedBranchIds, postFilterFallback) = branchGuid.HasValue
@@ -111,66 +150,92 @@ public sealed class GetWorkforceCensusReportQueryHandler
                 _scopeResolver,
                 _currentUser,
                 _overviewRepo.GetDistinctStaffBranchIdsAsync,
-                ct);
+                ct
+            );
 
         if (shortCircuitEmpty)
         {
             return Result<PagedResult<WorkforceCensusReportItemDto>>.Success(
-                new PagedResult<WorkforceCensusReportItemDto>(Array.Empty<WorkforceCensusReportItemDto>(), 0, page, pageSize));
+                new PagedResult<WorkforceCensusReportItemDto>(
+                    Array.Empty<WorkforceCensusReportItemDto>(),
+                    0,
+                    page,
+                    pageSize
+                )
+            );
         }
 
-        var hasRestrictedSearch = !includeFullName || !includeFirstName || !includeLastName || !includeEmployeeCode;
+        var hasRestrictedSearch =
+            !includeFullName || !includeFirstName || !includeLastName || !includeEmployeeCode;
         var extraBlocked = new List<string>();
-        if (!includeFullName || !includeFirstName || !includeLastName) extraBlocked.Add("fullname");
-        if (!includeEmployeeCode) extraBlocked.Add("employeecode");
-        if (restrictedFields is not null && restrictedFields.Contains("IsActive", StringComparer.OrdinalIgnoreCase)) extraBlocked.Add("status");
-        var effectiveSortBy = SortCriteriaHelper.SuppressRestrictedSortBy(query.SortBy, restrictedFields, extraBlocked.ToArray());
-        var effectiveSortDirection = effectiveSortBy is null && !string.IsNullOrWhiteSpace(query.SortBy)
-            ? null
-            : query.SortDirection;
+        if (!includeFullName || !includeFirstName || !includeLastName)
+            extraBlocked.Add("fullname");
+        if (!includeEmployeeCode)
+            extraBlocked.Add("employeecode");
+        if (
+            restrictedFields is not null
+            && restrictedFields.Contains("IsActive", StringComparer.OrdinalIgnoreCase)
+        )
+            extraBlocked.Add("status");
+        var effectiveSortBy = SortCriteriaHelper.SuppressRestrictedSortBy(
+            query.SortBy,
+            restrictedFields,
+            extraBlocked.ToArray()
+        );
+        var effectiveSortDirection =
+            effectiveSortBy is null && !string.IsNullOrWhiteSpace(query.SortBy)
+                ? null
+                : query.SortDirection;
 
-        var (items, totalCount) = (!string.IsNullOrWhiteSpace(effectiveSortBy) || !string.IsNullOrWhiteSpace(effectiveSortDirection))
-            ? await _overviewRepo.GetWorkforceCensusSortedAsync(
-                page,
-                pageSize,
-                query.Search,
-                branchGuid,
-                allowedBranchIds,
-                deptGuid,
-                query.Status,
-                includeFullName,
-                includeFirstName,
-                includeLastName,
-                includeEmployeeCode,
-                effectiveSortBy,
-                effectiveSortDirection,
-                ct)
+        var (items, totalCount) =
+            (
+                !string.IsNullOrWhiteSpace(effectiveSortBy)
+                || !string.IsNullOrWhiteSpace(effectiveSortDirection)
+            )
+                ? await _overviewRepo.GetWorkforceCensusSortedAsync(
+                    page,
+                    pageSize,
+                    query.Search,
+                    branchGuid,
+                    allowedBranchIds,
+                    deptGuid,
+                    query.Status,
+                    includeFullName,
+                    includeFirstName,
+                    includeLastName,
+                    includeEmployeeCode,
+                    effectiveSortBy,
+                    effectiveSortDirection,
+                    ct
+                )
             : allowedBranchIds is not null
-            ? await _overviewRepo.GetWorkforceCensusByBranchesAsync(
-                page,
-                pageSize,
-                query.Search,
-                allowedBranchIds,
-                deptGuid,
-                query.Status,
-                includeFullName,
-                includeFirstName,
-                includeLastName,
-                includeEmployeeCode,
-                ct)
+                ? await _overviewRepo.GetWorkforceCensusByBranchesAsync(
+                    page,
+                    pageSize,
+                    query.Search,
+                    allowedBranchIds,
+                    deptGuid,
+                    query.Status,
+                    includeFullName,
+                    includeFirstName,
+                    includeLastName,
+                    includeEmployeeCode,
+                    ct
+                )
             : (!string.IsNullOrWhiteSpace(query.Search) && hasRestrictedSearch)
-            ? await _overviewRepo.GetWorkforceCensusFilteredAsync(
-                page,
-                pageSize,
-                query.Search,
-                branchGuid,
-                deptGuid,
-                query.Status,
-                includeFullName,
-                includeFirstName,
-                includeLastName,
-                includeEmployeeCode,
-                ct)
+                ? await _overviewRepo.GetWorkforceCensusFilteredAsync(
+                    page,
+                    pageSize,
+                    query.Search,
+                    branchGuid,
+                    deptGuid,
+                    query.Status,
+                    includeFullName,
+                    includeFirstName,
+                    includeLastName,
+                    includeEmployeeCode,
+                    ct
+                )
             : await _overviewRepo.GetWorkforceCensusAsync(
                 page,
                 pageSize,
@@ -178,15 +243,25 @@ public sealed class GetWorkforceCensusReportQueryHandler
                 branchGuid,
                 deptGuid,
                 query.Status,
-                ct);
+                ct
+            );
 
         if (postFilterFallback && items.Count > 0)
         {
-            var candidateBranches = items.Where(i => i.HomeBranchId.HasValue).Select(i => i.HomeBranchId!.Value);
-            var allowed = await HrmsBranchScopeHelper.ResolveAccessibleBranchesAsync(_scopeResolver, _currentUser, candidateBranches, ct);
+            var candidateBranches = items
+                .Where(i => i.HomeBranchId.HasValue)
+                .Select(i => i.HomeBranchId!.Value);
+            var allowed = await HrmsBranchScopeHelper.ResolveAccessibleBranchesAsync(
+                _scopeResolver,
+                _currentUser,
+                candidateBranches,
+                ct
+            );
             if (allowed is not null)
             {
-                items = items.Where(i => i.HomeBranchId.HasValue && allowed.Contains(i.HomeBranchId.Value)).ToList();
+                items = items
+                    .Where(i => i.HomeBranchId.HasValue && allowed.Contains(i.HomeBranchId.Value))
+                    .ToList();
                 totalCount = items.Count;
             }
         }
@@ -196,7 +271,12 @@ public sealed class GetWorkforceCensusReportQueryHandler
         var branchNames = new Dictionary<Guid, string>();
         if (_branchReader != null && tenantId.HasValue && tenantId.Value != Guid.Empty)
         {
-            foreach (var bId in items.Where(i => i.HomeBranchId.HasValue).Select(i => i.HomeBranchId!.Value).Distinct())
+            foreach (
+                var bId in items
+                    .Where(i => i.HomeBranchId.HasValue)
+                    .Select(i => i.HomeBranchId!.Value)
+                    .Distinct()
+            )
             {
                 var branchRes = await _branchReader.GetByIdAsync(tenantId.Value, bId, ct);
                 if (branchRes.IsSuccess && !string.IsNullOrWhiteSpace(branchRes.Value?.Name))
@@ -251,28 +331,34 @@ public sealed class GetWorkforceCensusReportQueryHandler
             }
         }
 
-        var dtos = items.Select(i => new WorkforceCensusReportItemDto(
-            _idEncryption.Encrypt(i.StaffMemberId),
-            i.EmployeeCode,
-            !string.IsNullOrWhiteSpace(i.FullName) ? i.FullName : $"{i.FirstName} {i.LastName}".Trim(),
-            i.JobTitle,
-            i.JobGradeName,
-            i.HomeBranchId.HasValue ? _idEncryption.Encrypt(i.HomeBranchId.Value) : null,
-            i.PrimaryDepartmentId.HasValue ? _idEncryption.Encrypt(i.PrimaryDepartmentId.Value) : null,
-            DateOnly.FromDateTime(i.HireDate),
-            i.Status,
-            i.HomeBranchId.HasValue && branchNames.TryGetValue(i.HomeBranchId.Value, out var bName) ? bName : null,
-            i.PrimaryDepartmentId.HasValue && deptNames.TryGetValue(i.PrimaryDepartmentId.Value, out var dName) ? dName : null
-        )).ToList();
+        var dtos = items
+            .Select(i => new WorkforceCensusReportItemDto(
+                _idEncryption.Encrypt(i.StaffMemberId),
+                i.EmployeeCode,
+                !string.IsNullOrWhiteSpace(i.FullName)
+                    ? i.FullName
+                    : $"{i.FirstName} {i.LastName}".Trim(),
+                i.JobTitle,
+                i.JobGradeName,
+                i.HomeBranchId.HasValue ? _idEncryption.Encrypt(i.HomeBranchId.Value) : null,
+                i.PrimaryDepartmentId.HasValue
+                    ? _idEncryption.Encrypt(i.PrimaryDepartmentId.Value)
+                    : null,
+                DateOnly.FromDateTime(i.HireDate),
+                i.Status,
+                i.HomeBranchId.HasValue
+                && branchNames.TryGetValue(i.HomeBranchId.Value, out var bName)
+                    ? bName
+                    : null,
+                i.PrimaryDepartmentId.HasValue
+                && deptNames.TryGetValue(i.PrimaryDepartmentId.Value, out var dName)
+                    ? dName
+                    : null
+            ))
+            .ToList();
 
-        var paged = new PagedResult<WorkforceCensusReportItemDto>(
-            dtos,
-            totalCount,
-            page,
-            pageSize
-        );
+        var paged = new PagedResult<WorkforceCensusReportItemDto>(dtos, totalCount, page, pageSize);
 
         return Result<PagedResult<WorkforceCensusReportItemDto>>.Success(paged);
     }
 }
-

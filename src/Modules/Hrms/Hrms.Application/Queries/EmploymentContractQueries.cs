@@ -14,9 +14,9 @@ public sealed record GetEmploymentContractsByStaffMemberQuery(
     public string RequiredFeatureName => "Hrms.Enabled";
 }
 
-public sealed record GetEmploymentContractByIdQuery(
-    string Id
-) : IQuery<Result<EmploymentContractResponse>>, IRequireFeature
+public sealed record GetEmploymentContractByIdQuery(string Id)
+    : IQuery<Result<EmploymentContractResponse>>,
+        IRequireFeature
 {
     public string RequiredFeatureName => "Hrms.Enabled";
 }

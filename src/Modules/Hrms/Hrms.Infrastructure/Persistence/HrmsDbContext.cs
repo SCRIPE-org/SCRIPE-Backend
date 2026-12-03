@@ -39,17 +39,20 @@ public abstract class HrmsDbContext : BaseDbContext
     public DbSet<StaffAvailability> StaffAvailabilities => Set<StaffAvailability>();
     public DbSet<JobDefinition> JobDefinitions => Set<JobDefinition>();
     public DbSet<JobGrade> JobGrades => Set<JobGrade>();
-    public DbSet<EmploymentLifecycleChange> EmploymentLifecycleChanges => Set<EmploymentLifecycleChange>();
+    public DbSet<EmploymentLifecycleChange> EmploymentLifecycleChanges =>
+        Set<EmploymentLifecycleChange>();
     public DbSet<EmploymentContract> EmploymentContracts => Set<EmploymentContract>();
     public DbSet<StaffPersonalRecord> StaffPersonalRecords => Set<StaffPersonalRecord>();
     public DbSet<StaffDocument> StaffDocuments => Set<StaffDocument>();
     public DbSet<WorkSchedule> WorkSchedules => Set<WorkSchedule>();
     public DbSet<WorkScheduleDay> WorkScheduleDays => Set<WorkScheduleDay>();
     public DbSet<ShiftTemplate> ShiftTemplates => Set<ShiftTemplate>();
-    public DbSet<StaffScheduleAssignment> StaffScheduleAssignments => Set<StaffScheduleAssignment>();
+    public DbSet<StaffScheduleAssignment> StaffScheduleAssignments =>
+        Set<StaffScheduleAssignment>();
     public DbSet<StaffShiftAssignment> StaffShiftAssignments => Set<StaffShiftAssignment>();
     public DbSet<AttendanceRecord> AttendanceRecords => Set<AttendanceRecord>();
-    public DbSet<AttendanceRecordCorrection> AttendanceRecordCorrections => Set<AttendanceRecordCorrection>();
+    public DbSet<AttendanceRecordCorrection> AttendanceRecordCorrections =>
+        Set<AttendanceRecordCorrection>();
     public DbSet<LeaveType> LeaveTypes => Set<LeaveType>();
     public DbSet<PublicHoliday> PublicHolidays => Set<PublicHoliday>();
     public DbSet<LeaveBalance> LeaveBalances => Set<LeaveBalance>();

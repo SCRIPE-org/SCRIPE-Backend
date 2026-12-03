@@ -10,7 +10,8 @@ public interface IJobDefinitionRepository : IRepository<JobDefinition, Guid>
         int pageSize,
         string? search = null,
         bool? isActive = null,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     Task<(IReadOnlyList<JobDefinition> Items, int TotalCount)> GetPagedSortedAsync(
         int page,
@@ -19,8 +20,12 @@ public interface IJobDefinitionRepository : IRepository<JobDefinition, Guid>
         bool? isActive,
         string? sortBy,
         string? sortDirection,
-        CancellationToken ct = default) =>
-        GetPagedAsync(page, pageSize, search, isActive, ct);
+        CancellationToken ct = default
+    ) => GetPagedAsync(page, pageSize, search, isActive, ct);
 
-    Task<JobDefinition?> GetByCodeAsync(string code, Guid? tenantId, CancellationToken ct = default);
+    Task<JobDefinition?> GetByCodeAsync(
+        string code,
+        Guid? tenantId,
+        CancellationToken ct = default
+    );
 }

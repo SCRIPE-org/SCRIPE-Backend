@@ -8,6 +8,5 @@ public enum PayrollPaymentStatus
 {
     NotReported = 0,
     PaymentReported = 1,
-    Reconciled = 2
+    Reconciled = 2,
 }
-

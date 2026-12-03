@@ -1,8 +1,8 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Abstractions;
-using AstraFlow.Mediator;
 using Hrms.Application.Abstractions;
 using Hrms.Application.DTOs;
 using Hrms.Domain.Entities;
@@ -10,7 +10,8 @@ using Hrms.Domain.Interfaces;
 
 namespace Hrms.Application.Commands;
 
-public sealed class UpdateWorkScheduleCommandHandler : IRequestHandler<UpdateWorkScheduleCommand, Result>
+public sealed class UpdateWorkScheduleCommandHandler
+    : IRequestHandler<UpdateWorkScheduleCommand, Result>
 {
     private readonly IWorkScheduleRepository _repository;
     private readonly IIdEncryptionService _idEncryption;
@@ -21,7 +22,8 @@ public sealed class UpdateWorkScheduleCommandHandler : IRequestHandler<UpdateWor
         IWorkScheduleRepository repository,
         IIdEncryptionService idEncryption,
         IHrmsUnitOfWork unitOfWork,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser
+    )
     {
         _repository = repository;
         _idEncryption = idEncryption;
@@ -66,14 +68,26 @@ public sealed class UpdateWorkScheduleCommandHandler : IRequestHandler<UpdateWor
 
             if (dayDto.IsWorkingDay)
             {
-                if (string.IsNullOrWhiteSpace(dayDto.StartTime) || string.IsNullOrWhiteSpace(dayDto.EndTime))
+                if (
+                    string.IsNullOrWhiteSpace(dayDto.StartTime)
+                    || string.IsNullOrWhiteSpace(dayDto.EndTime)
+                )
                 {
-                    return Error.Validation("InvalidWorkingDay", $"Working day {(DayOfWeek)dayDto.DayOfWeek} must have start and end times.");
+                    return Error.Validation(
+                        "InvalidWorkingDay",
+                        $"Working day {(DayOfWeek)dayDto.DayOfWeek} must have start and end times."
+                    );
                 }
 
-                if (!TimeSpan.TryParse(dayDto.StartTime, out var parsedStart) || !TimeSpan.TryParse(dayDto.EndTime, out var parsedEnd))
+                if (
+                    !TimeSpan.TryParse(dayDto.StartTime, out var parsedStart)
+                    || !TimeSpan.TryParse(dayDto.EndTime, out var parsedEnd)
+                )
                 {
-                    return Error.Validation("InvalidTimeFormat", $"Invalid time format for day {(DayOfWeek)dayDto.DayOfWeek}. Expected HH:mm.");
+                    return Error.Validation(
+                        "InvalidTimeFormat",
+                        $"Invalid time format for day {(DayOfWeek)dayDto.DayOfWeek}. Expected HH:mm."
+                    );
                 }
 
                 start = parsedStart;
@@ -82,7 +96,8 @@ public sealed class UpdateWorkScheduleCommandHandler : IRequestHandler<UpdateWor
                 int totalMins;
                 if (end < start)
                 {
-                    totalMins = (24 * 60 - (int)start.Value.TotalMinutes) + (int)end.Value.TotalMinutes;
+                    totalMins =
+                        (24 * 60 - (int)start.Value.TotalMinutes) + (int)end.Value.TotalMinutes;
                 }
                 else
                 {
@@ -91,12 +106,18 @@ public sealed class UpdateWorkScheduleCommandHandler : IRequestHandler<UpdateWor
 
                 if (dayDto.BreakMinutes < 0)
                 {
-                    return Error.Validation("InvalidBreakMinutes", "Break minutes cannot be negative.");
+                    return Error.Validation(
+                        "InvalidBreakMinutes",
+                        "Break minutes cannot be negative."
+                    );
                 }
 
                 if (dayDto.BreakMinutes >= totalMins)
                 {
-                    return Error.Validation("BreakExceedsWorkTime", $"Break duration ({dayDto.BreakMinutes}m) cannot meet or exceed working interval ({totalMins}m).");
+                    return Error.Validation(
+                        "BreakExceedsWorkTime",
+                        $"Break duration ({dayDto.BreakMinutes}m) cannot meet or exceed working interval ({totalMins}m)."
+                    );
                 }
 
                 var netMins = totalMins - dayDto.BreakMinutes;
@@ -104,17 +125,19 @@ public sealed class UpdateWorkScheduleCommandHandler : IRequestHandler<UpdateWor
                 weeklyHours += dayHours;
             }
 
-            schedule.Days.Add(new WorkScheduleDay
-            {
-                TenantId = tenantId.Value,
-                WorkScheduleId = schedule.Id,
-                DayOfWeek = (DayOfWeek)dayDto.DayOfWeek,
-                IsWorkingDay = dayDto.IsWorkingDay,
-                StartTime = start,
-                EndTime = end,
-                BreakMinutes = dayDto.IsWorkingDay ? dayDto.BreakMinutes : 0,
-                ExpectedHours = dayHours
-            });
+            schedule.Days.Add(
+                new WorkScheduleDay
+                {
+                    TenantId = tenantId.Value,
+                    WorkScheduleId = schedule.Id,
+                    DayOfWeek = (DayOfWeek)dayDto.DayOfWeek,
+                    IsWorkingDay = dayDto.IsWorkingDay,
+                    StartTime = start,
+                    EndTime = end,
+                    BreakMinutes = dayDto.IsWorkingDay ? dayDto.BreakMinutes : 0,
+                    ExpectedHours = dayHours,
+                }
+            );
         }
 
         schedule.WeeklyHours = weeklyHours;

@@ -16,7 +16,8 @@ namespace Hrms.Infrastructure.Migrations.Oracle
                 table: "STAFF_MEMBERS",
                 type: "VARCHAR2(300)",
                 maxLength: 300,
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AlterColumn<int>(
                 name: "SORT_ORDER",
@@ -26,16 +27,14 @@ namespace Hrms.Infrastructure.Migrations.Oracle
                 nullable: false,
                 defaultValue: 0,
                 oldClrType: typeof(int),
-                oldType: "NUMBER(10)");
+                oldType: "NUMBER(10)"
+            );
         }
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.DropColumn(
-                name: "FULL_NAME",
-                schema: "HRMS",
-                table: "STAFF_MEMBERS");
+            migrationBuilder.DropColumn(name: "FULL_NAME", schema: "HRMS", table: "STAFF_MEMBERS");
 
             migrationBuilder.AlterColumn<int>(
                 name: "SORT_ORDER",
@@ -45,7 +44,8 @@ namespace Hrms.Infrastructure.Migrations.Oracle
                 nullable: false,
                 oldClrType: typeof(int),
                 oldType: "NUMBER(10)",
-                oldDefaultValue: 0);
+                oldDefaultValue: 0
+            );
         }
     }
 }

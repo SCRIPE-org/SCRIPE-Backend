@@ -1,15 +1,16 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Abstractions;
-using AstraFlow.Mediator;
 using Hrms.Application.Abstractions;
 using Hrms.Domain.Entities;
 using Hrms.Domain.Interfaces;
 
 namespace Hrms.Application.Commands;
 
-public sealed class UpdateShiftTemplateCommandHandler : IRequestHandler<UpdateShiftTemplateCommand, Result>
+public sealed class UpdateShiftTemplateCommandHandler
+    : IRequestHandler<UpdateShiftTemplateCommand, Result>
 {
     private readonly IShiftTemplateRepository _repository;
     private readonly IIdEncryptionService _idEncryption;
@@ -20,7 +21,8 @@ public sealed class UpdateShiftTemplateCommandHandler : IRequestHandler<UpdateSh
         IShiftTemplateRepository repository,
         IIdEncryptionService idEncryption,
         IHrmsUnitOfWork unitOfWork,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser
+    )
     {
         _repository = repository;
         _idEncryption = idEncryption;
@@ -48,9 +50,15 @@ public sealed class UpdateShiftTemplateCommandHandler : IRequestHandler<UpdateSh
             return Error.NotFound(ErrorCodes.NotFound, "Shift template not found.");
         }
 
-        if (!TimeSpan.TryParse(request.StartTime, out var startTime) || !TimeSpan.TryParse(request.EndTime, out var endTime))
+        if (
+            !TimeSpan.TryParse(request.StartTime, out var startTime)
+            || !TimeSpan.TryParse(request.EndTime, out var endTime)
+        )
         {
-            return Error.Validation("InvalidTimeFormat", "Invalid start or end time format. Expected HH:mm.");
+            return Error.Validation(
+                "InvalidTimeFormat",
+                "Invalid start or end time format. Expected HH:mm."
+            );
         }
 
         var isOvernight = endTime < startTime;
@@ -76,7 +84,10 @@ public sealed class UpdateShiftTemplateCommandHandler : IRequestHandler<UpdateSh
 
         if (request.BreakMinutes >= totalMinutes)
         {
-            return Error.Validation("BreakExceedsShift", $"Break duration ({request.BreakMinutes}m) cannot meet or exceed shift duration ({totalMinutes}m).");
+            return Error.Validation(
+                "BreakExceedsShift",
+                $"Break duration ({request.BreakMinutes}m) cannot meet or exceed shift duration ({totalMinutes}m)."
+            );
         }
 
         var netMinutes = totalMinutes - request.BreakMinutes;

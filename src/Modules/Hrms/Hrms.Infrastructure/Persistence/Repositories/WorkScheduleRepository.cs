@@ -10,15 +10,25 @@ namespace Hrms.Infrastructure.Persistence.Repositories;
 
 public class WorkScheduleRepository : Repository<WorkSchedule, Guid>, IWorkScheduleRepository
 {
-    public WorkScheduleRepository(HrmsDbContext context) : base(context) { }
+    public WorkScheduleRepository(HrmsDbContext context)
+        : base(context) { }
 
     public Task<(IReadOnlyList<WorkSchedule> Items, int TotalCount)> GetPagedAsync(
         int page,
         int pageSize,
         string? search = null,
         bool? isActive = null,
-        CancellationToken ct = default) =>
-        GetPagedSortedAsync(page, pageSize, search, isActive, sortBy: null, sortDirection: null, ct);
+        CancellationToken ct = default
+    ) =>
+        GetPagedSortedAsync(
+            page,
+            pageSize,
+            search,
+            isActive,
+            sortBy: null,
+            sortDirection: null,
+            ct
+        );
 
     public async Task<(IReadOnlyList<WorkSchedule> Items, int TotalCount)> GetPagedSortedAsync(
         int page,
@@ -27,15 +37,17 @@ public class WorkScheduleRepository : Repository<WorkSchedule, Guid>, IWorkSched
         bool? isActive,
         string? sortBy,
         string? sortDirection,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
-        if (page < 1) page = 1;
-        if (pageSize < 1) pageSize = 1;
-        if (pageSize > 100) pageSize = 100;
+        if (page < 1)
+            page = 1;
+        if (pageSize < 1)
+            pageSize = 1;
+        if (pageSize > 100)
+            pageSize = 100;
 
-        var query = AsNoTracking()
-            .Include(s => s.Days)
-            .Where(new NotDeletedSpec<WorkSchedule>());
+        var query = AsNoTracking().Include(s => s.Days).Where(new NotDeletedSpec<WorkSchedule>());
 
         if (isActive.HasValue)
         {
@@ -58,11 +70,21 @@ public class WorkScheduleRepository : Repository<WorkSchedule, Guid>, IWorkSched
         var descending = SortCriteriaHelper.IsDescending(sortDirection);
         IOrderedQueryable<WorkSchedule> ordered = SortCriteriaHelper.NormalizeKey(sortBy) switch
         {
-            "code" => descending ? query.OrderByDescending(w => w.Code) : query.OrderBy(w => w.Code),
-            "name" => descending ? query.OrderByDescending(w => w.Name) : query.OrderBy(w => w.Name),
-            "weeklyhours" => descending ? query.OrderByDescending(w => w.WeeklyHours) : query.OrderBy(w => w.WeeklyHours),
-            "isactive" => descending ? query.OrderByDescending(w => w.IsActive) : query.OrderBy(w => w.IsActive),
-            "createdat" => descending ? query.OrderByDescending(w => w.CreatedAt) : query.OrderBy(w => w.CreatedAt),
+            "code" => descending
+                ? query.OrderByDescending(w => w.Code)
+                : query.OrderBy(w => w.Code),
+            "name" => descending
+                ? query.OrderByDescending(w => w.Name)
+                : query.OrderBy(w => w.Name),
+            "weeklyhours" => descending
+                ? query.OrderByDescending(w => w.WeeklyHours)
+                : query.OrderBy(w => w.WeeklyHours),
+            "isactive" => descending
+                ? query.OrderByDescending(w => w.IsActive)
+                : query.OrderBy(w => w.IsActive),
+            "createdat" => descending
+                ? query.OrderByDescending(w => w.CreatedAt)
+                : query.OrderBy(w => w.CreatedAt),
             _ => query.OrderBy(w => w.Code),
         };
 
@@ -77,18 +99,26 @@ public class WorkScheduleRepository : Repository<WorkSchedule, Guid>, IWorkSched
 
     public Task<WorkSchedule?> GetByIdWithDaysAsync(Guid id, CancellationToken ct = default)
     {
-        return Context.Set<WorkSchedule>()
+        return Context
+            .Set<WorkSchedule>()
             .Include(s => s.Days)
             .Where(s => s.Id == id && !s.IsDeleted)
             .FirstOrDefaultAsync(ct);
     }
 
-    public Task<WorkSchedule?> GetByCodeAsync(string code, Guid? tenantId, CancellationToken ct = default)
+    public Task<WorkSchedule?> GetByCodeAsync(
+        string code,
+        Guid? tenantId,
+        CancellationToken ct = default
+    )
     {
-        return Context.Set<WorkSchedule>()
+        return Context
+            .Set<WorkSchedule>()
             .Include(s => s.Days)
             .AsNoTracking()
-            .Where(s => s.TenantId == tenantId && s.Code.ToLower() == code.ToLower() && !s.IsDeleted)
+            .Where(s =>
+                s.TenantId == tenantId && s.Code.ToLower() == code.ToLower() && !s.IsDeleted
+            )
             .FirstOrDefaultAsync(ct);
     }
 }

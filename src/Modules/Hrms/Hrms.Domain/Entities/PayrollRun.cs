@@ -63,5 +63,6 @@ public class PayrollRun : AuditableEntity<Guid>, ITenantAwareEntity
 
     // Navigation properties
     public virtual PayrollPeriod? PayrollPeriod { get; set; }
-    public virtual ICollection<PayrollEmployeeResult> EmployeeResults { get; set; } = new List<PayrollEmployeeResult>();
+    public virtual ICollection<PayrollEmployeeResult> EmployeeResults { get; set; } =
+        new List<PayrollEmployeeResult>();
 }

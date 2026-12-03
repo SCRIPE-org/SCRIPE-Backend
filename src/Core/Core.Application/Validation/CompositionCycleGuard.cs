@@ -15,7 +15,8 @@ public static class CompositionCycleGuard
     public static bool WouldCreateCycle(
         Guid entityId,
         Guid proposedParentId,
-        IReadOnlyList<Guid> proposedParentAncestorIds)
+        IReadOnlyList<Guid> proposedParentAncestorIds
+    )
     {
         if (proposedParentId == entityId)
         {

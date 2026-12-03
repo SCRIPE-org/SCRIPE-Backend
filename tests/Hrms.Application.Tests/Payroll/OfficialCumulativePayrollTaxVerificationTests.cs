@@ -36,7 +36,8 @@ public class OfficialCumulativePayrollTaxVerificationTests
             nationalId,
             elapsedMonthsInTaxYear: 1,
             priorTaxableEarningsYtd: 0m,
-            priorTaxWithheldYtd: 0m);
+            priorTaxWithheldYtd: 0m
+        );
 
         // 1. Period Gross: 15,000.00
         // 2. Employee Social Insurance (11% of 15,000): 1,650.00
@@ -84,7 +85,8 @@ public class OfficialCumulativePayrollTaxVerificationTests
             nationalId,
             elapsedMonthsInTaxYear: 2,
             priorTaxableEarningsYtd: p1Result.CumulativeTaxableEarnings,
-            priorTaxWithheldYtd: p1Result.MonthlyIncomeTax);
+            priorTaxWithheldYtd: p1Result.MonthlyIncomeTax
+        );
 
         // 1. Period Gross: 20,000.00
         // 2. Employee Social Insurance (11% of 16,700 cap): 1,837.00
@@ -133,7 +135,7 @@ public class OfficialCumulativePayrollTaxVerificationTests
             IsSubjectToSocialInsurance = false,
             Status = CompensationComponentStatus.Active,
             EffectiveFrom = p3Start,
-            EffectiveTo = p3End
+            EffectiveTo = p3End,
         };
 
         var p3Result = _calculator.CalculateCumulative(
@@ -146,7 +148,8 @@ public class OfficialCumulativePayrollTaxVerificationTests
             nationalId,
             elapsedMonthsInTaxYear: 3,
             priorTaxableEarningsYtd: p2Result.CumulativeTaxableEarnings,
-            priorTaxWithheldYtd: p1Result.MonthlyIncomeTax + p2Result.MonthlyIncomeTax);
+            priorTaxWithheldYtd: p1Result.MonthlyIncomeTax + p2Result.MonthlyIncomeTax
+        );
 
         // 1. Period Gross: 25,000.00
         // 2. Employee Social Insurance (11% of 16,700 cap): 1,837.00
@@ -178,4 +181,3 @@ public class OfficialCumulativePayrollTaxVerificationTests
         p3Result.NetPayable.Should().Be(19_705.33m);
     }
 }
-

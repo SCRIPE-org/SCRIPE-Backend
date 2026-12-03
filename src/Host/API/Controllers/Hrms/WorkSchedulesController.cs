@@ -48,7 +48,14 @@ public class WorkSchedulesController : ControllerBase
     {
         pageSize = Math.Min(pageSize, 100);
 
-        var query = new GetWorkSchedulesQuery(page, pageSize, search, isActive, sortBy, sortDirection);
+        var query = new GetWorkSchedulesQuery(
+            page,
+            pageSize,
+            search,
+            isActive,
+            sortBy,
+            sortDirection
+        );
         var result = await _mediator.Send(query, ct);
 
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
@@ -92,7 +99,11 @@ public class WorkSchedulesController : ControllerBase
             return this.ErrorResult(result.Error);
         }
 
-        return CreatedAtAction(nameof(GetById), new { id = result.Value }, new { id = result.Value });
+        return CreatedAtAction(
+            nameof(GetById),
+            new { id = result.Value },
+            new { id = result.Value }
+        );
     }
 
     /// <summary>

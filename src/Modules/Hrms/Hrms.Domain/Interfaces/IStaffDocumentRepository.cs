@@ -5,6 +5,13 @@ namespace Hrms.Domain.Interfaces;
 
 public interface IStaffDocumentRepository : IRepository<StaffDocument, Guid>
 {
-    Task<IReadOnlyList<StaffDocument>> GetByStaffMemberIdAsync(Guid staffMemberId, CancellationToken ct = default);
-    Task<IReadOnlyList<StaffDocument>> GetExpiringDocumentsAsync(Guid? tenantId, int withinDays, CancellationToken ct = default);
+    Task<IReadOnlyList<StaffDocument>> GetByStaffMemberIdAsync(
+        Guid staffMemberId,
+        CancellationToken ct = default
+    );
+    Task<IReadOnlyList<StaffDocument>> GetExpiringDocumentsAsync(
+        Guid? tenantId,
+        int withinDays,
+        CancellationToken ct = default
+    );
 }

@@ -53,10 +53,18 @@ public class SiteRepository : Repository<Site, Guid>, ISiteRepository
         var descending = SortCriteriaHelper.IsDescending(sortDirection);
         IOrderedQueryable<Site> ordered = SortCriteriaHelper.NormalizeKey(sortBy) switch
         {
-            "name" => descending ? query.OrderByDescending(e => e.Name) : query.OrderBy(e => e.Name),
-            "timezone" => descending ? query.OrderByDescending(e => e.TimeZone) : query.OrderBy(e => e.TimeZone),
-            "isactive" => descending ? query.OrderByDescending(e => e.IsActive) : query.OrderBy(e => e.IsActive),
-            "createdat" => descending ? query.OrderByDescending(e => e.CreatedAt) : query.OrderBy(e => e.CreatedAt),
+            "name" => descending
+                ? query.OrderByDescending(e => e.Name)
+                : query.OrderBy(e => e.Name),
+            "timezone" => descending
+                ? query.OrderByDescending(e => e.TimeZone)
+                : query.OrderBy(e => e.TimeZone),
+            "isactive" => descending
+                ? query.OrderByDescending(e => e.IsActive)
+                : query.OrderBy(e => e.IsActive),
+            "createdat" => descending
+                ? query.OrderByDescending(e => e.CreatedAt)
+                : query.OrderBy(e => e.CreatedAt),
             _ => query.OrderByDescending(e => e.CreatedAt),
         };
 

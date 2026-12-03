@@ -1,19 +1,23 @@
-using Core.Application.Idempotency;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 using Hrms.Application.Abstractions;
 using Hrms.Domain.Interfaces;
 
 namespace Hrms.Application.Commands.StaffDocuments;
 
-public sealed record DeleteStaffDocumentCommand(string Id) : ICommand<bool>, IRequireFeature, IIdempotentCommand
+public sealed record DeleteStaffDocumentCommand(string Id)
+    : ICommand<bool>,
+        IRequireFeature,
+        IIdempotentCommand
 {
     public string RequiredFeatureName => "Hrms.Enabled";
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 }
 
-public sealed class DeleteStaffDocumentCommandHandler : IRequestHandler<DeleteStaffDocumentCommand, Result<bool>>
+public sealed class DeleteStaffDocumentCommandHandler
+    : IRequestHandler<DeleteStaffDocumentCommand, Result<bool>>
 {
     private readonly IStaffDocumentRepository _documentRepository;
     private readonly IIdEncryptionService _idEncryption;
@@ -22,7 +26,8 @@ public sealed class DeleteStaffDocumentCommandHandler : IRequestHandler<DeleteSt
     public DeleteStaffDocumentCommandHandler(
         IStaffDocumentRepository documentRepository,
         IIdEncryptionService idEncryption,
-        IHrmsUnitOfWork unitOfWork)
+        IHrmsUnitOfWork unitOfWork
+    )
     {
         _documentRepository = documentRepository;
         _idEncryption = idEncryption;

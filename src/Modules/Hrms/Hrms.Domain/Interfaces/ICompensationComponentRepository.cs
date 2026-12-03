@@ -10,23 +10,25 @@ public interface ICompensationComponentRepository : IRepository<CompensationComp
         Guid staffMemberId,
         CompensationComponentCategory? category = null,
         bool activeOnly = false,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     Task<IReadOnlyList<CompensationComponent>> GetActiveOnDateAsync(
         Guid staffMemberId,
         DateOnly date,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     Task<IReadOnlyList<CompensationComponent>> GetByStaffIdsAsync(
         IEnumerable<Guid> staffMemberIds,
         DateOnly asOfDate,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     Task<IReadOnlyList<CompensationComponent>> GetForPeriodAsync(
         IEnumerable<Guid> staffMemberIds,
         DateOnly periodStart,
         DateOnly periodEnd,
-        CancellationToken ct = default) =>
-        GetByStaffIdsAsync(staffMemberIds, periodEnd, ct);
+        CancellationToken ct = default
+    ) => GetByStaffIdsAsync(staffMemberIds, periodEnd, ct);
 }
-

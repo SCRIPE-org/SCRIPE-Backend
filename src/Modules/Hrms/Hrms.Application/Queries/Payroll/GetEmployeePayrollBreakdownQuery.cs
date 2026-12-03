@@ -8,14 +8,15 @@ using Hrms.Domain.Interfaces;
 
 namespace Hrms.Application.Queries.Payroll;
 
-public sealed record GetEmployeePayrollBreakdownQuery(
-    string EmployeeResultId
-) : IQuery<Result<PayrollEmployeeDetailResponse>>, IRequireFeature
+public sealed record GetEmployeePayrollBreakdownQuery(string EmployeeResultId)
+    : IQuery<Result<PayrollEmployeeDetailResponse>>,
+        IRequireFeature
 {
     public string RequiredFeatureName => "Hrms.Enabled";
 }
 
-public sealed class GetEmployeePayrollBreakdownQueryHandler : IRequestHandler<GetEmployeePayrollBreakdownQuery, Result<PayrollEmployeeDetailResponse>>
+public sealed class GetEmployeePayrollBreakdownQueryHandler
+    : IRequestHandler<GetEmployeePayrollBreakdownQuery, Result<PayrollEmployeeDetailResponse>>
 {
     private readonly IPayrollRunRepository _runRepository;
     private readonly ICurrentUser _currentUser;
@@ -24,19 +25,26 @@ public sealed class GetEmployeePayrollBreakdownQueryHandler : IRequestHandler<Ge
     public GetEmployeePayrollBreakdownQueryHandler(
         IPayrollRunRepository runRepository,
         ICurrentUser currentUser,
-        IIdEncryptionService idEncryption)
+        IIdEncryptionService idEncryption
+    )
     {
         _runRepository = runRepository;
         _currentUser = currentUser;
         _idEncryption = idEncryption;
     }
 
-    public async Task<Result<PayrollEmployeeDetailResponse>> Handle(GetEmployeePayrollBreakdownQuery query, CancellationToken ct)
+    public async Task<Result<PayrollEmployeeDetailResponse>> Handle(
+        GetEmployeePayrollBreakdownQuery query,
+        CancellationToken ct
+    )
     {
         var resultId = _idEncryption.TryDecrypt(query.EmployeeResultId);
         if (!resultId.HasValue)
         {
-            return Error.Validation("InvalidEmployeeResultId", "Invalid employee payroll result ID.");
+            return Error.Validation(
+                "InvalidEmployeeResultId",
+                "Invalid employee payroll result ID."
+            );
         }
 
         var result = await _runRepository.GetEmployeeResultByIdAsync(resultId.Value, ct);
@@ -45,22 +53,27 @@ public sealed class GetEmployeePayrollBreakdownQueryHandler : IRequestHandler<Ge
             return Error.NotFound("ResultNotFound", "Employee payroll result not found.");
         }
 
-        var entityTenantId = result.TenantId ?? result.PayrollRun?.TenantId ?? result.StaffMember?.TenantId;
+        var entityTenantId =
+            result.TenantId ?? result.PayrollRun?.TenantId ?? result.StaffMember?.TenantId;
         if (_currentUser.TenantId.HasValue)
         {
             if (entityTenantId != _currentUser.TenantId)
-                return Error.Forbidden(ErrorCodes.TenantAccessDenied, "Cross-tenant access forbidden.");
+                return Error.Forbidden(
+                    ErrorCodes.TenantAccessDenied,
+                    "Cross-tenant access forbidden."
+                );
         }
         else if (!_currentUser.IsSuperAdmin)
         {
             return Error.Forbidden(ErrorCodes.TenantAccessDenied, "Cross-tenant access forbidden.");
         }
 
-        bool canViewSensitive = _currentUser.HasPermission("payroll.view-sensitive") ||
-                                _currentUser.HasPermission("compensation.view");
+        bool canViewSensitive =
+            _currentUser.HasPermission("payroll.view-sensitive")
+            || _currentUser.HasPermission("compensation.view");
 
-        var lineItems = result.LineItems
-            .OrderBy(l => l.LineType)
+        var lineItems = result
+            .LineItems.OrderBy(l => l.LineType)
             .ThenBy(l => l.Description)
             .Select(l => new PayrollLineItemDto(
                 _idEncryption.Encrypt(l.Id),
@@ -70,7 +83,8 @@ public sealed class GetEmployeePayrollBreakdownQueryHandler : IRequestHandler<Ge
                 l.CalculationDetails,
                 l.IsPendingReview,
                 IsRedacted: !canViewSensitive
-            )).ToList();
+            ))
+            .ToList();
 
         var period = result.PayrollRun?.PayrollPeriod;
 
@@ -83,7 +97,9 @@ public sealed class GetEmployeePayrollBreakdownQueryHandler : IRequestHandler<Ge
             period?.EndDate ?? DateOnly.MinValue,
             _idEncryption.Encrypt(result.StaffMemberId),
             result.StaffMember?.EmployeeCode ?? string.Empty,
-            result.StaffMember != null ? $"{result.StaffMember.FirstName} {result.StaffMember.LastName}".Trim() : string.Empty,
+            result.StaffMember != null
+                ? $"{result.StaffMember.FirstName} {result.StaffMember.LastName}".Trim()
+                : string.Empty,
             result.StaffMember?.JobTitle,
             null,
             result.WageBasis,

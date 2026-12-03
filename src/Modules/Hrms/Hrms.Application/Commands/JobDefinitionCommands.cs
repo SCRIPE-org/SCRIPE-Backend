@@ -1,7 +1,7 @@
-using Core.Application.Idempotency;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
+using Core.Application.Idempotency;
 
 namespace Hrms.Application.Commands;
 
@@ -30,7 +30,11 @@ public sealed record UpdateJobDefinitionCommand(
     public string[] CachePrefixesToInvalidate => ["JobDefinitions:"];
 }
 
-public sealed record DeleteJobDefinitionCommand(string Id) : ICommand, IInvalidatesCache, IRequireFeature, IIdempotentCommand
+public sealed record DeleteJobDefinitionCommand(string Id)
+    : ICommand,
+        IInvalidatesCache,
+        IRequireFeature,
+        IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Hrms.Enabled";

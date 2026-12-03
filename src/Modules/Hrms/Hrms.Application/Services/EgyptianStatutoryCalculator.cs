@@ -22,7 +22,8 @@ public class EgyptianStatutoryCalculator : IEgyptianStatutoryCalculator
         DateOnly periodEndDate,
         IReadOnlyCollection<CompensationComponent> components,
         string? nationalId,
-        WageBasis wageBasis = WageBasis.Monthly)
+        WageBasis wageBasis = WageBasis.Monthly
+    )
     {
         var cum = CalculateCumulative(
             grossEarnings,
@@ -35,7 +36,8 @@ public class EgyptianStatutoryCalculator : IEgyptianStatutoryCalculator
             elapsedMonthsInTaxYear: 1,
             priorTaxableEarningsYtd: 0m,
             priorTaxWithheldYtd: 0m,
-            wageBasis: wageBasis);
+            wageBasis: wageBasis
+        );
 
         return new EgyptianStatutoryResult(
             InsurableWage: cum.InsurableWage,
@@ -64,7 +66,8 @@ public class EgyptianStatutoryCalculator : IEgyptianStatutoryCalculator
         int elapsedMonthsInTaxYear,
         decimal priorTaxableEarningsYtd,
         decimal priorTaxWithheldYtd,
-        WageBasis wageBasis = WageBasis.Monthly)
+        WageBasis wageBasis = WageBasis.Monthly
+    )
     {
         var statutoryLines = new List<PayrollLineItem>();
         var reviewReasons = new List<string>();
@@ -72,9 +75,7 @@ public class EgyptianStatutoryCalculator : IEgyptianStatutoryCalculator
         int m = Math.Max(1, elapsedMonthsInTaxYear);
 
         // 1. Social Insurance Wage Limits (2025 vs 2026 Date-Effective Bounds)
-        var (minCap, maxCap) = periodStartDate.Year >= 2026
-            ? (2_700m, 16_700m)
-            : (2_300m, 14_500m);
+        var (minCap, maxCap) = periodStartDate.Year >= 2026 ? (2_700m, 16_700m) : (2_300m, 14_500m);
 
         decimal insurableWage = 0m;
         decimal employeeSocialInsurance = 0m;
@@ -89,9 +90,11 @@ public class EgyptianStatutoryCalculator : IEgyptianStatutoryCalculator
 
             // Insurable wage is composed of base rate plus active components subject to social insurance (Law 148/2019)
             var activeInsurableComponents = components
-                .Where(c => c.Category != CompensationComponentCategory.Deduction &&
-                            c.IsSubjectToSocialInsurance &&
-                            IsComponentActiveInPeriod(c, periodStartDate, periodEndDate))
+                .Where(c =>
+                    c.Category != CompensationComponentCategory.Deduction
+                    && c.IsSubjectToSocialInsurance
+                    && IsComponentActiveInPeriod(c, periodStartDate, periodEndDate)
+                )
                 .Sum(c => c.Amount);
 
             var rawInsurableWage = baseSalary + activeInsurableComponents;
@@ -106,42 +109,58 @@ public class EgyptianStatutoryCalculator : IEgyptianStatutoryCalculator
                 insurableWage = Math.Clamp(rawInsurableWage, minCap, maxCap);
             }
 
-            employeeSocialInsurance = Math.Round(insurableWage * EmployeeSocialInsuranceRate, 2, MidpointRounding.AwayFromZero);
-            employerSocialInsurance = Math.Round(insurableWage * EmployerSocialInsuranceRate, 2, MidpointRounding.AwayFromZero);
+            employeeSocialInsurance = Math.Round(
+                insurableWage * EmployeeSocialInsuranceRate,
+                2,
+                MidpointRounding.AwayFromZero
+            );
+            employerSocialInsurance = Math.Round(
+                insurableWage * EmployerSocialInsuranceRate,
+                2,
+                MidpointRounding.AwayFromZero
+            );
 
-            statutoryLines.Add(new PayrollLineItem
-            {
-                LineType = PayrollLineType.EmployeeSocialInsurance,
-                Description = $"Employee Social Insurance (11% of {insurableWage:N2} EGP)",
-                Amount = employeeSocialInsurance,
-                CalculationDetails = $"NOSI Law 148/2019 (Cap: {minCap:N0}-{maxCap:N0} EGP)"
-            });
+            statutoryLines.Add(
+                new PayrollLineItem
+                {
+                    LineType = PayrollLineType.EmployeeSocialInsurance,
+                    Description = $"Employee Social Insurance (11% of {insurableWage:N2} EGP)",
+                    Amount = employeeSocialInsurance,
+                    CalculationDetails = $"NOSI Law 148/2019 (Cap: {minCap:N0}-{maxCap:N0} EGP)",
+                }
+            );
 
-            statutoryLines.Add(new PayrollLineItem
-            {
-                LineType = PayrollLineType.EmployerSocialInsurance,
-                Description = $"Employer Social Insurance (18.75% of {insurableWage:N2} EGP)",
-                Amount = employerSocialInsurance,
-                CalculationDetails = "Employer-only liability; not deducted from employee pay"
-            });
+            statutoryLines.Add(
+                new PayrollLineItem
+                {
+                    LineType = PayrollLineType.EmployerSocialInsurance,
+                    Description = $"Employer Social Insurance (18.75% of {insurableWage:N2} EGP)",
+                    Amount = employerSocialInsurance,
+                    CalculationDetails = "Employer-only liability; not deducted from employee pay",
+                }
+            );
         }
         else
         {
-            statutoryLines.Add(new PayrollLineItem
-            {
-                LineType = PayrollLineType.EmployeeSocialInsurance,
-                Description = "Social Insurance (Exempt / Not Subject)",
-                Amount = 0m,
-                CalculationDetails = "Documented statutory insurance exemption"
-            });
+            statutoryLines.Add(
+                new PayrollLineItem
+                {
+                    LineType = PayrollLineType.EmployeeSocialInsurance,
+                    Description = "Social Insurance (Exempt / Not Subject)",
+                    Amount = 0m,
+                    CalculationDetails = "Documented statutory insurance exemption",
+                }
+            );
         }
 
         // 2. Wage & Salary Income Tax (Official Egyptian Tax Authority Cumulative Methodology)
         // Non-taxable allowances are excluded from the taxable earnings base
         var nonTaxableEarnings = components
-            .Where(c => c.Category != CompensationComponentCategory.Deduction &&
-                        !c.IsTaxable &&
-                        IsComponentActiveInPeriod(c, periodStartDate, periodEndDate))
+            .Where(c =>
+                c.Category != CompensationComponentCategory.Deduction
+                && !c.IsTaxable
+                && IsComponentActiveInPeriod(c, periodStartDate, periodEndDate)
+            )
             .Sum(c => c.Amount);
 
         var periodTaxableGross = Math.Max(0m, grossEarnings - nonTaxableEarnings);
@@ -161,74 +180,105 @@ public class EgyptianStatutoryCalculator : IEgyptianStatutoryCalculator
         var annualTaxLiability = CalculateAnnualTax(annualTaxableIncome);
 
         // Cumulative Tax Liability for m elapsed months
-        var cumulativeTaxLiability = Math.Round(annualTaxLiability * (m / 12m), 2, MidpointRounding.AwayFromZero);
+        var cumulativeTaxLiability = Math.Round(
+            annualTaxLiability * (m / 12m),
+            2,
+            MidpointRounding.AwayFromZero
+        );
 
         // Current period tax = Cumulative Tax Liability - Previously Assessed Tax
-        var monthlyIncomeTax = Math.Max(0m, Math.Round(cumulativeTaxLiability - priorTaxWithheldYtd, 2, MidpointRounding.AwayFromZero));
+        var monthlyIncomeTax = Math.Max(
+            0m,
+            Math.Round(
+                cumulativeTaxLiability - priorTaxWithheldYtd,
+                2,
+                MidpointRounding.AwayFromZero
+            )
+        );
 
-        statutoryLines.Add(new PayrollLineItem
-        {
-            LineType = PayrollLineType.IncomeTaxWithholding,
-            Description = $"Salary Income Tax Withholding (Period {m}/12: {monthlyIncomeTax:N2} EGP)",
-            Amount = monthlyIncomeTax,
-            CalculationDetails = $"ETA Cumulative Method: Annualized {annualTaxableIncome:N2} EGP, Cum. Liability {cumulativeTaxLiability:N2} EGP, Prior Withheld {priorTaxWithheldYtd:N2} EGP (Law 91/2005 Art. 8 & 13)"
-        });
+        statutoryLines.Add(
+            new PayrollLineItem
+            {
+                LineType = PayrollLineType.IncomeTaxWithholding,
+                Description =
+                    $"Salary Income Tax Withholding (Period {m}/12: {monthlyIncomeTax:N2} EGP)",
+                Amount = monthlyIncomeTax,
+                CalculationDetails =
+                    $"ETA Cumulative Method: Annualized {annualTaxableIncome:N2} EGP, Cum. Liability {cumulativeTaxLiability:N2} EGP, Prior Withheld {priorTaxWithheldYtd:N2} EGP (Law 91/2005 Art. 8 & 13)",
+            }
+        );
 
         // 3. Martyrs & Victims Fund (Law 16/2018 amended by Law 4/2021: 0.05% of gross earnings)
         // Daily and hourly irregular workers are statutorily excluded
         decimal martyrsFund = 0m;
         if (wageBasis != WageBasis.Daily && wageBasis != WageBasis.Hourly)
         {
-            martyrsFund = Math.Round(grossEarnings * MartyrsFundRate, 2, MidpointRounding.AwayFromZero);
+            martyrsFund = Math.Round(
+                grossEarnings * MartyrsFundRate,
+                2,
+                MidpointRounding.AwayFromZero
+            );
             if (martyrsFund > 0)
             {
-                statutoryLines.Add(new PayrollLineItem
-                {
-                    LineType = PayrollLineType.MartyrsFund,
-                    Description = "Martyrs & Victims Fund Contribution (0.05%)",
-                    Amount = martyrsFund,
-                    CalculationDetails = "Law No. 16 of 2018 amended by Law No. 4 of 2021"
-                });
+                statutoryLines.Add(
+                    new PayrollLineItem
+                    {
+                        LineType = PayrollLineType.MartyrsFund,
+                        Description = "Martyrs & Victims Fund Contribution (0.05%)",
+                        Amount = martyrsFund,
+                        CalculationDetails = "Law No. 16 of 2018 amended by Law No. 4 of 2021",
+                    }
+                );
             }
         }
         else
         {
-            statutoryLines.Add(new PayrollLineItem
-            {
-                LineType = PayrollLineType.MartyrsFund,
-                Description = "Martyrs & Victims Fund (Statutory Exemption)",
-                Amount = 0m,
-                CalculationDetails = $"Statutorily exempt irregular worker ({wageBasis})"
-            });
+            statutoryLines.Add(
+                new PayrollLineItem
+                {
+                    LineType = PayrollLineType.MartyrsFund,
+                    Description = "Martyrs & Victims Fund (Statutory Exemption)",
+                    Amount = 0m,
+                    CalculationDetails = $"Statutorily exempt irregular worker ({wageBasis})",
+                }
+            );
         }
 
         // 4. Other Authorized Recorded Deductions (Phase 05 Approved Deductions)
         decimal totalAuthorizedDeductions = 0m;
         var approvedDeductions = components
-            .Where(c => c.Category == CompensationComponentCategory.Deduction &&
-                        IsComponentActiveInPeriod(c, periodStartDate, periodEndDate))
+            .Where(c =>
+                c.Category == CompensationComponentCategory.Deduction
+                && IsComponentActiveInPeriod(c, periodStartDate, periodEndDate)
+            )
             .ToList();
 
         foreach (var deduction in approvedDeductions)
         {
             totalAuthorizedDeductions += deduction.Amount;
-            statutoryLines.Add(new PayrollLineItem
-            {
-                LineType = PayrollLineType.AuthorizedDeduction,
-                Description = deduction.Title,
-                Amount = deduction.Amount,
-                SourceEntityId = deduction.Id,
-                CalculationDetails = "Approved employer/employee deduction"
-            });
+            statutoryLines.Add(
+                new PayrollLineItem
+                {
+                    LineType = PayrollLineType.AuthorizedDeduction,
+                    Description = deduction.Title,
+                    Amount = deduction.Amount,
+                    SourceEntityId = deduction.Id,
+                    CalculationDetails = "Approved employer/employee deduction",
+                }
+            );
         }
 
         // 5. Total Employee Withholdings & Net Payable Reconciliation
-        var totalEmployeeStatutoryWithholdings = employeeSocialInsurance + monthlyIncomeTax + martyrsFund;
-        var netPayable = grossEarnings - totalEmployeeStatutoryWithholdings - totalAuthorizedDeductions;
+        var totalEmployeeStatutoryWithholdings =
+            employeeSocialInsurance + monthlyIncomeTax + martyrsFund;
+        var netPayable =
+            grossEarnings - totalEmployeeStatutoryWithholdings - totalAuthorizedDeductions;
 
         if (netPayable < 0)
         {
-            reviewReasons.Add($"Deductions and statutory withholdings ({totalEmployeeStatutoryWithholdings + totalAuthorizedDeductions:N2} EGP) exceed gross earnings ({grossEarnings:N2} EGP).");
+            reviewReasons.Add(
+                $"Deductions and statutory withholdings ({totalEmployeeStatutoryWithholdings + totalAuthorizedDeductions:N2} EGP) exceed gross earnings ({grossEarnings:N2} EGP)."
+            );
             netPayable = 0m;
         }
 
@@ -262,7 +312,8 @@ public class EgyptianStatutoryCalculator : IEgyptianStatutoryCalculator
     /// </summary>
     private static decimal CalculateAnnualTax(decimal annualTaxableIncome)
     {
-        if (annualTaxableIncome <= 0) return 0m;
+        if (annualTaxableIncome <= 0)
+            return 0m;
 
         decimal totalTax = 0m;
 
@@ -270,27 +321,32 @@ public class EgyptianStatutoryCalculator : IEgyptianStatutoryCalculator
         if (annualTaxableIncome <= 600_000m)
         {
             // Bracket 1: 0 to 40,000 (0%)
-            if (annualTaxableIncome <= 40_000m) return 0m;
+            if (annualTaxableIncome <= 40_000m)
+                return 0m;
 
             // Bracket 2: 40,001 to 55,000 (10%, max 1,500)
             var slice2 = Math.Min(annualTaxableIncome - 40_000m, 15_000m);
             totalTax += slice2 * 0.10m;
-            if (annualTaxableIncome <= 55_000m) return totalTax;
+            if (annualTaxableIncome <= 55_000m)
+                return totalTax;
 
             // Bracket 3: 55,001 to 70,000 (15%, max 2,250)
             var slice3 = Math.Min(annualTaxableIncome - 55_000m, 15_000m);
             totalTax += slice3 * 0.15m;
-            if (annualTaxableIncome <= 70_000m) return totalTax;
+            if (annualTaxableIncome <= 70_000m)
+                return totalTax;
 
             // Bracket 4: 70,001 to 200,000 (20%, max 26,000)
             var slice4 = Math.Min(annualTaxableIncome - 70_000m, 130_000m);
             totalTax += slice4 * 0.20m;
-            if (annualTaxableIncome <= 200_000m) return totalTax;
+            if (annualTaxableIncome <= 200_000m)
+                return totalTax;
 
             // Bracket 5: 200,001 to 400,000 (22.5%, max 45,000)
             var slice5 = Math.Min(annualTaxableIncome - 200_000m, 200_000m);
             totalTax += slice5 * 0.225m;
-            if (annualTaxableIncome <= 400_000m) return totalTax;
+            if (annualTaxableIncome <= 400_000m)
+                return totalTax;
 
             // Bracket 6: 400,001 to 600,000 (25%)
             var slice6 = annualTaxableIncome - 400_000m;
@@ -397,7 +453,11 @@ public class EgyptianStatutoryCalculator : IEgyptianStatutoryCalculator
         return totalTax;
     }
 
-    private static bool IsComponentActiveInPeriod(CompensationComponent component, DateOnly periodStart, DateOnly periodEnd)
+    private static bool IsComponentActiveInPeriod(
+        CompensationComponent component,
+        DateOnly periodStart,
+        DateOnly periodEnd
+    )
     {
         if (component.Status != CompensationComponentStatus.Active)
         {
@@ -409,7 +469,7 @@ public class EgyptianStatutoryCalculator : IEgyptianStatutoryCalculator
             return component.EffectiveFrom >= periodStart && component.EffectiveFrom <= periodEnd;
         }
 
-        return component.EffectiveFrom <= periodEnd &&
-               (!component.EffectiveTo.HasValue || component.EffectiveTo.Value >= periodStart);
+        return component.EffectiveFrom <= periodEnd
+            && (!component.EffectiveTo.HasValue || component.EffectiveTo.Value >= periodStart);
     }
 }

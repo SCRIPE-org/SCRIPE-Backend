@@ -2,7 +2,8 @@ using FluentValidation;
 
 namespace Hrms.Application.Commands;
 
-public sealed class UpdateWorkScheduleCommandValidator : AbstractValidator<UpdateWorkScheduleCommand>
+public sealed class UpdateWorkScheduleCommandValidator
+    : AbstractValidator<UpdateWorkScheduleCommand>
 {
     public UpdateWorkScheduleCommandValidator()
     {

@@ -13,5 +13,6 @@ public interface IScheduleAwareLeaveCalculator
         DateOnly startDate,
         DateOnly endDate,
         Guid? branchId = null,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 }

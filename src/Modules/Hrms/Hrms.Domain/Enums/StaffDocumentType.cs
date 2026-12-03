@@ -14,5 +14,5 @@ public enum StaffDocumentType
     CriminalRecordCheck = 6,
     SocialInsuranceForm = 7,
     TaxDocument = 8,
-    Other = 99
+    Other = 99,
 }

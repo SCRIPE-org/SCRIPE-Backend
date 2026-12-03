@@ -9,5 +9,5 @@ public enum MilitaryStatus
     Exempt = 1,
     Completed = 2,
     Postponed = 3,
-    CurrentlyServing = 4
+    CurrentlyServing = 4,
 }

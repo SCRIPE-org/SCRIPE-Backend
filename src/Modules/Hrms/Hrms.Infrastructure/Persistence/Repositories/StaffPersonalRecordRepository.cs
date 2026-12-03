@@ -5,29 +5,44 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hrms.Infrastructure.Persistence.Repositories;
 
-public class StaffPersonalRecordRepository : Repository<StaffPersonalRecord, Guid>, IStaffPersonalRecordRepository
+public class StaffPersonalRecordRepository
+    : Repository<StaffPersonalRecord, Guid>,
+        IStaffPersonalRecordRepository
 {
-    public StaffPersonalRecordRepository(HrmsDbContext context) : base(context)
-    {
-    }
+    public StaffPersonalRecordRepository(HrmsDbContext context)
+        : base(context) { }
 
-    public async Task<StaffPersonalRecord?> GetByStaffMemberIdAsync(Guid staffMemberId, CancellationToken ct = default)
+    public async Task<StaffPersonalRecord?> GetByStaffMemberIdAsync(
+        Guid staffMemberId,
+        CancellationToken ct = default
+    )
     {
-        return await Context.Set<StaffPersonalRecord>()
+        return await Context
+            .Set<StaffPersonalRecord>()
             .FirstOrDefaultAsync(r => r.StaffMemberId == staffMemberId, ct);
     }
 
-    public async Task<bool> ExistsForStaffMemberAsync(Guid staffMemberId, CancellationToken ct = default)
+    public async Task<bool> ExistsForStaffMemberAsync(
+        Guid staffMemberId,
+        CancellationToken ct = default
+    )
     {
-        return await Context.Set<StaffPersonalRecord>()
+        return await Context
+            .Set<StaffPersonalRecord>()
             .AsNoTracking()
             .AnyAsync(r => r.StaffMemberId == staffMemberId, ct);
     }
 
-    public async Task<bool> ExistsByNationalIdAsync(Guid tenantId, string nationalId, Guid? excludeStaffMemberId = null, CancellationToken ct = default)
+    public async Task<bool> ExistsByNationalIdAsync(
+        Guid tenantId,
+        string nationalId,
+        Guid? excludeStaffMemberId = null,
+        CancellationToken ct = default
+    )
     {
         var trimmed = nationalId.Trim();
-        var query = Context.Set<StaffPersonalRecord>()
+        var query = Context
+            .Set<StaffPersonalRecord>()
             .AsNoTracking()
             .Where(r => !r.IsDeleted && r.TenantId == tenantId && r.NationalId == trimmed);
 

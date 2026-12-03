@@ -8,6 +8,5 @@ public enum PayrollRunStatus
     Draft = 1,
     NeedsReview = 2,
     ReadyForApproval = 3,
-    Finalized = 4
+    Finalized = 4,
 }
-

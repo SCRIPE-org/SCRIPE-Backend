@@ -17,16 +17,21 @@ public sealed class DepartmentSearchSpec : Specification<Department>
     private readonly bool _includeCode;
 
     public DepartmentSearchSpec(string search)
-        : this(search, includeName: true, includeNameEn: true, includeNameAr: true, includeCode: true)
-    {
-    }
+        : this(
+            search,
+            includeName: true,
+            includeNameEn: true,
+            includeNameAr: true,
+            includeCode: true
+        ) { }
 
     public DepartmentSearchSpec(
         string search,
         bool includeName,
         bool includeNameEn,
         bool includeNameAr,
-        bool includeCode)
+        bool includeCode
+    )
     {
         _search = search.Trim().ToLowerInvariant();
         _includeName = includeName;
@@ -36,8 +41,9 @@ public sealed class DepartmentSearchSpec : Specification<Department>
     }
 
     public override Expression<Func<Department, bool>> ToExpression() =>
-        e => (_includeName && e.Name.ToLower().Contains(_search))
-          || (_includeNameEn && e.NameEn.ToLower().Contains(_search))
-          || (_includeNameAr && e.NameAr.ToLower().Contains(_search))
-          || (_includeCode && e.Code.ToLower().Contains(_search));
+        e =>
+            (_includeName && e.Name.ToLower().Contains(_search))
+            || (_includeNameEn && e.NameEn.ToLower().Contains(_search))
+            || (_includeNameAr && e.NameAr.ToLower().Contains(_search))
+            || (_includeCode && e.Code.ToLower().Contains(_search));
 }

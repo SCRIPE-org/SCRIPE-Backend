@@ -2,7 +2,8 @@ using FluentValidation;
 
 namespace Hrms.Application.Commands;
 
-public sealed class DeleteJobDefinitionCommandValidator : AbstractValidator<DeleteJobDefinitionCommand>
+public sealed class DeleteJobDefinitionCommandValidator
+    : AbstractValidator<DeleteJobDefinitionCommand>
 {
     public DeleteJobDefinitionCommandValidator()
     {

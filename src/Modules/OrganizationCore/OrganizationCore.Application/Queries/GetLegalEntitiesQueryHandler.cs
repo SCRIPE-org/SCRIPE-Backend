@@ -21,7 +21,8 @@ public sealed class GetLegalEntitiesQueryHandler
     public GetLegalEntitiesQueryHandler(
         ILegalEntityRepository repository,
         SecureIdMapper ids,
-        IRestrictedFieldsResolver? restrictedFieldsResolver = null)
+        IRestrictedFieldsResolver? restrictedFieldsResolver = null
+    )
     {
         _repository = repository;
         _ids = ids;
@@ -37,35 +38,46 @@ public sealed class GetLegalEntitiesQueryHandler
             ? await _restrictedFieldsResolver.GetRestrictedFieldsAsync("legal-entities", ct)
             : null;
 
-        if (!string.IsNullOrWhiteSpace(request.Search) &&
-            restricted is not null &&
-            restricted.Contains("Name", StringComparer.OrdinalIgnoreCase))
+        if (
+            !string.IsNullOrWhiteSpace(request.Search)
+            && restricted is not null
+            && restricted.Contains("Name", StringComparer.OrdinalIgnoreCase)
+        )
         {
             return new PagedResult<LegalEntityListResponse>(
                 Array.Empty<LegalEntityListResponse>(),
                 0,
                 request.Page,
-                request.PageSize);
+                request.PageSize
+            );
         }
 
-        var effectiveSortBy = SortCriteriaHelper.SuppressRestrictedSortBy(request.SortBy, restricted);
-        var effectiveSortDirection = effectiveSortBy is null && !string.IsNullOrWhiteSpace(request.SortBy)
-            ? null
-            : request.SortDirection;
+        var effectiveSortBy = SortCriteriaHelper.SuppressRestrictedSortBy(
+            request.SortBy,
+            restricted
+        );
+        var effectiveSortDirection =
+            effectiveSortBy is null && !string.IsNullOrWhiteSpace(request.SortBy)
+                ? null
+                : request.SortDirection;
 
-        var (items, totalCount) = !string.IsNullOrWhiteSpace(effectiveSortBy) || !string.IsNullOrWhiteSpace(effectiveSortDirection)
-            ? await _repository.GetPagedSortedAsync(
-                request.Page,
-                request.PageSize,
-                request.Search,
-                effectiveSortBy,
-                effectiveSortDirection,
-                ct)
-            : await _repository.GetPagedAsync(
-                request.Page,
-                request.PageSize,
-                request.Search,
-                ct);
+        var (items, totalCount) =
+            !string.IsNullOrWhiteSpace(effectiveSortBy)
+            || !string.IsNullOrWhiteSpace(effectiveSortDirection)
+                ? await _repository.GetPagedSortedAsync(
+                    request.Page,
+                    request.PageSize,
+                    request.Search,
+                    effectiveSortBy,
+                    effectiveSortDirection,
+                    ct
+                )
+                : await _repository.GetPagedAsync(
+                    request.Page,
+                    request.PageSize,
+                    request.Search,
+                    ct
+                );
 
         var dtos = items.Select(item => item.ToListResponse(_ids)).ToList();
         return new PagedResult<LegalEntityListResponse>(

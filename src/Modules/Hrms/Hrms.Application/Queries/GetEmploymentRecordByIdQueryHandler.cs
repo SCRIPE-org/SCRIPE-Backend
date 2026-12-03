@@ -1,8 +1,8 @@
+using AstraFlow.Mapper;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mapper;
-using AstraFlow.Mediator;
 using Hrms.Application.DTOs;
 using Hrms.Application.Mapping;
 using Hrms.Domain.Interfaces;
@@ -26,7 +26,8 @@ public sealed class GetEmploymentRecordByIdQueryHandler
         IIdEncryptionService idEncryption,
         SecureIdMapper ids,
         ILocalizer localizer,
-        IStaffMemberRepository? staffMemberRepository = null)
+        IStaffMemberRepository? staffMemberRepository = null
+    )
     {
         _repository = repository;
         _idEncryption = idEncryption;
@@ -37,14 +38,16 @@ public sealed class GetEmploymentRecordByIdQueryHandler
 
     public async Task<Result<EmploymentRecordResponse>> Handle(
         GetEmploymentRecordByIdQuery request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var decrypted = _idEncryption.TryDecrypt(request.Id);
         if (decrypted is null || decrypted == Guid.Empty)
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("employmentRecord") }]);
+                _l["entity.invalidId", new { entity = _l.Entity("employmentRecord") }]
+            );
         }
         var id = decrypted.Value;
 
@@ -57,7 +60,8 @@ public sealed class GetEmploymentRecordByIdQueryHandler
         var response = entity.ToResponse(_ids);
         if (_staffMemberRepository != null && !string.IsNullOrWhiteSpace(entity.StaffMemberId))
         {
-            var sid = _idEncryption.TryDecrypt(entity.StaffMemberId)
+            var sid =
+                _idEncryption.TryDecrypt(entity.StaffMemberId)
                 ?? (Guid.TryParse(entity.StaffMemberId, out var parsed) ? parsed : (Guid?)null);
             if (sid.HasValue && sid.Value != Guid.Empty)
             {
@@ -67,7 +71,7 @@ public sealed class GetEmploymentRecordByIdQueryHandler
                     response = response with
                     {
                         StaffMemberCode = staff.EmployeeCode,
-                        StaffMemberName = staff.DisplayName
+                        StaffMemberName = staff.DisplayName,
                     };
                 }
             }

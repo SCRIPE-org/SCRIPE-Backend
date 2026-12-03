@@ -63,7 +63,6 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 RequiredModule: "Hrms",
                 RequiredFeature: "Hrms.Enabled"
             ),
-
             // ── Interviews ──
             new(
                 Resource: "interviews",

@@ -27,7 +27,10 @@ public sealed record GetExpiringContractsReportQuery(
 }
 
 public sealed class GetExpiringContractsReportQueryHandler
-    : IRequestHandler<GetExpiringContractsReportQuery, Result<PagedResult<ExpiringContractReportItemDto>>>
+    : IRequestHandler<
+        GetExpiringContractsReportQuery,
+        Result<PagedResult<ExpiringContractReportItemDto>>
+    >
 {
     private readonly IHrmsOverviewRepository _overviewRepo;
     private readonly IIdEncryptionService _idEncryption;
@@ -40,7 +43,8 @@ public sealed class GetExpiringContractsReportQueryHandler
         IIdEncryptionService idEncryption,
         ICurrentUser? currentUser = null,
         IOperationalScopeAccessResolver? scopeResolver = null,
-        IRestrictedFieldsResolver? restrictedFieldsResolver = null)
+        IRestrictedFieldsResolver? restrictedFieldsResolver = null
+    )
     {
         _overviewRepo = overviewRepo;
         _idEncryption = idEncryption;
@@ -51,7 +55,8 @@ public sealed class GetExpiringContractsReportQueryHandler
 
     public async Task<Result<PagedResult<ExpiringContractReportItemDto>>> Handle(
         GetExpiringContractsReportQuery query,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         Guid? branchGuid = null;
         if (!string.IsNullOrEmpty(query.BranchId))
@@ -59,12 +64,24 @@ public sealed class GetExpiringContractsReportQueryHandler
             branchGuid = _idEncryption.TryDecrypt(query.BranchId);
             if (!branchGuid.HasValue || branchGuid.Value == Guid.Empty)
             {
-                return Error.Validation(ErrorCodes.InvalidFormat, "Invalid branch filter identifier.");
+                return Error.Validation(
+                    ErrorCodes.InvalidFormat,
+                    "Invalid branch filter identifier."
+                );
             }
 
-            if (!await HrmsBranchScopeHelper.CanAccessExplicitBranchAsync(_scopeResolver, _currentUser, branchGuid.Value, ct))
+            if (
+                !await HrmsBranchScopeHelper.CanAccessExplicitBranchAsync(
+                    _scopeResolver,
+                    _currentUser,
+                    branchGuid.Value,
+                    ct
+                )
+            )
             {
-                return Error.Forbidden("Access to expiring contracts report in this branch is not authorized.");
+                return Error.Forbidden(
+                    "Access to expiring contracts report in this branch is not authorized."
+                );
             }
         }
 
@@ -78,52 +95,99 @@ public sealed class GetExpiringContractsReportQueryHandler
                 _scopeResolver,
                 _currentUser,
                 _overviewRepo.GetDistinctStaffBranchIdsAsync,
-                ct);
+                ct
+            );
 
         if (shortCircuitEmpty)
         {
             return Result<PagedResult<ExpiringContractReportItemDto>>.Success(
-                new PagedResult<ExpiringContractReportItemDto>(Array.Empty<ExpiringContractReportItemDto>(), 0, page, pageSize));
+                new PagedResult<ExpiringContractReportItemDto>(
+                    Array.Empty<ExpiringContractReportItemDto>(),
+                    0,
+                    page,
+                    pageSize
+                )
+            );
         }
 
         var restricted = _restrictedFieldsResolver is not null
             ? await _restrictedFieldsResolver.GetRestrictedFieldsAsync("employment-contracts", ct)
             : null;
-        var effectiveSortBy = SortCriteriaHelper.SuppressRestrictedSortBy(query.SortBy, restricted, "basesalary");
-        var effectiveSortDirection = effectiveSortBy is null && !string.IsNullOrWhiteSpace(query.SortBy)
-            ? null
-            : query.SortDirection;
+        var effectiveSortBy = SortCriteriaHelper.SuppressRestrictedSortBy(
+            query.SortBy,
+            restricted,
+            "basesalary"
+        );
+        var effectiveSortDirection =
+            effectiveSortBy is null && !string.IsNullOrWhiteSpace(query.SortBy)
+                ? null
+                : query.SortDirection;
 
-        var (items, totalCount) = (!string.IsNullOrWhiteSpace(effectiveSortBy) || !string.IsNullOrWhiteSpace(effectiveSortDirection))
-            ? await _overviewRepo.GetExpiringContractsSortedAsync(
-                page, pageSize, daysAhead, branchGuid, allowedBranchIds, effectiveSortBy, effectiveSortDirection, ct)
+        var (items, totalCount) =
+            (
+                !string.IsNullOrWhiteSpace(effectiveSortBy)
+                || !string.IsNullOrWhiteSpace(effectiveSortDirection)
+            )
+                ? await _overviewRepo.GetExpiringContractsSortedAsync(
+                    page,
+                    pageSize,
+                    daysAhead,
+                    branchGuid,
+                    allowedBranchIds,
+                    effectiveSortBy,
+                    effectiveSortDirection,
+                    ct
+                )
             : allowedBranchIds is not null
-            ? await _overviewRepo.GetExpiringContractsByBranchesAsync(page, pageSize, daysAhead, allowedBranchIds, ct)
-            : await _overviewRepo.GetExpiringContractsAsync(page, pageSize, daysAhead, branchGuid, ct);
+                ? await _overviewRepo.GetExpiringContractsByBranchesAsync(
+                    page,
+                    pageSize,
+                    daysAhead,
+                    allowedBranchIds,
+                    ct
+                )
+            : await _overviewRepo.GetExpiringContractsAsync(
+                page,
+                pageSize,
+                daysAhead,
+                branchGuid,
+                ct
+            );
 
         if (postFilterFallback && items.Count > 0)
         {
-            var candidateBranches = items.Where(i => i.HomeBranchId.HasValue).Select(i => i.HomeBranchId!.Value);
-            var allowed = await HrmsBranchScopeHelper.ResolveAccessibleBranchesAsync(_scopeResolver, _currentUser, candidateBranches, ct);
+            var candidateBranches = items
+                .Where(i => i.HomeBranchId.HasValue)
+                .Select(i => i.HomeBranchId!.Value);
+            var allowed = await HrmsBranchScopeHelper.ResolveAccessibleBranchesAsync(
+                _scopeResolver,
+                _currentUser,
+                candidateBranches,
+                ct
+            );
             if (allowed is not null)
             {
-                items = items.Where(i => i.HomeBranchId.HasValue && allowed.Contains(i.HomeBranchId.Value)).ToList();
+                items = items
+                    .Where(i => i.HomeBranchId.HasValue && allowed.Contains(i.HomeBranchId.Value))
+                    .ToList();
                 totalCount = items.Count;
             }
         }
 
-        var dtos = items.Select(i => new ExpiringContractReportItemDto(
-            _idEncryption.Encrypt(i.ContractId),
-            i.ContractNumber,
-            _idEncryption.Encrypt(i.StaffMemberId),
-            $"{i.StaffFirstName} {i.StaffLastName}".Trim(),
-            i.HomeBranchId.HasValue ? _idEncryption.Encrypt(i.HomeBranchId.Value) : null,
-            i.ContractType,
-            DateOnly.FromDateTime(i.StartDate),
-            i.EndDate.HasValue ? DateOnly.FromDateTime(i.EndDate.Value) : null,
-            i.DaysRemaining,
-            i.Status
-        )).ToList();
+        var dtos = items
+            .Select(i => new ExpiringContractReportItemDto(
+                _idEncryption.Encrypt(i.ContractId),
+                i.ContractNumber,
+                _idEncryption.Encrypt(i.StaffMemberId),
+                $"{i.StaffFirstName} {i.StaffLastName}".Trim(),
+                i.HomeBranchId.HasValue ? _idEncryption.Encrypt(i.HomeBranchId.Value) : null,
+                i.ContractType,
+                DateOnly.FromDateTime(i.StartDate),
+                i.EndDate.HasValue ? DateOnly.FromDateTime(i.EndDate.Value) : null,
+                i.DaysRemaining,
+                i.Status
+            ))
+            .ToList();
 
         var paged = new PagedResult<ExpiringContractReportItemDto>(
             dtos,
@@ -135,4 +199,3 @@ public sealed class GetExpiringContractsReportQueryHandler
         return Result<PagedResult<ExpiringContractReportItemDto>>.Success(paged);
     }
 }
-

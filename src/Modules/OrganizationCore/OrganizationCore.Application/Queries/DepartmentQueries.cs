@@ -27,7 +27,8 @@ public sealed record GetDepartmentsQuery(
 /// </summary>
 public sealed record GetDepartmentByIdQuery(string Id)
     : IQuery<Result<DepartmentResponse>>,
-        ICacheable, IRequireFeature
+        ICacheable,
+        IRequireFeature
 {
     public string RequiredFeatureName => "OrganizationCore.Enabled";
     public string CacheKey => $"Departments:{Id}";

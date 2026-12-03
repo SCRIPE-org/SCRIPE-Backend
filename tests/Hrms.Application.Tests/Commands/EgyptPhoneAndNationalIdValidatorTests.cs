@@ -1,5 +1,5 @@
-using AstraFlow.Mapper;
 using AstraFlow.Assertions;
+using AstraFlow.Mapper;
 using Core.Application.Abstractions;
 using Core.Application.Localization;
 using Core.Domain.Utilities;
@@ -32,7 +32,10 @@ public sealed class EgyptPhoneAndNationalIdValidatorTests
     [InlineData("+447911123456", "+447911123456")]
     [InlineData("+966501234567", "+966501234567")]
     [InlineData("+14155552671", "+14155552671")]
-    public void ValidateAndNormalizePhone_ValidInputs_ShouldPassAndNormalize(string input, string expectedNormalized)
+    public void ValidateAndNormalizePhone_ValidInputs_ShouldPassAndNormalize(
+        string input,
+        string expectedNormalized
+    )
     {
         var result = EgyptPhoneAndNationalIdValidator.ValidateAndNormalizePhone(input);
         result.IsValid.Should().BeTrue($"'{input}' should be valid");
@@ -41,19 +44,19 @@ public sealed class EgyptPhoneAndNationalIdValidatorTests
 
     [Theory]
     [InlineData("   ")]
-    [InlineData("0101234567")]         // 10 digits
-    [InlineData("010123456789")]       // 12 digits
-    [InlineData("+20101234567")]       // 10 national digits
-    [InlineData("+2010123456789")]     // 12 national digits
-    [InlineData("01312345678")]        // Invalid EG prefix 013
-    [InlineData("01412345678")]        // Invalid EG prefix 014
-    [InlineData("01612345678")]        // Invalid EG prefix 016
-    [InlineData("01912345678")]        // Invalid EG prefix 019
-    [InlineData("+201912345678")]      // Invalid EG prefix via +20
-    [InlineData("010abc45678")]        // Letters
-    [InlineData("12345")]              // Too short
-    [InlineData("+20001012345678")]    // Double trunk 0
-    [InlineData("010-1234+5678")]      // Mid '+'
+    [InlineData("0101234567")] // 10 digits
+    [InlineData("010123456789")] // 12 digits
+    [InlineData("+20101234567")] // 10 national digits
+    [InlineData("+2010123456789")] // 12 national digits
+    [InlineData("01312345678")] // Invalid EG prefix 013
+    [InlineData("01412345678")] // Invalid EG prefix 014
+    [InlineData("01612345678")] // Invalid EG prefix 016
+    [InlineData("01912345678")] // Invalid EG prefix 019
+    [InlineData("+201912345678")] // Invalid EG prefix via +20
+    [InlineData("010abc45678")] // Letters
+    [InlineData("12345")] // Too short
+    [InlineData("+20001012345678")] // Double trunk 0
+    [InlineData("010-1234+5678")] // Mid '+'
     public void ValidateAndNormalizePhone_InvalidInputs_ShouldFail(string input)
     {
         var result = EgyptPhoneAndNationalIdValidator.ValidateAndNormalizePhone(input);
@@ -66,7 +69,10 @@ public sealed class EgyptPhoneAndNationalIdValidatorTests
     [InlineData("30112318800019")] // 2001-12-31 Abroad
     public void ValidateEgyptianNationalId_ValidIds_ShouldPass(string nationalId)
     {
-        var res = EgyptPhoneAndNationalIdValidator.ValidateEgyptianNationalId(nationalId, new DateTime(2026, 11, 26));
+        var res = EgyptPhoneAndNationalIdValidator.ValidateEgyptianNationalId(
+            nationalId,
+            new DateTime(2026, 11, 26)
+        );
         res.IsValid.Should().BeTrue();
     }
 
@@ -82,11 +88,14 @@ public sealed class EgyptPhoneAndNationalIdValidatorTests
     [InlineData("29005150001234")] // Unrecognized governorate 00
     [InlineData("39901010101234")] // Future DOB 2099
     [InlineData("2900515010123A")] // Contains letter
-    [InlineData("2900515010123")]  // 13 digits
-    [InlineData("290051501012345")]// 15 digits
+    [InlineData("2900515010123")] // 13 digits
+    [InlineData("290051501012345")] // 15 digits
     public void ValidateEgyptianNationalId_InvalidIds_ShouldFail(string nationalId)
     {
-        var res = EgyptPhoneAndNationalIdValidator.ValidateEgyptianNationalId(nationalId, new DateTime(2026, 11, 26));
+        var res = EgyptPhoneAndNationalIdValidator.ValidateEgyptianNationalId(
+            nationalId,
+            new DateTime(2026, 11, 26)
+        );
         res.IsValid.Should().BeFalse($"'{nationalId}' must be rejected");
     }
 
@@ -95,9 +104,27 @@ public sealed class EgyptPhoneAndNationalIdValidatorTests
     {
         var validator = new UpsertStaffPersonalRecordCommandValidator();
         var req = new UpsertStaffPersonalRecordRequest(
-            null, null, "British", null, null,
+            null,
+            null,
+            "British",
+            null,
+            null,
             "00123456789012", // 14 digits with leading zeros, not matching EG century/gov rules
-            null, null, null, null, "+447911123456", 0, null, null, null, null, null, null, null, null);
+            null,
+            null,
+            null,
+            null,
+            "+447911123456",
+            0,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null
+        );
 
         var result = validator.Validate(new UpsertStaffPersonalRecordCommand("enc-1", req));
         result.IsValid.Should().BeTrue();
@@ -108,9 +135,27 @@ public sealed class EgyptPhoneAndNationalIdValidatorTests
     {
         var validator = new UpsertStaffPersonalRecordCommandValidator();
         var req = new UpsertStaffPersonalRecordRequest(
-            null, null, "Egyptian", null, null,
+            null,
+            null,
+            "Egyptian",
+            null,
+            null,
             "29005150101234",
-            null, null, "Ali", "Brother", "01912345678", 0, null, null, null, null, null, null, null, null);
+            null,
+            null,
+            "Ali",
+            "Brother",
+            "01912345678",
+            0,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null
+        );
 
         var result = validator.Validate(new UpsertStaffPersonalRecordCommand("enc-1", req));
         result.IsValid.Should().BeFalse();
@@ -123,10 +168,19 @@ public sealed class EgyptPhoneAndNationalIdValidatorTests
         var tenantId = Guid.NewGuid();
         var staffId = Guid.NewGuid();
         var staffRepo = Substitute.For<IStaffMemberRepository>();
-        staffRepo.GetByIdAsync(staffId, Arg.Any<CancellationToken>()).Returns(new StaffMember { Id = staffId, TenantId = tenantId });
+        staffRepo
+            .GetByIdAsync(staffId, Arg.Any<CancellationToken>())
+            .Returns(new StaffMember { Id = staffId, TenantId = tenantId });
 
         var personalRepo = Substitute.For<IStaffPersonalRecordRepository>();
-        personalRepo.ExistsByNationalIdAsync(tenantId, "29005150101234", staffId, Arg.Any<CancellationToken>()).Returns(true);
+        personalRepo
+            .ExistsByNationalIdAsync(
+                tenantId,
+                "29005150101234",
+                staffId,
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
 
         var enc = Substitute.For<IIdEncryptionService>();
         enc.TryDecrypt("enc-staff").Returns(staffId);
@@ -135,14 +189,41 @@ public sealed class EgyptPhoneAndNationalIdValidatorTests
         user.TenantId.Returns(tenantId);
 
         var handler = new UpsertStaffPersonalRecordCommandHandler(
-            staffRepo, personalRepo, enc, Substitute.For<IHrmsUnitOfWork>(), new AstraFlow.Mapper.SecureIdMapper(new AstraFlow.Testing.TestSecureIdCodec()), user);
+            staffRepo,
+            personalRepo,
+            enc,
+            Substitute.For<IHrmsUnitOfWork>(),
+            new AstraFlow.Mapper.SecureIdMapper(new AstraFlow.Testing.TestSecureIdCodec()),
+            user
+        );
 
         var req = new UpsertStaffPersonalRecordRequest(
-            null, null, "Egyptian", null, null,
+            null,
+            null,
+            "Egyptian",
+            null,
+            null,
             "29005150101234",
-            null, null, null, null, null, 0, null, null, null, null, null, null, null, null);
+            null,
+            null,
+            null,
+            null,
+            null,
+            0,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null
+        );
 
-        var res = await handler.Handle(new UpsertStaffPersonalRecordCommand("enc-staff", req), CancellationToken.None);
+        var res = await handler.Handle(
+            new UpsertStaffPersonalRecordCommand("enc-staff", req),
+            CancellationToken.None
+        );
         res.IsSuccess.Should().BeFalse();
         res.Error.Code.Should().Be("DuplicateNationalId");
     }
@@ -151,12 +232,51 @@ public sealed class EgyptPhoneAndNationalIdValidatorTests
     public void CreateStaffMemberAndCandidateValidators_InvalidEgyptMobile_ShouldFail()
     {
         var staffValidator = new CreateStaffMemberCommandValidator();
-        staffValidator.Validate(new CreateStaffMemberCommand(null, "Ahmed", "Ali", Email: null, Phone: "01912345678")).IsValid.Should().BeFalse();
-        staffValidator.Validate(new CreateStaffMemberCommand(null, "Ahmed", "Ali", Email: null, Phone: "01012345678")).IsValid.Should().BeTrue();
-        staffValidator.Validate(new CreateStaffMemberCommand(null, "John", "Doe", Email: null, Phone: "+447911123456")).IsValid.Should().BeTrue();
+        staffValidator
+            .Validate(
+                new CreateStaffMemberCommand(
+                    null,
+                    "Ahmed",
+                    "Ali",
+                    Email: null,
+                    Phone: "01912345678"
+                )
+            )
+            .IsValid.Should()
+            .BeFalse();
+        staffValidator
+            .Validate(
+                new CreateStaffMemberCommand(
+                    null,
+                    "Ahmed",
+                    "Ali",
+                    Email: null,
+                    Phone: "01012345678"
+                )
+            )
+            .IsValid.Should()
+            .BeTrue();
+        staffValidator
+            .Validate(
+                new CreateStaffMemberCommand(
+                    null,
+                    "John",
+                    "Doe",
+                    Email: null,
+                    Phone: "+447911123456"
+                )
+            )
+            .IsValid.Should()
+            .BeTrue();
 
         var candValidator = new CreateCandidateCommandValidator();
-        candValidator.Validate(new CreateCandidateCommand("Sara", Phone: "0101234567")).IsValid.Should().BeFalse();
-        candValidator.Validate(new CreateCandidateCommand("Sara", Phone: "+201512345678")).IsValid.Should().BeTrue();
+        candValidator
+            .Validate(new CreateCandidateCommand("Sara", Phone: "0101234567"))
+            .IsValid.Should()
+            .BeFalse();
+        candValidator
+            .Validate(new CreateCandidateCommand("Sara", Phone: "+201512345678"))
+            .IsValid.Should()
+            .BeTrue();
     }
 }

@@ -71,7 +71,14 @@ public sealed class UpdateDepartmentFieldRestrictionTests
         _repository.GetByIdAsync(_departmentId, Arg.Any<CancellationToken>()).Returns(_entity);
         _branchRepository
             .GetByIdAsync(_branchId, Arg.Any<CancellationToken>())
-            .Returns(new OrganizationCore.Domain.Entities.Branch { Id = _branchId, TenantId = _ownTenantId, IsActive = true });
+            .Returns(
+                new OrganizationCore.Domain.Entities.Branch
+                {
+                    Id = _branchId,
+                    TenantId = _ownTenantId,
+                    IsActive = true,
+                }
+            );
 
         _handler = new UpdateDepartmentCommandHandler(
             _repository,

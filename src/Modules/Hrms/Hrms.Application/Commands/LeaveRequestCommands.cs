@@ -1,21 +1,22 @@
-using Core.Application.Idempotency;
-using Hrms.Application.Mapping;
 using AstraFlow.Mapper;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 using Hrms.Application.Abstractions;
 using Hrms.Application.DTOs;
+using Hrms.Application.Mapping;
+using Hrms.Application.Services;
 using Hrms.Domain.Entities;
 using Hrms.Domain.Enums;
 using Hrms.Domain.Interfaces;
-using Hrms.Application.Services;
 
 namespace Hrms.Application.Commands;
 
-public sealed record SubmitLeaveRequestCommand(
-    CreateLeaveRequestRequest Request
-) : ICommand<LeaveRequestResponse>, IRequireFeature, IIdempotentCommand
+public sealed record SubmitLeaveRequestCommand(CreateLeaveRequestRequest Request)
+    : ICommand<LeaveRequestResponse>,
+        IRequireFeature,
+        IIdempotentCommand
 {
     public string RequiredFeatureName => "Hrms.Enabled";
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
@@ -39,7 +40,8 @@ public sealed class SubmitLeaveRequestCommandHandler
         IHrmsUnitOfWork uow,
         IIdEncryptionService idEncryption,
         SecureIdMapper ids,
-        IScheduleAwareLeaveCalculator? scheduleCalculator = null)
+        IScheduleAwareLeaveCalculator? scheduleCalculator = null
+    )
     {
         _requestRepository = requestRepository;
         _staffRepository = staffRepository;
@@ -50,7 +52,10 @@ public sealed class SubmitLeaveRequestCommandHandler
         _scheduleCalculator = scheduleCalculator;
     }
 
-    public async Task<Result<LeaveRequestResponse>> Handle(SubmitLeaveRequestCommand command, CancellationToken ct)
+    public async Task<Result<LeaveRequestResponse>> Handle(
+        SubmitLeaveRequestCommand command,
+        CancellationToken ct
+    )
     {
         var req = command.Request;
 
@@ -79,7 +84,10 @@ public sealed class SubmitLeaveRequestCommandHandler
 
         if (!staff.IsActive)
         {
-            return Error.Validation("InactiveStaff", "Cannot submit leave request for an inactive employee.");
+            return Error.Validation(
+                "InactiveStaff",
+                "Cannot submit leave request for an inactive employee."
+            );
         }
 
         var leaveType = await _leaveTypeRepository.GetByIdAsync(leaveTypeId.Value, ct);
@@ -94,11 +102,16 @@ public sealed class SubmitLeaveRequestCommandHandler
         }
 
         // Mandatory attachment enforcement
-        if (leaveType.RequiresAttachment &&
-            string.IsNullOrWhiteSpace(req.AttachmentMediaId) &&
-            string.IsNullOrWhiteSpace(req.AttachmentFileName))
+        if (
+            leaveType.RequiresAttachment
+            && string.IsNullOrWhiteSpace(req.AttachmentMediaId)
+            && string.IsNullOrWhiteSpace(req.AttachmentFileName)
+        )
         {
-            return Error.Validation("AttachmentRequired", $"Supporting attachment is mandatory for '{leaveType.NameEn}'.");
+            return Error.Validation(
+                "AttachmentRequired",
+                $"Supporting attachment is mandatory for '{leaveType.NameEn}'."
+            );
         }
 
         // Overlapping request check
@@ -113,7 +126,10 @@ public sealed class SubmitLeaveRequestCommandHandler
 
         if (hasOverlap)
         {
-            return Error.Conflict("OverlappingLeave", "The requested leave period overlaps with an existing pending or approved leave request.");
+            return Error.Conflict(
+                "OverlappingLeave",
+                "The requested leave period overlaps with an existing pending or approved leave request."
+            );
         }
 
         // Baseline duration in days (schedule-aware)
@@ -124,15 +140,24 @@ public sealed class SubmitLeaveRequestCommandHandler
         }
         else if (_scheduleCalculator != null)
         {
-            var calc = await _scheduleCalculator.CalculateChargeableDaysAsync(staff.Id, req.StartDate, req.EndDate, staff.HomeBranchId, ct);
+            var calc = await _scheduleCalculator.CalculateChargeableDaysAsync(
+                staff.Id,
+                req.StartDate,
+                req.EndDate,
+                staff.HomeBranchId,
+                ct
+            );
             if (calc.HasScheduleAssigned && calc.TotalChargeableDays == 0)
             {
-                return Error.Validation("ZeroChargeableWorkingDays",
-                    "The selected date range contains 0 chargeable working days (all selected dates are weekly rest days or official public holidays).");
+                return Error.Validation(
+                    "ZeroChargeableWorkingDays",
+                    "The selected date range contains 0 chargeable working days (all selected dates are weekly rest days or official public holidays)."
+                );
             }
-            duration = calc.HasScheduleAssigned && calc.TotalChargeableDays > 0
-                ? calc.TotalChargeableDays
-                : (decimal)(req.EndDate.DayNumber - req.StartDate.DayNumber + 1);
+            duration =
+                calc.HasScheduleAssigned && calc.TotalChargeableDays > 0
+                    ? calc.TotalChargeableDays
+                    : (decimal)(req.EndDate.DayNumber - req.StartDate.DayNumber + 1);
         }
         else
         {
@@ -141,8 +166,10 @@ public sealed class SubmitLeaveRequestCommandHandler
 
         if (leaveType.MaxConsecutiveDays.HasValue && duration > leaveType.MaxConsecutiveDays.Value)
         {
-            return Error.Validation("MaxConsecutiveDaysExceeded",
-                $"Leave duration ({duration} days) exceeds the maximum allowed consecutive days ({leaveType.MaxConsecutiveDays.Value} days) for '{leaveType.NameEn}'.");
+            return Error.Validation(
+                "MaxConsecutiveDaysExceeded",
+                $"Leave duration ({duration} days) exceeds the maximum allowed consecutive days ({leaveType.MaxConsecutiveDays.Value} days) for '{leaveType.NameEn}'."
+            );
         }
 
         var leaveRequest = new LeaveRequest
@@ -157,24 +184,26 @@ public sealed class SubmitLeaveRequestCommandHandler
             Status = LeaveRequestStatus.Pending,
             Reason = req.Reason?.Trim() ?? string.Empty,
             AttachmentMediaId = req.AttachmentMediaId?.Trim(),
-            AttachmentFileName = req.AttachmentFileName?.Trim()
+            AttachmentFileName = req.AttachmentFileName?.Trim(),
         };
 
         await _requestRepository.AddAsync(leaveRequest, ct);
         await _uow.SaveChangesAsync(ct);
 
         var dto = leaveRequest.ToResponse(_ids);
-        return Result.Success(dto with
-        {
-            EmployeeCode = staff.EmployeeCode,
-            StaffFullName = $"{staff.FirstName} {staff.LastName}".Trim(),
-            DepartmentName = staff.JobTitle,
-            LeaveTypeCode = leaveType.Code,
-            LeaveTypeNameEn = leaveType.NameEn,
-            LeaveTypeNameAr = leaveType.NameAr,
-            Category = leaveType.Category,
-            DeductsFromAnnualBalance = leaveType.DeductsFromAnnualBalance
-        });
+        return Result.Success(
+            dto with
+            {
+                EmployeeCode = staff.EmployeeCode,
+                StaffFullName = $"{staff.FirstName} {staff.LastName}".Trim(),
+                DepartmentName = staff.JobTitle,
+                LeaveTypeCode = leaveType.Code,
+                LeaveTypeNameEn = leaveType.NameEn,
+                LeaveTypeNameAr = leaveType.NameAr,
+                Category = leaveType.Category,
+                DeductsFromAnnualBalance = leaveType.DeductsFromAnnualBalance,
+            }
+        );
     }
 }
 
@@ -215,7 +244,8 @@ public sealed class ApproveLeaveRequestCommandHandler
         SecureIdMapper ids,
         IAttendanceRecordRepository? attendanceRepository = null,
         IScheduleAwareLeaveCalculator? scheduleCalculator = null,
-        INotificationService? notificationService = null)
+        INotificationService? notificationService = null
+    )
     {
         _requestRepository = requestRepository;
         _staffRepository = staffRepository;
@@ -231,7 +261,10 @@ public sealed class ApproveLeaveRequestCommandHandler
         _notificationService = notificationService;
     }
 
-    public async Task<Result<LeaveRequestResponse>> Handle(ApproveLeaveRequestCommand command, CancellationToken ct)
+    public async Task<Result<LeaveRequestResponse>> Handle(
+        ApproveLeaveRequestCommand command,
+        CancellationToken ct
+    )
     {
         var requestId = _idEncryption.TryDecrypt(command.RequestId);
         if (!requestId.HasValue)
@@ -247,7 +280,10 @@ public sealed class ApproveLeaveRequestCommandHandler
 
         if (!leaveRequest.CanApprove)
         {
-            return Error.Validation("InvalidStatus", $"Cannot approve leave request in '{leaveRequest.Status}' status.");
+            return Error.Validation(
+                "InvalidStatus",
+                $"Cannot approve leave request in '{leaveRequest.Status}' status."
+            );
         }
 
         var staff = await _staffRepository.GetByIdAsync(leaveRequest.StaffMemberId, ct);
@@ -277,7 +313,10 @@ public sealed class ApproveLeaveRequestCommandHandler
             {
                 // The leave request requires schedule review (e.g. employee has no active schedule assignment).
                 // It cannot silently consume estimated calendar days as a confirmed calculation.
-                if (!command.Request.ConfirmedTotalDays.HasValue || command.Request.ConfirmedTotalDays.Value <= 0)
+                if (
+                    !command.Request.ConfirmedTotalDays.HasValue
+                    || command.Request.ConfirmedTotalDays.Value <= 0
+                )
                 {
                     return Error.Validation(
                         "ScheduleReviewRequired",
@@ -289,7 +328,10 @@ public sealed class ApproveLeaveRequestCommandHandler
             }
             else if (calc.HasScheduleAssigned && calc.TotalChargeableDays > 0)
             {
-                if (command.Request.ConfirmedTotalDays.HasValue && command.Request.ConfirmedTotalDays.Value > 0)
+                if (
+                    command.Request.ConfirmedTotalDays.HasValue
+                    && command.Request.ConfirmedTotalDays.Value > 0
+                )
                 {
                     leaveRequest.TotalDays = command.Request.ConfirmedTotalDays.Value;
                 }
@@ -304,7 +346,11 @@ public sealed class ApproveLeaveRequestCommandHandler
         if (leaveType.DeductsFromAnnualBalance)
         {
             var year = leaveRequest.StartDate.Year;
-            var balance = await _balanceRepository.GetByStaffAndYearAsync(leaveRequest.StaffMemberId, year, ct);
+            var balance = await _balanceRepository.GetByStaffAndYearAsync(
+                leaveRequest.StaffMemberId,
+                year,
+                ct
+            );
 
             if (balance is null)
             {
@@ -313,14 +359,17 @@ public sealed class ApproveLeaveRequestCommandHandler
                     Id = Guid.NewGuid(),
                     TenantId = leaveRequest.TenantId,
                     StaffMemberId = leaveRequest.StaffMemberId,
-                    LeaveYear = year
+                    LeaveYear = year,
                 };
                 await _balanceRepository.AddAsync(balance, ct);
             }
 
             // Idempotency check: prevent double-debiting on repeated approval
             var approvalIdempotencyKey = $"leave-approval-{leaveRequest.Id}";
-            var existingDebit = await _movementRepository.GetByIdempotencyKeyAsync(approvalIdempotencyKey, ct);
+            var existingDebit = await _movementRepository.GetByIdempotencyKeyAsync(
+                approvalIdempotencyKey,
+                ct
+            );
 
             if (existingDebit is null)
             {
@@ -344,9 +393,10 @@ public sealed class ApproveLeaveRequestCommandHandler
                     MovementType = LeaveBalanceMovementType.LeaveDebit,
                     AmountDays = -leaveRequest.TotalDays,
                     BalanceAfter = balance.RemainingDays,
-                    Reason = $"Approved leave request ({leaveRequest.StartDate:yyyy-MM-dd} to {leaveRequest.EndDate:yyyy-MM-dd})",
+                    Reason =
+                        $"Approved leave request ({leaveRequest.StartDate:yyyy-MM-dd} to {leaveRequest.EndDate:yyyy-MM-dd})",
                     ReferenceId = leaveRequest.Id,
-                    IdempotencyKey = approvalIdempotencyKey
+                    IdempotencyKey = approvalIdempotencyKey,
                 };
 
                 await _movementRepository.AddAsync(movement, ct);
@@ -413,7 +463,7 @@ public sealed class ApproveLeaveRequestCommandHandler
                         Source = AttendanceSource.Manual,
                         Timezone = "UTC",
                         Notes = $"Approved Leave ({leaveType.Code} - {leaveType.NameEn})",
-                        IsConfirmedAbsence = false
+                        IsConfirmedAbsence = false,
                     };
                     await _attendanceRepository.AddAsync(newRecord, ct);
                 }
@@ -426,7 +476,11 @@ public sealed class ApproveLeaveRequestCommandHandler
         _requestRepository.Update(leaveRequest);
         await _uow.SaveChangesAsync(ct);
 
-        if (_notificationService is not null && staff.IdentityUserId is Guid targetUserId && targetUserId != Guid.Empty)
+        if (
+            _notificationService is not null
+            && staff.IdentityUserId is Guid targetUserId
+            && targetUserId != Guid.Empty
+        )
         {
             await _notificationService.SendAsync(
                 title: "Leave Request Approved",
@@ -442,28 +496,31 @@ public sealed class ApproveLeaveRequestCommandHandler
                 titleEn: "Leave Request Approved",
                 titleAr: "تمت الموافقة على طلب الإجازة",
                 bodyEn: $"Your {leaveType.NameEn} request ({leaveRequest.StartDate:yyyy-MM-dd} to {leaveRequest.EndDate:yyyy-MM-dd}) has been approved.",
-                bodyAr: $"تمت الموافقة على طلب إجازة {leaveType.NameAr} ({leaveRequest.StartDate:yyyy-MM-dd} إلى {leaveRequest.EndDate:yyyy-MM-dd}).");
+                bodyAr: $"تمت الموافقة على طلب إجازة {leaveType.NameAr} ({leaveRequest.StartDate:yyyy-MM-dd} إلى {leaveRequest.EndDate:yyyy-MM-dd})."
+            );
         }
 
         var dto = leaveRequest.ToResponse(_ids);
-        return Result.Success(dto with
-        {
-            EmployeeCode = staff.EmployeeCode,
-            StaffFullName = $"{staff.FirstName} {staff.LastName}".Trim(),
-            DepartmentName = staff.JobTitle,
-            LeaveTypeCode = leaveType.Code,
-            LeaveTypeNameEn = leaveType.NameEn,
-            LeaveTypeNameAr = leaveType.NameAr,
-            Category = leaveType.Category,
-            DeductsFromAnnualBalance = leaveType.DeductsFromAnnualBalance
-        });
+        return Result.Success(
+            dto with
+            {
+                EmployeeCode = staff.EmployeeCode,
+                StaffFullName = $"{staff.FirstName} {staff.LastName}".Trim(),
+                DepartmentName = staff.JobTitle,
+                LeaveTypeCode = leaveType.Code,
+                LeaveTypeNameEn = leaveType.NameEn,
+                LeaveTypeNameAr = leaveType.NameAr,
+                Category = leaveType.Category,
+                DeductsFromAnnualBalance = leaveType.DeductsFromAnnualBalance,
+            }
+        );
     }
 }
 
-public sealed record RejectLeaveRequestCommand(
-    string RequestId,
-    RejectLeaveRequestRequest Request
-) : ICommand<LeaveRequestResponse>, IRequireFeature, IIdempotentCommand
+public sealed record RejectLeaveRequestCommand(string RequestId, RejectLeaveRequestRequest Request)
+    : ICommand<LeaveRequestResponse>,
+        IRequireFeature,
+        IIdempotentCommand
 {
     public string RequiredFeatureName => "Hrms.Enabled";
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
@@ -489,7 +546,8 @@ public sealed class RejectLeaveRequestCommandHandler
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
         SecureIdMapper ids,
-        INotificationService? notificationService = null)
+        INotificationService? notificationService = null
+    )
     {
         _requestRepository = requestRepository;
         _staffRepository = staffRepository;
@@ -501,7 +559,10 @@ public sealed class RejectLeaveRequestCommandHandler
         _notificationService = notificationService;
     }
 
-    public async Task<Result<LeaveRequestResponse>> Handle(RejectLeaveRequestCommand command, CancellationToken ct)
+    public async Task<Result<LeaveRequestResponse>> Handle(
+        RejectLeaveRequestCommand command,
+        CancellationToken ct
+    )
     {
         var requestId = _idEncryption.TryDecrypt(command.RequestId);
         if (!requestId.HasValue)
@@ -517,12 +578,18 @@ public sealed class RejectLeaveRequestCommandHandler
 
         if (!leaveRequest.CanReject)
         {
-            return Error.Validation("InvalidStatus", $"Cannot reject leave request in '{leaveRequest.Status}' status.");
+            return Error.Validation(
+                "InvalidStatus",
+                $"Cannot reject leave request in '{leaveRequest.Status}' status."
+            );
         }
 
         if (string.IsNullOrWhiteSpace(command.Request.Reason))
         {
-            return Error.Validation("ReasonRequired", "A reason is mandatory when rejecting a leave request.");
+            return Error.Validation(
+                "ReasonRequired",
+                "A reason is mandatory when rejecting a leave request."
+            );
         }
 
         var staff = await _staffRepository.GetByIdAsync(leaveRequest.StaffMemberId, ct);
@@ -534,7 +601,11 @@ public sealed class RejectLeaveRequestCommandHandler
         _requestRepository.Update(leaveRequest);
         await _uow.SaveChangesAsync(ct);
 
-        if (_notificationService is not null && staff?.IdentityUserId is Guid targetUserId && targetUserId != Guid.Empty)
+        if (
+            _notificationService is not null
+            && staff?.IdentityUserId is Guid targetUserId
+            && targetUserId != Guid.Empty
+        )
         {
             var typeNameEn = leaveType?.NameEn ?? "Leave";
             var typeNameAr = leaveType?.NameAr ?? "الإجازة";
@@ -552,28 +623,33 @@ public sealed class RejectLeaveRequestCommandHandler
                 titleEn: "Leave Request Rejected",
                 titleAr: "تم رفض طلب الإجازة",
                 bodyEn: $"Your {typeNameEn} request ({leaveRequest.StartDate:yyyy-MM-dd} to {leaveRequest.EndDate:yyyy-MM-dd}) was rejected: {leaveRequest.DecisionReason}",
-                bodyAr: $"تم رفض طلب إجازة {typeNameAr} ({leaveRequest.StartDate:yyyy-MM-dd} إلى {leaveRequest.EndDate:yyyy-MM-dd}): {leaveRequest.DecisionReason}");
+                bodyAr: $"تم رفض طلب إجازة {typeNameAr} ({leaveRequest.StartDate:yyyy-MM-dd} إلى {leaveRequest.EndDate:yyyy-MM-dd}): {leaveRequest.DecisionReason}"
+            );
         }
 
         var dto = leaveRequest.ToResponse(_ids);
-        return Result.Success(dto with
-        {
-            EmployeeCode = staff?.EmployeeCode ?? string.Empty,
-            StaffFullName = staff is not null ? $"{staff.FirstName} {staff.LastName}".Trim() : string.Empty,
-            DepartmentName = staff?.JobTitle,
-            LeaveTypeCode = leaveType?.Code ?? string.Empty,
-            LeaveTypeNameEn = leaveType?.NameEn ?? string.Empty,
-            LeaveTypeNameAr = leaveType?.NameAr ?? string.Empty,
-            Category = leaveType?.Category ?? LeaveCategory.Annual,
-            DeductsFromAnnualBalance = leaveType?.DeductsFromAnnualBalance ?? true
-        });
+        return Result.Success(
+            dto with
+            {
+                EmployeeCode = staff?.EmployeeCode ?? string.Empty,
+                StaffFullName = staff is not null
+                    ? $"{staff.FirstName} {staff.LastName}".Trim()
+                    : string.Empty,
+                DepartmentName = staff?.JobTitle,
+                LeaveTypeCode = leaveType?.Code ?? string.Empty,
+                LeaveTypeNameEn = leaveType?.NameEn ?? string.Empty,
+                LeaveTypeNameAr = leaveType?.NameAr ?? string.Empty,
+                Category = leaveType?.Category ?? LeaveCategory.Annual,
+                DeductsFromAnnualBalance = leaveType?.DeductsFromAnnualBalance ?? true,
+            }
+        );
     }
 }
 
-public sealed record CancelLeaveRequestCommand(
-    string RequestId,
-    CancelLeaveRequestRequest Request
-) : ICommand<LeaveRequestResponse>, IRequireFeature, IIdempotentCommand
+public sealed record CancelLeaveRequestCommand(string RequestId, CancelLeaveRequestRequest Request)
+    : ICommand<LeaveRequestResponse>,
+        IRequireFeature,
+        IIdempotentCommand
 {
     public string RequiredFeatureName => "Hrms.Enabled";
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
@@ -603,7 +679,8 @@ public sealed class CancelLeaveRequestCommandHandler
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
         SecureIdMapper ids,
-        IAttendanceRecordRepository? attendanceRepository = null)
+        IAttendanceRecordRepository? attendanceRepository = null
+    )
     {
         _requestRepository = requestRepository;
         _staffRepository = staffRepository;
@@ -617,7 +694,10 @@ public sealed class CancelLeaveRequestCommandHandler
         _attendanceRepository = attendanceRepository;
     }
 
-    public async Task<Result<LeaveRequestResponse>> Handle(CancelLeaveRequestCommand command, CancellationToken ct)
+    public async Task<Result<LeaveRequestResponse>> Handle(
+        CancelLeaveRequestCommand command,
+        CancellationToken ct
+    )
     {
         var requestId = _idEncryption.TryDecrypt(command.RequestId);
         if (!requestId.HasValue)
@@ -633,29 +713,44 @@ public sealed class CancelLeaveRequestCommandHandler
 
         if (!leaveRequest.CanCancel)
         {
-            return Error.Validation("InvalidStatus", $"Cannot cancel leave request in '{leaveRequest.Status}' status.");
+            return Error.Validation(
+                "InvalidStatus",
+                $"Cannot cancel leave request in '{leaveRequest.Status}' status."
+            );
         }
 
         if (string.IsNullOrWhiteSpace(command.Request.Reason))
         {
-            return Error.Validation("ReasonRequired", "A reason is mandatory when cancelling a leave request.");
+            return Error.Validation(
+                "ReasonRequired",
+                "A reason is mandatory when cancelling a leave request."
+            );
         }
 
         var staff = await _staffRepository.GetByIdAsync(leaveRequest.StaffMemberId, ct);
         var leaveType = await _leaveTypeRepository.GetByIdAsync(leaveRequest.LeaveTypeId, ct);
 
         // Revert balance debit if the request had previously been approved and deducted from annual balance
-        if (leaveRequest.Status == LeaveRequestStatus.Approved &&
-            leaveType is not null &&
-            leaveType.DeductsFromAnnualBalance)
+        if (
+            leaveRequest.Status == LeaveRequestStatus.Approved
+            && leaveType is not null
+            && leaveType.DeductsFromAnnualBalance
+        )
         {
             var year = leaveRequest.StartDate.Year;
-            var balance = await _balanceRepository.GetByStaffAndYearAsync(leaveRequest.StaffMemberId, year, ct);
+            var balance = await _balanceRepository.GetByStaffAndYearAsync(
+                leaveRequest.StaffMemberId,
+                year,
+                ct
+            );
 
             if (balance is not null)
             {
                 var reversalIdempotencyKey = $"leave-cancel-{leaveRequest.Id}";
-                var existingReversal = await _movementRepository.GetByIdempotencyKeyAsync(reversalIdempotencyKey, ct);
+                var existingReversal = await _movementRepository.GetByIdempotencyKeyAsync(
+                    reversalIdempotencyKey,
+                    ct
+                );
 
                 if (existingReversal is null)
                 {
@@ -671,9 +766,10 @@ public sealed class CancelLeaveRequestCommandHandler
                         MovementType = LeaveBalanceMovementType.LeaveReversal,
                         AmountDays = leaveRequest.TotalDays,
                         BalanceAfter = balance.RemainingDays,
-                        Reason = $"Reversal of cancelled leave request: {command.Request.Reason.Trim()}",
+                        Reason =
+                            $"Reversal of cancelled leave request: {command.Request.Reason.Trim()}",
                         ReferenceId = leaveRequest.Id,
-                        IdempotencyKey = reversalIdempotencyKey
+                        IdempotencyKey = reversalIdempotencyKey,
                     };
 
                     await _movementRepository.AddAsync(movement, ct);
@@ -713,9 +809,10 @@ public sealed class CancelLeaveRequestCommandHandler
                 else
                 {
                     // Preserve raw punches! Restore Present or Incomplete status based on punches
-                    rec.Status = (rec.CheckInTime.HasValue && rec.CheckOutTime.HasValue)
-                        ? AttendanceStatus.Present
-                        : AttendanceStatus.Incomplete;
+                    rec.Status =
+                        (rec.CheckInTime.HasValue && rec.CheckOutTime.HasValue)
+                            ? AttendanceStatus.Present
+                            : AttendanceStatus.Incomplete;
                     rec.Notes = string.IsNullOrWhiteSpace(rec.Notes)
                         ? "Leave cancelled. Raw punches preserved."
                         : $"{rec.Notes}; Leave cancelled. Raw punches preserved.";
@@ -731,16 +828,20 @@ public sealed class CancelLeaveRequestCommandHandler
         await _uow.SaveChangesAsync(ct);
 
         var dto = leaveRequest.ToResponse(_ids);
-        return Result.Success(dto with
-        {
-            EmployeeCode = staff?.EmployeeCode ?? string.Empty,
-            StaffFullName = staff is not null ? $"{staff.FirstName} {staff.LastName}".Trim() : string.Empty,
-            DepartmentName = staff?.JobTitle,
-            LeaveTypeCode = leaveType?.Code ?? string.Empty,
-            LeaveTypeNameEn = leaveType?.NameEn ?? string.Empty,
-            LeaveTypeNameAr = leaveType?.NameAr ?? string.Empty,
-            Category = leaveType?.Category ?? LeaveCategory.Annual,
-            DeductsFromAnnualBalance = leaveType?.DeductsFromAnnualBalance ?? true
-        });
+        return Result.Success(
+            dto with
+            {
+                EmployeeCode = staff?.EmployeeCode ?? string.Empty,
+                StaffFullName = staff is not null
+                    ? $"{staff.FirstName} {staff.LastName}".Trim()
+                    : string.Empty,
+                DepartmentName = staff?.JobTitle,
+                LeaveTypeCode = leaveType?.Code ?? string.Empty,
+                LeaveTypeNameEn = leaveType?.NameEn ?? string.Empty,
+                LeaveTypeNameAr = leaveType?.NameAr ?? string.Empty,
+                Category = leaveType?.Category ?? LeaveCategory.Annual,
+                DeductsFromAnnualBalance = leaveType?.DeductsFromAnnualBalance ?? true,
+            }
+        );
     }
 }

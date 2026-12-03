@@ -1,7 +1,7 @@
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Assertions;
 using NSubstitute;
 using OrganizationCore.Application.Abstractions;
 using OrganizationCore.Application.Commands;
@@ -17,7 +17,8 @@ public sealed class SetDepartmentStatusCommandHandlerTests
     private readonly IDepartmentRepository _repository = Substitute.For<IDepartmentRepository>();
     private readonly IBranchRepository _branchRepository = Substitute.For<IBranchRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
-    private readonly IOrganizationCoreUnitOfWork _unitOfWork = Substitute.For<IOrganizationCoreUnitOfWork>();
+    private readonly IOrganizationCoreUnitOfWork _unitOfWork =
+        Substitute.For<IOrganizationCoreUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly SetDepartmentStatusCommandHandler _handler;
@@ -32,19 +33,29 @@ public sealed class SetDepartmentStatusCommandHandlerTests
             _idEncryption,
             _unitOfWork,
             _l,
-            _currentUser);
+            _currentUser
+        );
     }
 
     [Fact]
     public async Task Handle_ShouldDeactivateDepartment_WhenActiveAndAuthorized()
     {
         var departmentId = Guid.NewGuid();
-        var entity = new Entity { Id = departmentId, TenantId = _ownTenantId, BranchId = Guid.NewGuid(), IsActive = true };
+        var entity = new Entity
+        {
+            Id = departmentId,
+            TenantId = _ownTenantId,
+            BranchId = Guid.NewGuid(),
+            IsActive = true,
+        };
 
         _idEncryption.TryDecrypt("enc-id").Returns(departmentId);
         _repository.GetByIdAsync(departmentId, Arg.Any<CancellationToken>()).Returns(entity);
 
-        var result = await _handler.Handle(new SetDepartmentStatusCommand("enc-id", false), CancellationToken.None);
+        var result = await _handler.Handle(
+            new SetDepartmentStatusCommand("enc-id", false),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         entity.IsActive.Should().BeFalse();
@@ -63,17 +74,37 @@ public sealed class SetDepartmentStatusCommandHandlerTests
             TenantId = _ownTenantId,
             BranchId = branchId,
             ParentDepartmentId = parentId,
-            IsActive = false
+            IsActive = false,
         };
 
         _idEncryption.TryDecrypt("enc-id").Returns(departmentId);
         _repository.GetByIdAsync(departmentId, Arg.Any<CancellationToken>()).Returns(entity);
-        _branchRepository.GetByIdAsync(branchId, Arg.Any<CancellationToken>())
-            .Returns(new Branch { Id = branchId, TenantId = _ownTenantId, IsActive = true });
-        _repository.GetByIdAsync(parentId, Arg.Any<CancellationToken>())
-            .Returns(new Entity { Id = parentId, TenantId = _ownTenantId, BranchId = branchId, IsActive = true });
+        _branchRepository
+            .GetByIdAsync(branchId, Arg.Any<CancellationToken>())
+            .Returns(
+                new Branch
+                {
+                    Id = branchId,
+                    TenantId = _ownTenantId,
+                    IsActive = true,
+                }
+            );
+        _repository
+            .GetByIdAsync(parentId, Arg.Any<CancellationToken>())
+            .Returns(
+                new Entity
+                {
+                    Id = parentId,
+                    TenantId = _ownTenantId,
+                    BranchId = branchId,
+                    IsActive = true,
+                }
+            );
 
-        var result = await _handler.Handle(new SetDepartmentStatusCommand("enc-id", true), CancellationToken.None);
+        var result = await _handler.Handle(
+            new SetDepartmentStatusCommand("enc-id", true),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         entity.IsActive.Should().BeTrue();
@@ -85,14 +116,31 @@ public sealed class SetDepartmentStatusCommandHandlerTests
     {
         var departmentId = Guid.NewGuid();
         var branchId = Guid.NewGuid();
-        var entity = new Entity { Id = departmentId, TenantId = _ownTenantId, BranchId = branchId, IsActive = false };
+        var entity = new Entity
+        {
+            Id = departmentId,
+            TenantId = _ownTenantId,
+            BranchId = branchId,
+            IsActive = false,
+        };
 
         _idEncryption.TryDecrypt("enc-id").Returns(departmentId);
         _repository.GetByIdAsync(departmentId, Arg.Any<CancellationToken>()).Returns(entity);
-        _branchRepository.GetByIdAsync(branchId, Arg.Any<CancellationToken>())
-            .Returns(new Branch { Id = branchId, TenantId = _ownTenantId, IsActive = false });
+        _branchRepository
+            .GetByIdAsync(branchId, Arg.Any<CancellationToken>())
+            .Returns(
+                new Branch
+                {
+                    Id = branchId,
+                    TenantId = _ownTenantId,
+                    IsActive = false,
+                }
+            );
 
-        var result = await _handler.Handle(new SetDepartmentStatusCommand("enc-id", true), CancellationToken.None);
+        var result = await _handler.Handle(
+            new SetDepartmentStatusCommand("enc-id", true),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.ValidationFailed);
@@ -112,17 +160,37 @@ public sealed class SetDepartmentStatusCommandHandlerTests
             TenantId = _ownTenantId,
             BranchId = branchId,
             ParentDepartmentId = parentId,
-            IsActive = false
+            IsActive = false,
         };
 
         _idEncryption.TryDecrypt("enc-id").Returns(departmentId);
         _repository.GetByIdAsync(departmentId, Arg.Any<CancellationToken>()).Returns(entity);
-        _branchRepository.GetByIdAsync(branchId, Arg.Any<CancellationToken>())
-            .Returns(new Branch { Id = branchId, TenantId = _ownTenantId, IsActive = true });
-        _repository.GetByIdAsync(parentId, Arg.Any<CancellationToken>())
-            .Returns(new Entity { Id = parentId, TenantId = _ownTenantId, BranchId = branchId, IsActive = false });
+        _branchRepository
+            .GetByIdAsync(branchId, Arg.Any<CancellationToken>())
+            .Returns(
+                new Branch
+                {
+                    Id = branchId,
+                    TenantId = _ownTenantId,
+                    IsActive = true,
+                }
+            );
+        _repository
+            .GetByIdAsync(parentId, Arg.Any<CancellationToken>())
+            .Returns(
+                new Entity
+                {
+                    Id = parentId,
+                    TenantId = _ownTenantId,
+                    BranchId = branchId,
+                    IsActive = false,
+                }
+            );
 
-        var result = await _handler.Handle(new SetDepartmentStatusCommand("enc-id", true), CancellationToken.None);
+        var result = await _handler.Handle(
+            new SetDepartmentStatusCommand("enc-id", true),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.ValidationFailed);
@@ -134,12 +202,21 @@ public sealed class SetDepartmentStatusCommandHandlerTests
     public async Task Handle_ShouldReturnForbidden_WhenEntityBelongsToDifferentTenant()
     {
         var departmentId = Guid.NewGuid();
-        var entity = new Entity { Id = departmentId, TenantId = Guid.NewGuid(), BranchId = Guid.NewGuid(), IsActive = true };
+        var entity = new Entity
+        {
+            Id = departmentId,
+            TenantId = Guid.NewGuid(),
+            BranchId = Guid.NewGuid(),
+            IsActive = true,
+        };
 
         _idEncryption.TryDecrypt("enc-id").Returns(departmentId);
         _repository.GetByIdAsync(departmentId, Arg.Any<CancellationToken>()).Returns(entity);
 
-        var result = await _handler.Handle(new SetDepartmentStatusCommand("enc-id", false), CancellationToken.None);
+        var result = await _handler.Handle(
+            new SetDepartmentStatusCommand("enc-id", false),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.TenantAccessDenied);

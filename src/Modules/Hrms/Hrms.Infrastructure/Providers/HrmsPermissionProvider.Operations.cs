@@ -52,7 +52,6 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 RequiredModule: "Hrms",
                 RequiredFeature: "Hrms.Enabled"
             ),
-
             // ── Job Definitions ──
             new(
                 Resource: "job-definitions",
@@ -148,7 +147,6 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 RequiredModule: "Hrms",
                 RequiredFeature: "Hrms.Enabled"
             ),
-
             // ── Personal Records ──
             new(
                 Resource: "personal-records",
@@ -183,7 +181,6 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 RequiredModule: "Hrms",
                 RequiredFeature: "Hrms.Enabled"
             ),
-
             // ── Employee Documents ──
             new(
                 Resource: "employee-documents",
@@ -279,7 +276,6 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 RequiredModule: "Hrms",
                 RequiredFeature: "Hrms.Enabled"
             ),
-
             // ── Work Schedules ──
             new(
                 Resource: "work-schedules",
@@ -325,7 +321,6 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 RequiredModule: "Hrms",
                 RequiredFeature: "Hrms.Enabled"
             ),
-
             // ── Schedule Assignments ──
             new(
                 Resource: "schedule-assignments",
@@ -371,7 +366,6 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 RequiredModule: "Hrms",
                 RequiredFeature: "Hrms.Enabled"
             ),
-
             // ── Shift Assignments ──
             new(
                 Resource: "shift-assignments",
@@ -417,7 +411,6 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 RequiredModule: "Hrms",
                 RequiredFeature: "Hrms.Enabled"
             ),
-
             // ── Attendance Records ──
             new(
                 Resource: "attendance-records",
@@ -535,7 +528,6 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 RequiredModule: "Hrms",
                 RequiredFeature: "Hrms.Enabled"
             ),
-
             // ── Leave Balances ──
             new(
                 Resource: "leave-balances",
@@ -559,7 +551,6 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 RequiredModule: "Hrms",
                 RequiredFeature: "Hrms.Enabled"
             ),
-
             // ── Leave Requests ──
             new(
                 Resource: "leave-requests",
@@ -616,7 +607,6 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 RequiredModule: "Hrms",
                 RequiredFeature: "Hrms.Enabled"
             ),
-
             // ── Leave Reports ──
             new(
                 Resource: "leave-reports",
@@ -629,7 +619,6 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 RequiredModule: "Hrms",
                 RequiredFeature: "Hrms.Enabled"
             ),
-
             // ── Public Holidays ──
             new(
                 Resource: "public-holidays",
@@ -655,4 +644,3 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
             ),
         };
 }
-

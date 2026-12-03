@@ -9,7 +9,8 @@ using Hrms.Domain.Interfaces;
 
 namespace Hrms.Application.Commands;
 
-public sealed class TerminateEmploymentCommandHandler : IRequestHandler<TerminateEmploymentCommand, Result>
+public sealed class TerminateEmploymentCommandHandler
+    : IRequestHandler<TerminateEmploymentCommand, Result>
 {
     private readonly IStaffMemberRepository _repository;
     private readonly IEmploymentLifecycleChangeRepository _lifecycleRepository;
@@ -24,7 +25,8 @@ public sealed class TerminateEmploymentCommandHandler : IRequestHandler<Terminat
         IIdEncryptionService idEncryption,
         IHrmsUnitOfWork unitOfWork,
         ILocalizer localizer,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser
+    )
     {
         _repository = repository;
         _lifecycleRepository = lifecycleRepository;
@@ -39,17 +41,27 @@ public sealed class TerminateEmploymentCommandHandler : IRequestHandler<Terminat
         var staffId = _idEncryption.TryDecrypt(request.StaffMemberId);
         if (staffId is null || staffId == Guid.Empty)
         {
-            return Error.NotFound(ErrorCodes.InvalidId, _l["entity.invalidId", new { entity = _l.Entity("staffMember") }]);
+            return Error.NotFound(
+                ErrorCodes.InvalidId,
+                _l["entity.invalidId", new { entity = _l.Entity("staffMember") }]
+            );
         }
 
         var entity = await _repository.GetByIdAsync(staffId.Value, ct);
         if (entity is null || entity.IsDeleted)
         {
-            return Error.NotFound(ErrorCodes.NotFound, _l["entity.notFound", new { entity = _l.Entity("staffMember") }]);
+            return Error.NotFound(
+                ErrorCodes.NotFound,
+                _l["entity.notFound", new { entity = _l.Entity("staffMember") }]
+            );
         }
 
         var tenantId = _currentUser.TenantId;
-        if (tenantId.HasValue && entity.TenantId.HasValue && entity.TenantId.Value != tenantId.Value)
+        if (
+            tenantId.HasValue
+            && entity.TenantId.HasValue
+            && entity.TenantId.Value != tenantId.Value
+        )
         {
             return Error.Forbidden(ErrorCodes.TenantAccessDenied, "Cross-tenant access forbidden.");
         }
@@ -72,8 +84,10 @@ public sealed class TerminateEmploymentCommandHandler : IRequestHandler<Terminat
             Notes = request.TerminationNotes,
             PreviousEndDate = prevEndDate,
             NewEndDate = entity.EndDate,
-            PreviousSummary = $"Active: {prevIsActive}, End: {prevEndDate?.ToString("yyyy-MM-dd") ?? "None"}",
-            NewSummary = $"Terminated: {request.TerminationReason}, End: {entity.EndDate.Value:yyyy-MM-dd}"
+            PreviousSummary =
+                $"Active: {prevIsActive}, End: {prevEndDate?.ToString("yyyy-MM-dd") ?? "None"}",
+            NewSummary =
+                $"Terminated: {request.TerminationReason}, End: {entity.EndDate.Value:yyyy-MM-dd}",
         };
 
         await _lifecycleRepository.AddAsync(change, ct);

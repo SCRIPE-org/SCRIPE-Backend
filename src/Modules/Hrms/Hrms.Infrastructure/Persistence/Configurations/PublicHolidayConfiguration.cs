@@ -10,14 +10,17 @@ public class PublicHolidayConfiguration : IEntityTypeConfiguration<PublicHoliday
     {
         builder.HasKey(e => e.Id);
         builder.HasIndex(e => e.TenantId);
-        builder.HasIndex(e => new { e.TenantId, e.Date, e.BranchId }).IsUnique();
+        builder
+            .HasIndex(e => new
+            {
+                e.TenantId,
+                e.Date,
+                e.BranchId,
+            })
+            .IsUnique();
 
-        builder.Property(e => e.NameEn)
-            .IsRequired()
-            .HasMaxLength(100);
+        builder.Property(e => e.NameEn).IsRequired().HasMaxLength(100);
 
-        builder.Property(e => e.NameAr)
-            .IsRequired()
-            .HasMaxLength(100);
+        builder.Property(e => e.NameAr).IsRequired().HasMaxLength(100);
     }
 }

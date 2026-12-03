@@ -1,8 +1,8 @@
-using Core.Application.Idempotency;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 using Core.Application.Localization;
 using FluentValidation;
 using Hrms.Application.Abstractions;
@@ -42,35 +42,38 @@ public sealed class CreateCandidateCommandValidator : AbstractValidator<CreateCa
     public CreateCandidateCommandValidator()
     {
         RuleFor(x => x.FullName)
-            .NotEmpty().WithMessage("Candidate full name is required.")
-            .MaximumLength(300).WithMessage("Full name cannot exceed 300 characters.");
+            .NotEmpty()
+            .WithMessage("Candidate full name is required.")
+            .MaximumLength(300)
+            .WithMessage("Full name cannot exceed 300 characters.");
 
         RuleFor(x => x.Email)
-            .EmailAddress().WithMessage("Invalid email address format.")
-            .MaximumLength(320).WithMessage("Email cannot exceed 320 characters.")
+            .EmailAddress()
+            .WithMessage("Invalid email address format.")
+            .MaximumLength(320)
+            .WithMessage("Email cannot exceed 320 characters.")
             .When(x => !string.IsNullOrWhiteSpace(x.Email));
 
         RuleFor(x => x.Phone)
             .MaximumLength(50)
             .Must(CandidateReferenceValidationHelper.IsValidPhone)
-            .WithMessage("Invalid phone number. Egyptian mobiles must be 11 digits starting with 010, 011, 012, or 015 (or +201...); international numbers must use a valid country code.")
+            .WithMessage(
+                "Invalid phone number. Egyptian mobiles must be 11 digits starting with 010, 011, 012, or 015 (or +201...); international numbers must use a valid country code."
+            )
             .When(x => !string.IsNullOrEmpty(x.Phone));
 
         RuleFor(x => x.AppliedJobTitle)
             .MaximumLength(200)
             .When(x => !string.IsNullOrWhiteSpace(x.AppliedJobTitle));
 
-        RuleFor(x => x.Source)
-            .MaximumLength(100)
-            .When(x => !string.IsNullOrWhiteSpace(x.Source));
+        RuleFor(x => x.Source).MaximumLength(100).When(x => !string.IsNullOrWhiteSpace(x.Source));
 
-        RuleFor(x => x.Notes)
-            .MaximumLength(2000)
-            .When(x => !string.IsNullOrWhiteSpace(x.Notes));
+        RuleFor(x => x.Notes).MaximumLength(2000).When(x => !string.IsNullOrWhiteSpace(x.Notes));
     }
 }
 
-public sealed class CreateCandidateCommandHandler : IRequestHandler<CreateCandidateCommand, Result<string>>
+public sealed class CreateCandidateCommandHandler
+    : IRequestHandler<CreateCandidateCommand, Result<string>>
 {
     private readonly ICandidateRepository _candidateRepository;
     private readonly IIdEncryptionService _idEncryption;
@@ -91,7 +94,8 @@ public sealed class CreateCandidateCommandHandler : IRequestHandler<CreateCandid
         IJobDefinitionRepository jobDefinitionRepository,
         IJobGradeRepository jobGradeRepository,
         ILocalizer localizer,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser
+    )
     {
         _candidateRepository = candidateRepository;
         _idEncryption = idEncryption;
@@ -125,7 +129,8 @@ public sealed class CreateCandidateCommandHandler : IRequestHandler<CreateCandid
             _jobDefinitionRepository,
             _jobGradeRepository,
             _l,
-            ct);
+            ct
+        );
 
         if (refsResult.IsFailure)
         {
@@ -133,7 +138,10 @@ public sealed class CreateCandidateCommandHandler : IRequestHandler<CreateCandid
         }
 
         var refs = refsResult.Value;
-        var candidateCode = await _candidateRepository.GetNextCandidateCodeAsync(tenantId.Value, ct);
+        var candidateCode = await _candidateRepository.GetNextCandidateCodeAsync(
+            tenantId.Value,
+            ct
+        );
         var nowUtc = DateTime.UtcNow;
 
         var candidate = new Candidate
@@ -143,7 +151,9 @@ public sealed class CreateCandidateCommandHandler : IRequestHandler<CreateCandid
             CandidateCode = candidateCode,
             FullName = request.FullName.Trim(),
             Email = request.Email?.Trim(),
-            Phone = Core.Domain.Utilities.EgyptPhoneAndNationalIdValidator.NormalizePhoneOrTrim(request.Phone),
+            Phone = Core.Domain.Utilities.EgyptPhoneAndNationalIdValidator.NormalizePhoneOrTrim(
+                request.Phone
+            ),
             JobDefinitionId = refs.JobDefinitionId,
             AppliedJobTitle = refs.ResolvedJobTitle,
             JobGradeId = refs.JobGradeId,
@@ -152,24 +162,28 @@ public sealed class CreateCandidateCommandHandler : IRequestHandler<CreateCandid
             ApplicationDate = (request.ApplicationDate ?? nowUtc.Date).Date,
             Source = request.Source?.Trim(),
             Status = CandidateStatus.New,
-            Notes = request.Notes?.Trim()
+            Notes = request.Notes?.Trim(),
         };
 
         await _candidateRepository.AddAsync(candidate, ct);
 
-        await _candidateRepository.AddActivityAsync(new CandidateActivity
-        {
-            Id = Guid.NewGuid(),
-            TenantId = tenantId.Value,
-            CandidateId = candidate.Id,
-            ActivityType = "Created",
-            PreviousStatus = null,
-            NewStatus = CandidateStatus.New,
-            Summary = $"Candidate {candidate.FullName} ({candidate.CandidateCode}) added to recruitment pipeline.",
-            PerformedByUserId = _currentUser.Id,
-            PerformedByName = _currentUser.Username,
-            OccurredAtUtc = nowUtc
-        }, ct);
+        await _candidateRepository.AddActivityAsync(
+            new CandidateActivity
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId.Value,
+                CandidateId = candidate.Id,
+                ActivityType = "Created",
+                PreviousStatus = null,
+                NewStatus = CandidateStatus.New,
+                Summary =
+                    $"Candidate {candidate.FullName} ({candidate.CandidateCode}) added to recruitment pipeline.",
+                PerformedByUserId = _currentUser.Id,
+                PerformedByName = _currentUser.Username,
+                OccurredAtUtc = nowUtc,
+            },
+            ct
+        );
 
         await _unitOfWork.SaveChangesAsync(ct);
 
@@ -206,35 +220,35 @@ public sealed class UpdateCandidateCommandValidator : AbstractValidator<UpdateCa
 {
     public UpdateCandidateCommandValidator()
     {
-        RuleFor(x => x.Id)
-            .NotEmpty().WithMessage("Candidate ID is required.");
+        RuleFor(x => x.Id).NotEmpty().WithMessage("Candidate ID is required.");
 
         RuleFor(x => x.FullName)
-            .NotEmpty().WithMessage("Candidate full name is required.")
-            .MaximumLength(300).WithMessage("Full name cannot exceed 300 characters.");
+            .NotEmpty()
+            .WithMessage("Candidate full name is required.")
+            .MaximumLength(300)
+            .WithMessage("Full name cannot exceed 300 characters.");
 
         RuleFor(x => x.Email)
-            .EmailAddress().WithMessage("Invalid email address format.")
+            .EmailAddress()
+            .WithMessage("Invalid email address format.")
             .MaximumLength(320)
             .When(x => !string.IsNullOrWhiteSpace(x.Email));
 
         RuleFor(x => x.Phone)
             .MaximumLength(50)
             .Must(CandidateReferenceValidationHelper.IsValidPhone)
-            .WithMessage("Invalid phone number. Egyptian mobiles must be 11 digits starting with 010, 011, 012, or 015 (or +201...); international numbers must use a valid country code.")
+            .WithMessage(
+                "Invalid phone number. Egyptian mobiles must be 11 digits starting with 010, 011, 012, or 015 (or +201...); international numbers must use a valid country code."
+            )
             .When(x => !string.IsNullOrEmpty(x.Phone));
 
         RuleFor(x => x.AppliedJobTitle)
             .MaximumLength(200)
             .When(x => !string.IsNullOrWhiteSpace(x.AppliedJobTitle));
 
-        RuleFor(x => x.Source)
-            .MaximumLength(100)
-            .When(x => !string.IsNullOrWhiteSpace(x.Source));
+        RuleFor(x => x.Source).MaximumLength(100).When(x => !string.IsNullOrWhiteSpace(x.Source));
 
-        RuleFor(x => x.Notes)
-            .MaximumLength(2000)
-            .When(x => !string.IsNullOrWhiteSpace(x.Notes));
+        RuleFor(x => x.Notes).MaximumLength(2000).When(x => !string.IsNullOrWhiteSpace(x.Notes));
     }
 }
 
@@ -259,7 +273,8 @@ public sealed class UpdateCandidateCommandHandler : IRequestHandler<UpdateCandid
         IJobDefinitionRepository jobDefinitionRepository,
         IJobGradeRepository jobGradeRepository,
         ILocalizer localizer,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser
+    )
     {
         _candidateRepository = candidateRepository;
         _idEncryption = idEncryption;
@@ -277,7 +292,10 @@ public sealed class UpdateCandidateCommandHandler : IRequestHandler<UpdateCandid
         var id = _idEncryption.TryDecrypt(request.Id);
         if (id is null || id == Guid.Empty)
         {
-            return Error.NotFound(ErrorCodes.InvalidId, _l["entity.invalidId", new { entity = "Candidate" }]);
+            return Error.NotFound(
+                ErrorCodes.InvalidId,
+                _l["entity.invalidId", new { entity = "Candidate" }]
+            );
         }
 
         var candidate = await _candidateRepository.GetByIdAsync(id.Value, ct);
@@ -290,7 +308,10 @@ public sealed class UpdateCandidateCommandHandler : IRequestHandler<UpdateCandid
         {
             if (candidate.TenantId != _currentUser.TenantId)
             {
-                return Error.Forbidden(ErrorCodes.TenantAccessDenied, "Cross-tenant access forbidden.");
+                return Error.Forbidden(
+                    ErrorCodes.TenantAccessDenied,
+                    "Cross-tenant access forbidden."
+                );
             }
         }
         else if (!_currentUser.IsSuperAdmin)
@@ -302,15 +323,22 @@ public sealed class UpdateCandidateCommandHandler : IRequestHandler<UpdateCandid
         {
             return Error.Conflict(
                 "CandidateAlreadyConverted",
-                "Cannot modify candidate profile after conversion to an employee.");
+                "Cannot modify candidate profile after conversion to an employee."
+            );
         }
 
-        if (request.RowVersion is not null &&
-            (candidate.RowVersion is null || !candidate.RowVersion.AsSpan().SequenceEqual(request.RowVersion)))
+        if (
+            request.RowVersion is not null
+            && (
+                candidate.RowVersion is null
+                || !candidate.RowVersion.AsSpan().SequenceEqual(request.RowVersion)
+            )
+        )
         {
             return Error.Conflict(
                 ErrorCodes.ConcurrencyConflict,
-                "The candidate record was modified by another user. Reload and retry.");
+                "The candidate record was modified by another user. Reload and retry."
+            );
         }
 
         var tenantId = candidate.TenantId ?? _currentUser.TenantId;
@@ -332,7 +360,8 @@ public sealed class UpdateCandidateCommandHandler : IRequestHandler<UpdateCandid
             _jobDefinitionRepository,
             _jobGradeRepository,
             _l,
-            ct);
+            ct
+        );
 
         if (refsResult.IsFailure)
         {
@@ -343,7 +372,10 @@ public sealed class UpdateCandidateCommandHandler : IRequestHandler<UpdateCandid
 
         candidate.FullName = request.FullName.Trim();
         candidate.Email = request.Email?.Trim();
-        candidate.Phone = Core.Domain.Utilities.EgyptPhoneAndNationalIdValidator.NormalizePhoneOrTrim(request.Phone);
+        candidate.Phone =
+            Core.Domain.Utilities.EgyptPhoneAndNationalIdValidator.NormalizePhoneOrTrim(
+                request.Phone
+            );
         candidate.JobDefinitionId = refs.JobDefinitionId;
         candidate.AppliedJobTitle = refs.ResolvedJobTitle;
         candidate.JobGradeId = refs.JobGradeId;
@@ -357,19 +389,22 @@ public sealed class UpdateCandidateCommandHandler : IRequestHandler<UpdateCandid
         candidate.Notes = request.Notes?.Trim();
         candidate.AdvanceRowVersion();
 
-        await _candidateRepository.AddActivityAsync(new CandidateActivity
-        {
-            Id = Guid.NewGuid(),
-            TenantId = candidate.TenantId,
-            CandidateId = candidate.Id,
-            ActivityType = "ProfileUpdated",
-            PreviousStatus = candidate.Status,
-            NewStatus = candidate.Status,
-            Summary = $"Candidate profile updated for {candidate.FullName}.",
-            PerformedByUserId = _currentUser.Id,
-            PerformedByName = _currentUser.Username,
-            OccurredAtUtc = DateTime.UtcNow
-        }, ct);
+        await _candidateRepository.AddActivityAsync(
+            new CandidateActivity
+            {
+                Id = Guid.NewGuid(),
+                TenantId = candidate.TenantId,
+                CandidateId = candidate.Id,
+                ActivityType = "ProfileUpdated",
+                PreviousStatus = candidate.Status,
+                NewStatus = candidate.Status,
+                Summary = $"Candidate profile updated for {candidate.FullName}.",
+                PerformedByUserId = _currentUser.Id,
+                PerformedByName = _currentUser.Username,
+                OccurredAtUtc = DateTime.UtcNow,
+            },
+            ct
+        );
 
         await _unitOfWork.SaveChangesAsync(ct);
 
@@ -381,7 +416,11 @@ public sealed class UpdateCandidateCommandHandler : IRequestHandler<UpdateCandid
 //  Delete Candidate
 // ═══════════════════════════════════════════════════════════════════════════
 
-public sealed record DeleteCandidateCommand(string Id) : ICommand, IInvalidatesCache, IRequireFeature, IIdempotentCommand
+public sealed record DeleteCandidateCommand(string Id)
+    : ICommand,
+        IInvalidatesCache,
+        IRequireFeature,
+        IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Hrms.Enabled";
@@ -401,7 +440,8 @@ public sealed class DeleteCandidateCommandHandler : IRequestHandler<DeleteCandid
         IIdEncryptionService idEncryption,
         IHrmsUnitOfWork unitOfWork,
         ILocalizer localizer,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser
+    )
     {
         _candidateRepository = candidateRepository;
         _idEncryption = idEncryption;
@@ -415,7 +455,10 @@ public sealed class DeleteCandidateCommandHandler : IRequestHandler<DeleteCandid
         var id = _idEncryption.TryDecrypt(request.Id);
         if (id is null || id == Guid.Empty)
         {
-            return Error.NotFound(ErrorCodes.InvalidId, _l["entity.invalidId", new { entity = "Candidate" }]);
+            return Error.NotFound(
+                ErrorCodes.InvalidId,
+                _l["entity.invalidId", new { entity = "Candidate" }]
+            );
         }
 
         var candidate = await _candidateRepository.GetByIdAsync(id.Value, ct);
@@ -428,7 +471,10 @@ public sealed class DeleteCandidateCommandHandler : IRequestHandler<DeleteCandid
         {
             if (candidate.TenantId != _currentUser.TenantId)
             {
-                return Error.Forbidden(ErrorCodes.TenantAccessDenied, "Cross-tenant access forbidden.");
+                return Error.Forbidden(
+                    ErrorCodes.TenantAccessDenied,
+                    "Cross-tenant access forbidden."
+                );
             }
         }
         else if (!_currentUser.IsSuperAdmin)
@@ -440,7 +486,8 @@ public sealed class DeleteCandidateCommandHandler : IRequestHandler<DeleteCandid
         {
             return Error.Conflict(
                 "CandidateAlreadyConverted",
-                "Cannot delete a candidate that has already been converted to an employee.");
+                "Cannot delete a candidate that has already been converted to an employee."
+            );
         }
 
         _candidateRepository.Delete(candidate);
@@ -466,18 +513,22 @@ public sealed record ChangeCandidateStatusCommand(
     public string[] CachePrefixesToInvalidate => ["Candidates:"];
 }
 
-public sealed class ChangeCandidateStatusCommandValidator : AbstractValidator<ChangeCandidateStatusCommand>
+public sealed class ChangeCandidateStatusCommandValidator
+    : AbstractValidator<ChangeCandidateStatusCommand>
 {
     public ChangeCandidateStatusCommandValidator()
     {
         RuleFor(x => x.Id).NotEmpty().WithMessage("Candidate ID is required.");
         RuleFor(x => x.Status).IsInEnum().WithMessage("Invalid candidate status.");
-        RuleFor(x => x.DecisionReason).MaximumLength(1000).When(x => !string.IsNullOrWhiteSpace(x.DecisionReason));
+        RuleFor(x => x.DecisionReason)
+            .MaximumLength(1000)
+            .When(x => !string.IsNullOrWhiteSpace(x.DecisionReason));
         RuleFor(x => x.Notes).MaximumLength(2000).When(x => !string.IsNullOrWhiteSpace(x.Notes));
     }
 }
 
-public sealed class ChangeCandidateStatusCommandHandler : IRequestHandler<ChangeCandidateStatusCommand, Result<CandidateResponse>>
+public sealed class ChangeCandidateStatusCommandHandler
+    : IRequestHandler<ChangeCandidateStatusCommand, Result<CandidateResponse>>
 {
     private readonly ICandidateRepository _candidateRepository;
     private readonly IIdEncryptionService _idEncryption;
@@ -500,7 +551,8 @@ public sealed class ChangeCandidateStatusCommandHandler : IRequestHandler<Change
         IDepartmentReader? departmentReader = null,
         IJobDefinitionRepository? jobDefinitionRepository = null,
         IJobGradeRepository? jobGradeRepository = null,
-        IStaffMemberRepository? staffMemberRepository = null)
+        IStaffMemberRepository? staffMemberRepository = null
+    )
     {
         _candidateRepository = candidateRepository;
         _idEncryption = idEncryption;
@@ -514,12 +566,18 @@ public sealed class ChangeCandidateStatusCommandHandler : IRequestHandler<Change
         _staffMemberRepository = staffMemberRepository;
     }
 
-    public async Task<Result<CandidateResponse>> Handle(ChangeCandidateStatusCommand request, CancellationToken ct)
+    public async Task<Result<CandidateResponse>> Handle(
+        ChangeCandidateStatusCommand request,
+        CancellationToken ct
+    )
     {
         var id = _idEncryption.TryDecrypt(request.Id);
         if (id is null || id == Guid.Empty)
         {
-            return Error.NotFound(ErrorCodes.InvalidId, _l["entity.invalidId", new { entity = "Candidate" }]);
+            return Error.NotFound(
+                ErrorCodes.InvalidId,
+                _l["entity.invalidId", new { entity = "Candidate" }]
+            );
         }
 
         var candidate = await _candidateRepository.GetByIdAsync(id.Value, ct);
@@ -532,7 +590,10 @@ public sealed class ChangeCandidateStatusCommandHandler : IRequestHandler<Change
         {
             if (candidate.TenantId != _currentUser.TenantId)
             {
-                return Error.Forbidden(ErrorCodes.TenantAccessDenied, "Cross-tenant access forbidden.");
+                return Error.Forbidden(
+                    ErrorCodes.TenantAccessDenied,
+                    "Cross-tenant access forbidden."
+                );
             }
         }
         else if (!_currentUser.IsSuperAdmin)
@@ -544,15 +605,22 @@ public sealed class ChangeCandidateStatusCommandHandler : IRequestHandler<Change
         {
             return Error.Conflict(
                 "CandidateAlreadyConverted",
-                "Cannot change status of a candidate that has already been converted to an employee.");
+                "Cannot change status of a candidate that has already been converted to an employee."
+            );
         }
 
         var previousStatus = candidate.Status;
-        if (!CandidateReferenceValidationHelper.IsAllowedStatusTransition(previousStatus, request.Status))
+        if (
+            !CandidateReferenceValidationHelper.IsAllowedStatusTransition(
+                previousStatus,
+                request.Status
+            )
+        )
         {
             return Error.Validation(
                 "InvalidStatusTransition",
-                $"Cannot transition candidate from '{previousStatus}' to '{request.Status}'.");
+                $"Cannot transition candidate from '{previousStatus}' to '{request.Status}'."
+            );
         }
 
         candidate.Status = request.Status;
@@ -570,25 +638,35 @@ public sealed class ChangeCandidateStatusCommandHandler : IRequestHandler<Change
         }
         candidate.AdvanceRowVersion();
 
-        var isFinalDecision = request.Status is CandidateStatus.Accepted or CandidateStatus.Rejected or CandidateStatus.Withdrawn;
-        await _candidateRepository.AddActivityAsync(new CandidateActivity
-        {
-            Id = Guid.NewGuid(),
-            TenantId = candidate.TenantId,
-            CandidateId = candidate.Id,
-            ActivityType = isFinalDecision ? "FinalDecision" : "StatusChanged",
-            PreviousStatus = previousStatus,
-            NewStatus = request.Status,
-            Summary = $"Status changed from {previousStatus} to {request.Status}.",
-            Details = string.IsNullOrWhiteSpace(request.DecisionReason) ? request.Notes?.Trim() : request.DecisionReason.Trim(),
-            PerformedByUserId = _currentUser.Id,
-            PerformedByName = _currentUser.Username,
-            OccurredAtUtc = DateTime.UtcNow
-        }, ct);
+        var isFinalDecision =
+            request.Status
+            is CandidateStatus.Accepted
+                or CandidateStatus.Rejected
+                or CandidateStatus.Withdrawn;
+        await _candidateRepository.AddActivityAsync(
+            new CandidateActivity
+            {
+                Id = Guid.NewGuid(),
+                TenantId = candidate.TenantId,
+                CandidateId = candidate.Id,
+                ActivityType = isFinalDecision ? "FinalDecision" : "StatusChanged",
+                PreviousStatus = previousStatus,
+                NewStatus = request.Status,
+                Summary = $"Status changed from {previousStatus} to {request.Status}.",
+                Details = string.IsNullOrWhiteSpace(request.DecisionReason)
+                    ? request.Notes?.Trim()
+                    : request.DecisionReason.Trim(),
+                PerformedByUserId = _currentUser.Id,
+                PerformedByName = _currentUser.Username,
+                OccurredAtUtc = DateTime.UtcNow,
+            },
+            ct
+        );
 
         await _unitOfWork.SaveChangesAsync(ct);
 
-        var detailed = await _candidateRepository.GetDetailedByIdAsync(candidate.Id, ct) ?? candidate;
+        var detailed =
+            await _candidateRepository.GetDetailedByIdAsync(candidate.Id, ct) ?? candidate;
         return await CandidateProjectionHelper.BuildDetailResponseAsync(
             detailed,
             _idEncryption,
@@ -597,6 +675,7 @@ public sealed class ChangeCandidateStatusCommandHandler : IRequestHandler<Change
             _jobDefinitionRepository,
             _jobGradeRepository,
             _staffMemberRepository,
-            ct);
+            ct
+        );
     }
 }

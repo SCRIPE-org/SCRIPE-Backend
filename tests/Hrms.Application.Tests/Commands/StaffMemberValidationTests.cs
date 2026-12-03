@@ -22,9 +22,12 @@ namespace Hrms.Application.Tests.Commands;
 
 public sealed class StaffMemberValidationTests
 {
-    private readonly IStaffMemberRepository _staffRepository = Substitute.For<IStaffMemberRepository>();
-    private readonly IJobDefinitionRepository _jobDefRepository = Substitute.For<IJobDefinitionRepository>();
-    private readonly IJobGradeRepository _jobGradeRepository = Substitute.For<IJobGradeRepository>();
+    private readonly IStaffMemberRepository _staffRepository =
+        Substitute.For<IStaffMemberRepository>();
+    private readonly IJobDefinitionRepository _jobDefRepository =
+        Substitute.For<IJobDefinitionRepository>();
+    private readonly IJobGradeRepository _jobGradeRepository =
+        Substitute.For<IJobGradeRepository>();
     private readonly IBranchReader _branchReader = Substitute.For<IBranchReader>();
     private readonly IDepartmentReader _departmentReader = Substitute.For<IDepartmentReader>();
     private readonly IAdminReader _adminReader = Substitute.For<IAdminReader>();
@@ -52,7 +55,8 @@ public sealed class StaffMemberValidationTests
             _jobGradeRepository,
             _l,
             _currentUser,
-            _featureChecker);
+            _featureChecker
+        );
 
         _updateHandler = new UpdateStaffMemberCommandHandler(
             _staffRepository,
@@ -65,7 +69,8 @@ public sealed class StaffMemberValidationTests
             _jobDefRepository,
             _jobGradeRepository,
             _l,
-            _currentUser);
+            _currentUser
+        );
     }
 
     [Fact]
@@ -77,31 +82,36 @@ public sealed class StaffMemberValidationTests
         var syncLock = new object();
 
         // Simulate NextEmployeeCodeAsync behavior under concurrency
-        Func<Task<string>> generateCodeAsync = () => Task.Run(() =>
-        {
-            lock (syncLock)
+        Func<Task<string>> generateCodeAsync = () =>
+            Task.Run(() =>
             {
-                currentMax++;
-                return $"EMP-{currentMax:D6}";
-            }
-        });
+                lock (syncLock)
+                {
+                    currentMax++;
+                    return $"EMP-{currentMax:D6}";
+                }
+            });
 
         // Act — execute 25 concurrent tasks
-        var tasks = Enumerable.Range(0, 25).Select(async _ =>
-        {
-            var code = await generateCodeAsync();
-            generatedCodes.Add(code);
-        });
+        var tasks = Enumerable
+            .Range(0, 25)
+            .Select(async _ =>
+            {
+                var code = await generateCodeAsync();
+                generatedCodes.Add(code);
+            });
         await Task.WhenAll(tasks);
 
         // Assert — all 25 codes are unique and match EMP-XXXXXX format
         generatedCodes.Count.Should().Be(25);
         generatedCodes.Distinct().Count().Should().Be(25);
-        generatedCodes.Should().AllSatisfy(code =>
-        {
-            code.Should().StartWith("EMP-");
-            code.Length.Should().Be(10);
-        });
+        generatedCodes
+            .Should()
+            .AllSatisfy(code =>
+            {
+                code.Should().StartWith("EMP-");
+                code.Length.Should().Be(10);
+            });
     }
 
     [Fact]
@@ -110,7 +120,8 @@ public sealed class StaffMemberValidationTests
         // Arrange
         var tenantId = Guid.NewGuid();
         _currentUser.TenantId.Returns(tenantId);
-        _featureChecker.GetLimitAsync(tenantId, "Hrms.Staff.MaxPerTenant", Arg.Any<CancellationToken>())
+        _featureChecker
+            .GetLimitAsync(tenantId, "Hrms.Staff.MaxPerTenant", Arg.Any<CancellationToken>())
             .Returns(-1);
 
         var homeBranchId = Guid.NewGuid();
@@ -120,14 +131,17 @@ public sealed class StaffMemberValidationTests
         _idEncryption.TryDecrypt("enc-branch").Returns(homeBranchId);
         _idEncryption.TryDecrypt("enc-dept").Returns(deptId);
 
-        _branchReader.GetByIdAsync(tenantId, homeBranchId, Arg.Any<CancellationToken>())
+        _branchReader
+            .GetByIdAsync(tenantId, homeBranchId, Arg.Any<CancellationToken>())
             .Returns(new BranchSummary(homeBranchId, tenantId, "Main Branch", "MB01", true));
 
         // Dept belongs to foreign branch
-        _departmentReader.GetByIdAsync(tenantId, deptId, Arg.Any<CancellationToken>())
+        _departmentReader
+            .GetByIdAsync(tenantId, deptId, Arg.Any<CancellationToken>())
             .Returns(new DepartmentSummary(deptId, tenantId, "IT Dept", foreignBranchId, true));
 
-        _staffRepository.GetNextEmployeeCodeAsync(tenantId, Arg.Any<CancellationToken>())
+        _staffRepository
+            .GetNextEmployeeCodeAsync(tenantId, Arg.Any<CancellationToken>())
             .Returns("EMP-000001");
 
         var command = new CreateStaffMemberCommand(
@@ -145,7 +159,8 @@ public sealed class StaffMemberValidationTests
             JobDefinitionId: null,
             JobGradeId: null,
             DirectManagerId: null,
-            IsActive: true);
+            IsActive: true
+        );
 
         // Act
         var result = await _createHandler.Handle(command, CancellationToken.None);
@@ -162,7 +177,8 @@ public sealed class StaffMemberValidationTests
         // Arrange
         var tenantId = Guid.NewGuid();
         _currentUser.TenantId.Returns(tenantId);
-        _featureChecker.GetLimitAsync(tenantId, "Hrms.Staff.MaxPerTenant", Arg.Any<CancellationToken>())
+        _featureChecker
+            .GetLimitAsync(tenantId, "Hrms.Staff.MaxPerTenant", Arg.Any<CancellationToken>())
             .Returns(-1);
 
         var homeBranchId = Guid.NewGuid();
@@ -172,13 +188,18 @@ public sealed class StaffMemberValidationTests
         _idEncryption.TryDecrypt("enc-branch").Returns(homeBranchId);
         _idEncryption.TryDecrypt("enc-foreign-dept").Returns(deptId);
 
-        _branchReader.GetByIdAsync(tenantId, homeBranchId, Arg.Any<CancellationToken>())
+        _branchReader
+            .GetByIdAsync(tenantId, homeBranchId, Arg.Any<CancellationToken>())
             .Returns(new BranchSummary(homeBranchId, tenantId, "Main Branch", "MB01", true));
 
-        _departmentReader.GetByIdAsync(tenantId, deptId, Arg.Any<CancellationToken>())
-            .Returns(new DepartmentSummary(deptId, tenantId, "Fitness Dept", foreignBranchId, true));
+        _departmentReader
+            .GetByIdAsync(tenantId, deptId, Arg.Any<CancellationToken>())
+            .Returns(
+                new DepartmentSummary(deptId, tenantId, "Fitness Dept", foreignBranchId, true)
+            );
 
-        _staffRepository.GetNextEmployeeCodeAsync(tenantId, Arg.Any<CancellationToken>())
+        _staffRepository
+            .GetNextEmployeeCodeAsync(tenantId, Arg.Any<CancellationToken>())
             .Returns("EMP-000002");
 
         var command = new CreateStaffMemberCommand(
@@ -196,7 +217,8 @@ public sealed class StaffMemberValidationTests
             JobDefinitionId: null,
             JobGradeId: null,
             DirectManagerId: null,
-            IsActive: true);
+            IsActive: true
+        );
 
         // Act
         var result = await _createHandler.Handle(command, CancellationToken.None);
@@ -222,7 +244,7 @@ public sealed class StaffMemberValidationTests
             FirstName = "Karim",
             LastName = "Zaki",
             Email = "karim@scripe.org",
-            IsActive = true
+            IsActive = true,
         };
 
         _idEncryption.TryDecrypt("enc-self").Returns(staffId);
@@ -245,7 +267,8 @@ public sealed class StaffMemberValidationTests
             JobDefinitionId: null,
             JobGradeId: null,
             DirectManagerId: "enc-mgr",
-            IsActive: true);
+            IsActive: true
+        );
 
         // Act
         var result = await _updateHandler.Handle(command, CancellationToken.None);
@@ -272,13 +295,15 @@ public sealed class StaffMemberValidationTests
             FirstName = "Karim",
             LastName = "Zaki",
             Email = "karim@scripe.org",
-            IsActive = true
+            IsActive = true,
         };
 
         _idEncryption.TryDecrypt("enc-staff").Returns(staffId);
         _idEncryption.TryDecrypt("enc-mgr").Returns(managerId);
         _staffRepository.GetByIdAsync(staffId, Arg.Any<CancellationToken>()).Returns(existing);
-        _staffRepository.CheckManagerCycleAsync(staffId, managerId, Arg.Any<CancellationToken>()).Returns(true);
+        _staffRepository
+            .CheckManagerCycleAsync(staffId, managerId, Arg.Any<CancellationToken>())
+            .Returns(true);
 
         var command = new UpdateStaffMemberCommand(
             Id: "enc-staff",
@@ -296,7 +321,8 @@ public sealed class StaffMemberValidationTests
             JobDefinitionId: null,
             JobGradeId: null,
             DirectManagerId: "enc-mgr",
-            IsActive: true);
+            IsActive: true
+        );
 
         // Act
         var result = await _updateHandler.Handle(command, CancellationToken.None);
@@ -313,7 +339,10 @@ public sealed class StaffMemberValidationTests
         // Arrange
         var optionsBuilder = new DbContextOptionsBuilder<PostgreSqlHrmsDbContext>();
         optionsBuilder.UseInMemoryDatabase(Guid.NewGuid().ToString());
-        var dbOptions = new Core.Infrastructure.Database.DatabaseOptions { Provider = "PostgreSql" };
+        var dbOptions = new Core.Infrastructure.Database.DatabaseOptions
+        {
+            Provider = "PostgreSql",
+        };
         using var context = new PostgreSqlHrmsDbContext(optionsBuilder.Options, dbOptions);
         var cleanupOptions = Options.Create(new SoftDeleteCleanupOptions());
         var logger = Substitute.For<ILogger<HrmsSoftDeleteCleanupJob>>();
@@ -325,8 +354,18 @@ public sealed class StaffMemberValidationTests
 
         // Assert — StaffMember and EmploymentRecord must NOT be present in cleanup order
         cleanupOrder.Should().NotBeNull();
-        cleanupOrder.Should().NotContain(typeof(StaffMember), "Staff records must be preserved for historical/audit compliance");
-        cleanupOrder.Should().NotContain(typeof(EmploymentRecord), "Employment history must be preserved for historical/audit compliance");
+        cleanupOrder
+            .Should()
+            .NotContain(
+                typeof(StaffMember),
+                "Staff records must be preserved for historical/audit compliance"
+            );
+        cleanupOrder
+            .Should()
+            .NotContain(
+                typeof(EmploymentRecord),
+                "Employment history must be preserved for historical/audit compliance"
+            );
     }
 
     [Fact]
@@ -335,16 +374,19 @@ public sealed class StaffMemberValidationTests
         // Arrange
         var tenantId = Guid.NewGuid();
         _currentUser.TenantId.Returns(tenantId);
-        _featureChecker.GetLimitAsync(tenantId, "Hrms.Staff.MaxPerTenant", Arg.Any<CancellationToken>())
+        _featureChecker
+            .GetLimitAsync(tenantId, "Hrms.Staff.MaxPerTenant", Arg.Any<CancellationToken>())
             .Returns(-1);
 
         var nonexistentBranchId = Guid.NewGuid();
         _idEncryption.TryDecrypt("enc-fake-branch").Returns(nonexistentBranchId);
 
-        _branchReader.GetByIdAsync(tenantId, nonexistentBranchId, Arg.Any<CancellationToken>())
+        _branchReader
+            .GetByIdAsync(tenantId, nonexistentBranchId, Arg.Any<CancellationToken>())
             .Returns(Error.NotFound(ErrorCodes.NotFound, "Branch not found in tenant."));
 
-        _staffRepository.GetNextEmployeeCodeAsync(tenantId, Arg.Any<CancellationToken>())
+        _staffRepository
+            .GetNextEmployeeCodeAsync(tenantId, Arg.Any<CancellationToken>())
             .Returns("EMP-000003");
 
         var command = new CreateStaffMemberCommand(
@@ -362,7 +404,8 @@ public sealed class StaffMemberValidationTests
             JobDefinitionId: null,
             JobGradeId: null,
             DirectManagerId: null,
-            IsActive: true);
+            IsActive: true
+        );
 
         // Act
         var result = await _createHandler.Handle(command, CancellationToken.None);
@@ -371,7 +414,9 @@ public sealed class StaffMemberValidationTests
         result.IsFailure.Should().BeTrue();
         result.Error.Code.Should().Be(ErrorCodes.NotFound);
         result.Error.Message.Should().Contain("Branch not found");
-        await _staffRepository.DidNotReceive().AddAsync(Arg.Any<StaffMember>(), Arg.Any<CancellationToken>());
+        await _staffRepository
+            .DidNotReceive()
+            .AddAsync(Arg.Any<StaffMember>(), Arg.Any<CancellationToken>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -384,7 +429,8 @@ public sealed class StaffMemberValidationTests
             FirstName: null,
             LastName: null,
             Email: "ahmed@example.com",
-            FullName: "أحمد محمد عبد الرحمن السيد");
+            FullName: "أحمد محمد عبد الرحمن السيد"
+        );
 
         var result = validator.Validate(command);
         result.IsValid.Should().BeTrue();
@@ -399,7 +445,8 @@ public sealed class StaffMemberValidationTests
             FirstName: "Layla",
             LastName: "Haddad",
             Email: "layla@example.com",
-            FullName: null);
+            FullName: null
+        );
 
         var result = validator.Validate(command);
         result.IsValid.Should().BeTrue();
@@ -414,7 +461,8 @@ public sealed class StaffMemberValidationTests
             FirstName: null,
             LastName: null,
             Email: "layla@example.com",
-            FullName: null);
+            FullName: null
+        );
 
         var result = validator.Validate(command);
         result.IsValid.Should().BeFalse();
@@ -430,7 +478,8 @@ public sealed class StaffMemberValidationTests
             FirstName: null,
             LastName: null,
             Email: "layla@example.com",
-            FullName: new string('أ', 301));
+            FullName: new string('أ', 301)
+        );
 
         var result = validator.Validate(command);
         result.IsValid.Should().BeFalse();
@@ -442,10 +491,9 @@ public sealed class StaffMemberValidationTests
         public TestableHrmsSoftDeleteCleanupJob(
             HrmsDbContext context,
             IOptions<SoftDeleteCleanupOptions> options,
-            ILogger<HrmsSoftDeleteCleanupJob> logger)
-            : base(context, options, logger)
-        {
-        }
+            ILogger<HrmsSoftDeleteCleanupJob> logger
+        )
+            : base(context, options, logger) { }
 
         public List<Type>? GetCleanupOrderTypes()
         {

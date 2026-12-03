@@ -13,15 +13,15 @@ using Hrms.Domain.Interfaces;
 
 namespace Hrms.Application.Queries.Overview;
 
-public sealed record GetHrmsOverviewQuery(
-    DateOnly? AsOfDate = null,
-    string? BranchId = null
-) : IQuery<Result<HrmsOverviewResponse>>, IRequireFeature
+public sealed record GetHrmsOverviewQuery(DateOnly? AsOfDate = null, string? BranchId = null)
+    : IQuery<Result<HrmsOverviewResponse>>,
+        IRequireFeature
 {
     public string RequiredFeatureName => "Hrms.Enabled";
 }
 
-public sealed class GetHrmsOverviewQueryHandler : IRequestHandler<GetHrmsOverviewQuery, Result<HrmsOverviewResponse>>
+public sealed class GetHrmsOverviewQueryHandler
+    : IRequestHandler<GetHrmsOverviewQuery, Result<HrmsOverviewResponse>>
 {
     private readonly IHrmsOverviewRepository _overviewRepo;
     private readonly IIdEncryptionService _idEncryption;
@@ -36,7 +36,8 @@ public sealed class GetHrmsOverviewQueryHandler : IRequestHandler<GetHrmsOvervie
         ICurrentUser currentUser,
         IDepartmentReader? departmentReader = null,
         IBranchReader? branchReader = null,
-        IOperationalScopeAccessResolver? scopeResolver = null)
+        IOperationalScopeAccessResolver? scopeResolver = null
+    )
     {
         _overviewRepo = overviewRepo;
         _idEncryption = idEncryption;
@@ -46,7 +47,10 @@ public sealed class GetHrmsOverviewQueryHandler : IRequestHandler<GetHrmsOvervie
         _scopeResolver = scopeResolver;
     }
 
-    public async Task<Result<HrmsOverviewResponse>> Handle(GetHrmsOverviewQuery query, CancellationToken ct)
+    public async Task<Result<HrmsOverviewResponse>> Handle(
+        GetHrmsOverviewQuery query,
+        CancellationToken ct
+    )
     {
         Guid? branchGuid = null;
         if (!string.IsNullOrEmpty(query.BranchId))
@@ -57,7 +61,14 @@ public sealed class GetHrmsOverviewQueryHandler : IRequestHandler<GetHrmsOvervie
                 return Error.Validation("InvalidBranchId", "Invalid branch identifier.");
             }
 
-            if (!await HrmsBranchScopeHelper.CanAccessExplicitBranchAsync(_scopeResolver, _currentUser, branchGuid.Value, ct))
+            if (
+                !await HrmsBranchScopeHelper.CanAccessExplicitBranchAsync(
+                    _scopeResolver,
+                    _currentUser,
+                    branchGuid.Value,
+                    ct
+                )
+            )
             {
                 return Error.Forbidden("Access to HRMS overview in this branch is not authorized.");
             }
@@ -67,21 +78,44 @@ public sealed class GetHrmsOverviewQueryHandler : IRequestHandler<GetHrmsOvervie
         HrmsOverviewRawData raw;
         if (!branchGuid.HasValue)
         {
-            var (shortCircuitEmpty, allowedBranchIds, _) = await HrmsBranchScopeHelper.ResolveListBranchFilterAsync(
-                _scopeResolver,
-                _currentUser,
-                _overviewRepo.GetDistinctStaffBranchIdsAsync,
-                ct);
+            var (shortCircuitEmpty, allowedBranchIds, _) =
+                await HrmsBranchScopeHelper.ResolveListBranchFilterAsync(
+                    _scopeResolver,
+                    _currentUser,
+                    _overviewRepo.GetDistinctStaffBranchIdsAsync,
+                    ct
+                );
 
-            raw = shortCircuitEmpty
-                ? new HrmsOverviewRawData(
-                    new WorkforceOverviewCounts(0, 0, 0, 0, 0, new(), new()),
-                    [], 0, 0, [], 0,
-                    new AttendanceOverviewCounts(asOfDate, 0, 0, 0, 0, 0, 0, false, false, null),
-                    new CompensationOverviewCounts(0, 0, 0, 0, 0m, "EGP"))
+            raw =
+                shortCircuitEmpty
+                    ? new HrmsOverviewRawData(
+                        new WorkforceOverviewCounts(0, 0, 0, 0, 0, new(), new()),
+                        [],
+                        0,
+                        0,
+                        [],
+                        0,
+                        new AttendanceOverviewCounts(
+                            asOfDate,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            false,
+                            false,
+                            null
+                        ),
+                        new CompensationOverviewCounts(0, 0, 0, 0, 0m, "EGP")
+                    )
                 : allowedBranchIds is not null
-                    ? await _overviewRepo.GetOverviewDataByBranchesAsync(asOfDate, allowedBranchIds, ct)
-                    : await _overviewRepo.GetOverviewDataAsync(asOfDate, null, ct);
+                    ? await _overviewRepo.GetOverviewDataByBranchesAsync(
+                        asOfDate,
+                        allowedBranchIds,
+                        ct
+                    )
+                : await _overviewRepo.GetOverviewDataAsync(asOfDate, null, ct);
         }
         else
         {
@@ -103,7 +137,9 @@ public sealed class GetHrmsOverviewQueryHandler : IRequestHandler<GetHrmsOvervie
                     label = branchRes.Value.Name;
                 }
             }
-            branchDist.Add(new DistributionItemDto(_idEncryption.Encrypt(kvp.Key), label, kvp.Value));
+            branchDist.Add(
+                new DistributionItemDto(_idEncryption.Encrypt(kvp.Key), label, kvp.Value)
+            );
         }
 
         var deptDist = new List<DistributionItemDto>();
@@ -129,7 +165,9 @@ public sealed class GetHrmsOverviewQueryHandler : IRequestHandler<GetHrmsOvervie
                     }
                 }
             }
-            deptDist.Add(new DistributionItemDto(_idEncryption.Encrypt(kvp.Key), label, kvp.Value, labelAr));
+            deptDist.Add(
+                new DistributionItemDto(_idEncryption.Encrypt(kvp.Key), label, kvp.Value, labelAr)
+            );
         }
 
         var workforce = new WorkforcePulseDto(
@@ -143,8 +181,8 @@ public sealed class GetHrmsOverviewQueryHandler : IRequestHandler<GetHrmsOvervie
         );
 
         // ── 2. Attention Pulse ────────────────────────────────────────────────
-        var expiringContracts = raw.ExpiringContracts
-            .Select(c => new ExpiringContractSummaryDto(
+        var expiringContracts = raw
+            .ExpiringContracts.Select(c => new ExpiringContractSummaryDto(
                 _idEncryption.Encrypt(c.StaffMemberId),
                 c.StaffName,
                 _idEncryption.Encrypt(c.ContractId),
@@ -155,8 +193,8 @@ public sealed class GetHrmsOverviewQueryHandler : IRequestHandler<GetHrmsOvervie
             ))
             .ToList();
 
-        var pendingLeaves = raw.PendingLeaves
-            .Select(l => new PendingLeaveSummaryDto(
+        var pendingLeaves = raw
+            .PendingLeaves.Select(l => new PendingLeaveSummaryDto(
                 _idEncryption.Encrypt(l.LeaveRequestId),
                 _idEncryption.Encrypt(l.StaffMemberId),
                 l.StaffName,
@@ -219,12 +257,8 @@ public sealed class GetHrmsOverviewQueryHandler : IRequestHandler<GetHrmsOvervie
             );
         }
 
-        return Result<HrmsOverviewResponse>.Success(new HrmsOverviewResponse(
-            workforce,
-            attention,
-            attendance,
-            compensation
-        ));
+        return Result<HrmsOverviewResponse>.Success(
+            new HrmsOverviewResponse(workforce, attention, attendance, compensation)
+        );
     }
 }
-

@@ -1,8 +1,8 @@
+using AstraFlow.Mapper;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mapper;
-using AstraFlow.Mediator;
 using Hrms.Application.DTOs;
 using Hrms.Application.Services;
 using Hrms.Domain.Interfaces;
@@ -36,7 +36,8 @@ public sealed class GetStaffMemberByIdQueryHandler
         IJobDefinitionRepository? jobDefinitionRepository = null,
         IJobGradeRepository? jobGradeRepository = null,
         ICurrentUser? currentUser = null,
-        IOperationalScopeAccessResolver? scopeResolver = null)
+        IOperationalScopeAccessResolver? scopeResolver = null
+    )
     {
         _repository = repository;
         _idEncryption = idEncryption;
@@ -52,14 +53,16 @@ public sealed class GetStaffMemberByIdQueryHandler
 
     public async Task<Result<StaffMemberResponse>> Handle(
         GetStaffMemberByIdQuery request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var decrypted = _idEncryption.TryDecrypt(request.Id);
         if (decrypted is null || decrypted == Guid.Empty)
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("staffMember") }]);
+                _l["entity.invalidId", new { entity = _l.Entity("staffMember") }]
+            );
         }
         var id = decrypted.Value;
 
@@ -75,17 +78,30 @@ public sealed class GetStaffMemberByIdQueryHandler
             {
                 if (entity.TenantId != _currentUser.TenantId)
                 {
-                    return Error.Forbidden(ErrorCodes.TenantAccessDenied, "Cross-tenant access forbidden.");
+                    return Error.Forbidden(
+                        ErrorCodes.TenantAccessDenied,
+                        "Cross-tenant access forbidden."
+                    );
                 }
             }
             else if (!_currentUser.IsSuperAdmin)
             {
-                return Error.Forbidden(ErrorCodes.TenantAccessDenied, "Cross-tenant access forbidden.");
+                return Error.Forbidden(
+                    ErrorCodes.TenantAccessDenied,
+                    "Cross-tenant access forbidden."
+                );
             }
         }
 
-        if (entity.HomeBranchId.HasValue &&
-            !await HrmsBranchScopeHelper.CanAccessExplicitBranchAsync(_scopeResolver, _currentUser, entity.HomeBranchId.Value, ct))
+        if (
+            entity.HomeBranchId.HasValue
+            && !await HrmsBranchScopeHelper.CanAccessExplicitBranchAsync(
+                _scopeResolver,
+                _currentUser,
+                entity.HomeBranchId.Value,
+                ct
+            )
+        )
         {
             return Error.Forbidden("Access to this staff member's branch is not authorized.");
         }
@@ -94,7 +110,11 @@ public sealed class GetStaffMemberByIdQueryHandler
         string? homeBranchName = null;
         if (entity.HomeBranchId.HasValue && entity.TenantId.HasValue && _branchReader != null)
         {
-            var branchResult = await _branchReader.GetByIdAsync(entity.TenantId.Value, entity.HomeBranchId.Value, ct);
+            var branchResult = await _branchReader.GetByIdAsync(
+                entity.TenantId.Value,
+                entity.HomeBranchId.Value,
+                ct
+            );
             if (branchResult.IsSuccess && !string.IsNullOrWhiteSpace(branchResult.Value.Name))
             {
                 homeBranchName = branchResult.Value.Name;
@@ -106,16 +126,26 @@ public sealed class GetStaffMemberByIdQueryHandler
         string? primaryDepartmentCode = null;
         string? primaryDepartmentNameEn = null;
         string? primaryDepartmentNameAr = null;
-        if (entity.PrimaryDepartmentId.HasValue && entity.TenantId.HasValue && _departmentReader != null)
+        if (
+            entity.PrimaryDepartmentId.HasValue
+            && entity.TenantId.HasValue
+            && _departmentReader != null
+        )
         {
-            var deptResult = await _departmentReader.GetByIdAsync(entity.TenantId.Value, entity.PrimaryDepartmentId.Value, ct);
+            var deptResult = await _departmentReader.GetByIdAsync(
+                entity.TenantId.Value,
+                entity.PrimaryDepartmentId.Value,
+                ct
+            );
             if (deptResult.IsSuccess && deptResult.Value != null)
             {
                 var dept = deptResult.Value;
                 primaryDepartmentCode = dept.Code;
                 primaryDepartmentNameEn = dept.NameEn;
                 primaryDepartmentNameAr = dept.NameAr;
-                var resolvedName = !string.IsNullOrWhiteSpace(dept.NameEn) ? dept.NameEn : dept.Name;
+                var resolvedName = !string.IsNullOrWhiteSpace(dept.NameEn)
+                    ? dept.NameEn
+                    : dept.Name;
                 if (!string.IsNullOrWhiteSpace(resolvedName))
                 {
                     primaryDepartmentName = resolvedName;
@@ -125,11 +155,20 @@ public sealed class GetStaffMemberByIdQueryHandler
 
         // 3. Resolve Additional Department Names
         var additionalDepartmentNames = new List<string>();
-        if (entity.AdditionalDepartmentIds != null && entity.AdditionalDepartmentIds.Count > 0 && entity.TenantId.HasValue && _departmentReader != null)
+        if (
+            entity.AdditionalDepartmentIds != null
+            && entity.AdditionalDepartmentIds.Count > 0
+            && entity.TenantId.HasValue
+            && _departmentReader != null
+        )
         {
             foreach (var deptId in entity.AdditionalDepartmentIds)
             {
-                var deptResult = await _departmentReader.GetByIdAsync(entity.TenantId.Value, deptId, ct);
+                var deptResult = await _departmentReader.GetByIdAsync(
+                    entity.TenantId.Value,
+                    deptId,
+                    ct
+                );
                 if (deptResult.IsSuccess && deptResult.Value != null)
                 {
                     var resolvedName = !string.IsNullOrWhiteSpace(deptResult.Value.NameEn)
@@ -145,9 +184,16 @@ public sealed class GetStaffMemberByIdQueryHandler
 
         // 4. Resolve Job Title (derive from JobDefinition if entity.JobTitle is unpopulated)
         var jobTitle = entity.JobTitle;
-        if (string.IsNullOrWhiteSpace(jobTitle) && entity.JobDefinitionId.HasValue && _jobDefinitionRepository != null)
+        if (
+            string.IsNullOrWhiteSpace(jobTitle)
+            && entity.JobDefinitionId.HasValue
+            && _jobDefinitionRepository != null
+        )
         {
-            var jobDef = await _jobDefinitionRepository.GetByIdAsync(entity.JobDefinitionId.Value, ct);
+            var jobDef = await _jobDefinitionRepository.GetByIdAsync(
+                entity.JobDefinitionId.Value,
+                ct
+            );
             if (jobDef != null && !string.IsNullOrWhiteSpace(jobDef.Title))
             {
                 jobTitle = jobDef.Title;
@@ -178,7 +224,9 @@ public sealed class GetStaffMemberByIdQueryHandler
 
         return new StaffMemberResponse(
             _idEncryption.Encrypt(entity.Id),
-            entity.IdentityUserId.HasValue ? _idEncryption.Encrypt(entity.IdentityUserId.Value) : null,
+            entity.IdentityUserId.HasValue
+                ? _idEncryption.Encrypt(entity.IdentityUserId.Value)
+                : null,
             entity.EmployeeCode,
             entity.FirstName,
             entity.LastName,
@@ -187,11 +235,17 @@ public sealed class GetStaffMemberByIdQueryHandler
             jobTitle,
             entity.HireDate,
             entity.HomeBranchId.HasValue ? _idEncryption.Encrypt(entity.HomeBranchId.Value) : null,
-            entity.PrimaryDepartmentId.HasValue ? _idEncryption.Encrypt(entity.PrimaryDepartmentId.Value) : null,
+            entity.PrimaryDepartmentId.HasValue
+                ? _idEncryption.Encrypt(entity.PrimaryDepartmentId.Value)
+                : null,
             entity.AdditionalDepartmentIds.Select(deptId => _idEncryption.Encrypt(deptId)).ToList(),
-            entity.JobDefinitionId.HasValue ? _idEncryption.Encrypt(entity.JobDefinitionId.Value) : null,
+            entity.JobDefinitionId.HasValue
+                ? _idEncryption.Encrypt(entity.JobDefinitionId.Value)
+                : null,
             entity.JobGradeId.HasValue ? _idEncryption.Encrypt(entity.JobGradeId.Value) : null,
-            entity.DirectManagerId.HasValue ? _idEncryption.Encrypt(entity.DirectManagerId.Value) : null,
+            entity.DirectManagerId.HasValue
+                ? _idEncryption.Encrypt(entity.DirectManagerId.Value)
+                : null,
             entity.Status,
             entity.IsActive,
             entity.CreatedAt,
@@ -212,7 +266,9 @@ public sealed class GetStaffMemberByIdQueryHandler
             PrimaryDepartmentCode: primaryDepartmentCode,
             PrimaryDepartmentNameEn: primaryDepartmentNameEn,
             PrimaryDepartmentNameAr: primaryDepartmentNameAr,
-            RowVersion: BitConverter.GetBytes((entity.ModifiedAt ?? entity.CreatedAt).ToUniversalTime().Ticks)
+            RowVersion: BitConverter.GetBytes(
+                (entity.ModifiedAt ?? entity.CreatedAt).ToUniversalTime().Ticks
+            )
         );
     }
 }

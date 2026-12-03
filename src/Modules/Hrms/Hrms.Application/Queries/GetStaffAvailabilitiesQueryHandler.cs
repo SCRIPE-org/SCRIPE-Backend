@@ -41,22 +41,27 @@ public sealed class GetStaffAvailabilitiesQueryHandler
             ? await _restrictedFieldsResolver.GetRestrictedFieldsAsync("staff-availabilities", ct)
             : null;
 
-        if (!string.IsNullOrWhiteSpace(request.Search) &&
-            restricted is not null &&
-            restricted.Contains("StaffMemberId", StringComparer.OrdinalIgnoreCase))
+        if (
+            !string.IsNullOrWhiteSpace(request.Search)
+            && restricted is not null
+            && restricted.Contains("StaffMemberId", StringComparer.OrdinalIgnoreCase)
+        )
         {
             return new PagedResult<StaffAvailabilityListResponse>(
                 Array.Empty<StaffAvailabilityListResponse>(),
                 0,
                 request.Page,
-                request.PageSize);
+                request.PageSize
+            );
         }
 
         var effectiveSortBy = request.SortBy;
         var effectiveSortDirection = request.SortDirection;
-        if (!string.IsNullOrWhiteSpace(request.SortBy) &&
-            restricted is not null &&
-            restricted.Contains(request.SortBy.Trim(), StringComparer.OrdinalIgnoreCase))
+        if (
+            !string.IsNullOrWhiteSpace(request.SortBy)
+            && restricted is not null
+            && restricted.Contains(request.SortBy.Trim(), StringComparer.OrdinalIgnoreCase)
+        )
         {
             effectiveSortBy = null;
             effectiveSortDirection = null;

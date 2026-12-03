@@ -1,7 +1,7 @@
-using Core.Application.Idempotency;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 using FluentValidation;
 using Hrms.Application.Abstractions;
 using Hrms.Application.DTOs;
@@ -22,22 +22,27 @@ public sealed record RecalculateDraftPayrollRunCommand(
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 }
 
-public sealed class RecalculateDraftPayrollRunCommandValidator : AbstractValidator<RecalculateDraftPayrollRunCommand>
+public sealed class RecalculateDraftPayrollRunCommandValidator
+    : AbstractValidator<RecalculateDraftPayrollRunCommand>
 {
     public RecalculateDraftPayrollRunCommandValidator()
     {
-        RuleFor(x => x.RunId)
-            .NotEmpty().WithMessage("Run ID is required.");
+        RuleFor(x => x.RunId).NotEmpty().WithMessage("Run ID is required.");
 
-        When(x => !string.IsNullOrWhiteSpace(x.Request.Notes), () =>
-        {
-            RuleFor(x => x.Request.Notes!)
-                .MaximumLength(500).WithMessage("Notes cannot exceed 500 characters.");
-        });
+        When(
+            x => !string.IsNullOrWhiteSpace(x.Request.Notes),
+            () =>
+            {
+                RuleFor(x => x.Request.Notes!)
+                    .MaximumLength(500)
+                    .WithMessage("Notes cannot exceed 500 characters.");
+            }
+        );
     }
 }
 
-public sealed class RecalculateDraftPayrollRunCommandHandler : IRequestHandler<RecalculateDraftPayrollRunCommand, Result<PayrollRunListResponse>>
+public sealed class RecalculateDraftPayrollRunCommandHandler
+    : IRequestHandler<RecalculateDraftPayrollRunCommand, Result<PayrollRunListResponse>>
 {
     private readonly IPayrollPeriodRepository _periodRepository;
     private readonly IPayrollRunRepository _runRepository;
@@ -64,7 +69,8 @@ public sealed class RecalculateDraftPayrollRunCommandHandler : IRequestHandler<R
         IStaffPersonalRecordRepository personalRecordRepository,
         IIdEncryptionService idEncryption,
         IHrmsUnitOfWork unitOfWork,
-        ILogger<RecalculateDraftPayrollRunCommandHandler> logger)
+        ILogger<RecalculateDraftPayrollRunCommandHandler> logger
+    )
     {
         _periodRepository = periodRepository;
         _runRepository = runRepository;
@@ -80,7 +86,10 @@ public sealed class RecalculateDraftPayrollRunCommandHandler : IRequestHandler<R
         _logger = logger;
     }
 
-    public async Task<Result<PayrollRunListResponse>> Handle(RecalculateDraftPayrollRunCommand command, CancellationToken ct)
+    public async Task<Result<PayrollRunListResponse>> Handle(
+        RecalculateDraftPayrollRunCommand command,
+        CancellationToken ct
+    )
     {
         var runId = _idEncryption.TryDecrypt(command.RunId);
         if (!runId.HasValue)
@@ -96,7 +105,10 @@ public sealed class RecalculateDraftPayrollRunCommandHandler : IRequestHandler<R
 
         if (run.Status == PayrollRunStatus.Finalized)
         {
-            return Error.Conflict("RunFinalized", "Finalized payroll runs are immutable and cannot be recalculated.");
+            return Error.Conflict(
+                "RunFinalized",
+                "Finalized payroll runs are immutable and cannot be recalculated."
+            );
         }
 
         var period = await _periodRepository.GetByIdAsync(run.PayrollPeriodId, ct);
@@ -107,20 +119,44 @@ public sealed class RecalculateDraftPayrollRunCommandHandler : IRequestHandler<R
 
         if (period.Status == PayrollPeriodStatus.Closed)
         {
-            return Error.Conflict("PeriodClosed", "Cannot recalculate a run belonging to a closed payroll period.");
+            return Error.Conflict(
+                "PeriodClosed",
+                "Cannot recalculate a run belonging to a closed payroll period."
+            );
         }
 
         var allStaff = await _staffRepository.GetAllAsync(ct);
         var eligibleStaff = allStaff
-            .Where(s => DateOnly.FromDateTime(s.HireDate) <= period.EndDate &&
-                        (!s.EndDate.HasValue || DateOnly.FromDateTime(s.EndDate.Value) >= period.StartDate))
+            .Where(s =>
+                DateOnly.FromDateTime(s.HireDate) <= period.EndDate
+                && (
+                    !s.EndDate.HasValue
+                    || DateOnly.FromDateTime(s.EndDate.Value) >= period.StartDate
+                )
+            )
             .ToList();
 
         var staffIds = eligibleStaff.Select(s => s.Id).ToList();
 
-        var compRecords = await _compensationRepository.GetRatesForPeriodAsync(staffIds, period.StartDate, period.EndDate, ct);
-        var components = await _componentRepository.GetForPeriodAsync(staffIds, period.StartDate, period.EndDate, ct);
-        var attendanceRecords = await _attendanceRepository.GetByDateRangeAsync(period.StartDate, period.EndDate, null, null, ct);
+        var compRecords = await _compensationRepository.GetRatesForPeriodAsync(
+            staffIds,
+            period.StartDate,
+            period.EndDate,
+            ct
+        );
+        var components = await _componentRepository.GetForPeriodAsync(
+            staffIds,
+            period.StartDate,
+            period.EndDate,
+            ct
+        );
+        var attendanceRecords = await _attendanceRepository.GetByDateRangeAsync(
+            period.StartDate,
+            period.EndDate,
+            null,
+            null,
+            ct
+        );
 
         decimal totalGross = 0;
         decimal totalNet = 0;
@@ -137,9 +173,13 @@ public sealed class RecalculateDraftPayrollRunCommandHandler : IRequestHandler<R
                 attendanceRecords,
                 period.StartDate,
                 period.EndDate,
-                run.Id);
+                run.Id
+            );
 
-            var personalRecord = await _personalRecordRepository.GetByStaffMemberIdAsync(staff.Id, ct);
+            var personalRecord = await _personalRecordRepository.GetByStaffMemberIdAsync(
+                staff.Id,
+                ct
+            );
             var staffComponents = components.Where(c => c.StaffMemberId == staff.Id).ToList();
 
             var statResult = _statutoryCalculator.Calculate(
@@ -150,16 +190,21 @@ public sealed class RecalculateDraftPayrollRunCommandHandler : IRequestHandler<R
                 period.EndDate,
                 staffComponents,
                 personalRecord?.NationalId,
-                wageBasis: calcResult.EmployeeResult.WageBasis);
+                wageBasis: calcResult.EmployeeResult.WageBasis
+            );
 
-            calcResult.EmployeeResult.EmployeeStatutoryWithholdings = statResult.TotalEmployeeStatutoryWithholdings;
-            calcResult.EmployeeResult.EmployerStatutoryContributions = statResult.EmployerSocialInsurance;
+            calcResult.EmployeeResult.EmployeeStatutoryWithholdings =
+                statResult.TotalEmployeeStatutoryWithholdings;
+            calcResult.EmployeeResult.EmployerStatutoryContributions =
+                statResult.EmployerSocialInsurance;
             calcResult.EmployeeResult.NetPayable = statResult.NetPayable;
 
             if (statResult.RequiresReview)
             {
                 calcResult.EmployeeResult.RequiresReview = true;
-                calcResult.EmployeeResult.ReviewReason = string.IsNullOrEmpty(calcResult.EmployeeResult.ReviewReason)
+                calcResult.EmployeeResult.ReviewReason = string.IsNullOrEmpty(
+                    calcResult.EmployeeResult.ReviewReason
+                )
                     ? statResult.ReviewNotes
                     : $"{calcResult.EmployeeResult.ReviewReason}; {statResult.ReviewNotes}";
             }
@@ -205,7 +250,13 @@ public sealed class RecalculateDraftPayrollRunCommandHandler : IRequestHandler<R
 
         _logger.LogInformation(
             "Recalculated Payroll Run {RunNumber} ({RunId}). Gross: {TotalGross}, Net: {TotalNet}, Employees: {Count}, NeedsReview: {NeedsReview}",
-            run.RunNumber, run.Id, run.TotalGrossEarnings, run.TotalNetPayable, run.TotalEmployeesCount, run.NeedsReviewCount);
+            run.RunNumber,
+            run.Id,
+            run.TotalGrossEarnings,
+            run.TotalNetPayable,
+            run.TotalEmployeesCount,
+            run.NeedsReviewCount
+        );
 
         var response = new PayrollRunListResponse(
             _idEncryption.Encrypt(run.Id),

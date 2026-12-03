@@ -11,5 +11,5 @@ public enum LeaveCategory
     Maternity = 4,
     Unpaid = 5,
     Study = 6,
-    Special = 7
+    Special = 7,
 }

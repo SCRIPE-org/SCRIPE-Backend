@@ -19,8 +19,10 @@ public sealed class DepartmentAssignmentGuardTests
     private readonly IUserReader _userReader = Substitute.For<IUserReader>();
     private readonly IBranchReader _branchReader = Substitute.For<IBranchReader>();
     private readonly IDepartmentReader _departmentReader = Substitute.For<IDepartmentReader>();
-    private readonly IJobDefinitionRepository _jobDefinitionRepository = Substitute.For<IJobDefinitionRepository>();
-    private readonly IJobGradeRepository _jobGradeRepository = Substitute.For<IJobGradeRepository>();
+    private readonly IJobDefinitionRepository _jobDefinitionRepository =
+        Substitute.For<IJobDefinitionRepository>();
+    private readonly IJobGradeRepository _jobGradeRepository =
+        Substitute.For<IJobGradeRepository>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IFeatureChecker _featureChecker = Substitute.For<IFeatureChecker>();
@@ -31,25 +33,45 @@ public sealed class DepartmentAssignmentGuardTests
         var tenantId = Guid.NewGuid();
         var deptId = Guid.NewGuid();
         _currentUser.TenantId.Returns(tenantId);
-        _featureChecker.IsEnabledAsync(tenantId, Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(true);
-        _featureChecker.GetLimitAsync(tenantId, Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(-1);
+        _featureChecker
+            .IsEnabledAsync(tenantId, Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(true);
+        _featureChecker
+            .GetLimitAsync(tenantId, Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(-1);
         _idEncryption.TryDecrypt("enc-dept").Returns(deptId);
 
         var handler = new CreateStaffMemberCommandHandler(
-            _repository, _idEncryption, _unitOfWork, _adminReader, _userReader,
-            _branchReader, _departmentReader, _jobDefinitionRepository, _jobGradeRepository,
-            _l, _currentUser, _featureChecker);
+            _repository,
+            _idEncryption,
+            _unitOfWork,
+            _adminReader,
+            _userReader,
+            _branchReader,
+            _departmentReader,
+            _jobDefinitionRepository,
+            _jobGradeRepository,
+            _l,
+            _currentUser,
+            _featureChecker
+        );
 
         var cmd = new CreateStaffMemberCommand(
-            null, "Omar", "Khaled", "omar@test.local",
+            null,
+            "Omar",
+            "Khaled",
+            "omar@test.local",
             HomeBranchId: null,
-            PrimaryDepartmentId: "enc-dept");
+            PrimaryDepartmentId: "enc-dept"
+        );
 
         var result = await handler.Handle(cmd, CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.ValidationFailed);
-        await _repository.DidNotReceive().AddAsync(Arg.Any<StaffMember>(), Arg.Any<CancellationToken>());
+        await _repository
+            .DidNotReceive()
+            .AddAsync(Arg.Any<StaffMember>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -62,21 +84,35 @@ public sealed class DepartmentAssignmentGuardTests
             Id = staffId,
             TenantId = tenantId,
             HomeBranchId = Guid.NewGuid(),
-            HireDate = DateTime.UtcNow
+            HireDate = DateTime.UtcNow,
         };
         _currentUser.TenantId.Returns(tenantId);
         _idEncryption.TryDecrypt("enc-staff").Returns(staffId);
         _repository.GetByIdAsync(staffId, Arg.Any<CancellationToken>()).Returns(existing);
 
         var handler = new UpdateStaffMemberCommandHandler(
-            _repository, _idEncryption, _unitOfWork, _adminReader, _userReader,
-            _branchReader, _departmentReader, _jobDefinitionRepository, _jobGradeRepository,
-            _l, _currentUser);
+            _repository,
+            _idEncryption,
+            _unitOfWork,
+            _adminReader,
+            _userReader,
+            _branchReader,
+            _departmentReader,
+            _jobDefinitionRepository,
+            _jobGradeRepository,
+            _l,
+            _currentUser
+        );
 
         var cmd = new UpdateStaffMemberCommand(
-            "enc-staff", null, "Omar", "Khaled", "omar@test.local",
+            "enc-staff",
+            null,
+            "Omar",
+            "Khaled",
+            "omar@test.local",
             HomeBranchId: null,
-            PrimaryDepartmentId: "enc-dept");
+            PrimaryDepartmentId: "enc-dept"
+        );
 
         var result = await handler.Handle(cmd, CancellationToken.None);
 

@@ -49,7 +49,8 @@ public class LeaveBalance : AuditableEntity<Guid>, ITenantAwareEntity
     /// <summary>
     /// Current net available remaining leave days.
     /// </summary>
-    public decimal RemainingDays => EntitledDays + OpeningBalanceDays + CarriedOverDays + AdjustedDays - UsedDays;
+    public decimal RemainingDays =>
+        EntitledDays + OpeningBalanceDays + CarriedOverDays + AdjustedDays - UsedDays;
 
     // ── Statutory Evaluation Parameters ──────────────────────────────
     public int PriorServiceYears { get; set; }
@@ -80,7 +81,12 @@ public class LeaveBalance : AuditableEntity<Guid>, ITenantAwareEntity
         UsedDays = Math.Max(0, UsedDays - days);
     }
 
-    public void SetEntitlement(decimal days, string rule, bool requiresReview = false, string? reviewReason = null)
+    public void SetEntitlement(
+        decimal days,
+        string rule,
+        bool requiresReview = false,
+        string? reviewReason = null
+    )
     {
         EntitledDays = days;
         EntitlementRuleApplied = rule;

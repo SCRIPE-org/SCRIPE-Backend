@@ -68,10 +68,6 @@ public sealed record ApproveLeaveRequestRequest(
     decimal? ConfirmedTotalDays = null
 );
 
-public sealed record RejectLeaveRequestRequest(
-    string Reason
-);
+public sealed record RejectLeaveRequestRequest(string Reason);
 
-public sealed record CancelLeaveRequestRequest(
-    string Reason
-);
+public sealed record CancelLeaveRequestRequest(string Reason);

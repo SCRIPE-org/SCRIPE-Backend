@@ -1,11 +1,11 @@
-using Hrms.Application.Mapping;
-using AstraFlow.Mediator;
 using AstraFlow.Mapper;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Hrms.Application.Abstractions;
 using Hrms.Application.DTOs;
+using Hrms.Application.Mapping;
 using Hrms.Domain.Enums;
 using Hrms.Domain.Interfaces;
 
@@ -19,7 +19,11 @@ public sealed record GetCompensationComponentsSummaryQuery(
     public string RequiredFeatureName => "Hrms.Enabled";
 }
 
-public sealed class GetCompensationComponentsSummaryQueryHandler : IRequestHandler<GetCompensationComponentsSummaryQuery, Result<CompensationComponentsSummaryResponse>>
+public sealed class GetCompensationComponentsSummaryQueryHandler
+    : IRequestHandler<
+        GetCompensationComponentsSummaryQuery,
+        Result<CompensationComponentsSummaryResponse>
+    >
 {
     private readonly ICompensationComponentRepository _componentRepository;
     private readonly IStaffMemberRepository _staffRepository;
@@ -32,7 +36,8 @@ public sealed class GetCompensationComponentsSummaryQueryHandler : IRequestHandl
         IStaffMemberRepository staffRepository,
         IIdEncryptionService idEncryption,
         SecureIdMapper ids,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser
+    )
     {
         _componentRepository = componentRepository;
         _staffRepository = staffRepository;
@@ -41,7 +46,10 @@ public sealed class GetCompensationComponentsSummaryQueryHandler : IRequestHandl
         _currentUser = currentUser;
     }
 
-    public async Task<Result<CompensationComponentsSummaryResponse>> Handle(GetCompensationComponentsSummaryQuery query, CancellationToken ct)
+    public async Task<Result<CompensationComponentsSummaryResponse>> Handle(
+        GetCompensationComponentsSummaryQuery query,
+        CancellationToken ct
+    )
     {
         var staffId = _idEncryption.TryDecrypt(query.StaffMemberId);
         if (!staffId.HasValue)
@@ -58,7 +66,10 @@ public sealed class GetCompensationComponentsSummaryQueryHandler : IRequestHandl
         if (_currentUser.TenantId.HasValue)
         {
             if (staff.TenantId != _currentUser.TenantId)
-                return Error.Forbidden(ErrorCodes.TenantAccessDenied, "Cross-tenant access forbidden.");
+                return Error.Forbidden(
+                    ErrorCodes.TenantAccessDenied,
+                    "Cross-tenant access forbidden."
+                );
         }
         else if (!_currentUser.IsSuperAdmin)
         {
@@ -66,11 +77,16 @@ public sealed class GetCompensationComponentsSummaryQueryHandler : IRequestHandl
         }
 
         var targetDate = query.AsOfDate ?? DateOnly.FromDateTime(DateTime.UtcNow);
-        var activeComponents = await _componentRepository.GetActiveOnDateAsync(staff.Id, targetDate, ct);
+        var activeComponents = await _componentRepository.GetActiveOnDateAsync(
+            staff.Id,
+            targetDate,
+            ct
+        );
 
-        var canViewAmount = _currentUser.IsSuperAdmin ||
-                            _currentUser.HasPermission("compensation-components.view") ||
-                            _currentUser.HasPermission("compensation.view");
+        var canViewAmount =
+            _currentUser.IsSuperAdmin
+            || _currentUser.HasPermission("compensation-components.view")
+            || _currentUser.HasPermission("compensation.view");
 
         decimal totalAllowances = 0;
         decimal totalBonuses = 0;
@@ -96,11 +112,13 @@ public sealed class GetCompensationComponentsSummaryQueryHandler : IRequestHandl
             }
         }
 
-        var dtos = activeComponents.Select(c =>
-        {
-            var res = c.ToResponse(_ids);
-            return canViewAmount ? res : res with { Amount = null };
-        }).ToList();
+        var dtos = activeComponents
+            .Select(c =>
+            {
+                var res = c.ToResponse(_ids);
+                return canViewAmount ? res : res with { Amount = null };
+            })
+            .ToList();
 
         var response = new CompensationComponentsSummaryResponse(
             StaffMemberId: _idEncryption.Encrypt(staff.Id),
@@ -115,4 +133,3 @@ public sealed class GetCompensationComponentsSummaryQueryHandler : IRequestHandl
         return Result.Success(response);
     }
 }
-

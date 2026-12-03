@@ -8,9 +8,14 @@ namespace Hrms.Infrastructure.Persistence.Repositories;
 
 public class PublicHolidayRepository : Repository<PublicHoliday, Guid>, IPublicHolidayRepository
 {
-    public PublicHolidayRepository(HrmsDbContext context) : base(context) { }
+    public PublicHolidayRepository(HrmsDbContext context)
+        : base(context) { }
 
-    public async Task<IReadOnlyList<PublicHoliday>> GetByYearAsync(int year, Guid? branchId = null, CancellationToken ct = default)
+    public async Task<IReadOnlyList<PublicHoliday>> GetByYearAsync(
+        int year,
+        Guid? branchId = null,
+        CancellationToken ct = default
+    )
     {
         var query = AsNoTracking()
             .Where(new NotDeletedSpec<PublicHoliday>())
@@ -25,7 +30,11 @@ public class PublicHolidayRepository : Repository<PublicHoliday, Guid>, IPublicH
     }
 
     public async Task<IReadOnlyList<PublicHoliday>> GetByDateRangeAsync(
-        DateOnly startDate, DateOnly endDate, Guid? branchId = null, CancellationToken ct = default)
+        DateOnly startDate,
+        DateOnly endDate,
+        Guid? branchId = null,
+        CancellationToken ct = default
+    )
     {
         var query = AsNoTracking()
             .Where(new NotDeletedSpec<PublicHoliday>())
@@ -39,7 +48,12 @@ public class PublicHolidayRepository : Repository<PublicHoliday, Guid>, IPublicH
         return await query.OrderBy(x => x.Date).ToListAsync(ct);
     }
 
-    public Task<bool> ExistsOnDateAsync(DateOnly date, Guid? branchId = null, Guid? excludeId = null, CancellationToken ct = default)
+    public Task<bool> ExistsOnDateAsync(
+        DateOnly date,
+        Guid? branchId = null,
+        Guid? excludeId = null,
+        CancellationToken ct = default
+    )
     {
         var query = AsNoTracking()
             .Where(new NotDeletedSpec<PublicHoliday>())

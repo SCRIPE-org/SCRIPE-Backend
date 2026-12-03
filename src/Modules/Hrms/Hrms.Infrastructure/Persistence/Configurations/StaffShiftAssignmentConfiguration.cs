@@ -10,17 +10,23 @@ public class StaffShiftAssignmentConfiguration : IEntityTypeConfiguration<StaffS
     {
         builder.HasKey(e => e.Id);
         builder.HasIndex(e => e.TenantId);
-        builder.HasIndex(e => new { e.TenantId, e.StaffMemberId, e.Date });
+        builder.HasIndex(e => new
+        {
+            e.TenantId,
+            e.StaffMemberId,
+            e.Date,
+        });
 
-        builder.Property(e => e.Notes)
-            .HasMaxLength(1000);
+        builder.Property(e => e.Notes).HasMaxLength(1000);
 
-        builder.HasOne(e => e.StaffMember)
+        builder
+            .HasOne(e => e.StaffMember)
             .WithMany()
             .HasForeignKey(e => e.StaffMemberId)
             .OnDelete(DeleteBehavior.Restrict);
 
-        builder.HasOne(e => e.ShiftTemplate)
+        builder
+            .HasOne(e => e.ShiftTemplate)
             .WithMany()
             .HasForeignKey(e => e.ShiftTemplateId)
             .OnDelete(DeleteBehavior.Restrict);

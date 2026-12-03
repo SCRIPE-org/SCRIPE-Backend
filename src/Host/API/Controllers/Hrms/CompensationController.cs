@@ -39,9 +39,13 @@ public class CompensationController : ControllerBase
     public async Task<IActionResult> GetStaffCompensation(
         string staffMemberId,
         [FromQuery] DateOnly? asOfDate = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
-        var result = await _mediator.Send(new GetStaffCompensationQuery(staffMemberId, asOfDate), ct);
+        var result = await _mediator.Send(
+            new GetStaffCompensationQuery(staffMemberId, asOfDate),
+            ct
+        );
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
@@ -54,9 +58,13 @@ public class CompensationController : ControllerBase
         string staffMemberId,
         [FromQuery] string? sortBy = null,
         [FromQuery] string? sortDirection = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
-        var result = await _mediator.Send(new GetCompensationHistoryQuery(staffMemberId, sortBy, sortDirection), ct);
+        var result = await _mediator.Send(
+            new GetCompensationHistoryQuery(staffMemberId, sortBy, sortDirection),
+            ct
+        );
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
@@ -67,7 +75,8 @@ public class CompensationController : ControllerBase
     [PermissionRequired("compensation.manage")]
     public async Task<IActionResult> RegisterRate(
         [FromBody] RegisterCompensationRequest request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var result = await _mediator.Send(new RegisterCompensationRateCommand(request), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
@@ -81,10 +90,10 @@ public class CompensationController : ControllerBase
     public async Task<IActionResult> UpdateRate(
         string id,
         [FromBody] UpdateCompensationRequest request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var result = await _mediator.Send(new UpdateCompensationRateCommand(id, request), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 }
-

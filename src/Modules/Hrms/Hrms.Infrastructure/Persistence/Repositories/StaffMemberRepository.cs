@@ -14,18 +14,28 @@ namespace Hrms.Infrastructure.Persistence.Repositories;
 public class StaffMemberRepository : Repository<StaffMember, Guid>, IStaffMemberRepository
 {
     public StaffMemberRepository(HrmsDbContext context)
-    : base(context) { }
+        : base(context) { }
 
     public Task<(IReadOnlyList<StaffMember> Items, int TotalCount)> GetPagedAsync(
-          int page,
-          int pageSize,
-          string? search = null,
-          string? sortBy = null,
-          string? sortDirection = null,
-          CancellationToken ct = default) =>
-        GetPagedCoreAsync(page, pageSize, search, sortBy, sortDirection,
-            tenantIds: null, includePlatformRows: true, emailSearchAliases: null,
-            useResolvedLookupScope: false, ct);
+        int page,
+        int pageSize,
+        string? search = null,
+        string? sortBy = null,
+        string? sortDirection = null,
+        CancellationToken ct = default
+    ) =>
+        GetPagedCoreAsync(
+            page,
+            pageSize,
+            search,
+            sortBy,
+            sortDirection,
+            tenantIds: null,
+            includePlatformRows: true,
+            emailSearchAliases: null,
+            useResolvedLookupScope: false,
+            ct
+        );
 
     public Task<(IReadOnlyList<StaffMember> Items, int TotalCount)> GetLookupPagedAsync(
         int page,
@@ -36,17 +46,30 @@ public class StaffMemberRepository : Repository<StaffMember, Guid>, IStaffMember
         IReadOnlyList<Guid>? tenantIds,
         bool includePlatformRows,
         IReadOnlyList<string>? emailSearchAliases = null,
-        CancellationToken ct = default) =>
-        GetPagedCoreAsync(page, pageSize, search, sortBy, sortDirection, tenantIds, includePlatformRows,
-            emailSearchAliases, useResolvedLookupScope: true, ct);
+        CancellationToken ct = default
+    ) =>
+        GetPagedCoreAsync(
+            page,
+            pageSize,
+            search,
+            sortBy,
+            sortDirection,
+            tenantIds,
+            includePlatformRows,
+            emailSearchAliases,
+            useResolvedLookupScope: true,
+            ct
+        );
 
     public async Task<StaffMember?> GetLookupByIdAsync(
         Guid staffMemberId,
         IReadOnlyList<Guid>? tenantIds,
         bool includePlatformRows,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
-        var query = Context.Set<StaffMember>()
+        var query = Context
+            .Set<StaffMember>()
             .IgnoreQueryFilters()
             .Where(staff => !staff.IsDeleted)
             .AsNoTracking();
@@ -58,7 +81,9 @@ public class StaffMemberRepository : Repository<StaffMember, Guid>, IStaffMember
                 return null;
             }
 
-            query = query.Where(staff => staff.TenantId.HasValue && tenantIds.Contains(staff.TenantId.Value));
+            query = query.Where(staff =>
+                staff.TenantId.HasValue && tenantIds.Contains(staff.TenantId.Value)
+            );
         }
         else if (includePlatformRows)
         {
@@ -73,31 +98,41 @@ public class StaffMemberRepository : Repository<StaffMember, Guid>, IStaffMember
     }
 
     private async Task<(IReadOnlyList<StaffMember> Items, int TotalCount)> GetPagedCoreAsync(
-          int page,
-          int pageSize,
-          string? search,
-          string? sortBy,
-          string? sortDirection,
-          IReadOnlyList<Guid>? tenantIds,
-          bool includePlatformRows,
-          IReadOnlyList<string>? emailSearchAliases,
-          bool useResolvedLookupScope,
-          CancellationToken ct)
+        int page,
+        int pageSize,
+        string? search,
+        string? sortBy,
+        string? sortDirection,
+        IReadOnlyList<Guid>? tenantIds,
+        bool includePlatformRows,
+        IReadOnlyList<string>? emailSearchAliases,
+        bool useResolvedLookupScope,
+        CancellationToken ct
+    )
     {
         // Clamp paging before Skip/Take. The controller only caps the upper bound of
         // pageSize; an unclamped page<=0 (negative OFFSET) or pageSize<=0 (invalid Take)
         // is rejected by SQL Server/PostgreSQL/Oracle and would surface as a 500.
-        if (page < 1) page = 1;
-        if (pageSize < 1) pageSize = 1;
-        if (pageSize > 100) pageSize = 100;
+        if (page < 1)
+            page = 1;
+        if (pageSize < 1)
+            pageSize = 1;
+        if (pageSize > 100)
+            pageSize = 100;
 
         var query = useResolvedLookupScope
-            ? Context.Set<StaffMember>().IgnoreQueryFilters().Where(staff => !staff.IsDeleted).AsNoTracking()
+            ? Context
+                .Set<StaffMember>()
+                .IgnoreQueryFilters()
+                .Where(staff => !staff.IsDeleted)
+                .AsNoTracking()
             : AsNoTracking().Where(new NotDeletedSpec<StaffMember>());
 
         if (tenantIds is not null)
         {
-            query = query.Where(staff => staff.TenantId.HasValue && tenantIds.Contains(staff.TenantId.Value));
+            query = query.Where(staff =>
+                staff.TenantId.HasValue && tenantIds.Contains(staff.TenantId.Value)
+            );
         }
         else if (useResolvedLookupScope && includePlatformRows)
         {
@@ -130,20 +165,35 @@ public class StaffMemberRepository : Repository<StaffMember, Guid>, IStaffMember
         var descending = !string.Equals(sortDirection, "asc", StringComparison.OrdinalIgnoreCase);
         query = sortBy?.ToLowerInvariant() switch
         {
-            "fullname" or "name" => descending ? query.OrderByDescending(e => e.FullName ?? (e.FirstName + " " + e.LastName)).ThenBy(e => e.Id) : query.OrderBy(e => e.FullName ?? (e.FirstName + " " + e.LastName)).ThenBy(e => e.Id),
-            "firstname" => descending ? query.OrderByDescending(e => e.FirstName).ThenBy(e => e.Id) : query.OrderBy(e => e.FirstName).ThenBy(e => e.Id),
-            "lastname" => descending ? query.OrderByDescending(e => e.LastName).ThenBy(e => e.Id) : query.OrderBy(e => e.LastName).ThenBy(e => e.Id),
-            "email" => descending ? query.OrderByDescending(e => e.Email).ThenBy(e => e.Id) : query.OrderBy(e => e.Email).ThenBy(e => e.Id),
-            "phone" => descending ? query.OrderByDescending(e => e.Phone).ThenBy(e => e.Id) : query.OrderBy(e => e.Phone).ThenBy(e => e.Id),
-            "status" => descending ? query.OrderByDescending(e => e.Status).ThenBy(e => e.Id) : query.OrderBy(e => e.Status).ThenBy(e => e.Id),
-            "jobtitle" => descending ? query.OrderByDescending(e => e.JobTitle).ThenBy(e => e.Id) : query.OrderBy(e => e.JobTitle).ThenBy(e => e.Id),
+            "fullname" or "name" => descending
+                ? query
+                    .OrderByDescending(e => e.FullName ?? (e.FirstName + " " + e.LastName))
+                    .ThenBy(e => e.Id)
+                : query
+                    .OrderBy(e => e.FullName ?? (e.FirstName + " " + e.LastName))
+                    .ThenBy(e => e.Id),
+            "firstname" => descending
+                ? query.OrderByDescending(e => e.FirstName).ThenBy(e => e.Id)
+                : query.OrderBy(e => e.FirstName).ThenBy(e => e.Id),
+            "lastname" => descending
+                ? query.OrderByDescending(e => e.LastName).ThenBy(e => e.Id)
+                : query.OrderBy(e => e.LastName).ThenBy(e => e.Id),
+            "email" => descending
+                ? query.OrderByDescending(e => e.Email).ThenBy(e => e.Id)
+                : query.OrderBy(e => e.Email).ThenBy(e => e.Id),
+            "phone" => descending
+                ? query.OrderByDescending(e => e.Phone).ThenBy(e => e.Id)
+                : query.OrderBy(e => e.Phone).ThenBy(e => e.Id),
+            "status" => descending
+                ? query.OrderByDescending(e => e.Status).ThenBy(e => e.Id)
+                : query.OrderBy(e => e.Status).ThenBy(e => e.Id),
+            "jobtitle" => descending
+                ? query.OrderByDescending(e => e.JobTitle).ThenBy(e => e.Id)
+                : query.OrderBy(e => e.JobTitle).ThenBy(e => e.Id),
             _ => query.OrderByDescending(e => e.CreatedAt).ThenBy(e => e.Id),
         };
 
-        var items = await query
-        .Skip((int)offset)
-        .Take(pageSize)
-        .ToListAsync(ct);
+        var items = await query.Skip((int)offset).Take(pageSize).ToListAsync(ct);
 
         return (items, totalCount);
     }
@@ -157,10 +207,25 @@ public class StaffMemberRepository : Repository<StaffMember, Guid>, IStaffMember
         string? status = null,
         string? sortBy = null,
         string? sortDirection = null,
-        CancellationToken ct = default) =>
+        CancellationToken ct = default
+    ) =>
         GetScopedPagedCoreAsync(
-            page, pageSize, search, homeBranchId, allowedHomeBranchIds: null, primaryDepartmentId, status, sortBy, sortDirection,
-            includeFullName: true, includeFirstName: true, includeLastName: true, includeEmployeeCode: true, includeEmail: true, ct);
+            page,
+            pageSize,
+            search,
+            homeBranchId,
+            allowedHomeBranchIds: null,
+            primaryDepartmentId,
+            status,
+            sortBy,
+            sortDirection,
+            includeFullName: true,
+            includeFirstName: true,
+            includeLastName: true,
+            includeEmployeeCode: true,
+            includeEmail: true,
+            ct
+        );
 
     public Task<(IReadOnlyList<StaffMember> Items, int TotalCount)> GetScopedPagedFilteredAsync(
         int page,
@@ -176,12 +241,29 @@ public class StaffMemberRepository : Repository<StaffMember, Guid>, IStaffMember
         bool includeLastName,
         bool includeEmployeeCode,
         bool includeEmail,
-        CancellationToken ct = default) =>
+        CancellationToken ct = default
+    ) =>
         GetScopedPagedCoreAsync(
-            page, pageSize, search, homeBranchId, allowedHomeBranchIds: null, primaryDepartmentId, status, sortBy, sortDirection,
-            includeFullName, includeFirstName, includeLastName, includeEmployeeCode, includeEmail, ct);
+            page,
+            pageSize,
+            search,
+            homeBranchId,
+            allowedHomeBranchIds: null,
+            primaryDepartmentId,
+            status,
+            sortBy,
+            sortDirection,
+            includeFullName,
+            includeFirstName,
+            includeLastName,
+            includeEmployeeCode,
+            includeEmail,
+            ct
+        );
 
-    public async Task<IReadOnlyList<Guid>?> GetDistinctHomeBranchIdsAsync(CancellationToken ct = default) =>
+    public async Task<IReadOnlyList<Guid>?> GetDistinctHomeBranchIdsAsync(
+        CancellationToken ct = default
+    ) =>
         await AsNoTracking()
             .Where(new NotDeletedSpec<StaffMember>())
             .Where(s => s.HomeBranchId.HasValue && s.HomeBranchId.Value != Guid.Empty)
@@ -203,10 +285,25 @@ public class StaffMemberRepository : Repository<StaffMember, Guid>, IStaffMember
         bool includeLastName,
         bool includeEmployeeCode,
         bool includeEmail,
-        CancellationToken ct = default) =>
+        CancellationToken ct = default
+    ) =>
         GetScopedPagedCoreAsync(
-            page, pageSize, search, homeBranchId: null, allowedHomeBranchIds, primaryDepartmentId, status, sortBy, sortDirection,
-            includeFullName, includeFirstName, includeLastName, includeEmployeeCode, includeEmail, ct);
+            page,
+            pageSize,
+            search,
+            homeBranchId: null,
+            allowedHomeBranchIds,
+            primaryDepartmentId,
+            status,
+            sortBy,
+            sortDirection,
+            includeFullName,
+            includeFirstName,
+            includeLastName,
+            includeEmployeeCode,
+            includeEmail,
+            ct
+        );
 
     private async Task<(IReadOnlyList<StaffMember> Items, int TotalCount)> GetScopedPagedCoreAsync(
         int page,
@@ -223,11 +320,15 @@ public class StaffMemberRepository : Repository<StaffMember, Guid>, IStaffMember
         bool includeLastName,
         bool includeEmployeeCode,
         bool includeEmail,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
-        if (page < 1) page = 1;
-        if (pageSize < 1) pageSize = 1;
-        if (pageSize > 100) pageSize = 100;
+        if (page < 1)
+            page = 1;
+        if (pageSize < 1)
+            pageSize = 1;
+        if (pageSize > 100)
+            pageSize = 100;
 
         var query = AsNoTracking().Where(new NotDeletedSpec<StaffMember>());
 
@@ -242,7 +343,9 @@ public class StaffMemberRepository : Repository<StaffMember, Guid>, IStaffMember
                 return (Array.Empty<StaffMember>(), 0);
             }
 
-            query = query.Where(s => s.HomeBranchId.HasValue && allowedHomeBranchIds.Contains(s.HomeBranchId.Value));
+            query = query.Where(s =>
+                s.HomeBranchId.HasValue && allowedHomeBranchIds.Contains(s.HomeBranchId.Value)
+            );
         }
 
         if (primaryDepartmentId.HasValue && primaryDepartmentId.Value != Guid.Empty)
@@ -255,24 +358,42 @@ public class StaffMemberRepository : Repository<StaffMember, Guid>, IStaffMember
             var now = DateTime.UtcNow.Date;
             query = status.Trim().ToLowerInvariant() switch
             {
-                "active" => query.Where(s => s.IsActive && (!s.EndDate.HasValue || s.EndDate.Value.Date > now) && s.HireDate.Date <= now),
-                "probation" => query.Where(s => s.IsActive && s.ProbationEndDate.HasValue && s.ProbationEndDate.Value.Date >= now && s.ProbationOutcome != "Passed"),
-                "pendingstart" => query.Where(s => s.IsActive && (!s.EndDate.HasValue || s.EndDate.Value.Date > now) && s.HireDate.Date > now),
-                "inactive" or "ended" or "terminated" => query.Where(s => !s.IsActive || (s.EndDate.HasValue && s.EndDate.Value.Date <= now)),
-                _ => query
+                "active" => query.Where(s =>
+                    s.IsActive
+                    && (!s.EndDate.HasValue || s.EndDate.Value.Date > now)
+                    && s.HireDate.Date <= now
+                ),
+                "probation" => query.Where(s =>
+                    s.IsActive
+                    && s.ProbationEndDate.HasValue
+                    && s.ProbationEndDate.Value.Date >= now
+                    && s.ProbationOutcome != "Passed"
+                ),
+                "pendingstart" => query.Where(s =>
+                    s.IsActive
+                    && (!s.EndDate.HasValue || s.EndDate.Value.Date > now)
+                    && s.HireDate.Date > now
+                ),
+                "inactive" or "ended" or "terminated" => query.Where(s =>
+                    !s.IsActive || (s.EndDate.HasValue && s.EndDate.Value.Date <= now)
+                ),
+                _ => query,
             };
         }
 
         if (!string.IsNullOrEmpty(search))
         {
-            query = query.Where(new StaffMemberSearchSpec(
-                search,
-                emailSearchAliases: null,
-                includeFullName,
-                includeFirstName,
-                includeLastName,
-                includeEmployeeCode,
-                includeEmail));
+            query = query.Where(
+                new StaffMemberSearchSpec(
+                    search,
+                    emailSearchAliases: null,
+                    includeFullName,
+                    includeFirstName,
+                    includeLastName,
+                    includeEmployeeCode,
+                    includeEmail
+                )
+            );
         }
 
         var totalCount = await query.CountAsync(ct);
@@ -285,30 +406,53 @@ public class StaffMemberRepository : Repository<StaffMember, Guid>, IStaffMember
         var descending = !string.Equals(sortDirection, "asc", StringComparison.OrdinalIgnoreCase);
         query = sortBy?.ToLowerInvariant() switch
         {
-            "employeecode" => descending ? query.OrderByDescending(e => e.EmployeeCode).ThenBy(e => e.Id) : query.OrderBy(e => e.EmployeeCode).ThenBy(e => e.Id),
-            "fullname" or "name" => descending ? query.OrderByDescending(e => e.FullName ?? (e.FirstName + " " + e.LastName)).ThenBy(e => e.Id) : query.OrderBy(e => e.FullName ?? (e.FirstName + " " + e.LastName)).ThenBy(e => e.Id),
-            "firstname" => descending ? query.OrderByDescending(e => e.FirstName).ThenBy(e => e.Id) : query.OrderBy(e => e.FirstName).ThenBy(e => e.Id),
-            "lastname" => descending ? query.OrderByDescending(e => e.LastName).ThenBy(e => e.Id) : query.OrderBy(e => e.LastName).ThenBy(e => e.Id),
-            "email" => descending ? query.OrderByDescending(e => e.Email).ThenBy(e => e.Id) : query.OrderBy(e => e.Email).ThenBy(e => e.Id),
-            "phone" => descending ? query.OrderByDescending(e => e.Phone).ThenBy(e => e.Id) : query.OrderBy(e => e.Phone).ThenBy(e => e.Id),
-            "status" => descending ? query.OrderByDescending(e => e.Status).ThenBy(e => e.Id) : query.OrderBy(e => e.Status).ThenBy(e => e.Id),
-            "jobtitle" => descending ? query.OrderByDescending(e => e.JobTitle).ThenBy(e => e.Id) : query.OrderBy(e => e.JobTitle).ThenBy(e => e.Id),
-            "hiredate" => descending ? query.OrderByDescending(e => e.HireDate).ThenBy(e => e.Id) : query.OrderBy(e => e.HireDate).ThenBy(e => e.Id),
+            "employeecode" => descending
+                ? query.OrderByDescending(e => e.EmployeeCode).ThenBy(e => e.Id)
+                : query.OrderBy(e => e.EmployeeCode).ThenBy(e => e.Id),
+            "fullname" or "name" => descending
+                ? query
+                    .OrderByDescending(e => e.FullName ?? (e.FirstName + " " + e.LastName))
+                    .ThenBy(e => e.Id)
+                : query
+                    .OrderBy(e => e.FullName ?? (e.FirstName + " " + e.LastName))
+                    .ThenBy(e => e.Id),
+            "firstname" => descending
+                ? query.OrderByDescending(e => e.FirstName).ThenBy(e => e.Id)
+                : query.OrderBy(e => e.FirstName).ThenBy(e => e.Id),
+            "lastname" => descending
+                ? query.OrderByDescending(e => e.LastName).ThenBy(e => e.Id)
+                : query.OrderBy(e => e.LastName).ThenBy(e => e.Id),
+            "email" => descending
+                ? query.OrderByDescending(e => e.Email).ThenBy(e => e.Id)
+                : query.OrderBy(e => e.Email).ThenBy(e => e.Id),
+            "phone" => descending
+                ? query.OrderByDescending(e => e.Phone).ThenBy(e => e.Id)
+                : query.OrderBy(e => e.Phone).ThenBy(e => e.Id),
+            "status" => descending
+                ? query.OrderByDescending(e => e.Status).ThenBy(e => e.Id)
+                : query.OrderBy(e => e.Status).ThenBy(e => e.Id),
+            "jobtitle" => descending
+                ? query.OrderByDescending(e => e.JobTitle).ThenBy(e => e.Id)
+                : query.OrderBy(e => e.JobTitle).ThenBy(e => e.Id),
+            "hiredate" => descending
+                ? query.OrderByDescending(e => e.HireDate).ThenBy(e => e.Id)
+                : query.OrderBy(e => e.HireDate).ThenBy(e => e.Id),
             _ => query.OrderByDescending(e => e.CreatedAt).ThenBy(e => e.Id),
         };
 
-        var items = await query
-            .Skip((int)offset)
-            .Take(pageSize)
-            .ToListAsync(ct);
+        var items = await query.Skip((int)offset).Take(pageSize).ToListAsync(ct);
 
         return (items, totalCount);
     }
 
-    public async Task<string> GetNextEmployeeCodeAsync(Guid? tenantId, CancellationToken ct = default)
+    public async Task<string> GetNextEmployeeCodeAsync(
+        Guid? tenantId,
+        CancellationToken ct = default
+    )
     {
         // Query all existing codes for this tenant (even soft-deleted, so codes are never reused)
-        var codes = await Context.Set<StaffMember>()
+        var codes = await Context
+            .Set<StaffMember>()
             .IgnoreQueryFilters()
             .Where(s => s.TenantId == tenantId && !string.IsNullOrEmpty(s.EmployeeCode))
             .Select(s => s.EmployeeCode)
@@ -341,7 +485,11 @@ public class StaffMemberRepository : Repository<StaffMember, Guid>, IStaffMember
         return candidate;
     }
 
-    public async Task<bool> CheckManagerCycleAsync(Guid staffMemberId, Guid candidateManagerId, CancellationToken ct = default)
+    public async Task<bool> CheckManagerCycleAsync(
+        Guid staffMemberId,
+        Guid candidateManagerId,
+        CancellationToken ct = default
+    )
     {
         if (staffMemberId == candidateManagerId)
         {
@@ -359,7 +507,8 @@ public class StaffMemberRepository : Repository<StaffMember, Guid>, IStaffMember
                 return true; // Cycle detected
             }
 
-            var manager = await Context.Set<StaffMember>()
+            var manager = await Context
+                .Set<StaffMember>()
                 .AsNoTracking()
                 .Where(s => s.Id == currentManagerId.Value)
                 .Select(s => new { s.DirectManagerId })
@@ -376,9 +525,13 @@ public class StaffMemberRepository : Repository<StaffMember, Guid>, IStaffMember
         return false;
     }
 
-    public Task<bool> IsJobDefinitionReferencedAsync(Guid jobDefinitionId, CancellationToken ct = default)
+    public Task<bool> IsJobDefinitionReferencedAsync(
+        Guid jobDefinitionId,
+        CancellationToken ct = default
+    )
     {
-        return Context.Set<StaffMember>()
+        return Context
+            .Set<StaffMember>()
             .AsNoTracking()
             .Where(new NotDeletedSpec<StaffMember>())
             .AnyAsync(s => s.JobDefinitionId == jobDefinitionId, ct);
@@ -386,24 +539,38 @@ public class StaffMemberRepository : Repository<StaffMember, Guid>, IStaffMember
 
     public Task<bool> IsJobGradeReferencedAsync(Guid jobGradeId, CancellationToken ct = default)
     {
-        return Context.Set<StaffMember>()
+        return Context
+            .Set<StaffMember>()
             .AsNoTracking()
             .Where(new NotDeletedSpec<StaffMember>())
             .AnyAsync(s => s.JobGradeId == jobGradeId, ct);
     }
 
-    public Task<StaffMember?> GetByCodeAsync(string employeeCode, Guid? tenantId, CancellationToken ct = default)
+    public Task<StaffMember?> GetByCodeAsync(
+        string employeeCode,
+        Guid? tenantId,
+        CancellationToken ct = default
+    )
     {
-        return Context.Set<StaffMember>()
+        return Context
+            .Set<StaffMember>()
             .AsNoTracking()
-            .Where(s => s.TenantId == tenantId && s.EmployeeCode.ToLower() == employeeCode.ToLower() && !s.IsDeleted)
+            .Where(s =>
+                s.TenantId == tenantId
+                && s.EmployeeCode.ToLower() == employeeCode.ToLower()
+                && !s.IsDeleted
+            )
             .FirstOrDefaultAsync(ct);
     }
 
-    public async Task<IReadOnlyList<StaffMember>> GetByIdsAsync(IEnumerable<Guid> ids, CancellationToken ct = default)
+    public async Task<IReadOnlyList<StaffMember>> GetByIdsAsync(
+        IEnumerable<Guid> ids,
+        CancellationToken ct = default
+    )
     {
         var idList = ids.Distinct().ToList();
-        return await Context.Set<StaffMember>()
+        return await Context
+            .Set<StaffMember>()
             .AsNoTracking()
             .Where(s => idList.Contains(s.Id) && !s.IsDeleted)
             .ToListAsync(ct);

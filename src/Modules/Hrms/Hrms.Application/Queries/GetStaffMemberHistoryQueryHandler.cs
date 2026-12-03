@@ -10,7 +10,11 @@ using Hrms.Domain.Interfaces;
 
 namespace Hrms.Application.Queries;
 
-public sealed class GetStaffMemberHistoryQueryHandler : IRequestHandler<GetStaffMemberHistoryQuery, Result<IReadOnlyList<EmploymentLifecycleChangeResponse>>>
+public sealed class GetStaffMemberHistoryQueryHandler
+    : IRequestHandler<
+        GetStaffMemberHistoryQuery,
+        Result<IReadOnlyList<EmploymentLifecycleChangeResponse>>
+    >
 {
     private readonly IStaffMemberRepository _staffRepository;
     private readonly IEmploymentLifecycleChangeRepository _lifecycleRepository;
@@ -33,7 +37,8 @@ public sealed class GetStaffMemberHistoryQueryHandler : IRequestHandler<GetStaff
         IBranchReader? branchReader = null,
         IDepartmentReader? departmentReader = null,
         IJobDefinitionRepository? jobDefinitionRepository = null,
-        IJobGradeRepository? jobGradeRepository = null)
+        IJobGradeRepository? jobGradeRepository = null
+    )
     {
         _staffRepository = staffRepository;
         _lifecycleRepository = lifecycleRepository;
@@ -47,18 +52,27 @@ public sealed class GetStaffMemberHistoryQueryHandler : IRequestHandler<GetStaff
         _jobGradeRepository = jobGradeRepository;
     }
 
-    public async Task<Result<IReadOnlyList<EmploymentLifecycleChangeResponse>>> Handle(GetStaffMemberHistoryQuery request, CancellationToken ct)
+    public async Task<Result<IReadOnlyList<EmploymentLifecycleChangeResponse>>> Handle(
+        GetStaffMemberHistoryQuery request,
+        CancellationToken ct
+    )
     {
         var staffId = _idEncryption.TryDecrypt(request.StaffMemberId);
         if (staffId is null || staffId == Guid.Empty)
         {
-            return Error.NotFound(ErrorCodes.InvalidId, _l["entity.invalidId", new { entity = _l.Entity("staffMember") }]);
+            return Error.NotFound(
+                ErrorCodes.InvalidId,
+                _l["entity.invalidId", new { entity = _l.Entity("staffMember") }]
+            );
         }
 
         var staff = await _staffRepository.GetByIdAsync(staffId.Value, ct);
         if (staff is null || staff.IsDeleted)
         {
-            return Error.NotFound(ErrorCodes.NotFound, _l["entity.notFound", new { entity = _l.Entity("staffMember") }]);
+            return Error.NotFound(
+                ErrorCodes.NotFound,
+                _l["entity.notFound", new { entity = _l.Entity("staffMember") }]
+            );
         }
 
         var tenantId = _currentUser.TenantId;
@@ -70,20 +84,38 @@ public sealed class GetStaffMemberHistoryQueryHandler : IRequestHandler<GetStaff
         var effectiveTenantId = staff.TenantId ?? tenantId;
         var rawHistoryEntities = await _lifecycleRepository.GetByStaffMemberIdAsync(staff.Id, ct);
         IReadOnlyList<Domain.Entities.EmploymentLifecycleChange> historyEntities;
-        if (string.IsNullOrWhiteSpace(request.SortBy) && string.IsNullOrWhiteSpace(request.SortDirection))
+        if (
+            string.IsNullOrWhiteSpace(request.SortBy)
+            && string.IsNullOrWhiteSpace(request.SortDirection)
+        )
         {
             historyEntities = rawHistoryEntities;
         }
         else
         {
             var descending = SortCriteriaHelper.IsDescending(request.SortDirection);
-            IOrderedEnumerable<Domain.Entities.EmploymentLifecycleChange> orderedHistory = SortCriteriaHelper.NormalizeKey(request.SortBy) switch
-            {
-                "effectivedate" => descending ? rawHistoryEntities.OrderByDescending(e => e.EffectiveDate) : rawHistoryEntities.OrderBy(e => e.EffectiveDate),
-                "changetype" => descending ? rawHistoryEntities.OrderByDescending(e => e.ChangeType, StringComparer.OrdinalIgnoreCase) : rawHistoryEntities.OrderBy(e => e.ChangeType, StringComparer.OrdinalIgnoreCase),
-                "createdat" => descending ? rawHistoryEntities.OrderByDescending(e => e.CreatedAt) : rawHistoryEntities.OrderBy(e => e.CreatedAt),
-                _ => rawHistoryEntities.OrderByDescending(e => e.EffectiveDate).ThenByDescending(e => e.CreatedAt),
-            };
+            IOrderedEnumerable<Domain.Entities.EmploymentLifecycleChange> orderedHistory =
+                SortCriteriaHelper.NormalizeKey(request.SortBy) switch
+                {
+                    "effectivedate" => descending
+                        ? rawHistoryEntities.OrderByDescending(e => e.EffectiveDate)
+                        : rawHistoryEntities.OrderBy(e => e.EffectiveDate),
+                    "changetype" => descending
+                        ? rawHistoryEntities.OrderByDescending(
+                            e => e.ChangeType,
+                            StringComparer.OrdinalIgnoreCase
+                        )
+                        : rawHistoryEntities.OrderBy(
+                            e => e.ChangeType,
+                            StringComparer.OrdinalIgnoreCase
+                        ),
+                    "createdat" => descending
+                        ? rawHistoryEntities.OrderByDescending(e => e.CreatedAt)
+                        : rawHistoryEntities.OrderBy(e => e.CreatedAt),
+                    _ => rawHistoryEntities
+                        .OrderByDescending(e => e.EffectiveDate)
+                        .ThenByDescending(e => e.CreatedAt),
+                };
             historyEntities = orderedHistory.ThenBy(e => e.Id).ToList();
         }
 
@@ -95,19 +127,28 @@ public sealed class GetStaffMemberHistoryQueryHandler : IRequestHandler<GetStaff
 
         async Task<string?> ResolveBranchName(Guid? branchId)
         {
-            if (!branchId.HasValue || !effectiveTenantId.HasValue || _branchReader is null) return null;
-            if (branchCache.TryGetValue(branchId.Value, out var cached)) return cached;
+            if (!branchId.HasValue || !effectiveTenantId.HasValue || _branchReader is null)
+                return null;
+            if (branchCache.TryGetValue(branchId.Value, out var cached))
+                return cached;
             var res = await _branchReader.GetByIdAsync(effectiveTenantId.Value, branchId.Value, ct);
-            var val = res.IsSuccess && !string.IsNullOrWhiteSpace(res.Value.Name) ? res.Value.Name : null;
+            var val =
+                res.IsSuccess && !string.IsNullOrWhiteSpace(res.Value.Name) ? res.Value.Name : null;
             branchCache[branchId.Value] = val;
             return val;
         }
 
         async Task<DepartmentSummary?> ResolveDept(Guid? deptId)
         {
-            if (!deptId.HasValue || !effectiveTenantId.HasValue || _departmentReader is null) return null;
-            if (deptCache.TryGetValue(deptId.Value, out var cached)) return cached;
-            var res = await _departmentReader.GetByIdAsync(effectiveTenantId.Value, deptId.Value, ct);
+            if (!deptId.HasValue || !effectiveTenantId.HasValue || _departmentReader is null)
+                return null;
+            if (deptCache.TryGetValue(deptId.Value, out var cached))
+                return cached;
+            var res = await _departmentReader.GetByIdAsync(
+                effectiveTenantId.Value,
+                deptId.Value,
+                ct
+            );
             var val = res.IsSuccess ? res.Value : null;
             deptCache[deptId.Value] = val;
             return val;
@@ -115,8 +156,10 @@ public sealed class GetStaffMemberHistoryQueryHandler : IRequestHandler<GetStaff
 
         async Task<string?> ResolveJobTitle(Guid? jobDefId)
         {
-            if (!jobDefId.HasValue || _jobDefinitionRepository is null) return null;
-            if (jobDefCache.TryGetValue(jobDefId.Value, out var cached)) return cached;
+            if (!jobDefId.HasValue || _jobDefinitionRepository is null)
+                return null;
+            if (jobDefCache.TryGetValue(jobDefId.Value, out var cached))
+                return cached;
             var def = await _jobDefinitionRepository.GetByIdAsync(jobDefId.Value, ct);
             var val = def != null && !string.IsNullOrWhiteSpace(def.Title) ? def.Title : null;
             jobDefCache[jobDefId.Value] = val;
@@ -125,8 +168,10 @@ public sealed class GetStaffMemberHistoryQueryHandler : IRequestHandler<GetStaff
 
         async Task<string?> ResolveJobGrade(Guid? gradeId)
         {
-            if (!gradeId.HasValue || _jobGradeRepository is null) return null;
-            if (jobGradeCache.TryGetValue(gradeId.Value, out var cached)) return cached;
+            if (!gradeId.HasValue || _jobGradeRepository is null)
+                return null;
+            if (jobGradeCache.TryGetValue(gradeId.Value, out var cached))
+                return cached;
             var grade = await _jobGradeRepository.GetByIdAsync(gradeId.Value, ct);
             var val = grade != null && !string.IsNullOrWhiteSpace(grade.Label) ? grade.Label : null;
             jobGradeCache[gradeId.Value] = val;
@@ -135,8 +180,10 @@ public sealed class GetStaffMemberHistoryQueryHandler : IRequestHandler<GetStaff
 
         async Task<string?> ResolveManager(Guid? mgrId)
         {
-            if (!mgrId.HasValue) return null;
-            if (managerCache.TryGetValue(mgrId.Value, out var cached)) return cached;
+            if (!mgrId.HasValue)
+                return null;
+            if (managerCache.TryGetValue(mgrId.Value, out var cached))
+                return cached;
             var mgr = await _staffRepository.GetByIdAsync(mgrId.Value, ct);
             var val = mgr != null && !mgr.IsDeleted ? mgr.DisplayName : null;
             managerCache[mgrId.Value] = val;
@@ -152,44 +199,62 @@ public sealed class GetStaffMemberHistoryQueryHandler : IRequestHandler<GetStaff
                 ["employeeCode"] = staff.EmployeeCode,
             };
 
-            if (!string.IsNullOrWhiteSpace(staff.JobTitle) &&
-                string.Equals(e.ChangeType, "Hire", StringComparison.OrdinalIgnoreCase))
+            if (
+                !string.IsNullOrWhiteSpace(staff.JobTitle)
+                && string.Equals(e.ChangeType, "Hire", StringComparison.OrdinalIgnoreCase)
+            )
             {
                 meta["jobTitle"] = staff.JobTitle;
             }
 
             var prevBranch = await ResolveBranchName(e.PreviousHomeBranchId);
             var newBranch = await ResolveBranchName(e.NewHomeBranchId);
-            if (!string.IsNullOrWhiteSpace(prevBranch)) meta["previousBranchName"] = prevBranch;
-            if (!string.IsNullOrWhiteSpace(newBranch)) meta["newBranchName"] = newBranch;
+            if (!string.IsNullOrWhiteSpace(prevBranch))
+                meta["previousBranchName"] = prevBranch;
+            if (!string.IsNullOrWhiteSpace(newBranch))
+                meta["newBranchName"] = newBranch;
 
             var prevDept = await ResolveDept(e.PreviousPrimaryDepartmentId);
             var newDept = await ResolveDept(e.NewPrimaryDepartmentId);
             if (prevDept != null)
             {
-                meta["previousDepartmentNameEn"] = !string.IsNullOrWhiteSpace(prevDept.NameEn) ? prevDept.NameEn : prevDept.Name;
-                meta["previousDepartmentNameAr"] = !string.IsNullOrWhiteSpace(prevDept.NameAr) ? prevDept.NameAr : prevDept.Name;
+                meta["previousDepartmentNameEn"] = !string.IsNullOrWhiteSpace(prevDept.NameEn)
+                    ? prevDept.NameEn
+                    : prevDept.Name;
+                meta["previousDepartmentNameAr"] = !string.IsNullOrWhiteSpace(prevDept.NameAr)
+                    ? prevDept.NameAr
+                    : prevDept.Name;
             }
             if (newDept != null)
             {
-                meta["newDepartmentNameEn"] = !string.IsNullOrWhiteSpace(newDept.NameEn) ? newDept.NameEn : newDept.Name;
-                meta["newDepartmentNameAr"] = !string.IsNullOrWhiteSpace(newDept.NameAr) ? newDept.NameAr : newDept.Name;
+                meta["newDepartmentNameEn"] = !string.IsNullOrWhiteSpace(newDept.NameEn)
+                    ? newDept.NameEn
+                    : newDept.Name;
+                meta["newDepartmentNameAr"] = !string.IsNullOrWhiteSpace(newDept.NameAr)
+                    ? newDept.NameAr
+                    : newDept.Name;
             }
 
             var prevJob = await ResolveJobTitle(e.PreviousJobDefinitionId);
             var newJob = await ResolveJobTitle(e.NewJobDefinitionId);
-            if (!string.IsNullOrWhiteSpace(prevJob)) meta["previousJobTitle"] = prevJob;
-            if (!string.IsNullOrWhiteSpace(newJob)) meta["newJobTitle"] = newJob;
+            if (!string.IsNullOrWhiteSpace(prevJob))
+                meta["previousJobTitle"] = prevJob;
+            if (!string.IsNullOrWhiteSpace(newJob))
+                meta["newJobTitle"] = newJob;
 
             var prevGrade = await ResolveJobGrade(e.PreviousJobGradeId);
             var newGrade = await ResolveJobGrade(e.NewJobGradeId);
-            if (!string.IsNullOrWhiteSpace(prevGrade)) meta["previousJobGrade"] = prevGrade;
-            if (!string.IsNullOrWhiteSpace(newGrade)) meta["newJobGrade"] = newGrade;
+            if (!string.IsNullOrWhiteSpace(prevGrade))
+                meta["previousJobGrade"] = prevGrade;
+            if (!string.IsNullOrWhiteSpace(newGrade))
+                meta["newJobGrade"] = newGrade;
 
             var prevMgr = await ResolveManager(e.PreviousDirectManagerId);
             var newMgr = await ResolveManager(e.NewDirectManagerId);
-            if (!string.IsNullOrWhiteSpace(prevMgr)) meta["previousManagerName"] = prevMgr;
-            if (!string.IsNullOrWhiteSpace(newMgr)) meta["newManagerName"] = newMgr;
+            if (!string.IsNullOrWhiteSpace(prevMgr))
+                meta["previousManagerName"] = prevMgr;
+            if (!string.IsNullOrWhiteSpace(newMgr))
+                meta["newManagerName"] = newMgr;
 
             dtos.Add(mapped with { Metadata = meta });
         }

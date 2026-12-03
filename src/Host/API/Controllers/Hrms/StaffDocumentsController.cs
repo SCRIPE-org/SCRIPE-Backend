@@ -40,9 +40,13 @@ public class StaffDocumentsController : ControllerBase
         string staffMemberId,
         [FromQuery] string? sortBy = null,
         [FromQuery] string? sortDirection = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
-        var result = await _mediator.Send(new GetStaffDocumentsByStaffMemberQuery(staffMemberId, sortBy, sortDirection), ct);
+        var result = await _mediator.Send(
+            new GetStaffDocumentsByStaffMemberQuery(staffMemberId, sortBy, sortDirection),
+            ct
+        );
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
@@ -51,7 +55,10 @@ public class StaffDocumentsController : ControllerBase
     /// </summary>
     [HttpPost]
     [PermissionRequired("employee-documents.create")]
-    public async Task<IActionResult> Create([FromBody] CreateStaffDocumentRequest request, CancellationToken ct = default)
+    public async Task<IActionResult> Create(
+        [FromBody] CreateStaffDocumentRequest request,
+        CancellationToken ct = default
+    )
     {
         var result = await _mediator.Send(new CreateStaffDocumentCommand(request), ct);
         return result.IsSuccess ? StatusCode(201, result.Value) : this.ErrorResult(result.Error);
@@ -62,7 +69,10 @@ public class StaffDocumentsController : ControllerBase
     /// </summary>
     [HttpPost("{id}/download-session")]
     [PermissionRequired("employee-documents.view")]
-    public async Task<IActionResult> CreateDownloadSession(string id, CancellationToken ct = default)
+    public async Task<IActionResult> CreateDownloadSession(
+        string id,
+        CancellationToken ct = default
+    )
     {
         var result = await _mediator.Send(new CreateStaffDocumentDownloadSessionCommand(id), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);

@@ -5,7 +5,8 @@ namespace OrganizationCore.Application.Commands;
 /// <summary>
 /// Validator for SetDepartmentStatusCommand.
 /// </summary>
-public sealed class SetDepartmentStatusCommandValidator : AbstractValidator<SetDepartmentStatusCommand>
+public sealed class SetDepartmentStatusCommandValidator
+    : AbstractValidator<SetDepartmentStatusCommand>
 {
     public SetDepartmentStatusCommandValidator()
     {

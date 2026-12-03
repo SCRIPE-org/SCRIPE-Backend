@@ -1,13 +1,13 @@
-using Core.Application.Idempotency;
-using Hrms.Application.Mapping;
-using AstraFlow.Mediator;
 using AstraFlow.Mapper;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 using Core.Application.Localization;
 using FluentValidation;
 using Hrms.Application.Abstractions;
 using Hrms.Application.DTOs;
+using Hrms.Application.Mapping;
 using Hrms.Domain.Enums;
 using Hrms.Domain.Interfaces;
 
@@ -22,20 +22,23 @@ public sealed record CancelCompensationComponentCommand(
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 }
 
-public sealed class CancelCompensationComponentCommandValidator : AbstractValidator<CancelCompensationComponentCommand>
+public sealed class CancelCompensationComponentCommandValidator
+    : AbstractValidator<CancelCompensationComponentCommand>
 {
     public CancelCompensationComponentCommandValidator()
     {
-        RuleFor(x => x.Id)
-            .NotEmpty().WithMessage("Component ID is required.");
+        RuleFor(x => x.Id).NotEmpty().WithMessage("Component ID is required.");
 
         RuleFor(x => x.Request.CancellationReason)
-            .NotEmpty().WithMessage("Cancellation reason is required.")
-            .MaximumLength(500).WithMessage("Cancellation reason cannot exceed 500 characters.");
+            .NotEmpty()
+            .WithMessage("Cancellation reason is required.")
+            .MaximumLength(500)
+            .WithMessage("Cancellation reason cannot exceed 500 characters.");
     }
 }
 
-public sealed class CancelCompensationComponentCommandHandler : IRequestHandler<CancelCompensationComponentCommand, Result<CompensationComponentResponse>>
+public sealed class CancelCompensationComponentCommandHandler
+    : IRequestHandler<CancelCompensationComponentCommand, Result<CompensationComponentResponse>>
 {
     private readonly ICompensationComponentRepository _componentRepository;
     private readonly IIdEncryptionService _idEncryption;
@@ -48,7 +51,8 @@ public sealed class CancelCompensationComponentCommandHandler : IRequestHandler<
         IIdEncryptionService idEncryption,
         IHrmsUnitOfWork unitOfWork,
         SecureIdMapper ids,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser
+    )
     {
         _componentRepository = componentRepository;
         _idEncryption = idEncryption;
@@ -57,7 +61,10 @@ public sealed class CancelCompensationComponentCommandHandler : IRequestHandler<
         _currentUser = currentUser;
     }
 
-    public async Task<Result<CompensationComponentResponse>> Handle(CancelCompensationComponentCommand command, CancellationToken ct)
+    public async Task<Result<CompensationComponentResponse>> Handle(
+        CancelCompensationComponentCommand command,
+        CancellationToken ct
+    )
     {
         var componentId = _idEncryption.TryDecrypt(command.Id);
         if (!componentId.HasValue)
@@ -74,7 +81,10 @@ public sealed class CancelCompensationComponentCommandHandler : IRequestHandler<
         if (_currentUser.TenantId.HasValue)
         {
             if (component.TenantId != _currentUser.TenantId)
-                return Error.Forbidden(ErrorCodes.TenantAccessDenied, "Cross-tenant access forbidden.");
+                return Error.Forbidden(
+                    ErrorCodes.TenantAccessDenied,
+                    "Cross-tenant access forbidden."
+                );
         }
         else if (!_currentUser.IsSuperAdmin)
         {
@@ -83,7 +93,10 @@ public sealed class CancelCompensationComponentCommandHandler : IRequestHandler<
 
         if (component.Status == CompensationComponentStatus.Cancelled)
         {
-            return Error.Conflict("AlreadyCancelled", "This compensation component has already been cancelled.");
+            return Error.Conflict(
+                "AlreadyCancelled",
+                "This compensation component has already been cancelled."
+            );
         }
 
         component.Status = CompensationComponentStatus.Cancelled;
@@ -96,9 +109,10 @@ public sealed class CancelCompensationComponentCommandHandler : IRequestHandler<
 
         var response = component.ToResponse(_ids);
 
-        var canViewAmount = _currentUser.IsSuperAdmin ||
-                            _currentUser.HasPermission("compensation-components.view") ||
-                            _currentUser.HasPermission("compensation.view");
+        var canViewAmount =
+            _currentUser.IsSuperAdmin
+            || _currentUser.HasPermission("compensation-components.view")
+            || _currentUser.HasPermission("compensation.view");
 
         return Result.Success(canViewAmount ? response : response with { Amount = null });
     }

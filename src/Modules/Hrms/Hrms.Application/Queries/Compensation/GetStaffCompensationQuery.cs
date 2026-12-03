@@ -1,25 +1,25 @@
-using Hrms.Application.Mapping;
-using AstraFlow.Mediator;
 using AstraFlow.Mapper;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Hrms.Application.Abstractions;
 using Hrms.Application.DTOs;
+using Hrms.Application.Mapping;
 using Hrms.Domain.Enums;
 using Hrms.Domain.Interfaces;
 
 namespace Hrms.Application.Queries.Compensation;
 
-public sealed record GetStaffCompensationQuery(
-    string StaffMemberId,
-    DateOnly? AsOfDate = null
-) : IQuery<Result<StaffCompensationSummaryResponse>>, IRequireFeature
+public sealed record GetStaffCompensationQuery(string StaffMemberId, DateOnly? AsOfDate = null)
+    : IQuery<Result<StaffCompensationSummaryResponse>>,
+        IRequireFeature
 {
     public string RequiredFeatureName => "Hrms.Enabled";
 }
 
-public sealed class GetStaffCompensationQueryHandler : IRequestHandler<GetStaffCompensationQuery, Result<StaffCompensationSummaryResponse>>
+public sealed class GetStaffCompensationQueryHandler
+    : IRequestHandler<GetStaffCompensationQuery, Result<StaffCompensationSummaryResponse>>
 {
     private readonly ICompensationRecordRepository _compensationRepository;
     private readonly IStaffMemberRepository _staffRepository;
@@ -34,7 +34,8 @@ public sealed class GetStaffCompensationQueryHandler : IRequestHandler<GetStaffC
         IEmploymentContractRepository contractRepository,
         IIdEncryptionService idEncryption,
         SecureIdMapper ids,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser
+    )
     {
         _compensationRepository = compensationRepository;
         _staffRepository = staffRepository;
@@ -44,7 +45,10 @@ public sealed class GetStaffCompensationQueryHandler : IRequestHandler<GetStaffC
         _currentUser = currentUser;
     }
 
-    public async Task<Result<StaffCompensationSummaryResponse>> Handle(GetStaffCompensationQuery query, CancellationToken ct)
+    public async Task<Result<StaffCompensationSummaryResponse>> Handle(
+        GetStaffCompensationQuery query,
+        CancellationToken ct
+    )
     {
         var staffId = _idEncryption.TryDecrypt(query.StaffMemberId);
         if (!staffId.HasValue)
@@ -61,7 +65,10 @@ public sealed class GetStaffCompensationQueryHandler : IRequestHandler<GetStaffC
         if (_currentUser.TenantId.HasValue)
         {
             if (staff.TenantId != _currentUser.TenantId)
-                return Error.Forbidden(ErrorCodes.TenantAccessDenied, "Cross-tenant access forbidden.");
+                return Error.Forbidden(
+                    ErrorCodes.TenantAccessDenied,
+                    "Cross-tenant access forbidden."
+                );
         }
         else if (!_currentUser.IsSuperAdmin)
         {
@@ -69,7 +76,11 @@ public sealed class GetStaffCompensationQueryHandler : IRequestHandler<GetStaffC
         }
 
         var targetDate = query.AsOfDate ?? DateOnly.FromDateTime(DateTime.UtcNow);
-        var activeRecord = await _compensationRepository.GetActiveRateOnDateAsync(staff.Id, targetDate, ct);
+        var activeRecord = await _compensationRepository.GetActiveRateOnDateAsync(
+            staff.Id,
+            targetDate,
+            ct
+        );
 
         CompensationRecordResponse? activeRate = null;
         string source;
@@ -82,7 +93,10 @@ public sealed class GetStaffCompensationQueryHandler : IRequestHandler<GetStaffC
         else
         {
             // Reconcile with signed contract baseline (P05 Invariant: no competing/parallel salaries)
-            var activeContract = await _contractRepository.GetActiveContractByStaffMemberIdAsync(staff.Id, ct);
+            var activeContract = await _contractRepository.GetActiveContractByStaffMemberIdAsync(
+                staff.Id,
+                ct
+            );
             if (activeContract is not null && activeContract.BaseSalary.HasValue)
             {
                 activeRate = new CompensationRecordResponse(
@@ -90,9 +104,13 @@ public sealed class GetStaffCompensationQueryHandler : IRequestHandler<GetStaffC
                     StaffMemberId: _idEncryption.Encrypt(staff.Id),
                     WageBasis: WageBasis.Monthly,
                     BaseRate: activeContract.BaseSalary.Value,
-                    Currency: string.IsNullOrWhiteSpace(activeContract.Currency) ? "EGP" : activeContract.Currency,
+                    Currency: string.IsNullOrWhiteSpace(activeContract.Currency)
+                        ? "EGP"
+                        : activeContract.Currency,
                     EffectiveFrom: DateOnly.FromDateTime(activeContract.StartDate),
-                    EffectiveTo: activeContract.EndDate.HasValue ? DateOnly.FromDateTime(activeContract.EndDate.Value) : null,
+                    EffectiveTo: activeContract.EndDate.HasValue
+                        ? DateOnly.FromDateTime(activeContract.EndDate.Value)
+                        : null,
                     SourceContractId: _idEncryption.Encrypt(activeContract.Id),
                     SourceContractNumber: activeContract.ContractNumber,
                     ChangeReason: $"Contractual Baseline ({activeContract.ContractNumber})",
@@ -113,9 +131,10 @@ public sealed class GetStaffCompensationQueryHandler : IRequestHandler<GetStaffC
         var history = historyEntities.Select(h => h.ToResponse(_ids)).ToList();
 
         // Enforce strict confidentiality rules (strip rates server-side if caller lacks view rights)
-        var canViewSalary = _currentUser.IsSuperAdmin ||
-                            _currentUser.HasPermission("compensation.view") ||
-                            _currentUser.HasPermission("employment-contracts.view-salary");
+        var canViewSalary =
+            _currentUser.IsSuperAdmin
+            || _currentUser.HasPermission("compensation.view")
+            || _currentUser.HasPermission("employment-contracts.view-salary");
 
         if (!canViewSalary)
         {
@@ -138,4 +157,3 @@ public sealed class GetStaffCompensationQueryHandler : IRequestHandler<GetStaffC
         return Result.Success(response);
     }
 }
-

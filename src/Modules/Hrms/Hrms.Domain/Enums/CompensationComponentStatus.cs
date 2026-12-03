@@ -12,6 +12,5 @@ public enum CompensationComponentStatus
     Inactive = 2,
 
     /// <summary>Explicitly cancelled with recorded administrative reason.</summary>
-    Cancelled = 3
+    Cancelled = 3,
 }
-

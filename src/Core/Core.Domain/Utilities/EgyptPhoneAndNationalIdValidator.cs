@@ -8,13 +8,38 @@ namespace Core.Domain.Utilities;
 /// </summary>
 public static partial class EgyptPhoneAndNationalIdValidator
 {
-    private static readonly HashSet<string> ValidEgyptianGovernorateCodes = new(StringComparer.Ordinal)
+    private static readonly HashSet<string> ValidEgyptianGovernorateCodes = new(
+        StringComparer.Ordinal
+    )
     {
-        "01", "02", "03", "04",
-        "11", "12", "13", "14", "15", "16", "17", "18", "19",
-        "21", "22", "23", "24", "25", "26", "27", "28", "29",
-        "31", "32", "33", "34", "35",
-        "88"
+        "01",
+        "02",
+        "03",
+        "04",
+        "11",
+        "12",
+        "13",
+        "14",
+        "15",
+        "16",
+        "17",
+        "18",
+        "19",
+        "21",
+        "22",
+        "23",
+        "24",
+        "25",
+        "26",
+        "27",
+        "28",
+        "29",
+        "31",
+        "32",
+        "33",
+        "34",
+        "35",
+        "88",
     };
 
     private static readonly Regex AllowedPhoneCharsRegex = AllowedPhoneCharsCompiled();
@@ -31,9 +56,11 @@ public static partial class EgyptPhoneAndNationalIdValidator
     /// international E.164 support). Null or empty returns <c>null</c> without error;
     /// whitespace-only or malformed inputs return <c>IsValid = false</c>.
     /// </summary>
-    public static (bool IsValid, string? Normalized, string? ErrorMessage) ValidateAndNormalizePhone(
-        string? rawPhone,
-        bool allowEgyptianLandline = true)
+    public static (
+        bool IsValid,
+        string? Normalized,
+        string? ErrorMessage
+    ) ValidateAndNormalizePhone(string? rawPhone, bool allowEgyptianLandline = true)
     {
         if (rawPhone is null || rawPhone.Length == 0)
         {
@@ -48,7 +75,11 @@ public static partial class EgyptPhoneAndNationalIdValidator
 
         if (trimmed.Length > 50 || !AllowedPhoneCharsRegex.IsMatch(trimmed))
         {
-            return (false, null, "Invalid phone number format. Only digits and phone formatting characters are allowed.");
+            return (
+                false,
+                null,
+                "Invalid phone number format. Only digits and phone formatting characters are allowed."
+            );
         }
 
         // Strip formatting characters while keeping optional leading '+'
@@ -86,7 +117,11 @@ public static partial class EgyptPhoneAndNationalIdValidator
         {
             if (digits.Length < 7 || digits.Length > 15 || digits[0] == '0')
             {
-                return (false, null, "Invalid international phone number. Must contain 7 to 15 digits with country calling code.");
+                return (
+                    false,
+                    null,
+                    "Invalid international phone number. Must contain 7 to 15 digits with country calling code."
+                );
             }
 
             // Egypt country calling code (+20)
@@ -110,15 +145,21 @@ public static partial class EgyptPhoneAndNationalIdValidator
         // Default country is Egypt: national numbers must begin with '0'
         if (!digits.StartsWith('0'))
         {
-            return (false, null, "Invalid Egyptian phone number. Enter 11 digits starting with 010, 011, 012, or 015, or include a '+' country code.");
+            return (
+                false,
+                null,
+                "Invalid Egyptian phone number. Enter 11 digits starting with 010, 011, 012, or 015, or include a '+' country code."
+            );
         }
 
         return ValidateEgyptNationalDigits(digits, allowEgyptianLandline);
     }
 
-    private static (bool IsValid, string? Normalized, string? ErrorMessage) ValidateEgyptSubscriberDigits(
-        string restAfter20,
-        bool allowEgyptianLandline)
+    private static (
+        bool IsValid,
+        string? Normalized,
+        string? ErrorMessage
+    ) ValidateEgyptSubscriberDigits(string restAfter20, bool allowEgyptianLandline)
     {
         if (string.IsNullOrEmpty(restAfter20))
         {
@@ -135,21 +176,31 @@ public static partial class EgyptPhoneAndNationalIdValidator
         return ValidateEgyptNationalDigits(national, allowEgyptianLandline);
     }
 
-    private static (bool IsValid, string? Normalized, string? ErrorMessage) ValidateEgyptNationalDigits(
-        string nationalDigits,
-        bool allowEgyptianLandline)
+    private static (
+        bool IsValid,
+        string? Normalized,
+        string? ErrorMessage
+    ) ValidateEgyptNationalDigits(string nationalDigits, bool allowEgyptianLandline)
     {
         if (nationalDigits.StartsWith("01", StringComparison.Ordinal))
         {
             if (nationalDigits.Length != 11)
             {
-                return (false, null, "Egyptian mobile numbers must be exactly 11 digits starting with 010, 011, 012, or 015.");
+                return (
+                    false,
+                    null,
+                    "Egyptian mobile numbers must be exactly 11 digits starting with 010, 011, 012, or 015."
+                );
             }
 
             var thirdDigit = nationalDigits[2];
             if (thirdDigit is not ('0' or '1' or '2' or '5'))
             {
-                return (false, null, "Invalid Egyptian mobile prefix. Valid mobile prefixes are 010, 011, 012, and 015.");
+                return (
+                    false,
+                    null,
+                    "Invalid Egyptian mobile prefix. Valid mobile prefixes are 010, 011, 012, and 015."
+                );
             }
 
             return (true, "+20" + nationalDigits[1..], null);
@@ -157,7 +208,11 @@ public static partial class EgyptPhoneAndNationalIdValidator
 
         if (!allowEgyptianLandline)
         {
-            return (false, null, "Egyptian mobile numbers must be exactly 11 digits starting with 010, 011, 012, or 015.");
+            return (
+                false,
+                null,
+                "Egyptian mobile numbers must be exactly 11 digits starting with 010, 011, 012, or 015."
+            );
         }
 
         // Egyptian landlines: 02 (10 digits), 03 (9 digits), or regional area codes 04x/05x/06x/08x/09x (9-10 digits)
@@ -205,7 +260,10 @@ public static partial class EgyptPhoneAndNationalIdValidator
     /// valid calendar date of birth not in the future, and approved governorate code.
     /// Does not apply an undocumented checksum algorithm.
     /// </summary>
-    public static (bool IsValid, string? ErrorMessage) ValidateEgyptianNationalId(string? rawNationalId, DateTime? referenceUtcNow = null)
+    public static (bool IsValid, string? ErrorMessage) ValidateEgyptianNationalId(
+        string? rawNationalId,
+        DateTime? referenceUtcNow = null
+    )
     {
         if (rawNationalId is null || rawNationalId.Length == 0)
         {

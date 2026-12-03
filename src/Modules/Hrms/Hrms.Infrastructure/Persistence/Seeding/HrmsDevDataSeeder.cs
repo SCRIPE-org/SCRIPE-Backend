@@ -52,16 +52,52 @@ public partial class HrmsDevDataSeeder : IModuleDevDataSeeder
         var idEncryption = scope.ServiceProvider.GetService<IIdEncryptionService>();
 
         var utcToday = DateTime.UtcNow.Date;
-        var ahlyHeadCoachJobId = DevSeedConstants.CreateDeterministicGuid(DevSeedConstants.AhlyTenantId, "jobdef", 1);
-        var ahlyCoordJobId = DevSeedConstants.CreateDeterministicGuid(DevSeedConstants.AhlyTenantId, "jobdef", 2);
-        var ahlyPhysioJobId = DevSeedConstants.CreateDeterministicGuid(DevSeedConstants.AhlyTenantId, "jobdef", 3);
-        var ahlyHrSpecJobId = DevSeedConstants.CreateDeterministicGuid(DevSeedConstants.AhlyTenantId, "jobdef", 4);
-        var ahlyFacilityOpsJobId = DevSeedConstants.CreateDeterministicGuid(DevSeedConstants.AhlyTenantId, "jobdef", 5);
+        var ahlyHeadCoachJobId = DevSeedConstants.CreateDeterministicGuid(
+            DevSeedConstants.AhlyTenantId,
+            "jobdef",
+            1
+        );
+        var ahlyCoordJobId = DevSeedConstants.CreateDeterministicGuid(
+            DevSeedConstants.AhlyTenantId,
+            "jobdef",
+            2
+        );
+        var ahlyPhysioJobId = DevSeedConstants.CreateDeterministicGuid(
+            DevSeedConstants.AhlyTenantId,
+            "jobdef",
+            3
+        );
+        var ahlyHrSpecJobId = DevSeedConstants.CreateDeterministicGuid(
+            DevSeedConstants.AhlyTenantId,
+            "jobdef",
+            4
+        );
+        var ahlyFacilityOpsJobId = DevSeedConstants.CreateDeterministicGuid(
+            DevSeedConstants.AhlyTenantId,
+            "jobdef",
+            5
+        );
 
-        var ahlyGrade1Id = DevSeedConstants.CreateDeterministicGuid(DevSeedConstants.AhlyTenantId, "jobgrade", 1);
-        var ahlyGrade2Id = DevSeedConstants.CreateDeterministicGuid(DevSeedConstants.AhlyTenantId, "jobgrade", 2);
-        var ahlyGrade3Id = DevSeedConstants.CreateDeterministicGuid(DevSeedConstants.AhlyTenantId, "jobgrade", 3);
-        var ahlyGrade4Id = DevSeedConstants.CreateDeterministicGuid(DevSeedConstants.AhlyTenantId, "jobgrade", 4);
+        var ahlyGrade1Id = DevSeedConstants.CreateDeterministicGuid(
+            DevSeedConstants.AhlyTenantId,
+            "jobgrade",
+            1
+        );
+        var ahlyGrade2Id = DevSeedConstants.CreateDeterministicGuid(
+            DevSeedConstants.AhlyTenantId,
+            "jobgrade",
+            2
+        );
+        var ahlyGrade3Id = DevSeedConstants.CreateDeterministicGuid(
+            DevSeedConstants.AhlyTenantId,
+            "jobgrade",
+            3
+        );
+        var ahlyGrade4Id = DevSeedConstants.CreateDeterministicGuid(
+            DevSeedConstants.AhlyTenantId,
+            "jobgrade",
+            4
+        );
 
         var staffConfigs = new List<StaffSeedConfig>
         {
@@ -180,7 +216,6 @@ public partial class HrmsDevDataSeeder : IModuleDevDataSeeder
                 EndDate: utcToday.AddDays(-20),
                 TerminationReason: "EndOfContract"
             ),
-
             // ── Falcon Club (Tenant isolation + multi-staff EmployeeCode verification) ──
             new(
                 DevSeedConstants.PhysioSarahStaffId,
@@ -194,8 +229,16 @@ public partial class HrmsDevDataSeeder : IModuleDevDataSeeder
                 "FullTime",
                 "Doctor of Physical Therapy (DPT)",
                 "King's College London - Sports Medicine Institute",
-                DevSeedConstants.CreateDeterministicGuid(DevSeedConstants.FalconTenantId, "branch", 1),
-                DevSeedConstants.CreateDeterministicGuid(DevSeedConstants.FalconTenantId, "dept", 1),
+                DevSeedConstants.CreateDeterministicGuid(
+                    DevSeedConstants.FalconTenantId,
+                    "branch",
+                    1
+                ),
+                DevSeedConstants.CreateDeterministicGuid(
+                    DevSeedConstants.FalconTenantId,
+                    "dept",
+                    1
+                ),
                 null,
                 null,
                 utcToday.AddYears(-2)
@@ -212,13 +255,20 @@ public partial class HrmsDevDataSeeder : IModuleDevDataSeeder
                 "Contract",
                 "FIP Master Padel Coach Certification",
                 "International Padel Federation (FIP)",
-                DevSeedConstants.CreateDeterministicGuid(DevSeedConstants.FalconTenantId, "branch", 1),
-                DevSeedConstants.CreateDeterministicGuid(DevSeedConstants.FalconTenantId, "dept", 1),
+                DevSeedConstants.CreateDeterministicGuid(
+                    DevSeedConstants.FalconTenantId,
+                    "branch",
+                    1
+                ),
+                DevSeedConstants.CreateDeterministicGuid(
+                    DevSeedConstants.FalconTenantId,
+                    "dept",
+                    1
+                ),
                 null,
                 null,
                 utcToday.AddYears(-2)
             ),
-
             // ── Arab Contractors SC (Multi-staff unique EmployeeCode verification) ──
             new(
                 DevSeedConstants.CoachAhmedHassanStaffId,
@@ -232,8 +282,16 @@ public partial class HrmsDevDataSeeder : IModuleDevDataSeeder
                 "FullTime",
                 "CAF Pro & UEFA A Coaching License",
                 "Confederation of African Football (CAF)",
-                DevSeedConstants.CreateDeterministicGuid(DevSeedConstants.ArabContractorsTenantId, "branch", 1),
-                DevSeedConstants.CreateDeterministicGuid(DevSeedConstants.ArabContractorsTenantId, "dept", 1),
+                DevSeedConstants.CreateDeterministicGuid(
+                    DevSeedConstants.ArabContractorsTenantId,
+                    "branch",
+                    1
+                ),
+                DevSeedConstants.CreateDeterministicGuid(
+                    DevSeedConstants.ArabContractorsTenantId,
+                    "dept",
+                    1
+                ),
                 null,
                 null,
                 utcToday.AddYears(-3)
@@ -250,8 +308,16 @@ public partial class HrmsDevDataSeeder : IModuleDevDataSeeder
                 "FullTime",
                 "CAF A Youth Tactical License",
                 "Egyptian Football Association (EFA)",
-                DevSeedConstants.CreateDeterministicGuid(DevSeedConstants.ArabContractorsTenantId, "branch", 1),
-                DevSeedConstants.CreateDeterministicGuid(DevSeedConstants.ArabContractorsTenantId, "dept", 1),
+                DevSeedConstants.CreateDeterministicGuid(
+                    DevSeedConstants.ArabContractorsTenantId,
+                    "branch",
+                    1
+                ),
+                DevSeedConstants.CreateDeterministicGuid(
+                    DevSeedConstants.ArabContractorsTenantId,
+                    "dept",
+                    1
+                ),
                 null,
                 null,
                 utcToday.AddYears(-2)
@@ -268,8 +334,16 @@ public partial class HrmsDevDataSeeder : IModuleDevDataSeeder
                 "FullTime",
                 "NSCA Certified Strength & Conditioning Specialist",
                 "National Strength and Conditioning Association (NSCA)",
-                DevSeedConstants.CreateDeterministicGuid(DevSeedConstants.ArabContractorsTenantId, "branch", 1),
-                DevSeedConstants.CreateDeterministicGuid(DevSeedConstants.ArabContractorsTenantId, "dept", 1),
+                DevSeedConstants.CreateDeterministicGuid(
+                    DevSeedConstants.ArabContractorsTenantId,
+                    "branch",
+                    1
+                ),
+                DevSeedConstants.CreateDeterministicGuid(
+                    DevSeedConstants.ArabContractorsTenantId,
+                    "dept",
+                    1
+                ),
                 null,
                 null,
                 utcToday.AddYears(-1)
@@ -286,8 +360,16 @@ public partial class HrmsDevDataSeeder : IModuleDevDataSeeder
                 "FullTime",
                 "CAF Pro Coaching Diploma",
                 "Confederation of African Football (CAF)",
-                DevSeedConstants.CreateDeterministicGuid(DevSeedConstants.ArabContractorsTenantId, "branch", 1),
-                DevSeedConstants.CreateDeterministicGuid(DevSeedConstants.ArabContractorsTenantId, "dept", 1),
+                DevSeedConstants.CreateDeterministicGuid(
+                    DevSeedConstants.ArabContractorsTenantId,
+                    "branch",
+                    1
+                ),
+                DevSeedConstants.CreateDeterministicGuid(
+                    DevSeedConstants.ArabContractorsTenantId,
+                    "dept",
+                    1
+                ),
                 null,
                 null,
                 utcToday.AddYears(-2)
@@ -303,7 +385,9 @@ public partial class HrmsDevDataSeeder : IModuleDevDataSeeder
             var staff = await context
                 .StaffMembers.IgnoreQueryFilters()
                 .FirstOrDefaultAsync(
-                    s => s.Id == sc.Id || (s.TenantId == sc.TenantId && s.EmployeeCode == sc.EmployeeCode),
+                    s =>
+                        s.Id == sc.Id
+                        || (s.TenantId == sc.TenantId && s.EmployeeCode == sc.EmployeeCode),
                     ct
                 );
 
@@ -395,7 +479,12 @@ public partial class HrmsDevDataSeeder : IModuleDevDataSeeder
             var empRecord = await context
                 .EmploymentRecords.IgnoreQueryFilters()
                 .FirstOrDefaultAsync(
-                    e => e.TenantId == sc.TenantId && (e.StaffMemberId == encryptedStaffIdStr || e.StaffMemberId == rawStaffIdStr),
+                    e =>
+                        e.TenantId == sc.TenantId
+                        && (
+                            e.StaffMemberId == encryptedStaffIdStr
+                            || e.StaffMemberId == rawStaffIdStr
+                        ),
                     ct
                 );
             if (empRecord == null)
@@ -419,8 +508,12 @@ public partial class HrmsDevDataSeeder : IModuleDevDataSeeder
             var qualification = await context
                 .Qualifications.IgnoreQueryFilters()
                 .FirstOrDefaultAsync(
-                    q => q.TenantId == sc.TenantId
-                        && (q.StaffMemberId == encryptedStaffIdStr || q.StaffMemberId == rawStaffIdStr)
+                    q =>
+                        q.TenantId == sc.TenantId
+                        && (
+                            q.StaffMemberId == encryptedStaffIdStr
+                            || q.StaffMemberId == rawStaffIdStr
+                        )
                         && q.Title == sc.QualificationTitle,
                     ct
                 );
@@ -445,8 +538,12 @@ public partial class HrmsDevDataSeeder : IModuleDevDataSeeder
             var assignment = await context
                 .StaffAssignments.IgnoreQueryFilters()
                 .FirstOrDefaultAsync(
-                    a => a.TenantId == sc.TenantId
-                        && (a.StaffMemberId == encryptedStaffIdStr || a.StaffMemberId == rawStaffIdStr)
+                    a =>
+                        a.TenantId == sc.TenantId
+                        && (
+                            a.StaffMemberId == encryptedStaffIdStr
+                            || a.StaffMemberId == rawStaffIdStr
+                        )
                         && a.AssignmentType == "PrimaryDepartment",
                     ct
                 );
@@ -476,27 +573,66 @@ public partial class HrmsDevDataSeeder : IModuleDevDataSeeder
                 || sc.Id == DevSeedConstants.CoachTarekAcfcStaffId
                     ? new[]
                     {
-                        new { Name = "CPR & AED First Responder for Sports", Issuer = "Egyptian Red Crescent", Issued = DateTime.UtcNow.AddYears(-1), Expires = (DateTime?)DateTime.UtcNow.AddYears(1) },
-                        new { Name = "Safeguarding Children in Athletics", Issuer = "FIFA Guardian Safeguarding", Issued = DateTime.UtcNow.AddYears(-1), Expires = (DateTime?)null },
+                        new
+                        {
+                            Name = "CPR & AED First Responder for Sports",
+                            Issuer = "Egyptian Red Crescent",
+                            Issued = DateTime.UtcNow.AddYears(-1),
+                            Expires = (DateTime?)DateTime.UtcNow.AddYears(1),
+                        },
+                        new
+                        {
+                            Name = "Safeguarding Children in Athletics",
+                            Issuer = "FIFA Guardian Safeguarding",
+                            Issued = DateTime.UtcNow.AddYears(-1),
+                            Expires = (DateTime?)null,
+                        },
                     }
                 : sc.Id == DevSeedConstants.PhysioSarahStaffId
                     ? new[]
                     {
-                        new { Name = "FIFA Diploma in Football Medicine", Issuer = "FIFA Medical Network", Issued = DateTime.UtcNow.AddYears(-2), Expires = (DateTime?)null },
-                        new { Name = "Dry Needling & Sports Acupuncture Certification", Issuer = "Dry Needling Institute UK", Issued = DateTime.UtcNow.AddYears(-1), Expires = (DateTime?)DateTime.UtcNow.AddYears(2) },
+                        new
+                        {
+                            Name = "FIFA Diploma in Football Medicine",
+                            Issuer = "FIFA Medical Network",
+                            Issued = DateTime.UtcNow.AddYears(-2),
+                            Expires = (DateTime?)null,
+                        },
+                        new
+                        {
+                            Name = "Dry Needling & Sports Acupuncture Certification",
+                            Issuer = "Dry Needling Institute UK",
+                            Issued = DateTime.UtcNow.AddYears(-1),
+                            Expires = (DateTime?)DateTime.UtcNow.AddYears(2),
+                        },
                     }
                 : new[]
                 {
-                    new { Name = "Sports Facility Safety & Compliance Certificate", Issuer = "SCRIPE Safety Accreditation", Issued = DateTime.UtcNow.AddYears(-1), Expires = (DateTime?)DateTime.UtcNow.AddYears(2) },
+                    new
+                    {
+                        Name = "Sports Facility Safety & Compliance Certificate",
+                        Issuer = "SCRIPE Safety Accreditation",
+                        Issued = DateTime.UtcNow.AddYears(-1),
+                        Expires = (DateTime?)DateTime.UtcNow.AddYears(2),
+                    },
                 };
 
             foreach (var cert in certs)
             {
-                if (!await context.Certifications.IgnoreQueryFilters().AnyAsync(
-                    c => c.TenantId == sc.TenantId
-                        && (c.StaffMemberId == encryptedStaffIdStr || c.StaffMemberId == rawStaffIdStr)
-                        && c.Name == cert.Name,
-                    ct))
+                if (
+                    !await context
+                        .Certifications.IgnoreQueryFilters()
+                        .AnyAsync(
+                            c =>
+                                c.TenantId == sc.TenantId
+                                && (
+                                    c.StaffMemberId == encryptedStaffIdStr
+                                    || c.StaffMemberId == rawStaffIdStr
+                                )
+                                && c.Name == cert.Name,
+                            ct
+                        )
+                )
                 {
                     await context.Certifications.AddAsync(
                         new Certification
@@ -521,18 +657,35 @@ public partial class HrmsDevDataSeeder : IModuleDevDataSeeder
                 || sc.Id == DevSeedConstants.CoachAhmedHassanStaffId
                 || sc.Id == DevSeedConstants.CoachOmarStaffId
                 || sc.Id == DevSeedConstants.CoachTarekAcfcStaffId
-                    ? new[] { ("Tactical Match Analysis", "Expert"), ("Youth Player Development", "Master") }
+                    ? new[]
+                    {
+                        ("Tactical Match Analysis", "Expert"),
+                        ("Youth Player Development", "Master"),
+                    }
                 : sc.Id == DevSeedConstants.PhysioSarahStaffId
-                    ? new[] { ("ACL Rehabilitation & Return-to-Play", "Expert"), ("Musculoskeletal Ultrasound", "Advanced") }
+                    ? new[]
+                    {
+                        ("ACL Rehabilitation & Return-to-Play", "Expert"),
+                        ("Musculoskeletal Ultrasound", "Advanced"),
+                    }
                 : new[] { ("Operations & Workforce Coordination", "Advanced") };
 
             foreach (var (compName, level) in comps)
             {
-                if (!await context.StaffCompetencies.IgnoreQueryFilters().AnyAsync(
-                    c => c.TenantId == sc.TenantId
-                        && (c.StaffMemberId == encryptedStaffIdStr || c.StaffMemberId == rawStaffIdStr)
-                        && c.CompetencyName == compName,
-                    ct))
+                if (
+                    !await context
+                        .StaffCompetencies.IgnoreQueryFilters()
+                        .AnyAsync(
+                            c =>
+                                c.TenantId == sc.TenantId
+                                && (
+                                    c.StaffMemberId == encryptedStaffIdStr
+                                    || c.StaffMemberId == rawStaffIdStr
+                                )
+                                && c.CompetencyName == compName,
+                            ct
+                        )
+                )
                 {
                     await context.StaffCompetencies.AddAsync(
                         new StaffCompetency
@@ -562,11 +715,20 @@ public partial class HrmsDevDataSeeder : IModuleDevDataSeeder
 
             foreach (var (day, start, end) in windows)
             {
-                if (!await context.StaffAvailabilities.IgnoreQueryFilters().AnyAsync(
-                    a => a.TenantId == sc.TenantId
-                        && (a.StaffMemberId == encryptedStaffIdStr || a.StaffMemberId == rawStaffIdStr)
-                        && a.DayOfWeek == day,
-                    ct))
+                if (
+                    !await context
+                        .StaffAvailabilities.IgnoreQueryFilters()
+                        .AnyAsync(
+                            a =>
+                                a.TenantId == sc.TenantId
+                                && (
+                                    a.StaffMemberId == encryptedStaffIdStr
+                                    || a.StaffMemberId == rawStaffIdStr
+                                )
+                                && a.DayOfWeek == day,
+                            ct
+                        )
+                )
                 {
                     await context.StaffAvailabilities.AddAsync(
                         new StaffAvailability

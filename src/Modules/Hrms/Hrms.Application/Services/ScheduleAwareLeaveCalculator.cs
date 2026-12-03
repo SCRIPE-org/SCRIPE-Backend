@@ -12,7 +12,8 @@ public class ScheduleAwareLeaveCalculator : IScheduleAwareLeaveCalculator
     public ScheduleAwareLeaveCalculator(
         IStaffScheduleAssignmentRepository scheduleAssignmentRepo,
         IStaffShiftAssignmentRepository shiftAssignmentRepo,
-        IPublicHolidayRepository publicHolidayRepo)
+        IPublicHolidayRepository publicHolidayRepo
+    )
     {
         _scheduleAssignmentRepo = scheduleAssignmentRepo;
         _shiftAssignmentRepo = shiftAssignmentRepo;
@@ -24,7 +25,8 @@ public class ScheduleAwareLeaveCalculator : IScheduleAwareLeaveCalculator
         DateOnly startDate,
         DateOnly endDate,
         Guid? branchId = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         if (startDate > endDate)
         {
@@ -44,9 +46,22 @@ public class ScheduleAwareLeaveCalculator : IScheduleAwareLeaveCalculator
         int totalCalendarDays = (endDate.DayNumber - startDate.DayNumber) + 1;
 
         // Fetch schedules, shifts, and public holidays sequentially on the scoped DbContext
-        var scheduleAssignments = await _scheduleAssignmentRepo.GetByStaffMemberIdAsync(staffMemberId, ct);
-        var shiftAssignments = await _shiftAssignmentRepo.GetByStaffMemberAndDateRangeAsync(staffMemberId, startDate, endDate, ct);
-        var holidays = await _publicHolidayRepo.GetByDateRangeAsync(startDate, endDate, branchId, ct);
+        var scheduleAssignments = await _scheduleAssignmentRepo.GetByStaffMemberIdAsync(
+            staffMemberId,
+            ct
+        );
+        var shiftAssignments = await _shiftAssignmentRepo.GetByStaffMemberAndDateRangeAsync(
+            staffMemberId,
+            startDate,
+            endDate,
+            ct
+        );
+        var holidays = await _publicHolidayRepo.GetByDateRangeAsync(
+            startDate,
+            endDate,
+            branchId,
+            ct
+        );
 
         var breakdowns = new List<ScheduleAwareDateBreakdownDto>();
         bool hasAnyScheduleOrShift = scheduleAssignments.Count > 0 || shiftAssignments.Count > 0;
@@ -57,20 +72,24 @@ public class ScheduleAwareLeaveCalculator : IScheduleAwareLeaveCalculator
             // Employee has no assigned schedule — do not guess; flag review required
             for (var d = startDate; d <= endDate; d = d.AddDays(1))
             {
-                var holiday = holidays.FirstOrDefault(h => h.Date == d && (!h.BranchId.HasValue || h.BranchId == branchId));
+                var holiday = holidays.FirstOrDefault(h =>
+                    h.Date == d && (!h.BranchId.HasValue || h.BranchId == branchId)
+                );
                 bool isHoliday = holiday != null;
 
-                breakdowns.Add(new ScheduleAwareDateBreakdownDto(
-                    Date: d,
-                    DayOfWeek: d.DayOfWeek,
-                    IsChargeableWorkingDay: false,
-                    IsRestDay: false,
-                    IsPublicHoliday: isHoliday,
-                    HolidayName: holiday?.NameEn,
-                    Notes: isHoliday
-                        ? $"Public Holiday: {holiday?.NameEn}. No work schedule assigned."
-                        : "No assigned work schedule. Manual review required."
-                ));
+                breakdowns.Add(
+                    new ScheduleAwareDateBreakdownDto(
+                        Date: d,
+                        DayOfWeek: d.DayOfWeek,
+                        IsChargeableWorkingDay: false,
+                        IsRestDay: false,
+                        IsPublicHoliday: isHoliday,
+                        HolidayName: holiday?.NameEn,
+                        Notes: isHoliday
+                            ? $"Public Holiday: {holiday?.NameEn}. No work schedule assigned."
+                            : "No assigned work schedule. Manual review required."
+                    )
+                );
             }
 
             return new ScheduleAwareLeaveCalculationResult(
@@ -101,7 +120,8 @@ public class ScheduleAwareLeaveCalculator : IScheduleAwareLeaveCalculator
                 {
                     var diff = shift.CustomEndTime.Value - shift.CustomStartTime.Value;
                     duration = (decimal)diff.TotalHours;
-                    if (duration < 0) duration += 24m; // Overnight shift
+                    if (duration < 0)
+                        duration += 24m; // Overnight shift
                 }
 
                 isScheduledWorkingDay = duration > 0;
@@ -111,15 +131,19 @@ public class ScheduleAwareLeaveCalculator : IScheduleAwareLeaveCalculator
             {
                 // 2. Fall back to primary weekly schedule
                 var primarySched = scheduleAssignments
-                    .Where(a => a.IsPrimary
-                                && a.EffectiveStartDate <= d
-                                && (!a.EffectiveEndDate.HasValue || a.EffectiveEndDate.Value >= d))
+                    .Where(a =>
+                        a.IsPrimary
+                        && a.EffectiveStartDate <= d
+                        && (!a.EffectiveEndDate.HasValue || a.EffectiveEndDate.Value >= d)
+                    )
                     .OrderByDescending(a => a.EffectiveStartDate)
                     .FirstOrDefault();
 
                 if (primarySched?.WorkSchedule?.Days != null)
                 {
-                    var dayConfig = primarySched.WorkSchedule.Days.FirstOrDefault(day => day.DayOfWeek == d.DayOfWeek);
+                    var dayConfig = primarySched.WorkSchedule.Days.FirstOrDefault(day =>
+                        day.DayOfWeek == d.DayOfWeek
+                    );
                     isScheduledWorkingDay = dayConfig != null && dayConfig.IsWorkingDay;
                     scheduleSource = isScheduledWorkingDay
                         ? $"Schedule: {primarySched.WorkSchedule.Name} (Working Day)"
@@ -134,7 +158,9 @@ public class ScheduleAwareLeaveCalculator : IScheduleAwareLeaveCalculator
             }
 
             // 3. Check public holidays
-            var holiday = holidays.FirstOrDefault(h => h.Date == d && (!h.BranchId.HasValue || h.BranchId == branchId));
+            var holiday = holidays.FirstOrDefault(h =>
+                h.Date == d && (!h.BranchId.HasValue || h.BranchId == branchId)
+            );
             bool isHoliday = holiday != null;
 
             // 4. Chargeable rule:
@@ -156,15 +182,17 @@ public class ScheduleAwareLeaveCalculator : IScheduleAwareLeaveCalculator
                 notes = $"Working Day ({scheduleSource})";
             }
 
-            breakdowns.Add(new ScheduleAwareDateBreakdownDto(
-                Date: d,
-                DayOfWeek: d.DayOfWeek,
-                IsChargeableWorkingDay: isChargeable,
-                IsRestDay: isRestDay,
-                IsPublicHoliday: isHoliday,
-                HolidayName: holiday?.NameEn,
-                Notes: notes
-            ));
+            breakdowns.Add(
+                new ScheduleAwareDateBreakdownDto(
+                    Date: d,
+                    DayOfWeek: d.DayOfWeek,
+                    IsChargeableWorkingDay: isChargeable,
+                    IsRestDay: isRestDay,
+                    IsPublicHoliday: isHoliday,
+                    HolidayName: holiday?.NameEn,
+                    Notes: notes
+                )
+            );
         }
 
         int totalChargeable = breakdowns.Count(b => b.IsChargeableWorkingDay);

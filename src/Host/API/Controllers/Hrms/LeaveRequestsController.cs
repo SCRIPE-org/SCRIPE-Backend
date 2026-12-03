@@ -48,21 +48,25 @@ public class LeaveRequestsController : ControllerBase
         [FromQuery] int pageSize = 20,
         [FromQuery] string? sortBy = null,
         [FromQuery] string? sortDirection = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         pageSize = Math.Clamp(pageSize, 1, 100);
-        var result = await _mediator.Send(new GetLeaveRequestsQuery(
-            StaffMemberId: staffMemberId,
-            BranchId: branchId,
-            LeaveTypeId: leaveTypeId,
-            Status: status,
-            FromDate: fromDate,
-            ToDate: toDate,
-            Page: page,
-            PageSize: pageSize,
-            SortBy: sortBy,
-            SortDirection: sortDirection
-        ), ct);
+        var result = await _mediator.Send(
+            new GetLeaveRequestsQuery(
+                StaffMemberId: staffMemberId,
+                BranchId: branchId,
+                LeaveTypeId: leaveTypeId,
+                Status: status,
+                FromDate: fromDate,
+                ToDate: toDate,
+                Page: page,
+                PageSize: pageSize,
+                SortBy: sortBy,
+                SortDirection: sortDirection
+            ),
+            ct
+        );
 
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
@@ -83,7 +87,10 @@ public class LeaveRequestsController : ControllerBase
     /// </summary>
     [HttpPost]
     [PermissionRequired("leave-requests.create")]
-    public async Task<IActionResult> Submit([FromBody] CreateLeaveRequestRequest request, CancellationToken ct = default)
+    public async Task<IActionResult> Submit(
+        [FromBody] CreateLeaveRequestRequest request,
+        CancellationToken ct = default
+    )
     {
         var result = await _mediator.Send(new SubmitLeaveRequestCommand(request), ct);
         return result.IsSuccess
@@ -96,7 +103,11 @@ public class LeaveRequestsController : ControllerBase
     /// </summary>
     [HttpPost("{id}/approve")]
     [PermissionRequired("leave-requests.approve")]
-    public async Task<IActionResult> Approve(string id, [FromBody] ApproveLeaveRequestRequest request, CancellationToken ct = default)
+    public async Task<IActionResult> Approve(
+        string id,
+        [FromBody] ApproveLeaveRequestRequest request,
+        CancellationToken ct = default
+    )
     {
         var result = await _mediator.Send(new ApproveLeaveRequestCommand(id, request), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
@@ -107,7 +118,11 @@ public class LeaveRequestsController : ControllerBase
     /// </summary>
     [HttpPost("{id}/reject")]
     [PermissionRequired("leave-requests.reject")]
-    public async Task<IActionResult> Reject(string id, [FromBody] RejectLeaveRequestRequest request, CancellationToken ct = default)
+    public async Task<IActionResult> Reject(
+        string id,
+        [FromBody] RejectLeaveRequestRequest request,
+        CancellationToken ct = default
+    )
     {
         var result = await _mediator.Send(new RejectLeaveRequestCommand(id, request), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
@@ -118,7 +133,11 @@ public class LeaveRequestsController : ControllerBase
     /// </summary>
     [HttpPost("{id}/cancel")]
     [PermissionRequired("leave-requests.cancel")]
-    public async Task<IActionResult> Cancel(string id, [FromBody] CancelLeaveRequestRequest request, CancellationToken ct = default)
+    public async Task<IActionResult> Cancel(
+        string id,
+        [FromBody] CancelLeaveRequestRequest request,
+        CancellationToken ct = default
+    )
     {
         var result = await _mediator.Send(new CancelLeaveRequestCommand(id, request), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
@@ -131,11 +150,18 @@ public class LeaveRequestsController : ControllerBase
     [PermissionRequired("leave-requests.view")]
     public async Task<IActionResult> CalculateWorkingDays(
         [FromBody] CalculateLeaveWorkingDaysRequest request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var result = await _mediator.Send(
-            new CalculateLeaveWorkingDaysQuery(request.StaffMemberId, request.StartDate, request.EndDate, request.BranchId),
-            ct);
+            new CalculateLeaveWorkingDaysQuery(
+                request.StaffMemberId,
+                request.StartDate,
+                request.EndDate,
+                request.BranchId
+            ),
+            ct
+        );
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 }

@@ -22,22 +22,31 @@ namespace Hrms.Infrastructure.Migrations.SqlServer
                     Month = table.Column<int>(type: "int", nullable: false),
                     StartDate = table.Column<DateOnly>(type: "date", nullable: false),
                     EndDate = table.Column<DateOnly>(type: "date", nullable: false),
-                    Name = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
+                    Name = table.Column<string>(
+                        type: "nvarchar(100)",
+                        maxLength: 100,
+                        nullable: false
+                    ),
                     Status = table.Column<int>(type: "int", nullable: false),
                     IsDeleted = table.Column<bool>(type: "bit", nullable: false),
                     IsActive = table.Column<bool>(type: "bit", nullable: false),
                     DeletedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
                     DeletedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
-                    Notes = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
+                    Notes = table.Column<string>(
+                        type: "nvarchar(500)",
+                        maxLength: 500,
+                        nullable: true
+                    ),
                     CreatedAt = table.Column<DateTime>(type: "datetime2", nullable: false),
                     CreatedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                     ModifiedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
-                    ModifiedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true)
+                    ModifiedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                 },
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_PayrollPeriods", x => x.Id);
-                });
+                }
+            );
 
             migrationBuilder.CreateTable(
                 name: "PayrollRuns",
@@ -47,14 +56,32 @@ namespace Hrms.Infrastructure.Migrations.SqlServer
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
                     TenantId = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                     PayrollPeriodId = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
-                    RunNumber = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: false),
+                    RunNumber = table.Column<string>(
+                        type: "nvarchar(50)",
+                        maxLength: 50,
+                        nullable: false
+                    ),
                     RunDate = table.Column<DateTimeOffset>(type: "datetimeoffset", nullable: false),
                     Status = table.Column<int>(type: "int", nullable: false),
-                    TotalGrossEarnings = table.Column<decimal>(type: "decimal(18,2)", precision: 18, scale: 2, nullable: false),
-                    TotalNetPayable = table.Column<decimal>(type: "decimal(18,2)", precision: 18, scale: 2, nullable: false),
+                    TotalGrossEarnings = table.Column<decimal>(
+                        type: "decimal(18,2)",
+                        precision: 18,
+                        scale: 2,
+                        nullable: false
+                    ),
+                    TotalNetPayable = table.Column<decimal>(
+                        type: "decimal(18,2)",
+                        precision: 18,
+                        scale: 2,
+                        nullable: false
+                    ),
                     TotalEmployeesCount = table.Column<int>(type: "int", nullable: false),
                     NeedsReviewCount = table.Column<int>(type: "int", nullable: false),
-                    Notes = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
+                    Notes = table.Column<string>(
+                        type: "nvarchar(500)",
+                        maxLength: 500,
+                        nullable: true
+                    ),
                     IsDeleted = table.Column<bool>(type: "bit", nullable: false),
                     IsActive = table.Column<bool>(type: "bit", nullable: false),
                     DeletedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
@@ -62,7 +89,7 @@ namespace Hrms.Infrastructure.Migrations.SqlServer
                     CreatedAt = table.Column<DateTime>(type: "datetime2", nullable: false),
                     CreatedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                     ModifiedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
-                    ModifiedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true)
+                    ModifiedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                 },
                 constraints: table =>
                 {
@@ -73,8 +100,10 @@ namespace Hrms.Infrastructure.Migrations.SqlServer
                         principalSchema: "hrms",
                         principalTable: "PayrollPeriods",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Cascade);
-                });
+                        onDelete: ReferentialAction.Cascade
+                    );
+                }
+            );
 
             migrationBuilder.CreateTable(
                 name: "PayrollEmployeeResults",
@@ -86,27 +115,85 @@ namespace Hrms.Infrastructure.Migrations.SqlServer
                     PayrollRunId = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
                     StaffMemberId = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
                     WageBasis = table.Column<int>(type: "int", nullable: false),
-                    BaseRate = table.Column<decimal>(type: "decimal(18,2)", precision: 18, scale: 2, nullable: false),
-                    BaseEarnings = table.Column<decimal>(type: "decimal(18,2)", precision: 18, scale: 2, nullable: false),
-                    RecurringAllowances = table.Column<decimal>(type: "decimal(18,2)", precision: 18, scale: 2, nullable: false),
-                    OneOffEarnings = table.Column<decimal>(type: "decimal(18,2)", precision: 18, scale: 2, nullable: false),
-                    ApprovedOvertimeEarnings = table.Column<decimal>(type: "decimal(18,2)", precision: 18, scale: 2, nullable: false),
-                    RecordedDeductions = table.Column<decimal>(type: "decimal(18,2)", precision: 18, scale: 2, nullable: false),
-                    GrossEarnings = table.Column<decimal>(type: "decimal(18,2)", precision: 18, scale: 2, nullable: false),
-                    EmployeeStatutoryWithholdings = table.Column<decimal>(type: "decimal(18,2)", precision: 18, scale: 2, nullable: false),
-                    EmployerStatutoryContributions = table.Column<decimal>(type: "decimal(18,2)", precision: 18, scale: 2, nullable: false),
-                    NetPayable = table.Column<decimal>(type: "decimal(18,2)", precision: 18, scale: 2, nullable: false),
+                    BaseRate = table.Column<decimal>(
+                        type: "decimal(18,2)",
+                        precision: 18,
+                        scale: 2,
+                        nullable: false
+                    ),
+                    BaseEarnings = table.Column<decimal>(
+                        type: "decimal(18,2)",
+                        precision: 18,
+                        scale: 2,
+                        nullable: false
+                    ),
+                    RecurringAllowances = table.Column<decimal>(
+                        type: "decimal(18,2)",
+                        precision: 18,
+                        scale: 2,
+                        nullable: false
+                    ),
+                    OneOffEarnings = table.Column<decimal>(
+                        type: "decimal(18,2)",
+                        precision: 18,
+                        scale: 2,
+                        nullable: false
+                    ),
+                    ApprovedOvertimeEarnings = table.Column<decimal>(
+                        type: "decimal(18,2)",
+                        precision: 18,
+                        scale: 2,
+                        nullable: false
+                    ),
+                    RecordedDeductions = table.Column<decimal>(
+                        type: "decimal(18,2)",
+                        precision: 18,
+                        scale: 2,
+                        nullable: false
+                    ),
+                    GrossEarnings = table.Column<decimal>(
+                        type: "decimal(18,2)",
+                        precision: 18,
+                        scale: 2,
+                        nullable: false
+                    ),
+                    EmployeeStatutoryWithholdings = table.Column<decimal>(
+                        type: "decimal(18,2)",
+                        precision: 18,
+                        scale: 2,
+                        nullable: false
+                    ),
+                    EmployerStatutoryContributions = table.Column<decimal>(
+                        type: "decimal(18,2)",
+                        precision: 18,
+                        scale: 2,
+                        nullable: false
+                    ),
+                    NetPayable = table.Column<decimal>(
+                        type: "decimal(18,2)",
+                        precision: 18,
+                        scale: 2,
+                        nullable: false
+                    ),
                     RequiresReview = table.Column<bool>(type: "bit", nullable: false),
-                    ReviewReason = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
+                    ReviewReason = table.Column<string>(
+                        type: "nvarchar(500)",
+                        maxLength: 500,
+                        nullable: true
+                    ),
                     IsDeleted = table.Column<bool>(type: "bit", nullable: false),
                     IsActive = table.Column<bool>(type: "bit", nullable: false),
                     DeletedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
                     DeletedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
-                    Notes = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
+                    Notes = table.Column<string>(
+                        type: "nvarchar(500)",
+                        maxLength: 500,
+                        nullable: true
+                    ),
                     CreatedAt = table.Column<DateTime>(type: "datetime2", nullable: false),
                     CreatedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                     ModifiedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
-                    ModifiedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true)
+                    ModifiedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                 },
                 constraints: table =>
                 {
@@ -117,15 +204,18 @@ namespace Hrms.Infrastructure.Migrations.SqlServer
                         principalSchema: "hrms",
                         principalTable: "PayrollRuns",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Cascade);
+                        onDelete: ReferentialAction.Cascade
+                    );
                     table.ForeignKey(
                         name: "FK_PayrollEmployeeResults_StaffMembers_StaffMemberId",
                         column: x => x.StaffMemberId,
                         principalSchema: "hrms",
                         principalTable: "StaffMembers",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
-                });
+                        onDelete: ReferentialAction.Restrict
+                    );
+                }
+            );
 
             migrationBuilder.CreateTable(
                 name: "PayrollLineItems",
@@ -134,22 +224,42 @@ namespace Hrms.Infrastructure.Migrations.SqlServer
                 {
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
                     TenantId = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
-                    PayrollEmployeeResultId = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
+                    PayrollEmployeeResultId = table.Column<Guid>(
+                        type: "uniqueidentifier",
+                        nullable: false
+                    ),
                     LineType = table.Column<int>(type: "int", nullable: false),
                     SourceEntityId = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
-                    Description = table.Column<string>(type: "nvarchar(200)", maxLength: 200, nullable: false),
-                    Amount = table.Column<decimal>(type: "decimal(18,2)", precision: 18, scale: 2, nullable: false),
-                    CalculationDetails = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
+                    Description = table.Column<string>(
+                        type: "nvarchar(200)",
+                        maxLength: 200,
+                        nullable: false
+                    ),
+                    Amount = table.Column<decimal>(
+                        type: "decimal(18,2)",
+                        precision: 18,
+                        scale: 2,
+                        nullable: false
+                    ),
+                    CalculationDetails = table.Column<string>(
+                        type: "nvarchar(500)",
+                        maxLength: 500,
+                        nullable: true
+                    ),
                     IsPendingReview = table.Column<bool>(type: "bit", nullable: false),
                     IsDeleted = table.Column<bool>(type: "bit", nullable: false),
                     IsActive = table.Column<bool>(type: "bit", nullable: false),
                     DeletedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
                     DeletedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
-                    Notes = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
+                    Notes = table.Column<string>(
+                        type: "nvarchar(500)",
+                        maxLength: 500,
+                        nullable: true
+                    ),
                     CreatedAt = table.Column<DateTime>(type: "datetime2", nullable: false),
                     CreatedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                     ModifiedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
-                    ModifiedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true)
+                    ModifiedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                 },
                 constraints: table =>
                 {
@@ -160,26 +270,31 @@ namespace Hrms.Infrastructure.Migrations.SqlServer
                         principalSchema: "hrms",
                         principalTable: "PayrollEmployeeResults",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Cascade);
-                });
+                        onDelete: ReferentialAction.Cascade
+                    );
+                }
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_PayrollEmployeeResults_PayrollRunId",
                 schema: "hrms",
                 table: "PayrollEmployeeResults",
-                column: "PayrollRunId");
+                column: "PayrollRunId"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_PayrollEmployeeResults_StaffMemberId",
                 schema: "hrms",
                 table: "PayrollEmployeeResults",
-                column: "StaffMemberId");
+                column: "StaffMemberId"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_PayrollEmployeeResults_TenantId",
                 schema: "hrms",
                 table: "PayrollEmployeeResults",
-                column: "TenantId");
+                column: "TenantId"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_PayrollEmployeeResults_TenantId_PayrollRunId_StaffMemberId",
@@ -187,31 +302,36 @@ namespace Hrms.Infrastructure.Migrations.SqlServer
                 table: "PayrollEmployeeResults",
                 columns: new[] { "TenantId", "PayrollRunId", "StaffMemberId" },
                 unique: true,
-                filter: "[TenantId] IS NOT NULL");
+                filter: "[TenantId] IS NOT NULL"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_PayrollLineItems_PayrollEmployeeResultId",
                 schema: "hrms",
                 table: "PayrollLineItems",
-                column: "PayrollEmployeeResultId");
+                column: "PayrollEmployeeResultId"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_PayrollLineItems_TenantId",
                 schema: "hrms",
                 table: "PayrollLineItems",
-                column: "TenantId");
+                column: "TenantId"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_PayrollLineItems_TenantId_PayrollEmployeeResultId_LineType",
                 schema: "hrms",
                 table: "PayrollLineItems",
-                columns: new[] { "TenantId", "PayrollEmployeeResultId", "LineType" });
+                columns: new[] { "TenantId", "PayrollEmployeeResultId", "LineType" }
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_PayrollPeriods_TenantId",
                 schema: "hrms",
                 table: "PayrollPeriods",
-                column: "TenantId");
+                column: "TenantId"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_PayrollPeriods_TenantId_Year_Month",
@@ -219,19 +339,22 @@ namespace Hrms.Infrastructure.Migrations.SqlServer
                 table: "PayrollPeriods",
                 columns: new[] { "TenantId", "Year", "Month" },
                 unique: true,
-                filter: "[TenantId] IS NOT NULL");
+                filter: "[TenantId] IS NOT NULL"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_PayrollRuns_PayrollPeriodId",
                 schema: "hrms",
                 table: "PayrollRuns",
-                column: "PayrollPeriodId");
+                column: "PayrollPeriodId"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_PayrollRuns_TenantId",
                 schema: "hrms",
                 table: "PayrollRuns",
-                column: "TenantId");
+                column: "TenantId"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_PayrollRuns_TenantId_RunNumber",
@@ -239,33 +362,27 @@ namespace Hrms.Infrastructure.Migrations.SqlServer
                 table: "PayrollRuns",
                 columns: new[] { "TenantId", "RunNumber" },
                 unique: true,
-                filter: "[TenantId] IS NOT NULL");
+                filter: "[TenantId] IS NOT NULL"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_PayrollRuns_TenantId_Status",
                 schema: "hrms",
                 table: "PayrollRuns",
-                columns: new[] { "TenantId", "Status" });
+                columns: new[] { "TenantId", "Status" }
+            );
         }
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.DropTable(
-                name: "PayrollLineItems",
-                schema: "hrms");
+            migrationBuilder.DropTable(name: "PayrollLineItems", schema: "hrms");
 
-            migrationBuilder.DropTable(
-                name: "PayrollEmployeeResults",
-                schema: "hrms");
+            migrationBuilder.DropTable(name: "PayrollEmployeeResults", schema: "hrms");
 
-            migrationBuilder.DropTable(
-                name: "PayrollRuns",
-                schema: "hrms");
+            migrationBuilder.DropTable(name: "PayrollRuns", schema: "hrms");
 
-            migrationBuilder.DropTable(
-                name: "PayrollPeriods",
-                schema: "hrms");
+            migrationBuilder.DropTable(name: "PayrollPeriods", schema: "hrms");
         }
     }
 }

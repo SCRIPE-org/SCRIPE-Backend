@@ -20,7 +20,8 @@ public class EgyptAnnualLeaveCalculatorTests
             PriorServiceYears: 0,
             HasVerifiedDisability: false,
             IsHazardousLocation: false,
-            CompanyPolicyDaysOverride: null);
+            CompanyPolicyDaysOverride: null
+        );
 
         var result = _calculator.Calculate(input);
 
@@ -41,7 +42,8 @@ public class EgyptAnnualLeaveCalculatorTests
             PriorServiceYears: 0,
             HasVerifiedDisability: false,
             IsHazardousLocation: false,
-            CompanyPolicyDaysOverride: null);
+            CompanyPolicyDaysOverride: null
+        );
 
         var result = _calculator.Calculate(input);
 
@@ -62,7 +64,8 @@ public class EgyptAnnualLeaveCalculatorTests
             PriorServiceYears: 0,
             HasVerifiedDisability: false,
             IsHazardousLocation: false,
-            CompanyPolicyDaysOverride: null);
+            CompanyPolicyDaysOverride: null
+        );
 
         var result = _calculator.Calculate(input);
 
@@ -82,7 +85,8 @@ public class EgyptAnnualLeaveCalculatorTests
             PriorServiceYears: 6,
             HasVerifiedDisability: false,
             IsHazardousLocation: false,
-            CompanyPolicyDaysOverride: null);
+            CompanyPolicyDaysOverride: null
+        );
 
         var result = _calculator.Calculate(input);
 
@@ -102,7 +106,8 @@ public class EgyptAnnualLeaveCalculatorTests
             PriorServiceYears: 0,
             HasVerifiedDisability: false,
             IsHazardousLocation: false,
-            CompanyPolicyDaysOverride: null);
+            CompanyPolicyDaysOverride: null
+        );
 
         var result = _calculator.Calculate(input);
 
@@ -121,7 +126,8 @@ public class EgyptAnnualLeaveCalculatorTests
             PriorServiceYears: 0,
             HasVerifiedDisability: true,
             IsHazardousLocation: false,
-            CompanyPolicyDaysOverride: null);
+            CompanyPolicyDaysOverride: null
+        );
 
         var result = _calculator.Calculate(input);
 
@@ -141,7 +147,8 @@ public class EgyptAnnualLeaveCalculatorTests
             PriorServiceYears: 0,
             HasVerifiedDisability: false,
             IsHazardousLocation: true,
-            CompanyPolicyDaysOverride: null);
+            CompanyPolicyDaysOverride: null
+        );
 
         var result = _calculator.Calculate(input);
 
@@ -161,7 +168,8 @@ public class EgyptAnnualLeaveCalculatorTests
             PriorServiceYears: 0,
             HasVerifiedDisability: false,
             IsHazardousLocation: false,
-            CompanyPolicyDaysOverride: 26);
+            CompanyPolicyDaysOverride: 26
+        );
 
         var result = _calculator.Calculate(input);
 
@@ -181,7 +189,8 @@ public class EgyptAnnualLeaveCalculatorTests
             PriorServiceYears: 0,
             HasVerifiedDisability: false,
             IsHazardousLocation: false,
-            CompanyPolicyDaysOverride: 14);
+            CompanyPolicyDaysOverride: 14
+        );
 
         var result = _calculator.Calculate(input);
 
@@ -201,7 +210,8 @@ public class EgyptAnnualLeaveCalculatorTests
             PriorServiceYears: 0,
             HasVerifiedDisability: false,
             IsHazardousLocation: false,
-            CompanyPolicyDaysOverride: null);
+            CompanyPolicyDaysOverride: null
+        );
 
         var result = _calculator.Calculate(input);
 

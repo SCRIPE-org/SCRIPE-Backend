@@ -29,18 +29,21 @@ public class PayrollFinalizationTests
             _runRepository,
             _unitOfWork,
             _currentUser,
-            _idEncryption);
+            _idEncryption
+        );
 
         _paymentHandler = new RecordPayrollPaymentReferenceCommandHandler(
             _runRepository,
             _unitOfWork,
             _currentUser,
-            _idEncryption);
+            _idEncryption
+        );
 
         _payslipHandler = new GetEmployeePayslipQueryHandler(
             _runRepository,
             _currentUser,
-            _idEncryption);
+            _idEncryption
+        );
 
         _currentUser.TenantId.Returns(_tenantId);
         _currentUser.Username.Returns("payroll.admin@scripe.internal");
@@ -62,7 +65,7 @@ public class PayrollFinalizationTests
             Id = runId,
             TenantId = _tenantId,
             Status = PayrollRunStatus.Finalized,
-            RunNumber = "PR-2026-10-01"
+            RunNumber = "PR-2026-10-01",
         };
         _runRepository.GetByIdAsync(runId, Arg.Any<CancellationToken>()).Returns(existingRun);
 
@@ -86,11 +89,14 @@ public class PayrollFinalizationTests
             TenantId = _tenantId,
             Status = PayrollRunStatus.Draft,
             RunNumber = "PR-2026-10-02",
-            NeedsReviewCount = 3
+            NeedsReviewCount = 3,
         };
         _runRepository.GetByIdAsync(runId, Arg.Any<CancellationToken>()).Returns(existingRun);
 
-        var command = new FinalizePayrollRunCommand(encRunId, new FinalizePayrollRunRequest(ForceOverrideReviewAlerts: false));
+        var command = new FinalizePayrollRunCommand(
+            encRunId,
+            new FinalizePayrollRunRequest(ForceOverrideReviewAlerts: false)
+        );
         var result = await _finalizeHandler.Handle(command, CancellationToken.None);
 
         Assert.False(result.IsSuccess);
@@ -114,13 +120,17 @@ public class PayrollFinalizationTests
             NeedsReviewCount = 0,
             TotalGrossEarnings = 50_000m,
             TotalNetPayable = 41_500m,
-            TotalEmployeesCount = 5
+            TotalEmployeesCount = 5,
         };
         _runRepository.GetByIdAsync(runId, Arg.Any<CancellationToken>()).Returns(existingRun);
-        _runRepository.GetEmployeeResultsByRunIdAsync(runId, Arg.Any<CancellationToken>())
+        _runRepository
+            .GetEmployeeResultsByRunIdAsync(runId, Arg.Any<CancellationToken>())
             .Returns(new List<PayrollEmployeeResult>());
 
-        var command = new FinalizePayrollRunCommand(encRunId, new FinalizePayrollRunRequest("Approved by CFO"));
+        var command = new FinalizePayrollRunCommand(
+            encRunId,
+            new FinalizePayrollRunRequest("Approved by CFO")
+        );
         var result = await _finalizeHandler.Handle(command, CancellationToken.None);
 
         Assert.True(result.IsSuccess);
@@ -144,13 +154,14 @@ public class PayrollFinalizationTests
             Id = runId,
             TenantId = _tenantId,
             Status = PayrollRunStatus.Draft,
-            RunNumber = "PR-2026-10-04"
+            RunNumber = "PR-2026-10-04",
         };
         _runRepository.GetByIdAsync(runId, Arg.Any<CancellationToken>()).Returns(draftRun);
 
         var command = new RecordPayrollPaymentReferenceCommand(
             encRunId,
-            new RecordPayrollPaymentReferenceRequest("TX-BANK-9988", "BankTransfer"));
+            new RecordPayrollPaymentReferenceRequest("TX-BANK-9988", "BankTransfer")
+        );
 
         var result = await _paymentHandler.Handle(command, CancellationToken.None);
 
@@ -171,15 +182,21 @@ public class PayrollFinalizationTests
             Id = runId,
             TenantId = _tenantId,
             Status = PayrollRunStatus.Finalized,
-            RunNumber = "PR-2026-10-05"
+            RunNumber = "PR-2026-10-05",
         };
         _runRepository.GetByIdAsync(runId, Arg.Any<CancellationToken>()).Returns(finalizedRun);
-        _runRepository.GetEmployeeResultsByRunIdAsync(runId, Arg.Any<CancellationToken>())
+        _runRepository
+            .GetEmployeeResultsByRunIdAsync(runId, Arg.Any<CancellationToken>())
             .Returns(new List<PayrollEmployeeResult>());
 
         var command = new RecordPayrollPaymentReferenceCommand(
             encRunId,
-            new RecordPayrollPaymentReferenceRequest("MISR-ACH-102938", "BankTransfer", "Batch executed via corporate portal"));
+            new RecordPayrollPaymentReferenceRequest(
+                "MISR-ACH-102938",
+                "BankTransfer",
+                "Batch executed via corporate portal"
+            )
+        );
 
         var result = await _paymentHandler.Handle(command, CancellationToken.None);
 
@@ -209,7 +226,7 @@ public class PayrollFinalizationTests
             FirstName = "Kareem",
             LastName = "Hassan",
             EmployeeCode = "EMP-00777",
-            JobTitle = "Principal Engineer"
+            JobTitle = "Principal Engineer",
         };
 
         var empResult = new PayrollEmployeeResult
@@ -224,14 +241,40 @@ public class PayrollFinalizationTests
             WageBasis = WageBasis.Monthly,
             LineItems = new List<PayrollLineItem>
             {
-                new() { Id = Guid.NewGuid(), LineType = PayrollLineType.EmployeeSocialInsurance, Amount = 1_837m, Description = "Employee SI (11%)" },
-                new() { Id = Guid.NewGuid(), LineType = PayrollLineType.IncomeTaxWithholding, Amount = 4_690.84m, Description = "Income Tax" },
-                new() { Id = Guid.NewGuid(), LineType = PayrollLineType.MartyrsFund, Amount = 15m, Description = "Martyrs Fund" },
-                new() { Id = Guid.NewGuid(), LineType = PayrollLineType.EmployerSocialInsurance, Amount = 3_131.25m, Description = "Employer SI (18.75%)" },
-            }
+                new()
+                {
+                    Id = Guid.NewGuid(),
+                    LineType = PayrollLineType.EmployeeSocialInsurance,
+                    Amount = 1_837m,
+                    Description = "Employee SI (11%)",
+                },
+                new()
+                {
+                    Id = Guid.NewGuid(),
+                    LineType = PayrollLineType.IncomeTaxWithholding,
+                    Amount = 4_690.84m,
+                    Description = "Income Tax",
+                },
+                new()
+                {
+                    Id = Guid.NewGuid(),
+                    LineType = PayrollLineType.MartyrsFund,
+                    Amount = 15m,
+                    Description = "Martyrs Fund",
+                },
+                new()
+                {
+                    Id = Guid.NewGuid(),
+                    LineType = PayrollLineType.EmployerSocialInsurance,
+                    Amount = 3_131.25m,
+                    Description = "Employer SI (18.75%)",
+                },
+            },
         };
 
-        _runRepository.GetEmployeeResultByIdAsync(resultId, Arg.Any<CancellationToken>()).Returns(empResult);
+        _runRepository
+            .GetEmployeeResultByIdAsync(resultId, Arg.Any<CancellationToken>())
+            .Returns(empResult);
 
         var query = new GetEmployeePayslipQuery(encRunId, encResultId);
         var result = await _payslipHandler.Handle(query, CancellationToken.None);
@@ -269,7 +312,7 @@ public class PayrollFinalizationTests
             FirstName = "Nour",
             LastName = "Adel",
             EmployeeCode = "EMP-00888",
-            JobTitle = "UX Designer"
+            JobTitle = "UX Designer",
         };
 
         var empResult = new PayrollEmployeeResult
@@ -280,10 +323,12 @@ public class PayrollFinalizationTests
             GrossEarnings = 15_000m,
             NetPayable = 12_800m,
             WageBasis = WageBasis.Monthly,
-            LineItems = new List<PayrollLineItem>()
+            LineItems = new List<PayrollLineItem>(),
         };
 
-        _runRepository.GetEmployeeResultByIdAsync(resultId, Arg.Any<CancellationToken>()).Returns(empResult);
+        _runRepository
+            .GetEmployeeResultByIdAsync(resultId, Arg.Any<CancellationToken>())
+            .Returns(empResult);
 
         var query = new GetEmployeePayslipQuery(encRunId, encResultId);
         var result = await _payslipHandler.Handle(query, CancellationToken.None);

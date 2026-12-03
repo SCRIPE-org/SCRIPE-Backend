@@ -5,5 +5,8 @@ namespace Hrms.Domain.Interfaces;
 
 public interface IEmploymentLifecycleChangeRepository : IRepository<EmploymentLifecycleChange, Guid>
 {
-    Task<IReadOnlyList<EmploymentLifecycleChange>> GetByStaffMemberIdAsync(Guid staffMemberId, CancellationToken ct = default);
+    Task<IReadOnlyList<EmploymentLifecycleChange>> GetByStaffMemberIdAsync(
+        Guid staffMemberId,
+        CancellationToken ct = default
+    );
 }

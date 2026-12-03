@@ -2,7 +2,8 @@ using FluentValidation;
 
 namespace Hrms.Application.Commands;
 
-public sealed class UpdateJobDefinitionCommandValidator : AbstractValidator<UpdateJobDefinitionCommand>
+public sealed class UpdateJobDefinitionCommandValidator
+    : AbstractValidator<UpdateJobDefinitionCommand>
 {
     public UpdateJobDefinitionCommandValidator()
     {

@@ -21,9 +21,15 @@ public sealed class StaffMemberSearchSpec : Specification<StaffMember>
     private readonly bool _includeEmail;
 
     public StaffMemberSearchSpec(string search, IReadOnlyList<string>? emailSearchAliases = null)
-        : this(search, emailSearchAliases, includeFullName: true, includeFirstName: true, includeLastName: true, includeEmployeeCode: true, includeEmail: true)
-    {
-    }
+        : this(
+            search,
+            emailSearchAliases,
+            includeFullName: true,
+            includeFirstName: true,
+            includeLastName: true,
+            includeEmployeeCode: true,
+            includeEmail: true
+        ) { }
 
     public StaffMemberSearchSpec(
         string search,
@@ -32,14 +38,17 @@ public sealed class StaffMemberSearchSpec : Specification<StaffMember>
         bool includeFirstName,
         bool includeLastName,
         bool includeEmployeeCode,
-        bool includeEmail)
+        bool includeEmail
+    )
     {
         _search = (search ?? string.Empty).ToLowerInvariant();
-        var aliases = emailSearchAliases?
-            .Where(alias => !string.IsNullOrWhiteSpace(alias))
-            .Take(2)
-            .Select(alias => alias.ToLowerInvariant())
-            .ToArray() ?? [];
+        var aliases =
+            emailSearchAliases
+                ?.Where(alias => !string.IsNullOrWhiteSpace(alias))
+                .Take(2)
+                .Select(alias => alias.ToLowerInvariant())
+                .ToArray()
+            ?? [];
         _emailAlias1 = aliases.ElementAtOrDefault(0);
         _emailAlias2 = aliases.ElementAtOrDefault(1);
         _includeFullName = includeFullName;
@@ -50,12 +59,27 @@ public sealed class StaffMemberSearchSpec : Specification<StaffMember>
     }
 
     public override Expression<Func<StaffMember, bool>> ToExpression() =>
-        e => (_includeFullName && e.FullName != null && e.FullName.ToLower().Contains(_search))
-          || (_includeFirstName && e.FirstName.ToLower().Contains(_search))
-          || (_includeLastName && e.LastName.ToLower().Contains(_search))
-          || (_includeFirstName && _includeLastName && ((e.FirstName + " " + e.LastName).ToLower().Contains(_search)))
-          || (_includeEmployeeCode && !string.IsNullOrEmpty(e.EmployeeCode) && e.EmployeeCode.ToLower().Contains(_search))
-          || (_includeEmail && e.Email != null && (e.Email.ToLower().Contains(_search)
-              || (_emailAlias1 != null && e.Email.ToLower() == _emailAlias1)
-              || (_emailAlias2 != null && e.Email.ToLower() == _emailAlias2)));
+        e =>
+            (_includeFullName && e.FullName != null && e.FullName.ToLower().Contains(_search))
+            || (_includeFirstName && e.FirstName.ToLower().Contains(_search))
+            || (_includeLastName && e.LastName.ToLower().Contains(_search))
+            || (
+                _includeFirstName
+                && _includeLastName
+                && ((e.FirstName + " " + e.LastName).ToLower().Contains(_search))
+            )
+            || (
+                _includeEmployeeCode
+                && !string.IsNullOrEmpty(e.EmployeeCode)
+                && e.EmployeeCode.ToLower().Contains(_search)
+            )
+            || (
+                _includeEmail
+                && e.Email != null
+                && (
+                    e.Email.ToLower().Contains(_search)
+                    || (_emailAlias1 != null && e.Email.ToLower() == _emailAlias1)
+                    || (_emailAlias2 != null && e.Email.ToLower() == _emailAlias2)
+                )
+            );
 }

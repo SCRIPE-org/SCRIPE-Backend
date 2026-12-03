@@ -1,14 +1,15 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Abstractions;
-using AstraFlow.Mediator;
 using Hrms.Application.Abstractions;
 using Hrms.Domain.Interfaces;
 
 namespace Hrms.Application.Commands;
 
-public sealed class DeleteJobDefinitionCommandHandler : IRequestHandler<DeleteJobDefinitionCommand, Result>
+public sealed class DeleteJobDefinitionCommandHandler
+    : IRequestHandler<DeleteJobDefinitionCommand, Result>
 {
     private readonly IJobDefinitionRepository _repository;
     private readonly IStaffMemberRepository _staffRepository;
@@ -19,7 +20,8 @@ public sealed class DeleteJobDefinitionCommandHandler : IRequestHandler<DeleteJo
         IJobDefinitionRepository repository,
         IStaffMemberRepository staffRepository,
         IIdEncryptionService idEncryption,
-        IHrmsUnitOfWork unitOfWork)
+        IHrmsUnitOfWork unitOfWork
+    )
     {
         _repository = repository;
         _staffRepository = staffRepository;
@@ -44,7 +46,10 @@ public sealed class DeleteJobDefinitionCommandHandler : IRequestHandler<DeleteJo
         var isReferenced = await _staffRepository.IsJobDefinitionReferencedAsync(entity.Id, ct);
         if (isReferenced)
         {
-            return Error.Validation(ErrorCodes.ValidationFailed, "Cannot delete job position because it is currently assigned to one or more employees.");
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                "Cannot delete job position because it is currently assigned to one or more employees."
+            );
         }
 
         _repository.Delete(entity);

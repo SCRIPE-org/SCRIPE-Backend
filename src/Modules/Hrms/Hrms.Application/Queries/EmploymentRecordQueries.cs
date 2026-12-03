@@ -25,7 +25,8 @@ public sealed record GetEmploymentRecordsQuery(
 /// </summary>
 public sealed record GetEmploymentRecordByIdQuery(string Id)
     : IQuery<Result<EmploymentRecordResponse>>,
-        ICacheable, IRequireFeature
+        ICacheable,
+        IRequireFeature
 {
     public string RequiredFeatureName => "Hrms.Enabled";
     public string CacheKey => $"EmploymentRecords:{Id}";

@@ -53,7 +53,8 @@ public sealed class GetCandidatesQueryHandler
         IStaffMemberRepository? staffMemberRepository = null,
         IRestrictedFieldsResolver? restrictedFieldsResolver = null,
         IOperationalScopeAccessResolver? scopeResolver = null,
-        ICurrentUser? currentUser = null)
+        ICurrentUser? currentUser = null
+    )
     {
         _candidateRepository = candidateRepository;
         _idEncryption = idEncryption;
@@ -69,7 +70,8 @@ public sealed class GetCandidatesQueryHandler
 
     public async Task<Result<PagedResult<CandidateListResponse>>> Handle(
         GetCandidatesQuery request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         Guid? branchGuid = null;
         if (!string.IsNullOrWhiteSpace(request.IntendedBranchId))
@@ -77,10 +79,20 @@ public sealed class GetCandidatesQueryHandler
             branchGuid = _idEncryption.TryDecrypt(request.IntendedBranchId);
             if (!branchGuid.HasValue || branchGuid.Value == Guid.Empty)
             {
-                return Error.Validation(ErrorCodes.InvalidFormat, "Invalid intended branch filter identifier.");
+                return Error.Validation(
+                    ErrorCodes.InvalidFormat,
+                    "Invalid intended branch filter identifier."
+                );
             }
 
-            if (!await HrmsBranchScopeHelper.CanAccessExplicitBranchAsync(_scopeResolver, _currentUser, branchGuid.Value, ct))
+            if (
+                !await HrmsBranchScopeHelper.CanAccessExplicitBranchAsync(
+                    _scopeResolver,
+                    _currentUser,
+                    branchGuid.Value,
+                    ct
+                )
+            )
             {
                 return Error.Forbidden("Access to candidates in this branch is not authorized.");
             }
@@ -92,7 +104,10 @@ public sealed class GetCandidatesQueryHandler
             departmentGuid = _idEncryption.TryDecrypt(request.IntendedDepartmentId);
             if (!departmentGuid.HasValue || departmentGuid.Value == Guid.Empty)
             {
-                return Error.Validation(ErrorCodes.InvalidFormat, "Invalid intended department filter identifier.");
+                return Error.Validation(
+                    ErrorCodes.InvalidFormat,
+                    "Invalid intended department filter identifier."
+                );
             }
         }
 
@@ -102,7 +117,10 @@ public sealed class GetCandidatesQueryHandler
             jobDefGuid = _idEncryption.TryDecrypt(request.JobDefinitionId);
             if (!jobDefGuid.HasValue || jobDefGuid.Value == Guid.Empty)
             {
-                return Error.Validation(ErrorCodes.InvalidFormat, "Invalid job definition filter identifier.");
+                return Error.Validation(
+                    ErrorCodes.InvalidFormat,
+                    "Invalid job definition filter identifier."
+                );
             }
         }
 
@@ -113,31 +131,49 @@ public sealed class GetCandidatesQueryHandler
             ? await _restrictedFieldsResolver.GetRestrictedFieldsAsync("candidates", ct)
             : null;
 
-        if (!string.IsNullOrWhiteSpace(request.Source) &&
-            restricted is not null &&
-            restricted.Contains("Source", StringComparer.OrdinalIgnoreCase))
+        if (
+            !string.IsNullOrWhiteSpace(request.Source)
+            && restricted is not null
+            && restricted.Contains("Source", StringComparer.OrdinalIgnoreCase)
+        )
         {
             return new PagedResult<CandidateListResponse>(
                 Array.Empty<CandidateListResponse>(),
                 0,
                 page,
-                pageSize);
+                pageSize
+            );
         }
 
-        var includeFullName = restricted is null || !restricted.Contains("FullName", StringComparer.OrdinalIgnoreCase);
-        var includeCandidateCode = restricted is null || !restricted.Contains("CandidateCode", StringComparer.OrdinalIgnoreCase);
-        var includeEmail = restricted is null || !restricted.Contains("Email", StringComparer.OrdinalIgnoreCase);
-        var includePhone = restricted is null || !restricted.Contains("Phone", StringComparer.OrdinalIgnoreCase);
-        var includeAppliedJobTitle = restricted is null || !restricted.Contains("AppliedJobTitle", StringComparer.OrdinalIgnoreCase);
+        var includeFullName =
+            restricted is null
+            || !restricted.Contains("FullName", StringComparer.OrdinalIgnoreCase);
+        var includeCandidateCode =
+            restricted is null
+            || !restricted.Contains("CandidateCode", StringComparer.OrdinalIgnoreCase);
+        var includeEmail =
+            restricted is null || !restricted.Contains("Email", StringComparer.OrdinalIgnoreCase);
+        var includePhone =
+            restricted is null || !restricted.Contains("Phone", StringComparer.OrdinalIgnoreCase);
+        var includeAppliedJobTitle =
+            restricted is null
+            || !restricted.Contains("AppliedJobTitle", StringComparer.OrdinalIgnoreCase);
 
-        if (!string.IsNullOrWhiteSpace(request.Search) &&
-            !includeFullName && !includeCandidateCode && !includeEmail && !includePhone && !includeAppliedJobTitle)
+        if (
+            !string.IsNullOrWhiteSpace(request.Search)
+            && !includeFullName
+            && !includeCandidateCode
+            && !includeEmail
+            && !includePhone
+            && !includeAppliedJobTitle
+        )
         {
             return new PagedResult<CandidateListResponse>(
                 Array.Empty<CandidateListResponse>(),
                 0,
                 page,
-                pageSize);
+                pageSize
+            );
         }
 
         var (shortCircuitEmpty, allowedBranchIds, postFilterFallback) = branchGuid.HasValue
@@ -146,7 +182,8 @@ public sealed class GetCandidatesQueryHandler
                 _scopeResolver,
                 _currentUser,
                 _candidateRepository.GetDistinctIntendedBranchIdsAsync,
-                ct);
+                ct
+            );
 
         if (shortCircuitEmpty)
         {
@@ -154,66 +191,85 @@ public sealed class GetCandidatesQueryHandler
                 Array.Empty<CandidateListResponse>(),
                 0,
                 page,
-                pageSize);
+                pageSize
+            );
         }
 
-        var hasRestrictedSearch = !includeFullName || !includeCandidateCode || !includeEmail || !includePhone || !includeAppliedJobTitle;
-        var effectiveSortBy = SortCriteriaHelper.SuppressRestrictedSortBy(request.SortBy, restricted, "email", "phone");
-        var effectiveSortDirection = effectiveSortBy is null && !string.IsNullOrWhiteSpace(request.SortBy)
-            ? null
-            : request.SortDirection;
+        var hasRestrictedSearch =
+            !includeFullName
+            || !includeCandidateCode
+            || !includeEmail
+            || !includePhone
+            || !includeAppliedJobTitle;
+        var effectiveSortBy = SortCriteriaHelper.SuppressRestrictedSortBy(
+            request.SortBy,
+            restricted,
+            "email",
+            "phone"
+        );
+        var effectiveSortDirection =
+            effectiveSortBy is null && !string.IsNullOrWhiteSpace(request.SortBy)
+                ? null
+                : request.SortDirection;
 
-        var (items, totalCount) = (!string.IsNullOrWhiteSpace(effectiveSortBy) || !string.IsNullOrWhiteSpace(effectiveSortDirection))
-            ? await _candidateRepository.GetPagedSortedAsync(
-                page,
-                pageSize,
-                request.Search,
-                request.Status,
-                branchGuid,
-                allowedBranchIds,
-                departmentGuid,
-                jobDefGuid,
-                request.Source,
-                includeFullName,
-                includeCandidateCode,
-                includeEmail,
-                includePhone,
-                includeAppliedJobTitle,
-                effectiveSortBy,
-                effectiveSortDirection,
-                ct)
+        var (items, totalCount) =
+            (
+                !string.IsNullOrWhiteSpace(effectiveSortBy)
+                || !string.IsNullOrWhiteSpace(effectiveSortDirection)
+            )
+                ? await _candidateRepository.GetPagedSortedAsync(
+                    page,
+                    pageSize,
+                    request.Search,
+                    request.Status,
+                    branchGuid,
+                    allowedBranchIds,
+                    departmentGuid,
+                    jobDefGuid,
+                    request.Source,
+                    includeFullName,
+                    includeCandidateCode,
+                    includeEmail,
+                    includePhone,
+                    includeAppliedJobTitle,
+                    effectiveSortBy,
+                    effectiveSortDirection,
+                    ct
+                )
             : allowedBranchIds is not null
-            ? await _candidateRepository.GetPagedByBranchesAsync(
-                page,
-                pageSize,
-                request.Search,
-                request.Status,
-                allowedBranchIds,
-                departmentGuid,
-                jobDefGuid,
-                request.Source,
-                includeFullName,
-                includeCandidateCode,
-                includeEmail,
-                includePhone,
-                includeAppliedJobTitle,
-                ct)
+                ? await _candidateRepository.GetPagedByBranchesAsync(
+                    page,
+                    pageSize,
+                    request.Search,
+                    request.Status,
+                    allowedBranchIds,
+                    departmentGuid,
+                    jobDefGuid,
+                    request.Source,
+                    includeFullName,
+                    includeCandidateCode,
+                    includeEmail,
+                    includePhone,
+                    includeAppliedJobTitle,
+                    ct
+                )
             : (!string.IsNullOrWhiteSpace(request.Search) && hasRestrictedSearch)
-            ? await _candidateRepository.GetPagedFilteredAsync(
-                page,
-                pageSize,
-                request.Search,
-                request.Status,
-                branchGuid,
-                departmentGuid,
-                jobDefGuid,
-                request.Source,
-                includeFullName,
-                includeCandidateCode,
-                includeEmail,
-                includePhone,
-                includeAppliedJobTitle,
-                ct)
+                ? await _candidateRepository.GetPagedFilteredAsync(
+                    page,
+                    pageSize,
+                    request.Search,
+                    request.Status,
+                    branchGuid,
+                    departmentGuid,
+                    jobDefGuid,
+                    request.Source,
+                    includeFullName,
+                    includeCandidateCode,
+                    includeEmail,
+                    includePhone,
+                    includeAppliedJobTitle,
+                    ct
+                )
             : await _candidateRepository.GetPagedAsync(
                 page,
                 pageSize,
@@ -223,15 +279,27 @@ public sealed class GetCandidatesQueryHandler
                 departmentGuid,
                 jobDefGuid,
                 request.Source,
-                ct);
+                ct
+            );
 
         if (postFilterFallback && items.Count > 0)
         {
-            var candidateBranches = items.Where(x => x.IntendedBranchId.HasValue).Select(x => x.IntendedBranchId!.Value);
-            var allowed = await HrmsBranchScopeHelper.ResolveAccessibleBranchesAsync(_scopeResolver, _currentUser, candidateBranches, ct);
+            var candidateBranches = items
+                .Where(x => x.IntendedBranchId.HasValue)
+                .Select(x => x.IntendedBranchId!.Value);
+            var allowed = await HrmsBranchScopeHelper.ResolveAccessibleBranchesAsync(
+                _scopeResolver,
+                _currentUser,
+                candidateBranches,
+                ct
+            );
             if (allowed is not null)
             {
-                items = items.Where(x => x.IntendedBranchId.HasValue && allowed.Contains(x.IntendedBranchId.Value)).ToList();
+                items = items
+                    .Where(x =>
+                        x.IntendedBranchId.HasValue && allowed.Contains(x.IntendedBranchId.Value)
+                    )
+                    .ToList();
                 totalCount = items.Count;
             }
         }
@@ -244,7 +312,8 @@ public sealed class GetCandidatesQueryHandler
             _jobDefinitionRepository,
             _jobGradeRepository,
             _staffMemberRepository,
-            ct);
+            ct
+        );
 
         return new PagedResult<CandidateListResponse>(projected, totalCount, page, pageSize);
     }
@@ -254,7 +323,9 @@ public sealed class GetCandidatesQueryHandler
 //  Get Candidate By ID
 // ═══════════════════════════════════════════════════════════════════════════
 
-public sealed record GetCandidateByIdQuery(string Id) : IQuery<Result<CandidateResponse>>, IRequireFeature
+public sealed record GetCandidateByIdQuery(string Id)
+    : IQuery<Result<CandidateResponse>>,
+        IRequireFeature
 {
     public string RequiredFeatureName => "Hrms.Enabled";
 }
@@ -283,7 +354,8 @@ public sealed class GetCandidateByIdQueryHandler
         IJobDefinitionRepository? jobDefinitionRepository = null,
         IJobGradeRepository? jobGradeRepository = null,
         IStaffMemberRepository? staffMemberRepository = null,
-        IOperationalScopeAccessResolver? scopeResolver = null)
+        IOperationalScopeAccessResolver? scopeResolver = null
+    )
     {
         _candidateRepository = candidateRepository;
         _idEncryption = idEncryption;
@@ -299,15 +371,20 @@ public sealed class GetCandidateByIdQueryHandler
 
     public async Task<Result<CandidateResponse>> Handle(
         GetCandidateByIdQuery request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var id = _idEncryption.TryDecrypt(request.Id);
         if (id is null || id == Guid.Empty)
         {
-            return Error.NotFound(ErrorCodes.InvalidId, _l["entity.invalidId", new { entity = "Candidate" }]);
+            return Error.NotFound(
+                ErrorCodes.InvalidId,
+                _l["entity.invalidId", new { entity = "Candidate" }]
+            );
         }
 
-        var candidate = await _candidateRepository.GetDetailedByIdAsync(id.Value, ct)
+        var candidate =
+            await _candidateRepository.GetDetailedByIdAsync(id.Value, ct)
             ?? await _candidateRepository.GetByIdAsync(id.Value, ct);
         if (candidate == null || candidate.IsDeleted)
         {
@@ -318,7 +395,10 @@ public sealed class GetCandidateByIdQueryHandler
         {
             if (candidate.TenantId != _currentUser.TenantId)
             {
-                return Error.Forbidden(ErrorCodes.TenantAccessDenied, "Cross-tenant access forbidden.");
+                return Error.Forbidden(
+                    ErrorCodes.TenantAccessDenied,
+                    "Cross-tenant access forbidden."
+                );
             }
         }
         else if (!_currentUser.IsSuperAdmin)
@@ -326,13 +406,21 @@ public sealed class GetCandidateByIdQueryHandler
             return Error.Forbidden(ErrorCodes.TenantAccessDenied, "Cross-tenant access forbidden.");
         }
 
-        if (candidate.IntendedBranchId.HasValue &&
-            !await HrmsBranchScopeHelper.CanAccessExplicitBranchAsync(_scopeResolver, _currentUser, candidate.IntendedBranchId.Value, ct))
+        if (
+            candidate.IntendedBranchId.HasValue
+            && !await HrmsBranchScopeHelper.CanAccessExplicitBranchAsync(
+                _scopeResolver,
+                _currentUser,
+                candidate.IntendedBranchId.Value,
+                ct
+            )
+        )
         {
             return Error.Forbidden("Access to this candidate's branch is not authorized.");
         }
 
-        var includeInterviews = _currentUser.IsSuperAdmin
+        var includeInterviews =
+            _currentUser.IsSuperAdmin
             || _currentUser.HasPermission("interviews.view")
             || _currentUser.HasPermission("interviews.manage")
             || _currentUser.HasPermission("candidates.view");
@@ -346,6 +434,7 @@ public sealed class GetCandidateByIdQueryHandler
             _jobGradeRepository,
             _staffMemberRepository,
             ct,
-            includeInterviews);
+            includeInterviews
+        );
     }
 }

@@ -21,7 +21,8 @@ public sealed class GetCertificationsQueryHandler
     public GetCertificationsQueryHandler(
         ICertificationRepository repository,
         SecureIdMapper ids,
-        IRestrictedFieldsResolver? restrictedFieldsResolver = null)
+        IRestrictedFieldsResolver? restrictedFieldsResolver = null
+    )
     {
         _repository = repository;
         _ids = ids;
@@ -37,22 +38,27 @@ public sealed class GetCertificationsQueryHandler
             ? await _restrictedFieldsResolver.GetRestrictedFieldsAsync("certifications", ct)
             : null;
 
-        if (!string.IsNullOrWhiteSpace(request.Search) &&
-            restricted is not null &&
-            restricted.Contains("Name", StringComparer.OrdinalIgnoreCase))
+        if (
+            !string.IsNullOrWhiteSpace(request.Search)
+            && restricted is not null
+            && restricted.Contains("Name", StringComparer.OrdinalIgnoreCase)
+        )
         {
             return new PagedResult<CertificationListResponse>(
                 Array.Empty<CertificationListResponse>(),
                 0,
                 request.Page,
-                request.PageSize);
+                request.PageSize
+            );
         }
 
         var effectiveSortBy = request.SortBy;
         var effectiveSortDirection = request.SortDirection;
-        if (!string.IsNullOrWhiteSpace(request.SortBy) &&
-            restricted is not null &&
-            restricted.Contains(request.SortBy.Trim(), StringComparer.OrdinalIgnoreCase))
+        if (
+            !string.IsNullOrWhiteSpace(request.SortBy)
+            && restricted is not null
+            && restricted.Contains(request.SortBy.Trim(), StringComparer.OrdinalIgnoreCase)
+        )
         {
             effectiveSortBy = null;
             effectiveSortDirection = null;

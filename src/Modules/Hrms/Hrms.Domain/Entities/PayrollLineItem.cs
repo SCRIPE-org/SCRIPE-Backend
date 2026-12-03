@@ -36,4 +36,3 @@ public class PayrollLineItem : AuditableEntity<Guid>, ITenantAwareEntity
     // Navigation property
     public virtual PayrollEmployeeResult? PayrollEmployeeResult { get; set; }
 }
-

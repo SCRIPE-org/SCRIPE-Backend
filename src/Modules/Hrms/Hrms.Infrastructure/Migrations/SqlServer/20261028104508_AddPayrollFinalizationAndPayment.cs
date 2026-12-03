@@ -16,7 +16,8 @@ namespace Hrms.Infrastructure.Migrations.SqlServer
                 schema: "hrms",
                 table: "PayrollRuns",
                 type: "datetimeoffset",
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<string>(
                 name: "FinalizedBy",
@@ -24,7 +25,8 @@ namespace Hrms.Infrastructure.Migrations.SqlServer
                 table: "PayrollRuns",
                 type: "nvarchar(200)",
                 maxLength: 200,
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<string>(
                 name: "PaymentMethod",
@@ -32,7 +34,8 @@ namespace Hrms.Infrastructure.Migrations.SqlServer
                 table: "PayrollRuns",
                 type: "nvarchar(50)",
                 maxLength: 50,
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<string>(
                 name: "PaymentReference",
@@ -40,14 +43,16 @@ namespace Hrms.Infrastructure.Migrations.SqlServer
                 table: "PayrollRuns",
                 type: "nvarchar(100)",
                 maxLength: 100,
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<DateTimeOffset>(
                 name: "PaymentReportedAtUtc",
                 schema: "hrms",
                 table: "PayrollRuns",
                 type: "datetimeoffset",
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<string>(
                 name: "PaymentReportedBy",
@@ -55,7 +60,8 @@ namespace Hrms.Infrastructure.Migrations.SqlServer
                 table: "PayrollRuns",
                 type: "nvarchar(200)",
                 maxLength: 200,
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<int>(
                 name: "PaymentStatus",
@@ -63,7 +69,8 @@ namespace Hrms.Infrastructure.Migrations.SqlServer
                 table: "PayrollRuns",
                 type: "int",
                 nullable: false,
-                defaultValue: 0);
+                defaultValue: 0
+            );
         }
 
         /// <inheritdoc />
@@ -72,37 +79,40 @@ namespace Hrms.Infrastructure.Migrations.SqlServer
             migrationBuilder.DropColumn(
                 name: "FinalizedAtUtc",
                 schema: "hrms",
-                table: "PayrollRuns");
+                table: "PayrollRuns"
+            );
 
-            migrationBuilder.DropColumn(
-                name: "FinalizedBy",
-                schema: "hrms",
-                table: "PayrollRuns");
+            migrationBuilder.DropColumn(name: "FinalizedBy", schema: "hrms", table: "PayrollRuns");
 
             migrationBuilder.DropColumn(
                 name: "PaymentMethod",
                 schema: "hrms",
-                table: "PayrollRuns");
+                table: "PayrollRuns"
+            );
 
             migrationBuilder.DropColumn(
                 name: "PaymentReference",
                 schema: "hrms",
-                table: "PayrollRuns");
+                table: "PayrollRuns"
+            );
 
             migrationBuilder.DropColumn(
                 name: "PaymentReportedAtUtc",
                 schema: "hrms",
-                table: "PayrollRuns");
+                table: "PayrollRuns"
+            );
 
             migrationBuilder.DropColumn(
                 name: "PaymentReportedBy",
                 schema: "hrms",
-                table: "PayrollRuns");
+                table: "PayrollRuns"
+            );
 
             migrationBuilder.DropColumn(
                 name: "PaymentStatus",
                 schema: "hrms",
-                table: "PayrollRuns");
+                table: "PayrollRuns"
+            );
         }
     }
 }

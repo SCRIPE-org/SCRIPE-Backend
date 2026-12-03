@@ -15,8 +15,7 @@ public sealed record GetTeamsQuery(
     string? Search = null,
     string? SortBy = null,
     string? SortDirection = null
-)
-    : IQuery<Result<PagedResult<TeamListResponse>>>, IRequireFeature
+) : IQuery<Result<PagedResult<TeamListResponse>>>, IRequireFeature
 {
     public string RequiredFeatureName => "OrganizationCore.Enabled";
 }
@@ -24,7 +23,10 @@ public sealed record GetTeamsQuery(
 /// <summary>
 /// Get team by ID — cached for 10 minutes
 /// </summary>
-public sealed record GetTeamByIdQuery(string Id) : IQuery<Result<TeamResponse>>, ICacheable, IRequireFeature
+public sealed record GetTeamByIdQuery(string Id)
+    : IQuery<Result<TeamResponse>>,
+        ICacheable,
+        IRequireFeature
 {
     public string RequiredFeatureName => "OrganizationCore.Enabled";
     public string CacheKey => $"Teams:{Id}";

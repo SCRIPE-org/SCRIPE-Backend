@@ -17,7 +17,8 @@ public interface IDepartmentRepository : IRepository<Department, Guid>
         string? search = null,
         Guid? branchId = null,
         bool? isActive = null,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// FLS-filtered overload of <see cref="GetPagedAsync"/> excluding restricted search columns.
@@ -32,7 +33,8 @@ public interface IDepartmentRepository : IRepository<Department, Guid>
         bool includeNameEn,
         bool includeNameAr,
         bool includeCode,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     Task<IReadOnlyList<Guid>?> GetDistinctBranchIdsAsync(CancellationToken ct = default) =>
         Task.FromResult<IReadOnlyList<Guid>?>(null);
@@ -47,8 +49,20 @@ public interface IDepartmentRepository : IRepository<Department, Guid>
         bool includeNameEn,
         bool includeNameAr,
         bool includeCode,
-        CancellationToken ct = default) =>
-        GetPagedFilteredAsync(page, pageSize, search, null, isActive, includeName, includeNameEn, includeNameAr, includeCode, ct);
+        CancellationToken ct = default
+    ) =>
+        GetPagedFilteredAsync(
+            page,
+            pageSize,
+            search,
+            null,
+            isActive,
+            includeName,
+            includeNameEn,
+            includeNameAr,
+            includeCode,
+            ct
+        );
 
     Task<(IReadOnlyList<Department> Items, int TotalCount)> GetPagedSortedAsync(
         int page,
@@ -63,12 +77,38 @@ public interface IDepartmentRepository : IRepository<Department, Guid>
         bool includeCode,
         string? sortBy,
         string? sortDirection,
-        CancellationToken ct = default) =>
+        CancellationToken ct = default
+    ) =>
         allowedBranchIds is not null
-            ? GetPagedByBranchesAsync(page, pageSize, search, allowedBranchIds, isActive, includeName, includeNameEn, includeNameAr, includeCode, ct)
-            : (!string.IsNullOrWhiteSpace(search) && (!includeName || !includeNameEn || !includeNameAr || !includeCode))
-                ? GetPagedFilteredAsync(page, pageSize, search, branchId, isActive, includeName, includeNameEn, includeNameAr, includeCode, ct)
-                : GetPagedAsync(page, pageSize, search, branchId, isActive, ct);
+            ? GetPagedByBranchesAsync(
+                page,
+                pageSize,
+                search,
+                allowedBranchIds,
+                isActive,
+                includeName,
+                includeNameEn,
+                includeNameAr,
+                includeCode,
+                ct
+            )
+        : (
+            !string.IsNullOrWhiteSpace(search)
+            && (!includeName || !includeNameEn || !includeNameAr || !includeCode)
+        )
+            ? GetPagedFilteredAsync(
+                page,
+                pageSize,
+                search,
+                branchId,
+                isActive,
+                includeName,
+                includeNameEn,
+                includeNameAr,
+                includeCode,
+                ct
+            )
+        : GetPagedAsync(page, pageSize, search, branchId, isActive, ct);
 
     /// <summary>
     /// Get a non-deleted department by ID with Branch and ParentDepartment navigation properties loaded (read-only).
@@ -83,7 +123,8 @@ public interface IDepartmentRepository : IRepository<Department, Guid>
         Guid tenantId,
         string normalizedCode,
         Guid? excludeDepartmentId = null,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Checks whether any non-deleted department in the same branch uses the given English or Arabic name
@@ -95,7 +136,8 @@ public interface IDepartmentRepository : IRepository<Department, Guid>
         string nameEn,
         string nameAr,
         Guid? excludeDepartmentId = null,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Walks ParentDepartmentId links from <paramref name="startId"/> to the root, returning
@@ -119,7 +161,8 @@ public interface IDepartmentRepository : IRepository<Department, Guid>
     async Task<IReadOnlyList<Department>> GetByIdsAsync(
         Guid tenantId,
         IEnumerable<Guid> departmentIds,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var list = new List<Department>();
         foreach (var id in departmentIds.Distinct())

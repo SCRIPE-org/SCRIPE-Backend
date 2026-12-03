@@ -28,7 +28,8 @@ public sealed class GetDepartmentByIdQueryHandler
         SecureIdMapper ids,
         ILocalizer localizer,
         ICurrentUser? currentUser = null,
-        IOperationalScopeAccessResolver? scopeResolver = null)
+        IOperationalScopeAccessResolver? scopeResolver = null
+    )
     {
         _repository = repository;
         _idEncryption = idEncryption;
@@ -67,26 +68,36 @@ public sealed class GetDepartmentByIdQueryHandler
                 {
                     return Error.Forbidden(
                         ErrorCodes.TenantAccessDenied,
-                        _l["entity.accessDenied", new { entity = _l.Entity("department") }]);
+                        _l["entity.accessDenied", new { entity = _l.Entity("department") }]
+                    );
                 }
             }
             else if (!_currentUser.IsSuperAdmin)
             {
                 return Error.Forbidden(
                     ErrorCodes.TenantAccessDenied,
-                    _l["entity.accessDenied", new { entity = _l.Entity("department") }]);
+                    _l["entity.accessDenied", new { entity = _l.Entity("department") }]
+                );
             }
 
-            if (_scopeResolver is not null &&
-                !_currentUser.IsSystemProtectedAdmin &&
-                !_currentUser.IsSuperAdmin &&
-                _currentUser.TenantId is { } tid &&
-                tid != Guid.Empty &&
-                !await _scopeResolver.CanAccessBranchAsync(tid, entity.BranchId, "branches.scope-override", ct))
+            if (
+                _scopeResolver is not null
+                && !_currentUser.IsSystemProtectedAdmin
+                && !_currentUser.IsSuperAdmin
+                && _currentUser.TenantId is { } tid
+                && tid != Guid.Empty
+                && !await _scopeResolver.CanAccessBranchAsync(
+                    tid,
+                    entity.BranchId,
+                    "branches.scope-override",
+                    ct
+                )
+            )
             {
                 return Error.Forbidden(
                     ErrorCodes.TenantAccessDenied,
-                    _l["entity.accessDenied", new { entity = _l.Entity("department") }]);
+                    _l["entity.accessDenied", new { entity = _l.Entity("department") }]
+                );
             }
         }
 

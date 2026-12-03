@@ -23,10 +23,9 @@ public class HrmsSoftDeleteCleanupJob : SoftDeleteCleanupJob<HrmsDbContext>
     public HrmsSoftDeleteCleanupJob(
         HrmsDbContext context,
         IOptions<SoftDeleteCleanupOptions> options,
-        ILogger<HrmsSoftDeleteCleanupJob> logger)
-        : base(context, options, logger)
-    {
-    }
+        ILogger<HrmsSoftDeleteCleanupJob> logger
+    )
+        : base(context, options, logger) { }
 
     public override string JobId => "hrms-soft-delete-cleanup";
 
@@ -39,12 +38,13 @@ public class HrmsSoftDeleteCleanupJob : SoftDeleteCleanupJob<HrmsDbContext>
     /// </summary>
     protected override List<Type>? GetCustomCleanupOrder()
     {
-        return [
+        return
+        [
             typeof(Domain.Entities.StaffAvailability),
             typeof(Domain.Entities.StaffCompetency),
             typeof(Domain.Entities.Qualification),
             typeof(Domain.Entities.Certification),
-            typeof(Domain.Entities.StaffAssignment)
+            typeof(Domain.Entities.StaffAssignment),
         ];
     }
 }

@@ -17,7 +17,8 @@ namespace OrganizationCore.Infrastructure.Migrations.Oracle
                 type: "VARCHAR2(50)",
                 maxLength: 50,
                 nullable: false,
-                defaultValue: "");
+                defaultValue: ""
+            );
 
             migrationBuilder.AddColumn<string>(
                 name: "DESCRIPTION",
@@ -25,7 +26,8 @@ namespace OrganizationCore.Infrastructure.Migrations.Oracle
                 table: "DEPARTMENTS",
                 type: "VARCHAR2(500)",
                 maxLength: 500,
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<string>(
                 name: "NAME_AR",
@@ -34,7 +36,8 @@ namespace OrganizationCore.Infrastructure.Migrations.Oracle
                 type: "VARCHAR2(200)",
                 maxLength: 200,
                 nullable: false,
-                defaultValue: "");
+                defaultValue: ""
+            );
 
             migrationBuilder.AddColumn<string>(
                 name: "NAME_EN",
@@ -43,7 +46,8 @@ namespace OrganizationCore.Infrastructure.Migrations.Oracle
                 type: "VARCHAR2(200)",
                 maxLength: 200,
                 nullable: false,
-                defaultValue: "");
+                defaultValue: ""
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_DEPARTMENTS_TENANT_ID_CODE",
@@ -51,7 +55,8 @@ namespace OrganizationCore.Infrastructure.Migrations.Oracle
                 table: "DEPARTMENTS",
                 columns: new[] { "TENANT_ID", "CODE" },
                 unique: true,
-                filter: "\"TENANT_ID\" IS NOT NULL");
+                filter: "\"TENANT_ID\" IS NOT NULL"
+            );
         }
 
         /// <inheritdoc />
@@ -60,27 +65,32 @@ namespace OrganizationCore.Infrastructure.Migrations.Oracle
             migrationBuilder.DropIndex(
                 name: "IX_DEPARTMENTS_TENANT_ID_CODE",
                 schema: "ORGANIZATIONCORE",
-                table: "DEPARTMENTS");
+                table: "DEPARTMENTS"
+            );
 
             migrationBuilder.DropColumn(
                 name: "CODE",
                 schema: "ORGANIZATIONCORE",
-                table: "DEPARTMENTS");
+                table: "DEPARTMENTS"
+            );
 
             migrationBuilder.DropColumn(
                 name: "DESCRIPTION",
                 schema: "ORGANIZATIONCORE",
-                table: "DEPARTMENTS");
+                table: "DEPARTMENTS"
+            );
 
             migrationBuilder.DropColumn(
                 name: "NAME_AR",
                 schema: "ORGANIZATIONCORE",
-                table: "DEPARTMENTS");
+                table: "DEPARTMENTS"
+            );
 
             migrationBuilder.DropColumn(
                 name: "NAME_EN",
                 schema: "ORGANIZATIONCORE",
-                table: "DEPARTMENTS");
+                table: "DEPARTMENTS"
+            );
         }
     }
 }

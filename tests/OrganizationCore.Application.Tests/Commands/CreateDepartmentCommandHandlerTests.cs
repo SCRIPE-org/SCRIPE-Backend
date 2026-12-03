@@ -1,12 +1,12 @@
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Assertions;
 using NSubstitute;
+using OrganizationCore.Application.Abstractions;
 using OrganizationCore.Application.Commands;
 using OrganizationCore.Domain.Entities;
 using OrganizationCore.Domain.Interfaces;
-using OrganizationCore.Application.Abstractions;
 
 namespace OrganizationCore.Application.Tests.Commands;
 
@@ -17,7 +17,8 @@ public sealed class CreateDepartmentCommandHandlerTests
     private readonly IDepartmentRepository _repository = Substitute.For<IDepartmentRepository>();
     private readonly IBranchRepository _branchRepository = Substitute.For<IBranchRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
-    private readonly IOrganizationCoreUnitOfWork _unitOfWork = Substitute.For<IOrganizationCoreUnitOfWork>();
+    private readonly IOrganizationCoreUnitOfWork _unitOfWork =
+        Substitute.For<IOrganizationCoreUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IFeatureChecker _featureChecker = Substitute.For<IFeatureChecker>();
@@ -25,10 +26,22 @@ public sealed class CreateDepartmentCommandHandlerTests
 
     public CreateDepartmentCommandHandlerTests()
     {
-        _featureChecker.IsEnabledAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(true);
-        _featureChecker.GetLimitAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(-1);
+        _featureChecker
+            .IsEnabledAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(true);
+        _featureChecker
+            .GetLimitAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(-1);
 
-        _handler = new CreateDepartmentCommandHandler(_repository, _branchRepository, _idEncryption, _unitOfWork, _l, _currentUser, _featureChecker);
+        _handler = new CreateDepartmentCommandHandler(
+            _repository,
+            _branchRepository,
+            _idEncryption,
+            _unitOfWork,
+            _l,
+            _currentUser,
+            _featureChecker
+        );
     }
 
     [Fact]
@@ -40,14 +53,35 @@ public sealed class CreateDepartmentCommandHandlerTests
 
         var branchId = Guid.NewGuid();
         var parentDepartmentId = Guid.NewGuid();
-        var command = new CreateDepartmentCommand("Test Department", "encrypted-branch-id", "encrypted-parent-id");
+        var command = new CreateDepartmentCommand(
+            "Test Department",
+            "encrypted-branch-id",
+            "encrypted-parent-id"
+        );
         _idEncryption.TryDecrypt(command.BranchId).Returns(branchId);
         _idEncryption.TryDecrypt(command.ParentDepartmentId!).Returns(parentDepartmentId);
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("encrypted-id");
-        _branchRepository.GetByIdAsync(branchId, Arg.Any<CancellationToken>())
-            .Returns(new OrganizationCore.Domain.Entities.Branch { Id = branchId, TenantId = tenantId, IsActive = true });
-        _repository.GetByIdAsync(parentDepartmentId, Arg.Any<CancellationToken>())
-            .Returns(new Entity { Id = parentDepartmentId, TenantId = tenantId, BranchId = branchId, IsActive = true });
+        _branchRepository
+            .GetByIdAsync(branchId, Arg.Any<CancellationToken>())
+            .Returns(
+                new OrganizationCore.Domain.Entities.Branch
+                {
+                    Id = branchId,
+                    TenantId = tenantId,
+                    IsActive = true,
+                }
+            );
+        _repository
+            .GetByIdAsync(parentDepartmentId, Arg.Any<CancellationToken>())
+            .Returns(
+                new Entity
+                {
+                    Id = parentDepartmentId,
+                    TenantId = tenantId,
+                    BranchId = branchId,
+                    IsActive = true,
+                }
+            );
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -56,13 +90,17 @@ public sealed class CreateDepartmentCommandHandlerTests
         result.IsSuccess.Should().BeTrue();
         result.Value.Should().Be("encrypted-id");
 
-        await _repository.Received(1).AddAsync(
-            Arg.Is<Entity>(e =>
-                e.Name == command.Name &&
-                e.BranchId == branchId &&
-                e.ParentDepartmentId == parentDepartmentId &&
-                e.TenantId == tenantId),
-            Arg.Any<CancellationToken>());
+        await _repository
+            .Received(1)
+            .AddAsync(
+                Arg.Is<Entity>(e =>
+                    e.Name == command.Name
+                    && e.BranchId == branchId
+                    && e.ParentDepartmentId == parentDepartmentId
+                    && e.TenantId == tenantId
+                ),
+                Arg.Any<CancellationToken>()
+            );
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -98,7 +136,8 @@ public sealed class CreateDepartmentCommandHandlerTests
         var branchId = Guid.NewGuid();
         var command = new CreateDepartmentCommand("Test Department", "encrypted-branch-id", null);
         _idEncryption.TryDecrypt(command.BranchId).Returns(branchId);
-        _branchRepository.GetByIdAsync(branchId, Arg.Any<CancellationToken>())
+        _branchRepository
+            .GetByIdAsync(branchId, Arg.Any<CancellationToken>())
             .Returns((OrganizationCore.Domain.Entities.Branch?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
@@ -125,12 +164,25 @@ public sealed class CreateDepartmentCommandHandlerTests
 
         var branchId = Guid.NewGuid();
         var parentDepartmentId = Guid.NewGuid();
-        var command = new CreateDepartmentCommand("Test Department", "encrypted-branch-id", "encrypted-parent-id");
+        var command = new CreateDepartmentCommand(
+            "Test Department",
+            "encrypted-branch-id",
+            "encrypted-parent-id"
+        );
         _idEncryption.TryDecrypt(command.BranchId).Returns(branchId);
         _idEncryption.TryDecrypt(command.ParentDepartmentId!).Returns(parentDepartmentId);
-        _branchRepository.GetByIdAsync(branchId, Arg.Any<CancellationToken>())
-            .Returns(new OrganizationCore.Domain.Entities.Branch { Id = branchId, TenantId = tenantId, IsActive = true });
-        _repository.GetByIdAsync(parentDepartmentId, Arg.Any<CancellationToken>())
+        _branchRepository
+            .GetByIdAsync(branchId, Arg.Any<CancellationToken>())
+            .Returns(
+                new OrganizationCore.Domain.Entities.Branch
+                {
+                    Id = branchId,
+                    TenantId = tenantId,
+                    IsActive = true,
+                }
+            );
+        _repository
+            .GetByIdAsync(parentDepartmentId, Arg.Any<CancellationToken>())
             .Returns((Entity?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
@@ -163,7 +215,9 @@ public sealed class CreateDepartmentCommandHandlerTests
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotAuthenticated);
 
-        await _featureChecker.DidNotReceive().GetLimitAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await _featureChecker
+            .DidNotReceive()
+            .GetLimitAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
         await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
@@ -183,24 +237,37 @@ public sealed class CreateDepartmentCommandHandlerTests
             NameEn: "Engineering",
             NameAr: "الهندسة",
             Description: "Core engineering division",
-            IsActive: true);
+            IsActive: true
+        );
 
         _idEncryption.TryDecrypt(command.BranchId).Returns(branchId);
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("encrypted-id");
-        _branchRepository.GetByIdAsync(branchId, Arg.Any<CancellationToken>())
-            .Returns(new OrganizationCore.Domain.Entities.Branch { Id = branchId, TenantId = tenantId, IsActive = true });
+        _branchRepository
+            .GetByIdAsync(branchId, Arg.Any<CancellationToken>())
+            .Returns(
+                new OrganizationCore.Domain.Entities.Branch
+                {
+                    Id = branchId,
+                    TenantId = tenantId,
+                    IsActive = true,
+                }
+            );
 
         var result = await _handler.Handle(command, CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
-        await _repository.Received(1).AddAsync(
-            Arg.Is<Entity>(e =>
-                e.Code == "ENG-01" &&
-                e.NameEn == "Engineering" &&
-                e.NameAr == "الهندسة" &&
-                e.Description == "Core engineering division" &&
-                e.IsActive),
-            Arg.Any<CancellationToken>());
+        await _repository
+            .Received(1)
+            .AddAsync(
+                Arg.Is<Entity>(e =>
+                    e.Code == "ENG-01"
+                    && e.NameEn == "Engineering"
+                    && e.NameAr == "الهندسة"
+                    && e.Description == "Core engineering division"
+                    && e.IsActive
+                ),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -210,11 +277,28 @@ public sealed class CreateDepartmentCommandHandlerTests
         var branchId = Guid.NewGuid();
         _currentUser.TenantId.Returns(tenantId);
 
-        var command = new CreateDepartmentCommand("Engineering", "encrypted-branch-id", null, Code: "ENG-01", NameEn: "Engineering", NameAr: "الهندسة");
+        var command = new CreateDepartmentCommand(
+            "Engineering",
+            "encrypted-branch-id",
+            null,
+            Code: "ENG-01",
+            NameEn: "Engineering",
+            NameAr: "الهندسة"
+        );
         _idEncryption.TryDecrypt(command.BranchId).Returns(branchId);
-        _branchRepository.GetByIdAsync(branchId, Arg.Any<CancellationToken>())
-            .Returns(new OrganizationCore.Domain.Entities.Branch { Id = branchId, TenantId = tenantId, IsActive = true });
-        _repository.ExistsByCodeAsync(tenantId, "ENG-01", null, Arg.Any<CancellationToken>()).Returns(true);
+        _branchRepository
+            .GetByIdAsync(branchId, Arg.Any<CancellationToken>())
+            .Returns(
+                new OrganizationCore.Domain.Entities.Branch
+                {
+                    Id = branchId,
+                    TenantId = tenantId,
+                    IsActive = true,
+                }
+            );
+        _repository
+            .ExistsByCodeAsync(tenantId, "ENG-01", null, Arg.Any<CancellationToken>())
+            .Returns(true);
 
         var result = await _handler.Handle(command, CancellationToken.None);
 
@@ -230,11 +314,35 @@ public sealed class CreateDepartmentCommandHandlerTests
         var branchId = Guid.NewGuid();
         _currentUser.TenantId.Returns(tenantId);
 
-        var command = new CreateDepartmentCommand("Engineering", "encrypted-branch-id", null, Code: "ENG-02", NameEn: "Engineering", NameAr: "الهندسة");
+        var command = new CreateDepartmentCommand(
+            "Engineering",
+            "encrypted-branch-id",
+            null,
+            Code: "ENG-02",
+            NameEn: "Engineering",
+            NameAr: "الهندسة"
+        );
         _idEncryption.TryDecrypt(command.BranchId).Returns(branchId);
-        _branchRepository.GetByIdAsync(branchId, Arg.Any<CancellationToken>())
-            .Returns(new OrganizationCore.Domain.Entities.Branch { Id = branchId, TenantId = tenantId, IsActive = true });
-        _repository.ExistsByNameInBranchAsync(tenantId, branchId, "Engineering", "الهندسة", null, Arg.Any<CancellationToken>()).Returns(true);
+        _branchRepository
+            .GetByIdAsync(branchId, Arg.Any<CancellationToken>())
+            .Returns(
+                new OrganizationCore.Domain.Entities.Branch
+                {
+                    Id = branchId,
+                    TenantId = tenantId,
+                    IsActive = true,
+                }
+            );
+        _repository
+            .ExistsByNameInBranchAsync(
+                tenantId,
+                branchId,
+                "Engineering",
+                "الهندسة",
+                null,
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
 
         var result = await _handler.Handle(command, CancellationToken.None);
 
@@ -252,8 +360,16 @@ public sealed class CreateDepartmentCommandHandlerTests
 
         var command = new CreateDepartmentCommand("Engineering", "encrypted-branch-id", null);
         _idEncryption.TryDecrypt(command.BranchId).Returns(branchId);
-        _branchRepository.GetByIdAsync(branchId, Arg.Any<CancellationToken>())
-            .Returns(new OrganizationCore.Domain.Entities.Branch { Id = branchId, TenantId = tenantId, IsActive = false });
+        _branchRepository
+            .GetByIdAsync(branchId, Arg.Any<CancellationToken>())
+            .Returns(
+                new OrganizationCore.Domain.Entities.Branch
+                {
+                    Id = branchId,
+                    TenantId = tenantId,
+                    IsActive = false,
+                }
+            );
 
         var result = await _handler.Handle(command, CancellationToken.None);
 
@@ -265,7 +381,9 @@ public sealed class CreateDepartmentCommandHandlerTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task Handle_ShouldReturnForbidden_WhenBranchIsCrossTenantOrNullTenant(bool isNullTenant)
+    public async Task Handle_ShouldReturnForbidden_WhenBranchIsCrossTenantOrNullTenant(
+        bool isNullTenant
+    )
     {
         var tenantId = Guid.NewGuid();
         var branchId = Guid.NewGuid();
@@ -273,13 +391,16 @@ public sealed class CreateDepartmentCommandHandlerTests
 
         var command = new CreateDepartmentCommand("Engineering", "encrypted-branch-id", null);
         _idEncryption.TryDecrypt(command.BranchId).Returns(branchId);
-        _branchRepository.GetByIdAsync(branchId, Arg.Any<CancellationToken>())
-            .Returns(new OrganizationCore.Domain.Entities.Branch
-            {
-                Id = branchId,
-                TenantId = isNullTenant ? null : Guid.NewGuid(),
-                IsActive = true
-            });
+        _branchRepository
+            .GetByIdAsync(branchId, Arg.Any<CancellationToken>())
+            .Returns(
+                new OrganizationCore.Domain.Entities.Branch
+                {
+                    Id = branchId,
+                    TenantId = isNullTenant ? null : Guid.NewGuid(),
+                    IsActive = true,
+                }
+            );
 
         var result = await _handler.Handle(command, CancellationToken.None);
 
@@ -297,13 +418,34 @@ public sealed class CreateDepartmentCommandHandlerTests
         var parentId = Guid.NewGuid();
         _currentUser.TenantId.Returns(tenantId);
 
-        var command = new CreateDepartmentCommand("Engineering", "encrypted-branch-id", "encrypted-parent-id");
+        var command = new CreateDepartmentCommand(
+            "Engineering",
+            "encrypted-branch-id",
+            "encrypted-parent-id"
+        );
         _idEncryption.TryDecrypt(command.BranchId).Returns(branchId);
         _idEncryption.TryDecrypt(command.ParentDepartmentId!).Returns(parentId);
-        _branchRepository.GetByIdAsync(branchId, Arg.Any<CancellationToken>())
-            .Returns(new OrganizationCore.Domain.Entities.Branch { Id = branchId, TenantId = tenantId, IsActive = true });
-        _repository.GetByIdAsync(parentId, Arg.Any<CancellationToken>())
-            .Returns(new Entity { Id = parentId, TenantId = tenantId, BranchId = otherBranchId, IsActive = true });
+        _branchRepository
+            .GetByIdAsync(branchId, Arg.Any<CancellationToken>())
+            .Returns(
+                new OrganizationCore.Domain.Entities.Branch
+                {
+                    Id = branchId,
+                    TenantId = tenantId,
+                    IsActive = true,
+                }
+            );
+        _repository
+            .GetByIdAsync(parentId, Arg.Any<CancellationToken>())
+            .Returns(
+                new Entity
+                {
+                    Id = parentId,
+                    TenantId = tenantId,
+                    BranchId = otherBranchId,
+                    IsActive = true,
+                }
+            );
 
         var result = await _handler.Handle(command, CancellationToken.None);
 
@@ -315,26 +457,43 @@ public sealed class CreateDepartmentCommandHandlerTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task Handle_ShouldReturnForbidden_WhenParentDepartmentIsCrossTenantOrNullTenant(bool isNullTenant)
+    public async Task Handle_ShouldReturnForbidden_WhenParentDepartmentIsCrossTenantOrNullTenant(
+        bool isNullTenant
+    )
     {
         var tenantId = Guid.NewGuid();
         var branchId = Guid.NewGuid();
         var parentId = Guid.NewGuid();
         _currentUser.TenantId.Returns(tenantId);
 
-        var command = new CreateDepartmentCommand("Engineering", "encrypted-branch-id", "encrypted-parent-id");
+        var command = new CreateDepartmentCommand(
+            "Engineering",
+            "encrypted-branch-id",
+            "encrypted-parent-id"
+        );
         _idEncryption.TryDecrypt(command.BranchId).Returns(branchId);
         _idEncryption.TryDecrypt(command.ParentDepartmentId!).Returns(parentId);
-        _branchRepository.GetByIdAsync(branchId, Arg.Any<CancellationToken>())
-            .Returns(new OrganizationCore.Domain.Entities.Branch { Id = branchId, TenantId = tenantId, IsActive = true });
-        _repository.GetByIdAsync(parentId, Arg.Any<CancellationToken>())
-            .Returns(new Entity
-            {
-                Id = parentId,
-                TenantId = isNullTenant ? null : Guid.NewGuid(),
-                BranchId = branchId,
-                IsActive = true
-            });
+        _branchRepository
+            .GetByIdAsync(branchId, Arg.Any<CancellationToken>())
+            .Returns(
+                new OrganizationCore.Domain.Entities.Branch
+                {
+                    Id = branchId,
+                    TenantId = tenantId,
+                    IsActive = true,
+                }
+            );
+        _repository
+            .GetByIdAsync(parentId, Arg.Any<CancellationToken>())
+            .Returns(
+                new Entity
+                {
+                    Id = parentId,
+                    TenantId = isNullTenant ? null : Guid.NewGuid(),
+                    BranchId = branchId,
+                    IsActive = true,
+                }
+            );
 
         var result = await _handler.Handle(command, CancellationToken.None);
 

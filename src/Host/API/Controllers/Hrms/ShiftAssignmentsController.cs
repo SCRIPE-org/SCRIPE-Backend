@@ -36,9 +36,19 @@ public class ShiftAssignmentsController : ControllerBase
         [FromQuery] DateOnly endDate,
         [FromQuery] string? sortBy = null,
         [FromQuery] string? sortDirection = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
-        var result = await _mediator.Send(new GetStaffShiftAssignmentsQuery(staffMemberId, startDate, endDate, sortBy, sortDirection), ct);
+        var result = await _mediator.Send(
+            new GetStaffShiftAssignmentsQuery(
+                staffMemberId,
+                startDate,
+                endDate,
+                sortBy,
+                sortDirection
+            ),
+            ct
+        );
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
@@ -46,7 +56,8 @@ public class ShiftAssignmentsController : ControllerBase
     [PermissionRequired("shift-assignments.create")]
     public async Task<IActionResult> Create(
         [FromBody] CreateShiftAssignmentRequest request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var result = await _mediator.Send(new CreateShiftAssignmentCommand(request), ct);
         return result.IsSuccess ? Ok(new { id = result.Value }) : this.ErrorResult(result.Error);
@@ -57,7 +68,8 @@ public class ShiftAssignmentsController : ControllerBase
     public async Task<IActionResult> Update(
         string id,
         [FromBody] UpdateShiftAssignmentRequest request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var result = await _mediator.Send(new UpdateShiftAssignmentCommand(id, request), ct);
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
@@ -75,9 +87,12 @@ public class ShiftAssignmentsController : ControllerBase
     [PermissionRequired("shift-assignments.create")]
     public async Task<IActionResult> BulkAssign(
         [FromBody] BulkAssignShiftRequest request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var result = await _mediator.Send(new BulkAssignShiftCommand(request), ct);
-        return result.IsSuccess ? Ok(new { assignedCount = result.Value }) : this.ErrorResult(result.Error);
+        return result.IsSuccess
+            ? Ok(new { assignedCount = result.Value })
+            : this.ErrorResult(result.Error);
     }
 }

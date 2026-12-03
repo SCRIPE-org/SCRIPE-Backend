@@ -11,9 +11,13 @@ public class WorkScheduleDayConfiguration : IEntityTypeConfiguration<WorkSchedul
         builder.HasKey(e => e.Id);
         builder.HasIndex(e => e.TenantId);
         builder.HasIndex(e => e.WorkScheduleId);
-        builder.HasIndex(e => new { e.TenantId, e.WorkScheduleId, e.DayOfWeek });
+        builder.HasIndex(e => new
+        {
+            e.TenantId,
+            e.WorkScheduleId,
+            e.DayOfWeek,
+        });
 
-        builder.Property(e => e.ExpectedHours)
-            .HasPrecision(5, 2);
+        builder.Property(e => e.ExpectedHours).HasPrecision(5, 2);
     }
 }

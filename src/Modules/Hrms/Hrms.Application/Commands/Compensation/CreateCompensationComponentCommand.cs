@@ -1,72 +1,91 @@
-using Core.Application.Idempotency;
-using Hrms.Application.Mapping;
-using AstraFlow.Mediator;
 using AstraFlow.Mapper;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 using Core.Application.Localization;
 using FluentValidation;
 using Hrms.Application.Abstractions;
 using Hrms.Application.DTOs;
+using Hrms.Application.Mapping;
 using Hrms.Domain.Entities;
 using Hrms.Domain.Enums;
 using Hrms.Domain.Interfaces;
 
 namespace Hrms.Application.Commands.Compensation;
 
-public sealed record CreateCompensationComponentCommand(
-    CreateCompensationComponentRequest Request
-) : ICommand<CompensationComponentResponse>, IRequireFeature, IIdempotentCommand
+public sealed record CreateCompensationComponentCommand(CreateCompensationComponentRequest Request)
+    : ICommand<CompensationComponentResponse>,
+        IRequireFeature,
+        IIdempotentCommand
 {
     public string RequiredFeatureName => "Hrms.Enabled";
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 }
 
-public sealed class CreateCompensationComponentCommandValidator : AbstractValidator<CreateCompensationComponentCommand>
+public sealed class CreateCompensationComponentCommandValidator
+    : AbstractValidator<CreateCompensationComponentCommand>
 {
     public CreateCompensationComponentCommandValidator()
     {
         RuleFor(x => x.Request.StaffMemberId)
-            .NotEmpty().WithMessage("Staff member ID is required.");
+            .NotEmpty()
+            .WithMessage("Staff member ID is required.");
 
         RuleFor(x => x.Request.Category)
-            .IsInEnum().WithMessage("Invalid compensation component category.");
+            .IsInEnum()
+            .WithMessage("Invalid compensation component category.");
 
-        RuleFor(x => x.Request.Frequency)
-            .IsInEnum().WithMessage("Invalid frequency pattern.");
+        RuleFor(x => x.Request.Frequency).IsInEnum().WithMessage("Invalid frequency pattern.");
 
         RuleFor(x => x.Request.Title)
-            .NotEmpty().WithMessage("Title is required.")
-            .MaximumLength(150).WithMessage("Title cannot exceed 150 characters.");
+            .NotEmpty()
+            .WithMessage("Title is required.")
+            .MaximumLength(150)
+            .WithMessage("Title cannot exceed 150 characters.");
 
         RuleFor(x => x.Request.Amount)
-            .GreaterThan(0).WithMessage("Amount must be greater than 0.")
-            .LessThanOrEqualTo(999_999_999_999.99m).WithMessage("Amount exceeds maximum allowed limit.")
-            .Must(a => decimal.Round(a, 2) == a).WithMessage("Amount supports at most 2 decimal places.");
+            .GreaterThan(0)
+            .WithMessage("Amount must be greater than 0.")
+            .LessThanOrEqualTo(999_999_999_999.99m)
+            .WithMessage("Amount exceeds maximum allowed limit.")
+            .Must(a => decimal.Round(a, 2) == a)
+            .WithMessage("Amount supports at most 2 decimal places.");
 
         RuleFor(x => x.Request.Currency)
-            .NotEmpty().WithMessage("Currency code is required.")
-            .MaximumLength(10).WithMessage("Currency code cannot exceed 10 characters.");
+            .NotEmpty()
+            .WithMessage("Currency code is required.")
+            .MaximumLength(10)
+            .WithMessage("Currency code cannot exceed 10 characters.");
 
         RuleFor(x => x.Request.EffectiveFrom)
-            .NotEmpty().WithMessage("Effective from date is required.");
+            .NotEmpty()
+            .WithMessage("Effective from date is required.");
 
-        When(x => x.Request.EffectiveTo.HasValue, () =>
-        {
-            RuleFor(x => x.Request.EffectiveTo!.Value)
-                .GreaterThanOrEqualTo(x => x.Request.EffectiveFrom)
-                .WithMessage("Effective to date must be on or after effective from date.");
-        });
+        When(
+            x => x.Request.EffectiveTo.HasValue,
+            () =>
+            {
+                RuleFor(x => x.Request.EffectiveTo!.Value)
+                    .GreaterThanOrEqualTo(x => x.Request.EffectiveFrom)
+                    .WithMessage("Effective to date must be on or after effective from date.");
+            }
+        );
 
-        When(x => !string.IsNullOrWhiteSpace(x.Request.Code), () =>
-        {
-            RuleFor(x => x.Request.Code!)
-                .MaximumLength(50).WithMessage("Classification code cannot exceed 50 characters.");
-        });
+        When(
+            x => !string.IsNullOrWhiteSpace(x.Request.Code),
+            () =>
+            {
+                RuleFor(x => x.Request.Code!)
+                    .MaximumLength(50)
+                    .WithMessage("Classification code cannot exceed 50 characters.");
+            }
+        );
     }
 }
 
-public sealed class CreateCompensationComponentCommandHandler : IRequestHandler<CreateCompensationComponentCommand, Result<CompensationComponentResponse>>
+public sealed class CreateCompensationComponentCommandHandler
+    : IRequestHandler<CreateCompensationComponentCommand, Result<CompensationComponentResponse>>
 {
     private readonly ICompensationComponentRepository _componentRepository;
     private readonly IStaffMemberRepository _staffRepository;
@@ -81,7 +100,8 @@ public sealed class CreateCompensationComponentCommandHandler : IRequestHandler<
         IIdEncryptionService idEncryption,
         IHrmsUnitOfWork unitOfWork,
         SecureIdMapper ids,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser
+    )
     {
         _componentRepository = componentRepository;
         _staffRepository = staffRepository;
@@ -91,7 +111,10 @@ public sealed class CreateCompensationComponentCommandHandler : IRequestHandler<
         _currentUser = currentUser;
     }
 
-    public async Task<Result<CompensationComponentResponse>> Handle(CreateCompensationComponentCommand command, CancellationToken ct)
+    public async Task<Result<CompensationComponentResponse>> Handle(
+        CreateCompensationComponentCommand command,
+        CancellationToken ct
+    )
     {
         var req = command.Request;
         var staffId = _idEncryption.TryDecrypt(req.StaffMemberId);
@@ -109,7 +132,10 @@ public sealed class CreateCompensationComponentCommandHandler : IRequestHandler<
         if (_currentUser.TenantId.HasValue)
         {
             if (staff.TenantId != _currentUser.TenantId)
-                return Error.Forbidden(ErrorCodes.TenantAccessDenied, "Cross-tenant access forbidden.");
+                return Error.Forbidden(
+                    ErrorCodes.TenantAccessDenied,
+                    "Cross-tenant access forbidden."
+                );
         }
         else if (!_currentUser.IsSuperAdmin)
         {
@@ -126,12 +152,14 @@ public sealed class CreateCompensationComponentCommandHandler : IRequestHandler<
             Title = req.Title.Trim(),
             Code = req.Code?.Trim(),
             Amount = req.Amount,
-            Currency = string.IsNullOrWhiteSpace(req.Currency) ? "EGP" : req.Currency.Trim().ToUpperInvariant(),
+            Currency = string.IsNullOrWhiteSpace(req.Currency)
+                ? "EGP"
+                : req.Currency.Trim().ToUpperInvariant(),
             EffectiveFrom = req.EffectiveFrom,
             EffectiveTo = req.EffectiveTo,
             IsTaxable = req.IsTaxable,
             IsSubjectToSocialInsurance = req.IsSubjectToSocialInsurance,
-            Status = CompensationComponentStatus.Active
+            Status = CompensationComponentStatus.Active,
         };
 
         await _componentRepository.AddAsync(component, ct);
@@ -139,11 +167,11 @@ public sealed class CreateCompensationComponentCommandHandler : IRequestHandler<
 
         var response = component.ToResponse(_ids);
 
-        var canViewAmount = _currentUser.IsSuperAdmin ||
-                            _currentUser.HasPermission("compensation-components.view") ||
-                            _currentUser.HasPermission("compensation.view");
+        var canViewAmount =
+            _currentUser.IsSuperAdmin
+            || _currentUser.HasPermission("compensation-components.view")
+            || _currentUser.HasPermission("compensation.view");
 
         return Result.Success(canViewAmount ? response : response with { Amount = null });
     }
 }
-

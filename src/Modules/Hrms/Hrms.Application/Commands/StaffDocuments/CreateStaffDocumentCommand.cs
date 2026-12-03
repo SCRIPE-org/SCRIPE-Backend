@@ -1,59 +1,72 @@
-using Core.Application.Idempotency;
-using Hrms.Application.Mapping;
 using AstraFlow.Mapper;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 using FluentValidation;
 using Hrms.Application.Abstractions;
 using Hrms.Application.DTOs;
+using Hrms.Application.Mapping;
 using Hrms.Domain.Entities;
 using Hrms.Domain.Enums;
 using Hrms.Domain.Interfaces;
 
 namespace Hrms.Application.Commands.StaffDocuments;
 
-public sealed record CreateStaffDocumentCommand(
-    CreateStaffDocumentRequest Request
-) : ICommand<StaffDocumentResponse>, IRequireFeature, IIdempotentCommand
+public sealed record CreateStaffDocumentCommand(CreateStaffDocumentRequest Request)
+    : ICommand<StaffDocumentResponse>,
+        IRequireFeature,
+        IIdempotentCommand
 {
     public string RequiredFeatureName => "Hrms.Enabled";
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 }
 
-public sealed class CreateStaffDocumentCommandValidator : AbstractValidator<CreateStaffDocumentCommand>
+public sealed class CreateStaffDocumentCommandValidator
+    : AbstractValidator<CreateStaffDocumentCommand>
 {
     public CreateStaffDocumentCommandValidator()
     {
         RuleFor(x => x.Request.StaffMemberId)
-            .NotEmpty().WithMessage("Staff member ID is required.");
+            .NotEmpty()
+            .WithMessage("Staff member ID is required.");
 
         RuleFor(x => x.Request.Title)
-            .NotEmpty().WithMessage("Document title is required.")
-            .MaximumLength(200).WithMessage("Title cannot exceed 200 characters.");
+            .NotEmpty()
+            .WithMessage("Document title is required.")
+            .MaximumLength(200)
+            .WithMessage("Title cannot exceed 200 characters.");
 
         RuleFor(x => x.Request.DocumentMediaId)
-            .NotEmpty().WithMessage("Media reference is required.");
+            .NotEmpty()
+            .WithMessage("Media reference is required.");
 
         RuleFor(x => x.Request.FileName)
-            .NotEmpty().WithMessage("File name is required.")
-            .MaximumLength(255).WithMessage("File name cannot exceed 255 characters.");
+            .NotEmpty()
+            .WithMessage("File name is required.")
+            .MaximumLength(255)
+            .WithMessage("File name cannot exceed 255 characters.");
 
         RuleFor(x => x.Request.DocumentType)
-            .NotEmpty().WithMessage("Document type is required.")
+            .NotEmpty()
+            .WithMessage("Document type is required.")
             .Must(type => Enum.TryParse<StaffDocumentType>(type, true, out _))
             .WithMessage("Invalid document type.");
 
-        When(x => x.Request.ExpiryDate.HasValue && x.Request.IssueDate.HasValue, () =>
-        {
-            RuleFor(x => x.Request.ExpiryDate!.Value)
-                .GreaterThanOrEqualTo(x => x.Request.IssueDate!.Value)
-                .WithMessage("Expiry date must be on or after issue date.");
-        });
+        When(
+            x => x.Request.ExpiryDate.HasValue && x.Request.IssueDate.HasValue,
+            () =>
+            {
+                RuleFor(x => x.Request.ExpiryDate!.Value)
+                    .GreaterThanOrEqualTo(x => x.Request.IssueDate!.Value)
+                    .WithMessage("Expiry date must be on or after issue date.");
+            }
+        );
     }
 }
 
-public sealed class CreateStaffDocumentCommandHandler : IRequestHandler<CreateStaffDocumentCommand, Result<StaffDocumentResponse>>
+public sealed class CreateStaffDocumentCommandHandler
+    : IRequestHandler<CreateStaffDocumentCommand, Result<StaffDocumentResponse>>
 {
     private readonly IStaffMemberRepository _staffRepository;
     private readonly IStaffDocumentRepository _documentRepository;
@@ -66,7 +79,8 @@ public sealed class CreateStaffDocumentCommandHandler : IRequestHandler<CreateSt
         IStaffDocumentRepository documentRepository,
         IIdEncryptionService idEncryption,
         IHrmsUnitOfWork unitOfWork,
-        SecureIdMapper ids)
+        SecureIdMapper ids
+    )
     {
         _staffRepository = staffRepository;
         _documentRepository = documentRepository;
@@ -75,7 +89,10 @@ public sealed class CreateStaffDocumentCommandHandler : IRequestHandler<CreateSt
         _ids = ids;
     }
 
-    public async Task<Result<StaffDocumentResponse>> Handle(CreateStaffDocumentCommand command, CancellationToken ct)
+    public async Task<Result<StaffDocumentResponse>> Handle(
+        CreateStaffDocumentCommand command,
+        CancellationToken ct
+    )
     {
         var req = command.Request;
         var staffId = _idEncryption.TryDecrypt(req.StaffMemberId);
@@ -108,7 +125,7 @@ public sealed class CreateStaffDocumentCommandHandler : IRequestHandler<CreateSt
             IssueDate = req.IssueDate,
             ExpiryDate = req.ExpiryDate,
             IsConfidential = req.IsConfidential,
-            Notes = req.Notes
+            Notes = req.Notes,
         };
 
         await _documentRepository.AddAsync(doc, ct);

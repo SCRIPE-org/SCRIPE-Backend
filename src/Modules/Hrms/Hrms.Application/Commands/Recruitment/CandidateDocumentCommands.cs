@@ -1,8 +1,8 @@
-using Core.Application.Idempotency;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 using Core.Application.Localization;
 using FluentValidation;
 using Hrms.Application.Abstractions;
@@ -34,22 +34,38 @@ public sealed record UploadCandidateDocumentCommand(
     public string[] CachePrefixesToInvalidate => ["Candidates:"];
 }
 
-public sealed class UploadCandidateDocumentCommandValidator : AbstractValidator<UploadCandidateDocumentCommand>
+public sealed class UploadCandidateDocumentCommandValidator
+    : AbstractValidator<UploadCandidateDocumentCommand>
 {
-    private static readonly string[] AllowedExtensions = [".pdf", ".doc", ".docx", ".png", ".jpg", ".jpeg", ".txt"];
+    private static readonly string[] AllowedExtensions =
+    [
+        ".pdf",
+        ".doc",
+        ".docx",
+        ".png",
+        ".jpg",
+        ".jpeg",
+        ".txt",
+    ];
     public const long MaxFileSizeBytes = 10L * 1024L * 1024L;
 
     public UploadCandidateDocumentCommandValidator()
     {
         RuleFor(x => x.CandidateId).NotEmpty().WithMessage("Candidate ID is required.");
         RuleFor(x => x.FileName)
-            .NotEmpty().WithMessage("File name is required.")
-            .MaximumLength(260).WithMessage("File name cannot exceed 260 characters.")
+            .NotEmpty()
+            .WithMessage("File name is required.")
+            .MaximumLength(260)
+            .WithMessage("File name cannot exceed 260 characters.")
             .Must(name => AllowedExtensions.Contains(Path.GetExtension(name).ToLowerInvariant()))
-            .WithMessage("Unsupported file extension. Allowed: .pdf, .doc, .docx, .png, .jpg, .jpeg, .txt.");
+            .WithMessage(
+                "Unsupported file extension. Allowed: .pdf, .doc, .docx, .png, .jpg, .jpeg, .txt."
+            );
         RuleFor(x => x.FileSize)
-            .GreaterThan(0).WithMessage("Uploaded file cannot be empty.")
-            .LessThanOrEqualTo(MaxFileSizeBytes).WithMessage("File size must not exceed 10 MB.");
+            .GreaterThan(0)
+            .WithMessage("Uploaded file cannot be empty.")
+            .LessThanOrEqualTo(MaxFileSizeBytes)
+            .WithMessage("File size must not exceed 10 MB.");
         RuleFor(x => x.DocumentType).IsInEnum().WithMessage("Invalid document type.");
         RuleFor(x => x.Title).MaximumLength(200).When(x => !string.IsNullOrWhiteSpace(x.Title));
         RuleFor(x => x.Notes).MaximumLength(1000).When(x => !string.IsNullOrWhiteSpace(x.Notes));
@@ -59,9 +75,17 @@ public sealed class UploadCandidateDocumentCommandValidator : AbstractValidator<
 public sealed class UploadCandidateDocumentCommandHandler
     : IRequestHandler<UploadCandidateDocumentCommand, Result<CandidateDocumentResponse>>
 {
-    private static readonly HashSet<string> AllowedExtensions = new(StringComparer.OrdinalIgnoreCase)
+    private static readonly HashSet<string> AllowedExtensions = new(
+        StringComparer.OrdinalIgnoreCase
+    )
     {
-        ".pdf", ".doc", ".docx", ".png", ".jpg", ".jpeg", ".txt"
+        ".pdf",
+        ".doc",
+        ".docx",
+        ".png",
+        ".jpg",
+        ".jpeg",
+        ".txt",
     };
 
     private const long MaxFileSizeBytes = 10L * 1024L * 1024L;
@@ -81,7 +105,8 @@ public sealed class UploadCandidateDocumentCommandHandler
         ILocalizer localizer,
         ICurrentUser currentUser,
         IFileService? fileService = null,
-        IMediaFileRegistrar? mediaFileRegistrar = null)
+        IMediaFileRegistrar? mediaFileRegistrar = null
+    )
     {
         _candidateRepository = candidateRepository;
         _idEncryption = idEncryption;
@@ -94,12 +119,16 @@ public sealed class UploadCandidateDocumentCommandHandler
 
     public async Task<Result<CandidateDocumentResponse>> Handle(
         UploadCandidateDocumentCommand request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var candidateId = _idEncryption.TryDecrypt(request.CandidateId);
         if (candidateId is null || candidateId == Guid.Empty)
         {
-            return Error.NotFound(ErrorCodes.InvalidId, _l["entity.invalidId", new { entity = "Candidate" }]);
+            return Error.NotFound(
+                ErrorCodes.InvalidId,
+                _l["entity.invalidId", new { entity = "Candidate" }]
+            );
         }
 
         var candidate = await _candidateRepository.GetByIdAsync(candidateId.Value, ct);
@@ -112,7 +141,10 @@ public sealed class UploadCandidateDocumentCommandHandler
         {
             if (candidate.TenantId != _currentUser.TenantId)
             {
-                return Error.Forbidden(ErrorCodes.TenantAccessDenied, "Cross-tenant access forbidden.");
+                return Error.Forbidden(
+                    ErrorCodes.TenantAccessDenied,
+                    "Cross-tenant access forbidden."
+                );
             }
         }
         else if (!_currentUser.IsSuperAdmin)
@@ -125,19 +157,24 @@ public sealed class UploadCandidateDocumentCommandHandler
         {
             return Error.Validation(
                 ErrorCodes.ValidationFailed,
-                "Unsupported file extension. Allowed: .pdf, .doc, .docx, .png, .jpg, .jpeg, .txt.");
+                "Unsupported file extension. Allowed: .pdf, .doc, .docx, .png, .jpg, .jpeg, .txt."
+            );
         }
 
         if (request.FileSize <= 0 || request.FileSize > MaxFileSizeBytes)
         {
             return Error.Validation(
                 ErrorCodes.ValidationFailed,
-                "File size must be greater than 0 and at most 10 MB.");
+                "File size must be greater than 0 and at most 10 MB."
+            );
         }
 
         if (_fileService is null)
         {
-            return Error.Problem("FileServiceUnavailable", "File storage service is not available.");
+            return Error.Problem(
+                "FileServiceUnavailable",
+                "File storage service is not available."
+            );
         }
 
         var safeOriginalName = Path.GetFileName(request.FileName!.Trim());
@@ -149,7 +186,8 @@ public sealed class UploadCandidateDocumentCommandHandler
                 safeOriginalName,
                 "hrms-candidate-doc",
                 preferredFileName: null,
-                cancellationToken: ct);
+                cancellationToken: ct
+            );
         }
         catch (InvalidOperationException ex)
         {
@@ -162,16 +200,19 @@ public sealed class UploadCandidateDocumentCommandHandler
 
         if (_mediaFileRegistrar is not null)
         {
-            await _mediaFileRegistrar.RegisterAsync(new MediaFileRegistration(
-                Name: Path.GetFileNameWithoutExtension(safeOriginalName),
-                FileName: Path.GetFileName(savedPath),
-                ContentType: resolvedContentType,
-                Size: request.FileSize,
-                StoragePath: savedPath,
-                PublicUrl: savedPath,
-                TenantId: candidate.TenantId,
-                Owner: new MediaFileOwner("hrms.candidate", candidate.Id)
-            ), ct);
+            await _mediaFileRegistrar.RegisterAsync(
+                new MediaFileRegistration(
+                    Name: Path.GetFileNameWithoutExtension(safeOriginalName),
+                    FileName: Path.GetFileName(savedPath),
+                    ContentType: resolvedContentType,
+                    Size: request.FileSize,
+                    StoragePath: savedPath,
+                    PublicUrl: savedPath,
+                    TenantId: candidate.TenantId,
+                    Owner: new MediaFileOwner("hrms.candidate", candidate.Id)
+                ),
+                ct
+            );
         }
 
         var title = string.IsNullOrWhiteSpace(request.Title)
@@ -189,25 +230,28 @@ public sealed class UploadCandidateDocumentCommandHandler
             FileName = safeOriginalName,
             FileSize = request.FileSize,
             MimeType = resolvedContentType,
-            Notes = request.Notes?.Trim()
+            Notes = request.Notes?.Trim(),
         };
 
         await _candidateRepository.AddDocumentAsync(doc, ct);
 
-        await _candidateRepository.AddActivityAsync(new CandidateActivity
-        {
-            Id = Guid.NewGuid(),
-            TenantId = candidate.TenantId,
-            CandidateId = candidate.Id,
-            ActivityType = "DocumentUploaded",
-            PreviousStatus = candidate.Status,
-            NewStatus = candidate.Status,
-            Summary = $"Uploaded {doc.DocumentType} document '{doc.Title}'.",
-            Details = doc.FileName,
-            PerformedByUserId = _currentUser.Id,
-            PerformedByName = _currentUser.Username,
-            OccurredAtUtc = DateTime.UtcNow
-        }, ct);
+        await _candidateRepository.AddActivityAsync(
+            new CandidateActivity
+            {
+                Id = Guid.NewGuid(),
+                TenantId = candidate.TenantId,
+                CandidateId = candidate.Id,
+                ActivityType = "DocumentUploaded",
+                PreviousStatus = candidate.Status,
+                NewStatus = candidate.Status,
+                Summary = $"Uploaded {doc.DocumentType} document '{doc.Title}'.",
+                Details = doc.FileName,
+                PerformedByUserId = _currentUser.Id,
+                PerformedByName = _currentUser.Username,
+                OccurredAtUtc = DateTime.UtcNow,
+            },
+            ct
+        );
 
         await _unitOfWork.SaveChangesAsync(ct);
 
@@ -222,14 +266,21 @@ public sealed class UploadCandidateDocumentCommandHandler
 public sealed record CreateCandidateDocumentDownloadSessionCommand(
     string CandidateId,
     string DocumentId
-) : ICommand<CandidateDocumentDownloadSessionResponse>, IRequireFeature, IIdempotentCommand, IContainsSecretsInResponse
+)
+    : ICommand<CandidateDocumentDownloadSessionResponse>,
+        IRequireFeature,
+        IIdempotentCommand,
+        IContainsSecretsInResponse
 {
     public string RequiredFeatureName => "Hrms.Enabled";
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 }
 
 public sealed class CreateCandidateDocumentDownloadSessionCommandHandler
-    : IRequestHandler<CreateCandidateDocumentDownloadSessionCommand, Result<CandidateDocumentDownloadSessionResponse>>
+    : IRequestHandler<
+        CreateCandidateDocumentDownloadSessionCommand,
+        Result<CandidateDocumentDownloadSessionResponse>
+    >
 {
     private readonly ICandidateRepository _candidateRepository;
     private readonly IIdEncryptionService _idEncryption;
@@ -242,7 +293,8 @@ public sealed class CreateCandidateDocumentDownloadSessionCommandHandler
         IIdEncryptionService idEncryption,
         IDownloadService downloadService,
         ILocalizer localizer,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser
+    )
     {
         _candidateRepository = candidateRepository;
         _idEncryption = idEncryption;
@@ -253,18 +305,25 @@ public sealed class CreateCandidateDocumentDownloadSessionCommandHandler
 
     public async Task<Result<CandidateDocumentDownloadSessionResponse>> Handle(
         CreateCandidateDocumentDownloadSessionCommand request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var candidateId = _idEncryption.TryDecrypt(request.CandidateId);
         if (candidateId is null || candidateId == Guid.Empty)
         {
-            return Error.NotFound(ErrorCodes.InvalidId, _l["entity.invalidId", new { entity = "Candidate" }]);
+            return Error.NotFound(
+                ErrorCodes.InvalidId,
+                _l["entity.invalidId", new { entity = "Candidate" }]
+            );
         }
 
         var documentId = _idEncryption.TryDecrypt(request.DocumentId);
         if (documentId is null || documentId == Guid.Empty)
         {
-            return Error.NotFound(ErrorCodes.InvalidId, _l["entity.invalidId", new { entity = "Document" }]);
+            return Error.NotFound(
+                ErrorCodes.InvalidId,
+                _l["entity.invalidId", new { entity = "Document" }]
+            );
         }
 
         var candidate = await _candidateRepository.GetByIdAsync(candidateId.Value, ct);
@@ -277,7 +336,10 @@ public sealed class CreateCandidateDocumentDownloadSessionCommandHandler
         {
             if (candidate.TenantId != _currentUser.TenantId)
             {
-                return Error.Forbidden(ErrorCodes.TenantAccessDenied, "Cross-tenant access forbidden.");
+                return Error.Forbidden(
+                    ErrorCodes.TenantAccessDenied,
+                    "Cross-tenant access forbidden."
+                );
             }
         }
         else if (!_currentUser.IsSuperAdmin)
@@ -292,7 +354,11 @@ public sealed class CreateCandidateDocumentDownloadSessionCommandHandler
         }
 
         var expiration = TimeSpan.FromMinutes(10);
-        var sessionId = await _downloadService.CreateDownloadSessionAsync(doc.DocumentMediaId, expiration, ct);
+        var sessionId = await _downloadService.CreateDownloadSessionAsync(
+            doc.DocumentMediaId,
+            expiration,
+            ct
+        );
         var downloadUrl = $"/api/v1/downloads/session/{sessionId}";
 
         return new CandidateDocumentDownloadSessionResponse(
@@ -307,17 +373,19 @@ public sealed class CreateCandidateDocumentDownloadSessionCommandHandler
 //  Delete Candidate Document
 // ═══════════════════════════════════════════════════════════════════════════
 
-public sealed record DeleteCandidateDocumentCommand(
-    string CandidateId,
-    string DocumentId
-) : ICommand, IInvalidatesCache, IRequireFeature, IIdempotentCommand
+public sealed record DeleteCandidateDocumentCommand(string CandidateId, string DocumentId)
+    : ICommand,
+        IInvalidatesCache,
+        IRequireFeature,
+        IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Hrms.Enabled";
     public string[] CachePrefixesToInvalidate => ["Candidates:"];
 }
 
-public sealed class DeleteCandidateDocumentCommandHandler : IRequestHandler<DeleteCandidateDocumentCommand, Result>
+public sealed class DeleteCandidateDocumentCommandHandler
+    : IRequestHandler<DeleteCandidateDocumentCommand, Result>
 {
     private readonly ICandidateRepository _candidateRepository;
     private readonly IIdEncryptionService _idEncryption;
@@ -330,7 +398,8 @@ public sealed class DeleteCandidateDocumentCommandHandler : IRequestHandler<Dele
         IIdEncryptionService idEncryption,
         IHrmsUnitOfWork unitOfWork,
         ILocalizer localizer,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser
+    )
     {
         _candidateRepository = candidateRepository;
         _idEncryption = idEncryption;
@@ -344,13 +413,19 @@ public sealed class DeleteCandidateDocumentCommandHandler : IRequestHandler<Dele
         var candidateId = _idEncryption.TryDecrypt(request.CandidateId);
         if (candidateId is null || candidateId == Guid.Empty)
         {
-            return Error.NotFound(ErrorCodes.InvalidId, _l["entity.invalidId", new { entity = "Candidate" }]);
+            return Error.NotFound(
+                ErrorCodes.InvalidId,
+                _l["entity.invalidId", new { entity = "Candidate" }]
+            );
         }
 
         var documentId = _idEncryption.TryDecrypt(request.DocumentId);
         if (documentId is null || documentId == Guid.Empty)
         {
-            return Error.NotFound(ErrorCodes.InvalidId, _l["entity.invalidId", new { entity = "Document" }]);
+            return Error.NotFound(
+                ErrorCodes.InvalidId,
+                _l["entity.invalidId", new { entity = "Document" }]
+            );
         }
 
         var candidate = await _candidateRepository.GetByIdAsync(candidateId.Value, ct);
@@ -363,7 +438,10 @@ public sealed class DeleteCandidateDocumentCommandHandler : IRequestHandler<Dele
         {
             if (candidate.TenantId != _currentUser.TenantId)
             {
-                return Error.Forbidden(ErrorCodes.TenantAccessDenied, "Cross-tenant access forbidden.");
+                return Error.Forbidden(
+                    ErrorCodes.TenantAccessDenied,
+                    "Cross-tenant access forbidden."
+                );
             }
         }
         else if (!_currentUser.IsSuperAdmin)
@@ -379,20 +457,23 @@ public sealed class DeleteCandidateDocumentCommandHandler : IRequestHandler<Dele
 
         _candidateRepository.DeleteDocument(doc);
 
-        await _candidateRepository.AddActivityAsync(new CandidateActivity
-        {
-            Id = Guid.NewGuid(),
-            TenantId = candidate.TenantId,
-            CandidateId = candidate.Id,
-            ActivityType = "DocumentDeleted",
-            PreviousStatus = candidate.Status,
-            NewStatus = candidate.Status,
-            Summary = $"Removed {doc.DocumentType} document '{doc.Title}'.",
-            Details = doc.FileName,
-            PerformedByUserId = _currentUser.Id,
-            PerformedByName = _currentUser.Username,
-            OccurredAtUtc = DateTime.UtcNow
-        }, ct);
+        await _candidateRepository.AddActivityAsync(
+            new CandidateActivity
+            {
+                Id = Guid.NewGuid(),
+                TenantId = candidate.TenantId,
+                CandidateId = candidate.Id,
+                ActivityType = "DocumentDeleted",
+                PreviousStatus = candidate.Status,
+                NewStatus = candidate.Status,
+                Summary = $"Removed {doc.DocumentType} document '{doc.Title}'.",
+                Details = doc.FileName,
+                PerformedByUserId = _currentUser.Id,
+                PerformedByName = _currentUser.Username,
+                OccurredAtUtc = DateTime.UtcNow,
+            },
+            ct
+        );
 
         await _unitOfWork.SaveChangesAsync(ct);
 
@@ -410,10 +491,9 @@ public sealed record CandidateDocumentFileResponse(
     string FileName
 );
 
-public sealed record GetCandidateDocumentFileQuery(
-    string CandidateId,
-    string DocumentId
-) : IQuery<Result<CandidateDocumentFileResponse>>, IRequireFeature
+public sealed record GetCandidateDocumentFileQuery(string CandidateId, string DocumentId)
+    : IQuery<Result<CandidateDocumentFileResponse>>,
+        IRequireFeature
 {
     public string RequiredFeatureName => "Hrms.Enabled";
 }
@@ -432,7 +512,8 @@ public sealed class GetCandidateDocumentFileQueryHandler
         IIdEncryptionService idEncryption,
         IDownloadService downloadService,
         ILocalizer localizer,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser
+    )
     {
         _candidateRepository = candidateRepository;
         _idEncryption = idEncryption;
@@ -443,18 +524,25 @@ public sealed class GetCandidateDocumentFileQueryHandler
 
     public async Task<Result<CandidateDocumentFileResponse>> Handle(
         GetCandidateDocumentFileQuery request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var candidateId = _idEncryption.TryDecrypt(request.CandidateId);
         if (candidateId is null || candidateId == Guid.Empty)
         {
-            return Error.NotFound(ErrorCodes.InvalidId, _l["entity.invalidId", new { entity = "Candidate" }]);
+            return Error.NotFound(
+                ErrorCodes.InvalidId,
+                _l["entity.invalidId", new { entity = "Candidate" }]
+            );
         }
 
         var documentId = _idEncryption.TryDecrypt(request.DocumentId);
         if (documentId is null || documentId == Guid.Empty)
         {
-            return Error.NotFound(ErrorCodes.InvalidId, _l["entity.invalidId", new { entity = "Document" }]);
+            return Error.NotFound(
+                ErrorCodes.InvalidId,
+                _l["entity.invalidId", new { entity = "Document" }]
+            );
         }
 
         var candidate = await _candidateRepository.GetByIdAsync(candidateId.Value, ct);
@@ -467,7 +555,10 @@ public sealed class GetCandidateDocumentFileQueryHandler
         {
             if (candidate.TenantId != _currentUser.TenantId)
             {
-                return Error.Forbidden(ErrorCodes.TenantAccessDenied, "Cross-tenant access forbidden.");
+                return Error.Forbidden(
+                    ErrorCodes.TenantAccessDenied,
+                    "Cross-tenant access forbidden."
+                );
             }
         }
         else if (!_currentUser.IsSuperAdmin)

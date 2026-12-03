@@ -68,10 +68,7 @@ public record RenewEmploymentContractRequest(
     string AmendmentReason
 );
 
-public record TerminateEmploymentContractRequest(
-    DateTime TerminationDate,
-    string Reason
-);
+public record TerminateEmploymentContractRequest(DateTime TerminationDate, string Reason);
 
 public record UpdateEmploymentContractDraftRequest(
     string? ContractNumber,

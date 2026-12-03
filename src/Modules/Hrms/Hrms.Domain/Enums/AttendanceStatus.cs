@@ -6,5 +6,5 @@ public enum AttendanceStatus
     Incomplete = 1,
     NeedsReview = 2,
     Absent = 3,
-    OnLeave = 4
+    OnLeave = 4,
 }

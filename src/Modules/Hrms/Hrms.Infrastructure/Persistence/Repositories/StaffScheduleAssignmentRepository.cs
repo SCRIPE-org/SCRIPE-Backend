@@ -6,11 +6,17 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hrms.Infrastructure.Persistence.Repositories;
 
-public class StaffScheduleAssignmentRepository : Repository<StaffScheduleAssignment, Guid>, IStaffScheduleAssignmentRepository
+public class StaffScheduleAssignmentRepository
+    : Repository<StaffScheduleAssignment, Guid>,
+        IStaffScheduleAssignmentRepository
 {
-    public StaffScheduleAssignmentRepository(HrmsDbContext context) : base(context) { }
+    public StaffScheduleAssignmentRepository(HrmsDbContext context)
+        : base(context) { }
 
-    public Task<List<StaffScheduleAssignment>> GetByStaffMemberIdAsync(Guid staffMemberId, CancellationToken ct = default)
+    public Task<List<StaffScheduleAssignment>> GetByStaffMemberIdAsync(
+        Guid staffMemberId,
+        CancellationToken ct = default
+    )
     {
         return AsNoTracking()
             .Include(a => a.WorkSchedule)
@@ -21,17 +27,23 @@ public class StaffScheduleAssignmentRepository : Repository<StaffScheduleAssignm
             .ToListAsync(ct);
     }
 
-    public Task<StaffScheduleAssignment?> GetPrimaryForDateAsync(Guid staffMemberId, DateOnly date, CancellationToken ct = default)
+    public Task<StaffScheduleAssignment?> GetPrimaryForDateAsync(
+        Guid staffMemberId,
+        DateOnly date,
+        CancellationToken ct = default
+    )
     {
         return AsNoTracking()
             .Include(a => a.WorkSchedule)
                 .ThenInclude(w => w.Days)
             .Where(new NotDeletedSpec<StaffScheduleAssignment>())
-            .Where(a => a.StaffMemberId == staffMemberId
-                     && a.IsActive
-                     && a.IsPrimary
-                     && a.EffectiveStartDate <= date
-                     && (a.EffectiveEndDate == null || a.EffectiveEndDate >= date))
+            .Where(a =>
+                a.StaffMemberId == staffMemberId
+                && a.IsActive
+                && a.IsPrimary
+                && a.EffectiveStartDate <= date
+                && (a.EffectiveEndDate == null || a.EffectiveEndDate >= date)
+            )
             .OrderByDescending(a => a.EffectiveStartDate)
             .FirstOrDefaultAsync(ct);
     }

@@ -42,7 +42,8 @@ public sealed class StaffMemberCreationService : IStaffMemberCreationService
         ILocalizer localizer,
         IFeatureChecker featureChecker,
         IEmploymentLifecycleChangeRepository? lifecycleRepository = null,
-        ISequenceGenerator? sequenceGenerator = null)
+        ISequenceGenerator? sequenceGenerator = null
+    )
     {
         _repository = repository;
         _idEncryption = idEncryption;
@@ -60,7 +61,8 @@ public sealed class StaffMemberCreationService : IStaffMemberCreationService
 
     public async Task<Result<StaffMemberCreationResult>> CreateAsync(
         StaffMemberCreationInput input,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var tenantId = input.TenantId;
         if (tenantId == Guid.Empty)
@@ -71,10 +73,16 @@ public sealed class StaffMemberCreationService : IStaffMemberCreationService
         var maxStaff = await _featureChecker.GetLimitAsync(tenantId, "Hrms.Staff.MaxPerTenant", ct);
         if (maxStaff >= 0)
         {
-            var currentCount = await _repository.CountAsync(x => x.TenantId == tenantId && !x.IsDeleted, ct);
+            var currentCount = await _repository.CountAsync(
+                x => x.TenantId == tenantId && !x.IsDeleted,
+                ct
+            );
             if (currentCount >= maxStaff)
             {
-                return Error.Validation(ErrorCodes.ValidationFailed, $"Maximum staff profiles limit reached ({maxStaff}).");
+                return Error.Validation(
+                    ErrorCodes.ValidationFailed,
+                    $"Maximum staff profiles limit reached ({maxStaff})."
+                );
             }
         }
 
@@ -87,13 +95,22 @@ public sealed class StaffMemberCreationService : IStaffMemberCreationService
             {
                 return Error.NotFound(
                     ErrorCodes.InvalidId,
-                    _l["entity.invalidId", new { entity = _l.Entity("user") }]);
+                    _l["entity.invalidId", new { entity = _l.Entity("user") }]
+                );
             }
 
-            var adminResult = await _adminReader.GetByIdAsync(tenantId, decryptedIdentityUserId.Value, ct);
+            var adminResult = await _adminReader.GetByIdAsync(
+                tenantId,
+                decryptedIdentityUserId.Value,
+                ct
+            );
             if (adminResult.IsFailure)
             {
-                var userResult = await _userReader.GetByIdAsync(tenantId, decryptedIdentityUserId.Value, ct);
+                var userResult = await _userReader.GetByIdAsync(
+                    tenantId,
+                    decryptedIdentityUserId.Value,
+                    ct
+                );
                 if (userResult.IsFailure)
                 {
                     return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user"));
@@ -114,28 +131,33 @@ public sealed class StaffMemberCreationService : IStaffMemberCreationService
                     EmployeeSequenceKey,
                     EmployeeSequencePattern,
                     SequenceResetPeriod.None,
-                    ct);
+                    ct
+                );
 
                 // Ensure durability if existing tenant records predated SequenceGenerator seeding
                 if (await _repository.GetByCodeAsync(employeeCode, tenantId, ct) is not null)
                 {
                     var fallbackCode = await _repository.GetNextEmployeeCodeAsync(tenantId, ct);
-                    if (fallbackCode.StartsWith("EMP-", StringComparison.OrdinalIgnoreCase) &&
-                        long.TryParse(fallbackCode.AsSpan(4), out var nextNumeric) &&
-                        nextNumeric > 1)
+                    if (
+                        fallbackCode.StartsWith("EMP-", StringComparison.OrdinalIgnoreCase)
+                        && long.TryParse(fallbackCode.AsSpan(4), out var nextNumeric)
+                        && nextNumeric > 1
+                    )
                     {
                         await _sequenceGenerator.EnsureFloorAsync(
                             tenantId,
                             EmployeeSequenceKey,
                             nextNumeric - 1,
                             SequenceResetPeriod.None,
-                            ct);
+                            ct
+                        );
                         employeeCode = await _sequenceGenerator.NextAsync(
                             tenantId,
                             EmployeeSequenceKey,
                             EmployeeSequencePattern,
                             SequenceResetPeriod.None,
-                            ct);
+                            ct
+                        );
                     }
                     else
                     {
@@ -167,7 +189,10 @@ public sealed class StaffMemberCreationService : IStaffMemberCreationService
             var decrypted = _idEncryption.TryDecrypt(input.HomeBranchId);
             if (decrypted is null || decrypted == Guid.Empty)
             {
-                return Error.NotFound(ErrorCodes.InvalidId, _l["entity.invalidId", new { entity = "Branch" }]);
+                return Error.NotFound(
+                    ErrorCodes.InvalidId,
+                    _l["entity.invalidId", new { entity = "Branch" }]
+                );
             }
             homeBranchGuid = decrypted.Value;
         }
@@ -185,7 +210,10 @@ public sealed class StaffMemberCreationService : IStaffMemberCreationService
             }
             if (!branchResult.Value.IsActive)
             {
-                return Error.Validation(ErrorCodes.ValidationFailed, "Cannot assign employee to an inactive branch.");
+                return Error.Validation(
+                    ErrorCodes.ValidationFailed,
+                    "Cannot assign employee to an inactive branch."
+                );
             }
             homeBranchName = branchResult.Value.Name;
         }
@@ -198,11 +226,17 @@ public sealed class StaffMemberCreationService : IStaffMemberCreationService
             var decrypted = _idEncryption.TryDecrypt(input.PrimaryDepartmentId);
             if (decrypted is null || decrypted == Guid.Empty)
             {
-                return Error.NotFound(ErrorCodes.InvalidId, _l["entity.invalidId", new { entity = "Department" }]);
+                return Error.NotFound(
+                    ErrorCodes.InvalidId,
+                    _l["entity.invalidId", new { entity = "Department" }]
+                );
             }
             primaryDeptGuid = decrypted.Value;
         }
-        else if (input.PrimaryDepartmentGuid.HasValue && input.PrimaryDepartmentGuid.Value != Guid.Empty)
+        else if (
+            input.PrimaryDepartmentGuid.HasValue
+            && input.PrimaryDepartmentGuid.Value != Guid.Empty
+        )
         {
             primaryDeptGuid = input.PrimaryDepartmentGuid.Value;
         }
@@ -211,20 +245,33 @@ public sealed class StaffMemberCreationService : IStaffMemberCreationService
         {
             if (!homeBranchGuid.HasValue)
             {
-                return Error.Validation(ErrorCodes.ValidationFailed, "Home branch is required when assigning a primary department.");
+                return Error.Validation(
+                    ErrorCodes.ValidationFailed,
+                    "Home branch is required when assigning a primary department."
+                );
             }
-            var deptResult = await _departmentReader.GetByIdAsync(tenantId, primaryDeptGuid.Value, ct);
+            var deptResult = await _departmentReader.GetByIdAsync(
+                tenantId,
+                primaryDeptGuid.Value,
+                ct
+            );
             if (deptResult.IsFailure)
             {
                 return Error.NotFound(ErrorCodes.NotFound, "Department not found in tenant.");
             }
             if (!deptResult.Value.IsActive)
             {
-                return Error.Validation(ErrorCodes.ValidationFailed, "Cannot assign employee to an inactive department.");
+                return Error.Validation(
+                    ErrorCodes.ValidationFailed,
+                    "Cannot assign employee to an inactive department."
+                );
             }
             if (deptResult.Value.BranchId != homeBranchGuid.Value)
             {
-                return Error.Validation(ErrorCodes.ValidationFailed, "Primary department must belong to the selected home branch.");
+                return Error.Validation(
+                    ErrorCodes.ValidationFailed,
+                    "Primary department must belong to the selected home branch."
+                );
             }
             primaryDeptName = !string.IsNullOrWhiteSpace(deptResult.Value.NameEn)
                 ? deptResult.Value.NameEn
@@ -237,29 +284,47 @@ public sealed class StaffMemberCreationService : IStaffMemberCreationService
         {
             foreach (var rawId in input.AdditionalDepartmentIds)
             {
-                if (string.IsNullOrWhiteSpace(rawId)) continue;
+                if (string.IsNullOrWhiteSpace(rawId))
+                    continue;
                 if (!homeBranchGuid.HasValue)
                 {
-                    return Error.Validation(ErrorCodes.ValidationFailed, "Home branch is required when assigning additional departments.");
+                    return Error.Validation(
+                        ErrorCodes.ValidationFailed,
+                        "Home branch is required when assigning additional departments."
+                    );
                 }
                 var decrypted = _idEncryption.TryDecrypt(rawId);
                 if (decrypted is null || decrypted == Guid.Empty)
                 {
-                    return Error.NotFound(ErrorCodes.InvalidId, _l["entity.invalidId", new { entity = "Department" }]);
+                    return Error.NotFound(
+                        ErrorCodes.InvalidId,
+                        _l["entity.invalidId", new { entity = "Department" }]
+                    );
                 }
-                if (decrypted.Value == primaryDeptGuid) continue;
-                var deptResult = await _departmentReader.GetByIdAsync(tenantId, decrypted.Value, ct);
+                if (decrypted.Value == primaryDeptGuid)
+                    continue;
+                var deptResult = await _departmentReader.GetByIdAsync(
+                    tenantId,
+                    decrypted.Value,
+                    ct
+                );
                 if (deptResult.IsFailure)
                 {
                     return Error.NotFound(ErrorCodes.NotFound, "Department not found in tenant.");
                 }
                 if (!deptResult.Value.IsActive)
                 {
-                    return Error.Validation(ErrorCodes.ValidationFailed, "Cannot assign employee to an inactive additional department.");
+                    return Error.Validation(
+                        ErrorCodes.ValidationFailed,
+                        "Cannot assign employee to an inactive additional department."
+                    );
                 }
                 if (deptResult.Value.BranchId != homeBranchGuid.Value)
                 {
-                    return Error.Validation(ErrorCodes.ValidationFailed, "Additional departments must belong to the selected home branch.");
+                    return Error.Validation(
+                        ErrorCodes.ValidationFailed,
+                        "Additional departments must belong to the selected home branch."
+                    );
                 }
                 if (!additionalDeptGuids.Contains(decrypted.Value))
                 {
@@ -276,7 +341,10 @@ public sealed class StaffMemberCreationService : IStaffMemberCreationService
             var decrypted = _idEncryption.TryDecrypt(input.JobDefinitionId);
             if (decrypted is null || decrypted == Guid.Empty)
             {
-                return Error.NotFound(ErrorCodes.InvalidId, _l["entity.invalidId", new { entity = "Job Position" }]);
+                return Error.NotFound(
+                    ErrorCodes.InvalidId,
+                    _l["entity.invalidId", new { entity = "Job Position" }]
+                );
             }
             jobDefGuid = decrypted.Value;
         }
@@ -302,7 +370,10 @@ public sealed class StaffMemberCreationService : IStaffMemberCreationService
             var decrypted = _idEncryption.TryDecrypt(input.JobGradeId);
             if (decrypted is null || decrypted == Guid.Empty)
             {
-                return Error.NotFound(ErrorCodes.InvalidId, _l["entity.invalidId", new { entity = "Job Grade" }]);
+                return Error.NotFound(
+                    ErrorCodes.InvalidId,
+                    _l["entity.invalidId", new { entity = "Job Grade" }]
+                );
             }
             jobGradeGuid = decrypted.Value;
         }
@@ -327,7 +398,10 @@ public sealed class StaffMemberCreationService : IStaffMemberCreationService
             var decrypted = _idEncryption.TryDecrypt(input.DirectManagerId);
             if (decrypted is null || decrypted == Guid.Empty)
             {
-                return Error.NotFound(ErrorCodes.InvalidId, _l["entity.invalidId", new { entity = _l.Entity("staffMember") }]);
+                return Error.NotFound(
+                    ErrorCodes.InvalidId,
+                    _l["entity.invalidId", new { entity = _l.Entity("staffMember") }]
+                );
             }
             var manager = await _repository.GetByIdAsync(decrypted.Value, ct);
             if (manager == null || manager.IsDeleted || manager.TenantId != tenantId)
@@ -338,23 +412,32 @@ public sealed class StaffMemberCreationService : IStaffMemberCreationService
         }
 
         var fullName = string.IsNullOrWhiteSpace(input.FullName)
-            ? (!string.IsNullOrWhiteSpace(input.FirstName) || !string.IsNullOrWhiteSpace(input.LastName)
-                ? $"{input.FirstName} {input.LastName}".Trim()
-                : null)
+            ? (
+                !string.IsNullOrWhiteSpace(input.FirstName)
+                || !string.IsNullOrWhiteSpace(input.LastName)
+                    ? $"{input.FirstName} {input.LastName}".Trim()
+                    : null
+            )
             : input.FullName.Trim();
 
         var firstName = !string.IsNullOrWhiteSpace(input.FirstName)
             ? input.FirstName.Trim()
             : (fullName ?? string.Empty);
-        if (firstName.Length > 200) firstName = firstName.Substring(0, 200);
+        if (firstName.Length > 200)
+            firstName = firstName.Substring(0, 200);
 
         var lastName = !string.IsNullOrWhiteSpace(input.LastName)
             ? input.LastName.Trim()
             : string.Empty;
-        if (lastName.Length > 200) lastName = lastName.Substring(0, 200);
+        if (lastName.Length > 200)
+            lastName = lastName.Substring(0, 200);
 
         var jobTitle = input.JobTitle;
-        if (string.IsNullOrWhiteSpace(jobTitle) && resolvedJobDef != null && !string.IsNullOrWhiteSpace(resolvedJobDef.Title))
+        if (
+            string.IsNullOrWhiteSpace(jobTitle)
+            && resolvedJobDef != null
+            && !string.IsNullOrWhiteSpace(resolvedJobDef.Title)
+        )
         {
             jobTitle = resolvedJobDef.Title;
         }
@@ -382,7 +465,10 @@ public sealed class StaffMemberCreationService : IStaffMemberCreationService
             IsActive = input.IsActive,
             ProbationStartDate = input.ProbationStartDate,
             ProbationEndDate = input.ProbationEndDate,
-            ProbationOutcome = input.ProbationStartDate.HasValue || input.ProbationEndDate.HasValue ? "Pending" : null,
+            ProbationOutcome =
+                input.ProbationStartDate.HasValue || input.ProbationEndDate.HasValue
+                    ? "Pending"
+                    : null,
         };
 
         await _repository.AddAsync(entity, ct);
@@ -391,8 +477,10 @@ public sealed class StaffMemberCreationService : IStaffMemberCreationService
         if (_lifecycleRepository != null)
         {
             var orgParts = new List<string>();
-            if (!string.IsNullOrWhiteSpace(homeBranchName)) orgParts.Add($"Branch: {homeBranchName}");
-            if (!string.IsNullOrWhiteSpace(primaryDeptName)) orgParts.Add($"Dept: {primaryDeptName}");
+            if (!string.IsNullOrWhiteSpace(homeBranchName))
+                orgParts.Add($"Branch: {homeBranchName}");
+            if (!string.IsNullOrWhiteSpace(primaryDeptName))
+                orgParts.Add($"Dept: {primaryDeptName}");
             var orgSuffix = orgParts.Count > 0 ? $" | {string.Join(", ", orgParts)}" : string.Empty;
 
             hireChange = new EmploymentLifecycleChange
@@ -401,13 +489,16 @@ public sealed class StaffMemberCreationService : IStaffMemberCreationService
                 StaffMemberId = entity.Id,
                 ChangeType = "Hire",
                 EffectiveDate = entity.HireDate.Date,
-                Reason = string.IsNullOrWhiteSpace(input.HireReason) ? "New hire onboarding" : input.HireReason.Trim(),
+                Reason = string.IsNullOrWhiteSpace(input.HireReason)
+                    ? "New hire onboarding"
+                    : input.HireReason.Trim(),
                 NewHomeBranchId = entity.HomeBranchId,
                 NewPrimaryDepartmentId = entity.PrimaryDepartmentId,
                 NewJobDefinitionId = entity.JobDefinitionId,
                 NewJobGradeId = entity.JobGradeId,
                 NewDirectManagerId = entity.DirectManagerId,
-                NewSummary = $"Hired as {entity.JobTitle ?? "Unassigned"} ({entity.EmployeeCode}){orgSuffix}"
+                NewSummary =
+                    $"Hired as {entity.JobTitle ?? "Unassigned"} ({entity.EmployeeCode}){orgSuffix}",
             };
             await _lifecycleRepository.AddAsync(hireChange, ct);
         }

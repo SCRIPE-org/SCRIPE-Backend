@@ -23,14 +23,9 @@ public record PayrollPeriodResponse(
     PayrollRunStatus? LatestRunStatus
 );
 
-public record GenerateDraftPayrollRunRequest(
-    string PayrollPeriodId,
-    string? Notes = null
-);
+public record GenerateDraftPayrollRunRequest(string PayrollPeriodId, string? Notes = null);
 
-public record RecalculateDraftPayrollRunRequest(
-    string? Notes = null
-);
+public record RecalculateDraftPayrollRunRequest(string? Notes = null);
 
 public record FinalizePayrollRunRequest(
     string? Notes = null,

@@ -13,14 +13,19 @@ public record DepartmentSummary(
     bool IsActive,
     string? Code = null,
     string? NameEn = null,
-    string? NameAr = null);
+    string? NameAr = null
+);
 
 /// <summary>
 /// Cross-module read contract for Department entities owned by OrganizationCore.
 /// </summary>
 public interface IDepartmentReader
 {
-    Task<Result<DepartmentSummary>> GetByIdAsync(Guid tenantId, Guid departmentId, CancellationToken ct = default);
+    Task<Result<DepartmentSummary>> GetByIdAsync(
+        Guid tenantId,
+        Guid departmentId,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Resolves multiple departments for a single tenant in one batched query.
@@ -28,7 +33,8 @@ public interface IDepartmentReader
     async Task<IReadOnlyDictionary<Guid, DepartmentSummary>> GetByIdsAsync(
         Guid tenantId,
         IEnumerable<Guid> departmentIds,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var results = new Dictionary<Guid, DepartmentSummary>();
         if (departmentIds is null || tenantId == Guid.Empty)

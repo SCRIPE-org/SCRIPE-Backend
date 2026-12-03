@@ -69,6 +69,6 @@ public class PayrollEmployeeResult : AuditableEntity<Guid>, ITenantAwareEntity
     // Navigation properties
     public virtual PayrollRun? PayrollRun { get; set; }
     public virtual StaffMember? StaffMember { get; set; }
-    public virtual ICollection<PayrollLineItem> LineItems { get; set; } = new List<PayrollLineItem>();
+    public virtual ICollection<PayrollLineItem> LineItems { get; set; } =
+        new List<PayrollLineItem>();
 }
-

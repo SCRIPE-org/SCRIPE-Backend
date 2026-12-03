@@ -13,9 +13,10 @@ namespace Hrms.Application.Commands;
 
 // ── 1. Execute Annual Leave Carryover Command ──
 
-public sealed record ExecuteAnnualLeaveCarryoverCommand(
-    ExecuteCarryoverRequest Request
-) : ICommand<ExecuteCarryoverResponse>, IRequireFeature, IIdempotentCommand
+public sealed record ExecuteAnnualLeaveCarryoverCommand(ExecuteCarryoverRequest Request)
+    : ICommand<ExecuteCarryoverResponse>,
+        IRequireFeature,
+        IIdempotentCommand
 {
     public string RequiredFeatureName => "Hrms.Enabled";
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
@@ -37,7 +38,8 @@ public sealed class ExecuteAnnualLeaveCarryoverCommandHandler
         IStaffMemberRepository staffRepository,
         IHrmsUnitOfWork uow,
         ICurrentUser currentUser,
-        IIdEncryptionService idEncryption)
+        IIdEncryptionService idEncryption
+    )
     {
         _balanceRepository = balanceRepository;
         _movementRepository = movementRepository;
@@ -49,12 +51,16 @@ public sealed class ExecuteAnnualLeaveCarryoverCommandHandler
 
     public async Task<Result<ExecuteCarryoverResponse>> Handle(
         ExecuteAnnualLeaveCarryoverCommand command,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var req = command.Request;
         if (req.FromYear >= req.ToYear)
         {
-            return Error.Validation("InvalidYearSequence", "FromYear must be strictly earlier than ToYear.");
+            return Error.Validation(
+                "InvalidYearSequence",
+                "FromYear must be strictly earlier than ToYear."
+            );
         }
 
         Guid? branchId = null;
@@ -63,14 +69,24 @@ public sealed class ExecuteAnnualLeaveCarryoverCommandHandler
             branchId = _idEncryption.TryDecrypt(req.BranchId);
             if (!branchId.HasValue || branchId.Value == Guid.Empty)
             {
-                return Error.Validation(ErrorCodes.InvalidFormat, "Invalid branch filter identifier.");
+                return Error.Validation(
+                    ErrorCodes.InvalidFormat,
+                    "Invalid branch filter identifier."
+                );
             }
         }
 
         var tenantId = _currentUser.TenantId ?? Guid.Empty;
-        var priorYearBalances = await _balanceRepository.GetAllForYearAsync(req.FromYear, branchId, null, ct);
+        var priorYearBalances = await _balanceRepository.GetAllForYearAsync(
+            req.FromYear,
+            branchId,
+            null,
+            ct
+        );
         var staffIds = priorYearBalances.Select(b => b.StaffMemberId).Distinct().ToList();
-        var staffDict = (await _staffRepository.GetByIdsAsync(staffIds, ct)).ToDictionary(s => s.Id);
+        var staffDict = (await _staffRepository.GetByIdsAsync(staffIds, ct)).ToDictionary(s =>
+            s.Id
+        );
 
         decimal maxCap = req.MaxCarryoverCap ?? 15m; // Company policy carryover cap
         var resultItems = new List<CarryoverResultItemDto>();
@@ -86,8 +102,12 @@ public sealed class ExecuteAnnualLeaveCarryoverCommandHandler
                 continue;
             }
 
-            var carryoverInKey = $"carryover-{priorBalance.StaffMemberId}-{req.FromYear}-{req.ToYear}";
-            var existingCarryover = await _movementRepository.GetByIdempotencyKeyAsync(carryoverInKey, ct);
+            var carryoverInKey =
+                $"carryover-{priorBalance.StaffMemberId}-{req.FromYear}-{req.ToYear}";
+            var existingCarryover = await _movementRepository.GetByIdempotencyKeyAsync(
+                carryoverInKey,
+                ct
+            );
             if (existingCarryover is not null)
             {
                 // Already processed carryover for this employee and year range
@@ -104,7 +124,11 @@ public sealed class ExecuteAnnualLeaveCarryoverCommandHandler
 
             bool isProtectedCategory = priorBalance.HasVerifiedDisability;
 
-            var nextBalance = await _balanceRepository.GetByStaffAndYearAsync(priorBalance.StaffMemberId, req.ToYear, ct);
+            var nextBalance = await _balanceRepository.GetByStaffAndYearAsync(
+                priorBalance.StaffMemberId,
+                req.ToYear,
+                ct
+            );
             if (nextBalance is null)
             {
                 nextBalance = new LeaveBalance
@@ -117,7 +141,7 @@ public sealed class ExecuteAnnualLeaveCarryoverCommandHandler
                     CarriedOverDays = eligibleCarry,
                     OpeningBalanceDays = 0,
                     AdjustedDays = 0,
-                    UsedDays = 0
+                    UsedDays = 0,
                 };
                 await _balanceRepository.AddAsync(nextBalance, ct);
             }
@@ -137,18 +161,20 @@ public sealed class ExecuteAnnualLeaveCarryoverCommandHandler
                 MovementType = LeaveBalanceMovementType.Carryover,
                 AmountDays = eligibleCarry,
                 BalanceAfter = nextBalance.RemainingDays,
-                Reason = excessUncarried > 0
-                    ? $"Annual leave roll from {req.FromYear} to {req.ToYear} (carried {eligibleCarry:0.##} days under {maxCap:0.##} cap; {excessUncarried:0.##} days remain outstanding in {req.FromYear} requiring statutory settlement under Law 14/2025 Art. 125)"
-                    : $"Annual leave roll from {req.FromYear} to {req.ToYear} (carried {eligibleCarry:0.##} days)",
+                Reason =
+                    excessUncarried > 0
+                        ? $"Annual leave roll from {req.FromYear} to {req.ToYear} (carried {eligibleCarry:0.##} days under {maxCap:0.##} cap; {excessUncarried:0.##} days remain outstanding in {req.FromYear} requiring statutory settlement under Law 14/2025 Art. 125)"
+                        : $"Annual leave roll from {req.FromYear} to {req.ToYear} (carried {eligibleCarry:0.##} days)",
                 ReferenceId = priorBalance.Id,
-                IdempotencyKey = carryoverInKey
+                IdempotencyKey = carryoverInKey,
             };
             await _movementRepository.AddAsync(movementIn, ct);
 
             // 2. Transfer out eligible carry from prior balance, preserving uncarried days as outstanding entitlement
             priorBalance.DebitUsedDays(eligibleCarry);
 
-            var carryoverOutKey = $"carryover-out-{priorBalance.StaffMemberId}-{req.FromYear}-{req.ToYear}";
+            var carryoverOutKey =
+                $"carryover-out-{priorBalance.StaffMemberId}-{req.FromYear}-{req.ToYear}";
             var movementOut = new LeaveBalanceMovement
             {
                 Id = Guid.NewGuid(),
@@ -158,9 +184,10 @@ public sealed class ExecuteAnnualLeaveCarryoverCommandHandler
                 MovementType = LeaveBalanceMovementType.Carryover,
                 AmountDays = -eligibleCarry,
                 BalanceAfter = priorBalance.RemainingDays,
-                Reason = $"Transferred {eligibleCarry:0.##} days to {req.ToYear} leave balance (Cap: {maxCap:0.##}). {(excessUncarried > 0 ? $"{excessUncarried:0.##} days remain outstanding for statutory settlement under Law 14/2025 Art. 125." : "Prior balance exhausted.")}",
+                Reason =
+                    $"Transferred {eligibleCarry:0.##} days to {req.ToYear} leave balance (Cap: {maxCap:0.##}). {(excessUncarried > 0 ? $"{excessUncarried:0.##} days remain outstanding for statutory settlement under Law 14/2025 Art. 125." : "Prior balance exhausted.")}",
                 ReferenceId = nextBalance.Id,
-                IdempotencyKey = carryoverOutKey
+                IdempotencyKey = carryoverOutKey,
             };
             await _movementRepository.AddAsync(movementOut, ct);
 
@@ -177,18 +204,23 @@ public sealed class ExecuteAnnualLeaveCarryoverCommandHandler
             _balanceRepository.Update(priorBalance);
 
             staffDict.TryGetValue(priorBalance.StaffMemberId, out var staff);
-            var fullName = staff != null ? $"{staff.FirstName} {staff.LastName}".Trim() : _idEncryption.Encrypt(priorBalance.StaffMemberId);
+            var fullName =
+                staff != null
+                    ? $"{staff.FirstName} {staff.LastName}".Trim()
+                    : _idEncryption.Encrypt(priorBalance.StaffMemberId);
 
-            resultItems.Add(new CarryoverResultItemDto(
-                StaffMemberId: _idEncryption.Encrypt(priorBalance.StaffMemberId),
-                StaffFullName: fullName,
-                RemainingFromPriorYear: remainingFromPrior,
-                CarriedOverDays: eligibleCarry,
-                NewTotalBalance: nextBalance.RemainingDays,
-                OutstandingUncarriedDays: excessUncarried,
-                RequiresReview: excessUncarried > 0,
-                ReviewReason: excessUncarried > 0 ? priorBalance.ReviewReason : null
-            ));
+            resultItems.Add(
+                new CarryoverResultItemDto(
+                    StaffMemberId: _idEncryption.Encrypt(priorBalance.StaffMemberId),
+                    StaffFullName: fullName,
+                    RemainingFromPriorYear: remainingFromPrior,
+                    CarriedOverDays: eligibleCarry,
+                    NewTotalBalance: nextBalance.RemainingDays,
+                    OutstandingUncarriedDays: excessUncarried,
+                    RequiresReview: excessUncarried > 0,
+                    ReviewReason: excessUncarried > 0 ? priorBalance.ReviewReason : null
+                )
+            );
 
             grandTotalCarried += eligibleCarry;
             grandTotalOutstanding += excessUncarried;
@@ -196,23 +228,26 @@ public sealed class ExecuteAnnualLeaveCarryoverCommandHandler
 
         await _uow.SaveChangesAsync(ct);
 
-        return Result.Success(new ExecuteCarryoverResponse(
-            FromYear: req.FromYear,
-            ToYear: req.ToYear,
-            ProcessedEmployeesCount: resultItems.Count,
-            TotalCarriedOverDays: grandTotalCarried,
-            CarriedOverBalances: resultItems,
-            TotalOutstandingUncarriedDays: grandTotalOutstanding,
-            EmployeesRequiringReviewCount: reviewCount
-        ));
+        return Result.Success(
+            new ExecuteCarryoverResponse(
+                FromYear: req.FromYear,
+                ToYear: req.ToYear,
+                ProcessedEmployeesCount: resultItems.Count,
+                TotalCarriedOverDays: grandTotalCarried,
+                CarriedOverBalances: resultItems,
+                TotalOutstandingUncarriedDays: grandTotalOutstanding,
+                EmployeesRequiringReviewCount: reviewCount
+            )
+        );
     }
 }
 
 // ── 2. Record Non-Monetary Leave Settlement Command ──
 
-public sealed record RecordLeaveSettlementCommand(
-    RecordSettlementRequest Request
-) : ICommand<RecordSettlementResponse>, IIdempotentCommand, IRequireFeature
+public sealed record RecordLeaveSettlementCommand(RecordSettlementRequest Request)
+    : ICommand<RecordSettlementResponse>,
+        IIdempotentCommand,
+        IRequireFeature
 {
     public string RequiredFeatureName => "Hrms.Enabled";
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
@@ -234,7 +269,8 @@ public sealed class RecordLeaveSettlementCommandHandler
         IStaffMemberRepository staffRepository,
         IHrmsUnitOfWork uow,
         ICurrentUser currentUser,
-        IIdEncryptionService idEncryption)
+        IIdEncryptionService idEncryption
+    )
     {
         _balanceRepository = balanceRepository;
         _movementRepository = movementRepository;
@@ -246,17 +282,24 @@ public sealed class RecordLeaveSettlementCommandHandler
 
     public async Task<Result<RecordSettlementResponse>> Handle(
         RecordLeaveSettlementCommand command,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var req = command.Request;
         if (req.SettledDays <= 0)
         {
-            return Error.Validation("InvalidSettledDays", "Settled days must be strictly greater than 0.");
+            return Error.Validation(
+                "InvalidSettledDays",
+                "Settled days must be strictly greater than 0."
+            );
         }
 
         if (string.IsNullOrWhiteSpace(req.Reason))
         {
-            return Error.Validation("ReasonRequired", "Documented settlement reason or HR exit reference is required.");
+            return Error.Validation(
+                "ReasonRequired",
+                "Documented settlement reason or HR exit reference is required."
+            );
         }
 
         var staffMemberId = _idEncryption.TryDecrypt(req.StaffMemberId);
@@ -271,10 +314,17 @@ public sealed class RecordLeaveSettlementCommandHandler
             return Error.NotFound("StaffNotFound", "Staff member was not found.");
         }
 
-        var balance = await _balanceRepository.GetByStaffAndYearAsync(staffMemberId.Value, req.LeaveYear, ct);
+        var balance = await _balanceRepository.GetByStaffAndYearAsync(
+            staffMemberId.Value,
+            req.LeaveYear,
+            ct
+        );
         if (balance is null)
         {
-            return Error.NotFound("BalanceNotFound", $"Leave balance for staff member in year {req.LeaveYear} was not found.");
+            return Error.NotFound(
+                "BalanceNotFound",
+                $"Leave balance for staff member in year {req.LeaveYear} was not found."
+            );
         }
 
         if (balance.RemainingDays < req.SettledDays)
@@ -292,23 +342,30 @@ public sealed class RecordLeaveSettlementCommandHandler
             ? command.IdempotencyKey.Trim()
             : $"settlement-{staff.Id}-{req.LeaveYear}-{req.SettledDays:0.##}-{req.Reason.Trim()}";
 
-        var existingMovement = await _movementRepository.GetByIdempotencyKeyAsync(idempotencyKey, ct);
+        var existingMovement = await _movementRepository.GetByIdempotencyKeyAsync(
+            idempotencyKey,
+            ct
+        );
         if (existingMovement is not null)
         {
-            return Result.Success(new RecordSettlementResponse(
-                StaffMemberId: _idEncryption.Encrypt(staff.Id),
-                LeaveYear: req.LeaveYear,
-                SettledDays: req.SettledDays,
-                PreviousRemainingDays: existingMovement.BalanceAfter - existingMovement.AmountDays,
-                NewRemainingDays: existingMovement.BalanceAfter,
-                SettlementMovementId: _idEncryption.Encrypt(existingMovement.Id),
-                Reason: req.Reason.Trim(),
-                OutstandingDaysBefore: existingMovement.BalanceAfter - existingMovement.AmountDays,
-                OutstandingDaysAfter: existingMovement.BalanceAfter,
-                EmployeeCode: staff.EmployeeCode,
-                StaffFullName: $"{staff.FirstName} {staff.LastName}".Trim(),
-                SettledAt: existingMovement.CreatedAt
-            ));
+            return Result.Success(
+                new RecordSettlementResponse(
+                    StaffMemberId: _idEncryption.Encrypt(staff.Id),
+                    LeaveYear: req.LeaveYear,
+                    SettledDays: req.SettledDays,
+                    PreviousRemainingDays: existingMovement.BalanceAfter
+                        - existingMovement.AmountDays,
+                    NewRemainingDays: existingMovement.BalanceAfter,
+                    SettlementMovementId: _idEncryption.Encrypt(existingMovement.Id),
+                    Reason: req.Reason.Trim(),
+                    OutstandingDaysBefore: existingMovement.BalanceAfter
+                        - existingMovement.AmountDays,
+                    OutstandingDaysAfter: existingMovement.BalanceAfter,
+                    EmployeeCode: staff.EmployeeCode,
+                    StaffFullName: $"{staff.FirstName} {staff.LastName}".Trim(),
+                    SettledAt: existingMovement.CreatedAt
+                )
+            );
         }
 
         balance.DebitUsedDays(req.SettledDays);
@@ -323,26 +380,29 @@ public sealed class RecordLeaveSettlementCommandHandler
             MovementType = LeaveBalanceMovementType.Settlement,
             AmountDays = -req.SettledDays,
             BalanceAfter = balance.RemainingDays,
-            Reason = $"Non-monetary leave settlement: {req.Reason.Trim()} [Outstanding Before: {prevRemaining:0.##}, Settled: {req.SettledDays:0.##}, Outstanding After: {balance.RemainingDays:0.##}]",
-            IdempotencyKey = idempotencyKey
+            Reason =
+                $"Non-monetary leave settlement: {req.Reason.Trim()} [Outstanding Before: {prevRemaining:0.##}, Settled: {req.SettledDays:0.##}, Outstanding After: {balance.RemainingDays:0.##}]",
+            IdempotencyKey = idempotencyKey,
         };
 
         await _movementRepository.AddAsync(movement, ct);
         await _uow.SaveChangesAsync(ct);
 
-        return Result.Success(new RecordSettlementResponse(
-            StaffMemberId: _idEncryption.Encrypt(staff.Id),
-            LeaveYear: req.LeaveYear,
-            SettledDays: req.SettledDays,
-            PreviousRemainingDays: prevRemaining,
-            NewRemainingDays: balance.RemainingDays,
-            SettlementMovementId: _idEncryption.Encrypt(movement.Id),
-            Reason: req.Reason.Trim(),
-            OutstandingDaysBefore: prevRemaining,
-            OutstandingDaysAfter: balance.RemainingDays,
-            EmployeeCode: staff.EmployeeCode,
-            StaffFullName: $"{staff.FirstName} {staff.LastName}".Trim(),
-            SettledAt: DateTime.UtcNow
-        ));
+        return Result.Success(
+            new RecordSettlementResponse(
+                StaffMemberId: _idEncryption.Encrypt(staff.Id),
+                LeaveYear: req.LeaveYear,
+                SettledDays: req.SettledDays,
+                PreviousRemainingDays: prevRemaining,
+                NewRemainingDays: balance.RemainingDays,
+                SettlementMovementId: _idEncryption.Encrypt(movement.Id),
+                Reason: req.Reason.Trim(),
+                OutstandingDaysBefore: prevRemaining,
+                OutstandingDaysAfter: balance.RemainingDays,
+                EmployeeCode: staff.EmployeeCode,
+                StaffFullName: $"{staff.FirstName} {staff.LastName}".Trim(),
+                SettledAt: DateTime.UtcNow
+            )
+        );
     }
 }

@@ -36,7 +36,10 @@ public class StaffPersonalRecordsController : ControllerBase
     /// </summary>
     [HttpGet("staff/{staffMemberId}")]
     [PermissionRequired("personal-records.view")]
-    public async Task<IActionResult> GetByStaffMember(string staffMemberId, CancellationToken ct = default)
+    public async Task<IActionResult> GetByStaffMember(
+        string staffMemberId,
+        CancellationToken ct = default
+    )
     {
         var result = await _mediator.Send(new GetStaffPersonalRecordQuery(staffMemberId), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
@@ -47,9 +50,16 @@ public class StaffPersonalRecordsController : ControllerBase
     /// </summary>
     [HttpPut("staff/{staffMemberId}")]
     [PermissionRequired("personal-records.update")]
-    public async Task<IActionResult> Upsert(string staffMemberId, [FromBody] UpsertStaffPersonalRecordRequest request, CancellationToken ct = default)
+    public async Task<IActionResult> Upsert(
+        string staffMemberId,
+        [FromBody] UpsertStaffPersonalRecordRequest request,
+        CancellationToken ct = default
+    )
     {
-        var result = await _mediator.Send(new UpsertStaffPersonalRecordCommand(staffMemberId, request), ct);
+        var result = await _mediator.Send(
+            new UpsertStaffPersonalRecordCommand(staffMemberId, request),
+            ct
+        );
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 }

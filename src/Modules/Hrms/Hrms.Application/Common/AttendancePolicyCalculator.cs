@@ -13,7 +13,8 @@ public static class AttendancePolicyCalculator
     public static void ApplyPolicy(
         AttendanceRecord record,
         ShiftTemplate? shiftTemplate = null,
-        WorkSchedule? workSchedule = null)
+        WorkSchedule? workSchedule = null
+    )
     {
         shiftTemplate ??= record.ShiftTemplate;
         workSchedule ??= record.WorkSchedule;
@@ -85,7 +86,10 @@ public static class AttendancePolicyCalculator
                     scheduledStart = dayConfig.StartTime;
                     scheduledEnd = dayConfig.EndTime;
                     expectedDurationHours = dayConfig.ExpectedHours;
-                    isOvernight = dayConfig.StartTime.HasValue && dayConfig.EndTime.HasValue && dayConfig.EndTime.Value < dayConfig.StartTime.Value;
+                    isOvernight =
+                        dayConfig.StartTime.HasValue
+                        && dayConfig.EndTime.HasValue
+                        && dayConfig.EndTime.Value < dayConfig.StartTime.Value;
                 }
             }
         }
@@ -95,15 +99,21 @@ public static class AttendancePolicyCalculator
         {
             var checkInOffset = record.CheckInTime.Value;
             var schedStartDto = new DateTimeOffset(
-                record.Date.Year, record.Date.Month, record.Date.Day,
-                scheduledStart.Value.Hours, scheduledStart.Value.Minutes, scheduledStart.Value.Seconds,
-                checkInOffset.Offset);
+                record.Date.Year,
+                record.Date.Month,
+                record.Date.Day,
+                scheduledStart.Value.Hours,
+                scheduledStart.Value.Minutes,
+                scheduledStart.Value.Seconds,
+                checkInOffset.Offset
+            );
 
             if (checkInOffset > schedStartDto)
             {
                 var lateMins = (int)Math.Floor((checkInOffset - schedStartDto).TotalMinutes);
                 record.LateMinutes = Math.Max(0, lateMins);
-                record.IsLateWithinGrace = record.LateMinutes > 0 && record.LateMinutes <= graceLate;
+                record.IsLateWithinGrace =
+                    record.LateMinutes > 0 && record.LateMinutes <= graceLate;
                 record.IsLateExceedingGrace = record.LateMinutes > graceLate;
             }
             else
@@ -126,15 +136,21 @@ public static class AttendancePolicyCalculator
             var checkOutOffset = record.CheckOutTime.Value;
             var endDate = isOvernight ? record.Date.AddDays(1) : record.Date;
             var schedEndDto = new DateTimeOffset(
-                endDate.Year, endDate.Month, endDate.Day,
-                scheduledEnd.Value.Hours, scheduledEnd.Value.Minutes, scheduledEnd.Value.Seconds,
-                checkOutOffset.Offset);
+                endDate.Year,
+                endDate.Month,
+                endDate.Day,
+                scheduledEnd.Value.Hours,
+                scheduledEnd.Value.Minutes,
+                scheduledEnd.Value.Seconds,
+                checkOutOffset.Offset
+            );
 
             if (checkOutOffset < schedEndDto)
             {
                 var earlyMins = (int)Math.Floor((schedEndDto - checkOutOffset).TotalMinutes);
                 record.EarlyDepartureMinutes = Math.Max(0, earlyMins);
-                record.IsEarlyDepartureWithinGrace = record.EarlyDepartureMinutes > 0 && record.EarlyDepartureMinutes <= graceEarly;
+                record.IsEarlyDepartureWithinGrace =
+                    record.EarlyDepartureMinutes > 0 && record.EarlyDepartureMinutes <= graceEarly;
                 record.IsEarlyDepartureExceedingGrace = record.EarlyDepartureMinutes > graceEarly;
             }
             else

@@ -1,7 +1,7 @@
-using Core.Application.Common;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
-using AstraFlow.Mediator;
+using Core.Application.Common;
 using Hrms.Application.DTOs;
 
 namespace Hrms.Application.Queries;
@@ -26,7 +26,10 @@ public sealed record GetStaffMembersQuery(
 /// <summary>
 /// Get staffMember by ID (Employee Profile) — cached for 10 minutes
 /// </summary>
-public sealed record GetStaffMemberByIdQuery(string Id) : IQuery<Result<StaffMemberResponse>>, ICacheable, IRequireFeature
+public sealed record GetStaffMemberByIdQuery(string Id)
+    : IQuery<Result<StaffMemberResponse>>,
+        ICacheable,
+        IRequireFeature
 {
     public string RequiredFeatureName => "Hrms.Enabled";
     public string CacheKey => $"StaffMembers:{Id}";

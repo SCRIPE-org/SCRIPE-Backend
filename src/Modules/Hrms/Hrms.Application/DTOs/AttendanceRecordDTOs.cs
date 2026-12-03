@@ -97,16 +97,9 @@ public record SubmitAttendanceCorrectionRequest(
     string Reason
 );
 
-public record ApproveOvertimeRequest(
-    int ApprovedMinutes,
-    string? Notes = null
-);
+public record ApproveOvertimeRequest(int ApprovedMinutes, string? Notes = null);
 
-public record ConfirmAbsenceRequest(
-    string StaffMemberId,
-    DateOnly Date,
-    string Reason
-);
+public record ConfirmAbsenceRequest(string StaffMemberId, DateOnly Date, string Reason);
 
 public record AttendanceCorrectionHistoryDto(
     string Id,

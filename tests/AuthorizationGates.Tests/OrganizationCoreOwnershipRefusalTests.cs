@@ -262,16 +262,21 @@ public sealed class OrganizationCoreOwnershipRefusalTests
     }
 
     [Fact]
-    [AuthorizationRefusal(typeof(SetDepartmentStatusCommandHandler),
-        "TENANT_ACCESS_DENIED refuses a null-tenant caller updating department status unless they are a Super Admin")]
+    [AuthorizationRefusal(
+        typeof(SetDepartmentStatusCommandHandler),
+        "TENANT_ACCESS_DENIED refuses a null-tenant caller updating department status unless they are a Super Admin"
+    )]
     public async Task SetDepartmentStatus_ShouldRefuse_WhenCallerHasNoTenantAndIsNotSuperAdmin()
     {
         var departmentId = Guid.NewGuid();
         var entity = new Department { Id = departmentId };
         var caller = FakeCurrentUser.Authenticated();
 
-        var result = await BuildSetDepartmentStatusHandler(caller, entity).Handle(
-            new SetDepartmentStatusCommand(departmentId.ToString(), false), CancellationToken.None);
+        var result = await BuildSetDepartmentStatusHandler(caller, entity)
+            .Handle(
+                new SetDepartmentStatusCommand(departmentId.ToString(), false),
+                CancellationToken.None
+            );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.TenantAccessDenied);
@@ -284,23 +289,28 @@ public sealed class OrganizationCoreOwnershipRefusalTests
         var entity = new Department { Id = departmentId };
         var caller = FakeCurrentUser.SuperAdmin();
 
-        var result = await BuildSetDepartmentStatusHandler(caller, entity).Handle(
-            new SetDepartmentStatusCommand(departmentId.ToString(), false), CancellationToken.None);
+        var result = await BuildSetDepartmentStatusHandler(caller, entity)
+            .Handle(
+                new SetDepartmentStatusCommand(departmentId.ToString(), false),
+                CancellationToken.None
+            );
 
         result.Error?.Code.Should().NotBe(ErrorCodes.TenantAccessDenied);
     }
 
     [Fact]
-    [AuthorizationRefusal(typeof(GetDepartmentByIdQueryHandler),
-        "TENANT_ACCESS_DENIED refuses a null-tenant caller reading a department unless they are a Super Admin")]
+    [AuthorizationRefusal(
+        typeof(GetDepartmentByIdQueryHandler),
+        "TENANT_ACCESS_DENIED refuses a null-tenant caller reading a department unless they are a Super Admin"
+    )]
     public async Task GetDepartmentById_ShouldRefuse_WhenCallerHasNoTenantAndIsNotSuperAdmin()
     {
         var departmentId = Guid.NewGuid();
         var entity = new Department { Id = departmentId };
         var caller = FakeCurrentUser.Authenticated();
 
-        var result = await BuildGetDepartmentByIdHandler(caller, entity).Handle(
-            new GetDepartmentByIdQuery(departmentId.ToString()), CancellationToken.None);
+        var result = await BuildGetDepartmentByIdHandler(caller, entity)
+            .Handle(new GetDepartmentByIdQuery(departmentId.ToString()), CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.TenantAccessDenied);
@@ -313,8 +323,8 @@ public sealed class OrganizationCoreOwnershipRefusalTests
         var entity = new Department { Id = departmentId };
         var caller = FakeCurrentUser.SuperAdmin();
 
-        var result = await BuildGetDepartmentByIdHandler(caller, entity).Handle(
-            new GetDepartmentByIdQuery(departmentId.ToString()), CancellationToken.None);
+        var result = await BuildGetDepartmentByIdHandler(caller, entity)
+            .Handle(new GetDepartmentByIdQuery(departmentId.ToString()), CancellationToken.None);
 
         result.Error?.Code.Should().NotBe(ErrorCodes.TenantAccessDenied);
     }
@@ -618,23 +628,31 @@ public sealed class OrganizationCoreOwnershipRefusalTests
             caller
         );
 
-    private SetDepartmentStatusCommandHandler BuildSetDepartmentStatusHandler(ICurrentUser caller, Department entity) =>
+    private SetDepartmentStatusCommandHandler BuildSetDepartmentStatusHandler(
+        ICurrentUser caller,
+        Department entity
+    ) =>
         new(
             DepartmentRepoReturning(entity),
             Substitute.For<IBranchRepository>(),
             _enc,
             Substitute.For<IOrganizationCoreUnitOfWork>(),
             _l,
-            caller);
+            caller
+        );
 
-    private GetDepartmentByIdQueryHandler BuildGetDepartmentByIdHandler(ICurrentUser caller, Department entity)
+    private GetDepartmentByIdQueryHandler BuildGetDepartmentByIdHandler(
+        ICurrentUser caller,
+        Department entity
+    )
     {
         return new(
             DepartmentRepoReturning(entity),
             _enc,
             new SecureIdMapper(new TestSecureIdCodec()),
             _l,
-            caller);
+            caller
+        );
     }
 
     private UpdateLegalEntityCommandHandler BuildUpdateLegalEntityHandler(

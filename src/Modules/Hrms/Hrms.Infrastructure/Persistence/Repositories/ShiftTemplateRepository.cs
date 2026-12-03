@@ -10,15 +10,25 @@ namespace Hrms.Infrastructure.Persistence.Repositories;
 
 public class ShiftTemplateRepository : Repository<ShiftTemplate, Guid>, IShiftTemplateRepository
 {
-    public ShiftTemplateRepository(HrmsDbContext context) : base(context) { }
+    public ShiftTemplateRepository(HrmsDbContext context)
+        : base(context) { }
 
     public Task<(IReadOnlyList<ShiftTemplate> Items, int TotalCount)> GetPagedAsync(
         int page,
         int pageSize,
         string? search = null,
         bool? isActive = null,
-        CancellationToken ct = default) =>
-        GetPagedSortedAsync(page, pageSize, search, isActive, sortBy: null, sortDirection: null, ct);
+        CancellationToken ct = default
+    ) =>
+        GetPagedSortedAsync(
+            page,
+            pageSize,
+            search,
+            isActive,
+            sortBy: null,
+            sortDirection: null,
+            ct
+        );
 
     public async Task<(IReadOnlyList<ShiftTemplate> Items, int TotalCount)> GetPagedSortedAsync(
         int page,
@@ -27,11 +37,15 @@ public class ShiftTemplateRepository : Repository<ShiftTemplate, Guid>, IShiftTe
         bool? isActive,
         string? sortBy,
         string? sortDirection,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
-        if (page < 1) page = 1;
-        if (pageSize < 1) pageSize = 1;
-        if (pageSize > 100) pageSize = 100;
+        if (page < 1)
+            page = 1;
+        if (pageSize < 1)
+            pageSize = 1;
+        if (pageSize > 100)
+            pageSize = 100;
 
         var query = AsNoTracking().Where(new NotDeletedSpec<ShiftTemplate>());
 
@@ -56,15 +70,33 @@ public class ShiftTemplateRepository : Repository<ShiftTemplate, Guid>, IShiftTe
         var descending = SortCriteriaHelper.IsDescending(sortDirection);
         IOrderedQueryable<ShiftTemplate> ordered = SortCriteriaHelper.NormalizeKey(sortBy) switch
         {
-            "code" => descending ? query.OrderByDescending(s => s.Code) : query.OrderBy(s => s.Code),
-            "name" => descending ? query.OrderByDescending(s => s.Name) : query.OrderBy(s => s.Name),
-            "starttime" => descending ? query.OrderByDescending(s => s.StartTime) : query.OrderBy(s => s.StartTime),
-            "endtime" => descending ? query.OrderByDescending(s => s.EndTime) : query.OrderBy(s => s.EndTime),
-            "durationhours" => descending ? query.OrderByDescending(s => s.DurationHours) : query.OrderBy(s => s.DurationHours),
-            "breakminutes" => descending ? query.OrderByDescending(s => s.BreakMinutes) : query.OrderBy(s => s.BreakMinutes),
-            "isovernight" => descending ? query.OrderByDescending(s => s.IsOvernight) : query.OrderBy(s => s.IsOvernight),
-            "isactive" => descending ? query.OrderByDescending(s => s.IsActive) : query.OrderBy(s => s.IsActive),
-            "createdat" => descending ? query.OrderByDescending(s => s.CreatedAt) : query.OrderBy(s => s.CreatedAt),
+            "code" => descending
+                ? query.OrderByDescending(s => s.Code)
+                : query.OrderBy(s => s.Code),
+            "name" => descending
+                ? query.OrderByDescending(s => s.Name)
+                : query.OrderBy(s => s.Name),
+            "starttime" => descending
+                ? query.OrderByDescending(s => s.StartTime)
+                : query.OrderBy(s => s.StartTime),
+            "endtime" => descending
+                ? query.OrderByDescending(s => s.EndTime)
+                : query.OrderBy(s => s.EndTime),
+            "durationhours" => descending
+                ? query.OrderByDescending(s => s.DurationHours)
+                : query.OrderBy(s => s.DurationHours),
+            "breakminutes" => descending
+                ? query.OrderByDescending(s => s.BreakMinutes)
+                : query.OrderBy(s => s.BreakMinutes),
+            "isovernight" => descending
+                ? query.OrderByDescending(s => s.IsOvernight)
+                : query.OrderBy(s => s.IsOvernight),
+            "isactive" => descending
+                ? query.OrderByDescending(s => s.IsActive)
+                : query.OrderBy(s => s.IsActive),
+            "createdat" => descending
+                ? query.OrderByDescending(s => s.CreatedAt)
+                : query.OrderBy(s => s.CreatedAt),
             _ => query.OrderBy(s => s.Code),
         };
 
@@ -77,11 +109,18 @@ public class ShiftTemplateRepository : Repository<ShiftTemplate, Guid>, IShiftTe
         return (items, totalCount);
     }
 
-    public Task<ShiftTemplate?> GetByCodeAsync(string code, Guid? tenantId, CancellationToken ct = default)
+    public Task<ShiftTemplate?> GetByCodeAsync(
+        string code,
+        Guid? tenantId,
+        CancellationToken ct = default
+    )
     {
-        return Context.Set<ShiftTemplate>()
+        return Context
+            .Set<ShiftTemplate>()
             .AsNoTracking()
-            .Where(s => s.TenantId == tenantId && s.Code.ToLower() == code.ToLower() && !s.IsDeleted)
+            .Where(s =>
+                s.TenantId == tenantId && s.Code.ToLower() == code.ToLower() && !s.IsDeleted
+            )
             .FirstOrDefaultAsync(ct);
     }
 }

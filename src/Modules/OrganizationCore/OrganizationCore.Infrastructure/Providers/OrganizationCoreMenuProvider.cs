@@ -12,16 +12,17 @@ public sealed class OrganizationCoreMenuProvider : IModuleMenuProvider
 {
     public string ModuleName => "OrganizationCore";
 
-    public WorkspaceDefinition Workspace => new(
-        Key: "admin",
-        NameEn: "Administration",
-        NameAr: "الإدارة",
-        Icon: "ShieldCheck",
-        SortOrder: 1,
-        ColorHue: 270,
-        ColorChroma: 0.22,
-        HomeRoute: "/overview"
-    );
+    public WorkspaceDefinition Workspace =>
+        new(
+            Key: "admin",
+            NameEn: "Administration",
+            NameAr: "الإدارة",
+            Icon: "ShieldCheck",
+            SortOrder: 1,
+            ColorHue: 270,
+            ColorChroma: 0.22,
+            HomeRoute: "/overview"
+        );
 
     public IReadOnlyList<MenuItemDefinition> GetMenuItems() =>
         new List<MenuItemDefinition>
@@ -45,8 +46,8 @@ public sealed class OrganizationCoreMenuProvider : IModuleMenuProvider
                         Resource: "departments",
                         FeatureFlag: "OrganizationCore.Access",
                         RequiresTenantContext: true
-                    )
+                    ),
                 }.AsReadOnly()
-            )
+            ),
         }.AsReadOnly();
 }

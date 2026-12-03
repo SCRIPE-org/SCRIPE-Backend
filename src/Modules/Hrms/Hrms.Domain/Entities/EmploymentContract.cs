@@ -13,7 +13,7 @@ public enum EmploymentContractType
     Temporary = 3,
     Probationary = 4,
     Consultancy = 5,
-    Internship = 6
+    Internship = 6,
 }
 
 /// <summary>
@@ -25,7 +25,7 @@ public enum EmploymentContractStatus
     Active = 1,
     Renewed = 2,
     Terminated = 3,
-    Expired = 4
+    Expired = 4,
 }
 
 /// <summary>
@@ -46,6 +46,7 @@ public class EmploymentContract : AuditableEntity<Guid>, ITenantAwareEntity
     public EmploymentContractStatus Status { get; set; } = EmploymentContractStatus.Active;
 
     public DateTime StartDate { get; set; }
+
     /// <summary>Null for indefinite-term contracts.</summary>
     public DateTime? EndDate { get; set; }
     public DateTime? SignedDate { get; set; }

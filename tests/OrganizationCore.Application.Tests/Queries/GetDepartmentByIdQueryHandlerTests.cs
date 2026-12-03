@@ -1,12 +1,12 @@
+using AstraFlow.Assertions;
+using AstraFlow.Mapper;
+using AstraFlow.Testing;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mapper;
-using AstraFlow.Assertions;
-using AstraFlow.Testing;
 using NSubstitute;
-using OrganizationCore.Application.Queries;
 using OrganizationCore.Application.DTOs;
+using OrganizationCore.Application.Queries;
 using OrganizationCore.Domain.Entities;
 using OrganizationCore.Domain.Interfaces;
 
@@ -29,7 +29,13 @@ public sealed class GetDepartmentByIdQueryHandlerTests
     {
         _ids = new SecureIdMapper(_codec);
         _currentUser.TenantId.Returns(_ownTenantId);
-        _handler = new GetDepartmentByIdQueryHandler(_repository, _idEncryption, _ids, _l, _currentUser);
+        _handler = new GetDepartmentByIdQueryHandler(
+            _repository,
+            _idEncryption,
+            _ids,
+            _l,
+            _currentUser
+        );
     }
 
     [Fact]
@@ -40,10 +46,19 @@ public sealed class GetDepartmentByIdQueryHandlerTests
         var decryptedGuid = Guid.NewGuid();
         var branchId = Guid.NewGuid();
         var createdAt = DateTime.UtcNow;
-        var existingEntity = new Entity { Id = decryptedGuid, TenantId = _ownTenantId, Name = "Test Department", BranchId = branchId, CreatedAt = createdAt };
+        var existingEntity = new Entity
+        {
+            Id = decryptedGuid,
+            TenantId = _ownTenantId,
+            Name = "Test Department",
+            BranchId = branchId,
+            CreatedAt = createdAt,
+        };
 
         _idEncryption.TryDecrypt(query.Id).Returns(decryptedGuid);
-        _repository.GetDetailedByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
+        _repository
+            .GetDetailedByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
+            .Returns(existingEntity);
 
         // Act
         var result = await _handler.Handle(query, CancellationToken.None);
@@ -78,7 +93,9 @@ public sealed class GetDepartmentByIdQueryHandlerTests
         var decryptedGuid = Guid.NewGuid();
 
         _idEncryption.TryDecrypt(query.Id).Returns(decryptedGuid);
-        _repository.GetDetailedByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns((Entity?)null);
+        _repository
+            .GetDetailedByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
+            .Returns((Entity?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
         // Act
@@ -92,18 +109,22 @@ public sealed class GetDepartmentByIdQueryHandlerTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task Handle_ShouldReturnForbidden_WhenEntityBelongsToAnotherTenantOrHasNullTenant(bool isNullTenant)
+    public async Task Handle_ShouldReturnForbidden_WhenEntityBelongsToAnotherTenantOrHasNullTenant(
+        bool isNullTenant
+    )
     {
         var query = new GetDepartmentByIdQuery("encrypted-id");
         var decryptedGuid = Guid.NewGuid();
         var existingEntity = new Entity
         {
             Id = decryptedGuid,
-            TenantId = isNullTenant ? null : Guid.NewGuid()
+            TenantId = isNullTenant ? null : Guid.NewGuid(),
         };
 
         _idEncryption.TryDecrypt(query.Id).Returns(decryptedGuid);
-        _repository.GetDetailedByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
+        _repository
+            .GetDetailedByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
+            .Returns(existingEntity);
 
         var result = await _handler.Handle(query, CancellationToken.None);
 
@@ -122,7 +143,9 @@ public sealed class GetDepartmentByIdQueryHandlerTests
         var existingEntity = new Entity { Id = decryptedGuid, TenantId = _ownTenantId };
 
         _idEncryption.TryDecrypt(query.Id).Returns(decryptedGuid);
-        _repository.GetDetailedByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
+        _repository
+            .GetDetailedByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
+            .Returns(existingEntity);
 
         var result = await _handler.Handle(query, CancellationToken.None);
 

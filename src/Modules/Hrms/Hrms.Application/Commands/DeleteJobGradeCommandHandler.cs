@@ -1,8 +1,8 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Abstractions;
-using AstraFlow.Mediator;
 using Hrms.Application.Abstractions;
 using Hrms.Domain.Interfaces;
 
@@ -19,7 +19,8 @@ public sealed class DeleteJobGradeCommandHandler : IRequestHandler<DeleteJobGrad
         IJobGradeRepository repository,
         IStaffMemberRepository staffRepository,
         IIdEncryptionService idEncryption,
-        IHrmsUnitOfWork unitOfWork)
+        IHrmsUnitOfWork unitOfWork
+    )
     {
         _repository = repository;
         _staffRepository = staffRepository;
@@ -44,7 +45,10 @@ public sealed class DeleteJobGradeCommandHandler : IRequestHandler<DeleteJobGrad
         var isReferenced = await _staffRepository.IsJobGradeReferencedAsync(entity.Id, ct);
         if (isReferenced)
         {
-            return Error.Validation(ErrorCodes.ValidationFailed, "Cannot delete job grade because it is currently assigned to one or more employees.");
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                "Cannot delete job grade because it is currently assigned to one or more employees."
+            );
         }
 
         _repository.Delete(entity);

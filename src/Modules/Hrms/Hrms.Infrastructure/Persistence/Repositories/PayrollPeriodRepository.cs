@@ -7,27 +7,33 @@ namespace Hrms.Infrastructure.Persistence.Repositories;
 
 public class PayrollPeriodRepository : Repository<PayrollPeriod, Guid>, IPayrollPeriodRepository
 {
-    public PayrollPeriodRepository(HrmsDbContext context) : base(context)
-    {
-    }
+    public PayrollPeriodRepository(HrmsDbContext context)
+        : base(context) { }
 
     public new async Task<PayrollPeriod?> GetByIdAsync(Guid id, CancellationToken ct = default)
     {
-        return await Context.Set<PayrollPeriod>()
+        return await Context
+            .Set<PayrollPeriod>()
             .Include(p => p.PayrollRuns)
             .FirstOrDefaultAsync(p => p.Id == id, ct);
     }
 
-    public async Task<PayrollPeriod?> GetByYearAndMonthAsync(int year, int month, CancellationToken ct = default)
+    public async Task<PayrollPeriod?> GetByYearAndMonthAsync(
+        int year,
+        int month,
+        CancellationToken ct = default
+    )
     {
-        return await Context.Set<PayrollPeriod>()
+        return await Context
+            .Set<PayrollPeriod>()
             .Include(p => p.PayrollRuns)
             .FirstOrDefaultAsync(p => p.Year == year && p.Month == month, ct);
     }
 
     public async Task<IReadOnlyList<PayrollPeriod>> ListAsync(CancellationToken ct = default)
     {
-        return await Context.Set<PayrollPeriod>()
+        return await Context
+            .Set<PayrollPeriod>()
             .AsNoTracking()
             .Include(p => p.PayrollRuns)
             .OrderByDescending(p => p.Year)
@@ -46,4 +52,3 @@ public class PayrollPeriodRepository : Repository<PayrollPeriod, Guid>, IPayroll
         return Task.CompletedTask;
     }
 }
-

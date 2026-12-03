@@ -9,15 +9,15 @@ using Hrms.Domain.Interfaces;
 
 namespace Hrms.Application.Queries.Payroll;
 
-public sealed record GetEmployeePayslipQuery(
-    string PayrollRunId,
-    string EmployeeResultId
-) : IQuery<Result<EmployeePayslipResponse>>, IRequireFeature
+public sealed record GetEmployeePayslipQuery(string PayrollRunId, string EmployeeResultId)
+    : IQuery<Result<EmployeePayslipResponse>>,
+        IRequireFeature
 {
     public string RequiredFeatureName => "Hrms.Enabled";
 }
 
-public sealed class GetEmployeePayslipQueryHandler : IRequestHandler<GetEmployeePayslipQuery, Result<EmployeePayslipResponse>>
+public sealed class GetEmployeePayslipQueryHandler
+    : IRequestHandler<GetEmployeePayslipQuery, Result<EmployeePayslipResponse>>
 {
     private readonly IPayrollRunRepository _runRepository;
     private readonly ICurrentUser _currentUser;
@@ -26,14 +26,18 @@ public sealed class GetEmployeePayslipQueryHandler : IRequestHandler<GetEmployee
     public GetEmployeePayslipQueryHandler(
         IPayrollRunRepository runRepository,
         ICurrentUser currentUser,
-        IIdEncryptionService idEncryption)
+        IIdEncryptionService idEncryption
+    )
     {
         _runRepository = runRepository;
         _currentUser = currentUser;
         _idEncryption = idEncryption;
     }
 
-    public async Task<Result<EmployeePayslipResponse>> Handle(GetEmployeePayslipQuery query, CancellationToken ct)
+    public async Task<Result<EmployeePayslipResponse>> Handle(
+        GetEmployeePayslipQuery query,
+        CancellationToken ct
+    )
     {
         var resultId = _idEncryption.TryDecrypt(query.EmployeeResultId);
         if (!resultId.HasValue)
@@ -47,11 +51,15 @@ public sealed class GetEmployeePayslipQueryHandler : IRequestHandler<GetEmployee
             return Error.NotFound("ResultNotFound", "Employee payroll result not found.");
         }
 
-        var entityTenantId = result.TenantId ?? result.PayrollRun?.TenantId ?? result.StaffMember?.TenantId;
+        var entityTenantId =
+            result.TenantId ?? result.PayrollRun?.TenantId ?? result.StaffMember?.TenantId;
         if (_currentUser.TenantId.HasValue)
         {
             if (entityTenantId != _currentUser.TenantId)
-                return Error.Forbidden(ErrorCodes.TenantAccessDenied, "Cross-tenant access forbidden.");
+                return Error.Forbidden(
+                    ErrorCodes.TenantAccessDenied,
+                    "Cross-tenant access forbidden."
+                );
         }
         else if (!_currentUser.IsSuperAdmin)
         {
@@ -60,21 +68,28 @@ public sealed class GetEmployeePayslipQueryHandler : IRequestHandler<GetEmployee
 
         // Authorization check: User can view if they have payroll.view + sensitive viewing rights,
         // OR if this payslip belongs to the authenticated user.
-        bool hasHrmsPayrollPermission = _currentUser.HasPermission("payroll.view") &&
-                                        (_currentUser.HasPermission("payroll.view-sensitive") ||
-                                         _currentUser.HasPermission("compensation.view"));
+        bool hasHrmsPayrollPermission =
+            _currentUser.HasPermission("payroll.view")
+            && (
+                _currentUser.HasPermission("payroll.view-sensitive")
+                || _currentUser.HasPermission("compensation.view")
+            );
 
-        bool isSelf = result.StaffMember?.IdentityUserId.HasValue == true &&
-                      _currentUser.Id.HasValue &&
-                      result.StaffMember.IdentityUserId.Value == _currentUser.Id.Value;
+        bool isSelf =
+            result.StaffMember?.IdentityUserId.HasValue == true
+            && _currentUser.Id.HasValue
+            && result.StaffMember.IdentityUserId.Value == _currentUser.Id.Value;
 
         if (!hasHrmsPayrollPermission && !isSelf)
         {
-            return Error.Forbidden("PayslipForbidden", "You do not have permission to access this employee payslip.");
+            return Error.Forbidden(
+                "PayslipForbidden",
+                "You do not have permission to access this employee payslip."
+            );
         }
 
-        var lineItems = result.LineItems
-            .OrderBy(l => l.LineType)
+        var lineItems = result
+            .LineItems.OrderBy(l => l.LineType)
             .ThenBy(l => l.Description)
             .Select(l => new PayrollLineItemDto(
                 _idEncryption.Encrypt(l.Id),
@@ -84,7 +99,8 @@ public sealed class GetEmployeePayslipQueryHandler : IRequestHandler<GetEmployee
                 l.CalculationDetails,
                 l.IsPendingReview,
                 IsRedacted: false
-            )).ToList();
+            ))
+            .ToList();
 
         var empSocialInsurance = lineItems
             .Where(l => l.LineType == PayrollLineType.EmployeeSocialInsurance)
@@ -118,7 +134,9 @@ public sealed class GetEmployeePayslipQueryHandler : IRequestHandler<GetEmployee
             period?.EndDate ?? DateOnly.MinValue,
             _idEncryption.Encrypt(result.StaffMemberId),
             result.StaffMember?.EmployeeCode ?? string.Empty,
-            result.StaffMember != null ? $"{result.StaffMember.FirstName} {result.StaffMember.LastName}".Trim() : string.Empty,
+            result.StaffMember != null
+                ? $"{result.StaffMember.FirstName} {result.StaffMember.LastName}".Trim()
+                : string.Empty,
             result.StaffMember?.JobTitle,
             null,
             result.WageBasis,

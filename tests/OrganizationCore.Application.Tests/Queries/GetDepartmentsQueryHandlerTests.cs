@@ -1,5 +1,5 @@
-using AstraFlow.Mapper;
 using AstraFlow.Assertions;
+using AstraFlow.Mapper;
 using AstraFlow.Testing;
 using Core.Application.Abstractions;
 using Core.Application.Localization;
@@ -31,13 +31,26 @@ public sealed class GetDepartmentsQueryHandlerTests
     {
         var branchId = Guid.NewGuid();
         var deptId = Guid.NewGuid();
-        var entities = new List<Department> { new() { Id = deptId, Name = "Ops", BranchId = branchId, IsActive = true } };
+        var entities = new List<Department>
+        {
+            new()
+            {
+                Id = deptId,
+                Name = "Ops",
+                BranchId = branchId,
+                IsActive = true,
+            },
+        };
 
         _idEncryption.TryDecrypt("enc-branch").Returns(branchId);
-        _repository.GetPagedAsync(2, 10, "ops", branchId, true, Arg.Any<CancellationToken>())
+        _repository
+            .GetPagedAsync(2, 10, "ops", branchId, true, Arg.Any<CancellationToken>())
             .Returns((entities, 1));
 
-        var result = await _handler.Handle(new GetDepartmentsQuery(2, 10, "ops", "enc-branch", true), CancellationToken.None);
+        var result = await _handler.Handle(
+            new GetDepartmentsQuery(2, 10, "ops", "enc-branch", true),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Items.Should().ContainSingle();
@@ -48,15 +61,22 @@ public sealed class GetDepartmentsQueryHandlerTests
 
     [Theory]
     [InlineData("invalid-branch-id")]
-    public async Task Handle_ShouldReturnValidationError_AndNotQueryRepository_WhenBranchIdIsMalformed(string badBranchId)
+    public async Task Handle_ShouldReturnValidationError_AndNotQueryRepository_WhenBranchIdIsMalformed(
+        string badBranchId
+    )
     {
         _idEncryption.TryDecrypt(badBranchId).Returns((Guid?)null);
         _l[Arg.Any<string>(), Arg.Any<object>()].Returns("Invalid branch ID");
 
-        var result = await _handler.Handle(new GetDepartmentsQuery(1, 20, null, badBranchId, null), CancellationToken.None);
+        var result = await _handler.Handle(
+            new GetDepartmentsQuery(1, 20, null, badBranchId, null),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.InvalidFormat);
-        await _repository.DidNotReceiveWithAnyArgs().GetPagedAsync(default, default, default, default, default, default);
+        await _repository
+            .DidNotReceiveWithAnyArgs()
+            .GetPagedAsync(default, default, default, default, default, default);
     }
 }

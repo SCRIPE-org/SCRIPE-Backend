@@ -28,17 +28,22 @@ public class StaffMember : AggregateRoot<Guid>, ITenantAwareEntity
     /// LinkedUserId under F-18b for the identical pattern).
     /// </summary>
     public Guid? IdentityUserId { get; set; }
+
     /// <summary>
     /// Exact full legal name as entered by user, preserving multi-part Arabic/patronymic names without lossy splits.
     /// </summary>
     [AuditRedacted]
     public string? FullName { get; set; }
+
     [AuditRedacted]
     public string FirstName { get; set; } = string.Empty;
+
     [AuditRedacted]
     public string LastName { get; set; } = string.Empty;
+
     [AuditRedacted]
     public string? Email { get; set; }
+
     [AuditRedacted]
     public string? Phone { get; set; }
     public string? JobTitle { get; set; }
@@ -47,7 +52,8 @@ public class StaffMember : AggregateRoot<Guid>, ITenantAwareEntity
     /// <summary>
     /// Effective display name: returns FullName if populated, otherwise concatenates FirstName and LastName.
     /// </summary>
-    public string DisplayName => !string.IsNullOrWhiteSpace(FullName) ? FullName.Trim() : $"{FirstName} {LastName}".Trim();
+    public string DisplayName =>
+        !string.IsNullOrWhiteSpace(FullName) ? FullName.Trim() : $"{FirstName} {LastName}".Trim();
 
     /// <summary>
     /// Human-readable, stable, sequential per-tenant employee code (default: EMP-000001).
@@ -136,9 +142,12 @@ public class StaffMember : AggregateRoot<Guid>, ITenantAwareEntity
     {
         get
         {
-            if (EndDate.HasValue && EndDate.Value.Date <= DateTime.UtcNow.Date) return "Ended";
-            if (!IsActive) return "Ended";
-            if (HireDate.Date > DateTime.UtcNow.Date) return "PendingStart";
+            if (EndDate.HasValue && EndDate.Value.Date <= DateTime.UtcNow.Date)
+                return "Ended";
+            if (!IsActive)
+                return "Ended";
+            if (HireDate.Date > DateTime.UtcNow.Date)
+                return "PendingStart";
             return "Active";
         }
     }

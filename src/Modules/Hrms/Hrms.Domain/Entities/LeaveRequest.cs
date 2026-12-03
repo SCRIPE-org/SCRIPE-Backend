@@ -91,13 +91,16 @@ public class LeaveRequest : AuditableEntity<Guid>, ITenantAwareEntity
 
     public bool CanApprove => Status == LeaveRequestStatus.Pending;
     public bool CanReject => Status == LeaveRequestStatus.Pending;
-    public bool CanCancel => Status == LeaveRequestStatus.Pending || Status == LeaveRequestStatus.Approved;
+    public bool CanCancel =>
+        Status == LeaveRequestStatus.Pending || Status == LeaveRequestStatus.Approved;
 
     public void Approve(string decisionByUserId, string? decisionReason)
     {
         if (!CanApprove)
         {
-            throw new InvalidOperationException($"Cannot approve leave request in '{Status}' status.");
+            throw new InvalidOperationException(
+                $"Cannot approve leave request in '{Status}' status."
+            );
         }
 
         Status = LeaveRequestStatus.Approved;
@@ -110,7 +113,9 @@ public class LeaveRequest : AuditableEntity<Guid>, ITenantAwareEntity
     {
         if (!CanReject)
         {
-            throw new InvalidOperationException($"Cannot reject leave request in '{Status}' status.");
+            throw new InvalidOperationException(
+                $"Cannot reject leave request in '{Status}' status."
+            );
         }
 
         Status = LeaveRequestStatus.Rejected;
@@ -123,7 +128,9 @@ public class LeaveRequest : AuditableEntity<Guid>, ITenantAwareEntity
     {
         if (!CanCancel)
         {
-            throw new InvalidOperationException($"Cannot cancel leave request in '{Status}' status.");
+            throw new InvalidOperationException(
+                $"Cannot cancel leave request in '{Status}' status."
+            );
         }
 
         Status = LeaveRequestStatus.Cancelled;

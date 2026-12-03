@@ -27,8 +27,10 @@ public class StaffPersonalRecord : AuditableEntity<Guid>, ITenantAwareEntity
     // ── Government & Statutory Identifiers ───────────────────
     [AuditRedacted]
     public string? NationalId { get; set; }
+
     [AuditRedacted]
     public string? SocialInsuranceNumber { get; set; }
+
     [AuditRedacted]
     public string? TaxId { get; set; }
 
@@ -36,6 +38,7 @@ public class StaffPersonalRecord : AuditableEntity<Guid>, ITenantAwareEntity
     [AuditRedacted]
     public string? EmergencyContactName { get; set; }
     public string? EmergencyContactRelationship { get; set; }
+
     [AuditRedacted]
     public string? EmergencyContactPhone { get; set; }
 
@@ -44,15 +47,19 @@ public class StaffPersonalRecord : AuditableEntity<Guid>, ITenantAwareEntity
 
     // ── Banking & Disbursement References ────────────────────
     public string? BankName { get; set; }
+
     [AuditRedacted]
     public string? BankAccountNumber { get; set; }
+
     [AuditRedacted]
     public string? Iban { get; set; }
+
     [AuditRedacted]
     public string? SwiftCode { get; set; }
 
     // ── Occupational Fitness (Work readiness only, no clinical records) ─
-    public MedicalFitnessStatus MedicalFitnessStatus { get; set; } = MedicalFitnessStatus.NotSpecified;
+    public MedicalFitnessStatus MedicalFitnessStatus { get; set; } =
+        MedicalFitnessStatus.NotSpecified;
     public DateTime? MedicalCertificateExpiryDate { get; set; }
     public string? MedicalRestrictions { get; set; }
 }

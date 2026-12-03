@@ -16,7 +16,8 @@ public interface ILeaveRequestRepository : IRepository<LeaveRequest, Guid>
         DateOnly? toDate,
         int page,
         int pageSize,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     Task<IReadOnlyList<Guid>?> GetDistinctBranchIdsAsync(CancellationToken ct = default) =>
         Task.FromResult<IReadOnlyList<Guid>?>(null);
@@ -31,8 +32,20 @@ public interface ILeaveRequestRepository : IRepository<LeaveRequest, Guid>
         DateOnly? toDate,
         int page,
         int pageSize,
-        CancellationToken ct = default) =>
-        GetPagedAsync(tenantId, staffMemberId, null, leaveTypeId, status, fromDate, toDate, page, pageSize, ct);
+        CancellationToken ct = default
+    ) =>
+        GetPagedAsync(
+            tenantId,
+            staffMemberId,
+            null,
+            leaveTypeId,
+            status,
+            fromDate,
+            toDate,
+            page,
+            pageSize,
+            ct
+        );
 
     Task<(IReadOnlyList<LeaveRequest> Items, int TotalCount)> GetPagedSortedAsync(
         Guid? tenantId,
@@ -47,10 +60,33 @@ public interface ILeaveRequestRepository : IRepository<LeaveRequest, Guid>
         int pageSize,
         string? sortBy,
         string? sortDirection,
-        CancellationToken ct = default) =>
+        CancellationToken ct = default
+    ) =>
         allowedBranchIds is not null
-            ? GetPagedByBranchesAsync(tenantId, staffMemberId, allowedBranchIds, leaveTypeId, status, fromDate, toDate, page, pageSize, ct)
-            : GetPagedAsync(tenantId, staffMemberId, branchId, leaveTypeId, status, fromDate, toDate, page, pageSize, ct);
+            ? GetPagedByBranchesAsync(
+                tenantId,
+                staffMemberId,
+                allowedBranchIds,
+                leaveTypeId,
+                status,
+                fromDate,
+                toDate,
+                page,
+                pageSize,
+                ct
+            )
+            : GetPagedAsync(
+                tenantId,
+                staffMemberId,
+                branchId,
+                leaveTypeId,
+                status,
+                fromDate,
+                toDate,
+                page,
+                pageSize,
+                ct
+            );
 
     Task<bool> HasOverlappingRequestAsync(
         Guid tenantId,
@@ -58,14 +94,16 @@ public interface ILeaveRequestRepository : IRepository<LeaveRequest, Guid>
         DateOnly startDate,
         DateOnly endDate,
         Guid? excludeRequestId = null,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     Task<IReadOnlyList<LeaveRequest>> GetApprovedLeavesInRangeAsync(
         Guid tenantId,
         Guid staffMemberId,
         DateOnly startDate,
         DateOnly endDate,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     Task<IReadOnlyList<LeaveRequest>> GetUpcomingApprovedLeavesAsync(
         Guid tenantId,
@@ -73,5 +111,6 @@ public interface ILeaveRequestRepository : IRepository<LeaveRequest, Guid>
         DateOnly toDate,
         Guid? branchId = null,
         Guid? departmentId = null,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 }

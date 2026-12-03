@@ -1,4 +1,3 @@
-using Hrms.Application.Mapping;
 using AstraFlow.Mapper;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
@@ -6,6 +5,7 @@ using Core.Application.Common;
 using Core.Application.Idempotency;
 using Hrms.Application.Abstractions;
 using Hrms.Application.DTOs;
+using Hrms.Application.Mapping;
 using Hrms.Application.Services;
 using Hrms.Domain.Entities;
 using Hrms.Domain.Enums;
@@ -39,7 +39,8 @@ public sealed class AdjustLeaveBalanceCommandHandler
         IStaffMemberRepository staffRepository,
         IHrmsUnitOfWork uow,
         IIdEncryptionService idEncryption,
-        SecureIdMapper ids)
+        SecureIdMapper ids
+    )
     {
         _balanceRepository = balanceRepository;
         _movementRepository = movementRepository;
@@ -49,7 +50,10 @@ public sealed class AdjustLeaveBalanceCommandHandler
         _ids = ids;
     }
 
-    public async Task<Result<LeaveBalanceMovementResponse>> Handle(AdjustLeaveBalanceCommand command, CancellationToken ct)
+    public async Task<Result<LeaveBalanceMovementResponse>> Handle(
+        AdjustLeaveBalanceCommand command,
+        CancellationToken ct
+    )
     {
         var staffId = _idEncryption.TryDecrypt(command.StaffMemberId);
         if (!staffId.HasValue)
@@ -68,14 +72,21 @@ public sealed class AdjustLeaveBalanceCommandHandler
         // Idempotency check: prevent duplicate manual balance adjustments
         if (!string.IsNullOrWhiteSpace(command.IdempotencyKey))
         {
-            var existingMovement = await _movementRepository.GetByIdempotencyKeyAsync(command.IdempotencyKey.Trim(), ct);
+            var existingMovement = await _movementRepository.GetByIdempotencyKeyAsync(
+                command.IdempotencyKey.Trim(),
+                ct
+            );
             if (existingMovement is not null)
             {
                 return Result.Success(existingMovement.ToResponse(_ids));
             }
         }
 
-        var balance = await _balanceRepository.GetByStaffAndYearAsync(staffId.Value, command.Year, ct);
+        var balance = await _balanceRepository.GetByStaffAndYearAsync(
+            staffId.Value,
+            command.Year,
+            ct
+        );
         if (balance is null)
         {
             balance = new LeaveBalance
@@ -83,7 +94,7 @@ public sealed class AdjustLeaveBalanceCommandHandler
                 Id = Guid.NewGuid(),
                 TenantId = staff.TenantId,
                 StaffMemberId = staffId.Value,
-                LeaveYear = command.Year
+                LeaveYear = command.Year,
             };
             await _balanceRepository.AddAsync(balance, ct);
         }
@@ -100,7 +111,9 @@ public sealed class AdjustLeaveBalanceCommandHandler
             AmountDays = req.AmountDays,
             BalanceAfter = balance.RemainingDays,
             Reason = req.Reason.Trim(),
-            IdempotencyKey = string.IsNullOrWhiteSpace(command.IdempotencyKey) ? null : command.IdempotencyKey.Trim()
+            IdempotencyKey = string.IsNullOrWhiteSpace(command.IdempotencyKey)
+                ? null
+                : command.IdempotencyKey.Trim(),
         };
 
         await _movementRepository.AddAsync(movement, ct);
@@ -136,7 +149,8 @@ public sealed class SetOpeningBalanceCommandHandler
         IStaffMemberRepository staffRepository,
         IHrmsUnitOfWork uow,
         IIdEncryptionService idEncryption,
-        SecureIdMapper ids)
+        SecureIdMapper ids
+    )
     {
         _balanceRepository = balanceRepository;
         _movementRepository = movementRepository;
@@ -146,7 +160,10 @@ public sealed class SetOpeningBalanceCommandHandler
         _ids = ids;
     }
 
-    public async Task<Result<LeaveBalanceResponse>> Handle(SetOpeningBalanceCommand command, CancellationToken ct)
+    public async Task<Result<LeaveBalanceResponse>> Handle(
+        SetOpeningBalanceCommand command,
+        CancellationToken ct
+    )
     {
         var staffId = _idEncryption.TryDecrypt(command.StaffMemberId);
         if (!staffId.HasValue)
@@ -161,7 +178,11 @@ public sealed class SetOpeningBalanceCommandHandler
         }
 
         var req = command.Request;
-        var balance = await _balanceRepository.GetByStaffAndYearAsync(staffId.Value, command.Year, ct);
+        var balance = await _balanceRepository.GetByStaffAndYearAsync(
+            staffId.Value,
+            command.Year,
+            ct
+        );
         if (balance is null)
         {
             balance = new LeaveBalance
@@ -169,7 +190,7 @@ public sealed class SetOpeningBalanceCommandHandler
                 Id = Guid.NewGuid(),
                 TenantId = staff.TenantId,
                 StaffMemberId = staffId.Value,
-                LeaveYear = command.Year
+                LeaveYear = command.Year,
             };
             await _balanceRepository.AddAsync(balance, ct);
         }
@@ -185,18 +206,20 @@ public sealed class SetOpeningBalanceCommandHandler
             MovementType = LeaveBalanceMovementType.OpeningBalance,
             AmountDays = req.OpeningBalanceDays,
             BalanceAfter = balance.RemainingDays,
-            Reason = req.Reason.Trim()
+            Reason = req.Reason.Trim(),
         };
 
         await _movementRepository.AddAsync(movement, ct);
         await _uow.SaveChangesAsync(ct);
 
         var res = balance.ToResponse(_ids);
-        return Result.Success(res with
-        {
-            EmployeeCode = staff.EmployeeCode,
-            StaffFullName = $"{staff.FirstName} {staff.LastName}".Trim()
-        });
+        return Result.Success(
+            res with
+            {
+                EmployeeCode = staff.EmployeeCode,
+                StaffFullName = $"{staff.FirstName} {staff.LastName}".Trim(),
+            }
+        );
     }
 }
 
@@ -230,7 +253,8 @@ public sealed class CalculateAnnualEntitlementCommandHandler
         IEgyptAnnualLeaveCalculator calculator,
         IHrmsUnitOfWork uow,
         IIdEncryptionService idEncryption,
-        SecureIdMapper ids)
+        SecureIdMapper ids
+    )
     {
         _balanceRepository = balanceRepository;
         _movementRepository = movementRepository;
@@ -242,7 +266,10 @@ public sealed class CalculateAnnualEntitlementCommandHandler
         _ids = ids;
     }
 
-    public async Task<Result<LeaveBalanceResponse>> Handle(CalculateAnnualEntitlementCommand command, CancellationToken ct)
+    public async Task<Result<LeaveBalanceResponse>> Handle(
+        CalculateAnnualEntitlementCommand command,
+        CancellationToken ct
+    )
     {
         var staffId = _idEncryption.TryDecrypt(command.StaffMemberId);
         if (!staffId.HasValue)
@@ -256,7 +283,10 @@ public sealed class CalculateAnnualEntitlementCommandHandler
             return Error.NotFound("StaffNotFound", "Staff member not found.");
         }
 
-        var personalRecord = await _personalRecordRepository.GetByStaffMemberIdAsync(staffId.Value, ct);
+        var personalRecord = await _personalRecordRepository.GetByStaffMemberIdAsync(
+            staffId.Value,
+            ct
+        );
         DateOnly? dob = null;
         if (personalRecord?.DateOfBirth.HasValue == true)
         {
@@ -265,7 +295,11 @@ public sealed class CalculateAnnualEntitlementCommandHandler
 
         var hireDateOnly = DateOnly.FromDateTime(staff.HireDate);
 
-        var balance = await _balanceRepository.GetByStaffAndYearAsync(staffId.Value, command.Year, ct);
+        var balance = await _balanceRepository.GetByStaffAndYearAsync(
+            staffId.Value,
+            command.Year,
+            ct
+        );
         if (balance is null)
         {
             balance = new LeaveBalance
@@ -273,7 +307,7 @@ public sealed class CalculateAnnualEntitlementCommandHandler
                 Id = Guid.NewGuid(),
                 TenantId = staff.TenantId,
                 StaffMemberId = staffId.Value,
-                LeaveYear = command.Year
+                LeaveYear = command.Year,
             };
             await _balanceRepository.AddAsync(balance, ct);
         }
@@ -281,7 +315,8 @@ public sealed class CalculateAnnualEntitlementCommandHandler
         var priorService = command.Request.PriorServiceYears ?? balance.PriorServiceYears;
         var disability = command.Request.HasVerifiedDisability ?? balance.HasVerifiedDisability;
         var hazardous = command.Request.IsHazardousLocation ?? balance.IsHazardousLocation;
-        var companyOverride = command.Request.CompanyPolicyDaysOverride ?? balance.CompanyPolicyDaysOverride;
+        var companyOverride =
+            command.Request.CompanyPolicyDaysOverride ?? balance.CompanyPolicyDaysOverride;
 
         var calcInput = new AnnualLeaveCalculationInput(
             HireDate: hireDateOnly,
@@ -299,7 +334,12 @@ public sealed class CalculateAnnualEntitlementCommandHandler
         balance.HasVerifiedDisability = disability;
         balance.IsHazardousLocation = hazardous;
         balance.CompanyPolicyDaysOverride = companyOverride;
-        balance.SetEntitlement(calcResult.EntitledDays, calcResult.RuleApplied, calcResult.RequiresReview, calcResult.ReviewReason);
+        balance.SetEntitlement(
+            calcResult.EntitledDays,
+            calcResult.RuleApplied,
+            calcResult.RequiresReview,
+            calcResult.ReviewReason
+        );
 
         var movement = new LeaveBalanceMovement
         {
@@ -310,17 +350,19 @@ public sealed class CalculateAnnualEntitlementCommandHandler
             MovementType = LeaveBalanceMovementType.StatutoryAccrual,
             AmountDays = calcResult.EntitledDays,
             BalanceAfter = balance.RemainingDays,
-            Reason = $"Annual entitlement evaluated: {calcResult.RuleApplied}"
+            Reason = $"Annual entitlement evaluated: {calcResult.RuleApplied}",
         };
 
         await _movementRepository.AddAsync(movement, ct);
         await _uow.SaveChangesAsync(ct);
 
         var res = balance.ToResponse(_ids);
-        return Result.Success(res with
-        {
-            EmployeeCode = staff.EmployeeCode,
-            StaffFullName = $"{staff.FirstName} {staff.LastName}".Trim()
-        });
+        return Result.Success(
+            res with
+            {
+                EmployeeCode = staff.EmployeeCode,
+                StaffFullName = $"{staff.FirstName} {staff.LastName}".Trim(),
+            }
+        );
     }
 }

@@ -11,5 +11,5 @@ public enum LeaveBalanceMovementType
     LeaveDebit = 4,
     LeaveReversal = 5,
     Carryover = 6,
-    Settlement = 7
+    Settlement = 7,
 }

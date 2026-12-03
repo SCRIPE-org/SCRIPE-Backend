@@ -2,8 +2,8 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using Core.Domain.Abstractions;
 using Core.Application.Validation;
+using Core.Domain.Abstractions;
 using OrganizationCore.Application.Abstractions;
 using OrganizationCore.Domain.Interfaces;
 
@@ -100,20 +100,23 @@ public sealed class UpdateDepartmentCommandHandler
             {
                 return Error.Forbidden(
                     ErrorCodes.TenantAccessDenied,
-                    _l["entity.accessDenied", new { entity = _l.Entity("branch") }]);
+                    _l["entity.accessDenied", new { entity = _l.Entity("branch") }]
+                );
             }
         }
         else if (entity.TenantId.HasValue && branch.TenantId != entity.TenantId)
         {
             return Error.Forbidden(
                 ErrorCodes.TenantAccessDenied,
-                _l["entity.accessDenied", new { entity = _l.Entity("branch") }]);
+                _l["entity.accessDenied", new { entity = _l.Entity("branch") }]
+            );
         }
         else if (!branch.TenantId.HasValue)
         {
             return Error.Forbidden(
                 ErrorCodes.TenantAccessDenied,
-                _l["entity.accessDenied", new { entity = _l.Entity("branch") }]);
+                _l["entity.accessDenied", new { entity = _l.Entity("branch") }]
+            );
         }
         else
         {
@@ -124,7 +127,8 @@ public sealed class UpdateDepartmentCommandHandler
         {
             return Error.Validation(
                 ErrorCodes.ValidationFailed,
-                "Cannot assign a department to an inactive branch.");
+                "Cannot assign a department to an inactive branch."
+            );
         }
 
         Guid? parentDepartmentId = null;
@@ -149,7 +153,8 @@ public sealed class UpdateDepartmentCommandHandler
             {
                 return Error.Forbidden(
                     ErrorCodes.TenantAccessDenied,
-                    _l["entity.accessDenied", new { entity = _l.Entity("department") }]);
+                    _l["entity.accessDenied", new { entity = _l.Entity("department") }]
+                );
             }
 
             // Cycle prevention: a department can't become its own ancestor -- neither directly
@@ -168,14 +173,16 @@ public sealed class UpdateDepartmentCommandHandler
             {
                 return Error.Validation(
                     ErrorCodes.ValidationFailed,
-                    "Parent department must belong to the same branch.");
+                    "Parent department must belong to the same branch."
+                );
             }
 
             if (!parent.IsActive)
             {
                 return Error.Validation(
                     ErrorCodes.ValidationFailed,
-                    "Parent department must be active.");
+                    "Parent department must be active."
+                );
             }
         }
 
@@ -185,29 +192,47 @@ public sealed class UpdateDepartmentCommandHandler
         var nameAr = !string.IsNullOrWhiteSpace(request.NameAr)
             ? request.NameAr.Trim()
             : (!string.IsNullOrWhiteSpace(entity.NameAr) ? entity.NameAr : nameEn);
-        var displayName = !string.IsNullOrWhiteSpace(request.Name)
-            ? request.Name.Trim()
-            : nameEn;
+        var displayName = !string.IsNullOrWhiteSpace(request.Name) ? request.Name.Trim() : nameEn;
         var normalizedCode = !string.IsNullOrWhiteSpace(request.Code)
             ? request.Code.Trim().ToUpperInvariant()
-            : (!string.IsNullOrWhiteSpace(entity.Code)
-                ? entity.Code
-                : $"DEPT-{entity.Id.ToString("N")[..8].ToUpperInvariant()}");
+            : (
+                !string.IsNullOrWhiteSpace(entity.Code)
+                    ? entity.Code
+                    : $"DEPT-{entity.Id.ToString("N")[..8].ToUpperInvariant()}"
+            );
 
         if (effectiveTenantId.HasValue)
         {
-            if (await _repository.ExistsByCodeAsync(effectiveTenantId.Value, normalizedCode, entity.Id, ct))
+            if (
+                await _repository.ExistsByCodeAsync(
+                    effectiveTenantId.Value,
+                    normalizedCode,
+                    entity.Id,
+                    ct
+                )
+            )
             {
                 return Error.Conflict(
                     ErrorCodes.AlreadyExists,
-                    $"A department with code '{normalizedCode}' already exists.");
+                    $"A department with code '{normalizedCode}' already exists."
+                );
             }
 
-            if (await _repository.ExistsByNameInBranchAsync(effectiveTenantId.Value, branchId.Value, nameEn, nameAr, entity.Id, ct))
+            if (
+                await _repository.ExistsByNameInBranchAsync(
+                    effectiveTenantId.Value,
+                    branchId.Value,
+                    nameEn,
+                    nameAr,
+                    entity.Id,
+                    ct
+                )
+            )
             {
                 return Error.Conflict(
                     ErrorCodes.AlreadyExists,
-                    "A department with the same name already exists in this branch.");
+                    "A department with the same name already exists in this branch."
+                );
             }
         }
 
@@ -217,7 +242,9 @@ public sealed class UpdateDepartmentCommandHandler
         entity.NameAr = nameAr;
         if (request.Description != null)
         {
-            entity.Description = string.IsNullOrWhiteSpace(request.Description) ? null : request.Description.Trim();
+            entity.Description = string.IsNullOrWhiteSpace(request.Description)
+                ? null
+                : request.Description.Trim();
         }
         entity.BranchId = branchId.Value;
         entity.ParentDepartmentId = parentDepartmentId;

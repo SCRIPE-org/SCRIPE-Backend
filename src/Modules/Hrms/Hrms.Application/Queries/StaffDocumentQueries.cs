@@ -1,4 +1,3 @@
-using Hrms.Application.Mapping;
 using AstraFlow.Mapper;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
@@ -6,6 +5,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Hrms.Application.Abstractions;
 using Hrms.Application.DTOs;
+using Hrms.Application.Mapping;
 using Hrms.Domain.Entities;
 using Hrms.Domain.Interfaces;
 
@@ -20,7 +20,11 @@ public sealed record GetStaffDocumentsByStaffMemberQuery(
     public string RequiredFeatureName => "Hrms.Enabled";
 }
 
-public sealed class GetStaffDocumentsByStaffMemberQueryHandler : IRequestHandler<GetStaffDocumentsByStaffMemberQuery, Result<IReadOnlyList<StaffDocumentResponse>>>
+public sealed class GetStaffDocumentsByStaffMemberQueryHandler
+    : IRequestHandler<
+        GetStaffDocumentsByStaffMemberQuery,
+        Result<IReadOnlyList<StaffDocumentResponse>>
+    >
 {
     private readonly IStaffMemberRepository _staffRepository;
     private readonly IStaffDocumentRepository _documentRepository;
@@ -33,7 +37,8 @@ public sealed class GetStaffDocumentsByStaffMemberQueryHandler : IRequestHandler
         IStaffDocumentRepository documentRepository,
         IIdEncryptionService idEncryption,
         SecureIdMapper ids,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser
+    )
     {
         _staffRepository = staffRepository;
         _documentRepository = documentRepository;
@@ -42,7 +47,10 @@ public sealed class GetStaffDocumentsByStaffMemberQueryHandler : IRequestHandler
         _currentUser = currentUser;
     }
 
-    public async Task<Result<IReadOnlyList<StaffDocumentResponse>>> Handle(GetStaffDocumentsByStaffMemberQuery request, CancellationToken ct)
+    public async Task<Result<IReadOnlyList<StaffDocumentResponse>>> Handle(
+        GetStaffDocumentsByStaffMemberQuery request,
+        CancellationToken ct
+    )
     {
         var staffId = _idEncryption.TryDecrypt(request.StaffMemberId);
         if (!staffId.HasValue || staffId == Guid.Empty)
@@ -59,7 +67,10 @@ public sealed class GetStaffDocumentsByStaffMemberQueryHandler : IRequestHandler
         if (_currentUser.TenantId.HasValue)
         {
             if (staff.TenantId != _currentUser.TenantId)
-                return Error.Forbidden(ErrorCodes.TenantAccessDenied, "Cross-tenant access forbidden.");
+                return Error.Forbidden(
+                    ErrorCodes.TenantAccessDenied,
+                    "Cross-tenant access forbidden."
+                );
         }
         else if (!_currentUser.IsSuperAdmin)
         {
@@ -68,29 +79,52 @@ public sealed class GetStaffDocumentsByStaffMemberQueryHandler : IRequestHandler
 
         var docs = await _documentRepository.GetByStaffMemberIdAsync(staff.Id, ct);
         var descending = SortCriteriaHelper.IsDescending(request.SortDirection);
-        IOrderedEnumerable<StaffDocument> orderedDocs = SortCriteriaHelper.NormalizeKey(request.SortBy) switch
+        IOrderedEnumerable<StaffDocument> orderedDocs = SortCriteriaHelper.NormalizeKey(
+            request.SortBy
+        ) switch
         {
-            "title" => descending ? docs.OrderByDescending(d => d.Title, StringComparer.OrdinalIgnoreCase) : docs.OrderBy(d => d.Title, StringComparer.OrdinalIgnoreCase),
-            "documenttype" => descending ? docs.OrderByDescending(d => d.DocumentType) : docs.OrderBy(d => d.DocumentType),
-            "issuedate" => descending ? docs.OrderByDescending(d => d.IssueDate) : docs.OrderBy(d => d.IssueDate),
-            "expirydate" => descending ? docs.OrderByDescending(d => d.ExpiryDate) : docs.OrderBy(d => d.ExpiryDate),
-            "filesize" => descending ? docs.OrderByDescending(d => d.FileSize) : docs.OrderBy(d => d.FileSize),
-            "isconfidential" => descending ? docs.OrderByDescending(d => d.IsConfidential) : docs.OrderBy(d => d.IsConfidential),
-            "createdat" => descending ? docs.OrderByDescending(d => d.CreatedAt) : docs.OrderBy(d => d.CreatedAt),
+            "title" => descending
+                ? docs.OrderByDescending(d => d.Title, StringComparer.OrdinalIgnoreCase)
+                : docs.OrderBy(d => d.Title, StringComparer.OrdinalIgnoreCase),
+            "documenttype" => descending
+                ? docs.OrderByDescending(d => d.DocumentType)
+                : docs.OrderBy(d => d.DocumentType),
+            "issuedate" => descending
+                ? docs.OrderByDescending(d => d.IssueDate)
+                : docs.OrderBy(d => d.IssueDate),
+            "expirydate" => descending
+                ? docs.OrderByDescending(d => d.ExpiryDate)
+                : docs.OrderBy(d => d.ExpiryDate),
+            "filesize" => descending
+                ? docs.OrderByDescending(d => d.FileSize)
+                : docs.OrderBy(d => d.FileSize),
+            "isconfidential" => descending
+                ? docs.OrderByDescending(d => d.IsConfidential)
+                : docs.OrderBy(d => d.IsConfidential),
+            "createdat" => descending
+                ? docs.OrderByDescending(d => d.CreatedAt)
+                : docs.OrderBy(d => d.CreatedAt),
             _ => docs.OrderByDescending(d => d.CreatedAt),
         };
 
-        var canViewConfidential = _currentUser.IsSuperAdmin ||
-                                  _currentUser.HasPermission("employee-documents.view-confidential") ||
-                                  _currentUser.HasPermission("personal-records.view-sensitive");
+        var canViewConfidential =
+            _currentUser.IsSuperAdmin
+            || _currentUser.HasPermission("employee-documents.view-confidential")
+            || _currentUser.HasPermission("personal-records.view-sensitive");
 
-        var dtos = orderedDocs.ThenBy(d => d.Id).Select(d =>
-        {
-            var dto = d.ToResponse(_ids);
-            return d.IsConfidential && !canViewConfidential
-                ? dto with { DocumentMediaId = "[Protected]" }
-                : dto;
-        }).ToList();
+        var dtos = orderedDocs
+            .ThenBy(d => d.Id)
+            .Select(d =>
+            {
+                var dto = d.ToResponse(_ids);
+                return d.IsConfidential && !canViewConfidential
+                    ? dto with
+                    {
+                        DocumentMediaId = "[Protected]",
+                    }
+                    : dto;
+            })
+            .ToList();
 
         IReadOnlyList<StaffDocumentResponse> result = dtos;
         return Result.Success(result);

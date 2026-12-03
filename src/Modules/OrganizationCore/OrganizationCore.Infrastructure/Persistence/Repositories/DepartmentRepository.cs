@@ -23,10 +23,23 @@ public class DepartmentRepository : Repository<Department, Guid>, IDepartmentRep
         string? search = null,
         Guid? branchId = null,
         bool? isActive = null,
-        CancellationToken ct = default) =>
+        CancellationToken ct = default
+    ) =>
         GetPagedCoreAsync(
-            page, pageSize, search, branchId, allowedBranchIds: null, isActive,
-            includeName: true, includeNameEn: true, includeNameAr: true, includeCode: true, sortBy: null, sortDirection: null, ct);
+            page,
+            pageSize,
+            search,
+            branchId,
+            allowedBranchIds: null,
+            isActive,
+            includeName: true,
+            includeNameEn: true,
+            includeNameAr: true,
+            includeCode: true,
+            sortBy: null,
+            sortDirection: null,
+            ct
+        );
 
     public Task<(IReadOnlyList<Department> Items, int TotalCount)> GetPagedFilteredAsync(
         int page,
@@ -38,12 +51,27 @@ public class DepartmentRepository : Repository<Department, Guid>, IDepartmentRep
         bool includeNameEn,
         bool includeNameAr,
         bool includeCode,
-        CancellationToken ct = default) =>
+        CancellationToken ct = default
+    ) =>
         GetPagedCoreAsync(
-            page, pageSize, search, branchId, allowedBranchIds: null, isActive,
-            includeName, includeNameEn, includeNameAr, includeCode, sortBy: null, sortDirection: null, ct);
+            page,
+            pageSize,
+            search,
+            branchId,
+            allowedBranchIds: null,
+            isActive,
+            includeName,
+            includeNameEn,
+            includeNameAr,
+            includeCode,
+            sortBy: null,
+            sortDirection: null,
+            ct
+        );
 
-    public async Task<IReadOnlyList<Guid>?> GetDistinctBranchIdsAsync(CancellationToken ct = default) =>
+    public async Task<IReadOnlyList<Guid>?> GetDistinctBranchIdsAsync(
+        CancellationToken ct = default
+    ) =>
         await AsNoTracking()
             .Where(new NotDeletedSpec<Department>())
             .Select(d => d.BranchId)
@@ -60,10 +88,23 @@ public class DepartmentRepository : Repository<Department, Guid>, IDepartmentRep
         bool includeNameEn,
         bool includeNameAr,
         bool includeCode,
-        CancellationToken ct = default) =>
+        CancellationToken ct = default
+    ) =>
         GetPagedCoreAsync(
-            page, pageSize, search, branchId: null, allowedBranchIds, isActive,
-            includeName, includeNameEn, includeNameAr, includeCode, sortBy: null, sortDirection: null, ct);
+            page,
+            pageSize,
+            search,
+            branchId: null,
+            allowedBranchIds,
+            isActive,
+            includeName,
+            includeNameEn,
+            includeNameAr,
+            includeCode,
+            sortBy: null,
+            sortDirection: null,
+            ct
+        );
 
     public Task<(IReadOnlyList<Department> Items, int TotalCount)> GetPagedSortedAsync(
         int page,
@@ -78,10 +119,23 @@ public class DepartmentRepository : Repository<Department, Guid>, IDepartmentRep
         bool includeCode,
         string? sortBy,
         string? sortDirection,
-        CancellationToken ct = default) =>
+        CancellationToken ct = default
+    ) =>
         GetPagedCoreAsync(
-            page, pageSize, search, branchId, allowedBranchIds, isActive,
-            includeName, includeNameEn, includeNameAr, includeCode, sortBy, sortDirection, ct);
+            page,
+            pageSize,
+            search,
+            branchId,
+            allowedBranchIds,
+            isActive,
+            includeName,
+            includeNameEn,
+            includeNameAr,
+            includeCode,
+            sortBy,
+            sortDirection,
+            ct
+        );
 
     private async Task<(IReadOnlyList<Department> Items, int TotalCount)> GetPagedCoreAsync(
         int page,
@@ -96,7 +150,8 @@ public class DepartmentRepository : Repository<Department, Guid>, IDepartmentRep
         bool includeCode,
         string? sortBy,
         string? sortDirection,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         // Clamp paging before Skip/Take. The controller only caps the upper bound of
         // pageSize; an unclamped page<=0 (negative OFFSET) or pageSize<=0 (invalid Take)
@@ -132,7 +187,15 @@ public class DepartmentRepository : Repository<Department, Guid>, IDepartmentRep
 
         if (!string.IsNullOrWhiteSpace(search))
         {
-            query = query.Where(new DepartmentSearchSpec(search, includeName, includeNameEn, includeNameAr, includeCode));
+            query = query.Where(
+                new DepartmentSearchSpec(
+                    search,
+                    includeName,
+                    includeNameEn,
+                    includeNameAr,
+                    includeCode
+                )
+            );
         }
 
         var totalCount = await query.CountAsync(ct);
@@ -140,12 +203,24 @@ public class DepartmentRepository : Repository<Department, Guid>, IDepartmentRep
         var descending = SortCriteriaHelper.IsDescending(sortDirection);
         IOrderedQueryable<Department> ordered = SortCriteriaHelper.NormalizeKey(sortBy) switch
         {
-            "code" => descending ? query.OrderByDescending(e => e.Code) : query.OrderBy(e => e.Code),
-            "name" => descending ? query.OrderByDescending(e => e.Name) : query.OrderBy(e => e.Name),
-            "nameen" => descending ? query.OrderByDescending(e => e.NameEn) : query.OrderBy(e => e.NameEn),
-            "namear" => descending ? query.OrderByDescending(e => e.NameAr) : query.OrderBy(e => e.NameAr),
-            "isactive" => descending ? query.OrderByDescending(e => e.IsActive) : query.OrderBy(e => e.IsActive),
-            "createdat" => descending ? query.OrderByDescending(e => e.CreatedAt) : query.OrderBy(e => e.CreatedAt),
+            "code" => descending
+                ? query.OrderByDescending(e => e.Code)
+                : query.OrderBy(e => e.Code),
+            "name" => descending
+                ? query.OrderByDescending(e => e.Name)
+                : query.OrderBy(e => e.Name),
+            "nameen" => descending
+                ? query.OrderByDescending(e => e.NameEn)
+                : query.OrderBy(e => e.NameEn),
+            "namear" => descending
+                ? query.OrderByDescending(e => e.NameAr)
+                : query.OrderBy(e => e.NameAr),
+            "isactive" => descending
+                ? query.OrderByDescending(e => e.IsActive)
+                : query.OrderBy(e => e.IsActive),
+            "createdat" => descending
+                ? query.OrderByDescending(e => e.CreatedAt)
+                : query.OrderBy(e => e.CreatedAt),
             _ => query.OrderByDescending(e => e.CreatedAt),
         };
 
@@ -171,17 +246,21 @@ public class DepartmentRepository : Repository<Department, Guid>, IDepartmentRep
         Guid tenantId,
         string normalizedCode,
         Guid? excludeDepartmentId = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var codeUpper = normalizedCode.Trim().ToUpperInvariant();
-        return await Context.Set<Department>()
+        return await Context
+            .Set<Department>()
             .IgnoreQueryFilters()
             .AsNoTracking()
             .AnyAsync(
-                d => d.TenantId == tenantId
-                     && d.Code.ToUpper() == codeUpper
-                     && (!excludeDepartmentId.HasValue || d.Id != excludeDepartmentId.Value),
-                ct);
+                d =>
+                    d.TenantId == tenantId
+                    && d.Code.ToUpper() == codeUpper
+                    && (!excludeDepartmentId.HasValue || d.Id != excludeDepartmentId.Value),
+                ct
+            );
     }
 
     public async Task<bool> ExistsByNameInBranchAsync(
@@ -190,23 +269,36 @@ public class DepartmentRepository : Repository<Department, Guid>, IDepartmentRep
         string nameEn,
         string nameAr,
         Guid? excludeDepartmentId = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var normalizedEn = nameEn.Trim().ToLowerInvariant();
         var normalizedAr = nameAr.Trim().ToLowerInvariant();
 
-        return await Context.Set<Department>()
+        return await Context
+            .Set<Department>()
             .IgnoreQueryFilters()
             .AsNoTracking()
             .Where(d => d.TenantId == tenantId && d.BranchId == branchId && !d.IsDeleted)
             .Where(d => !excludeDepartmentId.HasValue || d.Id != excludeDepartmentId.Value)
             .AnyAsync(
-                d => (normalizedEn.Length > 0 && (d.NameEn.ToLower() == normalizedEn || d.Name.ToLower() == normalizedEn))
-                     || (normalizedAr.Length > 0 && (d.NameAr.ToLower() == normalizedAr || d.Name.ToLower() == normalizedAr)),
-                ct);
+                d =>
+                    (
+                        normalizedEn.Length > 0
+                        && (d.NameEn.ToLower() == normalizedEn || d.Name.ToLower() == normalizedEn)
+                    )
+                    || (
+                        normalizedAr.Length > 0
+                        && (d.NameAr.ToLower() == normalizedAr || d.Name.ToLower() == normalizedAr)
+                    ),
+                ct
+            );
     }
 
-    public async Task<IReadOnlyList<Guid>> GetAncestorIdsAsync(Guid startId, CancellationToken ct = default)
+    public async Task<IReadOnlyList<Guid>> GetAncestorIdsAsync(
+        Guid startId,
+        CancellationToken ct = default
+    )
     {
         var ancestors = new List<Guid>();
         var currentId = (Guid?)startId;
@@ -248,7 +340,8 @@ public class DepartmentRepository : Repository<Department, Guid>, IDepartmentRep
     public async Task<IReadOnlyList<Department>> GetByIdsAsync(
         Guid tenantId,
         IEnumerable<Guid> departmentIds,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var ids = departmentIds.Distinct().ToList();
         if (ids.Count == 0 || tenantId == Guid.Empty)
@@ -256,7 +349,8 @@ public class DepartmentRepository : Repository<Department, Guid>, IDepartmentRep
             return Array.Empty<Department>();
         }
 
-        return await Context.Set<Department>()
+        return await Context
+            .Set<Department>()
             .AsNoTracking()
             .Where(d => ids.Contains(d.Id) && d.TenantId == tenantId && !d.IsDeleted)
             .ToListAsync(ct);

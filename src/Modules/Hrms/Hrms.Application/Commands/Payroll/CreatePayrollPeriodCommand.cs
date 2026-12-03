@@ -1,7 +1,7 @@
-using Core.Application.Idempotency;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 using FluentValidation;
 using Hrms.Application.Abstractions;
 using Hrms.Application.DTOs;
@@ -12,34 +12,42 @@ using Microsoft.Extensions.Logging;
 
 namespace Hrms.Application.Commands.Payroll;
 
-public sealed record CreatePayrollPeriodCommand(
-    CreatePayrollPeriodRequest Request
-) : ICommand<PayrollPeriodResponse>, IRequireFeature, IIdempotentCommand
+public sealed record CreatePayrollPeriodCommand(CreatePayrollPeriodRequest Request)
+    : ICommand<PayrollPeriodResponse>,
+        IRequireFeature,
+        IIdempotentCommand
 {
     public string RequiredFeatureName => "Hrms.Enabled";
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 }
 
-public sealed class CreatePayrollPeriodCommandValidator : AbstractValidator<CreatePayrollPeriodCommand>
+public sealed class CreatePayrollPeriodCommandValidator
+    : AbstractValidator<CreatePayrollPeriodCommand>
 {
     public CreatePayrollPeriodCommandValidator()
     {
         RuleFor(x => x.Request.Year)
-            .InclusiveBetween(2020, 2100).WithMessage("Year must be between 2020 and 2100.");
+            .InclusiveBetween(2020, 2100)
+            .WithMessage("Year must be between 2020 and 2100.");
 
         RuleFor(x => x.Request.Month)
-            .InclusiveBetween(1, 12).WithMessage("Month must be between 1 and 12.");
+            .InclusiveBetween(1, 12)
+            .WithMessage("Month must be between 1 and 12.");
 
-        When(x => x.Request.StartDate.HasValue && x.Request.EndDate.HasValue, () =>
-        {
-            RuleFor(x => x.Request.EndDate!.Value)
-                .GreaterThanOrEqualTo(x => x.Request.StartDate!.Value)
-                .WithMessage("End date must be on or after start date.");
-        });
+        When(
+            x => x.Request.StartDate.HasValue && x.Request.EndDate.HasValue,
+            () =>
+            {
+                RuleFor(x => x.Request.EndDate!.Value)
+                    .GreaterThanOrEqualTo(x => x.Request.StartDate!.Value)
+                    .WithMessage("End date must be on or after start date.");
+            }
+        );
     }
 }
 
-public sealed class CreatePayrollPeriodCommandHandler : IRequestHandler<CreatePayrollPeriodCommand, Result<PayrollPeriodResponse>>
+public sealed class CreatePayrollPeriodCommandHandler
+    : IRequestHandler<CreatePayrollPeriodCommand, Result<PayrollPeriodResponse>>
 {
     private readonly IPayrollPeriodRepository _periodRepository;
     private readonly IHrmsUnitOfWork _unitOfWork;
@@ -52,7 +60,8 @@ public sealed class CreatePayrollPeriodCommandHandler : IRequestHandler<CreatePa
         IHrmsUnitOfWork unitOfWork,
         IIdEncryptionService idEncryption,
         ILogger<CreatePayrollPeriodCommandHandler> logger,
-        ICurrentUser? currentUser = null)
+        ICurrentUser? currentUser = null
+    )
     {
         _periodRepository = periodRepository;
         _unitOfWork = unitOfWork;
@@ -61,7 +70,10 @@ public sealed class CreatePayrollPeriodCommandHandler : IRequestHandler<CreatePa
         _currentUser = currentUser;
     }
 
-    public async Task<Result<PayrollPeriodResponse>> Handle(CreatePayrollPeriodCommand command, CancellationToken ct)
+    public async Task<Result<PayrollPeriodResponse>> Handle(
+        CreatePayrollPeriodCommand command,
+        CancellationToken ct
+    )
     {
         var req = command.Request;
         int daysInMonth = DateTime.DaysInMonth(req.Year, req.Month);
@@ -71,7 +83,10 @@ public sealed class CreatePayrollPeriodCommandHandler : IRequestHandler<CreatePa
         var existing = await _periodRepository.GetByYearAndMonthAsync(req.Year, req.Month, ct);
         if (existing != null)
         {
-            return Error.Conflict("PeriodExists", $"Payroll period for {req.Year}-{req.Month:D2} already exists.");
+            return Error.Conflict(
+                "PeriodExists",
+                $"Payroll period for {req.Year}-{req.Month:D2} already exists."
+            );
         }
 
         string name = !string.IsNullOrWhiteSpace(req.Name)
@@ -87,13 +102,17 @@ public sealed class CreatePayrollPeriodCommandHandler : IRequestHandler<CreatePa
             StartDate = startDate,
             EndDate = endDate,
             Name = name,
-            Status = PayrollPeriodStatus.Open
+            Status = PayrollPeriodStatus.Open,
         };
 
         await _periodRepository.AddAsync(period, ct);
         await _unitOfWork.SaveChangesAsync(ct);
 
-        _logger.LogInformation("Created PayrollPeriod {PeriodId} for {PeriodName}", period.Id, period.Name);
+        _logger.LogInformation(
+            "Created PayrollPeriod {PeriodId} for {PeriodName}",
+            period.Id,
+            period.Name
+        );
 
         var response = new PayrollPeriodResponse(
             _idEncryption.Encrypt(period.Id),

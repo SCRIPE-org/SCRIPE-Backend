@@ -1,24 +1,28 @@
-using Core.Application.Idempotency;
-using Hrms.Application.Mapping;
 using AstraFlow.Mapper;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 using Hrms.Application.Abstractions;
 using Hrms.Application.DTOs;
+using Hrms.Application.Mapping;
 using Hrms.Domain.Entities;
 using Hrms.Domain.Enums;
 using Hrms.Domain.Interfaces;
 
 namespace Hrms.Application.Commands;
 
-public sealed record CreateLeaveTypeCommand(CreateLeaveTypeRequest Request) : ICommand<LeaveTypeResponse>, IRequireFeature, IIdempotentCommand
+public sealed record CreateLeaveTypeCommand(CreateLeaveTypeRequest Request)
+    : ICommand<LeaveTypeResponse>,
+        IRequireFeature,
+        IIdempotentCommand
 {
     public string RequiredFeatureName => "Hrms.Enabled";
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 }
 
-public sealed class CreateLeaveTypeCommandHandler : IRequestHandler<CreateLeaveTypeCommand, Result<LeaveTypeResponse>>
+public sealed class CreateLeaveTypeCommandHandler
+    : IRequestHandler<CreateLeaveTypeCommand, Result<LeaveTypeResponse>>
 {
     private readonly ILeaveTypeRepository _repository;
     private readonly IHrmsUnitOfWork _uow;
@@ -27,21 +31,28 @@ public sealed class CreateLeaveTypeCommandHandler : IRequestHandler<CreateLeaveT
     public CreateLeaveTypeCommandHandler(
         ILeaveTypeRepository repository,
         IHrmsUnitOfWork uow,
-        SecureIdMapper ids)
+        SecureIdMapper ids
+    )
     {
         _repository = repository;
         _uow = uow;
         _ids = ids;
     }
 
-    public async Task<Result<LeaveTypeResponse>> Handle(CreateLeaveTypeCommand command, CancellationToken ct)
+    public async Task<Result<LeaveTypeResponse>> Handle(
+        CreateLeaveTypeCommand command,
+        CancellationToken ct
+    )
     {
         var req = command.Request;
         var cleanCode = req.Code.Trim().ToUpperInvariant();
 
         if (await _repository.ExistsByCodeAsync(cleanCode, null, ct))
         {
-            return Error.Conflict("DuplicateLeaveTypeCode", $"Leave type with code '{cleanCode}' already exists.");
+            return Error.Conflict(
+                "DuplicateLeaveTypeCode",
+                $"Leave type with code '{cleanCode}' already exists."
+            );
         }
 
         var entity = new LeaveType
@@ -51,13 +62,14 @@ public sealed class CreateLeaveTypeCommandHandler : IRequestHandler<CreateLeaveT
             NameAr = req.NameAr.Trim(),
             Code = cleanCode,
             Category = req.Category,
-            DeductsFromAnnualBalance = req.Category == LeaveCategory.Casual ? true : req.DeductsFromAnnualBalance,
+            DeductsFromAnnualBalance =
+                req.Category == LeaveCategory.Casual ? true : req.DeductsFromAnnualBalance,
             MaxConsecutiveDays = req.MaxConsecutiveDays,
             MaxDaysPerYear = req.MaxDaysPerYear,
             RequiresAttachment = req.RequiresAttachment,
             IsPaid = req.IsPaid,
             IsActive = true,
-            Description = req.Description?.Trim()
+            Description = req.Description?.Trim(),
         };
 
         await _repository.AddAsync(entity, ct);
@@ -67,13 +79,17 @@ public sealed class CreateLeaveTypeCommandHandler : IRequestHandler<CreateLeaveT
     }
 }
 
-public sealed record UpdateLeaveTypeCommand(string Id, UpdateLeaveTypeRequest Request) : ICommand<LeaveTypeResponse>, IRequireFeature, IIdempotentCommand
+public sealed record UpdateLeaveTypeCommand(string Id, UpdateLeaveTypeRequest Request)
+    : ICommand<LeaveTypeResponse>,
+        IRequireFeature,
+        IIdempotentCommand
 {
     public string RequiredFeatureName => "Hrms.Enabled";
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 }
 
-public sealed class UpdateLeaveTypeCommandHandler : IRequestHandler<UpdateLeaveTypeCommand, Result<LeaveTypeResponse>>
+public sealed class UpdateLeaveTypeCommandHandler
+    : IRequestHandler<UpdateLeaveTypeCommand, Result<LeaveTypeResponse>>
 {
     private readonly ILeaveTypeRepository _repository;
     private readonly IHrmsUnitOfWork _uow;
@@ -84,7 +100,8 @@ public sealed class UpdateLeaveTypeCommandHandler : IRequestHandler<UpdateLeaveT
         ILeaveTypeRepository repository,
         IHrmsUnitOfWork uow,
         IIdEncryptionService idEncryption,
-        SecureIdMapper ids)
+        SecureIdMapper ids
+    )
     {
         _repository = repository;
         _uow = uow;
@@ -92,7 +109,10 @@ public sealed class UpdateLeaveTypeCommandHandler : IRequestHandler<UpdateLeaveT
         _ids = ids;
     }
 
-    public async Task<Result<LeaveTypeResponse>> Handle(UpdateLeaveTypeCommand command, CancellationToken ct)
+    public async Task<Result<LeaveTypeResponse>> Handle(
+        UpdateLeaveTypeCommand command,
+        CancellationToken ct
+    )
     {
         var id = _idEncryption.TryDecrypt(command.Id);
         if (!id.HasValue)
@@ -111,14 +131,18 @@ public sealed class UpdateLeaveTypeCommandHandler : IRequestHandler<UpdateLeaveT
 
         if (await _repository.ExistsByCodeAsync(cleanCode, id.Value, ct))
         {
-            return Error.Conflict("DuplicateLeaveTypeCode", $"Leave type with code '{cleanCode}' already exists.");
+            return Error.Conflict(
+                "DuplicateLeaveTypeCode",
+                $"Leave type with code '{cleanCode}' already exists."
+            );
         }
 
         entity.NameEn = req.NameEn.Trim();
         entity.NameAr = req.NameAr.Trim();
         entity.Code = cleanCode;
         entity.Category = req.Category;
-        entity.DeductsFromAnnualBalance = req.Category == LeaveCategory.Casual ? true : req.DeductsFromAnnualBalance;
+        entity.DeductsFromAnnualBalance =
+            req.Category == LeaveCategory.Casual ? true : req.DeductsFromAnnualBalance;
         entity.MaxConsecutiveDays = req.MaxConsecutiveDays;
         entity.MaxDaysPerYear = req.MaxDaysPerYear;
         entity.RequiresAttachment = req.RequiresAttachment;
@@ -133,13 +157,17 @@ public sealed class UpdateLeaveTypeCommandHandler : IRequestHandler<UpdateLeaveT
     }
 }
 
-public sealed record SeedDefaultLeaveTypesCommand : ICommand<int>, IRequireFeature, IIdempotentCommand
+public sealed record SeedDefaultLeaveTypesCommand
+    : ICommand<int>,
+        IRequireFeature,
+        IIdempotentCommand
 {
     public string RequiredFeatureName => "Hrms.Enabled";
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 }
 
-public sealed class SeedDefaultLeaveTypesCommandHandler : IRequestHandler<SeedDefaultLeaveTypesCommand, Result<int>>
+public sealed class SeedDefaultLeaveTypesCommandHandler
+    : IRequestHandler<SeedDefaultLeaveTypesCommand, Result<int>>
 {
     private readonly ILeaveTypeRepository _repository;
     private readonly IHrmsUnitOfWork _uow;
@@ -150,17 +178,100 @@ public sealed class SeedDefaultLeaveTypesCommandHandler : IRequestHandler<SeedDe
         _uow = uow;
     }
 
-    public async Task<Result<int>> Handle(SeedDefaultLeaveTypesCommand command, CancellationToken ct)
+    public async Task<Result<int>> Handle(
+        SeedDefaultLeaveTypesCommand command,
+        CancellationToken ct
+    )
     {
-        var defaults = new (string Code, string NameEn, string NameAr, LeaveCategory Category, bool DeductsAnnual, int? MaxConsec, int? MaxYear, bool ReqAttach, bool IsPaid)[]
+        var defaults = new (
+            string Code,
+            string NameEn,
+            string NameAr,
+            LeaveCategory Category,
+            bool DeductsAnnual,
+            int? MaxConsec,
+            int? MaxYear,
+            bool ReqAttach,
+            bool IsPaid
+        )[]
         {
-            ("ANNUAL", "Annual Leave", "إجازة سنوية", LeaveCategory.Annual, true, null, null, false, true),
-            ("CASUAL", "Casual Leave", "إجازة عارضة", LeaveCategory.Casual, true, 2, 7, false, true),
-            ("SICK", "Sick Leave", "إجازة مرضية", LeaveCategory.Sick, false, null, null, true, true),
-            ("MATERNITY", "Maternity Leave", "إجازة وضع", LeaveCategory.Maternity, false, 90, 90, true, true),
-            ("UNPAID", "Unpaid Leave", "إجازة بدون راتب", LeaveCategory.Unpaid, false, null, null, false, false),
-            ("STUDY", "Study & Exam Leave", "إجازة دراسية / امتحانات", LeaveCategory.Study, false, null, null, true, true),
-            ("SPECIAL", "Special Statutory Leave", "إجازة خاصة ورسمية", LeaveCategory.Special, false, null, null, false, true),
+            (
+                "ANNUAL",
+                "Annual Leave",
+                "إجازة سنوية",
+                LeaveCategory.Annual,
+                true,
+                null,
+                null,
+                false,
+                true
+            ),
+            (
+                "CASUAL",
+                "Casual Leave",
+                "إجازة عارضة",
+                LeaveCategory.Casual,
+                true,
+                2,
+                7,
+                false,
+                true
+            ),
+            (
+                "SICK",
+                "Sick Leave",
+                "إجازة مرضية",
+                LeaveCategory.Sick,
+                false,
+                null,
+                null,
+                true,
+                true
+            ),
+            (
+                "MATERNITY",
+                "Maternity Leave",
+                "إجازة وضع",
+                LeaveCategory.Maternity,
+                false,
+                90,
+                90,
+                true,
+                true
+            ),
+            (
+                "UNPAID",
+                "Unpaid Leave",
+                "إجازة بدون راتب",
+                LeaveCategory.Unpaid,
+                false,
+                null,
+                null,
+                false,
+                false
+            ),
+            (
+                "STUDY",
+                "Study & Exam Leave",
+                "إجازة دراسية / امتحانات",
+                LeaveCategory.Study,
+                false,
+                null,
+                null,
+                true,
+                true
+            ),
+            (
+                "SPECIAL",
+                "Special Statutory Leave",
+                "إجازة خاصة ورسمية",
+                LeaveCategory.Special,
+                false,
+                null,
+                null,
+                false,
+                true
+            ),
         };
 
         int addedCount = 0;
@@ -180,7 +291,7 @@ public sealed class SeedDefaultLeaveTypesCommandHandler : IRequestHandler<SeedDe
                     MaxDaysPerYear = d.MaxYear,
                     RequiresAttachment = d.ReqAttach,
                     IsPaid = d.IsPaid,
-                    IsActive = true
+                    IsActive = true,
                 };
                 await _repository.AddAsync(item, ct);
                 addedCount++;

@@ -11,7 +11,8 @@ public static partial class PersonalRecordMaskingHelper
 
     public static bool IsValidMaskedShape(string? value)
     {
-        if (string.IsNullOrWhiteSpace(value)) return false;
+        if (string.IsNullOrWhiteSpace(value))
+            return false;
         var trimmed = value.Trim();
         return HeadTailMaskRegex().IsMatch(trimmed);
     }
@@ -23,15 +24,18 @@ public static partial class PersonalRecordMaskingHelper
         bool canViewSensitive,
         string fieldLabel,
         out string? resolved,
-        out Error? error)
+        out Error? error
+    )
     {
         error = null;
         var trimmed = string.IsNullOrWhiteSpace(submitted) ? null : submitted.Trim();
 
         if (IsMaskedPlaceholder(trimmed))
         {
-            if (!string.IsNullOrWhiteSpace(existingRaw) &&
-                string.Equals(trimmed, maskFunc(existingRaw), StringComparison.Ordinal))
+            if (
+                !string.IsNullOrWhiteSpace(existingRaw)
+                && string.Equals(trimmed, maskFunc(existingRaw), StringComparison.Ordinal)
+            )
             {
                 resolved = existingRaw;
                 return true;
@@ -40,7 +44,8 @@ public static partial class PersonalRecordMaskingHelper
             resolved = null;
             error = Error.Validation(
                 "InvalidMaskedValue",
-                $"{fieldLabel} cannot contain masked placeholder characters ('*').");
+                $"{fieldLabel} cannot contain masked placeholder characters ('*')."
+            );
             return false;
         }
 
@@ -57,7 +62,10 @@ public static partial class PersonalRecordMaskingHelper
     [GeneratedRegex(@"^(?:[A-Za-z0-9]{0,4}\*+[^*\s]{0,4}|\*+)$")]
     private static partial Regex HeadTailMaskRegex();
 
-    public static StaffPersonalRecordResponse ApplyMasking(StaffPersonalRecordResponse response, bool canViewSensitive)
+    public static StaffPersonalRecordResponse ApplyMasking(
+        StaffPersonalRecordResponse response,
+        bool canViewSensitive
+    )
     {
         if (canViewSensitive)
         {
@@ -71,13 +79,14 @@ public static partial class PersonalRecordMaskingHelper
             TaxId = MaskGeneric(response.TaxId, visibleTail: 3),
             BankAccountNumber = MaskGeneric(response.BankAccountNumber, visibleTail: 4),
             Iban = MaskIban(response.Iban),
-            IsMasked = true
+            IsMasked = true,
         };
     }
 
     public static string? MaskNationalId(string? nationalId)
     {
-        if (string.IsNullOrWhiteSpace(nationalId)) return nationalId;
+        if (string.IsNullOrWhiteSpace(nationalId))
+            return nationalId;
         var trimmed = nationalId.Trim();
         // Egyptian National ID & generic identifiers: zero prefix digits exposed.
         // Prevents recovering Century, Date of Birth (YYMMDD), or Governorate code from exposed prefixes.
@@ -87,7 +96,8 @@ public static partial class PersonalRecordMaskingHelper
 
     public static string? MaskIban(string? iban)
     {
-        if (string.IsNullOrWhiteSpace(iban)) return iban;
+        if (string.IsNullOrWhiteSpace(iban))
+            return iban;
         var trimmed = iban.Trim();
         if (trimmed.Length <= 8)
         {
@@ -103,7 +113,8 @@ public static partial class PersonalRecordMaskingHelper
 
     public static string? MaskGeneric(string? value, int visibleHead = 0, int visibleTail = 4)
     {
-        if (string.IsNullOrWhiteSpace(value)) return value;
+        if (string.IsNullOrWhiteSpace(value))
+            return value;
         var trimmed = value.Trim();
         if (trimmed.Length <= visibleHead + visibleTail)
         {

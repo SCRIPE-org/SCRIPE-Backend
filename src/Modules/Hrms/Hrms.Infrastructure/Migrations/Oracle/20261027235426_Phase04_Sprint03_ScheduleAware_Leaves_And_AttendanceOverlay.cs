@@ -16,13 +16,15 @@ namespace Hrms.Infrastructure.Migrations.Oracle
                 schema: "HRMS",
                 table: "ATTENDANCE_RECORDS",
                 type: "RAW(16)",
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_ATTENDANCE_RECORDS_LEAVE_REQUEST_ID",
                 schema: "HRMS",
                 table: "ATTENDANCE_RECORDS",
-                column: "LEAVE_REQUEST_ID");
+                column: "LEAVE_REQUEST_ID"
+            );
 
             migrationBuilder.AddForeignKey(
                 name: "FK_ATTENDANCE_RECORDS_LEAVE_REQUESTS_LEAVE_REQUEST_ID",
@@ -32,7 +34,8 @@ namespace Hrms.Infrastructure.Migrations.Oracle
                 principalSchema: "HRMS",
                 principalTable: "LEAVE_REQUESTS",
                 principalColumn: "ID",
-                onDelete: ReferentialAction.SetNull);
+                onDelete: ReferentialAction.SetNull
+            );
         }
 
         /// <inheritdoc />
@@ -41,17 +44,20 @@ namespace Hrms.Infrastructure.Migrations.Oracle
             migrationBuilder.DropForeignKey(
                 name: "FK_ATTENDANCE_RECORDS_LEAVE_REQUESTS_LEAVE_REQUEST_ID",
                 schema: "HRMS",
-                table: "ATTENDANCE_RECORDS");
+                table: "ATTENDANCE_RECORDS"
+            );
 
             migrationBuilder.DropIndex(
                 name: "IX_ATTENDANCE_RECORDS_LEAVE_REQUEST_ID",
                 schema: "HRMS",
-                table: "ATTENDANCE_RECORDS");
+                table: "ATTENDANCE_RECORDS"
+            );
 
             migrationBuilder.DropColumn(
                 name: "LEAVE_REQUEST_ID",
                 schema: "HRMS",
-                table: "ATTENDANCE_RECORDS");
+                table: "ATTENDANCE_RECORDS"
+            );
         }
     }
 }

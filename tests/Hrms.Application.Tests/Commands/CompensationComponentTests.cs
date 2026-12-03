@@ -1,7 +1,7 @@
+using AstraFlow.Assertions;
 using AstraFlow.Mapper;
 using Core.Application.Abstractions;
 using Core.Application.Security;
-using AstraFlow.Assertions;
 using Hrms.Application.Abstractions;
 using Hrms.Application.Commands.Compensation;
 using Hrms.Application.DTOs;
@@ -16,8 +16,10 @@ namespace Hrms.Application.Tests.Commands;
 
 public class CompensationComponentTests
 {
-    private readonly ICompensationComponentRepository _componentRepository = Substitute.For<ICompensationComponentRepository>();
-    private readonly IStaffMemberRepository _staffRepository = Substitute.For<IStaffMemberRepository>();
+    private readonly ICompensationComponentRepository _componentRepository =
+        Substitute.For<ICompensationComponentRepository>();
+    private readonly IStaffMemberRepository _staffRepository =
+        Substitute.For<IStaffMemberRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IHrmsUnitOfWork _unitOfWork = Substitute.For<IHrmsUnitOfWork>();
     private readonly SecureIdMapper _ids;
@@ -44,7 +46,13 @@ public class CompensationComponentTests
     [Fact]
     public async Task CreateCompensationComponent_WithValidAllowance_ShouldSucceed()
     {
-        var staff = new StaffMember { Id = _staffId, TenantId = _tenantId, FirstName = "Mona", LastName = "Zaki" };
+        var staff = new StaffMember
+        {
+            Id = _staffId,
+            TenantId = _tenantId,
+            FirstName = "Mona",
+            LastName = "Zaki",
+        };
         _staffRepository.GetByIdAsync(_staffId, Arg.Any<CancellationToken>()).Returns(staff);
 
         var handler = new CreateCompensationComponentCommandHandler(
@@ -53,7 +61,8 @@ public class CompensationComponentTests
             _idEncryption,
             _unitOfWork,
             _ids,
-            _currentUser);
+            _currentUser
+        );
 
         var req = new CreateCompensationComponentRequest(
             _staffEncryptedId,
@@ -69,7 +78,10 @@ public class CompensationComponentTests
             false
         );
 
-        var result = await handler.Handle(new CreateCompensationComponentCommand(req), CancellationToken.None);
+        var result = await handler.Handle(
+            new CreateCompensationComponentCommand(req),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Should().NotBeNull();
@@ -77,18 +89,30 @@ public class CompensationComponentTests
         result.Value.Amount.Should().Be(5000m);
         result.Value.Status.Should().Be(CompensationComponentStatus.Active);
 
-        await _componentRepository.Received(1).AddAsync(Arg.Is<CompensationComponent>(c =>
-            c.StaffMemberId == _staffId &&
-            c.Category == CompensationComponentCategory.Allowance &&
-            c.Amount == 5000m &&
-            c.Status == CompensationComponentStatus.Active), Arg.Any<CancellationToken>());
+        await _componentRepository
+            .Received(1)
+            .AddAsync(
+                Arg.Is<CompensationComponent>(c =>
+                    c.StaffMemberId == _staffId
+                    && c.Category == CompensationComponentCategory.Allowance
+                    && c.Amount == 5000m
+                    && c.Status == CompensationComponentStatus.Active
+                ),
+                Arg.Any<CancellationToken>()
+            );
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task CreateCompensationComponent_WithDeduction_ShouldSucceedAsExplicitLineItem()
     {
-        var staff = new StaffMember { Id = _staffId, TenantId = _tenantId, FirstName = "Hany", LastName = "Ramzy" };
+        var staff = new StaffMember
+        {
+            Id = _staffId,
+            TenantId = _tenantId,
+            FirstName = "Hany",
+            LastName = "Ramzy",
+        };
         _staffRepository.GetByIdAsync(_staffId, Arg.Any<CancellationToken>()).Returns(staff);
 
         var handler = new CreateCompensationComponentCommandHandler(
@@ -97,7 +121,8 @@ public class CompensationComponentTests
             _idEncryption,
             _unitOfWork,
             _ids,
-            _currentUser);
+            _currentUser
+        );
 
         var req = new CreateCompensationComponentRequest(
             _staffEncryptedId,
@@ -111,7 +136,10 @@ public class CompensationComponentTests
             new DateOnly(2026, 2, 28)
         );
 
-        var result = await handler.Handle(new CreateCompensationComponentCommand(req), CancellationToken.None);
+        var result = await handler.Handle(
+            new CreateCompensationComponentCommand(req),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Category.Should().Be(CompensationComponentCategory.Deduction);
@@ -136,7 +164,7 @@ public class CompensationComponentTests
             Amount = 1500m,
             Currency = "EGP",
             EffectiveFrom = new DateOnly(2026, 1, 1),
-            Status = CompensationComponentStatus.Active
+            Status = CompensationComponentStatus.Active,
         };
 
         _componentRepository.GetByIdAsync(compId, Arg.Any<CancellationToken>()).Returns(existing);
@@ -146,7 +174,8 @@ public class CompensationComponentTests
             _idEncryption,
             _unitOfWork,
             _ids,
-            _currentUser);
+            _currentUser
+        );
 
         var req = new UpdateCompensationComponentRequest(
             "Transport Allowance",
@@ -160,7 +189,10 @@ public class CompensationComponentTests
             CompensationComponentStatus.Active
         );
 
-        var result = await handler.Handle(new UpdateCompensationComponentCommand(encCompId, req), CancellationToken.None);
+        var result = await handler.Handle(
+            new UpdateCompensationComponentCommand(encCompId, req),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         existing.Amount.Should().Be(2000m);
@@ -180,7 +212,7 @@ public class CompensationComponentTests
             Id = compId,
             StaffMemberId = _staffId,
             TenantId = _tenantId,
-            Status = CompensationComponentStatus.Cancelled
+            Status = CompensationComponentStatus.Cancelled,
         };
 
         _componentRepository.GetByIdAsync(compId, Arg.Any<CancellationToken>()).Returns(existing);
@@ -190,7 +222,8 @@ public class CompensationComponentTests
             _idEncryption,
             _unitOfWork,
             _ids,
-            _currentUser);
+            _currentUser
+        );
 
         var req = new UpdateCompensationComponentRequest(
             "Transport Allowance",
@@ -204,7 +237,10 @@ public class CompensationComponentTests
             CompensationComponentStatus.Active
         );
 
-        var result = await handler.Handle(new UpdateCompensationComponentCommand(encCompId, req), CancellationToken.None);
+        var result = await handler.Handle(
+            new UpdateCompensationComponentCommand(encCompId, req),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be("CannotUpdateCancelled");
@@ -222,7 +258,7 @@ public class CompensationComponentTests
             Id = compId,
             StaffMemberId = _staffId,
             TenantId = _tenantId,
-            Status = CompensationComponentStatus.Active
+            Status = CompensationComponentStatus.Active,
         };
 
         _componentRepository.GetByIdAsync(compId, Arg.Any<CancellationToken>()).Returns(existing);
@@ -232,11 +268,15 @@ public class CompensationComponentTests
             _idEncryption,
             _unitOfWork,
             _ids,
-            _currentUser);
+            _currentUser
+        );
 
         var req = new CancelCompensationComponentRequest("Employee resigned prior to payout");
 
-        var result = await handler.Handle(new CancelCompensationComponentCommand(encCompId, req), CancellationToken.None);
+        var result = await handler.Handle(
+            new CancelCompensationComponentCommand(encCompId, req),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         existing.Status.Should().Be(CompensationComponentStatus.Cancelled);
@@ -250,19 +290,66 @@ public class CompensationComponentTests
     [Fact]
     public async Task GetCompensationComponentsSummary_ShouldCalculateCategoryTotalsAndRedactWhenUnauthorized()
     {
-        var staff = new StaffMember { Id = _staffId, TenantId = _tenantId, FirstName = "Mona", LastName = "Zaki" };
+        var staff = new StaffMember
+        {
+            Id = _staffId,
+            TenantId = _tenantId,
+            FirstName = "Mona",
+            LastName = "Zaki",
+        };
         _staffRepository.GetByIdAsync(_staffId, Arg.Any<CancellationToken>()).Returns(staff);
 
         var activeComponents = new List<CompensationComponent>
         {
-            new() { Id = Guid.NewGuid(), StaffMemberId = _staffId, Category = CompensationComponentCategory.Allowance, Amount = 3000m, Currency = "EGP", Status = CompensationComponentStatus.Active },
-            new() { Id = Guid.NewGuid(), StaffMemberId = _staffId, Category = CompensationComponentCategory.Allowance, Amount = 2000m, Currency = "EGP", Status = CompensationComponentStatus.Active },
-            new() { Id = Guid.NewGuid(), StaffMemberId = _staffId, Category = CompensationComponentCategory.Bonus, Amount = 5000m, Currency = "EGP", Status = CompensationComponentStatus.Active },
-            new() { Id = Guid.NewGuid(), StaffMemberId = _staffId, Category = CompensationComponentCategory.Commission, Amount = 1500m, Currency = "EGP", Status = CompensationComponentStatus.Active },
-            new() { Id = Guid.NewGuid(), StaffMemberId = _staffId, Category = CompensationComponentCategory.Deduction, Amount = 500m, Currency = "EGP", Status = CompensationComponentStatus.Active }
+            new()
+            {
+                Id = Guid.NewGuid(),
+                StaffMemberId = _staffId,
+                Category = CompensationComponentCategory.Allowance,
+                Amount = 3000m,
+                Currency = "EGP",
+                Status = CompensationComponentStatus.Active,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                StaffMemberId = _staffId,
+                Category = CompensationComponentCategory.Allowance,
+                Amount = 2000m,
+                Currency = "EGP",
+                Status = CompensationComponentStatus.Active,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                StaffMemberId = _staffId,
+                Category = CompensationComponentCategory.Bonus,
+                Amount = 5000m,
+                Currency = "EGP",
+                Status = CompensationComponentStatus.Active,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                StaffMemberId = _staffId,
+                Category = CompensationComponentCategory.Commission,
+                Amount = 1500m,
+                Currency = "EGP",
+                Status = CompensationComponentStatus.Active,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                StaffMemberId = _staffId,
+                Category = CompensationComponentCategory.Deduction,
+                Amount = 500m,
+                Currency = "EGP",
+                Status = CompensationComponentStatus.Active,
+            },
         };
 
-        _componentRepository.GetActiveOnDateAsync(_staffId, Arg.Any<DateOnly>(), Arg.Any<CancellationToken>())
+        _componentRepository
+            .GetActiveOnDateAsync(_staffId, Arg.Any<DateOnly>(), Arg.Any<CancellationToken>())
             .Returns(activeComponents);
 
         // 1. Authorized user test
@@ -271,9 +358,13 @@ public class CompensationComponentTests
             _staffRepository,
             _idEncryption,
             _ids,
-            _currentUser);
+            _currentUser
+        );
 
-        var result = await handler.Handle(new GetCompensationComponentsSummaryQuery(_staffEncryptedId), CancellationToken.None);
+        var result = await handler.Handle(
+            new GetCompensationComponentsSummaryQuery(_staffEncryptedId),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         result.Value.TotalAllowances.Should().Be(5000m);
@@ -294,9 +385,13 @@ public class CompensationComponentTests
             _staffRepository,
             _idEncryption,
             _ids,
-            unauthorizedUser);
+            unauthorizedUser
+        );
 
-        var unauthResult = await unauthorizedHandler.Handle(new GetCompensationComponentsSummaryQuery(_staffEncryptedId), CancellationToken.None);
+        var unauthResult = await unauthorizedHandler.Handle(
+            new GetCompensationComponentsSummaryQuery(_staffEncryptedId),
+            CancellationToken.None
+        );
 
         unauthResult.IsSuccess.Should().BeTrue();
         unauthResult.Value.TotalAllowances.Should().BeNull(); // REDACTED
@@ -306,4 +401,3 @@ public class CompensationComponentTests
         unauthResult.Value.Items[0].Amount.Should().BeNull(); // REDACTED
     }
 }
-

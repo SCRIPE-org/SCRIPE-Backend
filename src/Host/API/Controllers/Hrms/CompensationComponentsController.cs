@@ -43,9 +43,19 @@ public class CompensationComponentsController : ControllerBase
         [FromQuery] bool activeOnly = false,
         [FromQuery] string? sortBy = null,
         [FromQuery] string? sortDirection = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
-        var result = await _mediator.Send(new GetStaffCompensationComponentsQuery(staffMemberId, category, activeOnly, sortBy, sortDirection), ct);
+        var result = await _mediator.Send(
+            new GetStaffCompensationComponentsQuery(
+                staffMemberId,
+                category,
+                activeOnly,
+                sortBy,
+                sortDirection
+            ),
+            ct
+        );
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
@@ -57,9 +67,13 @@ public class CompensationComponentsController : ControllerBase
     public async Task<IActionResult> GetSummary(
         string staffMemberId,
         [FromQuery] DateOnly? asOfDate = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
-        var result = await _mediator.Send(new GetCompensationComponentsSummaryQuery(staffMemberId, asOfDate), ct);
+        var result = await _mediator.Send(
+            new GetCompensationComponentsSummaryQuery(staffMemberId, asOfDate),
+            ct
+        );
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
@@ -70,7 +84,8 @@ public class CompensationComponentsController : ControllerBase
     [PermissionRequired("compensation-components.manage")]
     public async Task<IActionResult> Create(
         [FromBody] CreateCompensationComponentRequest request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var result = await _mediator.Send(new CreateCompensationComponentCommand(request), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
@@ -84,7 +99,8 @@ public class CompensationComponentsController : ControllerBase
     public async Task<IActionResult> Update(
         string id,
         [FromBody] UpdateCompensationComponentRequest request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var result = await _mediator.Send(new UpdateCompensationComponentCommand(id, request), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
@@ -98,7 +114,8 @@ public class CompensationComponentsController : ControllerBase
     public async Task<IActionResult> Revise(
         string id,
         [FromBody] ReviseCompensationComponentRequest request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var result = await _mediator.Send(new ReviseCompensationComponentCommand(id, request), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
@@ -112,10 +129,10 @@ public class CompensationComponentsController : ControllerBase
     public async Task<IActionResult> Cancel(
         string id,
         [FromBody] CancelCompensationComponentRequest request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var result = await _mediator.Send(new CancelCompensationComponentCommand(id, request), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 }
-

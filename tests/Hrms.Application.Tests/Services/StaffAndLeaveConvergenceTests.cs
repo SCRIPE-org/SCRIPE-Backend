@@ -28,8 +28,11 @@ public sealed class StaffAndLeaveConvergenceTests
     public StaffAndLeaveConvergenceTests()
     {
         _enc.Encrypt(Arg.Any<Guid>()).Returns(ci => ci.Arg<Guid>().ToString("N"));
-        _enc.TryDecrypt(Arg.Any<string>()).Returns(ci => Guid.TryParse(ci.Arg<string>(), out var g) ? g : null);
-        _featureChecker.GetLimitAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(-1);
+        _enc.TryDecrypt(Arg.Any<string>())
+            .Returns(ci => Guid.TryParse(ci.Arg<string>(), out var g) ? g : null);
+        _featureChecker
+            .GetLimitAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(-1);
     }
 
     [Fact]
@@ -39,12 +42,25 @@ public sealed class StaffAndLeaveConvergenceTests
         var repo = Substitute.For<IStaffMemberRepository>();
         var seqGen = Substitute.For<ISequenceGenerator>();
 
-        seqGen.NextAsync(tenantId, "hrms-employee", "EMP-{000000}", SequenceResetPeriod.None, Arg.Any<CancellationToken>())
+        seqGen
+            .NextAsync(
+                tenantId,
+                "hrms-employee",
+                "EMP-{000000}",
+                SequenceResetPeriod.None,
+                Arg.Any<CancellationToken>()
+            )
             .Returns("EMP-000001", "EMP-000006");
         repo.GetByCodeAsync("EMP-000001", tenantId, Arg.Any<CancellationToken>())
-            .Returns(new StaffMember { Id = Guid.NewGuid(), TenantId = tenantId, EmployeeCode = "EMP-000001" });
-        repo.GetNextEmployeeCodeAsync(tenantId, Arg.Any<CancellationToken>())
-            .Returns("EMP-000006");
+            .Returns(
+                new StaffMember
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = tenantId,
+                    EmployeeCode = "EMP-000001",
+                }
+            );
+        repo.GetNextEmployeeCodeAsync(tenantId, Arg.Any<CancellationToken>()).Returns("EMP-000006");
 
         var svc = new StaffMemberCreationService(
             repo,
@@ -58,23 +74,36 @@ public sealed class StaffAndLeaveConvergenceTests
             _localizer,
             _featureChecker,
             lifecycleRepository: null,
-            sequenceGenerator: seqGen);
+            sequenceGenerator: seqGen
+        );
 
-        var result = await svc.CreateAsync(new StaffMemberCreationInput(
-            TenantId: tenantId,
-            IdentityUserId: null,
-            FirstName: "Nour",
-            LastName: "El-Din",
-            Email: null,
-            Phone: "01012345678",
-            JobTitle: "Coach",
-            EmployeeCode: null,
-            HireDate: new DateTime(2026, 12, 1)), CancellationToken.None);
+        var result = await svc.CreateAsync(
+            new StaffMemberCreationInput(
+                TenantId: tenantId,
+                IdentityUserId: null,
+                FirstName: "Nour",
+                LastName: "El-Din",
+                Email: null,
+                Phone: "01012345678",
+                JobTitle: "Coach",
+                EmployeeCode: null,
+                HireDate: new DateTime(2026, 12, 1)
+            ),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         result.Value.StaffMember.EmployeeCode.Should().Be("EMP-000006");
         result.Value.StaffMember.Phone.Should().Be("+201012345678");
-        await seqGen.Received(1).EnsureFloorAsync(tenantId, "hrms-employee", 5, SequenceResetPeriod.None, Arg.Any<CancellationToken>());
+        await seqGen
+            .Received(1)
+            .EnsureFloorAsync(
+                tenantId,
+                "hrms-employee",
+                5,
+                SequenceResetPeriod.None,
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -91,27 +120,88 @@ public sealed class StaffAndLeaveConvergenceTests
 
         var staff = new List<StaffMember>
         {
-            new() { Id = Guid.NewGuid(), TenantId = tenantId, EmployeeCode = "EMP-000001", FirstName = "A", LastName = "One", HomeBranchId = branchId, PrimaryDepartmentId = deptA, HireDate = DateTime.UtcNow.Date, IsActive = true },
-            new() { Id = Guid.NewGuid(), TenantId = tenantId, EmployeeCode = "EMP-000002", FirstName = "B", LastName = "Two", HomeBranchId = branchId, PrimaryDepartmentId = deptB, HireDate = DateTime.UtcNow.Date, IsActive = true },
-        };
-        repo.GetScopedPagedAsync(1, 20, null, null, null, null, null, null, Arg.Any<CancellationToken>())
-            .Returns((staff, 2));
-        branchReader.GetByIdAsync(tenantId, branchId, Arg.Any<CancellationToken>())
-            .Returns(new BranchSummary(branchId, tenantId, "Gezira", "GZR", true, "Africa/Cairo"));
-        deptReader.GetByIdsAsync(tenantId, Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
-            .Returns(new Dictionary<Guid, DepartmentSummary>
+            new()
             {
-                [deptA] = new DepartmentSummary(deptA, tenantId, "Coaching", branchId, true, "COACH", "Coaching", "التدريب"),
-                [deptB] = new DepartmentSummary(deptB, tenantId, "Medical", branchId, true, "MED", "Medical", "الطبي"),
-            });
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                EmployeeCode = "EMP-000001",
+                FirstName = "A",
+                LastName = "One",
+                HomeBranchId = branchId,
+                PrimaryDepartmentId = deptA,
+                HireDate = DateTime.UtcNow.Date,
+                IsActive = true,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                EmployeeCode = "EMP-000002",
+                FirstName = "B",
+                LastName = "Two",
+                HomeBranchId = branchId,
+                PrimaryDepartmentId = deptB,
+                HireDate = DateTime.UtcNow.Date,
+                IsActive = true,
+            },
+        };
+        repo.GetScopedPagedAsync(
+                1,
+                20,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                Arg.Any<CancellationToken>()
+            )
+            .Returns((staff, 2));
+        branchReader
+            .GetByIdAsync(tenantId, branchId, Arg.Any<CancellationToken>())
+            .Returns(new BranchSummary(branchId, tenantId, "Gezira", "GZR", true, "Africa/Cairo"));
+        deptReader
+            .GetByIdsAsync(tenantId, Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(
+                new Dictionary<Guid, DepartmentSummary>
+                {
+                    [deptA] = new DepartmentSummary(
+                        deptA,
+                        tenantId,
+                        "Coaching",
+                        branchId,
+                        true,
+                        "COACH",
+                        "Coaching",
+                        "التدريب"
+                    ),
+                    [deptB] = new DepartmentSummary(
+                        deptB,
+                        tenantId,
+                        "Medical",
+                        branchId,
+                        true,
+                        "MED",
+                        "Medical",
+                        "الطبي"
+                    ),
+                }
+            );
 
         var handler = new GetStaffMembersQueryHandler(repo, _enc, _ids, branchReader, deptReader);
         var result = await handler.Handle(new GetStaffMembersQuery(), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
-        result.Value.Items.Select(i => i.PrimaryDepartmentCode).Should().BeEquivalentTo(new[] { "COACH", "MED" });
-        await deptReader.Received(1).GetByIdsAsync(tenantId, Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>());
-        await deptReader.DidNotReceive().GetByIdAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        result
+            .Value.Items.Select(i => i.PrimaryDepartmentCode)
+            .Should()
+            .BeEquivalentTo(new[] { "COACH", "MED" });
+        await deptReader
+            .Received(1)
+            .GetByIdsAsync(tenantId, Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>());
+        await deptReader
+            .DidNotReceive()
+            .GetByIdAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -129,8 +219,26 @@ public sealed class StaffAndLeaveConvergenceTests
         var uow = Substitute.For<IHrmsUnitOfWork>();
         var notify = Substitute.For<INotificationService>();
 
-        var staff = new StaffMember { Id = staffId, TenantId = tenantId, IdentityUserId = userId, EmployeeCode = "EMP-000011", FirstName = "Tariq", LastName = "Hamed", IsActive = true };
-        var leaveType = new LeaveType { Id = leaveTypeId, TenantId = tenantId, Code = "ANNUAL", NameEn = "Annual Leave", NameAr = "إجازة سنوية", Category = LeaveCategory.Annual, DeductsFromAnnualBalance = false };
+        var staff = new StaffMember
+        {
+            Id = staffId,
+            TenantId = tenantId,
+            IdentityUserId = userId,
+            EmployeeCode = "EMP-000011",
+            FirstName = "Tariq",
+            LastName = "Hamed",
+            IsActive = true,
+        };
+        var leaveType = new LeaveType
+        {
+            Id = leaveTypeId,
+            TenantId = tenantId,
+            Code = "ANNUAL",
+            NameEn = "Annual Leave",
+            NameAr = "إجازة سنوية",
+            Category = LeaveCategory.Annual,
+            DeductsFromAnnualBalance = false,
+        };
         var leaveRequest = new LeaveRequest
         {
             Id = Guid.NewGuid(),
@@ -150,26 +258,41 @@ public sealed class StaffAndLeaveConvergenceTests
         typeRepo.GetByIdAsync(leaveTypeId, Arg.Any<CancellationToken>()).Returns(leaveType);
 
         var approveHandler = new ApproveLeaveRequestCommandHandler(
-            reqRepo, staffRepo, typeRepo, balanceRepo, moveRepo, uow, _currentUser, _enc, _ids,
-            notificationService: notify);
-        var approveResult = await approveHandler.Handle(new ApproveLeaveRequestCommand("req-1", new ApproveLeaveRequestRequest("Approved")), CancellationToken.None);
+            reqRepo,
+            staffRepo,
+            typeRepo,
+            balanceRepo,
+            moveRepo,
+            uow,
+            _currentUser,
+            _enc,
+            _ids,
+            notificationService: notify
+        );
+        var approveResult = await approveHandler.Handle(
+            new ApproveLeaveRequestCommand("req-1", new ApproveLeaveRequestRequest("Approved")),
+            CancellationToken.None
+        );
 
         approveResult.IsSuccess.Should().BeTrue();
-        await notify.Received(1).SendAsync(
-            "Leave Request Approved",
-            Arg.Any<string>(),
-            NotificationType.Success,
-            NotificationTarget.User,
-            userId,
-            tenantId,
-            NotificationCategory.Activity,
-            "/hrms/leaves",
-            Arg.Any<string?>(),
-            Arg.Any<CancellationToken>(),
-            $"hrms:leave-request:{leaveRequest.Id}:approved",
-            Arg.Any<string?>(),
-            "تمت الموافقة على طلب الإجازة",
-            Arg.Any<string?>(),
-            Arg.Any<string?>());
+        await notify
+            .Received(1)
+            .SendAsync(
+                "Leave Request Approved",
+                Arg.Any<string>(),
+                NotificationType.Success,
+                NotificationTarget.User,
+                userId,
+                tenantId,
+                NotificationCategory.Activity,
+                "/hrms/leaves",
+                Arg.Any<string?>(),
+                Arg.Any<CancellationToken>(),
+                $"hrms:leave-request:{leaveRequest.Id}:approved",
+                Arg.Any<string?>(),
+                "تمت الموافقة على طلب الإجازة",
+                Arg.Any<string?>(),
+                Arg.Any<string?>()
+            );
     }
 }

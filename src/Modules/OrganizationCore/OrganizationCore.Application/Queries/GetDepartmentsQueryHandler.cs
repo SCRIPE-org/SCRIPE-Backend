@@ -1,8 +1,8 @@
-using Core.Application.Common;
-using Core.Application.Localization;
 using AstraFlow.Mapper;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
 using OrganizationCore.Application.DTOs;
 using OrganizationCore.Application.Mapping;
 using OrganizationCore.Domain.Interfaces;
@@ -30,7 +30,8 @@ public sealed class GetDepartmentsQueryHandler
         ILocalizer localizer,
         IRestrictedFieldsResolver? restrictedFieldsResolver = null,
         ICurrentUser? currentUser = null,
-        IOperationalScopeAccessResolver? scopeResolver = null)
+        IOperationalScopeAccessResolver? scopeResolver = null
+    )
     {
         _repository = repository;
         _ids = ids;
@@ -54,20 +55,32 @@ public sealed class GetDepartmentsQueryHandler
             {
                 return Error.Validation(
                     ErrorCodes.InvalidFormat,
-                    _l["entity.invalidId", new { entity = _l.Entity("branch") }]);
+                    _l["entity.invalidId", new { entity = _l.Entity("branch") }]
+                );
             }
 
-            if (_scopeResolver is not null &&
-                _currentUser is not null &&
-                !_currentUser.IsSystemProtectedAdmin &&
-                !_currentUser.IsSuperAdmin)
+            if (
+                _scopeResolver is not null
+                && _currentUser is not null
+                && !_currentUser.IsSystemProtectedAdmin
+                && !_currentUser.IsSuperAdmin
+            )
             {
-                if (_currentUser.TenantId is not { } tid || tid == Guid.Empty ||
-                    !await _scopeResolver.CanAccessBranchAsync(tid, branchId.Value, "branches.scope-override", ct))
+                if (
+                    _currentUser.TenantId is not { } tid
+                    || tid == Guid.Empty
+                    || !await _scopeResolver.CanAccessBranchAsync(
+                        tid,
+                        branchId.Value,
+                        "branches.scope-override",
+                        ct
+                    )
+                )
                 {
                     return Error.Forbidden(
                         ErrorCodes.TenantAccessDenied,
-                        _l["entity.accessDenied", new { entity = _l.Entity("department") }]);
+                        _l["entity.accessDenied", new { entity = _l.Entity("department") }]
+                    );
                 }
             }
         }
@@ -76,29 +89,41 @@ public sealed class GetDepartmentsQueryHandler
             ? await _restrictedFieldsResolver.GetRestrictedFieldsAsync("departments", ct)
             : null;
 
-        var includeName = restricted is null || !restricted.Contains("Name", StringComparer.OrdinalIgnoreCase);
-        var includeNameEn = restricted is null || !restricted.Contains("NameEn", StringComparer.OrdinalIgnoreCase);
-        var includeNameAr = restricted is null || !restricted.Contains("NameAr", StringComparer.OrdinalIgnoreCase);
-        var includeCode = restricted is null || !restricted.Contains("Code", StringComparer.OrdinalIgnoreCase);
+        var includeName =
+            restricted is null || !restricted.Contains("Name", StringComparer.OrdinalIgnoreCase);
+        var includeNameEn =
+            restricted is null || !restricted.Contains("NameEn", StringComparer.OrdinalIgnoreCase);
+        var includeNameAr =
+            restricted is null || !restricted.Contains("NameAr", StringComparer.OrdinalIgnoreCase);
+        var includeCode =
+            restricted is null || !restricted.Contains("Code", StringComparer.OrdinalIgnoreCase);
 
-        if (!string.IsNullOrWhiteSpace(request.Search) &&
-            !includeName && !includeNameEn && !includeNameAr && !includeCode)
+        if (
+            !string.IsNullOrWhiteSpace(request.Search)
+            && !includeName
+            && !includeNameEn
+            && !includeNameAr
+            && !includeCode
+        )
         {
             return new PagedResult<DepartmentListResponse>(
                 Array.Empty<DepartmentListResponse>(),
                 0,
                 request.Page,
-                request.PageSize);
+                request.PageSize
+            );
         }
 
         IReadOnlyCollection<Guid>? allowedBranchIds = null;
         var postFilterFallback = false;
-        if (!branchId.HasValue &&
-            _scopeResolver is not null &&
-            _currentUser is not null &&
-            !_currentUser.IsSystemProtectedAdmin &&
-            !_currentUser.IsSuperAdmin &&
-            !_currentUser.HasPermission("branches.scope-override"))
+        if (
+            !branchId.HasValue
+            && _scopeResolver is not null
+            && _currentUser is not null
+            && !_currentUser.IsSystemProtectedAdmin
+            && !_currentUser.IsSuperAdmin
+            && !_currentUser.HasPermission("branches.scope-override")
+        )
         {
             if (_currentUser.TenantId is not { } tid || tid == Guid.Empty)
             {
@@ -106,7 +131,8 @@ public sealed class GetDepartmentsQueryHandler
                     Array.Empty<DepartmentListResponse>(),
                     0,
                     request.Page,
-                    request.PageSize);
+                    request.PageSize
+                );
             }
 
             var distinctBranches = await _repository.GetDistinctBranchIdsAsync(ct);
@@ -120,14 +146,16 @@ public sealed class GetDepartmentsQueryHandler
                     tid,
                     distinctBranches,
                     "branches.scope-override",
-                    ct);
+                    ct
+                );
                 if (allowed.Count == 0)
                 {
                     return new PagedResult<DepartmentListResponse>(
                         Array.Empty<DepartmentListResponse>(),
                         0,
                         request.Page,
-                        request.PageSize);
+                        request.PageSize
+                    );
                 }
 
                 if (allowed.Count < distinctBranches.Count)
@@ -138,66 +166,86 @@ public sealed class GetDepartmentsQueryHandler
         }
 
         var hasRestrictedSearch = !includeName || !includeNameEn || !includeNameAr || !includeCode;
-        var effectiveSortBy = SortCriteriaHelper.SuppressRestrictedSortBy(request.SortBy, restricted);
-        var effectiveSortDirection = effectiveSortBy is null && !string.IsNullOrWhiteSpace(request.SortBy)
-            ? null
-            : request.SortDirection;
+        var effectiveSortBy = SortCriteriaHelper.SuppressRestrictedSortBy(
+            request.SortBy,
+            restricted
+        );
+        var effectiveSortDirection =
+            effectiveSortBy is null && !string.IsNullOrWhiteSpace(request.SortBy)
+                ? null
+                : request.SortDirection;
 
-        var (items, totalCount) = (!string.IsNullOrWhiteSpace(effectiveSortBy) || !string.IsNullOrWhiteSpace(effectiveSortDirection))
-            ? await _repository.GetPagedSortedAsync(
-                request.Page,
-                request.PageSize,
-                request.Search,
-                branchId,
-                allowedBranchIds,
-                request.IsActive,
-                includeName,
-                includeNameEn,
-                includeNameAr,
-                includeCode,
-                effectiveSortBy,
-                effectiveSortDirection,
-                ct)
+        var (items, totalCount) =
+            (
+                !string.IsNullOrWhiteSpace(effectiveSortBy)
+                || !string.IsNullOrWhiteSpace(effectiveSortDirection)
+            )
+                ? await _repository.GetPagedSortedAsync(
+                    request.Page,
+                    request.PageSize,
+                    request.Search,
+                    branchId,
+                    allowedBranchIds,
+                    request.IsActive,
+                    includeName,
+                    includeNameEn,
+                    includeNameAr,
+                    includeCode,
+                    effectiveSortBy,
+                    effectiveSortDirection,
+                    ct
+                )
             : allowedBranchIds is not null
-            ? await _repository.GetPagedByBranchesAsync(
-                request.Page,
-                request.PageSize,
-                request.Search,
-                allowedBranchIds,
-                request.IsActive,
-                includeName,
-                includeNameEn,
-                includeNameAr,
-                includeCode,
-                ct)
+                ? await _repository.GetPagedByBranchesAsync(
+                    request.Page,
+                    request.PageSize,
+                    request.Search,
+                    allowedBranchIds,
+                    request.IsActive,
+                    includeName,
+                    includeNameEn,
+                    includeNameAr,
+                    includeCode,
+                    ct
+                )
             : (!string.IsNullOrWhiteSpace(request.Search) && hasRestrictedSearch)
-            ? await _repository.GetPagedFilteredAsync(
-                request.Page,
-                request.PageSize,
-                request.Search,
-                branchId,
-                request.IsActive,
-                includeName,
-                includeNameEn,
-                includeNameAr,
-                includeCode,
-                ct)
+                ? await _repository.GetPagedFilteredAsync(
+                    request.Page,
+                    request.PageSize,
+                    request.Search,
+                    branchId,
+                    request.IsActive,
+                    includeName,
+                    includeNameEn,
+                    includeNameAr,
+                    includeCode,
+                    ct
+                )
             : await _repository.GetPagedAsync(
                 request.Page,
                 request.PageSize,
                 request.Search,
                 branchId,
                 request.IsActive,
-                ct);
+                ct
+            );
 
-        if (postFilterFallback && items.Count > 0 && _scopeResolver is not null && _currentUser?.TenantId is { } fallbackTid)
+        if (
+            postFilterFallback
+            && items.Count > 0
+            && _scopeResolver is not null
+            && _currentUser?.TenantId is { } fallbackTid
+        )
         {
             var candidateBranches = items.Select(i => i.BranchId).Distinct().ToList();
-            var allowed = (await _scopeResolver.GetAccessibleBranchIdsAsync(
-                fallbackTid,
-                candidateBranches,
-                "branches.scope-override",
-                ct)).ToHashSet();
+            var allowed = (
+                await _scopeResolver.GetAccessibleBranchIdsAsync(
+                    fallbackTid,
+                    candidateBranches,
+                    "branches.scope-override",
+                    ct
+                )
+            ).ToHashSet();
             items = items.Where(i => allowed.Contains(i.BranchId)).ToList();
             totalCount = items.Count;
         }

@@ -17,7 +17,11 @@ public sealed class BranchReader : IBranchReader
         _repository = repository;
     }
 
-    public async Task<Result<BranchSummary>> GetByIdAsync(Guid tenantId, Guid branchId, CancellationToken ct = default)
+    public async Task<Result<BranchSummary>> GetByIdAsync(
+        Guid tenantId,
+        Guid branchId,
+        CancellationToken ct = default
+    )
     {
         var branch = await _repository.GetByIdAsync(branchId, ct);
 
@@ -26,6 +30,13 @@ public sealed class BranchReader : IBranchReader
             return Error.NotFound(ErrorCodes.NotFound, "The referenced branch was not found.");
         }
 
-        return new BranchSummary(branch.Id, tenantId, branch.Name, null, branch.IsActive, branch.TimeZone);
+        return new BranchSummary(
+            branch.Id,
+            tenantId,
+            branch.Name,
+            null,
+            branch.IsActive,
+            branch.TimeZone
+        );
     }
 }

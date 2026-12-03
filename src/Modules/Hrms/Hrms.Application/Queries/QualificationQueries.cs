@@ -25,7 +25,8 @@ public sealed record GetQualificationsQuery(
 /// </summary>
 public sealed record GetQualificationByIdQuery(string Id)
     : IQuery<Result<QualificationResponse>>,
-        ICacheable, IRequireFeature
+        ICacheable,
+        IRequireFeature
 {
     public string RequiredFeatureName => "Hrms.Enabled";
     public string CacheKey => $"Qualifications:{Id}";

@@ -40,9 +40,13 @@ public class PayrollRunsController : ControllerBase
         [FromQuery] string? periodId = null,
         [FromQuery] string? sortBy = null,
         [FromQuery] string? sortDirection = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
-        var result = await _mediator.Send(new GetPayrollRunsQuery(periodId, sortBy, sortDirection), ct);
+        var result = await _mediator.Send(
+            new GetPayrollRunsQuery(periodId, sortBy, sortDirection),
+            ct
+        );
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
@@ -51,9 +55,7 @@ public class PayrollRunsController : ControllerBase
     /// </summary>
     [HttpGet("{id}")]
     [PermissionRequired("payroll.view")]
-    public async Task<IActionResult> GetById(
-        string id,
-        CancellationToken ct = default)
+    public async Task<IActionResult> GetById(string id, CancellationToken ct = default)
     {
         var result = await _mediator.Send(new GetPayrollRunByIdQuery(id), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
@@ -66,7 +68,8 @@ public class PayrollRunsController : ControllerBase
     [PermissionRequired("payroll.calculate")]
     public async Task<IActionResult> GenerateDraft(
         [FromBody] GenerateDraftPayrollRunRequest request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var result = await _mediator.Send(new GenerateDraftPayrollRunCommand(request), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
@@ -80,7 +83,8 @@ public class PayrollRunsController : ControllerBase
     public async Task<IActionResult> RecalculateDraft(
         string id,
         [FromBody] RecalculateDraftPayrollRunRequest request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var result = await _mediator.Send(new RecalculateDraftPayrollRunCommand(id, request), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
@@ -94,9 +98,13 @@ public class PayrollRunsController : ControllerBase
     public async Task<IActionResult> GetEmployeeBreakdown(
         string id,
         string employeeResultId,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
-        var result = await _mediator.Send(new GetEmployeePayrollBreakdownQuery(employeeResultId), ct);
+        var result = await _mediator.Send(
+            new GetEmployeePayrollBreakdownQuery(employeeResultId),
+            ct
+        );
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
@@ -108,7 +116,8 @@ public class PayrollRunsController : ControllerBase
     public async Task<IActionResult> Finalize(
         string id,
         [FromBody] FinalizePayrollRunRequest request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var result = await _mediator.Send(new FinalizePayrollRunCommand(id, request), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
@@ -122,9 +131,13 @@ public class PayrollRunsController : ControllerBase
     public async Task<IActionResult> RecordPaymentReference(
         string id,
         [FromBody] RecordPayrollPaymentReferenceRequest request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
-        var result = await _mediator.Send(new RecordPayrollPaymentReferenceCommand(id, request), ct);
+        var result = await _mediator.Send(
+            new RecordPayrollPaymentReferenceCommand(id, request),
+            ct
+        );
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
@@ -136,10 +149,10 @@ public class PayrollRunsController : ControllerBase
     public async Task<IActionResult> GetPayslip(
         string id,
         string employeeResultId,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var result = await _mediator.Send(new GetEmployeePayslipQuery(id, employeeResultId), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 }
-

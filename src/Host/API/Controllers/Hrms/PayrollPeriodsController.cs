@@ -39,7 +39,8 @@ public class PayrollPeriodsController : ControllerBase
     public async Task<IActionResult> GetAll(
         [FromQuery] string? sortBy = null,
         [FromQuery] string? sortDirection = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var result = await _mediator.Send(new GetPayrollPeriodsQuery(sortBy, sortDirection), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
@@ -52,10 +53,10 @@ public class PayrollPeriodsController : ControllerBase
     [PermissionRequired("payroll.calculate")]
     public async Task<IActionResult> Create(
         [FromBody] CreatePayrollPeriodRequest request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var result = await _mediator.Send(new CreatePayrollPeriodCommand(request), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 }
-

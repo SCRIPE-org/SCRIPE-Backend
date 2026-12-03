@@ -53,11 +53,21 @@ public class LegalEntityRepository : Repository<LegalEntity, Guid>, ILegalEntity
         var descending = SortCriteriaHelper.IsDescending(sortDirection);
         IOrderedQueryable<LegalEntity> ordered = SortCriteriaHelper.NormalizeKey(sortBy) switch
         {
-            "name" => descending ? query.OrderByDescending(e => e.Name) : query.OrderBy(e => e.Name),
-            "registrationnumber" => descending ? query.OrderByDescending(e => e.RegistrationNumber) : query.OrderBy(e => e.RegistrationNumber),
-            "country" => descending ? query.OrderByDescending(e => e.Country) : query.OrderBy(e => e.Country),
-            "isactive" => descending ? query.OrderByDescending(e => e.IsActive) : query.OrderBy(e => e.IsActive),
-            "createdat" => descending ? query.OrderByDescending(e => e.CreatedAt) : query.OrderBy(e => e.CreatedAt),
+            "name" => descending
+                ? query.OrderByDescending(e => e.Name)
+                : query.OrderBy(e => e.Name),
+            "registrationnumber" => descending
+                ? query.OrderByDescending(e => e.RegistrationNumber)
+                : query.OrderBy(e => e.RegistrationNumber),
+            "country" => descending
+                ? query.OrderByDescending(e => e.Country)
+                : query.OrderBy(e => e.Country),
+            "isactive" => descending
+                ? query.OrderByDescending(e => e.IsActive)
+                : query.OrderBy(e => e.IsActive),
+            "createdat" => descending
+                ? query.OrderByDescending(e => e.CreatedAt)
+                : query.OrderBy(e => e.CreatedAt),
             _ => query.OrderByDescending(e => e.CreatedAt),
         };
 

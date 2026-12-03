@@ -17,7 +17,11 @@ public sealed class DepartmentReader : IDepartmentReader
         _repository = repository;
     }
 
-    public async Task<Result<DepartmentSummary>> GetByIdAsync(Guid tenantId, Guid departmentId, CancellationToken ct = default)
+    public async Task<Result<DepartmentSummary>> GetByIdAsync(
+        Guid tenantId,
+        Guid departmentId,
+        CancellationToken ct = default
+    )
     {
         var department = await _repository.GetByIdAsync(departmentId, ct);
 
@@ -38,13 +42,15 @@ public sealed class DepartmentReader : IDepartmentReader
             department.IsActive,
             department.Code,
             department.NameEn,
-            department.NameAr);
+            department.NameAr
+        );
     }
 
     public async Task<IReadOnlyDictionary<Guid, DepartmentSummary>> GetByIdsAsync(
         Guid tenantId,
         IEnumerable<Guid> departmentIds,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var map = new Dictionary<Guid, DepartmentSummary>();
         if (departmentIds is null || tenantId == Guid.Empty)
@@ -66,7 +72,8 @@ public sealed class DepartmentReader : IDepartmentReader
                 department.IsActive,
                 department.Code,
                 department.NameEn,
-                department.NameAr);
+                department.NameAr
+            );
         }
 
         return map;

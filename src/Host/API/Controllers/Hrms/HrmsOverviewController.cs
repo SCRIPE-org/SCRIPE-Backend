@@ -41,10 +41,10 @@ public class HrmsOverviewController : ControllerBase
     public async Task<IActionResult> GetOverview(
         [FromQuery] DateOnly? asOfDate = null,
         [FromQuery] string? branchId = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var result = await _mediator.Send(new GetHrmsOverviewQuery(asOfDate, branchId), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 }
-

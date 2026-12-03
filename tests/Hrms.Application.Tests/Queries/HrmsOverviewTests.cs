@@ -15,7 +15,8 @@ namespace Hrms.Application.Tests.Queries;
 
 public class HrmsOverviewTests
 {
-    private readonly IHrmsOverviewRepository _overviewRepo = Substitute.For<IHrmsOverviewRepository>();
+    private readonly IHrmsOverviewRepository _overviewRepo =
+        Substitute.For<IHrmsOverviewRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
 
@@ -50,24 +51,44 @@ public class HrmsOverviewTests
             ),
             new List<ExpiringContractSummary>
             {
-                new(Guid.NewGuid(), "Ahmed Farouk", Guid.NewGuid(), "CNT-2026-001", "FixedTerm", new DateOnly(2026, 6, 25), 24)
+                new(
+                    Guid.NewGuid(),
+                    "Ahmed Farouk",
+                    Guid.NewGuid(),
+                    "CNT-2026-001",
+                    "FixedTerm",
+                    new DateOnly(2026, 6, 25),
+                    24
+                ),
             },
             1,
             3,
             new List<PendingLeaveSummary>
             {
-                new(Guid.NewGuid(), Guid.NewGuid(), "Sarah Nabil", "Annual", new DateOnly(2026, 6, 10), new DateOnly(2026, 6, 15), 5)
+                new(
+                    Guid.NewGuid(),
+                    Guid.NewGuid(),
+                    "Sarah Nabil",
+                    "Annual",
+                    new DateOnly(2026, 6, 10),
+                    new DateOnly(2026, 6, 15),
+                    5
+                ),
             },
             4,
             new AttendanceOverviewCounts(asOfDate, 85, 78, 5, 2, 1, 4),
             new CompensationOverviewCounts(70, 10, 5, 0, 1750000m, "EGP")
         );
 
-        _overviewRepo.GetOverviewDataAsync(asOfDate, null, Arg.Any<CancellationToken>())
+        _overviewRepo
+            .GetOverviewDataAsync(asOfDate, null, Arg.Any<CancellationToken>())
             .Returns(rawData);
 
         var handler = new GetHrmsOverviewQueryHandler(_overviewRepo, _idEncryption, _currentUser);
-        var result = await handler.Handle(new GetHrmsOverviewQuery(asOfDate), CancellationToken.None);
+        var result = await handler.Handle(
+            new GetHrmsOverviewQuery(asOfDate),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Should().NotBeNull();
@@ -120,11 +141,15 @@ public class HrmsOverviewTests
             new CompensationOverviewCounts(40, 5, 0, 0, 1000000m, "EGP")
         );
 
-        _overviewRepo.GetOverviewDataAsync(asOfDate, null, Arg.Any<CancellationToken>())
+        _overviewRepo
+            .GetOverviewDataAsync(asOfDate, null, Arg.Any<CancellationToken>())
             .Returns(rawData);
 
         var handler = new GetHrmsOverviewQueryHandler(_overviewRepo, _idEncryption, _currentUser);
-        var result = await handler.Handle(new GetHrmsOverviewQuery(asOfDate), CancellationToken.None);
+        var result = await handler.Handle(
+            new GetHrmsOverviewQuery(asOfDate),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         var comp = result.Value!.Compensation;
@@ -150,14 +175,20 @@ public class HrmsOverviewTests
             new CompensationOverviewCounts(28, 0, 0, 0, 500000m, "EGP")
         );
 
-        _overviewRepo.GetOverviewDataAsync(asOfDate, _branchGuid, Arg.Any<CancellationToken>())
+        _overviewRepo
+            .GetOverviewDataAsync(asOfDate, _branchGuid, Arg.Any<CancellationToken>())
             .Returns(rawData);
 
         var handler = new GetHrmsOverviewQueryHandler(_overviewRepo, _idEncryption, _currentUser);
-        var result = await handler.Handle(new GetHrmsOverviewQuery(asOfDate, _branchEncryptedId), CancellationToken.None);
+        var result = await handler.Handle(
+            new GetHrmsOverviewQuery(asOfDate, _branchEncryptedId),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
-        await _overviewRepo.Received(1).GetOverviewDataAsync(asOfDate, _branchGuid, Arg.Any<CancellationToken>());
+        await _overviewRepo
+            .Received(1)
+            .GetOverviewDataAsync(asOfDate, _branchGuid, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -181,14 +212,18 @@ public class HrmsOverviewTests
                 deptId,
                 new DateTime(2024, 1, 15),
                 "Active"
-            )
+            ),
         };
 
-        _overviewRepo.GetWorkforceCensusAsync(1, 20, null, null, null, null, Arg.Any<CancellationToken>())
+        _overviewRepo
+            .GetWorkforceCensusAsync(1, 20, null, null, null, null, Arg.Any<CancellationToken>())
             .Returns((rows, 1));
 
         var handler = new GetWorkforceCensusReportQueryHandler(_overviewRepo, _idEncryption);
-        var result = await handler.Handle(new GetWorkforceCensusReportQuery(), CancellationToken.None);
+        var result = await handler.Handle(
+            new GetWorkforceCensusReportQuery(),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Should().NotBeNull();
@@ -226,14 +261,18 @@ public class HrmsOverviewTests
                 new DateTime(2026, 7, 1),
                 30,
                 "Active"
-            )
+            ),
         };
 
-        _overviewRepo.GetExpiringContractsAsync(1, 20, 60, null, Arg.Any<CancellationToken>())
+        _overviewRepo
+            .GetExpiringContractsAsync(1, 20, 60, null, Arg.Any<CancellationToken>())
             .Returns((rows, 1));
 
         var handler = new GetExpiringContractsReportQueryHandler(_overviewRepo, _idEncryption);
-        var result = await handler.Handle(new GetExpiringContractsReportQuery(1, 20, 60), CancellationToken.None);
+        var result = await handler.Handle(
+            new GetExpiringContractsReportQuery(1, 20, 60),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Should().NotBeNull();
@@ -270,22 +309,43 @@ public class HrmsOverviewTests
                 deptId,
                 new DateTime(2024, 3, 1),
                 "Active"
-            )
+            ),
         };
 
-        _overviewRepo.GetWorkforceCensusAsync(1, 20, null, null, null, null, Arg.Any<CancellationToken>())
+        _overviewRepo
+            .GetWorkforceCensusAsync(1, 20, null, null, null, null, Arg.Any<CancellationToken>())
             .Returns((rows, 1));
-        branchReader.GetByIdAsync(_tenantId, branchId, Arg.Any<CancellationToken>())
+        branchReader
+            .GetByIdAsync(_tenantId, branchId, Arg.Any<CancellationToken>())
             .Returns(new BranchSummary(branchId, _tenantId, "Alexandria Hub", "ALX", true));
-        var deptSummary = new DepartmentSummary(deptId, _tenantId, "Product", branchId, true, "PRD", "Product", "المنتج");
-        deptReader.GetByIdAsync(_tenantId, deptId, Arg.Any<CancellationToken>())
+        var deptSummary = new DepartmentSummary(
+            deptId,
+            _tenantId,
+            "Product",
+            branchId,
+            true,
+            "PRD",
+            "Product",
+            "المنتج"
+        );
+        deptReader
+            .GetByIdAsync(_tenantId, deptId, Arg.Any<CancellationToken>())
             .Returns(deptSummary);
-        deptReader.GetByIdsAsync(_tenantId, Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
+        deptReader
+            .GetByIdsAsync(_tenantId, Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(new Dictionary<Guid, DepartmentSummary> { [deptId] = deptSummary });
 
         var handler = new GetWorkforceCensusReportQueryHandler(
-            _overviewRepo, _idEncryption, branchReader, deptReader, _currentUser);
-        var result = await handler.Handle(new GetWorkforceCensusReportQuery(), CancellationToken.None);
+            _overviewRepo,
+            _idEncryption,
+            branchReader,
+            deptReader,
+            _currentUser
+        );
+        var result = await handler.Handle(
+            new GetWorkforceCensusReportQuery(),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         var item = result.Value!.Items[0];
@@ -303,26 +363,55 @@ public class HrmsOverviewTests
 
         var rawData = new HrmsOverviewRawData(
             new WorkforceOverviewCounts(
-                10, 10, 0, 0, 0,
+                10,
+                10,
+                0,
+                0,
+                0,
                 new Dictionary<Guid, int> { { _branchGuid, 10 } },
                 new Dictionary<Guid, int> { { deptId, 10 } }
             ),
             new List<ExpiringContractSummary>(),
-            0, 0,
+            0,
+            0,
             new List<PendingLeaveSummary>(),
             0,
             new AttendanceOverviewCounts(asOfDate, 10, 10, 0, 0, 0, 0),
             new CompensationOverviewCounts(10, 0, 0, 0, 100000m, "EGP")
         );
 
-        _overviewRepo.GetOverviewDataAsync(asOfDate, null, Arg.Any<CancellationToken>()).Returns(rawData);
-        branchReader.GetByIdAsync(_tenantId, _branchGuid, Arg.Any<CancellationToken>())
+        _overviewRepo
+            .GetOverviewDataAsync(asOfDate, null, Arg.Any<CancellationToken>())
+            .Returns(rawData);
+        branchReader
+            .GetByIdAsync(_tenantId, _branchGuid, Arg.Any<CancellationToken>())
             .Returns(new BranchSummary(_branchGuid, _tenantId, "Cairo HQ", "CHQ", true));
-        deptReader.GetByIdAsync(_tenantId, deptId, Arg.Any<CancellationToken>())
-            .Returns(new DepartmentSummary(deptId, _tenantId, "Finance", _branchGuid, true, "FIN", "Finance", "المالية"));
+        deptReader
+            .GetByIdAsync(_tenantId, deptId, Arg.Any<CancellationToken>())
+            .Returns(
+                new DepartmentSummary(
+                    deptId,
+                    _tenantId,
+                    "Finance",
+                    _branchGuid,
+                    true,
+                    "FIN",
+                    "Finance",
+                    "المالية"
+                )
+            );
 
-        var handler = new GetHrmsOverviewQueryHandler(_overviewRepo, _idEncryption, _currentUser, deptReader, branchReader);
-        var result = await handler.Handle(new GetHrmsOverviewQuery(asOfDate), CancellationToken.None);
+        var handler = new GetHrmsOverviewQueryHandler(
+            _overviewRepo,
+            _idEncryption,
+            _currentUser,
+            deptReader,
+            branchReader
+        );
+        var result = await handler.Handle(
+            new GetHrmsOverviewQuery(asOfDate),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         var deptItem = result.Value!.Workforce.DepartmentDistribution[0];
@@ -331,4 +420,3 @@ public class HrmsOverviewTests
         deptItem.Count.Should().Be(10);
     }
 }
-

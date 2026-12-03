@@ -1,12 +1,12 @@
-using Core.Application.Idempotency;
-using Hrms.Application.Mapping;
-using AstraFlow.Mediator;
 using AstraFlow.Mapper;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 using FluentValidation;
 using Hrms.Application.Abstractions;
 using Hrms.Application.DTOs;
+using Hrms.Application.Mapping;
 using Hrms.Domain.Entities;
 using Hrms.Domain.Interfaces;
 
@@ -21,44 +21,63 @@ public sealed record UpdateEmploymentContractDraftCommand(
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 }
 
-public sealed class UpdateEmploymentContractDraftCommandValidator : AbstractValidator<UpdateEmploymentContractDraftCommand>
+public sealed class UpdateEmploymentContractDraftCommandValidator
+    : AbstractValidator<UpdateEmploymentContractDraftCommand>
 {
     public UpdateEmploymentContractDraftCommandValidator()
     {
-        RuleFor(x => x.ContractId)
-            .NotEmpty().WithMessage("Contract ID is required.");
+        RuleFor(x => x.ContractId).NotEmpty().WithMessage("Contract ID is required.");
 
-        When(x => !string.IsNullOrWhiteSpace(x.Request.ContractType), () =>
-        {
-            RuleFor(x => x.Request.ContractType!)
-                .Must(type => Enum.TryParse<EmploymentContractType>(type, true, out _))
-                .WithMessage("Invalid contract type.");
-        });
+        When(
+            x => !string.IsNullOrWhiteSpace(x.Request.ContractType),
+            () =>
+            {
+                RuleFor(x => x.Request.ContractType!)
+                    .Must(type => Enum.TryParse<EmploymentContractType>(type, true, out _))
+                    .WithMessage("Invalid contract type.");
+            }
+        );
 
-        When(x => x.Request.WorkingHoursPerWeek.HasValue, () =>
-        {
-            RuleFor(x => x.Request.WorkingHoursPerWeek!.Value)
-                .GreaterThan(0).WithMessage("Working hours per week must be greater than 0.")
-                .LessThanOrEqualTo(168).WithMessage("Working hours per week cannot exceed 168.");
-        });
+        When(
+            x => x.Request.WorkingHoursPerWeek.HasValue,
+            () =>
+            {
+                RuleFor(x => x.Request.WorkingHoursPerWeek!.Value)
+                    .GreaterThan(0)
+                    .WithMessage("Working hours per week must be greater than 0.")
+                    .LessThanOrEqualTo(168)
+                    .WithMessage("Working hours per week cannot exceed 168.");
+            }
+        );
 
-        When(x => x.Request.NoticePeriodDays.HasValue, () =>
-        {
-            RuleFor(x => x.Request.NoticePeriodDays!.Value)
-                .GreaterThanOrEqualTo(0).WithMessage("Notice period days cannot be negative.");
-        });
+        When(
+            x => x.Request.NoticePeriodDays.HasValue,
+            () =>
+            {
+                RuleFor(x => x.Request.NoticePeriodDays!.Value)
+                    .GreaterThanOrEqualTo(0)
+                    .WithMessage("Notice period days cannot be negative.");
+            }
+        );
 
-        When(x => x.Request.BaseSalary.HasValue, () =>
-        {
-            RuleFor(x => x.Request.BaseSalary!.Value)
-                .GreaterThan(0).WithMessage("Amount must be greater than 0.")
-                .LessThanOrEqualTo(999_999_999_999.99m).WithMessage("Amount exceeds maximum allowed limit.")
-                .Must(a => decimal.Round(a, 2) == a).WithMessage("Amount supports at most 2 decimal places.");
-        });
+        When(
+            x => x.Request.BaseSalary.HasValue,
+            () =>
+            {
+                RuleFor(x => x.Request.BaseSalary!.Value)
+                    .GreaterThan(0)
+                    .WithMessage("Amount must be greater than 0.")
+                    .LessThanOrEqualTo(999_999_999_999.99m)
+                    .WithMessage("Amount exceeds maximum allowed limit.")
+                    .Must(a => decimal.Round(a, 2) == a)
+                    .WithMessage("Amount supports at most 2 decimal places.");
+            }
+        );
     }
 }
 
-public sealed class UpdateEmploymentContractDraftCommandHandler : IRequestHandler<UpdateEmploymentContractDraftCommand, Result<EmploymentContractResponse>>
+public sealed class UpdateEmploymentContractDraftCommandHandler
+    : IRequestHandler<UpdateEmploymentContractDraftCommand, Result<EmploymentContractResponse>>
 {
     private readonly IEmploymentContractRepository _contractRepository;
     private readonly IIdEncryptionService _idEncryption;
@@ -71,16 +90,22 @@ public sealed class UpdateEmploymentContractDraftCommandHandler : IRequestHandle
         IIdEncryptionService idEncryption,
         IHrmsUnitOfWork unitOfWork,
         SecureIdMapper ids,
-        IServiceProvider serviceProvider)
+        IServiceProvider serviceProvider
+    )
     {
         _contractRepository = contractRepository;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _ids = ids;
-        _mediaOwnershipReader = serviceProvider.GetService(typeof(IMediaFileOwnershipReader)) as IMediaFileOwnershipReader;
+        _mediaOwnershipReader =
+            serviceProvider.GetService(typeof(IMediaFileOwnershipReader))
+            as IMediaFileOwnershipReader;
     }
 
-    public async Task<Result<EmploymentContractResponse>> Handle(UpdateEmploymentContractDraftCommand command, CancellationToken ct)
+    public async Task<Result<EmploymentContractResponse>> Handle(
+        UpdateEmploymentContractDraftCommand command,
+        CancellationToken ct
+    )
     {
         var contractId = _idEncryption.TryDecrypt(command.ContractId);
         if (!contractId.HasValue)
@@ -100,20 +125,29 @@ public sealed class UpdateEmploymentContractDraftCommandHandler : IRequestHandle
         if (contract.Status != EmploymentContractStatus.Draft)
         {
             var attemptsToChangeCoreTerms =
-                (!string.IsNullOrWhiteSpace(req.ContractType) && req.ContractType != contract.ContractType.ToString()) ||
-                (req.StartDate.HasValue && req.StartDate.Value.Date != contract.StartDate.Date) ||
-                (req.EndDate.HasValue && req.EndDate.Value.Date != contract.EndDate?.Date) ||
-                (req.BaseSalary.HasValue && req.BaseSalary.Value != contract.BaseSalary);
+                (
+                    !string.IsNullOrWhiteSpace(req.ContractType)
+                    && req.ContractType != contract.ContractType.ToString()
+                )
+                || (req.StartDate.HasValue && req.StartDate.Value.Date != contract.StartDate.Date)
+                || (req.EndDate.HasValue && req.EndDate.Value.Date != contract.EndDate?.Date)
+                || (req.BaseSalary.HasValue && req.BaseSalary.Value != contract.BaseSalary);
 
             if (attemptsToChangeCoreTerms)
             {
-                return Error.Validation("ImmutableTerms", "Signed and active contracts cannot have core terms edited directly; create a linked renewal or amendment instead.");
+                return Error.Validation(
+                    "ImmutableTerms",
+                    "Signed and active contracts cannot have core terms edited directly; create a linked renewal or amendment instead."
+                );
             }
         }
         else
         {
             // Fully editable in Draft
-            if (!string.IsNullOrWhiteSpace(req.ContractType) && Enum.TryParse<EmploymentContractType>(req.ContractType, true, out var ctType))
+            if (
+                !string.IsNullOrWhiteSpace(req.ContractType)
+                && Enum.TryParse<EmploymentContractType>(req.ContractType, true, out var ctType)
+            )
             {
                 contract.ContractType = ctType;
             }
@@ -190,7 +224,10 @@ public sealed class UpdateEmploymentContractDraftCommandHandler : IRequestHandle
                     var descriptor = await _mediaOwnershipReader.GetAsync(mediaId.Value, ct);
                     if (descriptor is null)
                     {
-                        return Error.NotFound("MediaNotFound", "Document media file not found or not accessible.");
+                        return Error.NotFound(
+                            "MediaNotFound",
+                            "Document media file not found or not accessible."
+                        );
                     }
                 }
                 contract.DocumentMediaId = mediaId.Value;

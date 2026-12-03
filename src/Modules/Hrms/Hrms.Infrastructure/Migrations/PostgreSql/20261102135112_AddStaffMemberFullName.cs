@@ -16,7 +16,8 @@ namespace Hrms.Infrastructure.Migrations.PostgreSql
                 table: "staff_members",
                 type: "character varying(300)",
                 maxLength: 300,
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AlterColumn<int>(
                 name: "sort_order",
@@ -26,16 +27,14 @@ namespace Hrms.Infrastructure.Migrations.PostgreSql
                 nullable: false,
                 defaultValue: 0,
                 oldClrType: typeof(int),
-                oldType: "integer");
+                oldType: "integer"
+            );
         }
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.DropColumn(
-                name: "full_name",
-                schema: "hrms",
-                table: "staff_members");
+            migrationBuilder.DropColumn(name: "full_name", schema: "hrms", table: "staff_members");
 
             migrationBuilder.AlterColumn<int>(
                 name: "sort_order",
@@ -45,7 +44,8 @@ namespace Hrms.Infrastructure.Migrations.PostgreSql
                 nullable: false,
                 oldClrType: typeof(int),
                 oldType: "integer",
-                oldDefaultValue: 0);
+                oldDefaultValue: 0
+            );
         }
     }
 }

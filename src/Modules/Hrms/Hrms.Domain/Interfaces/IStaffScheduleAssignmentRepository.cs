@@ -5,6 +5,13 @@ namespace Hrms.Domain.Interfaces;
 
 public interface IStaffScheduleAssignmentRepository : IRepository<StaffScheduleAssignment, Guid>
 {
-    Task<List<StaffScheduleAssignment>> GetByStaffMemberIdAsync(Guid staffMemberId, CancellationToken ct = default);
-    Task<StaffScheduleAssignment?> GetPrimaryForDateAsync(Guid staffMemberId, DateOnly date, CancellationToken ct = default);
+    Task<List<StaffScheduleAssignment>> GetByStaffMemberIdAsync(
+        Guid staffMemberId,
+        CancellationToken ct = default
+    );
+    Task<StaffScheduleAssignment?> GetPrimaryForDateAsync(
+        Guid staffMemberId,
+        DateOnly date,
+        CancellationToken ct = default
+    );
 }

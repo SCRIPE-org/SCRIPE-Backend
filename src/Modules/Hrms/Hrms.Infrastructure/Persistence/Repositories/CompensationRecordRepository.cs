@@ -5,15 +5,20 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hrms.Infrastructure.Persistence.Repositories;
 
-public class CompensationRecordRepository : Repository<CompensationRecord, Guid>, ICompensationRecordRepository
+public class CompensationRecordRepository
+    : Repository<CompensationRecord, Guid>,
+        ICompensationRecordRepository
 {
-    public CompensationRecordRepository(HrmsDbContext context) : base(context)
-    {
-    }
+    public CompensationRecordRepository(HrmsDbContext context)
+        : base(context) { }
 
-    public async Task<IReadOnlyList<CompensationRecord>> GetByStaffMemberIdAsync(Guid staffMemberId, CancellationToken ct = default)
+    public async Task<IReadOnlyList<CompensationRecord>> GetByStaffMemberIdAsync(
+        Guid staffMemberId,
+        CancellationToken ct = default
+    )
     {
-        return await Context.Set<CompensationRecord>()
+        return await Context
+            .Set<CompensationRecord>()
             .AsNoTracking()
             .Include(c => c.SourceContract)
             .Where(c => c.StaffMemberId == staffMemberId)
@@ -22,22 +27,33 @@ public class CompensationRecordRepository : Repository<CompensationRecord, Guid>
             .ToListAsync(ct);
     }
 
-    public async Task<CompensationRecord?> GetActiveRateOnDateAsync(Guid staffMemberId, DateOnly date, CancellationToken ct = default)
+    public async Task<CompensationRecord?> GetActiveRateOnDateAsync(
+        Guid staffMemberId,
+        DateOnly date,
+        CancellationToken ct = default
+    )
     {
-        return await Context.Set<CompensationRecord>()
+        return await Context
+            .Set<CompensationRecord>()
             .AsNoTracking()
             .Include(c => c.SourceContract)
-            .Where(c => c.StaffMemberId == staffMemberId &&
-                        c.IsActive &&
-                        c.EffectiveFrom <= date &&
-                        (!c.EffectiveTo.HasValue || c.EffectiveTo.Value >= date))
+            .Where(c =>
+                c.StaffMemberId == staffMemberId
+                && c.IsActive
+                && c.EffectiveFrom <= date
+                && (!c.EffectiveTo.HasValue || c.EffectiveTo.Value >= date)
+            )
             .OrderByDescending(c => c.EffectiveFrom)
             .FirstOrDefaultAsync(ct);
     }
 
-    public async Task<CompensationRecord?> GetLatestByStaffMemberIdAsync(Guid staffMemberId, CancellationToken ct = default)
+    public async Task<CompensationRecord?> GetLatestByStaffMemberIdAsync(
+        Guid staffMemberId,
+        CancellationToken ct = default
+    )
     {
-        return await Context.Set<CompensationRecord>()
+        return await Context
+            .Set<CompensationRecord>()
             .AsNoTracking()
             .Include(c => c.SourceContract)
             .Where(c => c.StaffMemberId == staffMemberId && c.IsActive)
@@ -51,9 +67,11 @@ public class CompensationRecordRepository : Repository<CompensationRecord, Guid>
         DateOnly effectiveFrom,
         DateOnly? effectiveTo,
         Guid? excludeId = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
-        var query = Context.Set<CompensationRecord>()
+        var query = Context
+            .Set<CompensationRecord>()
             .AsNoTracking()
             .Where(c => c.StaffMemberId == staffMemberId && c.IsActive);
 
@@ -66,8 +84,9 @@ public class CompensationRecordRepository : Repository<CompensationRecord, Guid>
         // A_start <= B_end AND A_end >= B_start
         // Where null end date means infinity.
         query = query.Where(c =>
-            (!effectiveTo.HasValue || c.EffectiveFrom <= effectiveTo.Value) &&
-            (!c.EffectiveTo.HasValue || c.EffectiveTo.Value >= effectiveFrom));
+            (!effectiveTo.HasValue || c.EffectiveFrom <= effectiveTo.Value)
+            && (!c.EffectiveTo.HasValue || c.EffectiveTo.Value >= effectiveFrom)
+        );
 
         return await query.AnyAsync(ct);
     }
@@ -75,7 +94,8 @@ public class CompensationRecordRepository : Repository<CompensationRecord, Guid>
     public async Task<IReadOnlyList<CompensationRecord>> GetRatesByStaffIdsAsync(
         IEnumerable<Guid> staffMemberIds,
         DateOnly asOfDate,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var idList = staffMemberIds.ToList();
         if (idList.Count == 0)
@@ -83,12 +103,15 @@ public class CompensationRecordRepository : Repository<CompensationRecord, Guid>
             return Array.Empty<CompensationRecord>();
         }
 
-        return await Context.Set<CompensationRecord>()
+        return await Context
+            .Set<CompensationRecord>()
             .AsNoTracking()
-            .Where(c => idList.Contains(c.StaffMemberId) &&
-                        c.IsActive &&
-                        c.EffectiveFrom <= asOfDate &&
-                        (!c.EffectiveTo.HasValue || c.EffectiveTo.Value >= asOfDate))
+            .Where(c =>
+                idList.Contains(c.StaffMemberId)
+                && c.IsActive
+                && c.EffectiveFrom <= asOfDate
+                && (!c.EffectiveTo.HasValue || c.EffectiveTo.Value >= asOfDate)
+            )
             .ToListAsync(ct);
     }
 
@@ -96,7 +119,8 @@ public class CompensationRecordRepository : Repository<CompensationRecord, Guid>
         IEnumerable<Guid> staffMemberIds,
         DateOnly periodStart,
         DateOnly periodEnd,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var idList = staffMemberIds.ToList();
         if (idList.Count == 0)
@@ -104,13 +128,15 @@ public class CompensationRecordRepository : Repository<CompensationRecord, Guid>
             return Array.Empty<CompensationRecord>();
         }
 
-        return await Context.Set<CompensationRecord>()
+        return await Context
+            .Set<CompensationRecord>()
             .AsNoTracking()
-            .Where(c => idList.Contains(c.StaffMemberId) &&
-                        c.IsActive &&
-                        c.EffectiveFrom <= periodEnd &&
-                        (!c.EffectiveTo.HasValue || c.EffectiveTo.Value >= periodStart))
+            .Where(c =>
+                idList.Contains(c.StaffMemberId)
+                && c.IsActive
+                && c.EffectiveFrom <= periodEnd
+                && (!c.EffectiveTo.HasValue || c.EffectiveTo.Value >= periodStart)
+            )
             .ToListAsync(ct);
     }
 }
-

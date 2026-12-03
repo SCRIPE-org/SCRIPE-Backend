@@ -42,4 +42,3 @@ public class CompensationRecord : AuditableEntity<Guid>, ITenantAwareEntity
     public virtual StaffMember? StaffMember { get; set; }
     public virtual EmploymentContract? SourceContract { get; set; }
 }
-

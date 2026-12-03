@@ -45,12 +45,22 @@ public class LeaveBalancesController : ControllerBase
         [FromQuery] int pageSize = 20,
         [FromQuery] string? sortBy = null,
         [FromQuery] string? sortDirection = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         pageSize = Math.Min(pageSize, 100);
         var targetYear = year ?? DateTime.UtcNow.Year;
 
-        var query = new GetLeaveBalancesQuery(targetYear, branchId, departmentId, search, page, pageSize, sortBy, sortDirection);
+        var query = new GetLeaveBalancesQuery(
+            targetYear,
+            branchId,
+            departmentId,
+            search,
+            page,
+            pageSize,
+            sortBy,
+            sortDirection
+        );
         var result = await _mediator.Send(query, ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
@@ -63,10 +73,14 @@ public class LeaveBalancesController : ControllerBase
     public async Task<IActionResult> GetByStaff(
         string staffMemberId,
         [FromQuery] int? year = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var targetYear = year ?? DateTime.UtcNow.Year;
-        var result = await _mediator.Send(new GetStaffLeaveBalanceQuery(staffMemberId, targetYear), ct);
+        var result = await _mediator.Send(
+            new GetStaffLeaveBalanceQuery(staffMemberId, targetYear),
+            ct
+        );
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
@@ -80,10 +94,14 @@ public class LeaveBalancesController : ControllerBase
         [FromQuery] int? year = null,
         [FromQuery] string? sortBy = null,
         [FromQuery] string? sortDirection = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var targetYear = year ?? DateTime.UtcNow.Year;
-        var result = await _mediator.Send(new GetLeaveBalanceMovementsQuery(staffMemberId, targetYear, sortBy, sortDirection), ct);
+        var result = await _mediator.Send(
+            new GetLeaveBalanceMovementsQuery(staffMemberId, targetYear, sortBy, sortDirection),
+            ct
+        );
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
@@ -96,10 +114,14 @@ public class LeaveBalancesController : ControllerBase
         string staffMemberId,
         [FromQuery] int? year,
         [FromBody] AdjustLeaveBalanceRequest request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var targetYear = year ?? DateTime.UtcNow.Year;
-        var result = await _mediator.Send(new AdjustLeaveBalanceCommand(staffMemberId, targetYear, request), ct);
+        var result = await _mediator.Send(
+            new AdjustLeaveBalanceCommand(staffMemberId, targetYear, request),
+            ct
+        );
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
@@ -112,10 +134,14 @@ public class LeaveBalancesController : ControllerBase
         string staffMemberId,
         [FromQuery] int? year,
         [FromBody] SetOpeningBalanceRequest request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var targetYear = year ?? DateTime.UtcNow.Year;
-        var result = await _mediator.Send(new SetOpeningBalanceCommand(staffMemberId, targetYear, request), ct);
+        var result = await _mediator.Send(
+            new SetOpeningBalanceCommand(staffMemberId, targetYear, request),
+            ct
+        );
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
@@ -128,10 +154,14 @@ public class LeaveBalancesController : ControllerBase
         string staffMemberId,
         [FromQuery] int? year,
         [FromBody] CalculateEntitlementRequest request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var targetYear = year ?? DateTime.UtcNow.Year;
-        var result = await _mediator.Send(new CalculateAnnualEntitlementCommand(staffMemberId, targetYear, request), ct);
+        var result = await _mediator.Send(
+            new CalculateAnnualEntitlementCommand(staffMemberId, targetYear, request),
+            ct
+        );
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
@@ -144,10 +174,14 @@ public class LeaveBalancesController : ControllerBase
         string staffMemberId,
         [FromQuery] int? year,
         [FromBody] CalculateEntitlementRequest request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var targetYear = year ?? DateTime.UtcNow.Year;
-        var result = await _mediator.Send(new CalculateAnnualEntitlementPreviewQuery(staffMemberId, targetYear, request), ct);
+        var result = await _mediator.Send(
+            new CalculateAnnualEntitlementPreviewQuery(staffMemberId, targetYear, request),
+            ct
+        );
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
@@ -158,7 +192,8 @@ public class LeaveBalancesController : ControllerBase
     [PermissionRequired("leave-balances.adjust")]
     public async Task<IActionResult> ExecuteCarryover(
         [FromBody] ExecuteCarryoverRequest request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var result = await _mediator.Send(new ExecuteAnnualLeaveCarryoverCommand(request), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
@@ -171,7 +206,8 @@ public class LeaveBalancesController : ControllerBase
     [PermissionRequired("leave-balances.adjust")]
     public async Task<IActionResult> RecordSettlement(
         [FromBody] RecordSettlementRequest request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var result = await _mediator.Send(new RecordLeaveSettlementCommand(request), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);

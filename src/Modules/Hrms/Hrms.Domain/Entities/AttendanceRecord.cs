@@ -50,5 +50,6 @@ public class AttendanceRecord : AuditableEntity<Guid>, ITenantAwareEntity
     public virtual WorkSchedule? WorkSchedule { get; set; }
     public virtual ShiftTemplate? ShiftTemplate { get; set; }
     public virtual LeaveRequest? LeaveRequest { get; set; }
-    public virtual ICollection<AttendanceRecordCorrection> Corrections { get; set; } = new List<AttendanceRecordCorrection>();
+    public virtual ICollection<AttendanceRecordCorrection> Corrections { get; set; } =
+        new List<AttendanceRecordCorrection>();
 }

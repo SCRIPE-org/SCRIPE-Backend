@@ -1,5 +1,5 @@
-using AstraFlow.Mapper;
 using AstraFlow.Assertions;
+using AstraFlow.Mapper;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -36,8 +36,8 @@ public sealed class UatRemediationTests
         _currentUser.Username.Returns("ahlyadmin");
         _currentUser.HasPermission(Arg.Any<string>()).Returns(true);
         _enc.Encrypt(Arg.Any<Guid>()).Returns(ci => ci.Arg<Guid>().ToString());
-        _enc.TryDecrypt(Arg.Any<string>()).Returns(ci =>
-            Guid.TryParse(ci.Arg<string>(), out var g) ? g : null);
+        _enc.TryDecrypt(Arg.Any<string>())
+            .Returns(ci => Guid.TryParse(ci.Arg<string>(), out var g) ? g : null);
     }
 
     [Fact]
@@ -57,14 +57,21 @@ public sealed class UatRemediationTests
             FullName = "Nour El-Din",
             Notes = "Strong bilingual recruiter background.",
             Status = CandidateStatus.New,
-            ApplicationDate = new DateTime(2026, 11, 29)
+            ApplicationDate = new DateTime(2026, 11, 29),
         };
 
         repo.GetPagedAsync(1, 20, null, null, null, null, null, null, Arg.Any<CancellationToken>())
             .Returns((new List<Candidate> { candidate }, 1));
 
         var listHandler = new GetCandidatesQueryHandler(
-            repo, _enc, branchReader, deptReader, jobDefRepo, jobGradeRepo, null);
+            repo,
+            _enc,
+            branchReader,
+            deptReader,
+            jobDefRepo,
+            jobGradeRepo,
+            null
+        );
 
         var listResult = await listHandler.Handle(new GetCandidatesQuery(), CancellationToken.None);
         listResult.IsSuccess.Should().BeTrue();
@@ -73,12 +80,25 @@ public sealed class UatRemediationTests
 
         repo.GetByIdAsync(candidate.Id, Arg.Any<CancellationToken>()).Returns(candidate);
         var updateHandler = new UpdateCandidateCommandHandler(
-            repo, _enc, _unitOfWork, branchReader, deptReader, jobDefRepo, jobGradeRepo, _l, _currentUser);
+            repo,
+            _enc,
+            _unitOfWork,
+            branchReader,
+            deptReader,
+            jobDefRepo,
+            jobGradeRepo,
+            _l,
+            _currentUser
+        );
 
-        var updateResult = await updateHandler.Handle(new UpdateCandidateCommand(
-            Id: candidate.Id.ToString(),
-            FullName: "Nour El-Din Updated",
-            Notes: "Updated recruiter notes"), CancellationToken.None);
+        var updateResult = await updateHandler.Handle(
+            new UpdateCandidateCommand(
+                Id: candidate.Id.ToString(),
+                FullName: "Nour El-Din Updated",
+                Notes: "Updated recruiter notes"
+            ),
+            CancellationToken.None
+        );
 
         updateResult.IsSuccess.Should().BeTrue();
         candidate.Notes.Should().Be("Updated recruiter notes");
@@ -98,17 +118,27 @@ public sealed class UatRemediationTests
             JobDefinitionId = null,
             AppliedJobTitle = "Recruitment Specialist",
             Status = CandidateStatus.Accepted,
-            ApplicationDate = new DateTime(2026, 11, 29)
+            ApplicationDate = new DateTime(2026, 11, 29),
         };
 
         repo.GetDetailedByIdAsync(candidate.Id, Arg.Any<CancellationToken>()).Returns(candidate);
 
         var detailHandler = new GetCandidateByIdQueryHandler(
-            repo, _enc, _l, _currentUser,
-            Substitute.For<IBranchReader>(), Substitute.For<IDepartmentReader>(),
-            jobDefRepo, Substitute.For<IJobGradeRepository>(), null);
+            repo,
+            _enc,
+            _l,
+            _currentUser,
+            Substitute.For<IBranchReader>(),
+            Substitute.For<IDepartmentReader>(),
+            jobDefRepo,
+            Substitute.For<IJobGradeRepository>(),
+            null
+        );
 
-        var detail = await detailHandler.Handle(new GetCandidateByIdQuery(candidate.Id.ToString()), CancellationToken.None);
+        var detail = await detailHandler.Handle(
+            new GetCandidateByIdQuery(candidate.Id.ToString()),
+            CancellationToken.None
+        );
         detail.IsSuccess.Should().BeTrue();
         detail.Value.JobDefinitionId.Should().BeNull();
         detail.Value.JobDefinitionTitle.Should().BeNull();
@@ -116,12 +146,23 @@ public sealed class UatRemediationTests
 
         // Also when Official Job Definition IS assigned without AppliedJobTitle, they stay distinct
         var jobDefId = Guid.NewGuid();
-        jobDefRepo.GetByIdAsync(jobDefId, Arg.Any<CancellationToken>())
-            .Returns(new JobDefinition { Id = jobDefId, TenantId = _tenantId, Title = "HR Specialist" });
+        jobDefRepo
+            .GetByIdAsync(jobDefId, Arg.Any<CancellationToken>())
+            .Returns(
+                new JobDefinition
+                {
+                    Id = jobDefId,
+                    TenantId = _tenantId,
+                    Title = "HR Specialist",
+                }
+            );
         candidate.JobDefinitionId = jobDefId;
         candidate.AppliedJobTitle = null;
 
-        var detailWithDef = await detailHandler.Handle(new GetCandidateByIdQuery(candidate.Id.ToString()), CancellationToken.None);
+        var detailWithDef = await detailHandler.Handle(
+            new GetCandidateByIdQuery(candidate.Id.ToString()),
+            CancellationToken.None
+        );
         detailWithDef.IsSuccess.Should().BeTrue();
         detailWithDef.Value.JobDefinitionTitle.Should().Be("HR Specialist");
         detailWithDef.Value.AppliedJobTitle.Should().BeNull();
@@ -140,7 +181,7 @@ public sealed class UatRemediationTests
             TenantId = _tenantId,
             CandidateCode = "CND-000001",
             FullName = "Youssef",
-            Status = CandidateStatus.InterviewScheduled
+            Status = CandidateStatus.InterviewScheduled,
         };
 
         var interview = new CandidateInterview
@@ -154,19 +195,29 @@ public sealed class UatRemediationTests
             ScheduledEndUtc = new DateTime(2026, 11, 30, 10, 44, 0, DateTimeKind.Utc),
             InterviewerName = "Mahmoud",
             Status = InterviewStatus.Scheduled,
-            Notes = "Initial scheduling note"
+            Notes = "Initial scheduling note",
         };
 
         repo.GetByIdAsync(candidateId, Arg.Any<CancellationToken>()).Returns(candidate);
         repo.GetInterviewByIdAsync(interviewId, Arg.Any<CancellationToken>()).Returns(interview);
 
-        var handler = new RescheduleCandidateInterviewCommandHandler(repo, _enc, _unitOfWork, _l, _currentUser);
-        var res = await handler.Handle(new RescheduleCandidateInterviewCommand(
-            CandidateId: candidateId.ToString(),
-            InterviewId: interviewId.ToString(),
-            ScheduledStartUtc: new DateTime(2026, 12, 1, 12, 0, 0, DateTimeKind.Utc),
-            ScheduledEndUtc: new DateTime(2026, 12, 1, 13, 0, 0, DateTimeKind.Utc),
-            Reason: "ضغط عمل"), CancellationToken.None);
+        var handler = new RescheduleCandidateInterviewCommandHandler(
+            repo,
+            _enc,
+            _unitOfWork,
+            _l,
+            _currentUser
+        );
+        var res = await handler.Handle(
+            new RescheduleCandidateInterviewCommand(
+                CandidateId: candidateId.ToString(),
+                InterviewId: interviewId.ToString(),
+                ScheduledStartUtc: new DateTime(2026, 12, 1, 12, 0, 0, DateTimeKind.Utc),
+                ScheduledEndUtc: new DateTime(2026, 12, 1, 13, 0, 0, DateTimeKind.Utc),
+                Reason: "ضغط عمل"
+            ),
+            CancellationToken.None
+        );
 
         res.IsSuccess.Should().BeTrue();
         interview.RescheduleReason.Should().Be("ضغط عمل");
@@ -185,22 +236,28 @@ public sealed class UatRemediationTests
             ScheduledEndUtc = DateTime.UtcNow.AddHours(1),
             RescheduledFromUtc = DateTime.UtcNow.AddDays(-1),
             RescheduleReason = null,
-            Notes = "Post-evaluation note"
+            Notes = "Post-evaluation note",
         };
         candidate.Interviews.Add(legacyInterview);
-        candidate.Activities.Add(new CandidateActivity
-        {
-            Id = Guid.NewGuid(),
-            CandidateId = candidateId,
-            ActivityType = "InterviewRescheduled",
-            Summary = "Round 1 (PhoneScreen) rescheduled from 2026-11-30 09:59:00Z to 2026-12-01 12:00:00Z.",
-            Details = "ضغط عمل",
-            OccurredAtUtc = DateTime.UtcNow
-        });
+        candidate.Activities.Add(
+            new CandidateActivity
+            {
+                Id = Guid.NewGuid(),
+                CandidateId = candidateId,
+                ActivityType = "InterviewRescheduled",
+                Summary =
+                    "Round 1 (PhoneScreen) rescheduled from 2026-11-30 09:59:00Z to 2026-12-01 12:00:00Z.",
+                Details = "ضغط عمل",
+                OccurredAtUtc = DateTime.UtcNow,
+            }
+        );
 
         repo.GetDetailedByIdAsync(candidateId, Arg.Any<CancellationToken>()).Returns(candidate);
         var queryHandler = new GetCandidateByIdQueryHandler(repo, _enc, _l, _currentUser);
-        var projectedRes = await queryHandler.Handle(new GetCandidateByIdQuery(candidateId.ToString()), CancellationToken.None);
+        var projectedRes = await queryHandler.Handle(
+            new GetCandidateByIdQuery(candidateId.ToString()),
+            CancellationToken.None
+        );
         projectedRes.IsSuccess.Should().BeTrue();
         var projected = projectedRes.Value;
 
@@ -230,7 +287,7 @@ public sealed class UatRemediationTests
             TenantId = _tenantId,
             EmployeeCode = "EMP-000004",
             FirstName = "Youssef",
-            JobTitle = "Recruitment Specialist"
+            JobTitle = "Recruitment Specialist",
         };
         var change = new EmploymentLifecycleChange
         {
@@ -242,21 +299,47 @@ public sealed class UatRemediationTests
             Reason = "Converted from recruitment candidate CND-000001",
             NewHomeBranchId = branchId,
             NewPrimaryDepartmentId = deptId,
-            NewSummary = "Hired as Recruitment Specialist (EMP-000004) | Branch: Gezira Main Campus, Dept: Recruitment"
+            NewSummary =
+                "Hired as Recruitment Specialist (EMP-000004) | Branch: Gezira Main Campus, Dept: Recruitment",
         };
 
         staffRepo.GetByIdAsync(staffId, Arg.Any<CancellationToken>()).Returns(staff);
-        lifecycleRepo.GetByStaffMemberIdAsync(staffId, Arg.Any<CancellationToken>())
+        lifecycleRepo
+            .GetByStaffMemberIdAsync(staffId, Arg.Any<CancellationToken>())
             .Returns(new List<EmploymentLifecycleChange> { change });
-        branchReader.GetByIdAsync(_tenantId, branchId, Arg.Any<CancellationToken>())
+        branchReader
+            .GetByIdAsync(_tenantId, branchId, Arg.Any<CancellationToken>())
             .Returns(new BranchSummary(branchId, _tenantId, "Gezira Main Campus", "GMC", true));
-        deptReader.GetByIdAsync(_tenantId, deptId, Arg.Any<CancellationToken>())
-            .Returns(new DepartmentSummary(deptId, _tenantId, "Recruitment", branchId, true, "DEPT-HR-REC", "Recruitment", "التوظيف والاستقطاب"));
+        deptReader
+            .GetByIdAsync(_tenantId, deptId, Arg.Any<CancellationToken>())
+            .Returns(
+                new DepartmentSummary(
+                    deptId,
+                    _tenantId,
+                    "Recruitment",
+                    branchId,
+                    true,
+                    "DEPT-HR-REC",
+                    "Recruitment",
+                    "التوظيف والاستقطاب"
+                )
+            );
 
         var handler = new GetStaffMemberHistoryQueryHandler(
-            staffRepo, lifecycleRepo, _enc, ids, _l, _currentUser, branchReader, deptReader);
+            staffRepo,
+            lifecycleRepo,
+            _enc,
+            ids,
+            _l,
+            _currentUser,
+            branchReader,
+            deptReader
+        );
 
-        var result = await handler.Handle(new GetStaffMemberHistoryQuery(staffId.ToString()), CancellationToken.None);
+        var result = await handler.Handle(
+            new GetStaffMemberHistoryQuery(staffId.ToString()),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Should().HaveCount(1);
@@ -281,16 +364,27 @@ public sealed class UatRemediationTests
             TenantId = _tenantId,
             StaffMemberId = staffId.ToString(),
             EmploymentType = "FullTime",
-            StartDate = new DateTime(2026, 11, 29)
+            StartDate = new DateTime(2026, 11, 29),
         };
 
-        recRepo.GetPagedAsync(1, 20, null, null, null, Arg.Any<CancellationToken>())
+        recRepo
+            .GetPagedAsync(1, 20, null, null, null, Arg.Any<CancellationToken>())
             .Returns((new List<EmploymentRecord> { rec }, 1));
-        staffRepo.GetByIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
-            .Returns(new List<StaffMember>
-            {
-                new() { Id = staffId, TenantId = _tenantId, EmployeeCode = "EMP-000004", FullName = "يوسف أحمد عبد الله", FirstName = "يوسف" }
-            });
+        staffRepo
+            .GetByIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(
+                new List<StaffMember>
+                {
+                    new()
+                    {
+                        Id = staffId,
+                        TenantId = _tenantId,
+                        EmployeeCode = "EMP-000004",
+                        FullName = "يوسف أحمد عبد الله",
+                        FirstName = "يوسف",
+                    },
+                }
+            );
 
         var handler = new GetEmploymentRecordsQueryHandler(recRepo, ids, staffRepo, _enc);
         var res = await handler.Handle(new GetEmploymentRecordsQuery(), CancellationToken.None);
@@ -306,27 +400,42 @@ public sealed class UatRemediationTests
     {
         var staffRepo = Substitute.For<IStaffMemberRepository>();
         var featureChecker = Substitute.For<IFeatureChecker>();
-        featureChecker.GetLimitAsync(_tenantId, "Hrms.Staff.MaxPerTenant", Arg.Any<CancellationToken>()).Returns(-1);
-        staffRepo.GetNextEmployeeCodeAsync(_tenantId, Arg.Any<CancellationToken>()).Returns("EMP-000099");
+        featureChecker
+            .GetLimitAsync(_tenantId, "Hrms.Staff.MaxPerTenant", Arg.Any<CancellationToken>())
+            .Returns(-1);
+        staffRepo
+            .GetNextEmployeeCodeAsync(_tenantId, Arg.Any<CancellationToken>())
+            .Returns("EMP-000099");
 
         var svc = new StaffMemberCreationService(
-            staffRepo, _enc,
-            Substitute.For<IAdminReader>(), Substitute.For<IUserReader>(),
-            Substitute.For<IBranchReader>(), Substitute.For<IDepartmentReader>(),
-            Substitute.For<IJobDefinitionRepository>(), Substitute.For<IJobGradeRepository>(),
-            _l, featureChecker, null);
+            staffRepo,
+            _enc,
+            Substitute.For<IAdminReader>(),
+            Substitute.For<IUserReader>(),
+            Substitute.For<IBranchReader>(),
+            Substitute.For<IDepartmentReader>(),
+            Substitute.For<IJobDefinitionRepository>(),
+            Substitute.For<IJobGradeRepository>(),
+            _l,
+            featureChecker,
+            null
+        );
 
-        var resWithoutDates = await svc.CreateAsync(new StaffMemberCreationInput(
-            TenantId: _tenantId,
-            IdentityUserId: null,
-            FirstName: null,
-            LastName: null,
-            Email: null,
-            Phone: null,
-            JobTitle: "Recruiter",
-            EmployeeCode: null,
-            HireDate: new DateTime(2026, 11, 29),
-            FullName: "Test Employee"), CancellationToken.None);
+        var resWithoutDates = await svc.CreateAsync(
+            new StaffMemberCreationInput(
+                TenantId: _tenantId,
+                IdentityUserId: null,
+                FirstName: null,
+                LastName: null,
+                Email: null,
+                Phone: null,
+                JobTitle: "Recruiter",
+                EmployeeCode: null,
+                HireDate: new DateTime(2026, 11, 29),
+                FullName: "Test Employee"
+            ),
+            CancellationToken.None
+        );
 
         resWithoutDates.IsSuccess.Should().BeTrue();
         resWithoutDates.Value.StaffMember.ProbationOutcome.Should().BeNull();
@@ -338,31 +447,64 @@ public sealed class UatRemediationTests
     [InlineData(0)]
     [InlineData(-50)]
     [InlineData(12.345)]
-    public void UAT011_MonetaryValidators_ShouldRejectZeroNegativeAndInvalidScale(decimal invalidAmount)
+    public void UAT011_MonetaryValidators_ShouldRejectZeroNegativeAndInvalidScale(
+        decimal invalidAmount
+    )
     {
         var compValidator = new CreateCompensationComponentCommandValidator();
-        var compRes = compValidator.Validate(new CreateCompensationComponentCommand(
-            new CreateCompensationComponentRequest(
-                "staff-1",
-                CompensationComponentCategory.Allowance,
-                CompensationComponentFrequency.MonthlyRecurring,
-                "Transport",
-                null,
-                invalidAmount,
-                "EGP",
-                new DateOnly(2026, 11, 29))));
+        var compRes = compValidator.Validate(
+            new CreateCompensationComponentCommand(
+                new CreateCompensationComponentRequest(
+                    "staff-1",
+                    CompensationComponentCategory.Allowance,
+                    CompensationComponentFrequency.MonthlyRecurring,
+                    "Transport",
+                    null,
+                    invalidAmount,
+                    "EGP",
+                    new DateOnly(2026, 11, 29)
+                )
+            )
+        );
         compRes.IsValid.Should().BeFalse();
 
         var rateValidator = new RegisterCompensationRateCommandValidator();
-        var rateRes = rateValidator.Validate(new RegisterCompensationRateCommand(
-            new RegisterCompensationRequest("staff-1", WageBasis.Monthly, invalidAmount, "EGP", new DateOnly(2026, 11, 29))));
+        var rateRes = rateValidator.Validate(
+            new RegisterCompensationRateCommand(
+                new RegisterCompensationRequest(
+                    "staff-1",
+                    WageBasis.Monthly,
+                    invalidAmount,
+                    "EGP",
+                    new DateOnly(2026, 11, 29)
+                )
+            )
+        );
         rateRes.IsValid.Should().BeFalse();
 
         var contractValidator = new CreateEmploymentContractCommandValidator();
-        var contractRes = contractValidator.Validate(new CreateEmploymentContractCommand(
-            new CreateEmploymentContractRequest(
-                "staff-1", null, "Permanent", new DateTime(2026, 11, 29), null, null,
-                null, null, null, null, null, invalidAmount, "EGP", null, null, null)));
+        var contractRes = contractValidator.Validate(
+            new CreateEmploymentContractCommand(
+                new CreateEmploymentContractRequest(
+                    "staff-1",
+                    null,
+                    "Permanent",
+                    new DateTime(2026, 11, 29),
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    invalidAmount,
+                    "EGP",
+                    null,
+                    null,
+                    null
+                )
+            )
+        );
         contractRes.IsValid.Should().BeFalse();
     }
 
@@ -383,7 +525,7 @@ public sealed class UatRemediationTests
             Currency = "EGP",
             EffectiveFrom = new DateOnly(2026, 11, 1),
             EffectiveTo = null,
-            Status = CompensationComponentStatus.Active
+            Status = CompensationComponentStatus.Active,
         };
 
         var compRepo = Substitute.For<ICompensationComponentRepository>();
@@ -399,46 +541,85 @@ public sealed class UatRemediationTests
             Year = 2026,
             Month = 11,
             StartDate = new DateOnly(2026, 11, 1),
-            EndDate = new DateOnly(2026, 11, 30)
+            EndDate = new DateOnly(2026, 11, 30),
         };
-        payrollRepo.ListRunsAsync(null, Arg.Any<CancellationToken>()).Returns(new List<PayrollRun>
-        {
-            new()
-            {
-                Id = Guid.NewGuid(),
-                TenantId = _tenantId,
-                Status = PayrollRunStatus.Finalized,
-                PayrollPeriod = novPeriod
-            }
-        });
+        payrollRepo
+            .ListRunsAsync(null, Arg.Any<CancellationToken>())
+            .Returns(
+                new List<PayrollRun>
+                {
+                    new()
+                    {
+                        Id = Guid.NewGuid(),
+                        TenantId = _tenantId,
+                        Status = PayrollRunStatus.Finalized,
+                        PayrollPeriod = novPeriod,
+                    },
+                }
+            );
 
         var updateHandler = new UpdateCompensationComponentCommandHandler(
-            compRepo, _enc, _unitOfWork, ids, _currentUser, payrollRepo);
+            compRepo,
+            _enc,
+            _unitOfWork,
+            ids,
+            _currentUser,
+            payrollRepo
+        );
 
-        var blockedUpdate = await updateHandler.Handle(new UpdateCompensationComponentCommand(
-            compId.ToString(),
-            new UpdateCompensationComponentRequest(
-                "Transportation Allowance", null, 1500m, "EGP",
-                new DateOnly(2026, 11, 1), null, false, false, CompensationComponentStatus.Active)), CancellationToken.None);
+        var blockedUpdate = await updateHandler.Handle(
+            new UpdateCompensationComponentCommand(
+                compId.ToString(),
+                new UpdateCompensationComponentRequest(
+                    "Transportation Allowance",
+                    null,
+                    1500m,
+                    "EGP",
+                    new DateOnly(2026, 11, 1),
+                    null,
+                    false,
+                    false,
+                    CompensationComponentStatus.Active
+                )
+            ),
+            CancellationToken.None
+        );
 
         blockedUpdate.IsSuccess.Should().BeFalse();
         blockedUpdate.Error.Code.Should().Be("FinalizedPayrollSnapshotLocked");
 
         // Now test effective-dated revision starting December 1 (strictly after finalized November run)
-        _unitOfWork.ExecuteInTransactionAsync(
+        _unitOfWork
+            .ExecuteInTransactionAsync(
                 Arg.Any<Func<CancellationToken, Task<CompensationComponent>>>(),
-                Arg.Any<CancellationToken>())
-            .Returns(ci => ci.ArgAt<Func<CancellationToken, Task<CompensationComponent>>>(0)(ci.ArgAt<CancellationToken>(1)));
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(ci =>
+                ci.ArgAt<Func<CancellationToken, Task<CompensationComponent>>>(0)(
+                    ci.ArgAt<CancellationToken>(1)
+                )
+            );
 
         var reviseHandler = new ReviseCompensationComponentCommandHandler(
-            compRepo, _enc, _unitOfWork, ids, _currentUser, payrollRepo);
+            compRepo,
+            _enc,
+            _unitOfWork,
+            ids,
+            _currentUser,
+            payrollRepo
+        );
 
-        var reviseRes = await reviseHandler.Handle(new ReviseCompensationComponentCommand(
-            compId.ToString(),
-            new ReviseCompensationComponentRequest(
-                Amount: 1500m,
-                Currency: "EGP",
-                EffectiveFrom: new DateOnly(2026, 12, 1))), CancellationToken.None);
+        var reviseRes = await reviseHandler.Handle(
+            new ReviseCompensationComponentCommand(
+                compId.ToString(),
+                new ReviseCompensationComponentRequest(
+                    Amount: 1500m,
+                    Currency: "EGP",
+                    EffectiveFrom: new DateOnly(2026, 12, 1)
+                )
+            ),
+            CancellationToken.None
+        );
 
         reviseRes.IsSuccess.Should().BeTrue();
         existing.EffectiveTo.Should().Be(new DateOnly(2026, 11, 30));

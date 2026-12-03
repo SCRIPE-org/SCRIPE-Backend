@@ -9,7 +9,8 @@ namespace Hrms.Application.Tests.Queries.Overview;
 
 public sealed class GetWorkforceCensusReportQueryHandlerTests
 {
-    private readonly IHrmsOverviewRepository _overviewRepo = Substitute.For<IHrmsOverviewRepository>();
+    private readonly IHrmsOverviewRepository _overviewRepo =
+        Substitute.For<IHrmsOverviewRepository>();
     private readonly IIdEncryptionService _enc = Substitute.For<IIdEncryptionService>();
     private readonly IBranchReader _branchReader = Substitute.For<IBranchReader>();
     private readonly IDepartmentReader _deptReader = Substitute.For<IDepartmentReader>();
@@ -28,12 +29,28 @@ public sealed class GetWorkforceCensusReportQueryHandlerTests
         _enc.Encrypt(branchId).Returns("enc-branch");
         _enc.Encrypt(deptId).Returns("enc-dept");
 
-        _branchReader.GetByIdAsync(tenantId, branchId, Arg.Any<CancellationToken>())
-            .Returns(Result<BranchSummary>.Success(new BranchSummary(branchId, tenantId, "Gezira Main Campus", null, true)));
-        var deptSummary = new DepartmentSummary(deptId, tenantId, "First Team", branchId, true, "DEPT-FTEA", "First Team", "الفريق الأول");
-        _deptReader.GetByIdAsync(tenantId, deptId, Arg.Any<CancellationToken>())
+        _branchReader
+            .GetByIdAsync(tenantId, branchId, Arg.Any<CancellationToken>())
+            .Returns(
+                Result<BranchSummary>.Success(
+                    new BranchSummary(branchId, tenantId, "Gezira Main Campus", null, true)
+                )
+            );
+        var deptSummary = new DepartmentSummary(
+            deptId,
+            tenantId,
+            "First Team",
+            branchId,
+            true,
+            "DEPT-FTEA",
+            "First Team",
+            "الفريق الأول"
+        );
+        _deptReader
+            .GetByIdAsync(tenantId, deptId, Arg.Any<CancellationToken>())
             .Returns(Result<DepartmentSummary>.Success(deptSummary));
-        _deptReader.GetByIdsAsync(tenantId, Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
+        _deptReader
+            .GetByIdsAsync(tenantId, Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(new Dictionary<Guid, DepartmentSummary> { [deptId] = deptSummary });
 
         var row = new WorkforceCensusRow(
@@ -48,15 +65,33 @@ public sealed class GetWorkforceCensusReportQueryHandlerTests
             deptId,
             DateTime.UtcNow.AddDays(-10),
             "Active",
-            "Omar Khaled Hassan");
+            "Omar Khaled Hassan"
+        );
 
-        _overviewRepo.GetWorkforceCensusAsync(1, 20, null, null, null, "Active", Arg.Any<CancellationToken>())
+        _overviewRepo
+            .GetWorkforceCensusAsync(
+                1,
+                20,
+                null,
+                null,
+                null,
+                "Active",
+                Arg.Any<CancellationToken>()
+            )
             .Returns((new List<WorkforceCensusRow> { row }, 1));
 
         var handler = new GetWorkforceCensusReportQueryHandler(
-            _overviewRepo, _enc, _branchReader, _deptReader, _currentUser);
+            _overviewRepo,
+            _enc,
+            _branchReader,
+            _deptReader,
+            _currentUser
+        );
 
-        var result = await handler.Handle(new GetWorkforceCensusReportQuery(Status: "Active"), CancellationToken.None);
+        var result = await handler.Handle(
+            new GetWorkforceCensusReportQuery(Status: "Active"),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         result.Value.TotalCount.Should().Be(1);
@@ -79,17 +114,41 @@ public sealed class GetWorkforceCensusReportQueryHandlerTests
         _enc.Encrypt(deptId).Returns("enc-dept");
 
         var row = new WorkforceCensusRow(
-            staffId, "EMP-000003", "Omar", "Khaled", null, null, null, branchId, deptId, DateTime.UtcNow, "Active");
-        _overviewRepo.GetWorkforceCensusAsync(1, 20, null, null, null, null, Arg.Any<CancellationToken>())
+            staffId,
+            "EMP-000003",
+            "Omar",
+            "Khaled",
+            null,
+            null,
+            null,
+            branchId,
+            deptId,
+            DateTime.UtcNow,
+            "Active"
+        );
+        _overviewRepo
+            .GetWorkforceCensusAsync(1, 20, null, null, null, null, Arg.Any<CancellationToken>())
             .Returns((new List<WorkforceCensusRow> { row }, 1));
 
         var handler = new GetWorkforceCensusReportQueryHandler(
-            _overviewRepo, _enc, _branchReader, _deptReader, _currentUser);
+            _overviewRepo,
+            _enc,
+            _branchReader,
+            _deptReader,
+            _currentUser
+        );
 
-        var result = await handler.Handle(new GetWorkforceCensusReportQuery(), CancellationToken.None);
+        var result = await handler.Handle(
+            new GetWorkforceCensusReportQuery(),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
-        await _branchReader.DidNotReceive().GetByIdAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>());
-        await _deptReader.DidNotReceive().GetByIdAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await _branchReader
+            .DidNotReceive()
+            .GetByIdAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await _deptReader
+            .DidNotReceive()
+            .GetByIdAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }
 }

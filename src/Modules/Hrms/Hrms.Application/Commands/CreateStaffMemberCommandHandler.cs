@@ -12,7 +12,8 @@ namespace Hrms.Application.Commands;
 /// Handler for CreateStaffMemberCommand.
 /// Delegates staff validation, code generation, and Hire lifecycle recording to <see cref="IStaffMemberCreationService"/>.
 /// </summary>
-public sealed class CreateStaffMemberCommandHandler : IRequestHandler<CreateStaffMemberCommand, Result<string>>
+public sealed class CreateStaffMemberCommandHandler
+    : IRequestHandler<CreateStaffMemberCommand, Result<string>>
 {
     private readonly IIdEncryptionService _idEncryption;
     private readonly IHrmsUnitOfWork _unitOfWork;
@@ -34,24 +35,28 @@ public sealed class CreateStaffMemberCommandHandler : IRequestHandler<CreateStaf
         IFeatureChecker featureChecker,
         IEmploymentLifecycleChangeRepository? lifecycleRepository = null,
         IStaffMemberCreationService? creationService = null,
-        ISequenceGenerator? sequenceGenerator = null)
+        ISequenceGenerator? sequenceGenerator = null
+    )
     {
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _currentUser = currentUser;
-        _creationService = creationService ?? new StaffMemberCreationService(
-            repository,
-            idEncryption,
-            adminReader,
-            userReader,
-            branchReader,
-            departmentReader,
-            jobDefinitionRepository,
-            jobGradeRepository,
-            localizer,
-            featureChecker,
-            lifecycleRepository,
-            sequenceGenerator);
+        _creationService =
+            creationService
+            ?? new StaffMemberCreationService(
+                repository,
+                idEncryption,
+                adminReader,
+                userReader,
+                branchReader,
+                departmentReader,
+                jobDefinitionRepository,
+                jobGradeRepository,
+                localizer,
+                featureChecker,
+                lifecycleRepository,
+                sequenceGenerator
+            );
     }
 
     public async Task<Result<string>> Handle(CreateStaffMemberCommand request, CancellationToken ct)
@@ -62,27 +67,30 @@ public sealed class CreateStaffMemberCommandHandler : IRequestHandler<CreateStaf
             return Error.Unauthorized(ErrorCodes.NotAuthenticated, "A tenant context is required.");
         }
 
-        var createResult = await _creationService.CreateAsync(new StaffMemberCreationInput(
-            TenantId: tenantId.Value,
-            IdentityUserId: request.IdentityUserId,
-            FirstName: request.FirstName,
-            LastName: request.LastName,
-            Email: request.Email,
-            Phone: request.Phone,
-            JobTitle: request.JobTitle,
-            EmployeeCode: request.EmployeeCode,
-            HireDate: request.HireDate,
-            HomeBranchId: request.HomeBranchId,
-            PrimaryDepartmentId: request.PrimaryDepartmentId,
-            AdditionalDepartmentIds: request.AdditionalDepartmentIds,
-            JobDefinitionId: request.JobDefinitionId,
-            JobGradeId: request.JobGradeId,
-            DirectManagerId: request.DirectManagerId,
-            IsActive: request.IsActive,
-            ProbationStartDate: request.ProbationStartDate,
-            ProbationEndDate: request.ProbationEndDate,
-            FullName: request.FullName
-        ), ct);
+        var createResult = await _creationService.CreateAsync(
+            new StaffMemberCreationInput(
+                TenantId: tenantId.Value,
+                IdentityUserId: request.IdentityUserId,
+                FirstName: request.FirstName,
+                LastName: request.LastName,
+                Email: request.Email,
+                Phone: request.Phone,
+                JobTitle: request.JobTitle,
+                EmployeeCode: request.EmployeeCode,
+                HireDate: request.HireDate,
+                HomeBranchId: request.HomeBranchId,
+                PrimaryDepartmentId: request.PrimaryDepartmentId,
+                AdditionalDepartmentIds: request.AdditionalDepartmentIds,
+                JobDefinitionId: request.JobDefinitionId,
+                JobGradeId: request.JobGradeId,
+                DirectManagerId: request.DirectManagerId,
+                IsActive: request.IsActive,
+                ProbationStartDate: request.ProbationStartDate,
+                ProbationEndDate: request.ProbationEndDate,
+                FullName: request.FullName
+            ),
+            ct
+        );
 
         if (createResult.IsFailure)
         {

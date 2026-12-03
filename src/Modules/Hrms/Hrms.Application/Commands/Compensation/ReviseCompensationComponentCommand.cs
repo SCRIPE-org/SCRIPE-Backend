@@ -1,13 +1,13 @@
-using Core.Application.Idempotency;
-using Hrms.Application.Mapping;
 using AstraFlow.Mapper;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 using Core.Application.Localization;
 using FluentValidation;
 using Hrms.Application.Abstractions;
 using Hrms.Application.DTOs;
+using Hrms.Application.Mapping;
 using Hrms.Domain.Entities;
 using Hrms.Domain.Enums;
 using Hrms.Domain.Interfaces;
@@ -27,43 +27,60 @@ public sealed record ReviseCompensationComponentCommand(
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 }
 
-public sealed class ReviseCompensationComponentCommandValidator : AbstractValidator<ReviseCompensationComponentCommand>
+public sealed class ReviseCompensationComponentCommandValidator
+    : AbstractValidator<ReviseCompensationComponentCommand>
 {
     public ReviseCompensationComponentCommandValidator()
     {
-        RuleFor(x => x.Id)
-            .NotEmpty().WithMessage("Component ID is required.");
+        RuleFor(x => x.Id).NotEmpty().WithMessage("Component ID is required.");
 
         RuleFor(x => x.Request.Amount)
-            .GreaterThan(0).WithMessage("Amount must be greater than 0.")
-            .LessThanOrEqualTo(999_999_999_999.99m).WithMessage("Amount exceeds maximum allowed limit.")
-            .Must(a => decimal.Round(a, 2) == a).WithMessage("Amount supports at most 2 decimal places.");
+            .GreaterThan(0)
+            .WithMessage("Amount must be greater than 0.")
+            .LessThanOrEqualTo(999_999_999_999.99m)
+            .WithMessage("Amount exceeds maximum allowed limit.")
+            .Must(a => decimal.Round(a, 2) == a)
+            .WithMessage("Amount supports at most 2 decimal places.");
 
         RuleFor(x => x.Request.Currency)
-            .NotEmpty().WithMessage("Currency code is required.")
-            .MaximumLength(10).WithMessage("Currency code cannot exceed 10 characters.");
+            .NotEmpty()
+            .WithMessage("Currency code is required.")
+            .MaximumLength(10)
+            .WithMessage("Currency code cannot exceed 10 characters.");
 
         RuleFor(x => x.Request.EffectiveFrom)
-            .NotEmpty().WithMessage("Effective from date is required.");
+            .NotEmpty()
+            .WithMessage("Effective from date is required.");
 
-        When(x => x.Request.EffectiveTo.HasValue, () =>
-        {
-            RuleFor(x => x.Request.EffectiveTo!.Value)
-                .GreaterThanOrEqualTo(x => x.Request.EffectiveFrom)
-                .WithMessage("Effective to date must be on or after effective from date.");
-        });
+        When(
+            x => x.Request.EffectiveTo.HasValue,
+            () =>
+            {
+                RuleFor(x => x.Request.EffectiveTo!.Value)
+                    .GreaterThanOrEqualTo(x => x.Request.EffectiveFrom)
+                    .WithMessage("Effective to date must be on or after effective from date.");
+            }
+        );
 
-        When(x => !string.IsNullOrWhiteSpace(x.Request.Title), () =>
-        {
-            RuleFor(x => x.Request.Title!)
-                .MaximumLength(150).WithMessage("Title cannot exceed 150 characters.");
-        });
+        When(
+            x => !string.IsNullOrWhiteSpace(x.Request.Title),
+            () =>
+            {
+                RuleFor(x => x.Request.Title!)
+                    .MaximumLength(150)
+                    .WithMessage("Title cannot exceed 150 characters.");
+            }
+        );
 
-        When(x => !string.IsNullOrWhiteSpace(x.Request.Code), () =>
-        {
-            RuleFor(x => x.Request.Code!)
-                .MaximumLength(50).WithMessage("Classification code cannot exceed 50 characters.");
-        });
+        When(
+            x => !string.IsNullOrWhiteSpace(x.Request.Code),
+            () =>
+            {
+                RuleFor(x => x.Request.Code!)
+                    .MaximumLength(50)
+                    .WithMessage("Classification code cannot exceed 50 characters.");
+            }
+        );
     }
 }
 
@@ -83,7 +100,8 @@ public sealed class ReviseCompensationComponentCommandHandler
         IHrmsUnitOfWork unitOfWork,
         SecureIdMapper ids,
         ICurrentUser currentUser,
-        IPayrollRunRepository? payrollRunRepository = null)
+        IPayrollRunRepository? payrollRunRepository = null
+    )
     {
         _componentRepository = componentRepository;
         _idEncryption = idEncryption;
@@ -95,7 +113,8 @@ public sealed class ReviseCompensationComponentCommandHandler
 
     public async Task<Result<CompensationComponentResponse>> Handle(
         ReviseCompensationComponentCommand command,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var componentId = _idEncryption.TryDecrypt(command.Id);
         if (!componentId.HasValue)
@@ -112,7 +131,10 @@ public sealed class ReviseCompensationComponentCommandHandler
         if (_currentUser.TenantId.HasValue)
         {
             if (existing.TenantId != _currentUser.TenantId)
-                return Error.Forbidden(ErrorCodes.TenantAccessDenied, "Cross-tenant access forbidden.");
+                return Error.Forbidden(
+                    ErrorCodes.TenantAccessDenied,
+                    "Cross-tenant access forbidden."
+                );
         }
         else if (!_currentUser.IsSuperAdmin)
         {
@@ -121,7 +143,10 @@ public sealed class ReviseCompensationComponentCommandHandler
 
         if (existing.Status != CompensationComponentStatus.Active)
         {
-            return Error.Validation("CannotReviseInactive", "Only active compensation components can be revised.");
+            return Error.Validation(
+                "CannotReviseInactive",
+                "Only active compensation components can be revised."
+            );
         }
 
         var req = command.Request;
@@ -129,14 +154,16 @@ public sealed class ReviseCompensationComponentCommandHandler
         {
             return Error.Validation(
                 "RevisionEffectiveDateTooEarly",
-                $"Revision effective date must be strictly after the existing component start date ({existing.EffectiveFrom:yyyy-MM-dd}).");
+                $"Revision effective date must be strictly after the existing component start date ({existing.EffectiveFrom:yyyy-MM-dd})."
+            );
         }
 
         if (req.EffectiveTo.HasValue && req.EffectiveTo.Value < req.EffectiveFrom)
         {
             return Error.Validation(
                 "InvalidEffectiveWindow",
-                "Effective to date must be on or after effective from date.");
+                "Effective to date must be on or after effective from date."
+            );
         }
 
         if (_payrollRunRepository != null)
@@ -144,13 +171,14 @@ public sealed class ReviseCompensationComponentCommandHandler
             var runs = await _payrollRunRepository.ListRunsAsync(ct: ct);
             var revEnd = req.EffectiveTo ?? DateOnly.MaxValue;
 
-            var finalizedOverlap = runs
-                .Where(r => r.TenantId == existing.TenantId &&
-                            !r.IsDeleted &&
-                            r.Status == PayrollRunStatus.Finalized &&
-                            r.PayrollPeriod != null &&
-                            r.PayrollPeriod.EndDate >= req.EffectiveFrom &&
-                            r.PayrollPeriod.StartDate <= revEnd)
+            var finalizedOverlap = runs.Where(r =>
+                    r.TenantId == existing.TenantId
+                    && !r.IsDeleted
+                    && r.Status == PayrollRunStatus.Finalized
+                    && r.PayrollPeriod != null
+                    && r.PayrollPeriod.EndDate >= req.EffectiveFrom
+                    && r.PayrollPeriod.StartDate <= revEnd
+                )
                 .OrderByDescending(r => r.PayrollPeriod!.EndDate)
                 .FirstOrDefault();
 
@@ -158,47 +186,63 @@ public sealed class ReviseCompensationComponentCommandHandler
             {
                 return Error.Conflict(
                     "RevisionOverlapsFinalizedPayroll",
-                    $"Revised effective date must be after finalized payroll period ending {finalizedOverlap.PayrollPeriod.EndDate:yyyy-MM-dd}.");
+                    $"Revised effective date must be after finalized payroll period ending {finalizedOverlap.PayrollPeriod.EndDate:yyyy-MM-dd}."
+                );
             }
         }
 
-        var revisedComponent = await _unitOfWork.ExecuteInTransactionAsync(async innerCt =>
-        {
-            var cutoffDate = req.EffectiveFrom.AddDays(-1);
-            if (!existing.EffectiveTo.HasValue || existing.EffectiveTo.Value >= req.EffectiveFrom)
+        var revisedComponent = await _unitOfWork.ExecuteInTransactionAsync(
+            async innerCt =>
             {
-                existing.EffectiveTo = cutoffDate;
-                _componentRepository.Update(existing);
-            }
+                var cutoffDate = req.EffectiveFrom.AddDays(-1);
+                if (
+                    !existing.EffectiveTo.HasValue
+                    || existing.EffectiveTo.Value >= req.EffectiveFrom
+                )
+                {
+                    existing.EffectiveTo = cutoffDate;
+                    _componentRepository.Update(existing);
+                }
 
-            var created = new CompensationComponent
-            {
-                Id = Guid.NewGuid(),
-                TenantId = existing.TenantId,
-                StaffMemberId = existing.StaffMemberId,
-                Category = req.Category ?? existing.Category,
-                Frequency = req.Frequency ?? existing.Frequency,
-                Title = string.IsNullOrWhiteSpace(req.Title) ? existing.Title : req.Title.Trim(),
-                Code = req.Code != null ? (string.IsNullOrWhiteSpace(req.Code) ? null : req.Code.Trim()) : existing.Code,
-                Amount = req.Amount,
-                Currency = string.IsNullOrWhiteSpace(req.Currency) ? existing.Currency : req.Currency.Trim().ToUpperInvariant(),
-                EffectiveFrom = req.EffectiveFrom,
-                EffectiveTo = req.EffectiveTo,
-                IsTaxable = req.IsTaxable ?? existing.IsTaxable,
-                IsSubjectToSocialInsurance = req.IsSubjectToSocialInsurance ?? existing.IsSubjectToSocialInsurance,
-                Status = CompensationComponentStatus.Active
-            };
+                var created = new CompensationComponent
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = existing.TenantId,
+                    StaffMemberId = existing.StaffMemberId,
+                    Category = req.Category ?? existing.Category,
+                    Frequency = req.Frequency ?? existing.Frequency,
+                    Title = string.IsNullOrWhiteSpace(req.Title)
+                        ? existing.Title
+                        : req.Title.Trim(),
+                    Code =
+                        req.Code != null
+                            ? (string.IsNullOrWhiteSpace(req.Code) ? null : req.Code.Trim())
+                            : existing.Code,
+                    Amount = req.Amount,
+                    Currency = string.IsNullOrWhiteSpace(req.Currency)
+                        ? existing.Currency
+                        : req.Currency.Trim().ToUpperInvariant(),
+                    EffectiveFrom = req.EffectiveFrom,
+                    EffectiveTo = req.EffectiveTo,
+                    IsTaxable = req.IsTaxable ?? existing.IsTaxable,
+                    IsSubjectToSocialInsurance =
+                        req.IsSubjectToSocialInsurance ?? existing.IsSubjectToSocialInsurance,
+                    Status = CompensationComponentStatus.Active,
+                };
 
-            await _componentRepository.AddAsync(created, innerCt);
-            await _unitOfWork.SaveChangesAsync(innerCt);
-            return created;
-        }, ct);
+                await _componentRepository.AddAsync(created, innerCt);
+                await _unitOfWork.SaveChangesAsync(innerCt);
+                return created;
+            },
+            ct
+        );
 
         var response = revisedComponent.ToResponse(_ids);
 
-        var canViewAmount = _currentUser.IsSuperAdmin ||
-                            _currentUser.HasPermission("compensation-components.view") ||
-                            _currentUser.HasPermission("compensation.view");
+        var canViewAmount =
+            _currentUser.IsSuperAdmin
+            || _currentUser.HasPermission("compensation-components.view")
+            || _currentUser.HasPermission("compensation.view");
 
         return Result.Success(canViewAmount ? response : response with { Amount = null });
     }

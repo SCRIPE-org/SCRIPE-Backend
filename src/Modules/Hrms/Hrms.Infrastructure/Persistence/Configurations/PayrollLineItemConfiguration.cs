@@ -12,26 +12,25 @@ public class PayrollLineItemConfiguration : IEntityTypeConfiguration<PayrollLine
 
         builder.HasIndex(e => e.TenantId);
         builder.HasIndex(e => e.PayrollEmployeeResultId);
-        builder.HasIndex(e => new { e.TenantId, e.PayrollEmployeeResultId, e.LineType });
+        builder.HasIndex(e => new
+        {
+            e.TenantId,
+            e.PayrollEmployeeResultId,
+            e.LineType,
+        });
 
-        builder.Property(e => e.LineType)
-            .IsRequired();
+        builder.Property(e => e.LineType).IsRequired();
 
-        builder.Property(e => e.Description)
-            .IsRequired()
-            .HasMaxLength(200);
+        builder.Property(e => e.Description).IsRequired().HasMaxLength(200);
 
-        builder.Property(e => e.Amount)
-            .HasPrecision(18, 2)
-            .IsRequired();
+        builder.Property(e => e.Amount).HasPrecision(18, 2).IsRequired();
 
-        builder.Property(e => e.CalculationDetails)
-            .HasMaxLength(500);
+        builder.Property(e => e.CalculationDetails).HasMaxLength(500);
 
-        builder.HasOne(e => e.PayrollEmployeeResult)
+        builder
+            .HasOne(e => e.PayrollEmployeeResult)
             .WithMany(r => r.LineItems)
             .HasForeignKey(e => e.PayrollEmployeeResultId)
             .OnDelete(DeleteBehavior.Cascade);
     }
 }
-

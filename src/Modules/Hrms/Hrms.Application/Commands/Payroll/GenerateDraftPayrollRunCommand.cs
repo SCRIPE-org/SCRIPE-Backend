@@ -1,7 +1,7 @@
-using Core.Application.Idempotency;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 using FluentValidation;
 using Hrms.Application.Abstractions;
 using Hrms.Application.DTOs;
@@ -13,30 +13,38 @@ using Microsoft.Extensions.Logging;
 
 namespace Hrms.Application.Commands.Payroll;
 
-public sealed record GenerateDraftPayrollRunCommand(
-    GenerateDraftPayrollRunRequest Request
-) : ICommand<PayrollRunListResponse>, IRequireFeature, IIdempotentCommand
+public sealed record GenerateDraftPayrollRunCommand(GenerateDraftPayrollRunRequest Request)
+    : ICommand<PayrollRunListResponse>,
+        IRequireFeature,
+        IIdempotentCommand
 {
     public string RequiredFeatureName => "Hrms.Enabled";
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 }
 
-public sealed class GenerateDraftPayrollRunCommandValidator : AbstractValidator<GenerateDraftPayrollRunCommand>
+public sealed class GenerateDraftPayrollRunCommandValidator
+    : AbstractValidator<GenerateDraftPayrollRunCommand>
 {
     public GenerateDraftPayrollRunCommandValidator()
     {
         RuleFor(x => x.Request.PayrollPeriodId)
-            .NotEmpty().WithMessage("Payroll period ID is required.");
+            .NotEmpty()
+            .WithMessage("Payroll period ID is required.");
 
-        When(x => !string.IsNullOrWhiteSpace(x.Request.Notes), () =>
-        {
-            RuleFor(x => x.Request.Notes!)
-                .MaximumLength(500).WithMessage("Notes cannot exceed 500 characters.");
-        });
+        When(
+            x => !string.IsNullOrWhiteSpace(x.Request.Notes),
+            () =>
+            {
+                RuleFor(x => x.Request.Notes!)
+                    .MaximumLength(500)
+                    .WithMessage("Notes cannot exceed 500 characters.");
+            }
+        );
     }
 }
 
-public sealed class GenerateDraftPayrollRunCommandHandler : IRequestHandler<GenerateDraftPayrollRunCommand, Result<PayrollRunListResponse>>
+public sealed class GenerateDraftPayrollRunCommandHandler
+    : IRequestHandler<GenerateDraftPayrollRunCommand, Result<PayrollRunListResponse>>
 {
     private readonly IPayrollPeriodRepository _periodRepository;
     private readonly IPayrollRunRepository _runRepository;
@@ -63,7 +71,8 @@ public sealed class GenerateDraftPayrollRunCommandHandler : IRequestHandler<Gene
         IStaffPersonalRecordRepository personalRecordRepository,
         IIdEncryptionService idEncryption,
         IHrmsUnitOfWork unitOfWork,
-        ILogger<GenerateDraftPayrollRunCommandHandler> logger)
+        ILogger<GenerateDraftPayrollRunCommandHandler> logger
+    )
     {
         _periodRepository = periodRepository;
         _runRepository = runRepository;
@@ -79,7 +88,10 @@ public sealed class GenerateDraftPayrollRunCommandHandler : IRequestHandler<Gene
         _logger = logger;
     }
 
-    public async Task<Result<PayrollRunListResponse>> Handle(GenerateDraftPayrollRunCommand command, CancellationToken ct)
+    public async Task<Result<PayrollRunListResponse>> Handle(
+        GenerateDraftPayrollRunCommand command,
+        CancellationToken ct
+    )
     {
         var periodId = _idEncryption.TryDecrypt(command.Request.PayrollPeriodId);
         if (!periodId.HasValue)
@@ -95,13 +107,19 @@ public sealed class GenerateDraftPayrollRunCommandHandler : IRequestHandler<Gene
 
         if (period.Status == PayrollPeriodStatus.Closed)
         {
-            return Error.Conflict("PeriodClosed", "Cannot generate a run for a closed payroll period.");
+            return Error.Conflict(
+                "PeriodClosed",
+                "Cannot generate a run for a closed payroll period."
+            );
         }
 
         var existingDraft = await _runRepository.GetLatestDraftByPeriodIdAsync(period.Id, ct);
         if (existingDraft != null)
         {
-            return Error.Conflict("DraftExists", "A draft payroll run already exists for this period. Use recalculate to refresh it.");
+            return Error.Conflict(
+                "DraftExists",
+                "A draft payroll run already exists for this period. Use recalculate to refresh it."
+            );
         }
 
         int runCount = await _runRepository.GetRunCountForPeriodAsync(period.Id, ct);
@@ -116,20 +134,41 @@ public sealed class GenerateDraftPayrollRunCommandHandler : IRequestHandler<Gene
             RunNumber = runNumber,
             RunDate = DateTimeOffset.UtcNow,
             Status = PayrollRunStatus.Draft,
-            Notes = command.Request.Notes?.Trim()
+            Notes = command.Request.Notes?.Trim(),
         };
 
         var allStaff = await _staffRepository.GetAllAsync(ct);
         var eligibleStaff = allStaff
-            .Where(s => DateOnly.FromDateTime(s.HireDate) <= period.EndDate &&
-                        (!s.EndDate.HasValue || DateOnly.FromDateTime(s.EndDate.Value) >= period.StartDate))
+            .Where(s =>
+                DateOnly.FromDateTime(s.HireDate) <= period.EndDate
+                && (
+                    !s.EndDate.HasValue
+                    || DateOnly.FromDateTime(s.EndDate.Value) >= period.StartDate
+                )
+            )
             .ToList();
 
         var staffIds = eligibleStaff.Select(s => s.Id).ToList();
 
-        var compRecords = await _compensationRepository.GetRatesForPeriodAsync(staffIds, period.StartDate, period.EndDate, ct);
-        var components = await _componentRepository.GetForPeriodAsync(staffIds, period.StartDate, period.EndDate, ct);
-        var attendanceRecords = await _attendanceRepository.GetByDateRangeAsync(period.StartDate, period.EndDate, null, null, ct);
+        var compRecords = await _compensationRepository.GetRatesForPeriodAsync(
+            staffIds,
+            period.StartDate,
+            period.EndDate,
+            ct
+        );
+        var components = await _componentRepository.GetForPeriodAsync(
+            staffIds,
+            period.StartDate,
+            period.EndDate,
+            ct
+        );
+        var attendanceRecords = await _attendanceRepository.GetByDateRangeAsync(
+            period.StartDate,
+            period.EndDate,
+            null,
+            null,
+            ct
+        );
 
         decimal totalGross = 0;
         decimal totalNet = 0;
@@ -144,9 +183,13 @@ public sealed class GenerateDraftPayrollRunCommandHandler : IRequestHandler<Gene
                 attendanceRecords,
                 period.StartDate,
                 period.EndDate,
-                runId);
+                runId
+            );
 
-            var personalRecord = await _personalRecordRepository.GetByStaffMemberIdAsync(staff.Id, ct);
+            var personalRecord = await _personalRecordRepository.GetByStaffMemberIdAsync(
+                staff.Id,
+                ct
+            );
             var staffComponents = components.Where(c => c.StaffMemberId == staff.Id).ToList();
 
             var statResult = _statutoryCalculator.Calculate(
@@ -157,16 +200,21 @@ public sealed class GenerateDraftPayrollRunCommandHandler : IRequestHandler<Gene
                 period.EndDate,
                 staffComponents,
                 personalRecord?.NationalId,
-                wageBasis: calcResult.EmployeeResult.WageBasis);
+                wageBasis: calcResult.EmployeeResult.WageBasis
+            );
 
-            calcResult.EmployeeResult.EmployeeStatutoryWithholdings = statResult.TotalEmployeeStatutoryWithholdings;
-            calcResult.EmployeeResult.EmployerStatutoryContributions = statResult.EmployerSocialInsurance;
+            calcResult.EmployeeResult.EmployeeStatutoryWithholdings =
+                statResult.TotalEmployeeStatutoryWithholdings;
+            calcResult.EmployeeResult.EmployerStatutoryContributions =
+                statResult.EmployerSocialInsurance;
             calcResult.EmployeeResult.NetPayable = statResult.NetPayable;
 
             if (statResult.RequiresReview)
             {
                 calcResult.EmployeeResult.RequiresReview = true;
-                calcResult.EmployeeResult.ReviewReason = string.IsNullOrEmpty(calcResult.EmployeeResult.ReviewReason)
+                calcResult.EmployeeResult.ReviewReason = string.IsNullOrEmpty(
+                    calcResult.EmployeeResult.ReviewReason
+                )
                     ? statResult.ReviewNotes
                     : $"{calcResult.EmployeeResult.ReviewReason}; {statResult.ReviewNotes}";
             }
@@ -203,7 +251,14 @@ public sealed class GenerateDraftPayrollRunCommandHandler : IRequestHandler<Gene
 
         _logger.LogInformation(
             "Generated Draft Payroll Run {RunNumber} ({RunId}) for Period {PeriodId}. Gross: {TotalGross}, Net: {TotalNet}, Staff: {Count}, NeedsReview: {NeedsReview}",
-            run.RunNumber, run.Id, period.Id, run.TotalGrossEarnings, run.TotalNetPayable, run.TotalEmployeesCount, run.NeedsReviewCount);
+            run.RunNumber,
+            run.Id,
+            period.Id,
+            run.TotalGrossEarnings,
+            run.TotalNetPayable,
+            run.TotalEmployeesCount,
+            run.NeedsReviewCount
+        );
 
         var response = new PayrollRunListResponse(
             _idEncryption.Encrypt(run.Id),

@@ -122,12 +122,22 @@ public static partial class StaffMemberMaps
             Phone = entity.Phone,
             JobTitle = entity.JobTitle,
             HireDate = entity.HireDate,
-            HomeBranchId = entity.HomeBranchId.HasValue ? ids.Encrypt(entity.HomeBranchId.Value) : null,
-            PrimaryDepartmentId = entity.PrimaryDepartmentId.HasValue ? ids.Encrypt(entity.PrimaryDepartmentId.Value) : null,
-            AdditionalDepartmentIds = entity.AdditionalDepartmentIds.Select(id => ids.Encrypt(id)).ToList(),
-            JobDefinitionId = entity.JobDefinitionId.HasValue ? ids.Encrypt(entity.JobDefinitionId.Value) : null,
+            HomeBranchId = entity.HomeBranchId.HasValue
+                ? ids.Encrypt(entity.HomeBranchId.Value)
+                : null,
+            PrimaryDepartmentId = entity.PrimaryDepartmentId.HasValue
+                ? ids.Encrypt(entity.PrimaryDepartmentId.Value)
+                : null,
+            AdditionalDepartmentIds = entity
+                .AdditionalDepartmentIds.Select(id => ids.Encrypt(id))
+                .ToList(),
+            JobDefinitionId = entity.JobDefinitionId.HasValue
+                ? ids.Encrypt(entity.JobDefinitionId.Value)
+                : null,
             JobGradeId = entity.JobGradeId.HasValue ? ids.Encrypt(entity.JobGradeId.Value) : null,
-            DirectManagerId = entity.DirectManagerId.HasValue ? ids.Encrypt(entity.DirectManagerId.Value) : null,
+            DirectManagerId = entity.DirectManagerId.HasValue
+                ? ids.Encrypt(entity.DirectManagerId.Value)
+                : null,
             Status = entity.Status.ToString(),
             IsActive = entity.IsActive,
             CreatedAt = entity.CreatedAt,

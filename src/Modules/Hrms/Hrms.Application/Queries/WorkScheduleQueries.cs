@@ -1,7 +1,7 @@
-using Core.Application.Common;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
-using AstraFlow.Mediator;
+using Core.Application.Common;
 using Hrms.Application.DTOs;
 
 namespace Hrms.Application.Queries;
@@ -18,7 +18,10 @@ public sealed record GetWorkSchedulesQuery(
     public string RequiredFeatureName => "Hrms.Enabled";
 }
 
-public sealed record GetWorkScheduleByIdQuery(string Id) : IQuery<Result<WorkScheduleResponse>>, ICacheable, IRequireFeature
+public sealed record GetWorkScheduleByIdQuery(string Id)
+    : IQuery<Result<WorkScheduleResponse>>,
+        ICacheable,
+        IRequireFeature
 {
     public string RequiredFeatureName => "Hrms.Enabled";
     public string CacheKey => $"WorkSchedules:{Id}";

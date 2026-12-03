@@ -1,7 +1,7 @@
-using Core.Application.Common;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
-using AstraFlow.Mediator;
+using Core.Application.Common;
 using Hrms.Application.DTOs;
 
 namespace Hrms.Application.Queries;
@@ -18,7 +18,10 @@ public sealed record GetJobDefinitionsQuery(
     public string RequiredFeatureName => "Hrms.Enabled";
 }
 
-public sealed record GetJobDefinitionByIdQuery(string Id) : IQuery<Result<JobDefinitionResponse>>, ICacheable, IRequireFeature
+public sealed record GetJobDefinitionByIdQuery(string Id)
+    : IQuery<Result<JobDefinitionResponse>>,
+        ICacheable,
+        IRequireFeature
 {
     public string RequiredFeatureName => "Hrms.Enabled";
     public string CacheKey => $"JobDefinitions:{Id}";

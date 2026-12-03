@@ -1,14 +1,15 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Abstractions;
-using AstraFlow.Mediator;
 using Hrms.Application.Abstractions;
 using Hrms.Domain.Interfaces;
 
 namespace Hrms.Application.Commands;
 
-public sealed class DeleteWorkScheduleCommandHandler : IRequestHandler<DeleteWorkScheduleCommand, Result>
+public sealed class DeleteWorkScheduleCommandHandler
+    : IRequestHandler<DeleteWorkScheduleCommand, Result>
 {
     private readonly IWorkScheduleRepository _repository;
     private readonly IIdEncryptionService _idEncryption;
@@ -19,7 +20,8 @@ public sealed class DeleteWorkScheduleCommandHandler : IRequestHandler<DeleteWor
         IWorkScheduleRepository repository,
         IIdEncryptionService idEncryption,
         IHrmsUnitOfWork unitOfWork,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser
+    )
     {
         _repository = repository;
         _idEncryption = idEncryption;

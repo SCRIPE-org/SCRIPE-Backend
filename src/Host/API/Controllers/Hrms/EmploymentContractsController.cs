@@ -40,9 +40,13 @@ public class EmploymentContractsController : ControllerBase
         string staffMemberId,
         [FromQuery] string? sortBy = null,
         [FromQuery] string? sortDirection = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
-        var result = await _mediator.Send(new GetEmploymentContractsByStaffMemberQuery(staffMemberId, sortBy, sortDirection), ct);
+        var result = await _mediator.Send(
+            new GetEmploymentContractsByStaffMemberQuery(staffMemberId, sortBy, sortDirection),
+            ct
+        );
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
@@ -66,9 +70,13 @@ public class EmploymentContractsController : ControllerBase
         [FromQuery] int withinDays = 30,
         [FromQuery] string? sortBy = null,
         [FromQuery] string? sortDirection = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
-        var result = await _mediator.Send(new GetExpiringContractsQuery(withinDays, sortBy, sortDirection), ct);
+        var result = await _mediator.Send(
+            new GetExpiringContractsQuery(withinDays, sortBy, sortDirection),
+            ct
+        );
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
@@ -77,7 +85,10 @@ public class EmploymentContractsController : ControllerBase
     /// </summary>
     [HttpPost]
     [PermissionRequired("employment-contracts.create")]
-    public async Task<IActionResult> Create([FromBody] CreateEmploymentContractRequest request, CancellationToken ct = default)
+    public async Task<IActionResult> Create(
+        [FromBody] CreateEmploymentContractRequest request,
+        CancellationToken ct = default
+    )
     {
         var result = await _mediator.Send(new CreateEmploymentContractCommand(request), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
@@ -88,7 +99,10 @@ public class EmploymentContractsController : ControllerBase
     /// </summary>
     [HttpPost("renew")]
     [PermissionRequired("employment-contracts.create")]
-    public async Task<IActionResult> Renew([FromBody] RenewEmploymentContractRequest request, CancellationToken ct = default)
+    public async Task<IActionResult> Renew(
+        [FromBody] RenewEmploymentContractRequest request,
+        CancellationToken ct = default
+    )
     {
         var result = await _mediator.Send(new RenewEmploymentContractCommand(request), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
@@ -99,9 +113,16 @@ public class EmploymentContractsController : ControllerBase
     /// </summary>
     [HttpPut("{id}")]
     [PermissionRequired("employment-contracts.update")]
-    public async Task<IActionResult> Update(string id, [FromBody] UpdateEmploymentContractDraftRequest request, CancellationToken ct = default)
+    public async Task<IActionResult> Update(
+        string id,
+        [FromBody] UpdateEmploymentContractDraftRequest request,
+        CancellationToken ct = default
+    )
     {
-        var result = await _mediator.Send(new UpdateEmploymentContractDraftCommand(id, request), ct);
+        var result = await _mediator.Send(
+            new UpdateEmploymentContractDraftCommand(id, request),
+            ct
+        );
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
@@ -110,7 +131,11 @@ public class EmploymentContractsController : ControllerBase
     /// </summary>
     [HttpPost("{id}/terminate")]
     [PermissionRequired("employment-contracts.update")]
-    public async Task<IActionResult> Terminate(string id, [FromBody] TerminateEmploymentContractRequest request, CancellationToken ct = default)
+    public async Task<IActionResult> Terminate(
+        string id,
+        [FromBody] TerminateEmploymentContractRequest request,
+        CancellationToken ct = default
+    )
     {
         var result = await _mediator.Send(new TerminateEmploymentContractCommand(id, request), ct);
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);

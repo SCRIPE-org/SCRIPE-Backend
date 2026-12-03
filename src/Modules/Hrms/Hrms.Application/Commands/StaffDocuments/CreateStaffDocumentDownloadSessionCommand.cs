@@ -1,7 +1,7 @@
-using Core.Application.Idempotency;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 using Core.Application.Localization;
 using Hrms.Application.Abstractions;
 using Hrms.Domain.Entities;
@@ -10,7 +10,10 @@ using Hrms.Domain.Interfaces;
 namespace Hrms.Application.Commands.StaffDocuments;
 
 public sealed record CreateStaffDocumentDownloadSessionCommand(string DocumentId)
-    : ICommand<StaffDocumentDownloadSessionResponse>, IRequireFeature, IIdempotentCommand, IContainsSecretsInResponse
+    : ICommand<StaffDocumentDownloadSessionResponse>,
+        IRequireFeature,
+        IIdempotentCommand,
+        IContainsSecretsInResponse
 {
     public string RequiredFeatureName => "Hrms.Enabled";
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
@@ -23,7 +26,10 @@ public sealed record StaffDocumentDownloadSessionResponse(
 );
 
 public sealed class CreateStaffDocumentDownloadSessionCommandHandler
-    : IRequestHandler<CreateStaffDocumentDownloadSessionCommand, Result<StaffDocumentDownloadSessionResponse>>
+    : IRequestHandler<
+        CreateStaffDocumentDownloadSessionCommand,
+        Result<StaffDocumentDownloadSessionResponse>
+    >
 {
     private readonly IStaffDocumentRepository _documentRepository;
     private readonly IStaffMemberRepository _staffRepository;
@@ -36,7 +42,8 @@ public sealed class CreateStaffDocumentDownloadSessionCommandHandler
         IStaffMemberRepository staffRepository,
         IIdEncryptionService idEncryption,
         IDownloadService downloadService,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser
+    )
     {
         _documentRepository = documentRepository;
         _staffRepository = staffRepository;
@@ -46,7 +53,9 @@ public sealed class CreateStaffDocumentDownloadSessionCommandHandler
     }
 
     public async Task<Result<StaffDocumentDownloadSessionResponse>> Handle(
-        CreateStaffDocumentDownloadSessionCommand command, CancellationToken ct)
+        CreateStaffDocumentDownloadSessionCommand command,
+        CancellationToken ct
+    )
     {
         var docId = _idEncryption.TryDecrypt(command.DocumentId);
         if (!docId.HasValue || docId == Guid.Empty)
@@ -70,7 +79,10 @@ public sealed class CreateStaffDocumentDownloadSessionCommandHandler
         if (_currentUser.TenantId.HasValue)
         {
             if (staff.TenantId != _currentUser.TenantId)
-                return Error.Forbidden(ErrorCodes.TenantAccessDenied, "Cross-tenant access forbidden.");
+                return Error.Forbidden(
+                    ErrorCodes.TenantAccessDenied,
+                    "Cross-tenant access forbidden."
+                );
         }
         else if (!_currentUser.IsSuperAdmin)
         {
@@ -80,24 +92,34 @@ public sealed class CreateStaffDocumentDownloadSessionCommandHandler
         // Confidential documents require elevated sensitive/confidential permission
         if (doc.IsConfidential)
         {
-            var canViewConfidential = _currentUser.IsSuperAdmin ||
-                                      _currentUser.HasPermission("employee-documents.view-confidential") ||
-                                      _currentUser.HasPermission("personal-records.view-sensitive");
+            var canViewConfidential =
+                _currentUser.IsSuperAdmin
+                || _currentUser.HasPermission("employee-documents.view-confidential")
+                || _currentUser.HasPermission("personal-records.view-sensitive");
 
             if (!canViewConfidential)
             {
-                return Error.Forbidden("ConfidentialDocumentAccessDenied", "You do not have permission to view or download confidential employee documents.");
+                return Error.Forbidden(
+                    "ConfidentialDocumentAccessDenied",
+                    "You do not have permission to view or download confidential employee documents."
+                );
             }
         }
 
         var expiration = TimeSpan.FromMinutes(10);
-        var sessionId = await _downloadService.CreateDownloadSessionAsync(doc.DocumentMediaId, expiration, ct);
+        var sessionId = await _downloadService.CreateDownloadSessionAsync(
+            doc.DocumentMediaId,
+            expiration,
+            ct
+        );
         var downloadUrl = $"/api/v1/downloads/session/{sessionId}";
 
-        return Result.Success(new StaffDocumentDownloadSessionResponse(
-            SessionId: sessionId,
-            DownloadUrl: downloadUrl,
-            ExpiresAt: DateTime.UtcNow.Add(expiration)
-        ));
+        return Result.Success(
+            new StaffDocumentDownloadSessionResponse(
+                SessionId: sessionId,
+                DownloadUrl: downloadUrl,
+                ExpiresAt: DateTime.UtcNow.Add(expiration)
+            )
+        );
     }
 }

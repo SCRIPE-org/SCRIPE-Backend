@@ -40,9 +40,13 @@ public class LeaveTypesController : ControllerBase
         [FromQuery] bool? isActive = null,
         [FromQuery] string? sortBy = null,
         [FromQuery] string? sortDirection = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
-        var result = await _mediator.Send(new GetLeaveTypesQuery(isActive, sortBy, sortDirection), ct);
+        var result = await _mediator.Send(
+            new GetLeaveTypesQuery(isActive, sortBy, sortDirection),
+            ct
+        );
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
@@ -62,7 +66,10 @@ public class LeaveTypesController : ControllerBase
     /// </summary>
     [HttpPost]
     [PermissionRequired("leave-types.manage")]
-    public async Task<IActionResult> Create([FromBody] CreateLeaveTypeRequest request, CancellationToken ct = default)
+    public async Task<IActionResult> Create(
+        [FromBody] CreateLeaveTypeRequest request,
+        CancellationToken ct = default
+    )
     {
         var result = await _mediator.Send(new CreateLeaveTypeCommand(request), ct);
         return result.IsSuccess ? StatusCode(201, result.Value) : this.ErrorResult(result.Error);
@@ -73,7 +80,11 @@ public class LeaveTypesController : ControllerBase
     /// </summary>
     [HttpPut("{id}")]
     [PermissionRequired("leave-types.manage")]
-    public async Task<IActionResult> Update(string id, [FromBody] UpdateLeaveTypeRequest request, CancellationToken ct = default)
+    public async Task<IActionResult> Update(
+        string id,
+        [FromBody] UpdateLeaveTypeRequest request,
+        CancellationToken ct = default
+    )
     {
         var result = await _mediator.Send(new UpdateLeaveTypeCommand(id, request), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
@@ -87,6 +98,8 @@ public class LeaveTypesController : ControllerBase
     public async Task<IActionResult> SeedDefaults(CancellationToken ct = default)
     {
         var result = await _mediator.Send(new SeedDefaultLeaveTypesCommand(), ct);
-        return result.IsSuccess ? Ok(new { addedCount = result.Value }) : this.ErrorResult(result.Error);
+        return result.IsSuccess
+            ? Ok(new { addedCount = result.Value })
+            : this.ErrorResult(result.Error);
     }
 }

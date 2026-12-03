@@ -22,4 +22,3 @@ public interface IGrossEarningsCalculator
         Guid payrollRunId
     );
 }
-

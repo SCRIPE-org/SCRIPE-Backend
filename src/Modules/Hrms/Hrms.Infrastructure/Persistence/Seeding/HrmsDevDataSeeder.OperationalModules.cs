@@ -37,7 +37,11 @@ public partial class HrmsDevDataSeeder
         foreach (var g in gradeSpecs)
         {
             var id = DevSeedConstants.CreateDeterministicGuid(tenantId, "jobgrade", g.Idx);
-            if (!await context.JobGrades.IgnoreQueryFilters().AnyAsync(x => x.Id == id || (x.TenantId == tenantId && x.Code == g.Code), ct))
+            if (
+                !await context
+                    .JobGrades.IgnoreQueryFilters()
+                    .AnyAsync(x => x.Id == id || (x.TenantId == tenantId && x.Code == g.Code), ct)
+            )
             {
                 await context.JobGrades.AddAsync(
                     new JobGrade
@@ -59,11 +63,36 @@ public partial class HrmsDevDataSeeder
         // 2. Job Definitions (5 Positions)
         var jobSpecs = new[]
         {
-            (Idx: 1, Code: "HEAD-COACH", Title: "Head Academy Coach", Desc: "Leads academy technical curriculum and matchday preparation."),
-            (Idx: 2, Code: "ACADEMY-COORD", Title: "Youth Academy Coordinator", Desc: "Coordinates athlete registrations, parent comms, and camp rosters."),
-            (Idx: 3, Code: "SPORT-PHYSIO", Title: "Sports Physiotherapist", Desc: "Manages injury rehabilitation, return-to-play assessments, and player load."),
-            (Idx: 4, Code: "HR-SPEC", Title: "HR & People Operations Lead", Desc: "Administers contracts, attendance governance, leaves, and payroll coordination."),
-            (Idx: 5, Code: "FACILITY-OPS", Title: "Branch Operations Supervisor", Desc: "Supervises branch facility shifts, matchday operations, and ground staff."),
+            (
+                Idx: 1,
+                Code: "HEAD-COACH",
+                Title: "Head Academy Coach",
+                Desc: "Leads academy technical curriculum and matchday preparation."
+            ),
+            (
+                Idx: 2,
+                Code: "ACADEMY-COORD",
+                Title: "Youth Academy Coordinator",
+                Desc: "Coordinates athlete registrations, parent comms, and camp rosters."
+            ),
+            (
+                Idx: 3,
+                Code: "SPORT-PHYSIO",
+                Title: "Sports Physiotherapist",
+                Desc: "Manages injury rehabilitation, return-to-play assessments, and player load."
+            ),
+            (
+                Idx: 4,
+                Code: "HR-SPEC",
+                Title: "HR & People Operations Lead",
+                Desc: "Administers contracts, attendance governance, leaves, and payroll coordination."
+            ),
+            (
+                Idx: 5,
+                Code: "FACILITY-OPS",
+                Title: "Branch Operations Supervisor",
+                Desc: "Supervises branch facility shifts, matchday operations, and ground staff."
+            ),
         };
         var jobHeadCoachId = DevSeedConstants.CreateDeterministicGuid(tenantId, "jobdef", 1);
         var jobCoordId = DevSeedConstants.CreateDeterministicGuid(tenantId, "jobdef", 2);
@@ -71,7 +100,11 @@ public partial class HrmsDevDataSeeder
         foreach (var j in jobSpecs)
         {
             var id = DevSeedConstants.CreateDeterministicGuid(tenantId, "jobdef", j.Idx);
-            if (!await context.JobDefinitions.IgnoreQueryFilters().AnyAsync(x => x.Id == id || (x.TenantId == tenantId && x.Code == j.Code), ct))
+            if (
+                !await context
+                    .JobDefinitions.IgnoreQueryFilters()
+                    .AnyAsync(x => x.Id == id || (x.TenantId == tenantId && x.Code == j.Code), ct)
+            )
             {
                 await context.JobDefinitions.AddAsync(
                     new JobDefinition
@@ -95,13 +128,38 @@ public partial class HrmsDevDataSeeder
         var shiftMatchdayId = DevSeedConstants.CreateDeterministicGuid(tenantId, "shifttpl", 3);
         var shiftSpecs = new[]
         {
-            (Id: shiftMorningId, Code: "MORNING", Name: "Morning Operations Shift", Start: new TimeSpan(8, 0, 0), End: new TimeSpan(16, 0, 0), Hours: 7.5m),
-            (Id: shiftEveningId, Code: "EVENING", Name: "Evening Coaching Shift", Start: new TimeSpan(15, 0, 0), End: new TimeSpan(23, 0, 0), Hours: 7.5m),
-            (Id: shiftMatchdayId, Code: "MATCHDAY", Name: "Matchday Field Rotation", Start: new TimeSpan(10, 0, 0), End: new TimeSpan(18, 0, 0), Hours: 7.5m),
+            (
+                Id: shiftMorningId,
+                Code: "MORNING",
+                Name: "Morning Operations Shift",
+                Start: new TimeSpan(8, 0, 0),
+                End: new TimeSpan(16, 0, 0),
+                Hours: 7.5m
+            ),
+            (
+                Id: shiftEveningId,
+                Code: "EVENING",
+                Name: "Evening Coaching Shift",
+                Start: new TimeSpan(15, 0, 0),
+                End: new TimeSpan(23, 0, 0),
+                Hours: 7.5m
+            ),
+            (
+                Id: shiftMatchdayId,
+                Code: "MATCHDAY",
+                Name: "Matchday Field Rotation",
+                Start: new TimeSpan(10, 0, 0),
+                End: new TimeSpan(18, 0, 0),
+                Hours: 7.5m
+            ),
         };
         foreach (var s in shiftSpecs)
         {
-            if (!await context.ShiftTemplates.IgnoreQueryFilters().AnyAsync(x => x.Id == s.Id || (x.TenantId == tenantId && x.Code == s.Code), ct))
+            if (
+                !await context
+                    .ShiftTemplates.IgnoreQueryFilters()
+                    .AnyAsync(x => x.Id == s.Id || (x.TenantId == tenantId && x.Code == s.Code), ct)
+            )
             {
                 await context.ShiftTemplates.AddAsync(
                     new ShiftTemplate
@@ -130,12 +188,45 @@ public partial class HrmsDevDataSeeder
         var schedCoachId = DevSeedConstants.CreateDeterministicGuid(tenantId, "worksched", 2);
         var schedSpecs = new[]
         {
-            (Id: schedStdId, Code: "STD-SUN-THU", Name: "Standard Club Week (Sun–Thu)", WeeklyHours: 40m, WorkingDays: new HashSet<DayOfWeek> { DayOfWeek.Sunday, DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday }),
-            (Id: schedCoachId, Code: "COACH-TUE-SAT", Name: "Academy Pitch Week (Tue–Sat)", WeeklyHours: 40m, WorkingDays: new HashSet<DayOfWeek> { DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday, DayOfWeek.Friday, DayOfWeek.Saturday }),
+            (
+                Id: schedStdId,
+                Code: "STD-SUN-THU",
+                Name: "Standard Club Week (Sun–Thu)",
+                WeeklyHours: 40m,
+                WorkingDays: new HashSet<DayOfWeek>
+                {
+                    DayOfWeek.Sunday,
+                    DayOfWeek.Monday,
+                    DayOfWeek.Tuesday,
+                    DayOfWeek.Wednesday,
+                    DayOfWeek.Thursday,
+                }
+            ),
+            (
+                Id: schedCoachId,
+                Code: "COACH-TUE-SAT",
+                Name: "Academy Pitch Week (Tue–Sat)",
+                WeeklyHours: 40m,
+                WorkingDays: new HashSet<DayOfWeek>
+                {
+                    DayOfWeek.Tuesday,
+                    DayOfWeek.Wednesday,
+                    DayOfWeek.Thursday,
+                    DayOfWeek.Friday,
+                    DayOfWeek.Saturday,
+                }
+            ),
         };
         foreach (var ws in schedSpecs)
         {
-            if (!await context.WorkSchedules.IgnoreQueryFilters().AnyAsync(x => x.Id == ws.Id || (x.TenantId == tenantId && x.Code == ws.Code), ct))
+            if (
+                !await context
+                    .WorkSchedules.IgnoreQueryFilters()
+                    .AnyAsync(
+                        x => x.Id == ws.Id || (x.TenantId == tenantId && x.Code == ws.Code),
+                        ct
+                    )
+            )
             {
                 var schedule = new WorkSchedule
                 {
@@ -156,7 +247,11 @@ public partial class HrmsDevDataSeeder
                     schedule.Days.Add(
                         new WorkScheduleDay
                         {
-                            Id = DevSeedConstants.CreateDeterministicGuid(tenantId, $"wsday-{ws.Code}", (int)dow + 1),
+                            Id = DevSeedConstants.CreateDeterministicGuid(
+                                tenantId,
+                                $"wsday-{ws.Code}",
+                                (int)dow + 1
+                            ),
                             TenantId = tenantId,
                             WorkScheduleId = ws.Id,
                             DayOfWeek = dow,
@@ -185,7 +280,11 @@ public partial class HrmsDevDataSeeder
         foreach (var sa in schedAssignSpecs)
         {
             var id = DevSeedConstants.CreateDeterministicGuid(tenantId, "staffsched", sa.Idx);
-            if (!await context.StaffScheduleAssignments.IgnoreQueryFilters().AnyAsync(x => x.Id == id, ct))
+            if (
+                !await context
+                    .StaffScheduleAssignments.IgnoreQueryFilters()
+                    .AnyAsync(x => x.Id == id, ct)
+            )
             {
                 await context.StaffScheduleAssignments.AddAsync(
                     new StaffScheduleAssignment
@@ -204,7 +303,11 @@ public partial class HrmsDevDataSeeder
         }
 
         var shiftAssignId = DevSeedConstants.CreateDeterministicGuid(tenantId, "staffshift", 1);
-        if (!await context.StaffShiftAssignments.IgnoreQueryFilters().AnyAsync(x => x.Id == shiftAssignId, ct))
+        if (
+            !await context
+                .StaffShiftAssignments.IgnoreQueryFilters()
+                .AnyAsync(x => x.Id == shiftAssignId, ct)
+        )
         {
             await context.StaffShiftAssignments.AddAsync(
                 new StaffShiftAssignment
@@ -310,7 +413,16 @@ public partial class HrmsDevDataSeeder
         };
         foreach (var c in contracts)
         {
-            if (!await context.EmploymentContracts.IgnoreQueryFilters().AnyAsync(x => x.Id == c.Id || (x.TenantId == tenantId && x.ContractNumber == c.ContractNumber), ct))
+            if (
+                !await context
+                    .EmploymentContracts.IgnoreQueryFilters()
+                    .AnyAsync(
+                        x =>
+                            x.Id == c.Id
+                            || (x.TenantId == tenantId && x.ContractNumber == c.ContractNumber),
+                        ct
+                    )
+            )
             {
                 await context.EmploymentContracts.AddAsync(c, ct);
             }
@@ -319,14 +431,36 @@ public partial class HrmsDevDataSeeder
         // Lifecycle history events
         var lifecycleSpecs = new[]
         {
-            (Idx: 1, StaffId: tarek.Id, Type: "Hire", DaysAgo: 365, Reason: "Appointed Head Academy Coach at Gezira Main Campus"),
-            (Idx: 2, StaffId: youssef.Id, Type: "ProbationStarted", DaysAgo: 35, Reason: "Started 90-day clinical physiotherapy probation"),
-            (Idx: 3, StaffId: mahmoud.Id, Type: "Terminate", DaysAgo: 20, Reason: "Fixed-term matchday contract ended on schedule"),
+            (
+                Idx: 1,
+                StaffId: tarek.Id,
+                Type: "Hire",
+                DaysAgo: 365,
+                Reason: "Appointed Head Academy Coach at Gezira Main Campus"
+            ),
+            (
+                Idx: 2,
+                StaffId: youssef.Id,
+                Type: "ProbationStarted",
+                DaysAgo: 35,
+                Reason: "Started 90-day clinical physiotherapy probation"
+            ),
+            (
+                Idx: 3,
+                StaffId: mahmoud.Id,
+                Type: "Terminate",
+                DaysAgo: 20,
+                Reason: "Fixed-term matchday contract ended on schedule"
+            ),
         };
         foreach (var lc in lifecycleSpecs)
         {
             var id = DevSeedConstants.CreateDeterministicGuid(tenantId, "lifecycle", lc.Idx);
-            if (!await context.EmploymentLifecycleChanges.IgnoreQueryFilters().AnyAsync(x => x.Id == id, ct))
+            if (
+                !await context
+                    .EmploymentLifecycleChanges.IgnoreQueryFilters()
+                    .AnyAsync(x => x.Id == id, ct)
+            )
             {
                 await context.EmploymentLifecycleChanges.AddAsync(
                     new EmploymentLifecycleChange
@@ -346,7 +480,16 @@ public partial class HrmsDevDataSeeder
 
         // Personal records + confidential/public documents
         var personalId = DevSeedConstants.CreateDeterministicGuid(tenantId, "personalrec", 1);
-        if (!await context.StaffPersonalRecords.IgnoreQueryFilters().AnyAsync(x => x.Id == personalId || (x.TenantId == tenantId && x.StaffMemberId == tarek.Id), ct))
+        if (
+            !await context
+                .StaffPersonalRecords.IgnoreQueryFilters()
+                .AnyAsync(
+                    x =>
+                        x.Id == personalId
+                        || (x.TenantId == tenantId && x.StaffMemberId == tarek.Id),
+                    ct
+                )
+        )
         {
             await context.StaffPersonalRecords.AddAsync(
                 new StaffPersonalRecord
@@ -374,9 +517,27 @@ public partial class HrmsDevDataSeeder
 
         var docSpecs = new[]
         {
-            (Idx: 1, Title: "National ID Card Copy (Confidential)", Type: StaffDocumentType.NationalId, FileName: "tarek-national-id.pdf", Confidential: true),
-            (Idx: 2, Title: "Signed Employment Agreement", Type: StaffDocumentType.Contract, FileName: "tarek-contract-2025.pdf", Confidential: false),
-            (Idx: 3, Title: "Annual Medical Clearance", Type: StaffDocumentType.MedicalFitness, FileName: "tarek-medical-clearance.pdf", Confidential: true),
+            (
+                Idx: 1,
+                Title: "National ID Card Copy (Confidential)",
+                Type: StaffDocumentType.NationalId,
+                FileName: "tarek-national-id.pdf",
+                Confidential: true
+            ),
+            (
+                Idx: 2,
+                Title: "Signed Employment Agreement",
+                Type: StaffDocumentType.Contract,
+                FileName: "tarek-contract-2025.pdf",
+                Confidential: false
+            ),
+            (
+                Idx: 3,
+                Title: "Annual Medical Clearance",
+                Type: StaffDocumentType.MedicalFitness,
+                FileName: "tarek-medical-clearance.pdf",
+                Confidential: true
+            ),
         };
         foreach (var d in docSpecs)
         {
@@ -430,8 +591,14 @@ public partial class HrmsDevDataSeeder
                 TenantId = tenantId,
                 StaffMemberId = nadia.Id,
                 Date = dayYesterday,
-                CheckInTime = new DateTimeOffset(utcToday.AddDays(-1).AddHours(7).AddMinutes(25), TimeSpan.Zero),
-                CheckOutTime = new DateTimeOffset(utcToday.AddDays(-1).AddHours(15).AddMinutes(25), TimeSpan.Zero),
+                CheckInTime = new DateTimeOffset(
+                    utcToday.AddDays(-1).AddHours(7).AddMinutes(25),
+                    TimeSpan.Zero
+                ),
+                CheckOutTime = new DateTimeOffset(
+                    utcToday.AddDays(-1).AddHours(15).AddMinutes(25),
+                    TimeSpan.Zero
+                ),
                 TotalWorkedHours = 8m,
                 LateMinutes = 25,
                 IsLateExceedingGrace = true,
@@ -493,9 +660,20 @@ public partial class HrmsDevDataSeeder
         };
         foreach (var att in attSpecs)
         {
-            if (!await context.AttendanceRecords.IgnoreQueryFilters().AnyAsync(
-                x => x.Id == att.Id || (x.TenantId == tenantId && x.StaffMemberId == att.StaffMemberId && x.Date == att.Date),
-                ct))
+            if (
+                !await context
+                    .AttendanceRecords.IgnoreQueryFilters()
+                    .AnyAsync(
+                        x =>
+                            x.Id == att.Id
+                            || (
+                                x.TenantId == tenantId
+                                && x.StaffMemberId == att.StaffMemberId
+                                && x.Date == att.Date
+                            ),
+                        ct
+                    )
+            )
             {
                 await context.AttendanceRecords.AddAsync(att, ct);
             }
@@ -503,7 +681,11 @@ public partial class HrmsDevDataSeeder
         await context.SaveChangesAsync(ct);
 
         var corrId = DevSeedConstants.CreateDeterministicGuid(tenantId, "attcorr", 1);
-        if (!await context.AttendanceRecordCorrections.IgnoreQueryFilters().AnyAsync(x => x.Id == corrId, ct))
+        if (
+            !await context
+                .AttendanceRecordCorrections.IgnoreQueryFilters()
+                .AnyAsync(x => x.Id == corrId, ct)
+        )
         {
             await context.AttendanceRecordCorrections.AddAsync(
                 new AttendanceRecordCorrection
@@ -532,14 +714,66 @@ public partial class HrmsDevDataSeeder
         var leaveUnpaidId = DevSeedConstants.CreateDeterministicGuid(tenantId, "leavetype", 4);
         var leaveTypes = new[]
         {
-            new LeaveType { Id = leaveAnnualId, TenantId = tenantId, Code = "ANNUAL", NameEn = "Annual Leave", NameAr = "إجازة اعتيادية سنوية", Category = LeaveCategory.Annual, DeductsFromAnnualBalance = true, IsPaid = true, MaxDaysPerYear = 21 },
-            new LeaveType { Id = leaveSickId, TenantId = tenantId, Code = "SICK", NameEn = "Sick Leave", NameAr = "إجازة مرضية", Category = LeaveCategory.Sick, DeductsFromAnnualBalance = false, RequiresAttachment = true, IsPaid = true, MaxDaysPerYear = 30 },
-            new LeaveType { Id = leaveEmergencyId, TenantId = tenantId, Code = "EMERGENCY", NameEn = "Casual / Emergency Leave", NameAr = "إجازة عارضة", Category = LeaveCategory.Casual, DeductsFromAnnualBalance = true, IsPaid = true, MaxConsecutiveDays = 2, MaxDaysPerYear = 6 },
-            new LeaveType { Id = leaveUnpaidId, TenantId = tenantId, Code = "UNPAID", NameEn = "Unpaid Leave", NameAr = "إجازة بدون أجر", Category = LeaveCategory.Unpaid, DeductsFromAnnualBalance = false, IsPaid = false },
+            new LeaveType
+            {
+                Id = leaveAnnualId,
+                TenantId = tenantId,
+                Code = "ANNUAL",
+                NameEn = "Annual Leave",
+                NameAr = "إجازة اعتيادية سنوية",
+                Category = LeaveCategory.Annual,
+                DeductsFromAnnualBalance = true,
+                IsPaid = true,
+                MaxDaysPerYear = 21,
+            },
+            new LeaveType
+            {
+                Id = leaveSickId,
+                TenantId = tenantId,
+                Code = "SICK",
+                NameEn = "Sick Leave",
+                NameAr = "إجازة مرضية",
+                Category = LeaveCategory.Sick,
+                DeductsFromAnnualBalance = false,
+                RequiresAttachment = true,
+                IsPaid = true,
+                MaxDaysPerYear = 30,
+            },
+            new LeaveType
+            {
+                Id = leaveEmergencyId,
+                TenantId = tenantId,
+                Code = "EMERGENCY",
+                NameEn = "Casual / Emergency Leave",
+                NameAr = "إجازة عارضة",
+                Category = LeaveCategory.Casual,
+                DeductsFromAnnualBalance = true,
+                IsPaid = true,
+                MaxConsecutiveDays = 2,
+                MaxDaysPerYear = 6,
+            },
+            new LeaveType
+            {
+                Id = leaveUnpaidId,
+                TenantId = tenantId,
+                Code = "UNPAID",
+                NameEn = "Unpaid Leave",
+                NameAr = "إجازة بدون أجر",
+                Category = LeaveCategory.Unpaid,
+                DeductsFromAnnualBalance = false,
+                IsPaid = false,
+            },
         };
         foreach (var lt in leaveTypes)
         {
-            if (!await context.LeaveTypes.IgnoreQueryFilters().AnyAsync(x => x.Id == lt.Id || (x.TenantId == tenantId && x.Code == lt.Code), ct))
+            if (
+                !await context
+                    .LeaveTypes.IgnoreQueryFilters()
+                    .AnyAsync(
+                        x => x.Id == lt.Id || (x.TenantId == tenantId && x.Code == lt.Code),
+                        ct
+                    )
+            )
             {
                 await context.LeaveTypes.AddAsync(lt, ct);
             }
@@ -547,12 +781,43 @@ public partial class HrmsDevDataSeeder
 
         var holidays = new[]
         {
-            new PublicHoliday { Id = DevSeedConstants.CreateDeterministicGuid(tenantId, "holiday", 1), TenantId = tenantId, NameEn = "Coptic Christmas Day", NameAr = "عيد الميلاد المجيد", Date = new DateOnly(todayOnly.Year, 1, 7), Year = todayOnly.Year, BranchId = null },
-            new PublicHoliday { Id = DevSeedConstants.CreateDeterministicGuid(tenantId, "holiday", 2), TenantId = tenantId, NameEn = "Gezira Founding Day Maintenance", NameAr = "يوم الصيانة السنوي بالجزيرة", Date = new DateOnly(todayOnly.Year, 4, 24), Year = todayOnly.Year, BranchId = DevSeedConstants.AhlyMainBranchId },
+            new PublicHoliday
+            {
+                Id = DevSeedConstants.CreateDeterministicGuid(tenantId, "holiday", 1),
+                TenantId = tenantId,
+                NameEn = "Coptic Christmas Day",
+                NameAr = "عيد الميلاد المجيد",
+                Date = new DateOnly(todayOnly.Year, 1, 7),
+                Year = todayOnly.Year,
+                BranchId = null,
+            },
+            new PublicHoliday
+            {
+                Id = DevSeedConstants.CreateDeterministicGuid(tenantId, "holiday", 2),
+                TenantId = tenantId,
+                NameEn = "Gezira Founding Day Maintenance",
+                NameAr = "يوم الصيانة السنوي بالجزيرة",
+                Date = new DateOnly(todayOnly.Year, 4, 24),
+                Year = todayOnly.Year,
+                BranchId = DevSeedConstants.AhlyMainBranchId,
+            },
         };
         foreach (var ph in holidays)
         {
-            if (!await context.PublicHolidays.IgnoreQueryFilters().AnyAsync(x => x.Id == ph.Id || (x.TenantId == tenantId && x.Date == ph.Date && x.BranchId == ph.BranchId), ct))
+            if (
+                !await context
+                    .PublicHolidays.IgnoreQueryFilters()
+                    .AnyAsync(
+                        x =>
+                            x.Id == ph.Id
+                            || (
+                                x.TenantId == tenantId
+                                && x.Date == ph.Date
+                                && x.BranchId == ph.BranchId
+                            ),
+                        ct
+                    )
+            )
             {
                 await context.PublicHolidays.AddAsync(ph, ct);
             }
@@ -562,12 +827,47 @@ public partial class HrmsDevDataSeeder
         var khaledBalId = DevSeedConstants.CreateDeterministicGuid(tenantId, "leavebal", 2);
         var balances = new[]
         {
-            new LeaveBalance { Id = tarekBalId, TenantId = tenantId, StaffMemberId = tarek.Id, LeaveYear = todayOnly.Year, EntitledDays = 21m, OpeningBalanceDays = 3m, UsedDays = 4m, PriorServiceYears = 6, EntitlementRuleApplied = "EgyptianLaborLaw_21Days" },
-            new LeaveBalance { Id = khaledBalId, TenantId = tenantId, StaffMemberId = khaled.Id, LeaveYear = todayOnly.Year, EntitledDays = 21m, OpeningBalanceDays = 0m, UsedDays = 2m, PriorServiceYears = 3, EntitlementRuleApplied = "EgyptianLaborLaw_21Days" },
+            new LeaveBalance
+            {
+                Id = tarekBalId,
+                TenantId = tenantId,
+                StaffMemberId = tarek.Id,
+                LeaveYear = todayOnly.Year,
+                EntitledDays = 21m,
+                OpeningBalanceDays = 3m,
+                UsedDays = 4m,
+                PriorServiceYears = 6,
+                EntitlementRuleApplied = "EgyptianLaborLaw_21Days",
+            },
+            new LeaveBalance
+            {
+                Id = khaledBalId,
+                TenantId = tenantId,
+                StaffMemberId = khaled.Id,
+                LeaveYear = todayOnly.Year,
+                EntitledDays = 21m,
+                OpeningBalanceDays = 0m,
+                UsedDays = 2m,
+                PriorServiceYears = 3,
+                EntitlementRuleApplied = "EgyptianLaborLaw_21Days",
+            },
         };
         foreach (var lb in balances)
         {
-            if (!await context.LeaveBalances.IgnoreQueryFilters().AnyAsync(x => x.Id == lb.Id || (x.TenantId == tenantId && x.StaffMemberId == lb.StaffMemberId && x.LeaveYear == lb.LeaveYear), ct))
+            if (
+                !await context
+                    .LeaveBalances.IgnoreQueryFilters()
+                    .AnyAsync(
+                        x =>
+                            x.Id == lb.Id
+                            || (
+                                x.TenantId == tenantId
+                                && x.StaffMemberId == lb.StaffMemberId
+                                && x.LeaveYear == lb.LeaveYear
+                            ),
+                        ct
+                    )
+            )
             {
                 await context.LeaveBalances.AddAsync(lb, ct);
             }
@@ -577,12 +877,38 @@ public partial class HrmsDevDataSeeder
         // Two NULL-IdempotencyKey movements in the same tenant explicitly exercise Oracle functional index!
         var movSpecs = new[]
         {
-            new LeaveBalanceMovement { Id = DevSeedConstants.CreateDeterministicGuid(tenantId, "leavemov", 1), TenantId = tenantId, LeaveBalanceId = tarekBalId, StaffMemberId = tarek.Id, MovementType = LeaveBalanceMovementType.StatutoryAccrual, AmountDays = 21m, BalanceAfter = 24m, Reason = "Annual statutory entitlement accrual", IdempotencyKey = null },
-            new LeaveBalanceMovement { Id = DevSeedConstants.CreateDeterministicGuid(tenantId, "leavemov", 2), TenantId = tenantId, LeaveBalanceId = khaledBalId, StaffMemberId = khaled.Id, MovementType = LeaveBalanceMovementType.StatutoryAccrual, AmountDays = 21m, BalanceAfter = 21m, Reason = "Annual statutory entitlement accrual (Nasr City)", IdempotencyKey = null },
+            new LeaveBalanceMovement
+            {
+                Id = DevSeedConstants.CreateDeterministicGuid(tenantId, "leavemov", 1),
+                TenantId = tenantId,
+                LeaveBalanceId = tarekBalId,
+                StaffMemberId = tarek.Id,
+                MovementType = LeaveBalanceMovementType.StatutoryAccrual,
+                AmountDays = 21m,
+                BalanceAfter = 24m,
+                Reason = "Annual statutory entitlement accrual",
+                IdempotencyKey = null,
+            },
+            new LeaveBalanceMovement
+            {
+                Id = DevSeedConstants.CreateDeterministicGuid(tenantId, "leavemov", 2),
+                TenantId = tenantId,
+                LeaveBalanceId = khaledBalId,
+                StaffMemberId = khaled.Id,
+                MovementType = LeaveBalanceMovementType.StatutoryAccrual,
+                AmountDays = 21m,
+                BalanceAfter = 21m,
+                Reason = "Annual statutory entitlement accrual (Nasr City)",
+                IdempotencyKey = null,
+            },
         };
         foreach (var mov in movSpecs)
         {
-            if (!await context.LeaveBalanceMovements.IgnoreQueryFilters().AnyAsync(x => x.Id == mov.Id, ct))
+            if (
+                !await context
+                    .LeaveBalanceMovements.IgnoreQueryFilters()
+                    .AnyAsync(x => x.Id == mov.Id, ct)
+            )
             {
                 await context.LeaveBalanceMovements.AddAsync(mov, ct);
             }
@@ -590,9 +916,48 @@ public partial class HrmsDevDataSeeder
 
         var leaveRequests = new[]
         {
-            new LeaveRequest { Id = DevSeedConstants.CreateDeterministicGuid(tenantId, "leavereq", 1), TenantId = tenantId, StaffMemberId = youssef.Id, LeaveTypeId = leaveAnnualId, StartDate = todayOnly.AddDays(10), EndDate = todayOnly.AddDays(12), TotalDays = 3m, Status = LeaveRequestStatus.Pending, Reason = "Family travel commitment awaiting supervisor review" },
-            new LeaveRequest { Id = DevSeedConstants.CreateDeterministicGuid(tenantId, "leavereq", 2), TenantId = tenantId, StaffMemberId = tarek.Id, LeaveTypeId = leaveAnnualId, StartDate = todayOnly.AddDays(-14), EndDate = todayOnly.AddDays(-11), TotalDays = 4m, Status = LeaveRequestStatus.Approved, Reason = "Approved mid-season rest period", DecisionByUserId = DevSeedConstants.AhlySuperAdminId.ToString("D"), DecisionAt = DateTime.UtcNow.AddDays(-15), DecisionReason = "Covered by assistant coach" },
-            new LeaveRequest { Id = DevSeedConstants.CreateDeterministicGuid(tenantId, "leavereq", 3), TenantId = tenantId, StaffMemberId = khaled.Id, LeaveTypeId = leaveEmergencyId, StartDate = todayOnly.AddDays(-6), EndDate = todayOnly.AddDays(-5), TotalDays = 2m, Status = LeaveRequestStatus.Rejected, Reason = "Last-minute tournament day leave request", DecisionByUserId = DevSeedConstants.AhlySuperAdminId.ToString("D"), DecisionAt = DateTime.UtcNow.AddDays(-7), DecisionReason = "Matchday coverage required at Nasr City" },
+            new LeaveRequest
+            {
+                Id = DevSeedConstants.CreateDeterministicGuid(tenantId, "leavereq", 1),
+                TenantId = tenantId,
+                StaffMemberId = youssef.Id,
+                LeaveTypeId = leaveAnnualId,
+                StartDate = todayOnly.AddDays(10),
+                EndDate = todayOnly.AddDays(12),
+                TotalDays = 3m,
+                Status = LeaveRequestStatus.Pending,
+                Reason = "Family travel commitment awaiting supervisor review",
+            },
+            new LeaveRequest
+            {
+                Id = DevSeedConstants.CreateDeterministicGuid(tenantId, "leavereq", 2),
+                TenantId = tenantId,
+                StaffMemberId = tarek.Id,
+                LeaveTypeId = leaveAnnualId,
+                StartDate = todayOnly.AddDays(-14),
+                EndDate = todayOnly.AddDays(-11),
+                TotalDays = 4m,
+                Status = LeaveRequestStatus.Approved,
+                Reason = "Approved mid-season rest period",
+                DecisionByUserId = DevSeedConstants.AhlySuperAdminId.ToString("D"),
+                DecisionAt = DateTime.UtcNow.AddDays(-15),
+                DecisionReason = "Covered by assistant coach",
+            },
+            new LeaveRequest
+            {
+                Id = DevSeedConstants.CreateDeterministicGuid(tenantId, "leavereq", 3),
+                TenantId = tenantId,
+                StaffMemberId = khaled.Id,
+                LeaveTypeId = leaveEmergencyId,
+                StartDate = todayOnly.AddDays(-6),
+                EndDate = todayOnly.AddDays(-5),
+                TotalDays = 2m,
+                Status = LeaveRequestStatus.Rejected,
+                Reason = "Last-minute tournament day leave request",
+                DecisionByUserId = DevSeedConstants.AhlySuperAdminId.ToString("D"),
+                DecisionAt = DateTime.UtcNow.AddDays(-7),
+                DecisionReason = "Matchday coverage required at Nasr City",
+            },
         };
         foreach (var lr in leaveRequests)
         {
@@ -605,13 +970,50 @@ public partial class HrmsDevDataSeeder
         // 7. Compensation Baselines (Monthly, Daily, Hourly separated!) + Components
         var compSpecs = new[]
         {
-            new CompensationRecord { Id = DevSeedConstants.CreateDeterministicGuid(tenantId, "comprecrd", 1), TenantId = tenantId, StaffMemberId = tarek.Id, WageBasis = WageBasis.Monthly, BaseRate = 28000m, Currency = "EGP", EffectiveFrom = todayOnly.AddMonths(-6), SourceContractId = contractActiveId, ChangeReason = "Annual technical director compensation baseline" },
-            new CompensationRecord { Id = DevSeedConstants.CreateDeterministicGuid(tenantId, "comprecrd", 2), TenantId = tenantId, StaffMemberId = khaled.Id, WageBasis = WageBasis.Daily, BaseRate = 850m, Currency = "EGP", EffectiveFrom = todayOnly.AddMonths(-6), SourceContractId = contractExpiringId, ChangeReason = "Nasr City shift daily rate" },
-            new CompensationRecord { Id = DevSeedConstants.CreateDeterministicGuid(tenantId, "comprecrd", 3), TenantId = tenantId, StaffMemberId = youssef.Id, WageBasis = WageBasis.Hourly, BaseRate = 220m, Currency = "EGP", EffectiveFrom = todayOnly.AddDays(-35), SourceContractId = contractProbationId, ChangeReason = "Clinical hourly therapy rate during probation" },
+            new CompensationRecord
+            {
+                Id = DevSeedConstants.CreateDeterministicGuid(tenantId, "comprecrd", 1),
+                TenantId = tenantId,
+                StaffMemberId = tarek.Id,
+                WageBasis = WageBasis.Monthly,
+                BaseRate = 28000m,
+                Currency = "EGP",
+                EffectiveFrom = todayOnly.AddMonths(-6),
+                SourceContractId = contractActiveId,
+                ChangeReason = "Annual technical director compensation baseline",
+            },
+            new CompensationRecord
+            {
+                Id = DevSeedConstants.CreateDeterministicGuid(tenantId, "comprecrd", 2),
+                TenantId = tenantId,
+                StaffMemberId = khaled.Id,
+                WageBasis = WageBasis.Daily,
+                BaseRate = 850m,
+                Currency = "EGP",
+                EffectiveFrom = todayOnly.AddMonths(-6),
+                SourceContractId = contractExpiringId,
+                ChangeReason = "Nasr City shift daily rate",
+            },
+            new CompensationRecord
+            {
+                Id = DevSeedConstants.CreateDeterministicGuid(tenantId, "comprecrd", 3),
+                TenantId = tenantId,
+                StaffMemberId = youssef.Id,
+                WageBasis = WageBasis.Hourly,
+                BaseRate = 220m,
+                Currency = "EGP",
+                EffectiveFrom = todayOnly.AddDays(-35),
+                SourceContractId = contractProbationId,
+                ChangeReason = "Clinical hourly therapy rate during probation",
+            },
         };
         foreach (var cr in compSpecs)
         {
-            if (!await context.CompensationRecords.IgnoreQueryFilters().AnyAsync(x => x.Id == cr.Id, ct))
+            if (
+                !await context
+                    .CompensationRecords.IgnoreQueryFilters()
+                    .AnyAsync(x => x.Id == cr.Id, ct)
+            )
             {
                 await context.CompensationRecords.AddAsync(cr, ct);
             }
@@ -619,13 +1021,63 @@ public partial class HrmsDevDataSeeder
 
         var compComponents = new[]
         {
-            new CompensationComponent { Id = DevSeedConstants.CreateDeterministicGuid(tenantId, "compcomp", 1), TenantId = tenantId, StaffMemberId = tarek.Id, Category = CompensationComponentCategory.Allowance, Frequency = CompensationComponentFrequency.MonthlyRecurring, Title = "Housing & Transport Allowance", Code = "ALW-HOUSING", Amount = 3500m, Currency = "EGP", EffectiveFrom = todayOnly.AddMonths(-6), IsTaxable = true, IsSubjectToSocialInsurance = false, Status = CompensationComponentStatus.Active },
-            new CompensationComponent { Id = DevSeedConstants.CreateDeterministicGuid(tenantId, "compcomp", 2), TenantId = tenantId, StaffMemberId = tarek.Id, Category = CompensationComponentCategory.Bonus, Frequency = CompensationComponentFrequency.OneTime, Title = "Tournament Qualification Bonus", Code = "BON-CHAMP", Amount = 5000m, Currency = "EGP", EffectiveFrom = todayOnly.AddDays(-25), EffectiveTo = todayOnly, IsTaxable = true, IsSubjectToSocialInsurance = false, Status = CompensationComponentStatus.Active },
-            new CompensationComponent { Id = DevSeedConstants.CreateDeterministicGuid(tenantId, "compcomp", 3), TenantId = tenantId, StaffMemberId = tarek.Id, Category = CompensationComponentCategory.Deduction, Frequency = CompensationComponentFrequency.MonthlyRecurring, Title = "Private Medical Plan Co-Pay", Code = "DED-MED", Amount = 600m, Currency = "EGP", EffectiveFrom = todayOnly.AddMonths(-6), IsTaxable = false, IsSubjectToSocialInsurance = false, Status = CompensationComponentStatus.Active },
+            new CompensationComponent
+            {
+                Id = DevSeedConstants.CreateDeterministicGuid(tenantId, "compcomp", 1),
+                TenantId = tenantId,
+                StaffMemberId = tarek.Id,
+                Category = CompensationComponentCategory.Allowance,
+                Frequency = CompensationComponentFrequency.MonthlyRecurring,
+                Title = "Housing & Transport Allowance",
+                Code = "ALW-HOUSING",
+                Amount = 3500m,
+                Currency = "EGP",
+                EffectiveFrom = todayOnly.AddMonths(-6),
+                IsTaxable = true,
+                IsSubjectToSocialInsurance = false,
+                Status = CompensationComponentStatus.Active,
+            },
+            new CompensationComponent
+            {
+                Id = DevSeedConstants.CreateDeterministicGuid(tenantId, "compcomp", 2),
+                TenantId = tenantId,
+                StaffMemberId = tarek.Id,
+                Category = CompensationComponentCategory.Bonus,
+                Frequency = CompensationComponentFrequency.OneTime,
+                Title = "Tournament Qualification Bonus",
+                Code = "BON-CHAMP",
+                Amount = 5000m,
+                Currency = "EGP",
+                EffectiveFrom = todayOnly.AddDays(-25),
+                EffectiveTo = todayOnly,
+                IsTaxable = true,
+                IsSubjectToSocialInsurance = false,
+                Status = CompensationComponentStatus.Active,
+            },
+            new CompensationComponent
+            {
+                Id = DevSeedConstants.CreateDeterministicGuid(tenantId, "compcomp", 3),
+                TenantId = tenantId,
+                StaffMemberId = tarek.Id,
+                Category = CompensationComponentCategory.Deduction,
+                Frequency = CompensationComponentFrequency.MonthlyRecurring,
+                Title = "Private Medical Plan Co-Pay",
+                Code = "DED-MED",
+                Amount = 600m,
+                Currency = "EGP",
+                EffectiveFrom = todayOnly.AddMonths(-6),
+                IsTaxable = false,
+                IsSubjectToSocialInsurance = false,
+                Status = CompensationComponentStatus.Active,
+            },
         };
         foreach (var cc in compComponents)
         {
-            if (!await context.CompensationComponents.IgnoreQueryFilters().AnyAsync(x => x.Id == cc.Id, ct))
+            if (
+                !await context
+                    .CompensationComponents.IgnoreQueryFilters()
+                    .AnyAsync(x => x.Id == cc.Id, ct)
+            )
             {
                 await context.CompensationComponents.AddAsync(cc, ct);
             }
@@ -637,12 +1089,49 @@ public partial class HrmsDevDataSeeder
         var ppOpenId = DevSeedConstants.CreateDeterministicGuid(tenantId, "payperiod", 2);
         var periods = new[]
         {
-            new PayrollPeriod { Id = ppClosedId, TenantId = tenantId, Year = priorMonth.Year, Month = priorMonth.Month, StartDate = new DateOnly(priorMonth.Year, priorMonth.Month, 1), EndDate = new DateOnly(priorMonth.Year, priorMonth.Month, DateTime.DaysInMonth(priorMonth.Year, priorMonth.Month)), Name = $"{priorMonth:MMMM yyyy} Payroll", Status = PayrollPeriodStatus.Closed },
-            new PayrollPeriod { Id = ppOpenId, TenantId = tenantId, Year = todayOnly.Year, Month = todayOnly.Month, StartDate = new DateOnly(todayOnly.Year, todayOnly.Month, 1), EndDate = new DateOnly(todayOnly.Year, todayOnly.Month, DateTime.DaysInMonth(todayOnly.Year, todayOnly.Month)), Name = $"{todayOnly:MMMM yyyy} Payroll", Status = PayrollPeriodStatus.Open },
+            new PayrollPeriod
+            {
+                Id = ppClosedId,
+                TenantId = tenantId,
+                Year = priorMonth.Year,
+                Month = priorMonth.Month,
+                StartDate = new DateOnly(priorMonth.Year, priorMonth.Month, 1),
+                EndDate = new DateOnly(
+                    priorMonth.Year,
+                    priorMonth.Month,
+                    DateTime.DaysInMonth(priorMonth.Year, priorMonth.Month)
+                ),
+                Name = $"{priorMonth:MMMM yyyy} Payroll",
+                Status = PayrollPeriodStatus.Closed,
+            },
+            new PayrollPeriod
+            {
+                Id = ppOpenId,
+                TenantId = tenantId,
+                Year = todayOnly.Year,
+                Month = todayOnly.Month,
+                StartDate = new DateOnly(todayOnly.Year, todayOnly.Month, 1),
+                EndDate = new DateOnly(
+                    todayOnly.Year,
+                    todayOnly.Month,
+                    DateTime.DaysInMonth(todayOnly.Year, todayOnly.Month)
+                ),
+                Name = $"{todayOnly:MMMM yyyy} Payroll",
+                Status = PayrollPeriodStatus.Open,
+            },
         };
         foreach (var pp in periods)
         {
-            if (!await context.PayrollPeriods.IgnoreQueryFilters().AnyAsync(x => x.Id == pp.Id || (x.TenantId == tenantId && x.Year == pp.Year && x.Month == pp.Month), ct))
+            if (
+                !await context
+                    .PayrollPeriods.IgnoreQueryFilters()
+                    .AnyAsync(
+                        x =>
+                            x.Id == pp.Id
+                            || (x.TenantId == tenantId && x.Year == pp.Year && x.Month == pp.Month),
+                        ct
+                    )
+            )
             {
                 await context.PayrollPeriods.AddAsync(pp, ct);
             }
@@ -698,7 +1187,11 @@ public partial class HrmsDevDataSeeder
         await context.SaveChangesAsync(ct);
 
         var empResultId = DevSeedConstants.CreateDeterministicGuid(tenantId, "payemp", 1);
-        if (!await context.PayrollEmployeeResults.IgnoreQueryFilters().AnyAsync(x => x.Id == empResultId, ct))
+        if (
+            !await context
+                .PayrollEmployeeResults.IgnoreQueryFilters()
+                .AnyAsync(x => x.Id == empResultId, ct)
+        )
         {
             var result = new PayrollEmployeeResult
             {
@@ -722,28 +1215,263 @@ public partial class HrmsDevDataSeeder
 
             var lineItems = new[]
             {
-                new PayrollLineItem { Id = DevSeedConstants.CreateDeterministicGuid(tenantId, "payline", 1), TenantId = tenantId, PayrollEmployeeResultId = empResultId, LineType = PayrollLineType.BaseWage, Description = "Monthly Base Salary", Amount = 28000m, CalculationDetails = "28,000 EGP Monthly" },
-                new PayrollLineItem { Id = DevSeedConstants.CreateDeterministicGuid(tenantId, "payline", 2), TenantId = tenantId, PayrollEmployeeResultId = empResultId, LineType = PayrollLineType.Allowance, Description = "Housing & Transport Allowance", Amount = 3500m },
-                new PayrollLineItem { Id = DevSeedConstants.CreateDeterministicGuid(tenantId, "payline", 3), TenantId = tenantId, PayrollEmployeeResultId = empResultId, LineType = PayrollLineType.EmployeeSocialInsurance, Description = "Employee Social Insurance (11%)", Amount = -3080m, CalculationDetails = "11% of insured wage" },
-                new PayrollLineItem { Id = DevSeedConstants.CreateDeterministicGuid(tenantId, "payline", 4), TenantId = tenantId, PayrollEmployeeResultId = empResultId, LineType = PayrollLineType.EmployerSocialInsurance, Description = "Employer Social Insurance (18.75% non-deducted)", Amount = 5250m, CalculationDetails = "Employer contribution" },
-                new PayrollLineItem { Id = DevSeedConstants.CreateDeterministicGuid(tenantId, "payline", 5), TenantId = tenantId, PayrollEmployeeResultId = empResultId, LineType = PayrollLineType.IncomeTaxWithholding, Description = "Income Tax Withholding", Amount = -3740m },
-                new PayrollLineItem { Id = DevSeedConstants.CreateDeterministicGuid(tenantId, "payline", 6), TenantId = tenantId, PayrollEmployeeResultId = empResultId, LineType = PayrollLineType.MartyrsFund, Description = "Martyrs Fund Contribution (0.05%)", Amount = -18.25m },
+                new PayrollLineItem
+                {
+                    Id = DevSeedConstants.CreateDeterministicGuid(tenantId, "payline", 1),
+                    TenantId = tenantId,
+                    PayrollEmployeeResultId = empResultId,
+                    LineType = PayrollLineType.BaseWage,
+                    Description = "Monthly Base Salary",
+                    Amount = 28000m,
+                    CalculationDetails = "28,000 EGP Monthly",
+                },
+                new PayrollLineItem
+                {
+                    Id = DevSeedConstants.CreateDeterministicGuid(tenantId, "payline", 2),
+                    TenantId = tenantId,
+                    PayrollEmployeeResultId = empResultId,
+                    LineType = PayrollLineType.Allowance,
+                    Description = "Housing & Transport Allowance",
+                    Amount = 3500m,
+                },
+                new PayrollLineItem
+                {
+                    Id = DevSeedConstants.CreateDeterministicGuid(tenantId, "payline", 3),
+                    TenantId = tenantId,
+                    PayrollEmployeeResultId = empResultId,
+                    LineType = PayrollLineType.EmployeeSocialInsurance,
+                    Description = "Employee Social Insurance (11%)",
+                    Amount = -3080m,
+                    CalculationDetails = "11% of insured wage",
+                },
+                new PayrollLineItem
+                {
+                    Id = DevSeedConstants.CreateDeterministicGuid(tenantId, "payline", 4),
+                    TenantId = tenantId,
+                    PayrollEmployeeResultId = empResultId,
+                    LineType = PayrollLineType.EmployerSocialInsurance,
+                    Description = "Employer Social Insurance (18.75% non-deducted)",
+                    Amount = 5250m,
+                    CalculationDetails = "Employer contribution",
+                },
+                new PayrollLineItem
+                {
+                    Id = DevSeedConstants.CreateDeterministicGuid(tenantId, "payline", 5),
+                    TenantId = tenantId,
+                    PayrollEmployeeResultId = empResultId,
+                    LineType = PayrollLineType.IncomeTaxWithholding,
+                    Description = "Income Tax Withholding",
+                    Amount = -3740m,
+                },
+                new PayrollLineItem
+                {
+                    Id = DevSeedConstants.CreateDeterministicGuid(tenantId, "payline", 6),
+                    TenantId = tenantId,
+                    PayrollEmployeeResultId = empResultId,
+                    LineType = PayrollLineType.MartyrsFund,
+                    Description = "Martyrs Fund Contribution (0.05%)",
+                    Amount = -18.25m,
+                },
             };
             await context.PayrollLineItems.AddRangeAsync(lineItems, ct);
+        }
+
+        var empDraftResultId = DevSeedConstants.CreateDeterministicGuid(tenantId, "payemp", 2);
+        if (
+            !await context
+                .PayrollEmployeeResults.IgnoreQueryFilters()
+                .AnyAsync(x => x.Id == empDraftResultId, ct)
+        )
+        {
+            var draftResult = new PayrollEmployeeResult
+            {
+                Id = empDraftResultId,
+                TenantId = tenantId,
+                PayrollRunId = runDraftId,
+                StaffMemberId = tarek.Id,
+                WageBasis = WageBasis.Monthly,
+                BaseRate = 28000m,
+                BaseEarnings = 28000m,
+                RecurringAllowances = 3500m,
+                OneOffEarnings = 0m,
+                RecordedDeductions = 0m,
+                GrossEarnings = 31500m,
+                EmployeeStatutoryWithholdings = 6254.50m,
+                EmployerStatutoryContributions = 5250m,
+                NetPayable = 25245.50m,
+                RequiresReview = true,
+                ReviewReason = "Verify mid-month overtime punch exception",
+            };
+            await context.PayrollEmployeeResults.AddAsync(draftResult, ct);
+            await context.SaveChangesAsync(ct);
+
+            var draftLineItems = new[]
+            {
+                new PayrollLineItem
+                {
+                    Id = DevSeedConstants.CreateDeterministicGuid(tenantId, "payline", 10),
+                    TenantId = tenantId,
+                    PayrollEmployeeResultId = empDraftResultId,
+                    LineType = PayrollLineType.BaseWage,
+                    Description = "Monthly Base Salary",
+                    Amount = 28000m,
+                    CalculationDetails = "28,000 EGP Monthly",
+                },
+                new PayrollLineItem
+                {
+                    Id = DevSeedConstants.CreateDeterministicGuid(tenantId, "payline", 11),
+                    TenantId = tenantId,
+                    PayrollEmployeeResultId = empDraftResultId,
+                    LineType = PayrollLineType.Allowance,
+                    Description = "Housing & Transport Allowance",
+                    Amount = 3500m,
+                },
+                new PayrollLineItem
+                {
+                    Id = DevSeedConstants.CreateDeterministicGuid(tenantId, "payline", 12),
+                    TenantId = tenantId,
+                    PayrollEmployeeResultId = empDraftResultId,
+                    LineType = PayrollLineType.EmployeeSocialInsurance,
+                    Description = "Employee Social Insurance (11%)",
+                    Amount = -3080m,
+                    CalculationDetails = "11% of insured wage",
+                },
+                new PayrollLineItem
+                {
+                    Id = DevSeedConstants.CreateDeterministicGuid(tenantId, "payline", 13),
+                    TenantId = tenantId,
+                    PayrollEmployeeResultId = empDraftResultId,
+                    LineType = PayrollLineType.EmployerSocialInsurance,
+                    Description = "Employer Social Insurance (18.75% non-deducted)",
+                    Amount = 5250m,
+                    CalculationDetails = "Employer contribution",
+                },
+                new PayrollLineItem
+                {
+                    Id = DevSeedConstants.CreateDeterministicGuid(tenantId, "payline", 14),
+                    TenantId = tenantId,
+                    PayrollEmployeeResultId = empDraftResultId,
+                    LineType = PayrollLineType.IncomeTaxWithholding,
+                    Description = "Income Tax Withholding",
+                    Amount = -3158.75m,
+                },
+                new PayrollLineItem
+                {
+                    Id = DevSeedConstants.CreateDeterministicGuid(tenantId, "payline", 15),
+                    TenantId = tenantId,
+                    PayrollEmployeeResultId = empDraftResultId,
+                    LineType = PayrollLineType.MartyrsFund,
+                    Description = "Martyrs Fund Contribution (0.05%)",
+                    Amount = -15.75m,
+                },
+            };
+            await context.PayrollLineItems.AddRangeAsync(draftLineItems, ct);
         }
 
         // 9. Candidates (5+ across stages with distinct Official Job vs Proposed Job Title) + Interviews + Activities
         var candidateSpecs = new[]
         {
-            new Candidate { Id = DevSeedConstants.CreateDeterministicGuid(tenantId, "cand", 1), TenantId = tenantId, CandidateCode = "CND-000001", FullName = "Hossam El-Badry", Email = "hossam.candidate@example.com", Phone = "+201055667701", JobDefinitionId = jobHeadCoachId, AppliedJobTitle = "U-19 Technical Tactical Coach", JobGradeId = DevSeedConstants.CreateDeterministicGuid(tenantId, "jobgrade", 3), IntendedBranchId = DevSeedConstants.AhlyMainBranchId, IntendedDepartmentId = DevSeedConstants.AhlyYouthCoachingDeptId, ApplicationDate = utcToday.AddDays(-12), Source = "UEFA Network Referral", Status = CandidateStatus.InterviewScheduled, DecisionReason = "Strong CAF A tactical portfolio" },
-            new Candidate { Id = DevSeedConstants.CreateDeterministicGuid(tenantId, "cand", 2), TenantId = tenantId, CandidateCode = "CND-000002", FullName = "Mariam Nabil", Email = "mariam.candidate@example.com", Phone = "+201055667702", JobDefinitionId = jobPhysioId, AppliedJobTitle = "Academy Sports Nutrition & Rehab Lead", JobGradeId = DevSeedConstants.CreateDeterministicGuid(tenantId, "jobgrade", 2), IntendedBranchId = DevSeedConstants.AhlyMainBranchId, IntendedDepartmentId = DevSeedConstants.AhlyMedicalDeptId, ApplicationDate = utcToday.AddDays(-18), Source = "LinkedIn", Status = CandidateStatus.Accepted, DecisionReason = "Approved by medical committee; ready to convert to employee" },
-            new Candidate { Id = DevSeedConstants.CreateDeterministicGuid(tenantId, "cand", 3), TenantId = tenantId, CandidateCode = "CND-000003", FullName = "Seif El-Din Adel", Email = "seif.candidate@example.com", Phone = "+201055667703", JobDefinitionId = jobCoordId, AppliedJobTitle = "Junior Matchday Operations Assistant", JobGradeId = DevSeedConstants.CreateDeterministicGuid(tenantId, "jobgrade", 1), IntendedBranchId = DevSeedConstants.AhlyEastBranchId, IntendedDepartmentId = DevSeedConstants.AhlyOpsDeptId, ApplicationDate = utcToday.AddDays(-7), Source = "Club Portal", Status = CandidateStatus.Screening },
-            new Candidate { Id = DevSeedConstants.CreateDeterministicGuid(tenantId, "cand", 4), TenantId = tenantId, CandidateCode = "CND-000004", FullName = "Rana Tarek", Email = "rana.candidate@example.com", Phone = "+201055667704", JobDefinitionId = jobCoordId, AppliedJobTitle = "Academy Scheduling Coordinator", JobGradeId = DevSeedConstants.CreateDeterministicGuid(tenantId, "jobgrade", 2), IntendedBranchId = DevSeedConstants.AhlyMainBranchId, IntendedDepartmentId = DevSeedConstants.AhlyCoachingDeptId, ApplicationDate = utcToday.AddDays(-3), Source = "LinkedIn", Status = CandidateStatus.New },
-            new Candidate { Id = DevSeedConstants.CreateDeterministicGuid(tenantId, "cand", 5), TenantId = tenantId, CandidateCode = "CND-000005", FullName = "Wael Mostafa", Email = "wael.candidate@example.com", Phone = "+201055667705", JobDefinitionId = jobHeadCoachId, AppliedJobTitle = "Goalkeeping Specialist Coach", JobGradeId = DevSeedConstants.CreateDeterministicGuid(tenantId, "jobgrade", 3), IntendedBranchId = DevSeedConstants.AhlyEastBranchId, IntendedDepartmentId = DevSeedConstants.AhlyOpsDeptId, ApplicationDate = utcToday.AddDays(-22), Source = "Agency", Status = CandidateStatus.Rejected, DecisionReason = "Did not meet minimum FIFA coaching license tier" },
+            new Candidate
+            {
+                Id = DevSeedConstants.CreateDeterministicGuid(tenantId, "cand", 1),
+                TenantId = tenantId,
+                CandidateCode = "CND-000001",
+                FullName = "Hossam El-Badry",
+                Email = "hossam.candidate@example.com",
+                Phone = "+201055667701",
+                JobDefinitionId = jobHeadCoachId,
+                AppliedJobTitle = "U-19 Technical Tactical Coach",
+                JobGradeId = DevSeedConstants.CreateDeterministicGuid(tenantId, "jobgrade", 3),
+                IntendedBranchId = DevSeedConstants.AhlyMainBranchId,
+                IntendedDepartmentId = DevSeedConstants.AhlyYouthCoachingDeptId,
+                ApplicationDate = utcToday.AddDays(-12),
+                Source = "UEFA Network Referral",
+                Status = CandidateStatus.InterviewScheduled,
+                DecisionReason = "Strong CAF A tactical portfolio",
+            },
+            new Candidate
+            {
+                Id = DevSeedConstants.CreateDeterministicGuid(tenantId, "cand", 2),
+                TenantId = tenantId,
+                CandidateCode = "CND-000002",
+                FullName = "Mariam Nabil",
+                Email = "mariam.candidate@example.com",
+                Phone = "+201055667702",
+                JobDefinitionId = jobPhysioId,
+                AppliedJobTitle = "Academy Sports Nutrition & Rehab Lead",
+                JobGradeId = DevSeedConstants.CreateDeterministicGuid(tenantId, "jobgrade", 2),
+                IntendedBranchId = DevSeedConstants.AhlyMainBranchId,
+                IntendedDepartmentId = DevSeedConstants.AhlyMedicalDeptId,
+                ApplicationDate = utcToday.AddDays(-18),
+                Source = "LinkedIn",
+                Status = CandidateStatus.Accepted,
+                DecisionReason = "Approved by medical committee; ready to convert to employee",
+            },
+            new Candidate
+            {
+                Id = DevSeedConstants.CreateDeterministicGuid(tenantId, "cand", 3),
+                TenantId = tenantId,
+                CandidateCode = "CND-000003",
+                FullName = "Seif El-Din Adel",
+                Email = "seif.candidate@example.com",
+                Phone = "+201055667703",
+                JobDefinitionId = jobCoordId,
+                AppliedJobTitle = "Junior Matchday Operations Assistant",
+                JobGradeId = DevSeedConstants.CreateDeterministicGuid(tenantId, "jobgrade", 1),
+                IntendedBranchId = DevSeedConstants.AhlyEastBranchId,
+                IntendedDepartmentId = DevSeedConstants.AhlyOpsDeptId,
+                ApplicationDate = utcToday.AddDays(-7),
+                Source = "Club Portal",
+                Status = CandidateStatus.Screening,
+            },
+            new Candidate
+            {
+                Id = DevSeedConstants.CreateDeterministicGuid(tenantId, "cand", 4),
+                TenantId = tenantId,
+                CandidateCode = "CND-000004",
+                FullName = "Rana Tarek",
+                Email = "rana.candidate@example.com",
+                Phone = "+201055667704",
+                JobDefinitionId = jobCoordId,
+                AppliedJobTitle = "Academy Scheduling Coordinator",
+                JobGradeId = DevSeedConstants.CreateDeterministicGuid(tenantId, "jobgrade", 2),
+                IntendedBranchId = DevSeedConstants.AhlyMainBranchId,
+                IntendedDepartmentId = DevSeedConstants.AhlyCoachingDeptId,
+                ApplicationDate = utcToday.AddDays(-3),
+                Source = "LinkedIn",
+                Status = CandidateStatus.New,
+            },
+            new Candidate
+            {
+                Id = DevSeedConstants.CreateDeterministicGuid(tenantId, "cand", 5),
+                TenantId = tenantId,
+                CandidateCode = "CND-000005",
+                FullName = "Wael Mostafa",
+                Email = "wael.candidate@example.com",
+                Phone = "+201055667705",
+                JobDefinitionId = jobHeadCoachId,
+                AppliedJobTitle = "Goalkeeping Specialist Coach",
+                JobGradeId = DevSeedConstants.CreateDeterministicGuid(tenantId, "jobgrade", 3),
+                IntendedBranchId = DevSeedConstants.AhlyEastBranchId,
+                IntendedDepartmentId = DevSeedConstants.AhlyOpsDeptId,
+                ApplicationDate = utcToday.AddDays(-22),
+                Source = "Agency",
+                Status = CandidateStatus.Rejected,
+                DecisionReason = "Did not meet minimum FIFA coaching license tier",
+            },
         };
         foreach (var cand in candidateSpecs)
         {
-            if (!await context.Candidates.IgnoreQueryFilters().AnyAsync(x => x.Id == cand.Id || (x.TenantId == tenantId && x.CandidateCode == cand.CandidateCode), ct))
+            if (
+                !await context
+                    .Candidates.IgnoreQueryFilters()
+                    .AnyAsync(
+                        x =>
+                            x.Id == cand.Id
+                            || (x.TenantId == tenantId && x.CandidateCode == cand.CandidateCode),
+                        ct
+                    )
+            )
             {
                 await context.Candidates.AddAsync(cand, ct);
             }
@@ -752,19 +1480,56 @@ public partial class HrmsDevDataSeeder
 
         var interviewSpecs = new[]
         {
-            new CandidateInterview { Id = DevSeedConstants.CreateDeterministicGuid(tenantId, "candint", 1), TenantId = tenantId, CandidateId = candidateSpecs[0].Id, RoundNumber = 1, InterviewType = InterviewType.PracticalField, ScheduledStartUtc = utcToday.AddDays(2).AddHours(14), ScheduledEndUtc = utcToday.AddDays(2).AddHours(15), InterviewerStaffMemberId = tarek.Id, InterviewerName = tarek.DisplayName, LocationOrLink = "Gezira Pitch 1", Status = InterviewStatus.Scheduled },
-            new CandidateInterview { Id = DevSeedConstants.CreateDeterministicGuid(tenantId, "candint", 2), TenantId = tenantId, CandidateId = candidateSpecs[1].Id, RoundNumber = 1, InterviewType = InterviewType.Panel, ScheduledStartUtc = utcToday.AddDays(-10).AddHours(11), ScheduledEndUtc = utcToday.AddDays(-10).AddHours(12), InterviewerStaffMemberId = nadia.Id, InterviewerName = nadia.DisplayName, LocationOrLink = "Gezira HQ Boardroom", Status = InterviewStatus.Completed, Score = 92, Recommendation = InterviewRecommendation.StrongHire, EvaluationSummary = "Outstanding sports physiotherapy & rehabilitation background" },
+            new CandidateInterview
+            {
+                Id = DevSeedConstants.CreateDeterministicGuid(tenantId, "candint", 1),
+                TenantId = tenantId,
+                CandidateId = candidateSpecs[0].Id,
+                RoundNumber = 1,
+                InterviewType = InterviewType.PracticalField,
+                ScheduledStartUtc = utcToday.AddDays(2).AddHours(14),
+                ScheduledEndUtc = utcToday.AddDays(2).AddHours(15),
+                InterviewerStaffMemberId = tarek.Id,
+                InterviewerName = tarek.DisplayName,
+                LocationOrLink = "Gezira Pitch 1",
+                Status = InterviewStatus.Scheduled,
+            },
+            new CandidateInterview
+            {
+                Id = DevSeedConstants.CreateDeterministicGuid(tenantId, "candint", 2),
+                TenantId = tenantId,
+                CandidateId = candidateSpecs[1].Id,
+                RoundNumber = 1,
+                InterviewType = InterviewType.Panel,
+                ScheduledStartUtc = utcToday.AddDays(-10).AddHours(11),
+                ScheduledEndUtc = utcToday.AddDays(-10).AddHours(12),
+                InterviewerStaffMemberId = nadia.Id,
+                InterviewerName = nadia.DisplayName,
+                LocationOrLink = "Gezira HQ Boardroom",
+                Status = InterviewStatus.Completed,
+                Score = 92,
+                Recommendation = InterviewRecommendation.StrongHire,
+                EvaluationSummary = "Outstanding sports physiotherapy & rehabilitation background",
+            },
         };
         foreach (var iv in interviewSpecs)
         {
-            if (!await context.CandidateInterviews.IgnoreQueryFilters().AnyAsync(x => x.Id == iv.Id, ct))
+            if (
+                !await context
+                    .CandidateInterviews.IgnoreQueryFilters()
+                    .AnyAsync(x => x.Id == iv.Id, ct)
+            )
             {
                 await context.CandidateInterviews.AddAsync(iv, ct);
             }
         }
 
         var candActId = DevSeedConstants.CreateDeterministicGuid(tenantId, "candact", 1);
-        if (!await context.CandidateActivities.IgnoreQueryFilters().AnyAsync(x => x.Id == candActId, ct))
+        if (
+            !await context
+                .CandidateActivities.IgnoreQueryFilters()
+                .AnyAsync(x => x.Id == candActId, ct)
+        )
         {
             await context.CandidateActivities.AddAsync(
                 new CandidateActivity

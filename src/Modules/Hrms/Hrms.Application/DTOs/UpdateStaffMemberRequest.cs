@@ -36,109 +36,177 @@ public sealed class UpdateStaffMemberRequest
     public string? FullName
     {
         get => _fullName;
-        set { _fullName = value; _providedFields.Add(nameof(FullName)); }
+        set
+        {
+            _fullName = value;
+            _providedFields.Add(nameof(FullName));
+        }
     }
 
     [MaxLength(200)]
     public string? FirstName
     {
         get => _firstName;
-        set { _firstName = value; _providedFields.Add(nameof(FirstName)); }
+        set
+        {
+            _firstName = value;
+            _providedFields.Add(nameof(FirstName));
+        }
     }
 
     [MaxLength(200)]
     public string? LastName
     {
         get => _lastName;
-        set { _lastName = value; _providedFields.Add(nameof(LastName)); }
+        set
+        {
+            _lastName = value;
+            _providedFields.Add(nameof(LastName));
+        }
     }
 
     [MaxLength(50)]
     public string? EmployeeCode
     {
         get => _employeeCode;
-        set { _employeeCode = value; _providedFields.Add(nameof(EmployeeCode)); }
+        set
+        {
+            _employeeCode = value;
+            _providedFields.Add(nameof(EmployeeCode));
+        }
     }
 
     [MaxLength(320)]
     public string? Email
     {
         get => _email;
-        set { _email = value; _providedFields.Add(nameof(Email)); }
+        set
+        {
+            _email = value;
+            _providedFields.Add(nameof(Email));
+        }
     }
 
     [MaxLength(50)]
     public string? Phone
     {
         get => _phone;
-        set { _phone = value; _providedFields.Add(nameof(Phone)); }
+        set
+        {
+            _phone = value;
+            _providedFields.Add(nameof(Phone));
+        }
     }
 
     [MaxLength(200)]
     public string? JobTitle
     {
         get => _jobTitle;
-        set { _jobTitle = value; _providedFields.Add(nameof(JobTitle)); }
+        set
+        {
+            _jobTitle = value;
+            _providedFields.Add(nameof(JobTitle));
+        }
     }
 
     public DateTime? HireDate
     {
         get => _hireDate;
-        set { _hireDate = value; _providedFields.Add(nameof(HireDate)); }
+        set
+        {
+            _hireDate = value;
+            _providedFields.Add(nameof(HireDate));
+        }
     }
 
     public string? HomeBranchId
     {
         get => _homeBranchId;
-        set { _homeBranchId = value; _providedFields.Add(nameof(HomeBranchId)); }
+        set
+        {
+            _homeBranchId = value;
+            _providedFields.Add(nameof(HomeBranchId));
+        }
     }
 
     public string? PrimaryDepartmentId
     {
         get => _primaryDepartmentId;
-        set { _primaryDepartmentId = value; _providedFields.Add(nameof(PrimaryDepartmentId)); }
+        set
+        {
+            _primaryDepartmentId = value;
+            _providedFields.Add(nameof(PrimaryDepartmentId));
+        }
     }
 
     public List<string>? AdditionalDepartmentIds
     {
         get => _additionalDepartmentIds;
-        set { _additionalDepartmentIds = value; _providedFields.Add(nameof(AdditionalDepartmentIds)); }
+        set
+        {
+            _additionalDepartmentIds = value;
+            _providedFields.Add(nameof(AdditionalDepartmentIds));
+        }
     }
 
     public string? JobDefinitionId
     {
         get => _jobDefinitionId;
-        set { _jobDefinitionId = value; _providedFields.Add(nameof(JobDefinitionId)); }
+        set
+        {
+            _jobDefinitionId = value;
+            _providedFields.Add(nameof(JobDefinitionId));
+        }
     }
 
     public string? JobGradeId
     {
         get => _jobGradeId;
-        set { _jobGradeId = value; _providedFields.Add(nameof(JobGradeId)); }
+        set
+        {
+            _jobGradeId = value;
+            _providedFields.Add(nameof(JobGradeId));
+        }
     }
 
     public string? DirectManagerId
     {
         get => _directManagerId;
-        set { _directManagerId = value; _providedFields.Add(nameof(DirectManagerId)); }
+        set
+        {
+            _directManagerId = value;
+            _providedFields.Add(nameof(DirectManagerId));
+        }
     }
 
     public string? IdentityUserId
     {
         get => _identityUserId;
-        set { _identityUserId = value; _providedFields.Add(nameof(IdentityUserId)); }
+        set
+        {
+            _identityUserId = value;
+            _providedFields.Add(nameof(IdentityUserId));
+        }
     }
 
     public bool? IsActive
     {
         get => _isActive;
-        set { _isActive = value; _providedFields.Add(nameof(IsActive)); }
+        set
+        {
+            _isActive = value;
+            _providedFields.Add(nameof(IsActive));
+        }
     }
 
     public string? Status
     {
         get => _status;
-        set { _status = value; _providedFields.Add(nameof(Status)); }
+        set
+        {
+            _status = value;
+            _providedFields.Add(nameof(Status));
+        }
     }
 
     /// <summary>

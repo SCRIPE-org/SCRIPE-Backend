@@ -8,7 +8,8 @@ using Hrms.Domain.Interfaces;
 
 namespace Hrms.Application.Commands;
 
-public sealed class CreateShiftAssignmentCommandHandler : IRequestHandler<CreateShiftAssignmentCommand, Result<string>>
+public sealed class CreateShiftAssignmentCommandHandler
+    : IRequestHandler<CreateShiftAssignmentCommand, Result<string>>
 {
     private readonly IStaffShiftAssignmentRepository _assignmentRepo;
     private readonly IStaffMemberRepository _staffRepo;
@@ -23,7 +24,8 @@ public sealed class CreateShiftAssignmentCommandHandler : IRequestHandler<Create
         IShiftTemplateRepository shiftRepo,
         IHrmsUnitOfWork unitOfWork,
         ICurrentUser currentUser,
-        IIdEncryptionService idEncryption)
+        IIdEncryptionService idEncryption
+    )
     {
         _assignmentRepo = assignmentRepo;
         _staffRepo = staffRepo;
@@ -33,7 +35,10 @@ public sealed class CreateShiftAssignmentCommandHandler : IRequestHandler<Create
         _idEncryption = idEncryption;
     }
 
-    public async Task<Result<string>> Handle(CreateShiftAssignmentCommand command, CancellationToken ct)
+    public async Task<Result<string>> Handle(
+        CreateShiftAssignmentCommand command,
+        CancellationToken ct
+    )
     {
         var req = command.Request;
         var tenantId = _currentUser.TenantId;
@@ -53,19 +58,32 @@ public sealed class CreateShiftAssignmentCommandHandler : IRequestHandler<Create
         var staff = await _staffRepo.GetByIdAsync(staffMemberId.Value, ct);
         if (staff == null || staff.TenantId != tenantId || staff.IsDeleted)
         {
-            return Error.NotFound(ErrorCodes.NotFound, "Staff member not found or does not belong to your tenant.");
+            return Error.NotFound(
+                ErrorCodes.NotFound,
+                "Staff member not found or does not belong to your tenant."
+            );
         }
 
         var shift = await _shiftRepo.GetByIdAsync(shiftTemplateId.Value, ct);
         if (shift == null || shift.TenantId != tenantId || shift.IsDeleted)
         {
-            return Error.NotFound(ErrorCodes.NotFound, "Shift template not found or does not belong to your tenant.");
+            return Error.NotFound(
+                ErrorCodes.NotFound,
+                "Shift template not found or does not belong to your tenant."
+            );
         }
 
-        var existing = await _assignmentRepo.GetByStaffMemberAndDateAsync(staffMemberId.Value, req.Date, ct);
+        var existing = await _assignmentRepo.GetByStaffMemberAndDateAsync(
+            staffMemberId.Value,
+            req.Date,
+            ct
+        );
         if (existing != null)
         {
-            return Error.Conflict("ShiftAssignmentConflict", "A shift assignment already exists for this staff member on this date.");
+            return Error.Conflict(
+                "ShiftAssignmentConflict",
+                "A shift assignment already exists for this staff member on this date."
+            );
         }
 
         var assignment = new StaffShiftAssignment
@@ -76,7 +94,7 @@ public sealed class CreateShiftAssignmentCommandHandler : IRequestHandler<Create
             Date = req.Date,
             CustomStartTime = req.CustomStartTime,
             CustomEndTime = req.CustomEndTime,
-            Notes = req.Notes
+            Notes = req.Notes,
         };
 
         await _assignmentRepo.AddAsync(assignment, ct);
@@ -86,7 +104,8 @@ public sealed class CreateShiftAssignmentCommandHandler : IRequestHandler<Create
     }
 }
 
-public sealed class UpdateShiftAssignmentCommandHandler : IRequestHandler<UpdateShiftAssignmentCommand, Result>
+public sealed class UpdateShiftAssignmentCommandHandler
+    : IRequestHandler<UpdateShiftAssignmentCommand, Result>
 {
     private readonly IStaffShiftAssignmentRepository _assignmentRepo;
     private readonly IShiftTemplateRepository _shiftRepo;
@@ -99,7 +118,8 @@ public sealed class UpdateShiftAssignmentCommandHandler : IRequestHandler<Update
         IShiftTemplateRepository shiftRepo,
         IHrmsUnitOfWork unitOfWork,
         ICurrentUser currentUser,
-        IIdEncryptionService idEncryption)
+        IIdEncryptionService idEncryption
+    )
     {
         _assignmentRepo = assignmentRepo;
         _shiftRepo = shiftRepo;
@@ -123,7 +143,11 @@ public sealed class UpdateShiftAssignmentCommandHandler : IRequestHandler<Update
         }
 
         var assignment = await _assignmentRepo.GetByIdAsync(id.Value, ct);
-        if (assignment == null || assignment.TenantId != _currentUser.TenantId || assignment.IsDeleted)
+        if (
+            assignment == null
+            || assignment.TenantId != _currentUser.TenantId
+            || assignment.IsDeleted
+        )
         {
             return Error.NotFound(ErrorCodes.NotFound, "Shift assignment not found.");
         }
@@ -144,7 +168,8 @@ public sealed class UpdateShiftAssignmentCommandHandler : IRequestHandler<Update
     }
 }
 
-public sealed class DeleteShiftAssignmentCommandHandler : IRequestHandler<DeleteShiftAssignmentCommand, Result>
+public sealed class DeleteShiftAssignmentCommandHandler
+    : IRequestHandler<DeleteShiftAssignmentCommand, Result>
 {
     private readonly IStaffShiftAssignmentRepository _assignmentRepo;
     private readonly IHrmsUnitOfWork _unitOfWork;
@@ -155,7 +180,8 @@ public sealed class DeleteShiftAssignmentCommandHandler : IRequestHandler<Delete
         IStaffShiftAssignmentRepository assignmentRepo,
         IHrmsUnitOfWork unitOfWork,
         ICurrentUser currentUser,
-        IIdEncryptionService idEncryption)
+        IIdEncryptionService idEncryption
+    )
     {
         _assignmentRepo = assignmentRepo;
         _unitOfWork = unitOfWork;
@@ -172,7 +198,11 @@ public sealed class DeleteShiftAssignmentCommandHandler : IRequestHandler<Delete
         }
 
         var assignment = await _assignmentRepo.GetByIdAsync(id.Value, ct);
-        if (assignment == null || assignment.TenantId != _currentUser.TenantId || assignment.IsDeleted)
+        if (
+            assignment == null
+            || assignment.TenantId != _currentUser.TenantId
+            || assignment.IsDeleted
+        )
         {
             return Error.NotFound(ErrorCodes.NotFound, "Shift assignment not found.");
         }
@@ -183,7 +213,8 @@ public sealed class DeleteShiftAssignmentCommandHandler : IRequestHandler<Delete
     }
 }
 
-public sealed class BulkAssignShiftCommandHandler : IRequestHandler<BulkAssignShiftCommand, Result<int>>
+public sealed class BulkAssignShiftCommandHandler
+    : IRequestHandler<BulkAssignShiftCommand, Result<int>>
 {
     private readonly IStaffShiftAssignmentRepository _assignmentRepo;
     private readonly IStaffMemberRepository _staffRepo;
@@ -198,7 +229,8 @@ public sealed class BulkAssignShiftCommandHandler : IRequestHandler<BulkAssignSh
         IShiftTemplateRepository shiftRepo,
         IHrmsUnitOfWork unitOfWork,
         ICurrentUser currentUser,
-        IIdEncryptionService idEncryption)
+        IIdEncryptionService idEncryption
+    )
     {
         _assignmentRepo = assignmentRepo;
         _staffRepo = staffRepo;
@@ -225,7 +257,10 @@ public sealed class BulkAssignShiftCommandHandler : IRequestHandler<BulkAssignSh
             var decStaffId = _idEncryption.TryDecrypt(encStaffId);
             if (!decStaffId.HasValue || decStaffId.Value == Guid.Empty)
             {
-                return Error.Validation(ErrorCodes.InvalidId, "Invalid staff member identifier in batch.");
+                return Error.Validation(
+                    ErrorCodes.InvalidId,
+                    "Invalid staff member identifier in batch."
+                );
             }
             staffIds.Add(decStaffId.Value);
         }
@@ -248,9 +283,14 @@ public sealed class BulkAssignShiftCommandHandler : IRequestHandler<BulkAssignSh
             foreach (var staffId in staffIds)
             {
                 var staff = await _staffRepo.GetByIdAsync(staffId, ct);
-                if (staff == null || staff.TenantId != tenantId || staff.IsDeleted) continue;
+                if (staff == null || staff.TenantId != tenantId || staff.IsDeleted)
+                    continue;
 
-                var existing = await _assignmentRepo.GetByStaffMemberAndDateAsync(staffId, date, ct);
+                var existing = await _assignmentRepo.GetByStaffMemberAndDateAsync(
+                    staffId,
+                    date,
+                    ct
+                );
                 if (existing != null)
                 {
                     existing.ShiftTemplateId = shiftTemplateId.Value;
@@ -264,7 +304,7 @@ public sealed class BulkAssignShiftCommandHandler : IRequestHandler<BulkAssignSh
                         StaffMemberId = staffId,
                         ShiftTemplateId = shiftTemplateId.Value,
                         Date = date,
-                        Notes = req.Notes
+                        Notes = req.Notes,
                     };
 
                     await _assignmentRepo.AddAsync(assignment, ct);

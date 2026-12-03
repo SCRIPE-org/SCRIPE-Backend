@@ -9,6 +9,5 @@ public enum CompensationComponentFrequency
     MonthlyRecurring = 1,
 
     /// <summary>Single-occurrence payment or deduction effective on the designated date/period.</summary>
-    OneTime = 2
+    OneTime = 2,
 }
-

@@ -12,18 +12,12 @@ public class ShiftTemplateConfiguration : IEntityTypeConfiguration<ShiftTemplate
         builder.HasIndex(e => e.TenantId);
         builder.HasIndex(e => new { e.TenantId, e.Code }).IsUnique();
 
-        builder.Property(e => e.Code)
-            .IsRequired()
-            .HasMaxLength(50);
+        builder.Property(e => e.Code).IsRequired().HasMaxLength(50);
 
-        builder.Property(e => e.Name)
-            .IsRequired()
-            .HasMaxLength(200);
+        builder.Property(e => e.Name).IsRequired().HasMaxLength(200);
 
-        builder.Property(e => e.Description)
-            .HasMaxLength(1000);
+        builder.Property(e => e.Description).HasMaxLength(1000);
 
-        builder.Property(e => e.DurationHours)
-            .HasPrecision(5, 2);
+        builder.Property(e => e.DurationHours).HasPrecision(5, 2);
     }
 }

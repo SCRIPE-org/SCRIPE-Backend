@@ -1,7 +1,7 @@
-using Core.Application.Idempotency;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 using Core.Application.Localization;
 using Hrms.Application.Abstractions;
 using Hrms.Application.DTOs;
@@ -19,7 +19,8 @@ public sealed record RecordPayrollPaymentReferenceCommand(
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 }
 
-public sealed class RecordPayrollPaymentReferenceCommandHandler : IRequestHandler<RecordPayrollPaymentReferenceCommand, Result<PayrollRunDetailResponse>>
+public sealed class RecordPayrollPaymentReferenceCommandHandler
+    : IRequestHandler<RecordPayrollPaymentReferenceCommand, Result<PayrollRunDetailResponse>>
 {
     private readonly IPayrollRunRepository _runRepository;
     private readonly IHrmsUnitOfWork _unitOfWork;
@@ -30,7 +31,8 @@ public sealed class RecordPayrollPaymentReferenceCommandHandler : IRequestHandle
         IPayrollRunRepository runRepository,
         IHrmsUnitOfWork unitOfWork,
         ICurrentUser currentUser,
-        IIdEncryptionService idEncryption)
+        IIdEncryptionService idEncryption
+    )
     {
         _runRepository = runRepository;
         _unitOfWork = unitOfWork;
@@ -38,7 +40,10 @@ public sealed class RecordPayrollPaymentReferenceCommandHandler : IRequestHandle
         _idEncryption = idEncryption;
     }
 
-    public async Task<Result<PayrollRunDetailResponse>> Handle(RecordPayrollPaymentReferenceCommand command, CancellationToken ct)
+    public async Task<Result<PayrollRunDetailResponse>> Handle(
+        RecordPayrollPaymentReferenceCommand command,
+        CancellationToken ct
+    )
     {
         var runId = _idEncryption.TryDecrypt(command.PayrollRunId);
         if (!runId.HasValue)
@@ -55,7 +60,10 @@ public sealed class RecordPayrollPaymentReferenceCommandHandler : IRequestHandle
         if (_currentUser.TenantId.HasValue)
         {
             if (run.TenantId != _currentUser.TenantId)
-                return Error.Forbidden(ErrorCodes.TenantAccessDenied, "Cross-tenant access forbidden.");
+                return Error.Forbidden(
+                    ErrorCodes.TenantAccessDenied,
+                    "Cross-tenant access forbidden."
+                );
         }
         else if (!_currentUser.IsSuperAdmin)
         {
@@ -64,12 +72,18 @@ public sealed class RecordPayrollPaymentReferenceCommandHandler : IRequestHandle
 
         if (run.Status != PayrollRunStatus.Finalized)
         {
-            return Error.Validation("RunNotFinalized", "Payment reference can only be recorded against finalized payroll runs.");
+            return Error.Validation(
+                "RunNotFinalized",
+                "Payment reference can only be recorded against finalized payroll runs."
+            );
         }
 
         if (string.IsNullOrWhiteSpace(command.Request.ReferenceNumber))
         {
-            return Error.Validation("EmptyReferenceNumber", "Payment reference number cannot be empty.");
+            return Error.Validation(
+                "EmptyReferenceNumber",
+                "Payment reference number cannot be empty."
+            );
         }
 
         // Stamped as Unverified / PaymentReported until reconciled by Finance
@@ -77,7 +91,8 @@ public sealed class RecordPayrollPaymentReferenceCommandHandler : IRequestHandle
         run.PaymentReference = command.Request.ReferenceNumber.Trim();
         run.PaymentMethod = command.Request.PaymentMethod.Trim();
         run.PaymentReportedAtUtc = DateTimeOffset.UtcNow;
-        run.PaymentReportedBy = _currentUser.Username ?? _currentUser.Id?.ToString() ?? "Authorized Operator";
+        run.PaymentReportedBy =
+            _currentUser.Username ?? _currentUser.Id?.ToString() ?? "Authorized Operator";
 
         if (!string.IsNullOrWhiteSpace(command.Request.Notes))
         {
@@ -89,33 +104,38 @@ public sealed class RecordPayrollPaymentReferenceCommandHandler : IRequestHandle
         await _runRepository.UpdateRunAsync(run, ct);
         await _unitOfWork.SaveChangesAsync(ct);
 
-        bool canViewSensitive = _currentUser.HasPermission("payroll.view-sensitive") ||
-                                _currentUser.HasPermission("compensation.view");
+        bool canViewSensitive =
+            _currentUser.HasPermission("payroll.view-sensitive")
+            || _currentUser.HasPermission("compensation.view");
 
         var employees = await _runRepository.GetEmployeeResultsByRunIdAsync(run.Id, ct);
         var period = run.PayrollPeriod;
 
-        var employeeSummaries = employees.Select(e => new PayrollEmployeeSummaryDto(
-            _idEncryption.Encrypt(e.Id),
-            _idEncryption.Encrypt(e.StaffMemberId),
-            e.StaffMember?.EmployeeCode ?? string.Empty,
-            e.StaffMember != null ? $"{e.StaffMember.FirstName} {e.StaffMember.LastName}".Trim() : string.Empty,
-            null,
-            e.WageBasis,
-            canViewSensitive ? e.BaseRate : null,
-            canViewSensitive ? e.BaseEarnings : null,
-            canViewSensitive ? e.RecurringAllowances : null,
-            canViewSensitive ? e.OneOffEarnings : null,
-            canViewSensitive ? e.ApprovedOvertimeEarnings : null,
-            canViewSensitive ? e.RecordedDeductions : null,
-            canViewSensitive ? e.GrossEarnings : null,
-            canViewSensitive ? e.EmployeeStatutoryWithholdings : null,
-            canViewSensitive ? e.EmployerStatutoryContributions : null,
-            canViewSensitive ? e.NetPayable : null,
-            e.RequiresReview,
-            e.ReviewReason,
-            IsRedacted: !canViewSensitive
-        )).ToList();
+        var employeeSummaries = employees
+            .Select(e => new PayrollEmployeeSummaryDto(
+                _idEncryption.Encrypt(e.Id),
+                _idEncryption.Encrypt(e.StaffMemberId),
+                e.StaffMember?.EmployeeCode ?? string.Empty,
+                e.StaffMember != null
+                    ? $"{e.StaffMember.FirstName} {e.StaffMember.LastName}".Trim()
+                    : string.Empty,
+                null,
+                e.WageBasis,
+                canViewSensitive ? e.BaseRate : null,
+                canViewSensitive ? e.BaseEarnings : null,
+                canViewSensitive ? e.RecurringAllowances : null,
+                canViewSensitive ? e.OneOffEarnings : null,
+                canViewSensitive ? e.ApprovedOvertimeEarnings : null,
+                canViewSensitive ? e.RecordedDeductions : null,
+                canViewSensitive ? e.GrossEarnings : null,
+                canViewSensitive ? e.EmployeeStatutoryWithholdings : null,
+                canViewSensitive ? e.EmployerStatutoryContributions : null,
+                canViewSensitive ? e.NetPayable : null,
+                e.RequiresReview,
+                e.ReviewReason,
+                IsRedacted: !canViewSensitive
+            ))
+            .ToList();
 
         var response = new PayrollRunDetailResponse(
             _idEncryption.Encrypt(run.Id),

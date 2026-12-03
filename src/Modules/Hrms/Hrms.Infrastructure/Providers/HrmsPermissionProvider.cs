@@ -181,6 +181,7 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 RequiredFeature: "Hrms.Enabled"
             ),
         };
+
     private static IEnumerable<PermissionDefinition> GetCompensationAndOverviewPermissions() =>
         new List<PermissionDefinition>
         {
@@ -207,7 +208,6 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 RequiredModule: "Hrms",
                 RequiredFeature: "Hrms.Enabled"
             ),
-
             // ── Compensation Components ──
             new(
                 Resource: "compensation-components",
@@ -231,7 +231,6 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 RequiredModule: "Hrms",
                 RequiredFeature: "Hrms.Enabled"
             ),
-
             // ── HR Overview & Reports ──
             new(
                 Resource: "hrms-overview",
@@ -255,7 +254,6 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 RequiredModule: "Hrms",
                 RequiredFeature: "Hrms.Enabled"
             ),
-
             // ── Payroll & Gross Earnings ──
             new(
                 Resource: "payroll",

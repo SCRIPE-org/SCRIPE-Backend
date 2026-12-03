@@ -32,13 +32,17 @@ public sealed class CrossModuleReaderFailClosedTests
     [Fact]
     public void IBranchReader_HasExactlyOneImplementationAndItIsNotANoOp()
     {
-        AssertExactlyOneRealImplementation<IBranchReader>(typeof(OrganizationCore.Infrastructure.Services.BranchReader));
+        AssertExactlyOneRealImplementation<IBranchReader>(
+            typeof(OrganizationCore.Infrastructure.Services.BranchReader)
+        );
     }
 
     [Fact]
     public void IDepartmentReader_HasExactlyOneImplementationAndItIsNotANoOp()
     {
-        AssertExactlyOneRealImplementation<IDepartmentReader>(typeof(OrganizationCore.Infrastructure.Services.DepartmentReader));
+        AssertExactlyOneRealImplementation<IDepartmentReader>(
+            typeof(OrganizationCore.Infrastructure.Services.DepartmentReader)
+        );
     }
 
     [Fact]

@@ -19,7 +19,8 @@ public class CompensationComponent : AuditableEntity<Guid>, ITenantAwareEntity
     public CompensationComponentCategory Category { get; set; }
 
     /// <summary>Recurrence: MonthlyRecurring or OneTime.</summary>
-    public CompensationComponentFrequency Frequency { get; set; } = CompensationComponentFrequency.MonthlyRecurring;
+    public CompensationComponentFrequency Frequency { get; set; } =
+        CompensationComponentFrequency.MonthlyRecurring;
 
     /// <summary>Descriptive title or name of the component.</summary>
     public string Title { get; set; } = string.Empty;
@@ -61,4 +62,3 @@ public class CompensationComponent : AuditableEntity<Guid>, ITenantAwareEntity
     // Navigation property within HRMS
     public virtual StaffMember? StaffMember { get; set; }
 }
-

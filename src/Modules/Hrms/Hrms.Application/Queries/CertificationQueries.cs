@@ -25,7 +25,8 @@ public sealed record GetCertificationsQuery(
 /// </summary>
 public sealed record GetCertificationByIdQuery(string Id)
     : IQuery<Result<CertificationResponse>>,
-        ICacheable, IRequireFeature
+        ICacheable,
+        IRequireFeature
 {
     public string RequiredFeatureName => "Hrms.Enabled";
     public string CacheKey => $"Certifications:{Id}";

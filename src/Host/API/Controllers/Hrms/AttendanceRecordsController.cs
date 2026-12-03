@@ -37,9 +37,20 @@ public class AttendanceRecordsController : ControllerBase
         [FromQuery] string? staffMemberId = null,
         [FromQuery] string? sortBy = null,
         [FromQuery] string? sortDirection = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
-        var result = await _mediator.Send(new GetAttendanceRecordsQuery(startDate, endDate, branchId, staffMemberId, sortBy, sortDirection), ct);
+        var result = await _mediator.Send(
+            new GetAttendanceRecordsQuery(
+                startDate,
+                endDate,
+                branchId,
+                staffMemberId,
+                sortBy,
+                sortDirection
+            ),
+            ct
+        );
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
@@ -55,7 +66,8 @@ public class AttendanceRecordsController : ControllerBase
     [PermissionRequired("attendance-records.create")]
     public async Task<IActionResult> Create(
         [FromBody] CreateManualAttendancePunchRequest request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var result = await _mediator.Send(new CreateManualAttendancePunchCommand(request), ct);
         return result.IsSuccess ? Ok(new { id = result.Value }) : this.ErrorResult(result.Error);
@@ -66,7 +78,8 @@ public class AttendanceRecordsController : ControllerBase
     public async Task<IActionResult> Update(
         string id,
         [FromBody] UpdateAttendancePunchRequest request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var result = await _mediator.Send(new UpdateAttendancePunchCommand(id, request), ct);
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
@@ -76,9 +89,13 @@ public class AttendanceRecordsController : ControllerBase
     [PermissionRequired("attendance-records.import")]
     public async Task<IActionResult> PreviewCsv(
         [FromBody] ImportAttendanceCsvRequest request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
-        var result = await _mediator.Send(new PreviewAttendanceCsvImportCommand(request.CsvContent, request.DefaultTimezone), ct);
+        var result = await _mediator.Send(
+            new PreviewAttendanceCsvImportCommand(request.CsvContent, request.DefaultTimezone),
+            ct
+        );
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
@@ -86,7 +103,8 @@ public class AttendanceRecordsController : ControllerBase
     [PermissionRequired("attendance-records.import")]
     public async Task<IActionResult> ImportCsv(
         [FromBody] ImportAttendanceCsvRequest request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var result = await _mediator.Send(new ImportAttendanceCsvCommand(request), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
@@ -99,7 +117,8 @@ public class AttendanceRecordsController : ControllerBase
     public async Task<IActionResult> SubmitCorrection(
         string id,
         [FromBody] SubmitAttendanceCorrectionRequest request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var result = await _mediator.Send(new SubmitAttendanceCorrectionCommand(id, request), ct);
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
@@ -111,9 +130,13 @@ public class AttendanceRecordsController : ControllerBase
         string id,
         [FromQuery] string? sortBy = null,
         [FromQuery] string? sortDirection = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
-        var result = await _mediator.Send(new GetAttendanceCorrectionsQuery(id, sortBy, sortDirection), ct);
+        var result = await _mediator.Send(
+            new GetAttendanceCorrectionsQuery(id, sortBy, sortDirection),
+            ct
+        );
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
@@ -122,7 +145,8 @@ public class AttendanceRecordsController : ControllerBase
     public async Task<IActionResult> ApproveOvertime(
         string id,
         [FromBody] ApproveOvertimeRequest request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var result = await _mediator.Send(new ApproveOvertimeCommand(id, request), ct);
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
@@ -132,7 +156,8 @@ public class AttendanceRecordsController : ControllerBase
     [PermissionRequired("attendance-records.confirm-absence")]
     public async Task<IActionResult> ConfirmAbsence(
         [FromBody] ConfirmAbsenceRequest request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var result = await _mediator.Send(new ConfirmAbsenceCommand(request), ct);
         return result.IsSuccess ? Ok(new { id = result.Value }) : this.ErrorResult(result.Error);
@@ -148,9 +173,20 @@ public class AttendanceRecordsController : ControllerBase
         [FromQuery] string? staffMemberId = null,
         [FromQuery] string? sortBy = null,
         [FromQuery] string? sortDirection = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
-        var result = await _mediator.Send(new GetPeriodAttendanceSummaryQuery(startDate, endDate, branchId, staffMemberId, sortBy, sortDirection), ct);
+        var result = await _mediator.Send(
+            new GetPeriodAttendanceSummaryQuery(
+                startDate,
+                endDate,
+                branchId,
+                staffMemberId,
+                sortBy,
+                sortDirection
+            ),
+            ct
+        );
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 }

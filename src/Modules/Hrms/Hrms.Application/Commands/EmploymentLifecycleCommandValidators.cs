@@ -20,13 +20,16 @@ public sealed class ChangeEmployeeJobCommandValidator : AbstractValidator<Change
     {
         RuleFor(v => v.StaffMemberId).NotEmpty();
         RuleFor(v => v.EffectiveDate).NotEmpty();
-        RuleFor(v => v.NewJobTitle).MaximumLength(200).When(v => !string.IsNullOrEmpty(v.NewJobTitle));
+        RuleFor(v => v.NewJobTitle)
+            .MaximumLength(200)
+            .When(v => !string.IsNullOrEmpty(v.NewJobTitle));
         RuleFor(v => v.Reason).MaximumLength(200).When(v => !string.IsNullOrEmpty(v.Reason));
         RuleFor(v => v.Notes).MaximumLength(1000).When(v => !string.IsNullOrEmpty(v.Notes));
     }
 }
 
-public sealed class ChangeEmployeeManagerCommandValidator : AbstractValidator<ChangeEmployeeManagerCommand>
+public sealed class ChangeEmployeeManagerCommandValidator
+    : AbstractValidator<ChangeEmployeeManagerCommand>
 {
     public ChangeEmployeeManagerCommandValidator()
     {
@@ -43,7 +46,7 @@ public sealed class EvaluateProbationCommandValidator : AbstractValidator<Evalua
     {
         "Passed",
         "Extended",
-        "Failed"
+        "Failed",
     };
 
     public EvaluateProbationCommandValidator()
@@ -63,13 +66,16 @@ public sealed class EvaluateProbationCommandValidator : AbstractValidator<Evalua
     }
 }
 
-public sealed class TerminateEmploymentCommandValidator : AbstractValidator<TerminateEmploymentCommand>
+public sealed class TerminateEmploymentCommandValidator
+    : AbstractValidator<TerminateEmploymentCommand>
 {
     public TerminateEmploymentCommandValidator()
     {
         RuleFor(v => v.StaffMemberId).NotEmpty();
         RuleFor(v => v.EndDate).NotEmpty();
         RuleFor(v => v.TerminationReason).NotEmpty().MaximumLength(100);
-        RuleFor(v => v.TerminationNotes).MaximumLength(1000).When(v => !string.IsNullOrEmpty(v.TerminationNotes));
+        RuleFor(v => v.TerminationNotes)
+            .MaximumLength(1000)
+            .When(v => !string.IsNullOrEmpty(v.TerminationNotes));
     }
 }

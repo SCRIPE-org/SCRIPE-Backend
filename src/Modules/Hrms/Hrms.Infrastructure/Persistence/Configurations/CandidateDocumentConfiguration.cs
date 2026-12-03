@@ -12,24 +12,21 @@ public class CandidateDocumentConfiguration : IEntityTypeConfiguration<Candidate
 
         builder.HasIndex(e => e.TenantId);
         builder.HasIndex(e => e.CandidateId);
-        builder.HasIndex(e => new { e.TenantId, e.CandidateId, e.DocumentType });
+        builder.HasIndex(e => new
+        {
+            e.TenantId,
+            e.CandidateId,
+            e.DocumentType,
+        });
 
-        builder.Property(e => e.Title)
-            .IsRequired()
-            .HasMaxLength(200);
+        builder.Property(e => e.Title).IsRequired().HasMaxLength(200);
 
-        builder.Property(e => e.DocumentMediaId)
-            .IsRequired()
-            .HasMaxLength(300);
+        builder.Property(e => e.DocumentMediaId).IsRequired().HasMaxLength(300);
 
-        builder.Property(e => e.FileName)
-            .IsRequired()
-            .HasMaxLength(260);
+        builder.Property(e => e.FileName).IsRequired().HasMaxLength(260);
 
-        builder.Property(e => e.MimeType)
-            .HasMaxLength(150);
+        builder.Property(e => e.MimeType).HasMaxLength(150);
 
-        builder.Property(e => e.Notes)
-            .HasMaxLength(1000);
+        builder.Property(e => e.Notes).HasMaxLength(1000);
     }
 }

@@ -12,15 +12,14 @@ public static class HrmsBranchScopeHelper
     public const string BranchOverridePermission = "branches.scope-override";
 
     public static bool IsTenantWideBypass(ICurrentUser? currentUser) =>
-        currentUser is null ||
-        currentUser.IsSystemProtectedAdmin ||
-        currentUser.IsSuperAdmin;
+        currentUser is null || currentUser.IsSystemProtectedAdmin || currentUser.IsSuperAdmin;
 
     public static async Task<bool> CanAccessExplicitBranchAsync(
         IOperationalScopeAccessResolver? scopeResolver,
         ICurrentUser? currentUser,
         Guid branchId,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         if (scopeResolver is null || IsTenantWideBypass(currentUser))
         {
@@ -36,7 +35,8 @@ public static class HrmsBranchScopeHelper
             tenantId,
             branchId,
             BranchOverridePermission,
-            ct);
+            ct
+        );
     }
 
     /// <summary>
@@ -48,7 +48,8 @@ public static class HrmsBranchScopeHelper
         IOperationalScopeAccessResolver? scopeResolver,
         ICurrentUser? currentUser,
         IEnumerable<Guid> candidateBranchIds,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         if (scopeResolver is null || IsTenantWideBypass(currentUser))
         {
@@ -75,18 +76,28 @@ public static class HrmsBranchScopeHelper
             tenantId,
             distinct,
             BranchOverridePermission,
-            ct);
+            ct
+        );
 
         return allowed.ToHashSet();
     }
 
-    public static async Task<(bool ShortCircuitEmpty, IReadOnlyCollection<Guid>? AllowedBranchIds, bool PostFilterFallback)> ResolveListBranchFilterAsync(
+    public static async Task<(
+        bool ShortCircuitEmpty,
+        IReadOnlyCollection<Guid>? AllowedBranchIds,
+        bool PostFilterFallback
+    )> ResolveListBranchFilterAsync(
         IOperationalScopeAccessResolver? scopeResolver,
         ICurrentUser? currentUser,
         Func<CancellationToken, Task<IReadOnlyList<Guid>?>> getDistinctTenantBranches,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
-        if (scopeResolver is null || IsTenantWideBypass(currentUser) || currentUser!.HasPermission(BranchOverridePermission))
+        if (
+            scopeResolver is null
+            || IsTenantWideBypass(currentUser)
+            || currentUser!.HasPermission(BranchOverridePermission)
+        )
         {
             return (false, null, false);
         }
@@ -112,15 +123,14 @@ public static class HrmsBranchScopeHelper
             tenantId,
             nonEmpty,
             BranchOverridePermission,
-            ct);
+            ct
+        );
 
         if (allowed.Count == 0)
         {
             return (true, Array.Empty<Guid>(), false);
         }
 
-        return allowed.Count < nonEmpty.Count
-            ? (false, allowed, false)
-            : (false, null, false);
+        return allowed.Count < nonEmpty.Count ? (false, allowed, false) : (false, null, false);
     }
 }

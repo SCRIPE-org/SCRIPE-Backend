@@ -44,5 +44,8 @@ public class StaffDocument : AuditableEntity<Guid>, ITenantAwareEntity
     /// <summary>
     /// Informational indicator: expiring within 30 days
     /// </summary>
-    public bool ExpiringSoon => ExpiryDate.HasValue && !IsExpired && (ExpiryDate.Value.Date - DateTime.UtcNow.Date).TotalDays <= 30;
+    public bool ExpiringSoon =>
+        ExpiryDate.HasValue
+        && !IsExpired
+        && (ExpiryDate.Value.Date - DateTime.UtcNow.Date).TotalDays <= 30;
 }

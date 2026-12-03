@@ -41,10 +41,14 @@ public class PublicHolidaysController : ControllerBase
         [FromQuery] string? branchId = null,
         [FromQuery] string? sortBy = null,
         [FromQuery] string? sortDirection = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var targetYear = year ?? DateTime.UtcNow.Year;
-        var result = await _mediator.Send(new GetPublicHolidaysQuery(targetYear, branchId, sortBy, sortDirection), ct);
+        var result = await _mediator.Send(
+            new GetPublicHolidaysQuery(targetYear, branchId, sortBy, sortDirection),
+            ct
+        );
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
@@ -53,7 +57,10 @@ public class PublicHolidaysController : ControllerBase
     /// </summary>
     [HttpPost]
     [PermissionRequired("public-holidays.manage")]
-    public async Task<IActionResult> Create([FromBody] CreatePublicHolidayRequest request, CancellationToken ct = default)
+    public async Task<IActionResult> Create(
+        [FromBody] CreatePublicHolidayRequest request,
+        CancellationToken ct = default
+    )
     {
         var result = await _mediator.Send(new CreatePublicHolidayCommand(request), ct);
         return result.IsSuccess ? StatusCode(201, result.Value) : this.ErrorResult(result.Error);
@@ -64,7 +71,11 @@ public class PublicHolidaysController : ControllerBase
     /// </summary>
     [HttpPut("{id}")]
     [PermissionRequired("public-holidays.manage")]
-    public async Task<IActionResult> Update(string id, [FromBody] UpdatePublicHolidayRequest request, CancellationToken ct = default)
+    public async Task<IActionResult> Update(
+        string id,
+        [FromBody] UpdatePublicHolidayRequest request,
+        CancellationToken ct = default
+    )
     {
         var result = await _mediator.Send(new UpdatePublicHolidayCommand(id, request), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);

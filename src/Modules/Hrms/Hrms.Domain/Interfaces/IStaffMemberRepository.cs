@@ -12,12 +12,13 @@ public interface IStaffMemberRepository : IRepository<StaffMember, Guid>
     /// Get paginated list of staffMembers with optional search
     /// </summary>
     Task<(IReadOnlyList<StaffMember> Items, int TotalCount)> GetPagedAsync(
-          int page,
-          int pageSize,
-          string? search = null,
-          string? sortBy = null,
-          string? sortDirection = null,
-          CancellationToken ct = default);
+        int page,
+        int pageSize,
+        string? search = null,
+        string? sortBy = null,
+        string? sortDirection = null,
+        CancellationToken ct = default
+    );
 
     /// <summary>Lookup-specific page with the resolved tenant predicate applied before count and paging.</summary>
     Task<(IReadOnlyList<StaffMember> Items, int TotalCount)> GetLookupPagedAsync(
@@ -29,14 +30,16 @@ public interface IStaffMemberRepository : IRepository<StaffMember, Guid>
         IReadOnlyList<Guid>? tenantIds,
         bool includePlatformRows,
         IReadOnlyList<string>? emailSearchAliases = null,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     /// <summary>Resolve a lookup row against the same registry-authorized tenant scope as paged search.</summary>
     Task<StaffMember?> GetLookupByIdAsync(
         Guid staffMemberId,
         IReadOnlyList<Guid>? tenantIds,
         bool includePlatformRows,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Scoped Employee Directory query supporting branch, department, and status filters.
@@ -50,7 +53,8 @@ public interface IStaffMemberRepository : IRepository<StaffMember, Guid>
         string? status = null,
         string? sortBy = null,
         string? sortDirection = null,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// FLS-filtered overload of <see cref="GetScopedPagedAsync"/> excluding restricted search columns.
@@ -69,7 +73,8 @@ public interface IStaffMemberRepository : IRepository<StaffMember, Guid>
         bool includeLastName,
         bool includeEmployeeCode,
         bool includeEmail,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     Task<IReadOnlyList<Guid>?> GetDistinctHomeBranchIdsAsync(CancellationToken ct = default) =>
         Task.FromResult<IReadOnlyList<Guid>?>(null);
@@ -88,10 +93,24 @@ public interface IStaffMemberRepository : IRepository<StaffMember, Guid>
         bool includeLastName,
         bool includeEmployeeCode,
         bool includeEmail,
-        CancellationToken ct = default) =>
+        CancellationToken ct = default
+    ) =>
         GetScopedPagedFilteredAsync(
-            page, pageSize, search, null, primaryDepartmentId, status, sortBy, sortDirection,
-            includeFullName, includeFirstName, includeLastName, includeEmployeeCode, includeEmail, ct);
+            page,
+            pageSize,
+            search,
+            null,
+            primaryDepartmentId,
+            status,
+            sortBy,
+            sortDirection,
+            includeFullName,
+            includeFirstName,
+            includeLastName,
+            includeEmployeeCode,
+            includeEmail,
+            ct
+        );
 
     /// <summary>
     /// Generates or calculates the next sequential employee code for the specified tenant (e.g., EMP-000001).
@@ -101,7 +120,11 @@ public interface IStaffMemberRepository : IRepository<StaffMember, Guid>
     /// <summary>
     /// Checks if setting candidateManagerId as manager for staffMemberId would produce a circular dependency.
     /// </summary>
-    Task<bool> CheckManagerCycleAsync(Guid staffMemberId, Guid candidateManagerId, CancellationToken ct = default);
+    Task<bool> CheckManagerCycleAsync(
+        Guid staffMemberId,
+        Guid candidateManagerId,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Checks if a JobDefinition is currently referenced by any active or inactive staff member.
@@ -116,10 +139,17 @@ public interface IStaffMemberRepository : IRepository<StaffMember, Guid>
     /// <summary>
     /// Finds a staff member by employee code within the specified tenant.
     /// </summary>
-    Task<StaffMember?> GetByCodeAsync(string employeeCode, Guid? tenantId, CancellationToken ct = default);
+    Task<StaffMember?> GetByCodeAsync(
+        string employeeCode,
+        Guid? tenantId,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Retrieves a list of staff members by their unique IDs.
     /// </summary>
-    Task<IReadOnlyList<StaffMember>> GetByIdsAsync(IEnumerable<Guid> ids, CancellationToken ct = default);
+    Task<IReadOnlyList<StaffMember>> GetByIdsAsync(
+        IEnumerable<Guid> ids,
+        CancellationToken ct = default
+    );
 }

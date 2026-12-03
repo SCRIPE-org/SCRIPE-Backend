@@ -1,4 +1,3 @@
-using Hrms.Application.Mapping;
 using AstraFlow.Mapper;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
@@ -7,17 +6,21 @@ using Core.Application.Localization;
 using Hrms.Application.Abstractions;
 using Hrms.Application.Common;
 using Hrms.Application.DTOs;
+using Hrms.Application.Mapping;
 using Hrms.Domain.Entities;
 using Hrms.Domain.Interfaces;
 
 namespace Hrms.Application.Queries;
 
-public sealed record GetStaffPersonalRecordQuery(string StaffMemberId) : IQuery<Result<StaffPersonalRecordResponse?>>, IRequireFeature
+public sealed record GetStaffPersonalRecordQuery(string StaffMemberId)
+    : IQuery<Result<StaffPersonalRecordResponse?>>,
+        IRequireFeature
 {
     public string RequiredFeatureName => "Hrms.Enabled";
 }
 
-public sealed class GetStaffPersonalRecordQueryHandler : IRequestHandler<GetStaffPersonalRecordQuery, Result<StaffPersonalRecordResponse?>>
+public sealed class GetStaffPersonalRecordQueryHandler
+    : IRequestHandler<GetStaffPersonalRecordQuery, Result<StaffPersonalRecordResponse?>>
 {
     private readonly IStaffMemberRepository _staffRepository;
     private readonly IStaffPersonalRecordRepository _personalRecordRepository;
@@ -30,7 +33,8 @@ public sealed class GetStaffPersonalRecordQueryHandler : IRequestHandler<GetStaf
         IStaffPersonalRecordRepository personalRecordRepository,
         IIdEncryptionService idEncryption,
         SecureIdMapper ids,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser
+    )
     {
         _staffRepository = staffRepository;
         _personalRecordRepository = personalRecordRepository;
@@ -39,7 +43,10 @@ public sealed class GetStaffPersonalRecordQueryHandler : IRequestHandler<GetStaf
         _currentUser = currentUser;
     }
 
-    public async Task<Result<StaffPersonalRecordResponse?>> Handle(GetStaffPersonalRecordQuery request, CancellationToken ct)
+    public async Task<Result<StaffPersonalRecordResponse?>> Handle(
+        GetStaffPersonalRecordQuery request,
+        CancellationToken ct
+    )
     {
         var staffId = _idEncryption.TryDecrypt(request.StaffMemberId);
         if (!staffId.HasValue || staffId == Guid.Empty)
@@ -56,7 +63,10 @@ public sealed class GetStaffPersonalRecordQueryHandler : IRequestHandler<GetStaf
         if (_currentUser.TenantId.HasValue)
         {
             if (staff.TenantId != _currentUser.TenantId)
-                return Error.Forbidden(ErrorCodes.TenantAccessDenied, "Cross-tenant access forbidden.");
+                return Error.Forbidden(
+                    ErrorCodes.TenantAccessDenied,
+                    "Cross-tenant access forbidden."
+                );
         }
         else if (!_currentUser.IsSuperAdmin)
         {
@@ -70,7 +80,11 @@ public sealed class GetStaffPersonalRecordQueryHandler : IRequestHandler<GetStaf
         }
 
         var dto = record.ToResponse(_ids);
-        var canViewSensitive = _currentUser.IsSuperAdmin || _currentUser.HasPermission("personal-records.view-sensitive");
-        return Result.Success<StaffPersonalRecordResponse?>(PersonalRecordMaskingHelper.ApplyMasking(dto, canViewSensitive));
+        var canViewSensitive =
+            _currentUser.IsSuperAdmin
+            || _currentUser.HasPermission("personal-records.view-sensitive");
+        return Result.Success<StaffPersonalRecordResponse?>(
+            PersonalRecordMaskingHelper.ApplyMasking(dto, canViewSensitive)
+        );
     }
 }

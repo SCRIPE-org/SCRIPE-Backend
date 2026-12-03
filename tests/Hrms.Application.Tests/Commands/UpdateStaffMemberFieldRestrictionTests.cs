@@ -1,8 +1,8 @@
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Behaviors;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Assertions;
 using Hrms.Application.Abstractions;
 using Hrms.Application.Commands;
 using Hrms.Domain.Interfaces;
@@ -29,15 +29,20 @@ public sealed class UpdateStaffMemberFieldRestrictionTests
     private readonly IUserReader _userReader = Substitute.For<IUserReader>();
     private readonly IBranchReader _branchReader = Substitute.For<IBranchReader>();
     private readonly IDepartmentReader _departmentReader = Substitute.For<IDepartmentReader>();
-    private readonly IJobDefinitionRepository _jobDefinitionRepository = Substitute.For<IJobDefinitionRepository>();
-    private readonly IJobGradeRepository _jobGradeRepository = Substitute.For<IJobGradeRepository>();
+    private readonly IJobDefinitionRepository _jobDefinitionRepository =
+        Substitute.For<IJobDefinitionRepository>();
+    private readonly IJobGradeRepository _jobGradeRepository =
+        Substitute.For<IJobGradeRepository>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver =
         Substitute.For<IRestrictedFieldsResolver>();
 
     private readonly UpdateStaffMemberCommandHandler _handler;
-    private readonly FieldRestrictionEnforcementBehavior<UpdateStaffMemberCommand, Result> _behavior;
+    private readonly FieldRestrictionEnforcementBehavior<
+        UpdateStaffMemberCommand,
+        Result
+    > _behavior;
     private readonly Entity _entity;
 
     private readonly Guid _id = Guid.NewGuid();
@@ -65,9 +70,18 @@ public sealed class UpdateStaffMemberFieldRestrictionTests
         _repository.GetByIdAsync(_id, Arg.Any<CancellationToken>()).Returns(_entity);
 
         _handler = new UpdateStaffMemberCommandHandler(
-            _repository, _idEncryption, _unitOfWork, _adminReader, _userReader,
-            _branchReader, _departmentReader, _jobDefinitionRepository, _jobGradeRepository,
-            _localizer, _currentUser);
+            _repository,
+            _idEncryption,
+            _unitOfWork,
+            _adminReader,
+            _userReader,
+            _branchReader,
+            _departmentReader,
+            _jobDefinitionRepository,
+            _jobGradeRepository,
+            _localizer,
+            _currentUser
+        );
 
         _restrictedFieldsResolver
             .GetRestrictedFieldsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
@@ -101,7 +115,14 @@ public sealed class UpdateStaffMemberFieldRestrictionTests
         SetRestrictedFields("staff-members"); // nothing restricted for "staff-members"
 
         var command = new UpdateStaffMemberCommand(
-            EncryptedId, null, "Layla", "Haddad", "new@academy.eg", JobTitle: "Head Coach", IsActive: true);
+            EncryptedId,
+            null,
+            "Layla",
+            "Haddad",
+            "new@academy.eg",
+            JobTitle: "Head Coach",
+            IsActive: true
+        );
 
         var result = await RunThroughBehavior(command);
 
@@ -117,7 +138,14 @@ public sealed class UpdateStaffMemberFieldRestrictionTests
         SetRestrictedFields("staff-members", "Email");
 
         var command = new UpdateStaffMemberCommand(
-            EncryptedId, null, "Layla", "Haddad", "attacker@academy.eg", JobTitle: "Head Coach", IsActive: true);
+            EncryptedId,
+            null,
+            "Layla",
+            "Haddad",
+            "attacker@academy.eg",
+            JobTitle: "Head Coach",
+            IsActive: true
+        );
 
         var result = await RunThroughBehavior(command);
 
@@ -141,7 +169,14 @@ public sealed class UpdateStaffMemberFieldRestrictionTests
             .Returns(Task.FromResult(new HashSet<string>(StringComparer.OrdinalIgnoreCase)));
 
         var command = new UpdateStaffMemberCommand(
-            EncryptedId, null, "Layla", "Haddad", "new@academy.eg", JobTitle: "Head Coach", IsActive: true);
+            EncryptedId,
+            null,
+            "Layla",
+            "Haddad",
+            "new@academy.eg",
+            JobTitle: "Head Coach",
+            IsActive: true
+        );
 
         var result = await RunThroughBehavior(command);
 
@@ -156,7 +191,14 @@ public sealed class UpdateStaffMemberFieldRestrictionTests
         SetRestrictedFields("staff-members", "Email");
 
         var command = new UpdateStaffMemberCommand(
-            EncryptedId, null, "Layla", "Haddad", null, JobTitle: "Head Coach", IsActive: true); // Email omitted
+            EncryptedId,
+            null,
+            "Layla",
+            "Haddad",
+            null,
+            JobTitle: "Head Coach",
+            IsActive: true
+        ); // Email omitted
 
         var result = await RunThroughBehavior(command);
 

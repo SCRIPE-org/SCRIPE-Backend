@@ -401,7 +401,10 @@ public sealed class RegisterChildAthleteCommandHandler
         if (!guardianPhoneCheck.IsValid || string.IsNullOrWhiteSpace(guardianPhoneCheck.Normalized))
         {
             return Result.Failure<AthleteDto>(
-                Error.Validation("GuardianPhone", guardianPhoneCheck.ErrorMessage ?? "Invalid guardian phone number.")
+                Error.Validation(
+                    "GuardianPhone",
+                    guardianPhoneCheck.ErrorMessage ?? "Invalid guardian phone number."
+                )
             );
         }
 
@@ -411,7 +414,10 @@ public sealed class RegisterChildAthleteCommandHandler
         if (!emergencyPhoneCheck.IsValid)
         {
             return Result.Failure<AthleteDto>(
-                Error.Validation("EmergencyContactPhone", emergencyPhoneCheck.ErrorMessage ?? "Invalid emergency contact phone number.")
+                Error.Validation(
+                    "EmergencyContactPhone",
+                    emergencyPhoneCheck.ErrorMessage ?? "Invalid emergency contact phone number."
+                )
             );
         }
 
@@ -427,7 +433,10 @@ public sealed class RegisterChildAthleteCommandHandler
             if (!nationalIdCheck.IsValid)
             {
                 return Result.Failure<AthleteDto>(
-                    Error.Validation("NationalId", nationalIdCheck.ErrorMessage ?? "Invalid Egyptian National ID.")
+                    Error.Validation(
+                        "NationalId",
+                        nationalIdCheck.ErrorMessage ?? "Invalid Egyptian National ID."
+                    )
                 );
             }
         }
@@ -706,7 +715,11 @@ public sealed class RegisterAdultAthleteCommandHandler
         if (!phoneCheck.IsValid || string.IsNullOrWhiteSpace(phoneCheck.Normalized))
         {
             return Result.Failure<AthleteDto>(
-                Error.Validation("PhoneNumber", phoneCheck.ErrorMessage ?? "Contact phone number is required and must be valid for adult athletes.")
+                Error.Validation(
+                    "PhoneNumber",
+                    phoneCheck.ErrorMessage
+                        ?? "Contact phone number is required and must be valid for adult athletes."
+                )
             );
         }
 
@@ -716,7 +729,10 @@ public sealed class RegisterAdultAthleteCommandHandler
         if (!emergencyPhoneCheck.IsValid)
         {
             return Result.Failure<AthleteDto>(
-                Error.Validation("EmergencyContactPhone", emergencyPhoneCheck.ErrorMessage ?? "Invalid emergency contact phone number.")
+                Error.Validation(
+                    "EmergencyContactPhone",
+                    emergencyPhoneCheck.ErrorMessage ?? "Invalid emergency contact phone number."
+                )
             );
         }
 
@@ -732,7 +748,10 @@ public sealed class RegisterAdultAthleteCommandHandler
             if (!nationalIdCheck.IsValid)
             {
                 return Result.Failure<AthleteDto>(
-                    Error.Validation("NationalId", nationalIdCheck.ErrorMessage ?? "Invalid Egyptian National ID.")
+                    Error.Validation(
+                        "NationalId",
+                        nationalIdCheck.ErrorMessage ?? "Invalid Egyptian National ID."
+                    )
                 );
             }
         }
@@ -1133,7 +1152,10 @@ public sealed class LinkSiblingAthleteCommandHandler
         if (!guardianPhoneCheck.IsValid || string.IsNullOrWhiteSpace(guardianPhoneCheck.Normalized))
         {
             return Result.Failure<AthleteDto>(
-                Error.Validation("GuardianPhone", guardianPhoneCheck.ErrorMessage ?? "Invalid guardian phone number.")
+                Error.Validation(
+                    "GuardianPhone",
+                    guardianPhoneCheck.ErrorMessage ?? "Invalid guardian phone number."
+                )
             );
         }
 
@@ -1143,7 +1165,10 @@ public sealed class LinkSiblingAthleteCommandHandler
         if (!emergencyPhoneCheck.IsValid)
         {
             return Result.Failure<AthleteDto>(
-                Error.Validation("EmergencyContactPhone", emergencyPhoneCheck.ErrorMessage ?? "Invalid emergency contact phone number.")
+                Error.Validation(
+                    "EmergencyContactPhone",
+                    emergencyPhoneCheck.ErrorMessage ?? "Invalid emergency contact phone number."
+                )
             );
         }
 
@@ -1159,7 +1184,10 @@ public sealed class LinkSiblingAthleteCommandHandler
             if (!nationalIdCheck.IsValid)
             {
                 return Result.Failure<AthleteDto>(
-                    Error.Validation("NationalId", nationalIdCheck.ErrorMessage ?? "Invalid Egyptian National ID.")
+                    Error.Validation(
+                        "NationalId",
+                        nationalIdCheck.ErrorMessage ?? "Invalid Egyptian National ID."
+                    )
                 );
             }
         }

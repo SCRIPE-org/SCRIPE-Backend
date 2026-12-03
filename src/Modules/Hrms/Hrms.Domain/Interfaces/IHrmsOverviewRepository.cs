@@ -99,12 +99,17 @@ public record ExpiringContractRow(
 
 public interface IHrmsOverviewRepository
 {
-    Task<HrmsOverviewRawData> GetOverviewDataAsync(DateOnly asOfDate, Guid? branchId, CancellationToken ct = default);
+    Task<HrmsOverviewRawData> GetOverviewDataAsync(
+        DateOnly asOfDate,
+        Guid? branchId,
+        CancellationToken ct = default
+    );
 
     Task<HrmsOverviewRawData> GetOverviewDataByBranchesAsync(
         DateOnly asOfDate,
         IReadOnlyCollection<Guid> allowedBranchIds,
-        CancellationToken ct = default) => GetOverviewDataAsync(asOfDate, null, ct);
+        CancellationToken ct = default
+    ) => GetOverviewDataAsync(asOfDate, null, ct);
 
     Task<(List<WorkforceCensusRow> Items, int TotalCount)> GetWorkforceCensusAsync(
         int page,
@@ -113,7 +118,8 @@ public interface IHrmsOverviewRepository
         Guid? branchId,
         Guid? departmentId,
         string? status,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     Task<(List<WorkforceCensusRow> Items, int TotalCount)> GetWorkforceCensusFilteredAsync(
         int page,
@@ -126,7 +132,8 @@ public interface IHrmsOverviewRepository
         bool includeFirstName,
         bool includeLastName,
         bool includeEmployeeCode,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     Task<(List<WorkforceCensusRow> Items, int TotalCount)> GetWorkforceCensusByBranchesAsync(
         int page,
@@ -139,25 +146,37 @@ public interface IHrmsOverviewRepository
         bool includeFirstName,
         bool includeLastName,
         bool includeEmployeeCode,
-        CancellationToken ct = default) =>
+        CancellationToken ct = default
+    ) =>
         GetWorkforceCensusFilteredAsync(
-            page, pageSize, search, null, departmentId, status,
-            includeFullName, includeFirstName, includeLastName, includeEmployeeCode, ct);
+            page,
+            pageSize,
+            search,
+            null,
+            departmentId,
+            status,
+            includeFullName,
+            includeFirstName,
+            includeLastName,
+            includeEmployeeCode,
+            ct
+        );
 
     Task<(List<ExpiringContractRow> Items, int TotalCount)> GetExpiringContractsAsync(
         int page,
         int pageSize,
         int daysAhead,
         Guid? branchId,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     Task<(List<ExpiringContractRow> Items, int TotalCount)> GetExpiringContractsByBranchesAsync(
         int page,
         int pageSize,
         int daysAhead,
         IReadOnlyCollection<Guid> allowedBranchIds,
-        CancellationToken ct = default) =>
-        GetExpiringContractsAsync(page, pageSize, daysAhead, null, ct);
+        CancellationToken ct = default
+    ) => GetExpiringContractsAsync(page, pageSize, daysAhead, null, ct);
 
     Task<(List<WorkforceCensusRow> Items, int TotalCount)> GetWorkforceCensusSortedAsync(
         int page,
@@ -173,16 +192,40 @@ public interface IHrmsOverviewRepository
         bool includeEmployeeCode,
         string? sortBy,
         string? sortDirection,
-        CancellationToken ct = default) =>
+        CancellationToken ct = default
+    ) =>
         allowedBranchIds is not null
             ? GetWorkforceCensusByBranchesAsync(
-                page, pageSize, search, allowedBranchIds, departmentId, status,
-                includeFullName, includeFirstName, includeLastName, includeEmployeeCode, ct)
-            : (!string.IsNullOrWhiteSpace(search) && (!includeFullName || !includeFirstName || !includeLastName || !includeEmployeeCode))
-                ? GetWorkforceCensusFilteredAsync(
-                    page, pageSize, search, branchId, departmentId, status,
-                    includeFullName, includeFirstName, includeLastName, includeEmployeeCode, ct)
-                : GetWorkforceCensusAsync(page, pageSize, search, branchId, departmentId, status, ct);
+                page,
+                pageSize,
+                search,
+                allowedBranchIds,
+                departmentId,
+                status,
+                includeFullName,
+                includeFirstName,
+                includeLastName,
+                includeEmployeeCode,
+                ct
+            )
+        : (
+            !string.IsNullOrWhiteSpace(search)
+            && (!includeFullName || !includeFirstName || !includeLastName || !includeEmployeeCode)
+        )
+            ? GetWorkforceCensusFilteredAsync(
+                page,
+                pageSize,
+                search,
+                branchId,
+                departmentId,
+                status,
+                includeFullName,
+                includeFirstName,
+                includeLastName,
+                includeEmployeeCode,
+                ct
+            )
+        : GetWorkforceCensusAsync(page, pageSize, search, branchId, departmentId, status, ct);
 
     Task<(List<ExpiringContractRow> Items, int TotalCount)> GetExpiringContractsSortedAsync(
         int page,
@@ -192,7 +235,8 @@ public interface IHrmsOverviewRepository
         IReadOnlyCollection<Guid>? allowedBranchIds,
         string? sortBy,
         string? sortDirection,
-        CancellationToken ct = default) =>
+        CancellationToken ct = default
+    ) =>
         allowedBranchIds is not null
             ? GetExpiringContractsByBranchesAsync(page, pageSize, daysAhead, allowedBranchIds, ct)
             : GetExpiringContractsAsync(page, pageSize, daysAhead, branchId, ct);
@@ -200,4 +244,3 @@ public interface IHrmsOverviewRepository
     Task<IReadOnlyList<Guid>?> GetDistinctStaffBranchIdsAsync(CancellationToken ct = default) =>
         Task.FromResult<IReadOnlyList<Guid>?>(null);
 }
-

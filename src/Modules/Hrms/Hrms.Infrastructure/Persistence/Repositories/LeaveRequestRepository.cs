@@ -10,17 +10,22 @@ namespace Hrms.Infrastructure.Persistence.Repositories;
 
 public class LeaveRequestRepository : Repository<LeaveRequest, Guid>, ILeaveRequestRepository
 {
-    public LeaveRequestRepository(HrmsDbContext context) : base(context) { }
+    public LeaveRequestRepository(HrmsDbContext context)
+        : base(context) { }
 
     public override Task<LeaveRequest?> GetByIdAsync(Guid id, CancellationToken ct = default)
     {
-        return Context.Set<LeaveRequest>()
+        return Context
+            .Set<LeaveRequest>()
             .Where(new NotDeletedSpec<LeaveRequest>())
             .FirstOrDefaultAsync(x => x.Id == id, ct);
     }
 
-    public async Task<IReadOnlyList<Guid>?> GetDistinctBranchIdsAsync(CancellationToken ct = default) =>
-        await Context.Set<StaffMember>()
+    public async Task<IReadOnlyList<Guid>?> GetDistinctBranchIdsAsync(
+        CancellationToken ct = default
+    ) =>
+        await Context
+            .Set<StaffMember>()
             .AsNoTracking()
             .Where(new NotDeletedSpec<StaffMember>())
             .Where(s => s.HomeBranchId.HasValue && s.HomeBranchId.Value != Guid.Empty)
@@ -38,8 +43,23 @@ public class LeaveRequestRepository : Repository<LeaveRequest, Guid>, ILeaveRequ
         DateOnly? toDate,
         int page,
         int pageSize,
-        CancellationToken ct = default) =>
-        GetPagedCoreAsync(tenantId, staffMemberId, branchId, allowedBranchIds: null, leaveTypeId, status, fromDate, toDate, page, pageSize, sortBy: null, sortDirection: null, ct);
+        CancellationToken ct = default
+    ) =>
+        GetPagedCoreAsync(
+            tenantId,
+            staffMemberId,
+            branchId,
+            allowedBranchIds: null,
+            leaveTypeId,
+            status,
+            fromDate,
+            toDate,
+            page,
+            pageSize,
+            sortBy: null,
+            sortDirection: null,
+            ct
+        );
 
     public Task<(IReadOnlyList<LeaveRequest> Items, int TotalCount)> GetPagedByBranchesAsync(
         Guid? tenantId,
@@ -51,8 +71,23 @@ public class LeaveRequestRepository : Repository<LeaveRequest, Guid>, ILeaveRequ
         DateOnly? toDate,
         int page,
         int pageSize,
-        CancellationToken ct = default) =>
-        GetPagedCoreAsync(tenantId, staffMemberId, branchId: null, allowedBranchIds, leaveTypeId, status, fromDate, toDate, page, pageSize, sortBy: null, sortDirection: null, ct);
+        CancellationToken ct = default
+    ) =>
+        GetPagedCoreAsync(
+            tenantId,
+            staffMemberId,
+            branchId: null,
+            allowedBranchIds,
+            leaveTypeId,
+            status,
+            fromDate,
+            toDate,
+            page,
+            pageSize,
+            sortBy: null,
+            sortDirection: null,
+            ct
+        );
 
     public Task<(IReadOnlyList<LeaveRequest> Items, int TotalCount)> GetPagedSortedAsync(
         Guid? tenantId,
@@ -67,8 +102,23 @@ public class LeaveRequestRepository : Repository<LeaveRequest, Guid>, ILeaveRequ
         int pageSize,
         string? sortBy,
         string? sortDirection,
-        CancellationToken ct = default) =>
-        GetPagedCoreAsync(tenantId, staffMemberId, branchId, allowedBranchIds, leaveTypeId, status, fromDate, toDate, page, pageSize, sortBy, sortDirection, ct);
+        CancellationToken ct = default
+    ) =>
+        GetPagedCoreAsync(
+            tenantId,
+            staffMemberId,
+            branchId,
+            allowedBranchIds,
+            leaveTypeId,
+            status,
+            fromDate,
+            toDate,
+            page,
+            pageSize,
+            sortBy,
+            sortDirection,
+            ct
+        );
 
     private async Task<(IReadOnlyList<LeaveRequest> Items, int TotalCount)> GetPagedCoreAsync(
         Guid? tenantId,
@@ -83,14 +133,17 @@ public class LeaveRequestRepository : Repository<LeaveRequest, Guid>, ILeaveRequ
         int pageSize,
         string? sortBy,
         string? sortDirection,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
-        if (page < 1) page = 1;
-        if (pageSize < 1) pageSize = 1;
-        if (pageSize > 100) pageSize = 100;
+        if (page < 1)
+            page = 1;
+        if (pageSize < 1)
+            pageSize = 1;
+        if (pageSize > 100)
+            pageSize = 100;
 
-        var query = AsNoTracking()
-            .Where(new NotDeletedSpec<LeaveRequest>());
+        var query = AsNoTracking().Where(new NotDeletedSpec<LeaveRequest>());
 
         if (tenantId.HasValue)
         {
@@ -124,7 +177,8 @@ public class LeaveRequestRepository : Repository<LeaveRequest, Guid>, ILeaveRequ
 
         if (branchId.HasValue)
         {
-            var branchStaffIds = Context.Set<StaffMember>()
+            var branchStaffIds = Context
+                .Set<StaffMember>()
                 .Where(new NotDeletedSpec<StaffMember>())
                 .Where(s => s.HomeBranchId == branchId.Value)
                 .Select(s => s.Id);
@@ -138,9 +192,12 @@ public class LeaveRequestRepository : Repository<LeaveRequest, Guid>, ILeaveRequ
                 return (Array.Empty<LeaveRequest>(), 0);
             }
 
-            var branchStaffIds = Context.Set<StaffMember>()
+            var branchStaffIds = Context
+                .Set<StaffMember>()
                 .Where(new NotDeletedSpec<StaffMember>())
-                .Where(s => s.HomeBranchId.HasValue && allowedBranchIds.Contains(s.HomeBranchId.Value))
+                .Where(s =>
+                    s.HomeBranchId.HasValue && allowedBranchIds.Contains(s.HomeBranchId.Value)
+                )
                 .Select(s => s.Id);
 
             query = query.Where(x => branchStaffIds.Contains(x.StaffMemberId));
@@ -152,16 +209,50 @@ public class LeaveRequestRepository : Repository<LeaveRequest, Guid>, ILeaveRequ
         IOrderedQueryable<LeaveRequest> ordered = SortCriteriaHelper.NormalizeKey(sortBy) switch
         {
             "employeecode" => descending
-                ? query.OrderByDescending(x => Context.Set<StaffMember>().Where(s => s.Id == x.StaffMemberId).Select(s => s.EmployeeCode).FirstOrDefault())
-                : query.OrderBy(x => Context.Set<StaffMember>().Where(s => s.Id == x.StaffMemberId).Select(s => s.EmployeeCode).FirstOrDefault()),
+                ? query.OrderByDescending(x =>
+                    Context
+                        .Set<StaffMember>()
+                        .Where(s => s.Id == x.StaffMemberId)
+                        .Select(s => s.EmployeeCode)
+                        .FirstOrDefault()
+                )
+                : query.OrderBy(x =>
+                    Context
+                        .Set<StaffMember>()
+                        .Where(s => s.Id == x.StaffMemberId)
+                        .Select(s => s.EmployeeCode)
+                        .FirstOrDefault()
+                ),
             "stafffullname" => descending
-                ? query.OrderByDescending(x => Context.Set<StaffMember>().Where(s => s.Id == x.StaffMemberId).Select(s => s.FirstName + " " + s.LastName).FirstOrDefault())
-                : query.OrderBy(x => Context.Set<StaffMember>().Where(s => s.Id == x.StaffMemberId).Select(s => s.FirstName + " " + s.LastName).FirstOrDefault()),
-            "startdate" => descending ? query.OrderByDescending(x => x.StartDate) : query.OrderBy(x => x.StartDate),
-            "enddate" => descending ? query.OrderByDescending(x => x.EndDate) : query.OrderBy(x => x.EndDate),
-            "totaldays" => descending ? query.OrderByDescending(x => x.TotalDays) : query.OrderBy(x => x.TotalDays),
-            "status" => descending ? query.OrderByDescending(x => x.Status) : query.OrderBy(x => x.Status),
-            "createdat" => descending ? query.OrderByDescending(x => x.CreatedAt) : query.OrderBy(x => x.CreatedAt),
+                ? query.OrderByDescending(x =>
+                    Context
+                        .Set<StaffMember>()
+                        .Where(s => s.Id == x.StaffMemberId)
+                        .Select(s => s.FirstName + " " + s.LastName)
+                        .FirstOrDefault()
+                )
+                : query.OrderBy(x =>
+                    Context
+                        .Set<StaffMember>()
+                        .Where(s => s.Id == x.StaffMemberId)
+                        .Select(s => s.FirstName + " " + s.LastName)
+                        .FirstOrDefault()
+                ),
+            "startdate" => descending
+                ? query.OrderByDescending(x => x.StartDate)
+                : query.OrderBy(x => x.StartDate),
+            "enddate" => descending
+                ? query.OrderByDescending(x => x.EndDate)
+                : query.OrderBy(x => x.EndDate),
+            "totaldays" => descending
+                ? query.OrderByDescending(x => x.TotalDays)
+                : query.OrderBy(x => x.TotalDays),
+            "status" => descending
+                ? query.OrderByDescending(x => x.Status)
+                : query.OrderBy(x => x.Status),
+            "createdat" => descending
+                ? query.OrderByDescending(x => x.CreatedAt)
+                : query.OrderBy(x => x.CreatedAt),
             _ => query.OrderByDescending(x => x.CreatedAt),
         };
 
@@ -180,12 +271,15 @@ public class LeaveRequestRepository : Repository<LeaveRequest, Guid>, ILeaveRequ
         DateOnly startDate,
         DateOnly endDate,
         Guid? excludeRequestId = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var query = AsNoTracking()
             .Where(new NotDeletedSpec<LeaveRequest>())
             .Where(x => x.TenantId == tenantId && x.StaffMemberId == staffMemberId)
-            .Where(x => x.Status == LeaveRequestStatus.Pending || x.Status == LeaveRequestStatus.Approved)
+            .Where(x =>
+                x.Status == LeaveRequestStatus.Pending || x.Status == LeaveRequestStatus.Approved
+            )
             .Where(x => x.StartDate <= endDate && x.EndDate >= startDate);
 
         if (excludeRequestId.HasValue)
@@ -201,7 +295,8 @@ public class LeaveRequestRepository : Repository<LeaveRequest, Guid>, ILeaveRequ
         Guid staffMemberId,
         DateOnly startDate,
         DateOnly endDate,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         return await AsNoTracking()
             .Where(new NotDeletedSpec<LeaveRequest>())
@@ -218,7 +313,8 @@ public class LeaveRequestRepository : Repository<LeaveRequest, Guid>, ILeaveRequ
         DateOnly toDate,
         Guid? branchId = null,
         Guid? departmentId = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var query = AsNoTracking()
             .Where(new NotDeletedSpec<LeaveRequest>())
@@ -228,8 +324,7 @@ public class LeaveRequestRepository : Repository<LeaveRequest, Guid>, ILeaveRequ
 
         if (branchId.HasValue || departmentId.HasValue)
         {
-            var staffQuery = Context.Set<StaffMember>()
-                .Where(new NotDeletedSpec<StaffMember>());
+            var staffQuery = Context.Set<StaffMember>().Where(new NotDeletedSpec<StaffMember>());
 
             if (branchId.HasValue)
             {

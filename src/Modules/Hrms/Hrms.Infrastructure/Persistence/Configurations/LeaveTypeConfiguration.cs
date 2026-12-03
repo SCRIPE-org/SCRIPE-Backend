@@ -12,19 +12,12 @@ public class LeaveTypeConfiguration : IEntityTypeConfiguration<LeaveType>
         builder.HasIndex(e => e.TenantId);
         builder.HasIndex(e => new { e.TenantId, e.Code }).IsUnique();
 
-        builder.Property(e => e.Code)
-            .IsRequired()
-            .HasMaxLength(50);
+        builder.Property(e => e.Code).IsRequired().HasMaxLength(50);
 
-        builder.Property(e => e.NameEn)
-            .IsRequired()
-            .HasMaxLength(100);
+        builder.Property(e => e.NameEn).IsRequired().HasMaxLength(100);
 
-        builder.Property(e => e.NameAr)
-            .IsRequired()
-            .HasMaxLength(100);
+        builder.Property(e => e.NameAr).IsRequired().HasMaxLength(100);
 
-        builder.Property(e => e.Description)
-            .HasMaxLength(500);
+        builder.Property(e => e.Description).HasMaxLength(500);
     }
 }

@@ -59,7 +59,8 @@ public class StaffMembersController : ControllerBase
             primaryDepartmentId,
             status,
             sortBy,
-            sortDirection);
+            sortDirection
+        );
         var result = await _mediator.Send(query, ct);
 
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
@@ -154,7 +155,7 @@ public class StaffMembersController : ControllerBase
             ProvidedFields: request.ProvidedFields
         )
         {
-            RowVersion = request.RowVersion
+            RowVersion = request.RowVersion,
         };
         var result = await _mediator.Send(command, ct);
 
@@ -301,7 +302,8 @@ public class StaffMembersController : ControllerBase
         string id,
         [FromQuery] string? sortBy = null,
         [FromQuery] string? sortDirection = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var query = new GetStaffMemberHistoryQuery(id, sortBy, sortDirection);
         var result = await _mediator.Send(query, ct);

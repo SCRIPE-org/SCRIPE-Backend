@@ -8,14 +8,15 @@ using Hrms.Domain.Interfaces;
 
 namespace Hrms.Application.Queries.Payroll;
 
-public sealed record GetPayrollRunByIdQuery(
-    string RunId
-) : IQuery<Result<PayrollRunDetailResponse>>, IRequireFeature
+public sealed record GetPayrollRunByIdQuery(string RunId)
+    : IQuery<Result<PayrollRunDetailResponse>>,
+        IRequireFeature
 {
     public string RequiredFeatureName => "Hrms.Enabled";
 }
 
-public sealed class GetPayrollRunByIdQueryHandler : IRequestHandler<GetPayrollRunByIdQuery, Result<PayrollRunDetailResponse>>
+public sealed class GetPayrollRunByIdQueryHandler
+    : IRequestHandler<GetPayrollRunByIdQuery, Result<PayrollRunDetailResponse>>
 {
     private readonly IPayrollRunRepository _runRepository;
     private readonly ICurrentUser _currentUser;
@@ -24,14 +25,18 @@ public sealed class GetPayrollRunByIdQueryHandler : IRequestHandler<GetPayrollRu
     public GetPayrollRunByIdQueryHandler(
         IPayrollRunRepository runRepository,
         ICurrentUser currentUser,
-        IIdEncryptionService idEncryption)
+        IIdEncryptionService idEncryption
+    )
     {
         _runRepository = runRepository;
         _currentUser = currentUser;
         _idEncryption = idEncryption;
     }
 
-    public async Task<Result<PayrollRunDetailResponse>> Handle(GetPayrollRunByIdQuery query, CancellationToken ct)
+    public async Task<Result<PayrollRunDetailResponse>> Handle(
+        GetPayrollRunByIdQuery query,
+        CancellationToken ct
+    )
     {
         var runId = _idEncryption.TryDecrypt(query.RunId);
         if (!runId.HasValue)
@@ -48,23 +53,33 @@ public sealed class GetPayrollRunByIdQueryHandler : IRequestHandler<GetPayrollRu
         if (_currentUser.TenantId.HasValue)
         {
             if (run.TenantId != _currentUser.TenantId)
-                return Error.Forbidden(ErrorCodes.TenantAccessDenied, "Cross-tenant access forbidden.");
+                return Error.Forbidden(
+                    ErrorCodes.TenantAccessDenied,
+                    "Cross-tenant access forbidden."
+                );
         }
         else if (!_currentUser.IsSuperAdmin)
         {
             return Error.Forbidden(ErrorCodes.TenantAccessDenied, "Cross-tenant access forbidden.");
         }
 
-        bool canViewSensitive = _currentUser.HasPermission("payroll.view-sensitive") ||
-                                _currentUser.HasPermission("compensation.view");
+        bool canViewSensitive =
+            _currentUser.HasPermission("payroll.view-sensitive")
+            || _currentUser.HasPermission("compensation.view");
 
-        var employees = run.EmployeeResults
-            .OrderBy(e => e.StaffMember != null ? $"{e.StaffMember.FirstName} {e.StaffMember.LastName}" : string.Empty)
+        var employees = run
+            .EmployeeResults.OrderBy(e =>
+                e.StaffMember != null
+                    ? $"{e.StaffMember.FirstName} {e.StaffMember.LastName}"
+                    : string.Empty
+            )
             .Select(e => new PayrollEmployeeSummaryDto(
                 _idEncryption.Encrypt(e.Id),
                 _idEncryption.Encrypt(e.StaffMemberId),
                 e.StaffMember?.EmployeeCode ?? string.Empty,
-                e.StaffMember != null ? $"{e.StaffMember.FirstName} {e.StaffMember.LastName}".Trim() : string.Empty,
+                e.StaffMember != null
+                    ? $"{e.StaffMember.FirstName} {e.StaffMember.LastName}".Trim()
+                    : string.Empty,
                 e.StaffMember?.JobTitle,
                 e.WageBasis,
                 canViewSensitive ? e.BaseRate : null,
@@ -80,7 +95,8 @@ public sealed class GetPayrollRunByIdQueryHandler : IRequestHandler<GetPayrollRu
                 e.RequiresReview,
                 e.ReviewReason,
                 IsRedacted: !canViewSensitive
-            )).ToList();
+            ))
+            .ToList();
 
         var response = new PayrollRunDetailResponse(
             _idEncryption.Encrypt(run.Id),

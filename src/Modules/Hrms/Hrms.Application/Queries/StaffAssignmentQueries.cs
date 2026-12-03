@@ -25,7 +25,8 @@ public sealed record GetStaffAssignmentsQuery(
 /// </summary>
 public sealed record GetStaffAssignmentByIdQuery(string Id)
     : IQuery<Result<StaffAssignmentResponse>>,
-        ICacheable, IRequireFeature
+        ICacheable,
+        IRequireFeature
 {
     public string RequiredFeatureName => "Hrms.Enabled";
     public string CacheKey => $"StaffAssignments:{Id}";

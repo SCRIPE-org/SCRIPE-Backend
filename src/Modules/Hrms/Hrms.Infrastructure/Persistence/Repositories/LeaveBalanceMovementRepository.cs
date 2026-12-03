@@ -6,11 +6,17 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hrms.Infrastructure.Persistence.Repositories;
 
-public class LeaveBalanceMovementRepository : Repository<LeaveBalanceMovement, Guid>, ILeaveBalanceMovementRepository
+public class LeaveBalanceMovementRepository
+    : Repository<LeaveBalanceMovement, Guid>,
+        ILeaveBalanceMovementRepository
 {
-    public LeaveBalanceMovementRepository(HrmsDbContext context) : base(context) { }
+    public LeaveBalanceMovementRepository(HrmsDbContext context)
+        : base(context) { }
 
-    public async Task<IReadOnlyList<LeaveBalanceMovement>> GetByBalanceIdAsync(Guid leaveBalanceId, CancellationToken ct = default)
+    public async Task<IReadOnlyList<LeaveBalanceMovement>> GetByBalanceIdAsync(
+        Guid leaveBalanceId,
+        CancellationToken ct = default
+    )
     {
         return await AsNoTracking()
             .Where(new NotDeletedSpec<LeaveBalanceMovement>())
@@ -19,7 +25,11 @@ public class LeaveBalanceMovementRepository : Repository<LeaveBalanceMovement, G
             .ToListAsync(ct);
     }
 
-    public async Task<IReadOnlyList<LeaveBalanceMovement>> GetByStaffAndYearAsync(Guid staffMemberId, int year, CancellationToken ct = default)
+    public async Task<IReadOnlyList<LeaveBalanceMovement>> GetByStaffAndYearAsync(
+        Guid staffMemberId,
+        int year,
+        CancellationToken ct = default
+    )
     {
         return await AsNoTracking()
             .Where(new NotDeletedSpec<LeaveBalanceMovement>())
@@ -28,7 +38,10 @@ public class LeaveBalanceMovementRepository : Repository<LeaveBalanceMovement, G
             .ToListAsync(ct);
     }
 
-    public Task<LeaveBalanceMovement?> GetByIdempotencyKeyAsync(string idempotencyKey, CancellationToken ct = default)
+    public Task<LeaveBalanceMovement?> GetByIdempotencyKeyAsync(
+        string idempotencyKey,
+        CancellationToken ct = default
+    )
     {
         return AsNoTracking()
             .Where(new NotDeletedSpec<LeaveBalanceMovement>())

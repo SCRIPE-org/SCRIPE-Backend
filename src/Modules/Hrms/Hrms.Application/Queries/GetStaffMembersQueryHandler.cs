@@ -1,8 +1,8 @@
-using Core.Application.Common;
-using Core.Application.Localization;
 using AstraFlow.Mapper;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
 using Hrms.Application.DTOs;
 using Hrms.Application.Services;
 using Hrms.Domain.Interfaces;
@@ -36,7 +36,8 @@ public sealed class GetStaffMembersQueryHandler
         IJobGradeRepository? jobGradeRepository = null,
         IRestrictedFieldsResolver? restrictedFieldsResolver = null,
         IOperationalScopeAccessResolver? scopeResolver = null,
-        ICurrentUser? currentUser = null)
+        ICurrentUser? currentUser = null
+    )
     {
         _repository = repository;
         _idEncryption = idEncryption;
@@ -52,7 +53,8 @@ public sealed class GetStaffMembersQueryHandler
 
     public async Task<Result<PagedResult<StaffMemberListResponse>>> Handle(
         GetStaffMembersQuery request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         Guid? homeBranchGuid = null;
         if (!string.IsNullOrWhiteSpace(request.HomeBranchId))
@@ -60,10 +62,20 @@ public sealed class GetStaffMembersQueryHandler
             homeBranchGuid = _idEncryption.TryDecrypt(request.HomeBranchId);
             if (!homeBranchGuid.HasValue || homeBranchGuid.Value == Guid.Empty)
             {
-                return Error.Validation(ErrorCodes.InvalidFormat, "Invalid home branch filter identifier.");
+                return Error.Validation(
+                    ErrorCodes.InvalidFormat,
+                    "Invalid home branch filter identifier."
+                );
             }
 
-            if (!await HrmsBranchScopeHelper.CanAccessExplicitBranchAsync(_scopeResolver, _currentUser, homeBranchGuid.Value, ct))
+            if (
+                !await HrmsBranchScopeHelper.CanAccessExplicitBranchAsync(
+                    _scopeResolver,
+                    _currentUser,
+                    homeBranchGuid.Value,
+                    ct
+                )
+            )
             {
                 return Error.Forbidden("Access to staff members in this branch is not authorized.");
             }
@@ -75,7 +87,10 @@ public sealed class GetStaffMembersQueryHandler
             primaryDeptGuid = _idEncryption.TryDecrypt(request.PrimaryDepartmentId);
             if (!primaryDeptGuid.HasValue || primaryDeptGuid.Value == Guid.Empty)
             {
-                return Error.Validation(ErrorCodes.InvalidFormat, "Invalid primary department filter identifier.");
+                return Error.Validation(
+                    ErrorCodes.InvalidFormat,
+                    "Invalid primary department filter identifier."
+                );
             }
         }
 
@@ -93,10 +108,22 @@ public sealed class GetStaffMembersQueryHandler
 
         if (restrictedFields is { Count: > 0 })
         {
-            includeFullName = !restrictedFields.Contains("FullName", StringComparer.OrdinalIgnoreCase);
-            includeFirstName = !restrictedFields.Contains("FirstName", StringComparer.OrdinalIgnoreCase);
-            includeLastName = !restrictedFields.Contains("LastName", StringComparer.OrdinalIgnoreCase);
-            includeEmployeeCode = !restrictedFields.Contains("EmployeeCode", StringComparer.OrdinalIgnoreCase);
+            includeFullName = !restrictedFields.Contains(
+                "FullName",
+                StringComparer.OrdinalIgnoreCase
+            );
+            includeFirstName = !restrictedFields.Contains(
+                "FirstName",
+                StringComparer.OrdinalIgnoreCase
+            );
+            includeLastName = !restrictedFields.Contains(
+                "LastName",
+                StringComparer.OrdinalIgnoreCase
+            );
+            includeEmployeeCode = !restrictedFields.Contains(
+                "EmployeeCode",
+                StringComparer.OrdinalIgnoreCase
+            );
             includeEmail = !restrictedFields.Contains("Email", StringComparer.OrdinalIgnoreCase);
 
             var normalizedSort = request.SortBy?.Trim().ToLowerInvariant();
@@ -107,11 +134,17 @@ public sealed class GetStaffMembersQueryHandler
                 "firstname" => !includeFirstName,
                 "lastname" => !includeLastName,
                 "email" => !includeEmail,
-                "jobtitle" => restrictedFields.Contains("JobTitle", StringComparer.OrdinalIgnoreCase),
-                "hiredate" => restrictedFields.Contains("HireDate", StringComparer.OrdinalIgnoreCase),
+                "jobtitle" => restrictedFields.Contains(
+                    "JobTitle",
+                    StringComparer.OrdinalIgnoreCase
+                ),
+                "hiredate" => restrictedFields.Contains(
+                    "HireDate",
+                    StringComparer.OrdinalIgnoreCase
+                ),
                 "phone" => restrictedFields.Contains("Phone", StringComparer.OrdinalIgnoreCase),
                 "status" => restrictedFields.Contains("Status", StringComparer.OrdinalIgnoreCase),
-                _ => false
+                _ => false,
             };
 
             if (isSortRestricted)
@@ -122,16 +155,27 @@ public sealed class GetStaffMembersQueryHandler
         }
 
         var hasRestrictedSearchCol =
-            !includeFullName || !includeFirstName || !includeLastName || !includeEmployeeCode || !includeEmail;
+            !includeFullName
+            || !includeFirstName
+            || !includeLastName
+            || !includeEmployeeCode
+            || !includeEmail;
 
-        if (!string.IsNullOrWhiteSpace(request.Search) &&
-            !includeFullName && !includeFirstName && !includeLastName && !includeEmployeeCode && !includeEmail)
+        if (
+            !string.IsNullOrWhiteSpace(request.Search)
+            && !includeFullName
+            && !includeFirstName
+            && !includeLastName
+            && !includeEmployeeCode
+            && !includeEmail
+        )
         {
             return new PagedResult<StaffMemberListResponse>(
                 Array.Empty<StaffMemberListResponse>(),
                 0,
                 request.Page,
-                request.PageSize);
+                request.PageSize
+            );
         }
 
         var (shortCircuitEmpty, allowedBranchIds, postFilterFallback) = homeBranchGuid.HasValue
@@ -140,7 +184,8 @@ public sealed class GetStaffMembersQueryHandler
                 _scopeResolver,
                 _currentUser,
                 _repository.GetDistinctHomeBranchIdsAsync,
-                ct);
+                ct
+            );
 
         if (shortCircuitEmpty)
         {
@@ -148,41 +193,45 @@ public sealed class GetStaffMembersQueryHandler
                 Array.Empty<StaffMemberListResponse>(),
                 0,
                 request.Page,
-                request.PageSize);
+                request.PageSize
+            );
         }
 
-        var (items, totalCount) = allowedBranchIds is not null
-            ? await _repository.GetScopedPagedByBranchesAsync(
-                request.Page,
-                request.PageSize,
-                request.Search,
-                allowedBranchIds,
-                primaryDeptGuid,
-                request.Status,
-                effectiveSortBy,
-                effectiveSortDirection,
-                includeFullName,
-                includeFirstName,
-                includeLastName,
-                includeEmployeeCode,
-                includeEmail,
-                ct)
+        var (items, totalCount) =
+            allowedBranchIds is not null
+                ? await _repository.GetScopedPagedByBranchesAsync(
+                    request.Page,
+                    request.PageSize,
+                    request.Search,
+                    allowedBranchIds,
+                    primaryDeptGuid,
+                    request.Status,
+                    effectiveSortBy,
+                    effectiveSortDirection,
+                    includeFullName,
+                    includeFirstName,
+                    includeLastName,
+                    includeEmployeeCode,
+                    includeEmail,
+                    ct
+                )
             : (!string.IsNullOrWhiteSpace(request.Search) && hasRestrictedSearchCol)
-            ? await _repository.GetScopedPagedFilteredAsync(
-                request.Page,
-                request.PageSize,
-                request.Search,
-                homeBranchGuid,
-                primaryDeptGuid,
-                request.Status,
-                effectiveSortBy,
-                effectiveSortDirection,
-                includeFullName,
-                includeFirstName,
-                includeLastName,
-                includeEmployeeCode,
-                includeEmail,
-                ct)
+                ? await _repository.GetScopedPagedFilteredAsync(
+                    request.Page,
+                    request.PageSize,
+                    request.Search,
+                    homeBranchGuid,
+                    primaryDeptGuid,
+                    request.Status,
+                    effectiveSortBy,
+                    effectiveSortDirection,
+                    includeFullName,
+                    includeFirstName,
+                    includeLastName,
+                    includeEmployeeCode,
+                    includeEmail,
+                    ct
+                )
             : await _repository.GetScopedPagedAsync(
                 request.Page,
                 request.PageSize,
@@ -192,15 +241,25 @@ public sealed class GetStaffMembersQueryHandler
                 request.Status,
                 effectiveSortBy,
                 effectiveSortDirection,
-                ct);
+                ct
+            );
 
         if (postFilterFallback && items.Count > 0)
         {
-            var candidateBranches = items.Where(x => x.HomeBranchId.HasValue).Select(x => x.HomeBranchId!.Value);
-            var allowed = await HrmsBranchScopeHelper.ResolveAccessibleBranchesAsync(_scopeResolver, _currentUser, candidateBranches, ct);
+            var candidateBranches = items
+                .Where(x => x.HomeBranchId.HasValue)
+                .Select(x => x.HomeBranchId!.Value);
+            var allowed = await HrmsBranchScopeHelper.ResolveAccessibleBranchesAsync(
+                _scopeResolver,
+                _currentUser,
+                candidateBranches,
+                ct
+            );
             if (allowed is not null)
             {
-                items = items.Where(x => x.HomeBranchId.HasValue && allowed.Contains(x.HomeBranchId.Value)).ToList();
+                items = items
+                    .Where(x => x.HomeBranchId.HasValue && allowed.Contains(x.HomeBranchId.Value))
+                    .ToList();
                 totalCount = items.Count;
             }
         }
@@ -228,7 +287,11 @@ public sealed class GetStaffMembersQueryHandler
         if (_departmentReader != null)
         {
             var deptGroups = items
-                .Where(x => x.PrimaryDepartmentId.HasValue && x.TenantId.HasValue && x.TenantId.Value != Guid.Empty)
+                .Where(x =>
+                    x.PrimaryDepartmentId.HasValue
+                    && x.TenantId.HasValue
+                    && x.TenantId.Value != Guid.Empty
+                )
                 .GroupBy(x => x.TenantId!.Value)
                 .ToList();
 
@@ -250,7 +313,11 @@ public sealed class GetStaffMembersQueryHandler
                 {
                     foreach (var deptId in ids)
                     {
-                        var deptResult = await _departmentReader.GetByIdAsync(group.Key, deptId, ct);
+                        var deptResult = await _departmentReader.GetByIdAsync(
+                            group.Key,
+                            deptId,
+                            ct
+                        );
                         if (deptResult.IsSuccess && deptResult.Value != null)
                         {
                             departmentDetails[deptId] = deptResult.Value;
@@ -314,63 +381,100 @@ public sealed class GetStaffMembersQueryHandler
             }
         }
 
-        var dtos = items.Select(entity => {
-            var jobTitle = entity.JobTitle;
-            if (string.IsNullOrWhiteSpace(jobTitle) && entity.JobDefinitionId.HasValue && jobTitles.TryGetValue(entity.JobDefinitionId.Value, out var jt))
+        var dtos = items
+            .Select(entity =>
             {
-                jobTitle = jt;
-            }
+                var jobTitle = entity.JobTitle;
+                if (
+                    string.IsNullOrWhiteSpace(jobTitle)
+                    && entity.JobDefinitionId.HasValue
+                    && jobTitles.TryGetValue(entity.JobDefinitionId.Value, out var jt)
+                )
+                {
+                    jobTitle = jt;
+                }
 
-            var bName = entity.HomeBranchId.HasValue && branchNames.TryGetValue(entity.HomeBranchId.Value, out var bn) ? bn : null;
-            DepartmentSummary? dept = null;
-            if (entity.PrimaryDepartmentId.HasValue)
-            {
-                departmentDetails.TryGetValue(entity.PrimaryDepartmentId.Value, out dept);
-            }
-            var dName = dept != null
-                ? (!string.IsNullOrWhiteSpace(dept.NameEn) ? dept.NameEn : (!string.IsNullOrWhiteSpace(dept.Name) ? dept.Name : null))
-                : null;
-            var dCode = dept?.Code;
-            var dNameEn = dept?.NameEn;
-            var dNameAr = dept?.NameAr;
-            var gLabel = entity.JobGradeId.HasValue && gradeLabels.TryGetValue(entity.JobGradeId.Value, out var gl) ? gl : null;
-            var mName = entity.DirectManagerId.HasValue && managerNames.TryGetValue(entity.DirectManagerId.Value, out var mn) ? mn : null;
+                var bName =
+                    entity.HomeBranchId.HasValue
+                    && branchNames.TryGetValue(entity.HomeBranchId.Value, out var bn)
+                        ? bn
+                        : null;
+                DepartmentSummary? dept = null;
+                if (entity.PrimaryDepartmentId.HasValue)
+                {
+                    departmentDetails.TryGetValue(entity.PrimaryDepartmentId.Value, out dept);
+                }
+                var dName =
+                    dept != null
+                        ? (
+                            !string.IsNullOrWhiteSpace(dept.NameEn)
+                                ? dept.NameEn
+                                : (!string.IsNullOrWhiteSpace(dept.Name) ? dept.Name : null)
+                        )
+                        : null;
+                var dCode = dept?.Code;
+                var dNameEn = dept?.NameEn;
+                var dNameAr = dept?.NameAr;
+                var gLabel =
+                    entity.JobGradeId.HasValue
+                    && gradeLabels.TryGetValue(entity.JobGradeId.Value, out var gl)
+                        ? gl
+                        : null;
+                var mName =
+                    entity.DirectManagerId.HasValue
+                    && managerNames.TryGetValue(entity.DirectManagerId.Value, out var mn)
+                        ? mn
+                        : null;
 
-            return new StaffMemberListResponse(
-                _idEncryption.Encrypt(entity.Id),
-                entity.IdentityUserId.HasValue ? _idEncryption.Encrypt(entity.IdentityUserId.Value) : null,
-                entity.EmployeeCode,
-                entity.FirstName,
-                entity.LastName,
-                entity.Email,
-                entity.Phone,
-                jobTitle,
-                entity.HireDate,
-                entity.HomeBranchId.HasValue ? _idEncryption.Encrypt(entity.HomeBranchId.Value) : null,
-                entity.PrimaryDepartmentId.HasValue ? _idEncryption.Encrypt(entity.PrimaryDepartmentId.Value) : null,
-                entity.JobDefinitionId.HasValue ? _idEncryption.Encrypt(entity.JobDefinitionId.Value) : null,
-                entity.JobGradeId.HasValue ? _idEncryption.Encrypt(entity.JobGradeId.Value) : null,
-                entity.DirectManagerId.HasValue ? _idEncryption.Encrypt(entity.DirectManagerId.Value) : null,
-                entity.Status,
-                entity.IsActive,
-                entity.CreatedAt,
-                entity.ModifiedAt,
-                entity.EndDate,
-                bName,
-                FullName: entity.FullName,
-                PrimaryDepartmentName: dName,
-                JobGradeLabel: gLabel,
-                DirectManagerName: mName,
-                PrimaryDepartmentCode: dCode,
-                PrimaryDepartmentNameEn: dNameEn,
-                PrimaryDepartmentNameAr: dNameAr
-            );
-        }).ToList();
+                return new StaffMemberListResponse(
+                    _idEncryption.Encrypt(entity.Id),
+                    entity.IdentityUserId.HasValue
+                        ? _idEncryption.Encrypt(entity.IdentityUserId.Value)
+                        : null,
+                    entity.EmployeeCode,
+                    entity.FirstName,
+                    entity.LastName,
+                    entity.Email,
+                    entity.Phone,
+                    jobTitle,
+                    entity.HireDate,
+                    entity.HomeBranchId.HasValue
+                        ? _idEncryption.Encrypt(entity.HomeBranchId.Value)
+                        : null,
+                    entity.PrimaryDepartmentId.HasValue
+                        ? _idEncryption.Encrypt(entity.PrimaryDepartmentId.Value)
+                        : null,
+                    entity.JobDefinitionId.HasValue
+                        ? _idEncryption.Encrypt(entity.JobDefinitionId.Value)
+                        : null,
+                    entity.JobGradeId.HasValue
+                        ? _idEncryption.Encrypt(entity.JobGradeId.Value)
+                        : null,
+                    entity.DirectManagerId.HasValue
+                        ? _idEncryption.Encrypt(entity.DirectManagerId.Value)
+                        : null,
+                    entity.Status,
+                    entity.IsActive,
+                    entity.CreatedAt,
+                    entity.ModifiedAt,
+                    entity.EndDate,
+                    bName,
+                    FullName: entity.FullName,
+                    PrimaryDepartmentName: dName,
+                    JobGradeLabel: gLabel,
+                    DirectManagerName: mName,
+                    PrimaryDepartmentCode: dCode,
+                    PrimaryDepartmentNameEn: dNameEn,
+                    PrimaryDepartmentNameAr: dNameAr
+                );
+            })
+            .ToList();
 
         return new PagedResult<StaffMemberListResponse>(
             dtos,
             totalCount,
             request.Page,
-            request.PageSize);
+            request.PageSize
+        );
     }
 }

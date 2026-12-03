@@ -41,10 +41,17 @@ public class LeaveReportsController : ControllerBase
         [FromQuery] string? departmentId = null,
         [FromQuery] string? sortBy = null,
         [FromQuery] string? sortDirection = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var targetYear = year ?? DateTime.UtcNow.Year;
-        var query = new GetLeaveBalancesSummaryReportQuery(targetYear, branchId, departmentId, sortBy, sortDirection);
+        var query = new GetLeaveBalancesSummaryReportQuery(
+            targetYear,
+            branchId,
+            departmentId,
+            sortBy,
+            sortDirection
+        );
         var result = await _mediator.Send(query, ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
@@ -61,9 +68,17 @@ public class LeaveReportsController : ControllerBase
         [FromQuery] string? departmentId = null,
         [FromQuery] string? sortBy = null,
         [FromQuery] string? sortDirection = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
-        var query = new GetUpcomingApprovedLeavesQuery(fromDate, toDate, branchId, departmentId, sortBy, sortDirection);
+        var query = new GetUpcomingApprovedLeavesQuery(
+            fromDate,
+            toDate,
+            branchId,
+            departmentId,
+            sortBy,
+            sortDirection
+        );
         var result = await _mediator.Send(query, ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }

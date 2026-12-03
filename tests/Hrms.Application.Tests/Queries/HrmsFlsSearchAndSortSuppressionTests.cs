@@ -21,7 +21,8 @@ public sealed class HrmsFlsSearchAndSortSuppressionTests
 {
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly SecureIdMapper _ids;
-    private readonly IRestrictedFieldsResolver _restrictedFields = Substitute.For<IRestrictedFieldsResolver>();
+    private readonly IRestrictedFieldsResolver _restrictedFields =
+        Substitute.For<IRestrictedFieldsResolver>();
 
     public HrmsFlsSearchAndSortSuppressionTests()
     {
@@ -50,35 +51,46 @@ public sealed class HrmsFlsSearchAndSortSuppressionTests
                 Arg.Any<bool>(),
                 Arg.Any<bool>(),
                 Arg.Any<bool>(),
-                Arg.Any<CancellationToken>())
+                Arg.Any<CancellationToken>()
+            )
             .Returns((Array.Empty<StaffMember>(), 0));
 
         var handler = new GetStaffMembersQueryHandler(
             repo,
             _idEncryption,
             _ids,
-            restrictedFieldsResolver: _restrictedFields);
+            restrictedFieldsResolver: _restrictedFields
+        );
 
         var result = await handler.Handle(
-            new GetStaffMembersQuery(Page: 1, PageSize: 20, Search: "secret@club.eg", SortBy: "email", SortDirection: "asc"),
-            CancellationToken.None);
+            new GetStaffMembersQuery(
+                Page: 1,
+                PageSize: 20,
+                Search: "secret@club.eg",
+                SortBy: "email",
+                SortDirection: "asc"
+            ),
+            CancellationToken.None
+        );
 
         Assert.True(result.IsSuccess);
-        await repo.Received(1).GetScopedPagedFilteredAsync(
-            1,
-            20,
-            "secret@club.eg",
-            null,
-            null,
-            null,
-            null,
-            null,
-            true,
-            true,
-            true,
-            true,
-            false,
-            Arg.Any<CancellationToken>());
+        await repo.Received(1)
+            .GetScopedPagedFilteredAsync(
+                1,
+                20,
+                "secret@club.eg",
+                null,
+                null,
+                null,
+                null,
+                null,
+                true,
+                true,
+                true,
+                true,
+                false,
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -87,27 +99,45 @@ public sealed class HrmsFlsSearchAndSortSuppressionTests
         var repo = Substitute.For<IStaffMemberRepository>();
         _restrictedFields
             .GetRestrictedFieldsAsync("staff-members", Arg.Any<CancellationToken>())
-            .Returns(new HashSet<string>(
-                ["FullName", "FirstName", "LastName", "EmployeeCode", "Email"],
-                StringComparer.OrdinalIgnoreCase));
+            .Returns(
+                new HashSet<string>(
+                    ["FullName", "FirstName", "LastName", "EmployeeCode", "Email"],
+                    StringComparer.OrdinalIgnoreCase
+                )
+            );
 
         var handler = new GetStaffMembersQueryHandler(
             repo,
             _idEncryption,
             _ids,
-            restrictedFieldsResolver: _restrictedFields);
+            restrictedFieldsResolver: _restrictedFields
+        );
 
         var result = await handler.Handle(
             new GetStaffMembersQuery(Page: 1, PageSize: 20, Search: "Ahmed"),
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
         Assert.True(result.IsSuccess);
         Assert.Empty(result.Value.Items);
         Assert.Equal(0, result.Value.TotalCount);
         await repo.DidNotReceiveWithAnyArgs().GetScopedPagedAsync(default, default);
-        await repo.DidNotReceiveWithAnyArgs().GetScopedPagedFilteredAsync(
-            default, default, default, default, default, default, default, default,
-            default, default, default, default, default);
+        await repo.DidNotReceiveWithAnyArgs()
+            .GetScopedPagedFilteredAsync(
+                default,
+                default,
+                default,
+                default,
+                default,
+                default,
+                default,
+                default,
+                default,
+                default,
+                default,
+                default,
+                default
+            );
     }
 
     [Fact]
@@ -121,11 +151,13 @@ public sealed class HrmsFlsSearchAndSortSuppressionTests
         var handler = new GetEmploymentRecordsQueryHandler(
             repo,
             _ids,
-            restrictedFieldsResolver: _restrictedFields);
+            restrictedFieldsResolver: _restrictedFields
+        );
 
         var result = await handler.Handle(
             new GetEmploymentRecordsQuery(1, 20, "FullTime"),
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
         Assert.True(result.IsSuccess);
         Assert.Empty(result.Value.Items);

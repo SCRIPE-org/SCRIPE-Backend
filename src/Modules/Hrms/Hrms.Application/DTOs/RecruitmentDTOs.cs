@@ -218,9 +218,7 @@ public sealed record RescheduleCandidateInterviewRequest(
     string? Reason = null
 );
 
-public sealed record CancelCandidateInterviewRequest(
-    string? Reason = null
-);
+public sealed record CancelCandidateInterviewRequest(string? Reason = null);
 
 public sealed record EvaluateCandidateInterviewRequest(
     int Score,

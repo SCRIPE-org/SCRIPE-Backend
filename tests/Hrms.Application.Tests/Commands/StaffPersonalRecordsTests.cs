@@ -1,16 +1,16 @@
+using AstraFlow.Assertions;
 using AstraFlow.Mapper;
 using Core.Application.Abstractions;
 using Core.Application.Security;
-using AstraFlow.Assertions;
 using Hrms.Application.Abstractions;
 using Hrms.Application.Commands.PersonalRecords;
 using Hrms.Application.Commands.StaffDocuments;
+using Hrms.Application.Common;
 using Hrms.Application.DTOs;
 using Hrms.Application.Queries;
 using Hrms.Domain.Entities;
 using Hrms.Domain.Enums;
 using Hrms.Domain.Interfaces;
-using Hrms.Application.Common;
 using NSubstitute;
 using Xunit;
 
@@ -18,9 +18,12 @@ namespace Hrms.Application.Tests.Commands;
 
 public class StaffPersonalRecordsTests
 {
-    private readonly IStaffMemberRepository _staffRepository = Substitute.For<IStaffMemberRepository>();
-    private readonly IStaffPersonalRecordRepository _personalRecordRepository = Substitute.For<IStaffPersonalRecordRepository>();
-    private readonly IStaffDocumentRepository _documentRepository = Substitute.For<IStaffDocumentRepository>();
+    private readonly IStaffMemberRepository _staffRepository =
+        Substitute.For<IStaffMemberRepository>();
+    private readonly IStaffPersonalRecordRepository _personalRecordRepository =
+        Substitute.For<IStaffPersonalRecordRepository>();
+    private readonly IStaffDocumentRepository _documentRepository =
+        Substitute.For<IStaffDocumentRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IHrmsUnitOfWork _unitOfWork = Substitute.For<IHrmsUnitOfWork>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
@@ -38,20 +41,39 @@ public class StaffPersonalRecordsTests
         _idEncryption.TryDecrypt(_staffEncryptedId).Returns(_staffId);
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns(ci => $"enc-{ci.Arg<Guid>()}");
         _ids = new SecureIdMapper(new ScripeSecureIdCodec(_idEncryption));
-        _downloadService.CreateDownloadSessionAsync(Arg.Any<string>(), Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>())
+        _downloadService
+            .CreateDownloadSessionAsync(
+                Arg.Any<string>(),
+                Arg.Any<TimeSpan>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns("sess-test-session-123");
     }
 
     [Fact]
     public async Task UpsertPersonalRecord_WhenValid_WithoutSensitivePermission_ShouldMaskPII()
     {
-        var staff = new StaffMember { Id = _staffId, TenantId = _tenantId, FirstName = "Tarek", LastName = "Zaki" };
+        var staff = new StaffMember
+        {
+            Id = _staffId,
+            TenantId = _tenantId,
+            FirstName = "Tarek",
+            LastName = "Zaki",
+        };
         _staffRepository.GetByIdAsync(_staffId, Arg.Any<CancellationToken>()).Returns(staff);
-        _personalRecordRepository.GetByStaffMemberIdAsync(_staffId, Arg.Any<CancellationToken>()).Returns((StaffPersonalRecord?)null);
+        _personalRecordRepository
+            .GetByStaffMemberIdAsync(_staffId, Arg.Any<CancellationToken>())
+            .Returns((StaffPersonalRecord?)null);
         _currentUser.HasPermission("personal-records.view-sensitive").Returns(false);
 
         var handler = new UpsertStaffPersonalRecordCommandHandler(
-            _staffRepository, _personalRecordRepository, _idEncryption, _unitOfWork, _ids, _currentUser);
+            _staffRepository,
+            _personalRecordRepository,
+            _idEncryption,
+            _unitOfWork,
+            _ids,
+            _currentUser
+        );
 
         var req = new UpsertStaffPersonalRecordRequest(
             DateOfBirth: new DateTime(1990, 5, 15, 0, 0, 0, DateTimeKind.Utc),
@@ -76,7 +98,10 @@ public class StaffPersonalRecordsTests
             Notes: "Verified"
         );
 
-        var result = await handler.Handle(new UpsertStaffPersonalRecordCommand(_staffEncryptedId, req), CancellationToken.None);
+        var result = await handler.Handle(
+            new UpsertStaffPersonalRecordCommand(_staffEncryptedId, req),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Should().NotBeNull();
@@ -87,20 +112,36 @@ public class StaffPersonalRecordsTests
         result.Value.Iban.Should().EndWith("1234");
         result.Value.SocialInsuranceNumber.Should().Be("******789");
 
-        await _personalRecordRepository.Received(1).AddAsync(Arg.Any<StaffPersonalRecord>(), Arg.Any<CancellationToken>());
+        await _personalRecordRepository
+            .Received(1)
+            .AddAsync(Arg.Any<StaffPersonalRecord>(), Arg.Any<CancellationToken>());
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task UpsertPersonalRecord_WithSensitivePermission_ShouldReturnUnmaskedPII()
     {
-        var staff = new StaffMember { Id = _staffId, TenantId = _tenantId, FirstName = "Tarek", LastName = "Zaki" };
+        var staff = new StaffMember
+        {
+            Id = _staffId,
+            TenantId = _tenantId,
+            FirstName = "Tarek",
+            LastName = "Zaki",
+        };
         _staffRepository.GetByIdAsync(_staffId, Arg.Any<CancellationToken>()).Returns(staff);
-        _personalRecordRepository.GetByStaffMemberIdAsync(_staffId, Arg.Any<CancellationToken>()).Returns((StaffPersonalRecord?)null);
+        _personalRecordRepository
+            .GetByStaffMemberIdAsync(_staffId, Arg.Any<CancellationToken>())
+            .Returns((StaffPersonalRecord?)null);
         _currentUser.HasPermission("personal-records.view-sensitive").Returns(true);
 
         var handler = new UpsertStaffPersonalRecordCommandHandler(
-            _staffRepository, _personalRecordRepository, _idEncryption, _unitOfWork, _ids, _currentUser);
+            _staffRepository,
+            _personalRecordRepository,
+            _idEncryption,
+            _unitOfWork,
+            _ids,
+            _currentUser
+        );
 
         var req = new UpsertStaffPersonalRecordRequest(
             DateOfBirth: new DateTime(1990, 5, 15, 0, 0, 0, DateTimeKind.Utc),
@@ -125,7 +166,10 @@ public class StaffPersonalRecordsTests
             Notes: "Verified"
         );
 
-        var result = await handler.Handle(new UpsertStaffPersonalRecordCommand(_staffEncryptedId, req), CancellationToken.None);
+        var result = await handler.Handle(
+            new UpsertStaffPersonalRecordCommand(_staffEncryptedId, req),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         result.Value!.IsMasked.Should().BeFalse();
@@ -139,11 +183,31 @@ public class StaffPersonalRecordsTests
     {
         var validator = new UpsertStaffPersonalRecordCommandValidator();
         var req = new UpsertStaffPersonalRecordRequest(
-            null, null, "Egyptian", null, null,
+            null,
+            null,
+            "Egyptian",
+            null,
+            null,
             "12345", // Invalid length
-            null, null, null, null, null, 0, null, null, null, null, null, null, null, null);
+            null,
+            null,
+            null,
+            null,
+            null,
+            0,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null
+        );
 
-        var result = validator.Validate(new UpsertStaffPersonalRecordCommand(_staffEncryptedId, req));
+        var result = validator.Validate(
+            new UpsertStaffPersonalRecordCommand(_staffEncryptedId, req)
+        );
         result.IsValid.Should().BeFalse();
         result.Errors.Should().Contain(e => e.PropertyName.Contains("NationalId"));
     }
@@ -151,7 +215,13 @@ public class StaffPersonalRecordsTests
     [Fact]
     public async Task GetPersonalRecord_WhenMasked_ShouldMaskSensitiveData()
     {
-        var staff = new StaffMember { Id = _staffId, TenantId = _tenantId, FirstName = "Tarek", LastName = "Zaki" };
+        var staff = new StaffMember
+        {
+            Id = _staffId,
+            TenantId = _tenantId,
+            FirstName = "Tarek",
+            LastName = "Zaki",
+        };
         var record = new StaffPersonalRecord
         {
             Id = Guid.NewGuid(),
@@ -160,17 +230,27 @@ public class StaffPersonalRecordsTests
             SocialInsuranceNumber = "123456789",
             TaxId = "987654321",
             BankAccountNumber = "1234567890123456",
-            Iban = "EG120000000012345678901234"
+            Iban = "EG120000000012345678901234",
         };
 
         _staffRepository.GetByIdAsync(_staffId, Arg.Any<CancellationToken>()).Returns(staff);
-        _personalRecordRepository.GetByStaffMemberIdAsync(_staffId, Arg.Any<CancellationToken>()).Returns(record);
+        _personalRecordRepository
+            .GetByStaffMemberIdAsync(_staffId, Arg.Any<CancellationToken>())
+            .Returns(record);
         _currentUser.HasPermission("personal-records.view-sensitive").Returns(false);
 
         var handler = new GetStaffPersonalRecordQueryHandler(
-            _staffRepository, _personalRecordRepository, _idEncryption, _ids, _currentUser);
+            _staffRepository,
+            _personalRecordRepository,
+            _idEncryption,
+            _ids,
+            _currentUser
+        );
 
-        var result = await handler.Handle(new GetStaffPersonalRecordQuery(_staffEncryptedId), CancellationToken.None);
+        var result = await handler.Handle(
+            new GetStaffPersonalRecordQuery(_staffEncryptedId),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         result.Value!.IsMasked.Should().BeTrue();
@@ -181,11 +261,22 @@ public class StaffPersonalRecordsTests
     [Fact]
     public async Task CreateStaffDocument_WhenValid_ShouldPersistDocument()
     {
-        var staff = new StaffMember { Id = _staffId, TenantId = _tenantId, FirstName = "Tarek", LastName = "Zaki" };
+        var staff = new StaffMember
+        {
+            Id = _staffId,
+            TenantId = _tenantId,
+            FirstName = "Tarek",
+            LastName = "Zaki",
+        };
         _staffRepository.GetByIdAsync(_staffId, Arg.Any<CancellationToken>()).Returns(staff);
 
         var handler = new CreateStaffDocumentCommandHandler(
-            _staffRepository, _documentRepository, _idEncryption, _unitOfWork, _ids);
+            _staffRepository,
+            _documentRepository,
+            _idEncryption,
+            _unitOfWork,
+            _ids
+        );
 
         var req = new CreateStaffDocumentRequest(
             StaffMemberId: _staffEncryptedId,
@@ -201,14 +292,19 @@ public class StaffPersonalRecordsTests
             Notes: "Verified copy"
         );
 
-        var result = await handler.Handle(new CreateStaffDocumentCommand(req), CancellationToken.None);
+        var result = await handler.Handle(
+            new CreateStaffDocumentCommand(req),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Should().NotBeNull();
         result.Value!.Title.Should().Be("National ID Card Scan");
         result.Value.DocumentType.Should().Be("NationalId");
 
-        await _documentRepository.Received(1).AddAsync(Arg.Any<StaffDocument>(), Arg.Any<CancellationToken>());
+        await _documentRepository
+            .Received(1)
+            .AddAsync(Arg.Any<StaffDocument>(), Arg.Any<CancellationToken>());
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -219,11 +315,23 @@ public class StaffPersonalRecordsTests
         var encDocId = "enc-doc-99";
         _idEncryption.TryDecrypt(encDocId).Returns(docId);
 
-        var doc = new StaffDocument { Id = docId, StaffMemberId = _staffId, Title = "Old Document" };
+        var doc = new StaffDocument
+        {
+            Id = docId,
+            StaffMemberId = _staffId,
+            Title = "Old Document",
+        };
         _documentRepository.GetByIdAsync(docId, Arg.Any<CancellationToken>()).Returns(doc);
 
-        var handler = new DeleteStaffDocumentCommandHandler(_documentRepository, _idEncryption, _unitOfWork);
-        var result = await handler.Handle(new DeleteStaffDocumentCommand(encDocId), CancellationToken.None);
+        var handler = new DeleteStaffDocumentCommandHandler(
+            _documentRepository,
+            _idEncryption,
+            _unitOfWork
+        );
+        var result = await handler.Handle(
+            new DeleteStaffDocumentCommand(encDocId),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         _documentRepository.Received(1).Delete(doc);
@@ -234,12 +342,22 @@ public class StaffPersonalRecordsTests
     public async Task GetStaffDocuments_WhenStaffBelongsToDifferentTenantOrNotFound_ShouldFailClosed()
     {
         // When staff repository returns null (e.g. cross-tenant filter active)
-        _staffRepository.GetByIdAsync(_staffId, Arg.Any<CancellationToken>()).Returns((StaffMember?)null);
+        _staffRepository
+            .GetByIdAsync(_staffId, Arg.Any<CancellationToken>())
+            .Returns((StaffMember?)null);
 
         var handler = new GetStaffDocumentsByStaffMemberQueryHandler(
-            _staffRepository, _documentRepository, _idEncryption, _ids, _currentUser);
+            _staffRepository,
+            _documentRepository,
+            _idEncryption,
+            _ids,
+            _currentUser
+        );
 
-        var result = await handler.Handle(new GetStaffDocumentsByStaffMemberQuery(_staffEncryptedId), CancellationToken.None);
+        var result = await handler.Handle(
+            new GetStaffDocumentsByStaffMemberQuery(_staffEncryptedId),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be("StaffNotFound");
@@ -249,10 +367,17 @@ public class StaffPersonalRecordsTests
     public async Task CreateStaffDocument_WhenStaffBelongsToDifferentTenantOrNotFound_ShouldFailClosed()
     {
         // Cross-tenant attempt: staff not found in caller's tenant
-        _staffRepository.GetByIdAsync(_staffId, Arg.Any<CancellationToken>()).Returns((StaffMember?)null);
+        _staffRepository
+            .GetByIdAsync(_staffId, Arg.Any<CancellationToken>())
+            .Returns((StaffMember?)null);
 
         var handler = new CreateStaffDocumentCommandHandler(
-            _staffRepository, _documentRepository, _idEncryption, _unitOfWork, _ids);
+            _staffRepository,
+            _documentRepository,
+            _idEncryption,
+            _unitOfWork,
+            _ids
+        );
 
         var req = new CreateStaffDocumentRequest(
             StaffMemberId: _staffEncryptedId,
@@ -268,11 +393,16 @@ public class StaffPersonalRecordsTests
             Notes: null
         );
 
-        var result = await handler.Handle(new CreateStaffDocumentCommand(req), CancellationToken.None);
+        var result = await handler.Handle(
+            new CreateStaffDocumentCommand(req),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be("StaffNotFound");
-        await _documentRepository.DidNotReceive().AddAsync(Arg.Any<StaffDocument>(), Arg.Any<CancellationToken>());
+        await _documentRepository
+            .DidNotReceive()
+            .AddAsync(Arg.Any<StaffDocument>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -329,9 +459,11 @@ public class StaffPersonalRecordsTests
     [InlineData("28503201234567", "**********4567")] // 20th century, 1985-03-20, Gov 12
     [InlineData("30101010109999", "**********9999")] // 21st century, 2001-01-01, Gov 01
     [InlineData("29912319988776", "**********8776")] // 20th century, 1999-12-31
-    [InlineData("12345", "*2345")]                   // Short non-standard identifier: zero prefix exposed
+    [InlineData("12345", "*2345")] // Short non-standard identifier: zero prefix exposed
     public void PersonalRecordMaskingHelper_MaskNationalId_NeverExposesCenturyOrDateOfBirthPrefixes(
-        string rawNationalId, string expectedMasked)
+        string rawNationalId,
+        string expectedMasked
+    )
     {
         var masked = PersonalRecordMaskingHelper.MaskNationalId(rawNationalId);
 
@@ -348,7 +480,13 @@ public class StaffPersonalRecordsTests
     [Fact]
     public async Task GetStaffDocuments_WhenConfidentialAndUnauthorized_ShouldRedactDocumentMediaId()
     {
-        var staff = new StaffMember { Id = _staffId, TenantId = _tenantId, FirstName = "Tarek", LastName = "Zaki" };
+        var staff = new StaffMember
+        {
+            Id = _staffId,
+            TenantId = _tenantId,
+            FirstName = "Tarek",
+            LastName = "Zaki",
+        };
         _staffRepository.GetByIdAsync(_staffId, Arg.Any<CancellationToken>()).Returns(staff);
 
         var doc = new StaffDocument
@@ -357,18 +495,28 @@ public class StaffPersonalRecordsTests
             StaffMemberId = _staffId,
             Title = "Confidential Background Check",
             DocumentMediaId = "sensitive-media-uuid-5555",
-            IsConfidential = true
+            IsConfidential = true,
         };
-        _documentRepository.GetByStaffMemberIdAsync(_staffId, Arg.Any<CancellationToken>()).Returns(new[] { doc });
+        _documentRepository
+            .GetByStaffMemberIdAsync(_staffId, Arg.Any<CancellationToken>())
+            .Returns(new[] { doc });
 
         _currentUser.HasPermission("employee-documents.view-confidential").Returns(false);
         _currentUser.HasPermission("personal-records.view-sensitive").Returns(false);
         _currentUser.IsSuperAdmin.Returns(false);
 
         var handler = new GetStaffDocumentsByStaffMemberQueryHandler(
-            _staffRepository, _documentRepository, _idEncryption, _ids, _currentUser);
+            _staffRepository,
+            _documentRepository,
+            _idEncryption,
+            _ids,
+            _currentUser
+        );
 
-        var result = await handler.Handle(new GetStaffDocumentsByStaffMemberQuery(_staffEncryptedId), CancellationToken.None);
+        var result = await handler.Handle(
+            new GetStaffDocumentsByStaffMemberQuery(_staffEncryptedId),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Should().HaveCount(1);
@@ -378,7 +526,13 @@ public class StaffPersonalRecordsTests
     [Fact]
     public async Task GetStaffDocuments_WhenConfidentialAndAuthorized_ShouldPreserveDocumentMediaId()
     {
-        var staff = new StaffMember { Id = _staffId, TenantId = _tenantId, FirstName = "Tarek", LastName = "Zaki" };
+        var staff = new StaffMember
+        {
+            Id = _staffId,
+            TenantId = _tenantId,
+            FirstName = "Tarek",
+            LastName = "Zaki",
+        };
         _staffRepository.GetByIdAsync(_staffId, Arg.Any<CancellationToken>()).Returns(staff);
 
         var doc = new StaffDocument
@@ -387,16 +541,26 @@ public class StaffPersonalRecordsTests
             StaffMemberId = _staffId,
             Title = "Confidential Salary Slips",
             DocumentMediaId = "sensitive-media-uuid-7777",
-            IsConfidential = true
+            IsConfidential = true,
         };
-        _documentRepository.GetByStaffMemberIdAsync(_staffId, Arg.Any<CancellationToken>()).Returns(new[] { doc });
+        _documentRepository
+            .GetByStaffMemberIdAsync(_staffId, Arg.Any<CancellationToken>())
+            .Returns(new[] { doc });
 
         _currentUser.HasPermission("employee-documents.view-confidential").Returns(true);
 
         var handler = new GetStaffDocumentsByStaffMemberQueryHandler(
-            _staffRepository, _documentRepository, _idEncryption, _ids, _currentUser);
+            _staffRepository,
+            _documentRepository,
+            _idEncryption,
+            _ids,
+            _currentUser
+        );
 
-        var result = await handler.Handle(new GetStaffDocumentsByStaffMemberQuery(_staffEncryptedId), CancellationToken.None);
+        var result = await handler.Handle(
+            new GetStaffDocumentsByStaffMemberQuery(_staffEncryptedId),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Should().HaveCount(1);
@@ -416,11 +580,17 @@ public class StaffPersonalRecordsTests
             StaffMemberId = _staffId,
             Title = "Confidential Contract Annex",
             DocumentMediaId = "conf-media-8888",
-            IsConfidential = true
+            IsConfidential = true,
         };
         _documentRepository.GetByIdAsync(docId, Arg.Any<CancellationToken>()).Returns(doc);
 
-        var staff = new StaffMember { Id = _staffId, TenantId = _tenantId, FirstName = "Tarek", LastName = "Zaki" };
+        var staff = new StaffMember
+        {
+            Id = _staffId,
+            TenantId = _tenantId,
+            FirstName = "Tarek",
+            LastName = "Zaki",
+        };
         _staffRepository.GetByIdAsync(_staffId, Arg.Any<CancellationToken>()).Returns(staff);
 
         _currentUser.HasPermission("employee-documents.view-confidential").Returns(false);
@@ -428,13 +598,27 @@ public class StaffPersonalRecordsTests
         _currentUser.IsSuperAdmin.Returns(false);
 
         var handler = new CreateStaffDocumentDownloadSessionCommandHandler(
-            _documentRepository, _staffRepository, _idEncryption, _downloadService, _currentUser);
+            _documentRepository,
+            _staffRepository,
+            _idEncryption,
+            _downloadService,
+            _currentUser
+        );
 
-        var result = await handler.Handle(new CreateStaffDocumentDownloadSessionCommand(encDocId), CancellationToken.None);
+        var result = await handler.Handle(
+            new CreateStaffDocumentDownloadSessionCommand(encDocId),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be("ConfidentialDocumentAccessDenied");
-        await _downloadService.DidNotReceive().CreateDownloadSessionAsync(Arg.Any<string>(), Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>());
+        await _downloadService
+            .DidNotReceive()
+            .CreateDownloadSessionAsync(
+                Arg.Any<string>(),
+                Arg.Any<TimeSpan>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -450,25 +634,45 @@ public class StaffPersonalRecordsTests
             StaffMemberId = _staffId,
             Title = "Confidential Contract Annex",
             DocumentMediaId = "conf-media-8888",
-            IsConfidential = true
+            IsConfidential = true,
         };
         _documentRepository.GetByIdAsync(docId, Arg.Any<CancellationToken>()).Returns(doc);
 
-        var staff = new StaffMember { Id = _staffId, TenantId = _tenantId, FirstName = "Tarek", LastName = "Zaki" };
+        var staff = new StaffMember
+        {
+            Id = _staffId,
+            TenantId = _tenantId,
+            FirstName = "Tarek",
+            LastName = "Zaki",
+        };
         _staffRepository.GetByIdAsync(_staffId, Arg.Any<CancellationToken>()).Returns(staff);
 
         _currentUser.HasPermission("employee-documents.view-confidential").Returns(true);
 
         var handler = new CreateStaffDocumentDownloadSessionCommandHandler(
-            _documentRepository, _staffRepository, _idEncryption, _downloadService, _currentUser);
+            _documentRepository,
+            _staffRepository,
+            _idEncryption,
+            _downloadService,
+            _currentUser
+        );
 
-        var result = await handler.Handle(new CreateStaffDocumentDownloadSessionCommand(encDocId), CancellationToken.None);
+        var result = await handler.Handle(
+            new CreateStaffDocumentDownloadSessionCommand(encDocId),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Should().NotBeNull();
         result.Value!.SessionId.Should().Be("sess-test-session-123");
         result.Value.DownloadUrl.Should().Be("/api/v1/downloads/session/sess-test-session-123");
-        await _downloadService.Received(1).CreateDownloadSessionAsync("conf-media-8888", TimeSpan.FromMinutes(10), Arg.Any<CancellationToken>());
+        await _downloadService
+            .Received(1)
+            .CreateDownloadSessionAsync(
+                "conf-media-8888",
+                TimeSpan.FromMinutes(10),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -477,12 +681,22 @@ public class StaffPersonalRecordsTests
         var docId = Guid.NewGuid();
         var encDocId = "enc-doc-missing";
         _idEncryption.TryDecrypt(encDocId).Returns(docId);
-        _documentRepository.GetByIdAsync(docId, Arg.Any<CancellationToken>()).Returns((StaffDocument?)null);
+        _documentRepository
+            .GetByIdAsync(docId, Arg.Any<CancellationToken>())
+            .Returns((StaffDocument?)null);
 
         var handler = new CreateStaffDocumentDownloadSessionCommandHandler(
-            _documentRepository, _staffRepository, _idEncryption, _downloadService, _currentUser);
+            _documentRepository,
+            _staffRepository,
+            _idEncryption,
+            _downloadService,
+            _currentUser
+        );
 
-        var result = await handler.Handle(new CreateStaffDocumentDownloadSessionCommand(encDocId), CancellationToken.None);
+        var result = await handler.Handle(
+            new CreateStaffDocumentDownloadSessionCommand(encDocId),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be("DocumentNotFound");
@@ -501,16 +715,26 @@ public class StaffPersonalRecordsTests
             StaffMemberId = _staffId,
             Title = "Foreign Document",
             DocumentMediaId = "foreign-media-1",
-            IsConfidential = false
+            IsConfidential = false,
         };
         _documentRepository.GetByIdAsync(docId, Arg.Any<CancellationToken>()).Returns(doc);
         // Cross-tenant: staff query returns null
-        _staffRepository.GetByIdAsync(_staffId, Arg.Any<CancellationToken>()).Returns((StaffMember?)null);
+        _staffRepository
+            .GetByIdAsync(_staffId, Arg.Any<CancellationToken>())
+            .Returns((StaffMember?)null);
 
         var handler = new CreateStaffDocumentDownloadSessionCommandHandler(
-            _documentRepository, _staffRepository, _idEncryption, _downloadService, _currentUser);
+            _documentRepository,
+            _staffRepository,
+            _idEncryption,
+            _downloadService,
+            _currentUser
+        );
 
-        var result = await handler.Handle(new CreateStaffDocumentDownloadSessionCommand(encDocId), CancellationToken.None);
+        var result = await handler.Handle(
+            new CreateStaffDocumentDownloadSessionCommand(encDocId),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be("StaffNotFound");
@@ -519,7 +743,13 @@ public class StaffPersonalRecordsTests
     [Fact]
     public async Task UpsertPersonalRecord_WhenMaskedUserSendsMaskedEchoAndEditsNotes_ShouldPreserveOriginalSensitiveValues()
     {
-        var staff = new StaffMember { Id = _staffId, TenantId = _tenantId, FirstName = "Hana", LastName = "Nabil" };
+        var staff = new StaffMember
+        {
+            Id = _staffId,
+            TenantId = _tenantId,
+            FirstName = "Hana",
+            LastName = "Nabil",
+        };
         const string originalNid = "29005150101234";
         const string originalSin = "123456789";
         const string originalTax = "987654321";
@@ -539,15 +769,23 @@ public class StaffPersonalRecordsTests
             Iban = originalIban,
             EmergencyContactName = "Old Contact",
             EmergencyContactPhone = "+201012345678",
-            Notes = "Initial notes"
+            Notes = "Initial notes",
         };
 
         _staffRepository.GetByIdAsync(_staffId, Arg.Any<CancellationToken>()).Returns(staff);
-        _personalRecordRepository.GetByStaffMemberIdAsync(_staffId, Arg.Any<CancellationToken>()).Returns(existingRecord);
+        _personalRecordRepository
+            .GetByStaffMemberIdAsync(_staffId, Arg.Any<CancellationToken>())
+            .Returns(existingRecord);
         _currentUser.HasPermission("personal-records.view-sensitive").Returns(false);
 
         var handler = new UpsertStaffPersonalRecordCommandHandler(
-            _staffRepository, _personalRecordRepository, _idEncryption, _unitOfWork, _ids, _currentUser);
+            _staffRepository,
+            _personalRecordRepository,
+            _idEncryption,
+            _unitOfWork,
+            _ids,
+            _currentUser
+        );
 
         var maskedIban = PersonalRecordMaskingHelper.MaskIban(originalIban);
         var req = new UpsertStaffPersonalRecordRequest(
@@ -597,7 +835,13 @@ public class StaffPersonalRecordsTests
     [Fact]
     public async Task UpsertPersonalRecord_WhenMaskedUserLeavesBlank_ShouldPreserveOriginalSensitiveValues()
     {
-        var staff = new StaffMember { Id = _staffId, TenantId = _tenantId, FirstName = "Hana", LastName = "Nabil" };
+        var staff = new StaffMember
+        {
+            Id = _staffId,
+            TenantId = _tenantId,
+            FirstName = "Hana",
+            LastName = "Nabil",
+        };
         const string originalNid = "29005150101234";
         const string originalIban = "EG120000000012345678901234";
 
@@ -609,18 +853,30 @@ public class StaffPersonalRecordsTests
             Nationality = "Egyptian",
             NationalId = originalNid,
             Iban = originalIban,
-            Notes = "Before"
+            Notes = "Before",
         };
 
         _staffRepository.GetByIdAsync(_staffId, Arg.Any<CancellationToken>()).Returns(staff);
-        _personalRecordRepository.GetByStaffMemberIdAsync(_staffId, Arg.Any<CancellationToken>()).Returns(existingRecord);
+        _personalRecordRepository
+            .GetByStaffMemberIdAsync(_staffId, Arg.Any<CancellationToken>())
+            .Returns(existingRecord);
         _currentUser.HasPermission("personal-records.view-sensitive").Returns(false);
 
         var handler = new UpsertStaffPersonalRecordCommandHandler(
-            _staffRepository, _personalRecordRepository, _idEncryption, _unitOfWork, _ids, _currentUser);
+            _staffRepository,
+            _personalRecordRepository,
+            _idEncryption,
+            _unitOfWork,
+            _ids,
+            _currentUser
+        );
 
         var req = new UpsertStaffPersonalRecordRequest(
-            null, "Female", "Egyptian", "Single", "NotApplicable",
+            null,
+            "Female",
+            "Egyptian",
+            "Single",
+            "NotApplicable",
             NationalId: null,
             SocialInsuranceNumber: null,
             TaxId: null,
@@ -638,7 +894,10 @@ public class StaffPersonalRecordsTests
             Notes: "Updated safely"
         );
 
-        var result = await handler.Handle(new UpsertStaffPersonalRecordCommand(_staffEncryptedId, req), CancellationToken.None);
+        var result = await handler.Handle(
+            new UpsertStaffPersonalRecordCommand(_staffEncryptedId, req),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         existingRecord.NationalId.Should().Be(originalNid);
@@ -649,7 +908,13 @@ public class StaffPersonalRecordsTests
     [Fact]
     public async Task UpsertPersonalRecord_WhenForgedAsteriskNationalIdSubmitted_ShouldRejectAndLeaveDbUnchanged()
     {
-        var staff = new StaffMember { Id = _staffId, TenantId = _tenantId, FirstName = "Hana", LastName = "Nabil" };
+        var staff = new StaffMember
+        {
+            Id = _staffId,
+            TenantId = _tenantId,
+            FirstName = "Hana",
+            LastName = "Nabil",
+        };
         const string originalNid = "29005150101234";
         var existingRecord = new StaffPersonalRecord
         {
@@ -657,21 +922,50 @@ public class StaffPersonalRecordsTests
             StaffMemberId = _staffId,
             TenantId = _tenantId,
             Nationality = "Egyptian",
-            NationalId = originalNid
+            NationalId = originalNid,
         };
 
         _staffRepository.GetByIdAsync(_staffId, Arg.Any<CancellationToken>()).Returns(staff);
-        _personalRecordRepository.GetByStaffMemberIdAsync(_staffId, Arg.Any<CancellationToken>()).Returns(existingRecord);
+        _personalRecordRepository
+            .GetByStaffMemberIdAsync(_staffId, Arg.Any<CancellationToken>())
+            .Returns(existingRecord);
 
         var handler = new UpsertStaffPersonalRecordCommandHandler(
-            _staffRepository, _personalRecordRepository, _idEncryption, _unitOfWork, _ids, _currentUser);
+            _staffRepository,
+            _personalRecordRepository,
+            _idEncryption,
+            _unitOfWork,
+            _ids,
+            _currentUser
+        );
 
         var req = new UpsertStaffPersonalRecordRequest(
-            null, null, "Egyptian", null, null,
+            null,
+            null,
+            "Egyptian",
+            null,
+            null,
             NationalId: "**********9999", // Forged tail not matching 1234
-            null, null, null, null, null, 0, null, null, null, null, null, null, null, null);
+            null,
+            null,
+            null,
+            null,
+            null,
+            0,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null
+        );
 
-        var result = await handler.Handle(new UpsertStaffPersonalRecordCommand(_staffEncryptedId, req), CancellationToken.None);
+        var result = await handler.Handle(
+            new UpsertStaffPersonalRecordCommand(_staffEncryptedId, req),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be("InvalidMaskedValue");

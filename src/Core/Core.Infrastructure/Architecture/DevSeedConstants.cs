@@ -359,7 +359,9 @@ public static class DevSeedConstants
     public static readonly Guid AhlyMainBranchId = new("a1000001-75ef-42b2-8368-ea831c228b46");
     public static readonly Guid AhlyEastBranchId = new("a1000002-75ef-42b2-8368-ea831c228b46");
     public static readonly Guid AhlyCoachingDeptId = new("d1000001-75ef-42b2-8368-ea831c228b46");
-    public static readonly Guid AhlyYouthCoachingDeptId = new("d1000002-75ef-42b2-8368-ea831c228b46");
+    public static readonly Guid AhlyYouthCoachingDeptId = new(
+        "d1000002-75ef-42b2-8368-ea831c228b46"
+    );
     public static readonly Guid AhlyMedicalDeptId = new("d1000003-75ef-42b2-8368-ea831c228b46");
     public static readonly Guid AhlyFinanceDeptId = new("d1000004-75ef-42b2-8368-ea831c228b46");
     public static readonly Guid AhlyOpsDeptId = new("d1000005-75ef-42b2-8368-ea831c228b46");

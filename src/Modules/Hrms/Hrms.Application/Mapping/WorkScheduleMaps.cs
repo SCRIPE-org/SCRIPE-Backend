@@ -65,19 +65,20 @@ public static partial class WorkScheduleMaps
         ArgumentNullException.ThrowIfNull(entity);
         ArgumentNullException.ThrowIfNull(ids);
 
-        var days = entity.Days != null
-            ? entity.Days
-                .OrderBy(d => (int)d.DayOfWeek)
-                .Select(d => new WorkScheduleDayDto(
-                    (int)d.DayOfWeek,
-                    d.IsWorkingDay,
-                    d.StartTime?.ToString(@"hh\:mm"),
-                    d.EndTime?.ToString(@"hh\:mm"),
-                    d.BreakMinutes,
-                    d.ExpectedHours
-                ))
-                .ToList()
-            : new List<WorkScheduleDayDto>();
+        var days =
+            entity.Days != null
+                ? entity
+                    .Days.OrderBy(d => (int)d.DayOfWeek)
+                    .Select(d => new WorkScheduleDayDto(
+                        (int)d.DayOfWeek,
+                        d.IsWorkingDay,
+                        d.StartTime?.ToString(@"hh\:mm"),
+                        d.EndTime?.ToString(@"hh\:mm"),
+                        d.BreakMinutes,
+                        d.ExpectedHours
+                    ))
+                    .ToList()
+                : new List<WorkScheduleDayDto>();
 
         return new WorkScheduleModel
         {

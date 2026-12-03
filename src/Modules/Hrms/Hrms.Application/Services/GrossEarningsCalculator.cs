@@ -16,16 +16,19 @@ public class GrossEarningsCalculator : IGrossEarningsCalculator
         IReadOnlyList<AttendanceRecord> attendanceRecords,
         DateOnly periodStart,
         DateOnly periodEnd,
-        Guid payrollRunId)
+        Guid payrollRunId
+    )
     {
         var lineItems = new List<PayrollLineItem>();
         var resultId = Guid.NewGuid();
 
         // 1. Resolve active compensation record overlapping [periodStart, periodEnd]
         var candidateRecords = compensationRecords
-            .Where(r => r.StaffMemberId == staff.Id &&
-                        r.EffectiveFrom <= periodEnd &&
-                        (!r.EffectiveTo.HasValue || r.EffectiveTo.Value >= periodStart))
+            .Where(r =>
+                r.StaffMemberId == staff.Id
+                && r.EffectiveFrom <= periodEnd
+                && (!r.EffectiveTo.HasValue || r.EffectiveTo.Value >= periodStart)
+            )
             .OrderByDescending(r => r.EffectiveFrom)
             .ToList();
 
@@ -49,7 +52,7 @@ public class GrossEarningsCalculator : IGrossEarningsCalculator
                 EmployerStatutoryContributions = 0,
                 NetPayable = 0,
                 RequiresReview = true,
-                ReviewReason = "No active compensation record found for this period"
+                ReviewReason = "No active compensation record found for this period",
             };
 
             return new GrossEarningsCalculationResult(missingResult, lineItems);
@@ -59,9 +62,7 @@ public class GrossEarningsCalculator : IGrossEarningsCalculator
         bool requiresReview = false;
         string? reviewReason = null;
 
-        var orderedChronological = candidateRecords
-            .OrderBy(r => r.EffectiveFrom)
-            .ToList();
+        var orderedChronological = candidateRecords.OrderBy(r => r.EffectiveFrom).ToList();
 
         bool hasTrueDateOverlap = false;
         for (int i = 0; i < orderedChronological.Count - 1; i++)
@@ -77,13 +78,20 @@ public class GrossEarningsCalculator : IGrossEarningsCalculator
         if (hasTrueDateOverlap)
         {
             requiresReview = true;
-            reviewReason = "Multiple compensation records overlap this period; latest effective rate applied";
+            reviewReason =
+                "Multiple compensation records overlap this period; latest effective rate applied";
         }
 
-        if (candidateRecords.Any(r => !string.Equals(r.Currency, "EGP", StringComparison.OrdinalIgnoreCase)))
+        if (
+            candidateRecords.Any(r =>
+                !string.Equals(r.Currency, "EGP", StringComparison.OrdinalIgnoreCase)
+            )
+        )
         {
             requiresReview = true;
-            var nonEgpCurrency = candidateRecords.First(r => !string.Equals(r.Currency, "EGP", StringComparison.OrdinalIgnoreCase)).Currency;
+            var nonEgpCurrency = candidateRecords
+                .First(r => !string.Equals(r.Currency, "EGP", StringComparison.OrdinalIgnoreCase))
+                .Currency;
             reviewReason = string.IsNullOrEmpty(reviewReason)
                 ? $"Non-EGP currency ({nonEgpCurrency}) requires manual rate review"
                 : $"{reviewReason}; Non-EGP currency ({nonEgpCurrency}) requires manual rate review";
@@ -92,9 +100,14 @@ public class GrossEarningsCalculator : IGrossEarningsCalculator
         decimal baseEarnings = 0;
         int totalDaysInMonth = DateTime.DaysInMonth(periodStart.Year, periodStart.Month);
         var staffHireDate = DateOnly.FromDateTime(staff.HireDate);
-        var staffEndDate = staff.EndDate.HasValue ? DateOnly.FromDateTime(staff.EndDate.Value) : (DateOnly?)null;
+        var staffEndDate = staff.EndDate.HasValue
+            ? DateOnly.FromDateTime(staff.EndDate.Value)
+            : (DateOnly?)null;
         var employedStart = staffHireDate > periodStart ? staffHireDate : periodStart;
-        var employedEnd = staffEndDate.HasValue && staffEndDate.Value < periodEnd ? staffEndDate.Value : periodEnd;
+        var employedEnd =
+            staffEndDate.HasValue && staffEndDate.Value < periodEnd
+                ? staffEndDate.Value
+                : periodEnd;
 
         var effectiveSegments = hasTrueDateOverlap
             ? new[] { activeComp }
@@ -116,12 +129,19 @@ public class GrossEarningsCalculator : IGrossEarningsCalculator
                     {
                         var segStart = hasTrueDateOverlap
                             ? employedStart
-                            : (segment.EffectiveFrom > employedStart ? segment.EffectiveFrom : employedStart);
+                            : (
+                                segment.EffectiveFrom > employedStart
+                                    ? segment.EffectiveFrom
+                                    : employedStart
+                            );
                         var segEnd = hasTrueDateOverlap
                             ? employedEnd
-                            : (segment.EffectiveTo.HasValue && segment.EffectiveTo.Value < employedEnd
-                                ? segment.EffectiveTo.Value
-                                : employedEnd);
+                            : (
+                                segment.EffectiveTo.HasValue
+                                && segment.EffectiveTo.Value < employedEnd
+                                    ? segment.EffectiveTo.Value
+                                    : employedEnd
+                            );
 
                         if (segStart > segEnd)
                         {
@@ -131,36 +151,46 @@ public class GrossEarningsCalculator : IGrossEarningsCalculator
                         if (segStart == periodStart && segEnd == periodEnd)
                         {
                             baseEarnings += segment.BaseRate;
-                            lineItems.Add(new PayrollLineItem
-                            {
-                                Id = Guid.NewGuid(),
-                                TenantId = staff.TenantId,
-                                PayrollEmployeeResultId = resultId,
-                                LineType = PayrollLineType.BaseWage,
-                                SourceEntityId = segment.Id,
-                                Description = "Monthly Base Salary",
-                                Amount = segment.BaseRate,
-                                CalculationDetails = $"Full monthly rate for {periodStart:yyyy-MM}",
-                                IsPendingReview = false
-                            });
+                            lineItems.Add(
+                                new PayrollLineItem
+                                {
+                                    Id = Guid.NewGuid(),
+                                    TenantId = staff.TenantId,
+                                    PayrollEmployeeResultId = resultId,
+                                    LineType = PayrollLineType.BaseWage,
+                                    SourceEntityId = segment.Id,
+                                    Description = "Monthly Base Salary",
+                                    Amount = segment.BaseRate,
+                                    CalculationDetails =
+                                        $"Full monthly rate for {periodStart:yyyy-MM}",
+                                    IsPendingReview = false,
+                                }
+                            );
                         }
                         else
                         {
                             int activeDays = segEnd.DayNumber - segStart.DayNumber + 1;
-                            var segAmount = Math.Round((segment.BaseRate / totalDaysInMonth) * activeDays, 2, MidpointRounding.AwayFromZero);
+                            var segAmount = Math.Round(
+                                (segment.BaseRate / totalDaysInMonth) * activeDays,
+                                2,
+                                MidpointRounding.AwayFromZero
+                            );
                             baseEarnings += segAmount;
-                            lineItems.Add(new PayrollLineItem
-                            {
-                                Id = Guid.NewGuid(),
-                                TenantId = staff.TenantId,
-                                PayrollEmployeeResultId = resultId,
-                                LineType = PayrollLineType.BaseWage,
-                                SourceEntityId = segment.Id,
-                                Description = "Monthly Base Salary (Pro-rated)",
-                                Amount = segAmount,
-                                CalculationDetails = $"Pro-rated: {activeDays}/{totalDaysInMonth} calendar days ({segStart:yyyy-MM-dd} to {segEnd:yyyy-MM-dd} @ {segment.BaseRate:F2} EGP/mo)",
-                                IsPendingReview = false
-                            });
+                            lineItems.Add(
+                                new PayrollLineItem
+                                {
+                                    Id = Guid.NewGuid(),
+                                    TenantId = staff.TenantId,
+                                    PayrollEmployeeResultId = resultId,
+                                    LineType = PayrollLineType.BaseWage,
+                                    SourceEntityId = segment.Id,
+                                    Description = "Monthly Base Salary (Pro-rated)",
+                                    Amount = segAmount,
+                                    CalculationDetails =
+                                        $"Pro-rated: {activeDays}/{totalDaysInMonth} calendar days ({segStart:yyyy-MM-dd} to {segEnd:yyyy-MM-dd} @ {segment.BaseRate:F2} EGP/mo)",
+                                    IsPendingReview = false,
+                                }
+                            );
                         }
                     }
 
@@ -170,10 +200,15 @@ public class GrossEarningsCalculator : IGrossEarningsCalculator
 
             case WageBasis.Daily:
                 var staffAttendance = attendanceRecords
-                    .Where(a => a.StaffMemberId == staff.Id &&
-                                a.Date >= periodStart &&
-                                a.Date <= periodEnd &&
-                                (a.Status == AttendanceStatus.Present || a.Status == AttendanceStatus.OnLeave))
+                    .Where(a =>
+                        a.StaffMemberId == staff.Id
+                        && a.Date >= periodStart
+                        && a.Date <= periodEnd
+                        && (
+                            a.Status == AttendanceStatus.Present
+                            || a.Status == AttendanceStatus.OnLeave
+                        )
+                    )
                     .ToList();
 
                 int payableDays = staffAttendance.Count;
@@ -182,33 +217,39 @@ public class GrossEarningsCalculator : IGrossEarningsCalculator
                     var matchingRate = hasTrueDateOverlap
                         ? activeComp
                         : effectiveSegments.FirstOrDefault(r =>
-                            r.EffectiveFrom <= att.Date &&
-                            (!r.EffectiveTo.HasValue || r.EffectiveTo.Value >= att.Date)) ?? activeComp;
+                            r.EffectiveFrom <= att.Date
+                            && (!r.EffectiveTo.HasValue || r.EffectiveTo.Value >= att.Date)
+                        ) ?? activeComp;
                     baseEarnings += matchingRate.BaseRate;
                 }
 
                 baseEarnings = Math.Round(baseEarnings, 2, MidpointRounding.AwayFromZero);
-                lineItems.Add(new PayrollLineItem
-                {
-                    Id = Guid.NewGuid(),
-                    TenantId = staff.TenantId,
-                    PayrollEmployeeResultId = resultId,
-                    LineType = PayrollLineType.BaseWage,
-                    SourceEntityId = activeComp.Id,
-                    Description = "Daily Base Earnings",
-                    Amount = baseEarnings,
-                    CalculationDetails = $"{payableDays} payable days @ {activeComp.BaseRate:F2} EGP/day",
-                    IsPendingReview = false
-                });
+                lineItems.Add(
+                    new PayrollLineItem
+                    {
+                        Id = Guid.NewGuid(),
+                        TenantId = staff.TenantId,
+                        PayrollEmployeeResultId = resultId,
+                        LineType = PayrollLineType.BaseWage,
+                        SourceEntityId = activeComp.Id,
+                        Description = "Daily Base Earnings",
+                        Amount = baseEarnings,
+                        CalculationDetails =
+                            $"{payableDays} payable days @ {activeComp.BaseRate:F2} EGP/day",
+                        IsPendingReview = false,
+                    }
+                );
                 break;
 
             case WageBasis.Hourly:
                 var hourlyAttendance = attendanceRecords
-                    .Where(a => a.StaffMemberId == staff.Id &&
-                                a.Date >= periodStart &&
-                                a.Date <= periodEnd &&
-                                a.CheckInTime.HasValue &&
-                                a.CheckOutTime.HasValue)
+                    .Where(a =>
+                        a.StaffMemberId == staff.Id
+                        && a.Date >= periodStart
+                        && a.Date <= periodEnd
+                        && a.CheckInTime.HasValue
+                        && a.CheckOutTime.HasValue
+                    )
                     .ToList();
 
                 decimal totalHours = 0;
@@ -223,26 +264,30 @@ public class GrossEarningsCalculator : IGrossEarningsCalculator
                         var matchingRate = hasTrueDateOverlap
                             ? activeComp
                             : effectiveSegments.FirstOrDefault(r =>
-                                r.EffectiveFrom <= punch.Date &&
-                                (!r.EffectiveTo.HasValue || r.EffectiveTo.Value >= punch.Date)) ?? activeComp;
+                                r.EffectiveFrom <= punch.Date
+                                && (!r.EffectiveTo.HasValue || r.EffectiveTo.Value >= punch.Date)
+                            ) ?? activeComp;
                         hourlyPay += hrs * matchingRate.BaseRate;
                     }
                 }
 
                 totalHours = Math.Round(totalHours, 2, MidpointRounding.AwayFromZero);
                 baseEarnings = Math.Round(hourlyPay, 2, MidpointRounding.AwayFromZero);
-                lineItems.Add(new PayrollLineItem
-                {
-                    Id = Guid.NewGuid(),
-                    TenantId = staff.TenantId,
-                    PayrollEmployeeResultId = resultId,
-                    LineType = PayrollLineType.BaseWage,
-                    SourceEntityId = activeComp.Id,
-                    Description = "Hourly Base Earnings",
-                    Amount = baseEarnings,
-                    CalculationDetails = $"{totalHours:F2} approved hours @ {activeComp.BaseRate:F2} EGP/hr",
-                    IsPendingReview = false
-                });
+                lineItems.Add(
+                    new PayrollLineItem
+                    {
+                        Id = Guid.NewGuid(),
+                        TenantId = staff.TenantId,
+                        PayrollEmployeeResultId = resultId,
+                        LineType = PayrollLineType.BaseWage,
+                        SourceEntityId = activeComp.Id,
+                        Description = "Hourly Base Earnings",
+                        Amount = baseEarnings,
+                        CalculationDetails =
+                            $"{totalHours:F2} approved hours @ {activeComp.BaseRate:F2} EGP/hr",
+                        IsPendingReview = false,
+                    }
+                );
                 break;
         }
 
@@ -252,51 +297,64 @@ public class GrossEarningsCalculator : IGrossEarningsCalculator
         decimal recordedDeductions = 0;
 
         var staffComponents = components
-            .Where(c => c.StaffMemberId == staff.Id && c.Status == CompensationComponentStatus.Active)
+            .Where(c =>
+                c.StaffMemberId == staff.Id && c.Status == CompensationComponentStatus.Active
+            )
             .ToList();
 
         foreach (var comp in staffComponents)
         {
             if (comp.Frequency == CompensationComponentFrequency.MonthlyRecurring)
             {
-                if (comp.EffectiveFrom <= periodEnd && (!comp.EffectiveTo.HasValue || comp.EffectiveTo.Value >= periodStart))
+                if (
+                    comp.EffectiveFrom <= periodEnd
+                    && (!comp.EffectiveTo.HasValue || comp.EffectiveTo.Value >= periodStart)
+                )
                 {
                     if (comp.Category == CompensationComponentCategory.Deduction)
                     {
                         recordedDeductions += comp.Amount;
-                        lineItems.Add(new PayrollLineItem
-                        {
-                            Id = Guid.NewGuid(),
-                            TenantId = staff.TenantId,
-                            PayrollEmployeeResultId = resultId,
-                            LineType = PayrollLineType.DeductionCandidate,
-                            SourceEntityId = comp.Id,
-                            Description = comp.Title,
-                            Amount = comp.Amount,
-                            CalculationDetails = "Monthly recurring deduction (pending statutory/legal withholding approval)",
-                            IsPendingReview = true
-                        });
+                        lineItems.Add(
+                            new PayrollLineItem
+                            {
+                                Id = Guid.NewGuid(),
+                                TenantId = staff.TenantId,
+                                PayrollEmployeeResultId = resultId,
+                                LineType = PayrollLineType.DeductionCandidate,
+                                SourceEntityId = comp.Id,
+                                Description = comp.Title,
+                                Amount = comp.Amount,
+                                CalculationDetails =
+                                    "Monthly recurring deduction (pending statutory/legal withholding approval)",
+                                IsPendingReview = true,
+                            }
+                        );
                         requiresReview = true;
                     }
                     else
                     {
                         recurringAllowances += comp.Amount;
-                        var lineType = comp.Category == CompensationComponentCategory.Bonus ? PayrollLineType.Bonus :
-                                       comp.Category == CompensationComponentCategory.Commission ? PayrollLineType.Commission :
-                                       PayrollLineType.Allowance;
+                        var lineType =
+                            comp.Category == CompensationComponentCategory.Bonus
+                                ? PayrollLineType.Bonus
+                            : comp.Category == CompensationComponentCategory.Commission
+                                ? PayrollLineType.Commission
+                            : PayrollLineType.Allowance;
 
-                        lineItems.Add(new PayrollLineItem
-                        {
-                            Id = Guid.NewGuid(),
-                            TenantId = staff.TenantId,
-                            PayrollEmployeeResultId = resultId,
-                            LineType = lineType,
-                            SourceEntityId = comp.Id,
-                            Description = comp.Title,
-                            Amount = comp.Amount,
-                            CalculationDetails = $"Monthly recurring {comp.Category}",
-                            IsPendingReview = false
-                        });
+                        lineItems.Add(
+                            new PayrollLineItem
+                            {
+                                Id = Guid.NewGuid(),
+                                TenantId = staff.TenantId,
+                                PayrollEmployeeResultId = resultId,
+                                LineType = lineType,
+                                SourceEntityId = comp.Id,
+                                Description = comp.Title,
+                                Amount = comp.Amount,
+                                CalculationDetails = $"Monthly recurring {comp.Category}",
+                                IsPendingReview = false,
+                            }
+                        );
                     }
                 }
             }
@@ -307,39 +365,48 @@ public class GrossEarningsCalculator : IGrossEarningsCalculator
                     if (comp.Category == CompensationComponentCategory.Deduction)
                     {
                         recordedDeductions += comp.Amount;
-                        lineItems.Add(new PayrollLineItem
-                        {
-                            Id = Guid.NewGuid(),
-                            TenantId = staff.TenantId,
-                            PayrollEmployeeResultId = resultId,
-                            LineType = PayrollLineType.DeductionCandidate,
-                            SourceEntityId = comp.Id,
-                            Description = comp.Title,
-                            Amount = comp.Amount,
-                            CalculationDetails = $"One-time deduction on {comp.EffectiveFrom:yyyy-MM-dd} (pending authorization)",
-                            IsPendingReview = true
-                        });
+                        lineItems.Add(
+                            new PayrollLineItem
+                            {
+                                Id = Guid.NewGuid(),
+                                TenantId = staff.TenantId,
+                                PayrollEmployeeResultId = resultId,
+                                LineType = PayrollLineType.DeductionCandidate,
+                                SourceEntityId = comp.Id,
+                                Description = comp.Title,
+                                Amount = comp.Amount,
+                                CalculationDetails =
+                                    $"One-time deduction on {comp.EffectiveFrom:yyyy-MM-dd} (pending authorization)",
+                                IsPendingReview = true,
+                            }
+                        );
                         requiresReview = true;
                     }
                     else
                     {
                         oneOffEarnings += comp.Amount;
-                        var lineType = comp.Category == CompensationComponentCategory.Bonus ? PayrollLineType.Bonus :
-                                       comp.Category == CompensationComponentCategory.Commission ? PayrollLineType.Commission :
-                                       PayrollLineType.Allowance;
+                        var lineType =
+                            comp.Category == CompensationComponentCategory.Bonus
+                                ? PayrollLineType.Bonus
+                            : comp.Category == CompensationComponentCategory.Commission
+                                ? PayrollLineType.Commission
+                            : PayrollLineType.Allowance;
 
-                        lineItems.Add(new PayrollLineItem
-                        {
-                            Id = Guid.NewGuid(),
-                            TenantId = staff.TenantId,
-                            PayrollEmployeeResultId = resultId,
-                            LineType = lineType,
-                            SourceEntityId = comp.Id,
-                            Description = comp.Title,
-                            Amount = comp.Amount,
-                            CalculationDetails = $"One-time {comp.Category} effective {comp.EffectiveFrom:yyyy-MM-dd}",
-                            IsPendingReview = false
-                        });
+                        lineItems.Add(
+                            new PayrollLineItem
+                            {
+                                Id = Guid.NewGuid(),
+                                TenantId = staff.TenantId,
+                                PayrollEmployeeResultId = resultId,
+                                LineType = lineType,
+                                SourceEntityId = comp.Id,
+                                Description = comp.Title,
+                                Amount = comp.Amount,
+                                CalculationDetails =
+                                    $"One-time {comp.Category} effective {comp.EffectiveFrom:yyyy-MM-dd}",
+                                IsPendingReview = false,
+                            }
+                        );
                     }
                 }
             }
@@ -348,11 +415,13 @@ public class GrossEarningsCalculator : IGrossEarningsCalculator
         // 4. Overtime Calculation from approved attendance punches
         decimal approvedOvertimeEarnings = 0;
         int totalOvertimeMins = attendanceRecords
-            .Where(a => a.StaffMemberId == staff.Id &&
-                        a.Date >= periodStart &&
-                        a.Date <= periodEnd &&
-                        a.IsOvertimeApproved &&
-                        a.ApprovedOvertimeMinutes > 0)
+            .Where(a =>
+                a.StaffMemberId == staff.Id
+                && a.Date >= periodStart
+                && a.Date <= periodEnd
+                && a.IsOvertimeApproved
+                && a.ApprovedOvertimeMinutes > 0
+            )
             .Sum(a => a.ApprovedOvertimeMinutes);
 
         if (totalOvertimeMins > 0)
@@ -360,32 +429,41 @@ public class GrossEarningsCalculator : IGrossEarningsCalculator
             if (activeComp.WageBasis == WageBasis.Hourly)
             {
                 decimal overtimeHours = totalOvertimeMins / 60m;
-                approvedOvertimeEarnings = Math.Round(overtimeHours * activeComp.BaseRate * 1.5m, 2);
-                lineItems.Add(new PayrollLineItem
-                {
-                    Id = Guid.NewGuid(),
-                    TenantId = staff.TenantId,
-                    PayrollEmployeeResultId = resultId,
-                    LineType = PayrollLineType.Overtime,
-                    Description = "Approved Overtime (1.5x)",
-                    Amount = approvedOvertimeEarnings,
-                    CalculationDetails = $"{totalOvertimeMins} approved overtime mins @ 1.5x hourly rate ({activeComp.BaseRate:F2} EGP)",
-                    IsPendingReview = false
-                });
+                approvedOvertimeEarnings = Math.Round(
+                    overtimeHours * activeComp.BaseRate * 1.5m,
+                    2
+                );
+                lineItems.Add(
+                    new PayrollLineItem
+                    {
+                        Id = Guid.NewGuid(),
+                        TenantId = staff.TenantId,
+                        PayrollEmployeeResultId = resultId,
+                        LineType = PayrollLineType.Overtime,
+                        Description = "Approved Overtime (1.5x)",
+                        Amount = approvedOvertimeEarnings,
+                        CalculationDetails =
+                            $"{totalOvertimeMins} approved overtime mins @ 1.5x hourly rate ({activeComp.BaseRate:F2} EGP)",
+                        IsPendingReview = false,
+                    }
+                );
             }
             else
             {
-                lineItems.Add(new PayrollLineItem
-                {
-                    Id = Guid.NewGuid(),
-                    TenantId = staff.TenantId,
-                    PayrollEmployeeResultId = resultId,
-                    LineType = PayrollLineType.Overtime,
-                    Description = "Approved Overtime",
-                    Amount = 0,
-                    CalculationDetails = $"{totalOvertimeMins} approved overtime mins recorded — pending employer rate/rule policy review",
-                    IsPendingReview = true
-                });
+                lineItems.Add(
+                    new PayrollLineItem
+                    {
+                        Id = Guid.NewGuid(),
+                        TenantId = staff.TenantId,
+                        PayrollEmployeeResultId = resultId,
+                        LineType = PayrollLineType.Overtime,
+                        Description = "Approved Overtime",
+                        Amount = 0,
+                        CalculationDetails =
+                            $"{totalOvertimeMins} approved overtime mins recorded — pending employer rate/rule policy review",
+                        IsPendingReview = true,
+                    }
+                );
                 requiresReview = true;
                 reviewReason = string.IsNullOrEmpty(reviewReason)
                     ? $"{totalOvertimeMins} approved overtime mins require policy rate review"
@@ -394,7 +472,8 @@ public class GrossEarningsCalculator : IGrossEarningsCalculator
         }
 
         // 5. Total Gross Earnings (Deductions are NOT subtracted from gross!)
-        decimal grossEarnings = baseEarnings + recurringAllowances + oneOffEarnings + approvedOvertimeEarnings;
+        decimal grossEarnings =
+            baseEarnings + recurringAllowances + oneOffEarnings + approvedOvertimeEarnings;
         decimal netPayable = grossEarnings;
 
         var employeeResult = new PayrollEmployeeResult
@@ -416,7 +495,7 @@ public class GrossEarningsCalculator : IGrossEarningsCalculator
             NetPayable = netPayable,
             RequiresReview = requiresReview,
             ReviewReason = reviewReason,
-            LineItems = lineItems
+            LineItems = lineItems,
         };
 
         return new GrossEarningsCalculationResult(employeeResult, lineItems);

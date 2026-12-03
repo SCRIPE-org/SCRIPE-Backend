@@ -32,4 +32,3 @@ public class PayrollPeriod : AuditableEntity<Guid>, ITenantAwareEntity
     // Navigation properties
     public virtual ICollection<PayrollRun> PayrollRuns { get; set; } = new List<PayrollRun>();
 }
-

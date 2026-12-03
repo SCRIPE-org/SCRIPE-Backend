@@ -9,5 +9,5 @@ public enum MedicalFitnessStatus
     FitWithRestrictions = 1,
     Unfit = 2,
     UnderReview = 3,
-    NotSpecified = 4
+    NotSpecified = 4,
 }

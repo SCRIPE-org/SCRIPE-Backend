@@ -10,7 +10,8 @@ namespace OrganizationCore.Application.Commands;
 /// <summary>
 /// Handler for SetDepartmentStatusCommand.
 /// </summary>
-public sealed class SetDepartmentStatusCommandHandler : IRequestHandler<SetDepartmentStatusCommand, Result>
+public sealed class SetDepartmentStatusCommandHandler
+    : IRequestHandler<SetDepartmentStatusCommand, Result>
 {
     private readonly IDepartmentRepository _repository;
     private readonly IBranchRepository _branchRepository;
@@ -25,7 +26,8 @@ public sealed class SetDepartmentStatusCommandHandler : IRequestHandler<SetDepar
         IIdEncryptionService idEncryption,
         IOrganizationCoreUnitOfWork unitOfWork,
         ILocalizer localizer,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser
+    )
     {
         _repository = repository;
         _branchRepository = branchRepository;
@@ -42,7 +44,8 @@ public sealed class SetDepartmentStatusCommandHandler : IRequestHandler<SetDepar
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("department") }]);
+                _l["entity.invalidId", new { entity = _l.Entity("department") }]
+            );
         }
         var id = decrypted.Value;
 
@@ -58,14 +61,16 @@ public sealed class SetDepartmentStatusCommandHandler : IRequestHandler<SetDepar
             {
                 return Error.Forbidden(
                     ErrorCodes.TenantAccessDenied,
-                    _l["entity.accessDenied", new { entity = _l.Entity("department") }]);
+                    _l["entity.accessDenied", new { entity = _l.Entity("department") }]
+                );
             }
         }
         else if (!_currentUser.IsSuperAdmin)
         {
             return Error.Forbidden(
                 ErrorCodes.TenantAccessDenied,
-                _l["entity.accessDenied", new { entity = _l.Entity("department") }]);
+                _l["entity.accessDenied", new { entity = _l.Entity("department") }]
+            );
         }
 
         if (request.IsActive)
@@ -80,14 +85,16 @@ public sealed class SetDepartmentStatusCommandHandler : IRequestHandler<SetDepar
             {
                 return Error.Forbidden(
                     ErrorCodes.TenantAccessDenied,
-                    _l["entity.accessDenied", new { entity = _l.Entity("branch") }]);
+                    _l["entity.accessDenied", new { entity = _l.Entity("branch") }]
+                );
             }
 
             if (!branch.IsActive)
             {
                 return Error.Validation(
                     ErrorCodes.ValidationFailed,
-                    "Cannot activate a department belonging to an inactive branch.");
+                    "Cannot activate a department belonging to an inactive branch."
+                );
             }
 
             if (entity.ParentDepartmentId.HasValue)
@@ -102,14 +109,16 @@ public sealed class SetDepartmentStatusCommandHandler : IRequestHandler<SetDepar
                 {
                     return Error.Forbidden(
                         ErrorCodes.TenantAccessDenied,
-                        _l["entity.accessDenied", new { entity = _l.Entity("department") }]);
+                        _l["entity.accessDenied", new { entity = _l.Entity("department") }]
+                    );
                 }
 
                 if (!parent.IsActive)
                 {
                     return Error.Validation(
                         ErrorCodes.ValidationFailed,
-                        "Cannot activate a department whose parent department is inactive.");
+                        "Cannot activate a department whose parent department is inactive."
+                    );
                 }
             }
         }

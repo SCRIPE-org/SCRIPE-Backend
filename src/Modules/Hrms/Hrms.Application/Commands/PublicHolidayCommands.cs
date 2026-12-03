@@ -1,23 +1,27 @@
-using Core.Application.Idempotency;
-using Hrms.Application.Mapping;
 using AstraFlow.Mapper;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 using Hrms.Application.Abstractions;
 using Hrms.Application.DTOs;
+using Hrms.Application.Mapping;
 using Hrms.Domain.Entities;
 using Hrms.Domain.Interfaces;
 
 namespace Hrms.Application.Commands;
 
-public sealed record CreatePublicHolidayCommand(CreatePublicHolidayRequest Request) : ICommand<PublicHolidayResponse>, IRequireFeature, IIdempotentCommand
+public sealed record CreatePublicHolidayCommand(CreatePublicHolidayRequest Request)
+    : ICommand<PublicHolidayResponse>,
+        IRequireFeature,
+        IIdempotentCommand
 {
     public string RequiredFeatureName => "Hrms.Enabled";
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 }
 
-public sealed class CreatePublicHolidayCommandHandler : IRequestHandler<CreatePublicHolidayCommand, Result<PublicHolidayResponse>>
+public sealed class CreatePublicHolidayCommandHandler
+    : IRequestHandler<CreatePublicHolidayCommand, Result<PublicHolidayResponse>>
 {
     private readonly IPublicHolidayRepository _repository;
     private readonly IHrmsUnitOfWork _uow;
@@ -28,7 +32,8 @@ public sealed class CreatePublicHolidayCommandHandler : IRequestHandler<CreatePu
         IPublicHolidayRepository repository,
         IHrmsUnitOfWork uow,
         IIdEncryptionService idEncryption,
-        SecureIdMapper ids)
+        SecureIdMapper ids
+    )
     {
         _repository = repository;
         _uow = uow;
@@ -36,7 +41,10 @@ public sealed class CreatePublicHolidayCommandHandler : IRequestHandler<CreatePu
         _ids = ids;
     }
 
-    public async Task<Result<PublicHolidayResponse>> Handle(CreatePublicHolidayCommand command, CancellationToken ct)
+    public async Task<Result<PublicHolidayResponse>> Handle(
+        CreatePublicHolidayCommand command,
+        CancellationToken ct
+    )
     {
         var req = command.Request;
         Guid? branchId = null;
@@ -51,7 +59,10 @@ public sealed class CreatePublicHolidayCommandHandler : IRequestHandler<CreatePu
 
         if (await _repository.ExistsOnDateAsync(req.Date, branchId, null, ct))
         {
-            return Error.Conflict("DuplicateHolidayDate", $"A public holiday on date {req.Date:yyyy-MM-dd} already exists for this scope.");
+            return Error.Conflict(
+                "DuplicateHolidayDate",
+                $"A public holiday on date {req.Date:yyyy-MM-dd} already exists for this scope."
+            );
         }
 
         var entity = new PublicHoliday
@@ -62,7 +73,7 @@ public sealed class CreatePublicHolidayCommandHandler : IRequestHandler<CreatePu
             Date = req.Date,
             Year = req.Date.Year,
             BranchId = branchId,
-            IsActive = true
+            IsActive = true,
         };
 
         await _repository.AddAsync(entity, ct);
@@ -72,13 +83,17 @@ public sealed class CreatePublicHolidayCommandHandler : IRequestHandler<CreatePu
     }
 }
 
-public sealed record UpdatePublicHolidayCommand(string Id, UpdatePublicHolidayRequest Request) : ICommand<PublicHolidayResponse>, IRequireFeature, IIdempotentCommand
+public sealed record UpdatePublicHolidayCommand(string Id, UpdatePublicHolidayRequest Request)
+    : ICommand<PublicHolidayResponse>,
+        IRequireFeature,
+        IIdempotentCommand
 {
     public string RequiredFeatureName => "Hrms.Enabled";
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 }
 
-public sealed class UpdatePublicHolidayCommandHandler : IRequestHandler<UpdatePublicHolidayCommand, Result<PublicHolidayResponse>>
+public sealed class UpdatePublicHolidayCommandHandler
+    : IRequestHandler<UpdatePublicHolidayCommand, Result<PublicHolidayResponse>>
 {
     private readonly IPublicHolidayRepository _repository;
     private readonly IHrmsUnitOfWork _uow;
@@ -89,7 +104,8 @@ public sealed class UpdatePublicHolidayCommandHandler : IRequestHandler<UpdatePu
         IPublicHolidayRepository repository,
         IHrmsUnitOfWork uow,
         IIdEncryptionService idEncryption,
-        SecureIdMapper ids)
+        SecureIdMapper ids
+    )
     {
         _repository = repository;
         _uow = uow;
@@ -97,7 +113,10 @@ public sealed class UpdatePublicHolidayCommandHandler : IRequestHandler<UpdatePu
         _ids = ids;
     }
 
-    public async Task<Result<PublicHolidayResponse>> Handle(UpdatePublicHolidayCommand command, CancellationToken ct)
+    public async Task<Result<PublicHolidayResponse>> Handle(
+        UpdatePublicHolidayCommand command,
+        CancellationToken ct
+    )
     {
         var id = _idEncryption.TryDecrypt(command.Id);
         if (!id.HasValue)
@@ -124,7 +143,10 @@ public sealed class UpdatePublicHolidayCommandHandler : IRequestHandler<UpdatePu
 
         if (await _repository.ExistsOnDateAsync(req.Date, branchId, id.Value, ct))
         {
-            return Error.Conflict("DuplicateHolidayDate", $"A public holiday on date {req.Date:yyyy-MM-dd} already exists for this scope.");
+            return Error.Conflict(
+                "DuplicateHolidayDate",
+                $"A public holiday on date {req.Date:yyyy-MM-dd} already exists for this scope."
+            );
         }
 
         entity.NameEn = req.NameEn.Trim();
@@ -141,13 +163,17 @@ public sealed class UpdatePublicHolidayCommandHandler : IRequestHandler<UpdatePu
     }
 }
 
-public sealed record DeletePublicHolidayCommand(string Id) : ICommand, IRequireFeature, IIdempotentCommand
+public sealed record DeletePublicHolidayCommand(string Id)
+    : ICommand,
+        IRequireFeature,
+        IIdempotentCommand
 {
     public string RequiredFeatureName => "Hrms.Enabled";
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 }
 
-public sealed class DeletePublicHolidayCommandHandler : IRequestHandler<DeletePublicHolidayCommand, Result>
+public sealed class DeletePublicHolidayCommandHandler
+    : IRequestHandler<DeletePublicHolidayCommand, Result>
 {
     private readonly IPublicHolidayRepository _repository;
     private readonly IHrmsUnitOfWork _uow;
@@ -156,7 +182,8 @@ public sealed class DeletePublicHolidayCommandHandler : IRequestHandler<DeletePu
     public DeletePublicHolidayCommandHandler(
         IPublicHolidayRepository repository,
         IHrmsUnitOfWork uow,
-        IIdEncryptionService idEncryption)
+        IIdEncryptionService idEncryption
+    )
     {
         _repository = repository;
         _uow = uow;

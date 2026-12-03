@@ -27,7 +27,8 @@ public sealed class DepartmentCommandValidatorTests
             NameEn: "Engineering",
             NameAr: "الهندسة",
             Description: "Main engineering team",
-            IsActive: true);
+            IsActive: true
+        );
 
         var result = _createValidator.Validate(command);
         result.IsValid.Should().BeTrue();
@@ -39,7 +40,9 @@ public sealed class DepartmentCommandValidatorTests
     [InlineData("-ENG")]
     [InlineData("ENG 01")]
     [InlineData("ENG@01")]
-    public void CreateValidator_ShouldFail_WhenCodeIsInvalidOrEmptyWithBilingualNames(string invalidCode)
+    public void CreateValidator_ShouldFail_WhenCodeIsInvalidOrEmptyWithBilingualNames(
+        string invalidCode
+    )
     {
         var command = new CreateDepartmentCommand(
             "Engineering",
@@ -47,7 +50,8 @@ public sealed class DepartmentCommandValidatorTests
             null,
             Code: invalidCode,
             NameEn: "Engineering",
-            NameAr: "الهندسة");
+            NameAr: "الهندسة"
+        );
 
         var result = _createValidator.Validate(command);
         result.IsValid.Should().BeFalse();
@@ -62,7 +66,8 @@ public sealed class DepartmentCommandValidatorTests
             null,
             Code: null,
             NameEn: "Engineering",
-            NameAr: "الهندسة");
+            NameAr: "الهندسة"
+        );
 
         var result = _createValidator.Validate(command);
         result.IsValid.Should().BeFalse();
@@ -78,7 +83,8 @@ public sealed class DepartmentCommandValidatorTests
             null,
             Code: "BAD CODE!",
             NameEn: "Engineering",
-            NameAr: "الهندسة");
+            NameAr: "الهندسة"
+        );
 
         var result = _updateValidator.Validate(command);
         result.IsValid.Should().BeFalse();

@@ -64,9 +64,7 @@ public sealed record ReviseCompensationComponentRequest(
     string? RevisionReason = null
 );
 
-public sealed record CancelCompensationComponentRequest(
-    string CancellationReason
-);
+public sealed record CancelCompensationComponentRequest(string CancellationReason);
 
 public sealed record CompensationComponentsSummaryResponse(
     string StaffMemberId,
@@ -77,4 +75,3 @@ public sealed record CompensationComponentsSummaryResponse(
     string Currency,
     IReadOnlyList<CompensationComponentResponse> Items
 );
-

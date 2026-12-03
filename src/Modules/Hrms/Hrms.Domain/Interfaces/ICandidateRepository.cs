@@ -31,7 +31,8 @@ public interface ICandidateRepository : IRepository<Candidate, Guid>
         Guid? intendedDepartmentId = null,
         Guid? jobDefinitionId = null,
         string? source = null,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// FLS-filtered overload excluding restricted search columns.
@@ -50,7 +51,8 @@ public interface ICandidateRepository : IRepository<Candidate, Guid>
         bool includeEmail,
         bool includePhone,
         bool includeAppliedJobTitle,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     Task<IReadOnlyList<Guid>?> GetDistinctIntendedBranchIdsAsync(CancellationToken ct = default) =>
         Task.FromResult<IReadOnlyList<Guid>?>(null);
@@ -69,10 +71,24 @@ public interface ICandidateRepository : IRepository<Candidate, Guid>
         bool includeEmail,
         bool includePhone,
         bool includeAppliedJobTitle,
-        CancellationToken ct = default) =>
+        CancellationToken ct = default
+    ) =>
         GetPagedFilteredAsync(
-            page, pageSize, search, status, null, intendedDepartmentId, jobDefinitionId, source,
-            includeFullName, includeCandidateCode, includeEmail, includePhone, includeAppliedJobTitle, ct);
+            page,
+            pageSize,
+            search,
+            status,
+            null,
+            intendedDepartmentId,
+            jobDefinitionId,
+            source,
+            includeFullName,
+            includeCandidateCode,
+            includeEmail,
+            includePhone,
+            includeAppliedJobTitle,
+            ct
+        );
 
     Task<(IReadOnlyList<Candidate> Items, int TotalCount)> GetPagedSortedAsync(
         int page,
@@ -91,16 +107,62 @@ public interface ICandidateRepository : IRepository<Candidate, Guid>
         bool includeAppliedJobTitle,
         string? sortBy,
         string? sortDirection,
-        CancellationToken ct = default) =>
+        CancellationToken ct = default
+    ) =>
         allowedIntendedBranchIds is not null
             ? GetPagedByBranchesAsync(
-                page, pageSize, search, status, allowedIntendedBranchIds, intendedDepartmentId, jobDefinitionId, source,
-                includeFullName, includeCandidateCode, includeEmail, includePhone, includeAppliedJobTitle, ct)
-            : (!string.IsNullOrWhiteSpace(search) && (!includeFullName || !includeCandidateCode || !includeEmail || !includePhone || !includeAppliedJobTitle))
-                ? GetPagedFilteredAsync(
-                    page, pageSize, search, status, intendedBranchId, intendedDepartmentId, jobDefinitionId, source,
-                    includeFullName, includeCandidateCode, includeEmail, includePhone, includeAppliedJobTitle, ct)
-                : GetPagedAsync(page, pageSize, search, status, intendedBranchId, intendedDepartmentId, jobDefinitionId, source, ct);
+                page,
+                pageSize,
+                search,
+                status,
+                allowedIntendedBranchIds,
+                intendedDepartmentId,
+                jobDefinitionId,
+                source,
+                includeFullName,
+                includeCandidateCode,
+                includeEmail,
+                includePhone,
+                includeAppliedJobTitle,
+                ct
+            )
+        : (
+            !string.IsNullOrWhiteSpace(search)
+            && (
+                !includeFullName
+                || !includeCandidateCode
+                || !includeEmail
+                || !includePhone
+                || !includeAppliedJobTitle
+            )
+        )
+            ? GetPagedFilteredAsync(
+                page,
+                pageSize,
+                search,
+                status,
+                intendedBranchId,
+                intendedDepartmentId,
+                jobDefinitionId,
+                source,
+                includeFullName,
+                includeCandidateCode,
+                includeEmail,
+                includePhone,
+                includeAppliedJobTitle,
+                ct
+            )
+        : GetPagedAsync(
+            page,
+            pageSize,
+            search,
+            status,
+            intendedBranchId,
+            intendedDepartmentId,
+            jobDefinitionId,
+            source,
+            ct
+        );
 
     /// <summary>
     /// Atomically marks an Accepted, unconverted candidate as converted to the given staff member.
@@ -112,13 +174,20 @@ public interface ICandidateRepository : IRepository<Candidate, Guid>
         Guid staffMemberId,
         Guid? convertedByUserId,
         DateTime convertedAtUtc,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     Task AddInterviewAsync(CandidateInterview interview, CancellationToken ct = default);
 
-    Task<CandidateInterview?> GetInterviewByIdAsync(Guid interviewId, CancellationToken ct = default);
+    Task<CandidateInterview?> GetInterviewByIdAsync(
+        Guid interviewId,
+        CancellationToken ct = default
+    );
 
-    Task<IReadOnlyList<CandidateInterview>> GetInterviewsByCandidateIdAsync(Guid candidateId, CancellationToken ct = default);
+    Task<IReadOnlyList<CandidateInterview>> GetInterviewsByCandidateIdAsync(
+        Guid candidateId,
+        CancellationToken ct = default
+    );
 
     Task AddDocumentAsync(CandidateDocument document, CancellationToken ct = default);
 

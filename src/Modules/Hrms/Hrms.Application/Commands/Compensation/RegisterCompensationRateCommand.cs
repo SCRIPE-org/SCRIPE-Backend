@@ -1,70 +1,90 @@
-using Core.Application.Idempotency;
-using Hrms.Application.Mapping;
-using AstraFlow.Mediator;
 using AstraFlow.Mapper;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 using Core.Application.Localization;
 using FluentValidation;
 using Hrms.Application.Abstractions;
 using Hrms.Application.DTOs;
+using Hrms.Application.Mapping;
 using Hrms.Domain.Entities;
 using Hrms.Domain.Interfaces;
 
 namespace Hrms.Application.Commands.Compensation;
 
-public sealed record RegisterCompensationRateCommand(
-    RegisterCompensationRequest Request
-) : ICommand<CompensationRecordResponse>, IRequireFeature, IIdempotentCommand
+public sealed record RegisterCompensationRateCommand(RegisterCompensationRequest Request)
+    : ICommand<CompensationRecordResponse>,
+        IRequireFeature,
+        IIdempotentCommand
 {
     public string RequiredFeatureName => "Hrms.Enabled";
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 }
 
-public sealed class RegisterCompensationRateCommandValidator : AbstractValidator<RegisterCompensationRateCommand>
+public sealed class RegisterCompensationRateCommandValidator
+    : AbstractValidator<RegisterCompensationRateCommand>
 {
     public RegisterCompensationRateCommandValidator()
     {
         RuleFor(x => x.Request.StaffMemberId)
-            .NotEmpty().WithMessage("Staff member ID is required.");
+            .NotEmpty()
+            .WithMessage("Staff member ID is required.");
 
-        RuleFor(x => x.Request.WageBasis)
-            .IsInEnum().WithMessage("Invalid wage basis.");
+        RuleFor(x => x.Request.WageBasis).IsInEnum().WithMessage("Invalid wage basis.");
 
         RuleFor(x => x.Request.BaseRate)
-            .GreaterThan(0).WithMessage("Amount must be greater than 0.")
-            .LessThanOrEqualTo(999_999_999_999.99m).WithMessage("Amount exceeds maximum allowed limit.")
-            .Must(a => decimal.Round(a, 2) == a).WithMessage("Amount supports at most 2 decimal places.");
+            .GreaterThan(0)
+            .WithMessage("Amount must be greater than 0.")
+            .LessThanOrEqualTo(999_999_999_999.99m)
+            .WithMessage("Amount exceeds maximum allowed limit.")
+            .Must(a => decimal.Round(a, 2) == a)
+            .WithMessage("Amount supports at most 2 decimal places.");
 
         RuleFor(x => x.Request.Currency)
-            .NotEmpty().WithMessage("Currency code is required.")
-            .MaximumLength(10).WithMessage("Currency code cannot exceed 10 characters.");
+            .NotEmpty()
+            .WithMessage("Currency code is required.")
+            .MaximumLength(10)
+            .WithMessage("Currency code cannot exceed 10 characters.");
 
         RuleFor(x => x.Request.EffectiveFrom)
-            .NotEmpty().WithMessage("Effective from date is required.");
+            .NotEmpty()
+            .WithMessage("Effective from date is required.");
 
-        When(x => x.Request.EffectiveTo.HasValue, () =>
-        {
-            RuleFor(x => x.Request.EffectiveTo!.Value)
-                .GreaterThanOrEqualTo(x => x.Request.EffectiveFrom)
-                .WithMessage("Effective to date must be on or after effective from date.");
-        });
+        When(
+            x => x.Request.EffectiveTo.HasValue,
+            () =>
+            {
+                RuleFor(x => x.Request.EffectiveTo!.Value)
+                    .GreaterThanOrEqualTo(x => x.Request.EffectiveFrom)
+                    .WithMessage("Effective to date must be on or after effective from date.");
+            }
+        );
 
-        When(x => !string.IsNullOrWhiteSpace(x.Request.ChangeReason), () =>
-        {
-            RuleFor(x => x.Request.ChangeReason!)
-                .MaximumLength(250).WithMessage("Change reason cannot exceed 250 characters.");
-        });
+        When(
+            x => !string.IsNullOrWhiteSpace(x.Request.ChangeReason),
+            () =>
+            {
+                RuleFor(x => x.Request.ChangeReason!)
+                    .MaximumLength(250)
+                    .WithMessage("Change reason cannot exceed 250 characters.");
+            }
+        );
 
-        When(x => !string.IsNullOrWhiteSpace(x.Request.Notes), () =>
-        {
-            RuleFor(x => x.Request.Notes!)
-                .MaximumLength(2000).WithMessage("Notes cannot exceed 2000 characters.");
-        });
+        When(
+            x => !string.IsNullOrWhiteSpace(x.Request.Notes),
+            () =>
+            {
+                RuleFor(x => x.Request.Notes!)
+                    .MaximumLength(2000)
+                    .WithMessage("Notes cannot exceed 2000 characters.");
+            }
+        );
     }
 }
 
-public sealed class RegisterCompensationRateCommandHandler : IRequestHandler<RegisterCompensationRateCommand, Result<CompensationRecordResponse>>
+public sealed class RegisterCompensationRateCommandHandler
+    : IRequestHandler<RegisterCompensationRateCommand, Result<CompensationRecordResponse>>
 {
     private readonly ICompensationRecordRepository _compensationRepository;
     private readonly IStaffMemberRepository _staffRepository;
@@ -81,7 +101,8 @@ public sealed class RegisterCompensationRateCommandHandler : IRequestHandler<Reg
         IIdEncryptionService idEncryption,
         IHrmsUnitOfWork unitOfWork,
         SecureIdMapper ids,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser
+    )
     {
         _compensationRepository = compensationRepository;
         _staffRepository = staffRepository;
@@ -92,7 +113,10 @@ public sealed class RegisterCompensationRateCommandHandler : IRequestHandler<Reg
         _currentUser = currentUser;
     }
 
-    public async Task<Result<CompensationRecordResponse>> Handle(RegisterCompensationRateCommand command, CancellationToken ct)
+    public async Task<Result<CompensationRecordResponse>> Handle(
+        RegisterCompensationRateCommand command,
+        CancellationToken ct
+    )
     {
         var req = command.Request;
         var staffId = _idEncryption.TryDecrypt(req.StaffMemberId);
@@ -110,7 +134,10 @@ public sealed class RegisterCompensationRateCommandHandler : IRequestHandler<Reg
         if (_currentUser.TenantId.HasValue)
         {
             if (staff.TenantId != _currentUser.TenantId)
-                return Error.Forbidden(ErrorCodes.TenantAccessDenied, "Cross-tenant access forbidden.");
+                return Error.Forbidden(
+                    ErrorCodes.TenantAccessDenied,
+                    "Cross-tenant access forbidden."
+                );
         }
         else if (!_currentUser.IsSuperAdmin)
         {
@@ -129,7 +156,10 @@ public sealed class RegisterCompensationRateCommandHandler : IRequestHandler<Reg
             var contract = await _contractRepository.GetByIdAsync(parsedContractId.Value, ct);
             if (contract is null || contract.StaffMemberId != staff.Id)
             {
-                return Error.Validation("ContractMismatch", "Source contract does not belong to the specified employee.");
+                return Error.Validation(
+                    "ContractMismatch",
+                    "Source contract does not belong to the specified employee."
+                );
             }
 
             sourceContractId = parsedContractId.Value;
@@ -141,13 +171,15 @@ public sealed class RegisterCompensationRateCommandHandler : IRequestHandler<Reg
             req.EffectiveFrom,
             req.EffectiveTo,
             excludeId: null,
-            ct);
+            ct
+        );
 
         if (hasOverlap)
         {
             return Error.Conflict(
                 "OverlappingRate",
-                "An active compensation rate already exists for this employee in the specified date range. Please close or adjust existing rates first.");
+                "An active compensation rate already exists for this employee in the specified date range. Please close or adjust existing rates first."
+            );
         }
 
         var record = new CompensationRecord
@@ -157,13 +189,15 @@ public sealed class RegisterCompensationRateCommandHandler : IRequestHandler<Reg
             StaffMemberId = staff.Id,
             WageBasis = req.WageBasis,
             BaseRate = req.BaseRate,
-            Currency = string.IsNullOrWhiteSpace(req.Currency) ? "EGP" : req.Currency.Trim().ToUpperInvariant(),
+            Currency = string.IsNullOrWhiteSpace(req.Currency)
+                ? "EGP"
+                : req.Currency.Trim().ToUpperInvariant(),
             EffectiveFrom = req.EffectiveFrom,
             EffectiveTo = req.EffectiveTo,
             SourceContractId = sourceContractId,
             ChangeReason = req.ChangeReason?.Trim(),
             Notes = req.Notes?.Trim(),
-            IsActive = true
+            IsActive = true,
         };
 
         await _compensationRepository.AddAsync(record, ct);
@@ -173,11 +207,11 @@ public sealed class RegisterCompensationRateCommandHandler : IRequestHandler<Reg
         var savedRecord = await _compensationRepository.GetByIdAsync(record.Id, ct) ?? record;
         var response = savedRecord.ToResponse(_ids);
 
-        var canViewSalary = _currentUser.IsSuperAdmin ||
-                            _currentUser.HasPermission("compensation.view") ||
-                            _currentUser.HasPermission("employment-contracts.view-salary");
+        var canViewSalary =
+            _currentUser.IsSuperAdmin
+            || _currentUser.HasPermission("compensation.view")
+            || _currentUser.HasPermission("employment-contracts.view-salary");
 
         return Result.Success(canViewSalary ? response : response with { BaseRate = null });
     }
 }
-

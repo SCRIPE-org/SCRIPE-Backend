@@ -8,13 +8,13 @@ namespace Hrms.Infrastructure.Persistence.Repositories;
 
 public class PayrollRunRepository : Repository<PayrollRun, Guid>, IPayrollRunRepository
 {
-    public PayrollRunRepository(HrmsDbContext context) : base(context)
-    {
-    }
+    public PayrollRunRepository(HrmsDbContext context)
+        : base(context) { }
 
     public new async Task<PayrollRun?> GetByIdAsync(Guid id, CancellationToken ct = default)
     {
-        return await Context.Set<PayrollRun>()
+        return await Context
+            .Set<PayrollRun>()
             .Include(r => r.PayrollPeriod)
             .Include(r => r.EmployeeResults)
                 .ThenInclude(e => e.StaffMember)
@@ -23,9 +23,13 @@ public class PayrollRunRepository : Repository<PayrollRun, Guid>, IPayrollRunRep
             .FirstOrDefaultAsync(r => r.Id == id, ct);
     }
 
-    public async Task<PayrollRun?> GetLatestDraftByPeriodIdAsync(Guid periodId, CancellationToken ct = default)
+    public async Task<PayrollRun?> GetLatestDraftByPeriodIdAsync(
+        Guid periodId,
+        CancellationToken ct = default
+    )
     {
-        return await Context.Set<PayrollRun>()
+        return await Context
+            .Set<PayrollRun>()
             .Include(r => r.PayrollPeriod)
             .Include(r => r.EmployeeResults)
                 .ThenInclude(e => e.StaffMember)
@@ -36,9 +40,13 @@ public class PayrollRunRepository : Repository<PayrollRun, Guid>, IPayrollRunRep
             .FirstOrDefaultAsync(ct);
     }
 
-    public async Task<IReadOnlyList<PayrollRun>> ListRunsAsync(Guid? periodId = null, CancellationToken ct = default)
+    public async Task<IReadOnlyList<PayrollRun>> ListRunsAsync(
+        Guid? periodId = null,
+        CancellationToken ct = default
+    )
     {
-        var query = Context.Set<PayrollRun>()
+        var query = Context
+            .Set<PayrollRun>()
             .AsNoTracking()
             .Include(r => r.PayrollPeriod)
             .AsQueryable();
@@ -56,13 +64,16 @@ public class PayrollRunRepository : Repository<PayrollRun, Guid>, IPayrollRunRep
 
     public async Task<int> GetRunCountForPeriodAsync(Guid periodId, CancellationToken ct = default)
     {
-        return await Context.Set<PayrollRun>()
-            .CountAsync(r => r.PayrollPeriodId == periodId, ct);
+        return await Context.Set<PayrollRun>().CountAsync(r => r.PayrollPeriodId == periodId, ct);
     }
 
-    public async Task<PayrollEmployeeResult?> GetEmployeeResultByIdAsync(Guid resultId, CancellationToken ct = default)
+    public async Task<PayrollEmployeeResult?> GetEmployeeResultByIdAsync(
+        Guid resultId,
+        CancellationToken ct = default
+    )
     {
-        return await Context.Set<PayrollEmployeeResult>()
+        return await Context
+            .Set<PayrollEmployeeResult>()
             .Include(e => e.StaffMember)
             .Include(e => e.LineItems)
             .Include(e => e.PayrollRun)
@@ -70,9 +81,13 @@ public class PayrollRunRepository : Repository<PayrollRun, Guid>, IPayrollRunRep
             .FirstOrDefaultAsync(e => e.Id == resultId, ct);
     }
 
-    public async Task<IReadOnlyList<PayrollEmployeeResult>> GetEmployeeResultsByRunIdAsync(Guid runId, CancellationToken ct = default)
+    public async Task<IReadOnlyList<PayrollEmployeeResult>> GetEmployeeResultsByRunIdAsync(
+        Guid runId,
+        CancellationToken ct = default
+    )
     {
-        return await Context.Set<PayrollEmployeeResult>()
+        return await Context
+            .Set<PayrollEmployeeResult>()
             .AsNoTracking()
             .Include(e => e.StaffMember)
             .Include(e => e.LineItems)
@@ -125,7 +140,8 @@ public class PayrollRunRepository : Repository<PayrollRun, Guid>, IPayrollRunRep
 
     public async Task RemoveEmployeeResultsAsync(Guid runId, CancellationToken ct = default)
     {
-        var resultIds = await Context.Set<PayrollEmployeeResult>()
+        var resultIds = await Context
+            .Set<PayrollEmployeeResult>()
             .AsNoTracking()
             .Where(e => e.PayrollRunId == runId)
             .Select(e => e.Id)
@@ -133,28 +149,35 @@ public class PayrollRunRepository : Repository<PayrollRun, Guid>, IPayrollRunRep
 
         if (resultIds.Count > 0)
         {
-            await Context.Set<PayrollLineItem>()
+            await Context
+                .Set<PayrollLineItem>()
                 .Where(l => resultIds.Contains(l.PayrollEmployeeResultId))
                 .ExecuteDeleteAsync(ct);
 
-            await Context.Set<PayrollEmployeeResult>()
+            await Context
+                .Set<PayrollEmployeeResult>()
                 .Where(e => e.PayrollRunId == runId)
                 .ExecuteDeleteAsync(ct);
         }
 
-        foreach (var entry in Context.ChangeTracker.Entries<PayrollLineItem>()
-            .Where(e => resultIds.Contains(e.Entity.PayrollEmployeeResultId))
-            .ToList())
+        foreach (
+            var entry in Context
+                .ChangeTracker.Entries<PayrollLineItem>()
+                .Where(e => resultIds.Contains(e.Entity.PayrollEmployeeResultId))
+                .ToList()
+        )
         {
             entry.State = EntityState.Detached;
         }
 
-        foreach (var entry in Context.ChangeTracker.Entries<PayrollEmployeeResult>()
-            .Where(e => e.Entity.PayrollRunId == runId)
-            .ToList())
+        foreach (
+            var entry in Context
+                .ChangeTracker.Entries<PayrollEmployeeResult>()
+                .Where(e => e.Entity.PayrollRunId == runId)
+                .ToList()
+        )
         {
             entry.State = EntityState.Detached;
         }
     }
 }
-

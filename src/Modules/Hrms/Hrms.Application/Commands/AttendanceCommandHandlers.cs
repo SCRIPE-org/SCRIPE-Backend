@@ -14,7 +14,8 @@ using Hrms.Domain.Interfaces;
 
 namespace Hrms.Application.Commands;
 
-public sealed class CreateManualAttendancePunchCommandHandler : IRequestHandler<CreateManualAttendancePunchCommand, Result<string>>
+public sealed class CreateManualAttendancePunchCommandHandler
+    : IRequestHandler<CreateManualAttendancePunchCommand, Result<string>>
 {
     private readonly IAttendanceRecordRepository _attendanceRepo;
     private readonly IStaffMemberRepository _staffRepo;
@@ -33,7 +34,8 @@ public sealed class CreateManualAttendancePunchCommandHandler : IRequestHandler<
         IWorkScheduleRepository workScheduleRepo,
         IHrmsUnitOfWork unitOfWork,
         ICurrentUser currentUser,
-        IIdEncryptionService idEncryption)
+        IIdEncryptionService idEncryption
+    )
     {
         _attendanceRepo = attendanceRepo;
         _staffRepo = staffRepo;
@@ -45,7 +47,10 @@ public sealed class CreateManualAttendancePunchCommandHandler : IRequestHandler<
         _idEncryption = idEncryption;
     }
 
-    public async Task<Result<string>> Handle(CreateManualAttendancePunchCommand command, CancellationToken ct)
+    public async Task<Result<string>> Handle(
+        CreateManualAttendancePunchCommand command,
+        CancellationToken ct
+    )
     {
         var req = command.Request;
         var tenantId = _currentUser.TenantId;
@@ -69,7 +74,10 @@ public sealed class CreateManualAttendancePunchCommandHandler : IRequestHandler<
         var staff = await _staffRepo.GetByIdAsync(staffMemberId.Value, ct);
         if (staff == null || staff.TenantId != tenantId || staff.IsDeleted)
         {
-            return Error.NotFound(ErrorCodes.NotFound, "Staff member not found or does not belong to your tenant.");
+            return Error.NotFound(
+                ErrorCodes.NotFound,
+                "Staff member not found or does not belong to your tenant."
+            );
         }
 
         if (req.CheckInTime.HasValue && req.CheckOutTime.HasValue)
@@ -77,11 +85,18 @@ public sealed class CreateManualAttendancePunchCommandHandler : IRequestHandler<
             var diff = req.CheckOutTime.Value - req.CheckInTime.Value;
             if (diff.TotalHours < 0)
             {
-                return Error.Validation("InvalidTimeRange", "CheckOutTime cannot be earlier than CheckInTime.");
+                return Error.Validation(
+                    "InvalidTimeRange",
+                    "CheckOutTime cannot be earlier than CheckInTime."
+                );
             }
         }
 
-        var primarySchedule = await _scheduleAssignmentRepo.GetPrimaryForDateAsync(staffMemberId.Value, req.Date, ct);
+        var primarySchedule = await _scheduleAssignmentRepo.GetPrimaryForDateAsync(
+            staffMemberId.Value,
+            req.Date,
+            ct
+        );
         ShiftTemplate? shift = null;
         if (shiftTemplateId.HasValue)
         {
@@ -93,7 +108,11 @@ public sealed class CreateManualAttendancePunchCommandHandler : IRequestHandler<
             schedule = await _workScheduleRepo.GetByIdAsync(primarySchedule.WorkScheduleId, ct);
         }
 
-        var existing = await _attendanceRepo.GetByStaffMemberAndDateAsync(staffMemberId.Value, req.Date, ct);
+        var existing = await _attendanceRepo.GetByStaffMemberAndDateAsync(
+            staffMemberId.Value,
+            req.Date,
+            ct
+        );
         if (existing != null)
         {
             existing.CheckInTime = req.CheckInTime?.ToUniversalTime();
@@ -123,7 +142,7 @@ public sealed class CreateManualAttendancePunchCommandHandler : IRequestHandler<
             ShiftTemplateId = shiftTemplateId,
             Timezone = req.Timezone,
             Notes = req.Notes,
-            IsManuallyCorrected = true
+            IsManuallyCorrected = true,
         };
 
         AttendancePolicyCalculator.ApplyPolicy(record, shift, schedule);
@@ -135,7 +154,8 @@ public sealed class CreateManualAttendancePunchCommandHandler : IRequestHandler<
     }
 }
 
-public sealed class UpdateAttendancePunchCommandHandler : IRequestHandler<UpdateAttendancePunchCommand, Result>
+public sealed class UpdateAttendancePunchCommandHandler
+    : IRequestHandler<UpdateAttendancePunchCommand, Result>
 {
     private readonly IAttendanceRecordRepository _attendanceRepo;
     private readonly IShiftTemplateRepository _shiftTemplateRepo;
@@ -150,7 +170,8 @@ public sealed class UpdateAttendancePunchCommandHandler : IRequestHandler<Update
         IWorkScheduleRepository workScheduleRepo,
         IHrmsUnitOfWork unitOfWork,
         ICurrentUser currentUser,
-        IIdEncryptionService idEncryption)
+        IIdEncryptionService idEncryption
+    )
     {
         _attendanceRepo = attendanceRepo;
         _shiftTemplateRepo = shiftTemplateRepo;
@@ -182,7 +203,10 @@ public sealed class UpdateAttendancePunchCommandHandler : IRequestHandler<Update
             var diff = record.CheckOutTime.Value - record.CheckInTime.Value;
             if (diff.TotalHours < 0)
             {
-                return Error.Validation("InvalidTimeRange", "CheckOutTime cannot be earlier than CheckInTime.");
+                return Error.Validation(
+                    "InvalidTimeRange",
+                    "CheckOutTime cannot be earlier than CheckInTime."
+                );
             }
         }
 
@@ -216,7 +240,8 @@ public sealed class UpdateAttendancePunchCommandHandler : IRequestHandler<Update
     }
 }
 
-public sealed class PreviewAttendanceCsvImportCommandHandler : IRequestHandler<PreviewAttendanceCsvImportCommand, Result<CsvAttendanceImportPreviewResponse>>
+public sealed class PreviewAttendanceCsvImportCommandHandler
+    : IRequestHandler<PreviewAttendanceCsvImportCommand, Result<CsvAttendanceImportPreviewResponse>>
 {
     private readonly IStaffMemberRepository _staffRepo;
     private readonly IAttendanceRecordRepository _attendanceRepo;
@@ -227,7 +252,8 @@ public sealed class PreviewAttendanceCsvImportCommandHandler : IRequestHandler<P
         IStaffMemberRepository staffRepo,
         IAttendanceRecordRepository attendanceRepo,
         ICurrentUser currentUser,
-        IIdEncryptionService idEncryption)
+        IIdEncryptionService idEncryption
+    )
     {
         _staffRepo = staffRepo;
         _attendanceRepo = attendanceRepo;
@@ -235,7 +261,10 @@ public sealed class PreviewAttendanceCsvImportCommandHandler : IRequestHandler<P
         _idEncryption = idEncryption;
     }
 
-    public async Task<Result<CsvAttendanceImportPreviewResponse>> Handle(PreviewAttendanceCsvImportCommand command, CancellationToken ct)
+    public async Task<Result<CsvAttendanceImportPreviewResponse>> Handle(
+        PreviewAttendanceCsvImportCommand command,
+        CancellationToken ct
+    )
     {
         var tenantId = _currentUser.TenantId;
         var rows = ParseCsvLines(command.CsvContent);
@@ -243,16 +272,33 @@ public sealed class PreviewAttendanceCsvImportCommandHandler : IRequestHandler<P
         var evaluations = new List<CsvAttendanceRowEvaluation>();
         var seenKeys = new HashSet<string>();
 
-        int valid = 0, invalid = 0, duplicates = 0, conflicts = 0;
+        int valid = 0,
+            invalid = 0,
+            duplicates = 0,
+            conflicts = 0;
 
         foreach (var r in rows)
         {
             if (string.IsNullOrWhiteSpace(r.EmployeeCode) || string.IsNullOrWhiteSpace(r.Date))
             {
                 invalid++;
-                evaluations.Add(new CsvAttendanceRowEvaluation(
-                    r.RowIndex, r.EmployeeCode, null, null, null, null, null, 0, AttendanceStatus.Incomplete,
-                    false, false, false, "Employee code and date are required."));
+                evaluations.Add(
+                    new CsvAttendanceRowEvaluation(
+                        r.RowIndex,
+                        r.EmployeeCode,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        0,
+                        AttendanceStatus.Incomplete,
+                        false,
+                        false,
+                        false,
+                        "Employee code and date are required."
+                    )
+                );
                 continue;
             }
 
@@ -260,9 +306,23 @@ public sealed class PreviewAttendanceCsvImportCommandHandler : IRequestHandler<P
             if (staff == null)
             {
                 invalid++;
-                evaluations.Add(new CsvAttendanceRowEvaluation(
-                    r.RowIndex, r.EmployeeCode, null, null, null, null, null, 0, AttendanceStatus.Incomplete,
-                    false, false, false, $"No employee found with code '{r.EmployeeCode}'."));
+                evaluations.Add(
+                    new CsvAttendanceRowEvaluation(
+                        r.RowIndex,
+                        r.EmployeeCode,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        0,
+                        AttendanceStatus.Incomplete,
+                        false,
+                        false,
+                        false,
+                        $"No employee found with code '{r.EmployeeCode}'."
+                    )
+                );
                 continue;
             }
 
@@ -272,9 +332,23 @@ public sealed class PreviewAttendanceCsvImportCommandHandler : IRequestHandler<P
             if (!DateOnly.TryParse(r.Date.Trim(), CultureInfo.InvariantCulture, out var date))
             {
                 invalid++;
-                evaluations.Add(new CsvAttendanceRowEvaluation(
-                    r.RowIndex, r.EmployeeCode, staffName, encryptedStaffId, null, null, null, 0, AttendanceStatus.Incomplete,
-                    false, false, false, $"Invalid date format '{r.Date}'. Expected YYYY-MM-DD."));
+                evaluations.Add(
+                    new CsvAttendanceRowEvaluation(
+                        r.RowIndex,
+                        r.EmployeeCode,
+                        staffName,
+                        encryptedStaffId,
+                        null,
+                        null,
+                        null,
+                        0,
+                        AttendanceStatus.Incomplete,
+                        false,
+                        false,
+                        false,
+                        $"Invalid date format '{r.Date}'. Expected YYYY-MM-DD."
+                    )
+                );
                 continue;
             }
 
@@ -282,9 +356,23 @@ public sealed class PreviewAttendanceCsvImportCommandHandler : IRequestHandler<P
             if (seenKeys.Contains(fileKey))
             {
                 duplicates++;
-                evaluations.Add(new CsvAttendanceRowEvaluation(
-                    r.RowIndex, r.EmployeeCode, staffName, encryptedStaffId, date, null, null, 0, AttendanceStatus.Incomplete,
-                    false, true, false, "Duplicate punch record for this employee and date in the same CSV file."));
+                evaluations.Add(
+                    new CsvAttendanceRowEvaluation(
+                        r.RowIndex,
+                        r.EmployeeCode,
+                        staffName,
+                        encryptedStaffId,
+                        date,
+                        null,
+                        null,
+                        0,
+                        AttendanceStatus.Incomplete,
+                        false,
+                        true,
+                        false,
+                        "Duplicate punch record for this employee and date in the same CSV file."
+                    )
+                );
                 continue;
             }
             seenKeys.Add(fileKey);
@@ -321,46 +409,55 @@ public sealed class PreviewAttendanceCsvImportCommandHandler : IRequestHandler<P
                 valid++;
             }
 
-            evaluations.Add(new CsvAttendanceRowEvaluation(
-                r.RowIndex,
-                r.EmployeeCode,
-                staffName,
-                encryptedStaffId,
-                date,
-                checkIn,
-                checkOut,
-                workedHours,
-                status,
-                !isConflict,
-                false,
-                isConflict,
-                isConflict ? "Record was manually corrected or previously approved; import will skip unless overwrite requested." : null
-            ));
+            evaluations.Add(
+                new CsvAttendanceRowEvaluation(
+                    r.RowIndex,
+                    r.EmployeeCode,
+                    staffName,
+                    encryptedStaffId,
+                    date,
+                    checkIn,
+                    checkOut,
+                    workedHours,
+                    status,
+                    !isConflict,
+                    false,
+                    isConflict,
+                    isConflict
+                        ? "Record was manually corrected or previously approved; import will skip unless overwrite requested."
+                        : null
+                )
+            );
         }
 
-        return Result<CsvAttendanceImportPreviewResponse>.Success(new CsvAttendanceImportPreviewResponse(
-            rows.Count,
-            valid,
-            invalid,
-            duplicates,
-            conflicts,
-            evaluations
-        ));
+        return Result<CsvAttendanceImportPreviewResponse>.Success(
+            new CsvAttendanceImportPreviewResponse(
+                rows.Count,
+                valid,
+                invalid,
+                duplicates,
+                conflicts,
+                evaluations
+            )
+        );
     }
 
     private static List<CsvAttendanceImportRowDto> ParseCsvLines(string csvContent)
     {
         var result = new List<CsvAttendanceImportRowDto>();
-        if (string.IsNullOrWhiteSpace(csvContent)) return result;
+        if (string.IsNullOrWhiteSpace(csvContent))
+            return result;
 
         var records = ParseRfc4180Records(csvContent);
-        if (records.Count <= 1) return result;
+        if (records.Count <= 1)
+            return result;
 
         // Skip header row
         for (int i = 1; i < records.Count; i++)
         {
             var parts = records[i];
-            if (parts.Count == 0 || parts.All(string.IsNullOrWhiteSpace)) continue;
+            if (parts.Count == 0 || parts.All(string.IsNullOrWhiteSpace))
+                continue;
 
             static string SanitizeCell(string? raw)
             {
@@ -371,13 +468,17 @@ public sealed class PreviewAttendanceCsvImportCommandHandler : IRequestHandler<P
             var empCode = parts.Count > 0 ? SanitizeCell(parts[0]) : "";
             var date = parts.Count > 1 ? SanitizeCell(parts[1]) : "";
             var checkIn = parts.Count > 2 ? SanitizeCell(parts[2]) : null;
-            if (string.IsNullOrEmpty(checkIn)) checkIn = null;
+            if (string.IsNullOrEmpty(checkIn))
+                checkIn = null;
             var checkOut = parts.Count > 3 ? SanitizeCell(parts[3]) : null;
-            if (string.IsNullOrEmpty(checkOut)) checkOut = null;
+            if (string.IsNullOrEmpty(checkOut))
+                checkOut = null;
             var tz = parts.Count > 4 ? SanitizeCell(parts[4]) : null;
-            if (string.IsNullOrEmpty(tz)) tz = null;
+            if (string.IsNullOrEmpty(tz))
+                tz = null;
             var key = parts.Count > 5 ? SanitizeCell(parts[5]) : null;
-            if (string.IsNullOrEmpty(key)) key = null;
+            if (string.IsNullOrEmpty(key))
+                key = null;
 
             result.Add(new CsvAttendanceImportRowDto(i, empCode, date, checkIn, checkOut, tz, key));
         }
@@ -462,20 +563,36 @@ public sealed class PreviewAttendanceCsvImportCommandHandler : IRequestHandler<P
         return rows;
     }
 
-    private static DateTimeOffset? ParseDateTime(DateOnly date, string? timeStr, string defaultTimezone)
+    private static DateTimeOffset? ParseDateTime(
+        DateOnly date,
+        string? timeStr,
+        string defaultTimezone
+    )
     {
-        if (string.IsNullOrWhiteSpace(timeStr)) return null;
+        if (string.IsNullOrWhiteSpace(timeStr))
+            return null;
 
         if (TimeSpan.TryParse(timeStr, CultureInfo.InvariantCulture, out var ts))
         {
-            return new DateTimeOffset(date.Year, date.Month, date.Day, ts.Hours, ts.Minutes, ts.Seconds, TimeSpan.Zero);
+            return new DateTimeOffset(
+                date.Year,
+                date.Month,
+                date.Day,
+                ts.Hours,
+                ts.Minutes,
+                ts.Seconds,
+                TimeSpan.Zero
+            );
         }
 
-        if (DateTimeOffset.TryParse(
-            timeStr,
-            CultureInfo.InvariantCulture,
-            DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal,
-            out var dto))
+        if (
+            DateTimeOffset.TryParse(
+                timeStr,
+                CultureInfo.InvariantCulture,
+                DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal,
+                out var dto
+            )
+        )
         {
             return dto.ToUniversalTime();
         }
@@ -484,7 +601,8 @@ public sealed class PreviewAttendanceCsvImportCommandHandler : IRequestHandler<P
     }
 }
 
-public sealed class ImportAttendanceCsvCommandHandler : IRequestHandler<ImportAttendanceCsvCommand, Result<CsvAttendanceImportResultResponse>>
+public sealed class ImportAttendanceCsvCommandHandler
+    : IRequestHandler<ImportAttendanceCsvCommand, Result<CsvAttendanceImportResultResponse>>
 {
     private readonly IStaffMemberRepository _staffRepo;
     private readonly IAttendanceRecordRepository _attendanceRepo;
@@ -503,7 +621,8 @@ public sealed class ImportAttendanceCsvCommandHandler : IRequestHandler<ImportAt
         IWorkScheduleRepository workScheduleRepo,
         IHrmsUnitOfWork unitOfWork,
         ICurrentUser currentUser,
-        IIdEncryptionService idEncryption)
+        IIdEncryptionService idEncryption
+    )
     {
         _staffRepo = staffRepo;
         _attendanceRepo = attendanceRepo;
@@ -515,13 +634,24 @@ public sealed class ImportAttendanceCsvCommandHandler : IRequestHandler<ImportAt
         _idEncryption = idEncryption;
     }
 
-    public async Task<Result<CsvAttendanceImportResultResponse>> Handle(ImportAttendanceCsvCommand command, CancellationToken ct)
+    public async Task<Result<CsvAttendanceImportResultResponse>> Handle(
+        ImportAttendanceCsvCommand command,
+        CancellationToken ct
+    )
     {
         var req = command.Request;
         var tenantId = _currentUser.TenantId;
 
-        var previewHandler = new PreviewAttendanceCsvImportCommandHandler(_staffRepo, _attendanceRepo, _currentUser, _idEncryption);
-        var previewRes = await previewHandler.Handle(new PreviewAttendanceCsvImportCommand(req.CsvContent, req.DefaultTimezone), ct);
+        var previewHandler = new PreviewAttendanceCsvImportCommandHandler(
+            _staffRepo,
+            _attendanceRepo,
+            _currentUser,
+            _idEncryption
+        );
+        var previewRes = await previewHandler.Handle(
+            new PreviewAttendanceCsvImportCommand(req.CsvContent, req.DefaultTimezone),
+            ct
+        );
 
         if (!previewRes.IsSuccess || previewRes.Value == null)
         {
@@ -529,7 +659,10 @@ public sealed class ImportAttendanceCsvCommandHandler : IRequestHandler<ImportAt
         }
 
         var preview = previewRes.Value;
-        int processed = 0, created = 0, updated = 0, skipped = 0;
+        int processed = 0,
+            created = 0,
+            updated = 0,
+            skipped = 0;
         var errors = new List<string>();
 
         foreach (var row in preview.Rows)
@@ -545,21 +678,33 @@ public sealed class ImportAttendanceCsvCommandHandler : IRequestHandler<ImportAt
             var decryptedStaffId = !string.IsNullOrWhiteSpace(row.StaffMemberId)
                 ? _idEncryption.TryDecrypt(row.StaffMemberId)
                 : null;
-            if (!decryptedStaffId.HasValue || decryptedStaffId.Value == Guid.Empty || !row.Date.HasValue)
+            if (
+                !decryptedStaffId.HasValue
+                || decryptedStaffId.Value == Guid.Empty
+                || !row.Date.HasValue
+            )
             {
                 skipped++;
                 continue;
             }
 
             var staffId = decryptedStaffId.Value;
-            var primarySchedule = await _scheduleAssignmentRepo.GetPrimaryForDateAsync(staffId, row.Date.Value, ct);
+            var primarySchedule = await _scheduleAssignmentRepo.GetPrimaryForDateAsync(
+                staffId,
+                row.Date.Value,
+                ct
+            );
             WorkSchedule? schedule = null;
             if (primarySchedule != null)
             {
                 schedule = await _workScheduleRepo.GetByIdAsync(primarySchedule.WorkScheduleId, ct);
             }
 
-            var existing = await _attendanceRepo.GetByStaffMemberAndDateAsync(staffId, row.Date.Value, ct);
+            var existing = await _attendanceRepo.GetByStaffMemberAndDateAsync(
+                staffId,
+                row.Date.Value,
+                ct
+            );
             if (existing != null)
             {
                 if (existing.IsManuallyCorrected && !req.OverwriteExistingNonCorrected)
@@ -589,7 +734,7 @@ public sealed class ImportAttendanceCsvCommandHandler : IRequestHandler<ImportAt
                     Source = AttendanceSource.Import,
                     WorkScheduleId = primarySchedule?.WorkScheduleId,
                     Timezone = req.DefaultTimezone,
-                    IsManuallyCorrected = false
+                    IsManuallyCorrected = false,
                 };
 
                 AttendancePolicyCalculator.ApplyPolicy(record, null, schedule);
@@ -601,19 +746,16 @@ public sealed class ImportAttendanceCsvCommandHandler : IRequestHandler<ImportAt
 
         await _unitOfWork.SaveChangesAsync(ct);
 
-        return Result<CsvAttendanceImportResultResponse>.Success(new CsvAttendanceImportResultResponse(
-            processed,
-            created,
-            updated,
-            skipped,
-            errors
-        ));
+        return Result<CsvAttendanceImportResultResponse>.Success(
+            new CsvAttendanceImportResultResponse(processed, created, updated, skipped, errors)
+        );
     }
 }
 
 // ── Sprint 3: Handlers ──
 
-public sealed class SubmitAttendanceCorrectionCommandHandler : IRequestHandler<SubmitAttendanceCorrectionCommand, Result>
+public sealed class SubmitAttendanceCorrectionCommandHandler
+    : IRequestHandler<SubmitAttendanceCorrectionCommand, Result>
 {
     private readonly IAttendanceRecordRepository _attendanceRepo;
     private readonly IShiftTemplateRepository _shiftTemplateRepo;
@@ -628,7 +770,8 @@ public sealed class SubmitAttendanceCorrectionCommandHandler : IRequestHandler<S
         IWorkScheduleRepository workScheduleRepo,
         IHrmsUnitOfWork unitOfWork,
         ICurrentUser currentUser,
-        IIdEncryptionService idEncryption)
+        IIdEncryptionService idEncryption
+    )
     {
         _attendanceRepo = attendanceRepo;
         _shiftTemplateRepo = shiftTemplateRepo;
@@ -638,12 +781,18 @@ public sealed class SubmitAttendanceCorrectionCommandHandler : IRequestHandler<S
         _idEncryption = idEncryption;
     }
 
-    public async Task<Result> Handle(SubmitAttendanceCorrectionCommand command, CancellationToken ct)
+    public async Task<Result> Handle(
+        SubmitAttendanceCorrectionCommand command,
+        CancellationToken ct
+    )
     {
         var req = command.Request;
         if (string.IsNullOrWhiteSpace(req.Reason))
         {
-            return Error.Validation("ReasonRequired", "A reason for attendance correction is strictly required for audit trace.");
+            return Error.Validation(
+                "ReasonRequired",
+                "A reason for attendance correction is strictly required for audit trace."
+            );
         }
 
         var id = _idEncryption.TryDecrypt(command.Id);
@@ -695,7 +844,7 @@ public sealed class SubmitAttendanceCorrectionCommandHandler : IRequestHandler<S
             NewWorkedHours = record.TotalWorkedHours,
             Reason = req.Reason.Trim(),
             CorrectedByUserId = _currentUser.Id,
-            CorrectedByUserName = _currentUser.Username
+            CorrectedByUserName = _currentUser.Username,
         };
 
         record.Corrections.Add(correction);
@@ -716,7 +865,8 @@ public sealed class ApproveOvertimeCommandHandler : IRequestHandler<ApproveOvert
         IAttendanceRecordRepository attendanceRepo,
         IHrmsUnitOfWork unitOfWork,
         ICurrentUser currentUser,
-        IIdEncryptionService idEncryption)
+        IIdEncryptionService idEncryption
+    )
     {
         _attendanceRepo = attendanceRepo;
         _unitOfWork = unitOfWork;
@@ -740,12 +890,18 @@ public sealed class ApproveOvertimeCommandHandler : IRequestHandler<ApproveOvert
 
         if (command.Request.ApprovedMinutes < 0)
         {
-            return Error.Validation("InvalidMinutes", "Approved overtime minutes cannot be negative.");
+            return Error.Validation(
+                "InvalidMinutes",
+                "Approved overtime minutes cannot be negative."
+            );
         }
 
         if (command.Request.ApprovedMinutes > record.RecordedOvertimeMinutes)
         {
-            return Error.Validation("ExceedsRecorded", $"Approved overtime ({command.Request.ApprovedMinutes}m) cannot exceed recorded overtime ({record.RecordedOvertimeMinutes}m).");
+            return Error.Validation(
+                "ExceedsRecorded",
+                $"Approved overtime ({command.Request.ApprovedMinutes}m) cannot exceed recorded overtime ({record.RecordedOvertimeMinutes}m)."
+            );
         }
 
         record.ApprovedOvertimeMinutes = command.Request.ApprovedMinutes;
@@ -759,7 +915,8 @@ public sealed class ApproveOvertimeCommandHandler : IRequestHandler<ApproveOvert
     }
 }
 
-public sealed class ConfirmAbsenceCommandHandler : IRequestHandler<ConfirmAbsenceCommand, Result<string>>
+public sealed class ConfirmAbsenceCommandHandler
+    : IRequestHandler<ConfirmAbsenceCommand, Result<string>>
 {
     private readonly IStaffMemberRepository _staffRepo;
     private readonly IAttendanceRecordRepository _attendanceRepo;
@@ -776,7 +933,8 @@ public sealed class ConfirmAbsenceCommandHandler : IRequestHandler<ConfirmAbsenc
         IStaffShiftAssignmentRepository shiftAssignmentRepo,
         IHrmsUnitOfWork unitOfWork,
         ICurrentUser currentUser,
-        IIdEncryptionService idEncryption)
+        IIdEncryptionService idEncryption
+    )
     {
         _staffRepo = staffRepo;
         _attendanceRepo = attendanceRepo;
@@ -806,12 +964,23 @@ public sealed class ConfirmAbsenceCommandHandler : IRequestHandler<ConfirmAbsenc
         var staff = await _staffRepo.GetByIdAsync(staffMemberId.Value, ct);
         if (staff == null || staff.TenantId != tenantId || staff.IsDeleted)
         {
-            return Error.NotFound(ErrorCodes.NotFound, "Staff member not found or does not belong to your tenant.");
+            return Error.NotFound(
+                ErrorCodes.NotFound,
+                "Staff member not found or does not belong to your tenant."
+            );
         }
 
         // Validate scheduled workday: must be a defined scheduled workday per master prompt
-        var shift = await _shiftAssignmentRepo.GetByStaffMemberAndDateAsync(staffMemberId.Value, req.Date, ct);
-        var primarySchedule = await _scheduleAssignmentRepo.GetPrimaryForDateAsync(staffMemberId.Value, req.Date, ct);
+        var shift = await _shiftAssignmentRepo.GetByStaffMemberAndDateAsync(
+            staffMemberId.Value,
+            req.Date,
+            ct
+        );
+        var primarySchedule = await _scheduleAssignmentRepo.GetPrimaryForDateAsync(
+            staffMemberId.Value,
+            req.Date,
+            ct
+        );
 
         bool isScheduled = false;
         if (shift != null)
@@ -820,7 +989,9 @@ public sealed class ConfirmAbsenceCommandHandler : IRequestHandler<ConfirmAbsenc
         }
         else if (primarySchedule?.WorkSchedule?.Days != null)
         {
-            var dayConfig = primarySchedule.WorkSchedule.Days.FirstOrDefault(d => d.DayOfWeek == req.Date.DayOfWeek);
+            var dayConfig = primarySchedule.WorkSchedule.Days.FirstOrDefault(d =>
+                d.DayOfWeek == req.Date.DayOfWeek
+            );
             if (dayConfig != null && dayConfig.IsWorkingDay)
             {
                 isScheduled = true;
@@ -829,10 +1000,17 @@ public sealed class ConfirmAbsenceCommandHandler : IRequestHandler<ConfirmAbsenc
 
         if (!isScheduled)
         {
-            return Error.Validation("NotScheduledWorkday", "Cannot confirm absence on a day that is not a defined scheduled workday or shift.");
+            return Error.Validation(
+                "NotScheduledWorkday",
+                "Cannot confirm absence on a day that is not a defined scheduled workday or shift."
+            );
         }
 
-        var existing = await _attendanceRepo.GetByStaffMemberAndDateAsync(staffMemberId.Value, req.Date, ct);
+        var existing = await _attendanceRepo.GetByStaffMemberAndDateAsync(
+            staffMemberId.Value,
+            req.Date,
+            ct
+        );
         if (existing != null)
         {
             existing.IsConfirmedAbsence = true;
@@ -868,7 +1046,7 @@ public sealed class ConfirmAbsenceCommandHandler : IRequestHandler<ConfirmAbsenc
             ConfirmedAbsenceReason = req.Reason.Trim(),
             ConfirmedAbsenceByUserId = _currentUser.Id,
             ConfirmedAbsenceAt = DateTimeOffset.UtcNow,
-            IsManuallyCorrected = true
+            IsManuallyCorrected = true,
         };
 
         await _attendanceRepo.AddAsync(record, ct);

@@ -1,13 +1,13 @@
-using Core.Application.Idempotency;
-using Hrms.Application.Mapping;
-using AstraFlow.Mediator;
 using AstraFlow.Mapper;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 using Core.Application.Localization;
 using FluentValidation;
 using Hrms.Application.Abstractions;
 using Hrms.Application.DTOs;
+using Hrms.Application.Mapping;
 using Hrms.Domain.Entities;
 using Hrms.Domain.Enums;
 using Hrms.Domain.Interfaces;
@@ -23,42 +23,53 @@ public sealed record UpdateCompensationComponentCommand(
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 }
 
-public sealed class UpdateCompensationComponentCommandValidator : AbstractValidator<UpdateCompensationComponentCommand>
+public sealed class UpdateCompensationComponentCommandValidator
+    : AbstractValidator<UpdateCompensationComponentCommand>
 {
     public UpdateCompensationComponentCommandValidator()
     {
-        RuleFor(x => x.Id)
-            .NotEmpty().WithMessage("Component ID is required.");
+        RuleFor(x => x.Id).NotEmpty().WithMessage("Component ID is required.");
 
         RuleFor(x => x.Request.Title)
-            .NotEmpty().WithMessage("Title is required.")
-            .MaximumLength(150).WithMessage("Title cannot exceed 150 characters.");
+            .NotEmpty()
+            .WithMessage("Title is required.")
+            .MaximumLength(150)
+            .WithMessage("Title cannot exceed 150 characters.");
 
         RuleFor(x => x.Request.Amount)
-            .GreaterThan(0).WithMessage("Amount must be greater than 0.")
-            .LessThanOrEqualTo(999_999_999_999.99m).WithMessage("Amount exceeds maximum allowed limit.")
-            .Must(a => decimal.Round(a, 2) == a).WithMessage("Amount supports at most 2 decimal places.");
+            .GreaterThan(0)
+            .WithMessage("Amount must be greater than 0.")
+            .LessThanOrEqualTo(999_999_999_999.99m)
+            .WithMessage("Amount exceeds maximum allowed limit.")
+            .Must(a => decimal.Round(a, 2) == a)
+            .WithMessage("Amount supports at most 2 decimal places.");
 
         RuleFor(x => x.Request.Currency)
-            .NotEmpty().WithMessage("Currency code is required.")
-            .MaximumLength(10).WithMessage("Currency code cannot exceed 10 characters.");
+            .NotEmpty()
+            .WithMessage("Currency code is required.")
+            .MaximumLength(10)
+            .WithMessage("Currency code cannot exceed 10 characters.");
 
         RuleFor(x => x.Request.EffectiveFrom)
-            .NotEmpty().WithMessage("Effective from date is required.");
+            .NotEmpty()
+            .WithMessage("Effective from date is required.");
 
-        When(x => x.Request.EffectiveTo.HasValue, () =>
-        {
-            RuleFor(x => x.Request.EffectiveTo!.Value)
-                .GreaterThanOrEqualTo(x => x.Request.EffectiveFrom)
-                .WithMessage("Effective to date must be on or after effective from date.");
-        });
+        When(
+            x => x.Request.EffectiveTo.HasValue,
+            () =>
+            {
+                RuleFor(x => x.Request.EffectiveTo!.Value)
+                    .GreaterThanOrEqualTo(x => x.Request.EffectiveFrom)
+                    .WithMessage("Effective to date must be on or after effective from date.");
+            }
+        );
 
-        RuleFor(x => x.Request.Status)
-            .IsInEnum().WithMessage("Invalid status.");
+        RuleFor(x => x.Request.Status).IsInEnum().WithMessage("Invalid status.");
     }
 }
 
-public sealed class UpdateCompensationComponentCommandHandler : IRequestHandler<UpdateCompensationComponentCommand, Result<CompensationComponentResponse>>
+public sealed class UpdateCompensationComponentCommandHandler
+    : IRequestHandler<UpdateCompensationComponentCommand, Result<CompensationComponentResponse>>
 {
     private readonly ICompensationComponentRepository _componentRepository;
     private readonly IIdEncryptionService _idEncryption;
@@ -73,7 +84,8 @@ public sealed class UpdateCompensationComponentCommandHandler : IRequestHandler<
         IHrmsUnitOfWork unitOfWork,
         SecureIdMapper ids,
         ICurrentUser currentUser,
-        IPayrollRunRepository? payrollRunRepository = null)
+        IPayrollRunRepository? payrollRunRepository = null
+    )
     {
         _componentRepository = componentRepository;
         _idEncryption = idEncryption;
@@ -83,7 +95,10 @@ public sealed class UpdateCompensationComponentCommandHandler : IRequestHandler<
         _payrollRunRepository = payrollRunRepository;
     }
 
-    public async Task<Result<CompensationComponentResponse>> Handle(UpdateCompensationComponentCommand command, CancellationToken ct)
+    public async Task<Result<CompensationComponentResponse>> Handle(
+        UpdateCompensationComponentCommand command,
+        CancellationToken ct
+    )
     {
         var componentId = _idEncryption.TryDecrypt(command.Id);
         if (!componentId.HasValue)
@@ -100,7 +115,10 @@ public sealed class UpdateCompensationComponentCommandHandler : IRequestHandler<
         if (_currentUser.TenantId.HasValue)
         {
             if (component.TenantId != _currentUser.TenantId)
-                return Error.Forbidden(ErrorCodes.TenantAccessDenied, "Cross-tenant access forbidden.");
+                return Error.Forbidden(
+                    ErrorCodes.TenantAccessDenied,
+                    "Cross-tenant access forbidden."
+                );
         }
         else if (!_currentUser.IsSuperAdmin)
         {
@@ -109,13 +127,19 @@ public sealed class UpdateCompensationComponentCommandHandler : IRequestHandler<
 
         if (component.Status == CompensationComponentStatus.Cancelled)
         {
-            return Error.Validation("CannotUpdateCancelled", "Cancelled compensation components cannot be edited.");
+            return Error.Validation(
+                "CannotUpdateCancelled",
+                "Cancelled compensation components cannot be edited."
+            );
         }
 
         var req = command.Request;
         if (req.EffectiveTo.HasValue && req.EffectiveTo.Value < req.EffectiveFrom)
         {
-            return Error.Validation("InvalidEffectiveWindow", "Effective to date must be on or after effective from date.");
+            return Error.Validation(
+                "InvalidEffectiveWindow",
+                "Effective to date must be on or after effective from date."
+            );
         }
 
         if (_payrollRunRepository != null)
@@ -125,18 +149,28 @@ public sealed class UpdateCompensationComponentCommandHandler : IRequestHandler<
             var newEnd = req.EffectiveTo ?? DateOnly.MaxValue;
 
             var finalizedOverlap = runs.Any(r =>
-                r.TenantId == component.TenantId &&
-                !r.IsDeleted &&
-                r.Status == PayrollRunStatus.Finalized &&
-                r.PayrollPeriod != null &&
-                ((r.PayrollPeriod.StartDate <= existingEnd && r.PayrollPeriod.EndDate >= component.EffectiveFrom) ||
-                 (r.PayrollPeriod.StartDate <= newEnd && r.PayrollPeriod.EndDate >= req.EffectiveFrom)));
+                r.TenantId == component.TenantId
+                && !r.IsDeleted
+                && r.Status == PayrollRunStatus.Finalized
+                && r.PayrollPeriod != null
+                && (
+                    (
+                        r.PayrollPeriod.StartDate <= existingEnd
+                        && r.PayrollPeriod.EndDate >= component.EffectiveFrom
+                    )
+                    || (
+                        r.PayrollPeriod.StartDate <= newEnd
+                        && r.PayrollPeriod.EndDate >= req.EffectiveFrom
+                    )
+                )
+            );
 
             if (finalizedOverlap)
             {
                 return Error.Conflict(
                     "FinalizedPayrollSnapshotLocked",
-                    "Cannot directly edit a compensation component covered by a finalized payroll run. Create an effective-dated revision for future periods instead.");
+                    "Cannot directly edit a compensation component covered by a finalized payroll run. Create an effective-dated revision for future periods instead."
+                );
             }
         }
 
@@ -151,7 +185,9 @@ public sealed class UpdateCompensationComponentCommandHandler : IRequestHandler<
         component.Title = req.Title.Trim();
         component.Code = req.Code?.Trim();
         component.Amount = req.Amount;
-        component.Currency = string.IsNullOrWhiteSpace(req.Currency) ? "EGP" : req.Currency.Trim().ToUpperInvariant();
+        component.Currency = string.IsNullOrWhiteSpace(req.Currency)
+            ? "EGP"
+            : req.Currency.Trim().ToUpperInvariant();
         component.EffectiveFrom = req.EffectiveFrom;
         component.EffectiveTo = req.EffectiveTo;
         component.IsTaxable = req.IsTaxable;
@@ -163,11 +199,11 @@ public sealed class UpdateCompensationComponentCommandHandler : IRequestHandler<
 
         var response = component.ToResponse(_ids);
 
-        var canViewAmount = _currentUser.IsSuperAdmin ||
-                            _currentUser.HasPermission("compensation-components.view") ||
-                            _currentUser.HasPermission("compensation.view");
+        var canViewAmount =
+            _currentUser.IsSuperAdmin
+            || _currentUser.HasPermission("compensation-components.view")
+            || _currentUser.HasPermission("compensation.view");
 
         return Result.Success(canViewAmount ? response : response with { Amount = null });
     }
 }
-

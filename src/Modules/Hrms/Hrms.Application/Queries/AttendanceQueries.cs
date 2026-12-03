@@ -17,7 +17,9 @@ public record GetAttendanceRecordsQuery(
     public string RequiredFeatureName => "Hrms.Enabled";
 }
 
-public record GetAttendanceRecordByIdQuery(string Id) : IQuery<Result<AttendanceRecordResponse>>, IRequireFeature
+public record GetAttendanceRecordByIdQuery(string Id)
+    : IQuery<Result<AttendanceRecordResponse>>,
+        IRequireFeature
 {
     public string RequiredFeatureName => "Hrms.Enabled";
 }

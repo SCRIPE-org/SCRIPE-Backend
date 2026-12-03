@@ -2,7 +2,8 @@ using FluentValidation;
 
 namespace Hrms.Application.Commands;
 
-public sealed class UpdateShiftTemplateCommandValidator : AbstractValidator<UpdateShiftTemplateCommand>
+public sealed class UpdateShiftTemplateCommandValidator
+    : AbstractValidator<UpdateShiftTemplateCommand>
 {
     public UpdateShiftTemplateCommandValidator()
     {

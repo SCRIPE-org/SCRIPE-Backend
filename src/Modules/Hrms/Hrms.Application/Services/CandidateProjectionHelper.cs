@@ -19,7 +19,8 @@ internal static class CandidateProjectionHelper
         IJobDefinitionRepository? jobDefinitionRepository,
         IJobGradeRepository? jobGradeRepository,
         IStaffMemberRepository? staffMemberRepository,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         if (items.Count == 0)
         {
@@ -67,7 +68,12 @@ internal static class CandidateProjectionHelper
         var jobTitles = new Dictionary<Guid, string>();
         if (jobDefinitionRepository != null)
         {
-            foreach (var jobDefId in items.Where(x => x.JobDefinitionId.HasValue).Select(x => x.JobDefinitionId!.Value).Distinct())
+            foreach (
+                var jobDefId in items
+                    .Where(x => x.JobDefinitionId.HasValue)
+                    .Select(x => x.JobDefinitionId!.Value)
+                    .Distinct()
+            )
             {
                 var def = await jobDefinitionRepository.GetByIdAsync(jobDefId, ct);
                 if (def != null && !string.IsNullOrWhiteSpace(def.Title))
@@ -80,7 +86,12 @@ internal static class CandidateProjectionHelper
         var gradeLabels = new Dictionary<Guid, string>();
         if (jobGradeRepository != null)
         {
-            foreach (var gradeId in items.Where(x => x.JobGradeId.HasValue).Select(x => x.JobGradeId!.Value).Distinct())
+            foreach (
+                var gradeId in items
+                    .Where(x => x.JobGradeId.HasValue)
+                    .Select(x => x.JobGradeId!.Value)
+                    .Distinct()
+            )
             {
                 var grade = await jobGradeRepository.GetByIdAsync(gradeId, ct);
                 if (grade != null && !string.IsNullOrWhiteSpace(grade.Label))
@@ -112,44 +123,79 @@ internal static class CandidateProjectionHelper
             }
         }
 
-        return items.Select(entity =>
-        {
-            string? branchName = entity.IntendedBranchId.HasValue && branchNames.TryGetValue(entity.IntendedBranchId.Value, out var bn) ? bn : null;
-            DepartmentSummary? dept = entity.IntendedDepartmentId.HasValue && deptDetails.TryGetValue(entity.IntendedDepartmentId.Value, out var d) ? d : null;
-            var deptName = dept != null ? (!string.IsNullOrWhiteSpace(dept.NameEn) ? dept.NameEn : dept.Name) : null;
-            string? jobDefTitle = entity.JobDefinitionId.HasValue && jobTitles.TryGetValue(entity.JobDefinitionId.Value, out var jt) ? jt : null;
-            string? gradeLabel = entity.JobGradeId.HasValue && gradeLabels.TryGetValue(entity.JobGradeId.Value, out var gl) ? gl : null;
-            string? empCode = entity.ConvertedStaffMemberId.HasValue && employeeCodes.TryGetValue(entity.ConvertedStaffMemberId.Value, out var ec) ? ec : null;
+        return items
+            .Select(entity =>
+            {
+                string? branchName =
+                    entity.IntendedBranchId.HasValue
+                    && branchNames.TryGetValue(entity.IntendedBranchId.Value, out var bn)
+                        ? bn
+                        : null;
+                DepartmentSummary? dept =
+                    entity.IntendedDepartmentId.HasValue
+                    && deptDetails.TryGetValue(entity.IntendedDepartmentId.Value, out var d)
+                        ? d
+                        : null;
+                var deptName =
+                    dept != null
+                        ? (!string.IsNullOrWhiteSpace(dept.NameEn) ? dept.NameEn : dept.Name)
+                        : null;
+                string? jobDefTitle =
+                    entity.JobDefinitionId.HasValue
+                    && jobTitles.TryGetValue(entity.JobDefinitionId.Value, out var jt)
+                        ? jt
+                        : null;
+                string? gradeLabel =
+                    entity.JobGradeId.HasValue
+                    && gradeLabels.TryGetValue(entity.JobGradeId.Value, out var gl)
+                        ? gl
+                        : null;
+                string? empCode =
+                    entity.ConvertedStaffMemberId.HasValue
+                    && employeeCodes.TryGetValue(entity.ConvertedStaffMemberId.Value, out var ec)
+                        ? ec
+                        : null;
 
-            return new CandidateListResponse(
-                Id: idEncryption.Encrypt(entity.Id),
-                CandidateCode: entity.CandidateCode,
-                FullName: entity.FullName,
-                Email: entity.Email,
-                Phone: entity.Phone,
-                JobDefinitionId: entity.JobDefinitionId.HasValue ? idEncryption.Encrypt(entity.JobDefinitionId.Value) : null,
-                JobDefinitionTitle: jobDefTitle,
-                AppliedJobTitle: entity.AppliedJobTitle,
-                JobGradeId: entity.JobGradeId.HasValue ? idEncryption.Encrypt(entity.JobGradeId.Value) : null,
-                JobGradeLabel: gradeLabel,
-                IntendedBranchId: entity.IntendedBranchId.HasValue ? idEncryption.Encrypt(entity.IntendedBranchId.Value) : null,
-                IntendedBranchName: branchName,
-                IntendedDepartmentId: entity.IntendedDepartmentId.HasValue ? idEncryption.Encrypt(entity.IntendedDepartmentId.Value) : null,
-                IntendedDepartmentName: deptName,
-                IntendedDepartmentNameEn: dept?.NameEn,
-                IntendedDepartmentNameAr: dept?.NameAr,
-                ApplicationDate: entity.ApplicationDate,
-                Source: entity.Source,
-                Status: entity.Status,
-                DecisionReason: entity.DecisionReason,
-                ConvertedStaffMemberId: entity.ConvertedStaffMemberId.HasValue ? idEncryption.Encrypt(entity.ConvertedStaffMemberId.Value) : null,
-                ConvertedEmployeeCode: empCode,
-                ConvertedAt: entity.ConvertedAt,
-                CreatedAt: entity.CreatedAt,
-                ModifiedAt: entity.ModifiedAt,
-                Notes: entity.Notes
-            );
-        }).ToList();
+                return new CandidateListResponse(
+                    Id: idEncryption.Encrypt(entity.Id),
+                    CandidateCode: entity.CandidateCode,
+                    FullName: entity.FullName,
+                    Email: entity.Email,
+                    Phone: entity.Phone,
+                    JobDefinitionId: entity.JobDefinitionId.HasValue
+                        ? idEncryption.Encrypt(entity.JobDefinitionId.Value)
+                        : null,
+                    JobDefinitionTitle: jobDefTitle,
+                    AppliedJobTitle: entity.AppliedJobTitle,
+                    JobGradeId: entity.JobGradeId.HasValue
+                        ? idEncryption.Encrypt(entity.JobGradeId.Value)
+                        : null,
+                    JobGradeLabel: gradeLabel,
+                    IntendedBranchId: entity.IntendedBranchId.HasValue
+                        ? idEncryption.Encrypt(entity.IntendedBranchId.Value)
+                        : null,
+                    IntendedBranchName: branchName,
+                    IntendedDepartmentId: entity.IntendedDepartmentId.HasValue
+                        ? idEncryption.Encrypt(entity.IntendedDepartmentId.Value)
+                        : null,
+                    IntendedDepartmentName: deptName,
+                    IntendedDepartmentNameEn: dept?.NameEn,
+                    IntendedDepartmentNameAr: dept?.NameAr,
+                    ApplicationDate: entity.ApplicationDate,
+                    Source: entity.Source,
+                    Status: entity.Status,
+                    DecisionReason: entity.DecisionReason,
+                    ConvertedStaffMemberId: entity.ConvertedStaffMemberId.HasValue
+                        ? idEncryption.Encrypt(entity.ConvertedStaffMemberId.Value)
+                        : null,
+                    ConvertedEmployeeCode: empCode,
+                    ConvertedAt: entity.ConvertedAt,
+                    CreatedAt: entity.CreatedAt,
+                    ModifiedAt: entity.ModifiedAt,
+                    Notes: entity.Notes
+                );
+            })
+            .ToList();
     }
 
     public static async Task<CandidateResponse> BuildDetailResponseAsync(
@@ -161,12 +207,17 @@ internal static class CandidateProjectionHelper
         IJobGradeRepository? jobGradeRepository,
         IStaffMemberRepository? staffMemberRepository,
         CancellationToken ct,
-        bool includeInterviews = true)
+        bool includeInterviews = true
+    )
     {
         string? branchName = null;
         if (entity.IntendedBranchId.HasValue && entity.TenantId.HasValue && branchReader != null)
         {
-            var res = await branchReader.GetByIdAsync(entity.TenantId.Value, entity.IntendedBranchId.Value, ct);
+            var res = await branchReader.GetByIdAsync(
+                entity.TenantId.Value,
+                entity.IntendedBranchId.Value,
+                ct
+            );
             if (res.IsSuccess && !string.IsNullOrWhiteSpace(res.Value.Name))
             {
                 branchName = res.Value.Name;
@@ -176,14 +227,24 @@ internal static class CandidateProjectionHelper
         string? deptName = null;
         string? deptNameEn = null;
         string? deptNameAr = null;
-        if (entity.IntendedDepartmentId.HasValue && entity.TenantId.HasValue && departmentReader != null)
+        if (
+            entity.IntendedDepartmentId.HasValue
+            && entity.TenantId.HasValue
+            && departmentReader != null
+        )
         {
-            var res = await departmentReader.GetByIdAsync(entity.TenantId.Value, entity.IntendedDepartmentId.Value, ct);
+            var res = await departmentReader.GetByIdAsync(
+                entity.TenantId.Value,
+                entity.IntendedDepartmentId.Value,
+                ct
+            );
             if (res.IsSuccess && res.Value != null)
             {
                 deptNameEn = res.Value.NameEn;
                 deptNameAr = res.Value.NameAr;
-                deptName = !string.IsNullOrWhiteSpace(res.Value.NameEn) ? res.Value.NameEn : res.Value.Name;
+                deptName = !string.IsNullOrWhiteSpace(res.Value.NameEn)
+                    ? res.Value.NameEn
+                    : res.Value.Name;
             }
         }
 
@@ -210,52 +271,66 @@ internal static class CandidateProjectionHelper
         string? convertedEmployeeCode = null;
         if (entity.ConvertedStaffMemberId.HasValue && staffMemberRepository != null)
         {
-            var staff = await staffMemberRepository.GetByIdAsync(entity.ConvertedStaffMemberId.Value, ct);
+            var staff = await staffMemberRepository.GetByIdAsync(
+                entity.ConvertedStaffMemberId.Value,
+                ct
+            );
             if (staff != null && !string.IsNullOrWhiteSpace(staff.EmployeeCode))
             {
                 convertedEmployeeCode = staff.EmployeeCode;
             }
         }
 
-        var rescheduleReasonByRound = entity.Activities
-            .Where(a => !a.IsDeleted &&
-                        string.Equals(a.ActivityType, "InterviewRescheduled", StringComparison.OrdinalIgnoreCase) &&
-                        !string.IsNullOrWhiteSpace(a.Details))
+        var rescheduleReasonByRound = entity
+            .Activities.Where(a =>
+                !a.IsDeleted
+                && string.Equals(
+                    a.ActivityType,
+                    "InterviewRescheduled",
+                    StringComparison.OrdinalIgnoreCase
+                )
+                && !string.IsNullOrWhiteSpace(a.Details)
+            )
             .OrderByDescending(a => a.OccurredAtUtc)
             .ThenByDescending(a => a.CreatedAt)
             .Select(a => new
             {
                 Round = TryExtractRoundNumber(a.Summary),
-                Reason = a.Details!.Trim()
+                Reason = a.Details!.Trim(),
             })
             .Where(x => x.Round.HasValue)
             .GroupBy(x => x.Round!.Value)
             .ToDictionary(g => g.Key, g => g.First().Reason);
 
         var interviews = includeInterviews
-            ? entity.Interviews
-                .Where(i => !i.IsDeleted)
+            ? entity
+                .Interviews.Where(i => !i.IsDeleted)
                 .OrderBy(i => i.RoundNumber)
                 .ThenBy(i => i.CreatedAt)
-                .Select(i => ToInterviewResponse(
-                    i,
-                    idEncryption,
-                    !string.IsNullOrWhiteSpace(i.RescheduleReason)
-                        ? i.RescheduleReason
-                        : rescheduleReasonByRound.TryGetValue(i.RoundNumber, out var fallbackReason)
-                            ? fallbackReason
-                            : null))
+                .Select(i =>
+                    ToInterviewResponse(
+                        i,
+                        idEncryption,
+                        !string.IsNullOrWhiteSpace(i.RescheduleReason) ? i.RescheduleReason
+                            : rescheduleReasonByRound.TryGetValue(
+                                i.RoundNumber,
+                                out var fallbackReason
+                            )
+                                ? fallbackReason
+                            : null
+                    )
+                )
                 .ToList()
             : new List<CandidateInterviewResponse>();
 
-        var documents = entity.Documents
-            .Where(d => !d.IsDeleted)
+        var documents = entity
+            .Documents.Where(d => !d.IsDeleted)
             .OrderByDescending(d => d.CreatedAt)
             .Select(d => ToDocumentResponse(d, idEncryption))
             .ToList();
 
-        var history = entity.Activities
-            .Where(a => !a.IsDeleted)
+        var history = entity
+            .Activities.Where(a => !a.IsDeleted)
             .OrderByDescending(a => a.OccurredAtUtc)
             .ThenByDescending(a => a.CreatedAt)
             .Select(a => ToActivityResponse(a, idEncryption))
@@ -267,14 +342,22 @@ internal static class CandidateProjectionHelper
             FullName: entity.FullName,
             Email: entity.Email,
             Phone: entity.Phone,
-            JobDefinitionId: entity.JobDefinitionId.HasValue ? idEncryption.Encrypt(entity.JobDefinitionId.Value) : null,
+            JobDefinitionId: entity.JobDefinitionId.HasValue
+                ? idEncryption.Encrypt(entity.JobDefinitionId.Value)
+                : null,
             JobDefinitionTitle: jobDefTitle,
             AppliedJobTitle: entity.AppliedJobTitle,
-            JobGradeId: entity.JobGradeId.HasValue ? idEncryption.Encrypt(entity.JobGradeId.Value) : null,
+            JobGradeId: entity.JobGradeId.HasValue
+                ? idEncryption.Encrypt(entity.JobGradeId.Value)
+                : null,
             JobGradeLabel: gradeLabel,
-            IntendedBranchId: entity.IntendedBranchId.HasValue ? idEncryption.Encrypt(entity.IntendedBranchId.Value) : null,
+            IntendedBranchId: entity.IntendedBranchId.HasValue
+                ? idEncryption.Encrypt(entity.IntendedBranchId.Value)
+                : null,
             IntendedBranchName: branchName,
-            IntendedDepartmentId: entity.IntendedDepartmentId.HasValue ? idEncryption.Encrypt(entity.IntendedDepartmentId.Value) : null,
+            IntendedDepartmentId: entity.IntendedDepartmentId.HasValue
+                ? idEncryption.Encrypt(entity.IntendedDepartmentId.Value)
+                : null,
             IntendedDepartmentName: deptName,
             IntendedDepartmentNameEn: deptNameEn,
             IntendedDepartmentNameAr: deptNameAr,
@@ -283,10 +366,14 @@ internal static class CandidateProjectionHelper
             Status: entity.Status,
             DecisionReason: entity.DecisionReason,
             Notes: entity.Notes,
-            ConvertedStaffMemberId: entity.ConvertedStaffMemberId.HasValue ? idEncryption.Encrypt(entity.ConvertedStaffMemberId.Value) : null,
+            ConvertedStaffMemberId: entity.ConvertedStaffMemberId.HasValue
+                ? idEncryption.Encrypt(entity.ConvertedStaffMemberId.Value)
+                : null,
             ConvertedEmployeeCode: convertedEmployeeCode,
             ConvertedAt: entity.ConvertedAt,
-            ConvertedByUserId: entity.ConvertedByUserId.HasValue ? idEncryption.Encrypt(entity.ConvertedByUserId.Value) : null,
+            ConvertedByUserId: entity.ConvertedByUserId.HasValue
+                ? idEncryption.Encrypt(entity.ConvertedByUserId.Value)
+                : null,
             RowVersion: entity.RowVersion,
             CreatedAt: entity.CreatedAt,
             ModifiedAt: entity.ModifiedAt,
@@ -299,7 +386,8 @@ internal static class CandidateProjectionHelper
     public static CandidateInterviewResponse ToInterviewResponse(
         CandidateInterview interview,
         IIdEncryptionService idEncryption,
-        string? fallbackRescheduleReason = null) =>
+        string? fallbackRescheduleReason = null
+    ) =>
         new(
             Id: idEncryption.Encrypt(interview.Id),
             CandidateId: idEncryption.Encrypt(interview.CandidateId),
@@ -325,7 +413,10 @@ internal static class CandidateProjectionHelper
                 : fallbackRescheduleReason
         );
 
-    public static CandidateDocumentResponse ToDocumentResponse(CandidateDocument document, IIdEncryptionService idEncryption) =>
+    public static CandidateDocumentResponse ToDocumentResponse(
+        CandidateDocument document,
+        IIdEncryptionService idEncryption
+    ) =>
         new(
             Id: idEncryption.Encrypt(document.Id),
             CandidateId: idEncryption.Encrypt(document.CandidateId),
@@ -339,7 +430,10 @@ internal static class CandidateProjectionHelper
             CreatedAt: document.CreatedAt
         );
 
-    public static CandidateActivityResponse ToActivityResponse(CandidateActivity activity, IIdEncryptionService idEncryption) =>
+    public static CandidateActivityResponse ToActivityResponse(
+        CandidateActivity activity,
+        IIdEncryptionService idEncryption
+    ) =>
         new(
             Id: idEncryption.Encrypt(activity.Id),
             CandidateId: idEncryption.Encrypt(activity.CandidateId),
@@ -358,17 +452,23 @@ internal static class CandidateProjectionHelper
 
     private static int? TryExtractRoundNumber(string? summary)
     {
-        if (string.IsNullOrWhiteSpace(summary) || !summary.StartsWith("Round ", StringComparison.OrdinalIgnoreCase))
+        if (
+            string.IsNullOrWhiteSpace(summary)
+            || !summary.StartsWith("Round ", StringComparison.OrdinalIgnoreCase)
+        )
         {
             return null;
         }
         var rest = summary[6..];
         var spaceIdx = rest.IndexOf(' ');
-        if (spaceIdx <= 0) return null;
+        if (spaceIdx <= 0)
+            return null;
         return int.TryParse(rest[..spaceIdx], out var round) ? round : null;
     }
 
-    private static IReadOnlyDictionary<string, string?>? BuildActivityMetadata(CandidateActivity activity)
+    private static IReadOnlyDictionary<string, string?>? BuildActivityMetadata(
+        CandidateActivity activity
+    )
     {
         var meta = new Dictionary<string, string?>(StringComparer.Ordinal);
         if (activity.PreviousStatus.HasValue)

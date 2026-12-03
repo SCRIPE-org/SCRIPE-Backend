@@ -38,22 +38,27 @@ public sealed class GetStaffCompetenciesQueryHandler
             ? await _restrictedFieldsResolver.GetRestrictedFieldsAsync("staff-competencies", ct)
             : null;
 
-        if (!string.IsNullOrWhiteSpace(request.Search) &&
-            restricted is not null &&
-            restricted.Contains("CompetencyName", StringComparer.OrdinalIgnoreCase))
+        if (
+            !string.IsNullOrWhiteSpace(request.Search)
+            && restricted is not null
+            && restricted.Contains("CompetencyName", StringComparer.OrdinalIgnoreCase)
+        )
         {
             return new PagedResult<StaffCompetencyListResponse>(
                 Array.Empty<StaffCompetencyListResponse>(),
                 0,
                 request.Page,
-                request.PageSize);
+                request.PageSize
+            );
         }
 
         var effectiveSortBy = request.SortBy;
         var effectiveSortDirection = request.SortDirection;
-        if (!string.IsNullOrWhiteSpace(request.SortBy) &&
-            restricted is not null &&
-            restricted.Contains(request.SortBy.Trim(), StringComparer.OrdinalIgnoreCase))
+        if (
+            !string.IsNullOrWhiteSpace(request.SortBy)
+            && restricted is not null
+            && restricted.Contains(request.SortBy.Trim(), StringComparer.OrdinalIgnoreCase)
+        )
         {
             effectiveSortBy = null;
             effectiveSortDirection = null;

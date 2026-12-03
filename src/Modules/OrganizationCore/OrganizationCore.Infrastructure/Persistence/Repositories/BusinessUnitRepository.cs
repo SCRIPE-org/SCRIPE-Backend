@@ -53,9 +53,15 @@ public class BusinessUnitRepository : Repository<BusinessUnit, Guid>, IBusinessU
         var descending = SortCriteriaHelper.IsDescending(sortDirection);
         IOrderedQueryable<BusinessUnit> ordered = SortCriteriaHelper.NormalizeKey(sortBy) switch
         {
-            "name" => descending ? query.OrderByDescending(e => e.Name) : query.OrderBy(e => e.Name),
-            "isactive" => descending ? query.OrderByDescending(e => e.IsActive) : query.OrderBy(e => e.IsActive),
-            "createdat" => descending ? query.OrderByDescending(e => e.CreatedAt) : query.OrderBy(e => e.CreatedAt),
+            "name" => descending
+                ? query.OrderByDescending(e => e.Name)
+                : query.OrderBy(e => e.Name),
+            "isactive" => descending
+                ? query.OrderByDescending(e => e.IsActive)
+                : query.OrderBy(e => e.IsActive),
+            "createdat" => descending
+                ? query.OrderByDescending(e => e.CreatedAt)
+                : query.OrderBy(e => e.CreatedAt),
             _ => query.OrderByDescending(e => e.CreatedAt),
         };
 

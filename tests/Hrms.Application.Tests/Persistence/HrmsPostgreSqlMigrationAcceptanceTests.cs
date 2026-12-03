@@ -86,8 +86,13 @@ public sealed class HrmsPostgreSqlMigrationAcceptanceTests
             EnableRetryOnFailure = false,
         };
         var options = new DbContextOptionsBuilder<PostgreSqlHrmsDbContext>()
-            .UseNpgsql(connectionString, provider =>
-                provider.MigrationsAssembly(typeof(PostgreSqlHrmsDbContext).Assembly.GetName().Name))
+            .UseNpgsql(
+                connectionString,
+                provider =>
+                    provider.MigrationsAssembly(
+                        typeof(PostgreSqlHrmsDbContext).Assembly.GetName().Name
+                    )
+            )
             .Options;
 
         await using var context = new PostgreSqlHrmsDbContext(options, databaseOptions);
@@ -139,7 +144,10 @@ public sealed class HrmsPostgreSqlMigrationAcceptanceTests
 
         var ex = await Assert.ThrowsAsync<DbUpdateException>(() => context.SaveChangesAsync());
         var isUniqueViolation = ex.InnerException is PostgresException pg && pg.SqlState == "23505";
-        Assert.True(isUniqueViolation, "Real PostgreSQL must enforce unique constraint on (tenant_id, employee_code).");
+        Assert.True(
+            isUniqueViolation,
+            "Real PostgreSQL must enforce unique constraint on (tenant_id, employee_code)."
+        );
     }
 
     [PostgreSqlMigrationScratchFact]
@@ -154,8 +162,13 @@ public sealed class HrmsPostgreSqlMigrationAcceptanceTests
             EnableRetryOnFailure = false,
         };
         var options = new DbContextOptionsBuilder<PostgreSqlHrmsDbContext>()
-            .UseNpgsql(connectionString, provider =>
-                provider.MigrationsAssembly(typeof(PostgreSqlHrmsDbContext).Assembly.GetName().Name))
+            .UseNpgsql(
+                connectionString,
+                provider =>
+                    provider.MigrationsAssembly(
+                        typeof(PostgreSqlHrmsDbContext).Assembly.GetName().Name
+                    )
+            )
             .Options;
 
         await using var context = new PostgreSqlHrmsDbContext(options, databaseOptions);

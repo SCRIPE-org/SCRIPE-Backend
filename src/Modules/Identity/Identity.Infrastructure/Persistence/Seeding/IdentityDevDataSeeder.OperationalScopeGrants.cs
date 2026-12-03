@@ -159,7 +159,9 @@ public partial class IdentityDevDataSeeder
         // Branch-scoped HRMS Manager (Gezira Main Campus only, proving multi-branch isolation)
         var ahlyGrantAdmin = await context
             .Admins.IgnoreQueryFilters()
-            .Where(a => a.TenantId == DevSeedConstants.AhlyTenantId && a.IsProtected && !a.IsDeleted)
+            .Where(a =>
+                a.TenantId == DevSeedConstants.AhlyTenantId && a.IsProtected && !a.IsDeleted
+            )
             .OrderBy(a => a.CreatedAt)
             .Select(a => (Guid?)a.Id)
             .FirstOrDefaultAsync(ct);

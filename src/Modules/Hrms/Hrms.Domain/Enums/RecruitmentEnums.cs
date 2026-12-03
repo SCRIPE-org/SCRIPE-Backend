@@ -11,7 +11,7 @@ public enum CandidateStatus
     Interviewed = 3,
     Accepted = 4,
     Rejected = 5,
-    Withdrawn = 6
+    Withdrawn = 6,
 }
 
 /// <summary>
@@ -24,7 +24,7 @@ public enum InterviewType
     HR = 2,
     Panel = 3,
     PracticalField = 4,
-    FinalExecutive = 5
+    FinalExecutive = 5,
 }
 
 /// <summary>
@@ -35,7 +35,7 @@ public enum InterviewStatus
     Scheduled = 0,
     Rescheduled = 1,
     Completed = 2,
-    Cancelled = 3
+    Cancelled = 3,
 }
 
 /// <summary>
@@ -47,7 +47,7 @@ public enum InterviewRecommendation
     StrongHire = 1,
     Hire = 2,
     Hold = 3,
-    NoHire = 4
+    NoHire = 4,
 }
 
 /// <summary>
@@ -60,5 +60,5 @@ public enum CandidateDocumentType
     Portfolio = 2,
     Certificate = 3,
     NationalIdCopy = 4,
-    Other = 5
+    Other = 5,
 }

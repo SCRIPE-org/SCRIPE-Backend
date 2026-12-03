@@ -21,12 +21,7 @@ public record WorkforcePulseDto(
     List<DistributionItemDto> DepartmentDistribution
 );
 
-public record DistributionItemDto(
-    string Id,
-    string Name,
-    int Count,
-    string? NameAr = null
-);
+public record DistributionItemDto(string Id, string Name, int Count, string? NameAr = null);
 
 public record AttentionPulseDto(
     int ContractsExpiring30DaysCount,
@@ -106,4 +101,3 @@ public record ExpiringContractReportItemDto(
     int DaysRemaining,
     string Status
 );
-

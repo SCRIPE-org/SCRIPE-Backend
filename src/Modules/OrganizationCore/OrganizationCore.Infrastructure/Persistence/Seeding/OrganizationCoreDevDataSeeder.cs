@@ -219,13 +219,19 @@ public class OrganizationCoreDevDataSeeder : IModuleDevDataSeeder
             }
 
             // 3. Branch (Main + AHLY Second Branch for Branch-Scope Isolation)
-            var mainBranchId = tc.TenantId == DevSeedConstants.AhlyTenantId
-                ? DevSeedConstants.AhlyMainBranchId
-                : DevSeedConstants.CreateDeterministicGuid(tc.TenantId, "branch", 1);
+            var mainBranchId =
+                tc.TenantId == DevSeedConstants.AhlyTenantId
+                    ? DevSeedConstants.AhlyMainBranchId
+                    : DevSeedConstants.CreateDeterministicGuid(tc.TenantId, "branch", 1);
 
             var branch = await context
                 .Branches.IgnoreQueryFilters()
-                .FirstOrDefaultAsync(b => b.Id == mainBranchId || (b.TenantId == tc.TenantId && b.Name == tc.BranchName), ct);
+                .FirstOrDefaultAsync(
+                    b =>
+                        b.Id == mainBranchId
+                        || (b.TenantId == tc.TenantId && b.Name == tc.BranchName),
+                    ct
+                );
 
             if (branch == null)
             {
@@ -249,7 +255,8 @@ public class OrganizationCoreDevDataSeeder : IModuleDevDataSeeder
                 eastBranch = await context
                     .Branches.IgnoreQueryFilters()
                     .FirstOrDefaultAsync(
-                        b => b.Id == DevSeedConstants.AhlyEastBranchId
+                        b =>
+                            b.Id == DevSeedConstants.AhlyEastBranchId
                             || (b.TenantId == tc.TenantId && b.Name == "Nasr City Sports City"),
                         ct
                     );
@@ -328,13 +335,17 @@ public class OrganizationCoreDevDataSeeder : IModuleDevDataSeeder
             }
 
             // 5. Department (Main + Hierarchical Departments for AHLY)
-            var mainDeptId = tc.TenantId == DevSeedConstants.AhlyTenantId
-                ? DevSeedConstants.AhlyCoachingDeptId
-                : DevSeedConstants.CreateDeterministicGuid(tc.TenantId, "dept", 1);
+            var mainDeptId =
+                tc.TenantId == DevSeedConstants.AhlyTenantId
+                    ? DevSeedConstants.AhlyCoachingDeptId
+                    : DevSeedConstants.CreateDeterministicGuid(tc.TenantId, "dept", 1);
 
             var dept = await context
                 .Departments.IgnoreQueryFilters()
-                .FirstOrDefaultAsync(d => d.Id == mainDeptId || (d.TenantId == tc.TenantId && d.Code == tc.DeptCode), ct);
+                .FirstOrDefaultAsync(
+                    d => d.Id == mainDeptId || (d.TenantId == tc.TenantId && d.Code == tc.DeptCode),
+                    ct
+                );
 
             if (dept == null)
             {

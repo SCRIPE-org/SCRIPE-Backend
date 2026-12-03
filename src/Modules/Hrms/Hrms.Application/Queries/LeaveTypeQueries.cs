@@ -1,9 +1,9 @@
-using Hrms.Application.Mapping;
 using AstraFlow.Mapper;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Hrms.Application.DTOs;
+using Hrms.Application.Mapping;
 using Hrms.Domain.Interfaces;
 
 namespace Hrms.Application.Queries;
@@ -17,7 +17,8 @@ public sealed record GetLeaveTypesQuery(
     public string RequiredFeatureName => "Hrms.Enabled";
 }
 
-public sealed class GetLeaveTypesQueryHandler : IRequestHandler<GetLeaveTypesQuery, Result<IReadOnlyList<LeaveTypeListResponse>>>
+public sealed class GetLeaveTypesQueryHandler
+    : IRequestHandler<GetLeaveTypesQuery, Result<IReadOnlyList<LeaveTypeListResponse>>>
 {
     private readonly ILeaveTypeRepository _repository;
     private readonly SecureIdMapper _ids;
@@ -28,19 +29,38 @@ public sealed class GetLeaveTypesQueryHandler : IRequestHandler<GetLeaveTypesQue
         _ids = ids;
     }
 
-    public async Task<Result<IReadOnlyList<LeaveTypeListResponse>>> Handle(GetLeaveTypesQuery request, CancellationToken ct)
+    public async Task<Result<IReadOnlyList<LeaveTypeListResponse>>> Handle(
+        GetLeaveTypesQuery request,
+        CancellationToken ct
+    )
     {
         var items = await _repository.GetAllAsync(request.IsActiveOnly, ct);
         var descending = SortCriteriaHelper.IsDescending(request.SortDirection);
-        IOrderedEnumerable<Domain.Entities.LeaveType> ordered = SortCriteriaHelper.NormalizeKey(request.SortBy) switch
+        IOrderedEnumerable<Domain.Entities.LeaveType> ordered = SortCriteriaHelper.NormalizeKey(
+            request.SortBy
+        ) switch
         {
-            "code" => descending ? items.OrderByDescending(x => x.Code, StringComparer.OrdinalIgnoreCase) : items.OrderBy(x => x.Code, StringComparer.OrdinalIgnoreCase),
-            "nameen" => descending ? items.OrderByDescending(x => x.NameEn, StringComparer.OrdinalIgnoreCase) : items.OrderBy(x => x.NameEn, StringComparer.OrdinalIgnoreCase),
-            "namear" => descending ? items.OrderByDescending(x => x.NameAr, StringComparer.OrdinalIgnoreCase) : items.OrderBy(x => x.NameAr, StringComparer.OrdinalIgnoreCase),
-            "category" => descending ? items.OrderByDescending(x => x.Category) : items.OrderBy(x => x.Category),
-            "ispaid" => descending ? items.OrderByDescending(x => x.IsPaid) : items.OrderBy(x => x.IsPaid),
-            "isactive" => descending ? items.OrderByDescending(x => x.IsActive) : items.OrderBy(x => x.IsActive),
-            "createdat" => descending ? items.OrderByDescending(x => x.CreatedAt) : items.OrderBy(x => x.CreatedAt),
+            "code" => descending
+                ? items.OrderByDescending(x => x.Code, StringComparer.OrdinalIgnoreCase)
+                : items.OrderBy(x => x.Code, StringComparer.OrdinalIgnoreCase),
+            "nameen" => descending
+                ? items.OrderByDescending(x => x.NameEn, StringComparer.OrdinalIgnoreCase)
+                : items.OrderBy(x => x.NameEn, StringComparer.OrdinalIgnoreCase),
+            "namear" => descending
+                ? items.OrderByDescending(x => x.NameAr, StringComparer.OrdinalIgnoreCase)
+                : items.OrderBy(x => x.NameAr, StringComparer.OrdinalIgnoreCase),
+            "category" => descending
+                ? items.OrderByDescending(x => x.Category)
+                : items.OrderBy(x => x.Category),
+            "ispaid" => descending
+                ? items.OrderByDescending(x => x.IsPaid)
+                : items.OrderBy(x => x.IsPaid),
+            "isactive" => descending
+                ? items.OrderByDescending(x => x.IsActive)
+                : items.OrderBy(x => x.IsActive),
+            "createdat" => descending
+                ? items.OrderByDescending(x => x.CreatedAt)
+                : items.OrderBy(x => x.CreatedAt),
             _ => items.OrderBy(x => x.NameEn, StringComparer.OrdinalIgnoreCase),
         };
 
@@ -49,12 +69,15 @@ public sealed class GetLeaveTypesQueryHandler : IRequestHandler<GetLeaveTypesQue
     }
 }
 
-public sealed record GetLeaveTypeByIdQuery(string Id) : IQuery<Result<LeaveTypeResponse>>, IRequireFeature
+public sealed record GetLeaveTypeByIdQuery(string Id)
+    : IQuery<Result<LeaveTypeResponse>>,
+        IRequireFeature
 {
     public string RequiredFeatureName => "Hrms.Enabled";
 }
 
-public sealed class GetLeaveTypeByIdQueryHandler : IRequestHandler<GetLeaveTypeByIdQuery, Result<LeaveTypeResponse>>
+public sealed class GetLeaveTypeByIdQueryHandler
+    : IRequestHandler<GetLeaveTypeByIdQuery, Result<LeaveTypeResponse>>
 {
     private readonly ILeaveTypeRepository _repository;
     private readonly IIdEncryptionService _idEncryption;
@@ -63,14 +86,18 @@ public sealed class GetLeaveTypeByIdQueryHandler : IRequestHandler<GetLeaveTypeB
     public GetLeaveTypeByIdQueryHandler(
         ILeaveTypeRepository repository,
         IIdEncryptionService idEncryption,
-        SecureIdMapper ids)
+        SecureIdMapper ids
+    )
     {
         _repository = repository;
         _idEncryption = idEncryption;
         _ids = ids;
     }
 
-    public async Task<Result<LeaveTypeResponse>> Handle(GetLeaveTypeByIdQuery request, CancellationToken ct)
+    public async Task<Result<LeaveTypeResponse>> Handle(
+        GetLeaveTypeByIdQuery request,
+        CancellationToken ct
+    )
     {
         var id = _idEncryption.TryDecrypt(request.Id);
         if (!id.HasValue)

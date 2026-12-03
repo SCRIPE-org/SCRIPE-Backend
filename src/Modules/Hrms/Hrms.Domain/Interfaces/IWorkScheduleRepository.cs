@@ -10,7 +10,8 @@ public interface IWorkScheduleRepository : IRepository<WorkSchedule, Guid>
         int pageSize,
         string? search = null,
         bool? isActive = null,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     Task<(IReadOnlyList<WorkSchedule> Items, int TotalCount)> GetPagedSortedAsync(
         int page,
@@ -19,8 +20,8 @@ public interface IWorkScheduleRepository : IRepository<WorkSchedule, Guid>
         bool? isActive,
         string? sortBy,
         string? sortDirection,
-        CancellationToken ct = default) =>
-        GetPagedAsync(page, pageSize, search, isActive, ct);
+        CancellationToken ct = default
+    ) => GetPagedAsync(page, pageSize, search, isActive, ct);
 
     Task<WorkSchedule?> GetByIdWithDaysAsync(Guid id, CancellationToken ct = default);
 

@@ -55,15 +55,9 @@ public sealed record LeaveBalanceMovementResponse(
     DateTime CreatedAt
 );
 
-public sealed record AdjustLeaveBalanceRequest(
-    decimal AmountDays,
-    string Reason
-);
+public sealed record AdjustLeaveBalanceRequest(decimal AmountDays, string Reason);
 
-public sealed record SetOpeningBalanceRequest(
-    decimal OpeningBalanceDays,
-    string Reason
-);
+public sealed record SetOpeningBalanceRequest(decimal OpeningBalanceDays, string Reason);
 
 public sealed record CalculateEntitlementRequest(
     int? PriorServiceYears = null,

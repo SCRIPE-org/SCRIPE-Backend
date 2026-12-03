@@ -57,9 +57,12 @@ public class Candidate : AuditableEntity<Guid>, ITenantAwareEntity, IConcurrency
 
     public void AdvanceRowVersion() => RowVersion = Guid.NewGuid().ToByteArray();
 
-    public virtual ICollection<CandidateInterview> Interviews { get; set; } = new List<CandidateInterview>();
+    public virtual ICollection<CandidateInterview> Interviews { get; set; } =
+        new List<CandidateInterview>();
 
-    public virtual ICollection<CandidateDocument> Documents { get; set; } = new List<CandidateDocument>();
+    public virtual ICollection<CandidateDocument> Documents { get; set; } =
+        new List<CandidateDocument>();
 
-    public virtual ICollection<CandidateActivity> Activities { get; set; } = new List<CandidateActivity>();
+    public virtual ICollection<CandidateActivity> Activities { get; set; } =
+        new List<CandidateActivity>();
 }

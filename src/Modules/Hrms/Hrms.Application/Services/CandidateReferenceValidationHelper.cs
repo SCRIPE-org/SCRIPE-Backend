@@ -32,7 +32,8 @@ internal static class CandidateReferenceValidationHelper
         IJobDefinitionRepository jobDefinitionRepository,
         IJobGradeRepository jobGradeRepository,
         ILocalizer localizer,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         Guid? branchGuid = null;
         if (!string.IsNullOrWhiteSpace(intendedBranchId))
@@ -40,7 +41,10 @@ internal static class CandidateReferenceValidationHelper
             var decrypted = idEncryption.TryDecrypt(intendedBranchId);
             if (decrypted is null || decrypted == Guid.Empty)
             {
-                return Error.NotFound(ErrorCodes.InvalidId, localizer["entity.invalidId", new { entity = "Branch" }]);
+                return Error.NotFound(
+                    ErrorCodes.InvalidId,
+                    localizer["entity.invalidId", new { entity = "Branch" }]
+                );
             }
 
             var branchResult = await branchReader.GetByIdAsync(tenantId, decrypted.Value, ct);
@@ -50,7 +54,10 @@ internal static class CandidateReferenceValidationHelper
             }
             if (!branchResult.Value.IsActive)
             {
-                return Error.Validation(ErrorCodes.ValidationFailed, "Cannot assign candidate to an inactive branch.");
+                return Error.Validation(
+                    ErrorCodes.ValidationFailed,
+                    "Cannot assign candidate to an inactive branch."
+                );
             }
 
             branchGuid = decrypted.Value;
@@ -63,42 +70,58 @@ internal static class CandidateReferenceValidationHelper
             {
                 return Error.Validation(
                     ErrorCodes.ValidationFailed,
-                    "Intended branch is required when assigning an intended department.");
+                    "Intended branch is required when assigning an intended department."
+                );
             }
 
             var decrypted = idEncryption.TryDecrypt(intendedDepartmentId);
             if (decrypted is null || decrypted == Guid.Empty)
             {
-                return Error.NotFound(ErrorCodes.InvalidId, localizer["entity.invalidId", new { entity = "Department" }]);
+                return Error.NotFound(
+                    ErrorCodes.InvalidId,
+                    localizer["entity.invalidId", new { entity = "Department" }]
+                );
             }
 
             var deptResult = await departmentReader.GetByIdAsync(tenantId, decrypted.Value, ct);
             if (deptResult.IsFailure)
             {
-                return Error.NotFound(ErrorCodes.NotFound, "Intended department not found in tenant.");
+                return Error.NotFound(
+                    ErrorCodes.NotFound,
+                    "Intended department not found in tenant."
+                );
             }
             if (!deptResult.Value.IsActive)
             {
-                return Error.Validation(ErrorCodes.ValidationFailed, "Cannot assign candidate to an inactive department.");
+                return Error.Validation(
+                    ErrorCodes.ValidationFailed,
+                    "Cannot assign candidate to an inactive department."
+                );
             }
             if (deptResult.Value.BranchId != branchGuid.Value)
             {
                 return Error.Validation(
                     ErrorCodes.ValidationFailed,
-                    "Intended department must belong to the selected intended branch.");
+                    "Intended department must belong to the selected intended branch."
+                );
             }
 
             departmentGuid = decrypted.Value;
         }
 
         Guid? jobDefGuid = null;
-        var resolvedJobTitle = string.IsNullOrWhiteSpace(appliedJobTitle) ? null : appliedJobTitle.Trim();
+        var resolvedJobTitle = string.IsNullOrWhiteSpace(appliedJobTitle)
+            ? null
+            : appliedJobTitle.Trim();
         if (!string.IsNullOrWhiteSpace(jobDefinitionId))
         {
             var decrypted = idEncryption.TryDecrypt(jobDefinitionId);
             if (decrypted is null || decrypted == Guid.Empty)
             {
-                return Error.NotFound(ErrorCodes.InvalidId, localizer["entity.invalidId", new { entity = "Job Position" }]);
+                return Error.NotFound(
+                    ErrorCodes.InvalidId,
+                    localizer["entity.invalidId", new { entity = "Job Position" }]
+                );
             }
 
             var jobDef = await jobDefinitionRepository.GetByIdAsync(decrypted.Value, ct);
@@ -116,7 +139,10 @@ internal static class CandidateReferenceValidationHelper
             var decrypted = idEncryption.TryDecrypt(jobGradeId);
             if (decrypted is null || decrypted == Guid.Empty)
             {
-                return Error.NotFound(ErrorCodes.InvalidId, localizer["entity.invalidId", new { entity = "Job Grade" }]);
+                return Error.NotFound(
+                    ErrorCodes.InvalidId,
+                    localizer["entity.invalidId", new { entity = "Job Grade" }]
+                );
             }
 
             var jobGrade = await jobGradeRepository.GetByIdAsync(decrypted.Value, ct);
@@ -128,25 +154,45 @@ internal static class CandidateReferenceValidationHelper
             jobGradeGuid = decrypted.Value;
         }
 
-        return Result.Success(new ValidatedCandidateReferences(
-            branchGuid,
-            departmentGuid,
-            jobDefGuid,
-            resolvedJobTitle,
-            jobGradeGuid));
+        return Result.Success(
+            new ValidatedCandidateReferences(
+                branchGuid,
+                departmentGuid,
+                jobDefGuid,
+                resolvedJobTitle,
+                jobGradeGuid
+            )
+        );
     }
 
     public static bool IsAllowedStatusTransition(CandidateStatus from, CandidateStatus to) =>
         from switch
         {
-            CandidateStatus.New => to is CandidateStatus.Screening or CandidateStatus.InterviewScheduled or CandidateStatus.Rejected or CandidateStatus.Withdrawn,
-            CandidateStatus.Screening => to is CandidateStatus.InterviewScheduled or CandidateStatus.Interviewed or CandidateStatus.Accepted or CandidateStatus.Rejected or CandidateStatus.Withdrawn,
-            CandidateStatus.InterviewScheduled => to is CandidateStatus.Interviewed or CandidateStatus.InterviewScheduled or CandidateStatus.Rejected or CandidateStatus.Withdrawn,
-            CandidateStatus.Interviewed => to is CandidateStatus.InterviewScheduled or CandidateStatus.Accepted or CandidateStatus.Rejected or CandidateStatus.Withdrawn,
+            CandidateStatus.New => to
+                is CandidateStatus.Screening
+                    or CandidateStatus.InterviewScheduled
+                    or CandidateStatus.Rejected
+                    or CandidateStatus.Withdrawn,
+            CandidateStatus.Screening => to
+                is CandidateStatus.InterviewScheduled
+                    or CandidateStatus.Interviewed
+                    or CandidateStatus.Accepted
+                    or CandidateStatus.Rejected
+                    or CandidateStatus.Withdrawn,
+            CandidateStatus.InterviewScheduled => to
+                is CandidateStatus.Interviewed
+                    or CandidateStatus.InterviewScheduled
+                    or CandidateStatus.Rejected
+                    or CandidateStatus.Withdrawn,
+            CandidateStatus.Interviewed => to
+                is CandidateStatus.InterviewScheduled
+                    or CandidateStatus.Accepted
+                    or CandidateStatus.Rejected
+                    or CandidateStatus.Withdrawn,
             CandidateStatus.Accepted => to is CandidateStatus.Rejected or CandidateStatus.Withdrawn,
             CandidateStatus.Rejected => to is CandidateStatus.Screening,
             CandidateStatus.Withdrawn => to is CandidateStatus.Screening,
-            _ => false
+            _ => false,
         };
 
     public static bool IsValidPhone(string? phone) =>

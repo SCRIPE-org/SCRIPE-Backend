@@ -9,7 +9,8 @@ using Hrms.Domain.Interfaces;
 
 namespace Hrms.Application.Commands;
 
-public sealed class TransferEmployeeCommandHandler : IRequestHandler<TransferEmployeeCommand, Result>
+public sealed class TransferEmployeeCommandHandler
+    : IRequestHandler<TransferEmployeeCommand, Result>
 {
     private readonly IStaffMemberRepository _repository;
     private readonly IEmploymentLifecycleChangeRepository _lifecycleRepository;
@@ -28,7 +29,8 @@ public sealed class TransferEmployeeCommandHandler : IRequestHandler<TransferEmp
         IIdEncryptionService idEncryption,
         IHrmsUnitOfWork unitOfWork,
         ILocalizer localizer,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser
+    )
     {
         _repository = repository;
         _lifecycleRepository = lifecycleRepository;
@@ -45,13 +47,19 @@ public sealed class TransferEmployeeCommandHandler : IRequestHandler<TransferEmp
         var staffId = _idEncryption.TryDecrypt(request.StaffMemberId);
         if (staffId is null || staffId == Guid.Empty)
         {
-            return Error.NotFound(ErrorCodes.InvalidId, _l["entity.invalidId", new { entity = _l.Entity("staffMember") }]);
+            return Error.NotFound(
+                ErrorCodes.InvalidId,
+                _l["entity.invalidId", new { entity = _l.Entity("staffMember") }]
+            );
         }
 
         var entity = await _repository.GetByIdAsync(staffId.Value, ct);
         if (entity is null || entity.IsDeleted)
         {
-            return Error.NotFound(ErrorCodes.NotFound, _l["entity.notFound", new { entity = _l.Entity("staffMember") }]);
+            return Error.NotFound(
+                ErrorCodes.NotFound,
+                _l["entity.notFound", new { entity = _l.Entity("staffMember") }]
+            );
         }
 
         var tenantId = _currentUser.TenantId;
@@ -71,10 +79,17 @@ public sealed class TransferEmployeeCommandHandler : IRequestHandler<TransferEmp
             return Error.Validation(ErrorCodes.ValidationFailed, "Valid home branch is required.");
         }
 
-        var branchResult = await _branchReader.GetByIdAsync(tenantId.Value, newBranchGuid.Value, ct);
+        var branchResult = await _branchReader.GetByIdAsync(
+            tenantId.Value,
+            newBranchGuid.Value,
+            ct
+        );
         if (branchResult.IsFailure || !branchResult.Value.IsActive)
         {
-            return Error.Validation(ErrorCodes.ValidationFailed, "Specified branch not found in tenant or is inactive.");
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                "Specified branch not found in tenant or is inactive."
+            );
         }
         var newBranchName = branchResult.Value.Name;
 
@@ -86,17 +101,30 @@ public sealed class TransferEmployeeCommandHandler : IRequestHandler<TransferEmp
             var decDept = _idEncryption.TryDecrypt(request.NewPrimaryDepartmentId);
             if (decDept is null || decDept == Guid.Empty)
             {
-                return Error.Validation(ErrorCodes.ValidationFailed, "Invalid primary department ID.");
+                return Error.Validation(
+                    ErrorCodes.ValidationFailed,
+                    "Invalid primary department ID."
+                );
             }
 
-            var deptResult = await _departmentReader.GetByIdAsync(tenantId.Value, decDept.Value, ct);
+            var deptResult = await _departmentReader.GetByIdAsync(
+                tenantId.Value,
+                decDept.Value,
+                ct
+            );
             if (deptResult.IsFailure || !deptResult.Value.IsActive)
             {
-                return Error.Validation(ErrorCodes.ValidationFailed, "Primary department not found in tenant or is inactive.");
+                return Error.Validation(
+                    ErrorCodes.ValidationFailed,
+                    "Primary department not found in tenant or is inactive."
+                );
             }
             if (deptResult.Value.BranchId != newBranchGuid.Value)
             {
-                return Error.Validation(ErrorCodes.ValidationFailed, "Primary department must belong to the specified home branch.");
+                return Error.Validation(
+                    ErrorCodes.ValidationFailed,
+                    "Primary department must belong to the specified home branch."
+                );
             }
 
             newPrimaryDeptGuid = decDept.Value;
@@ -107,27 +135,45 @@ public sealed class TransferEmployeeCommandHandler : IRequestHandler<TransferEmp
 
         // Decrypt and validate additional departments
         var newAdditionalDeptGuids = new List<Guid>();
-        if (request.NewAdditionalDepartmentIds != null && request.NewAdditionalDepartmentIds.Count > 0)
+        if (
+            request.NewAdditionalDepartmentIds != null
+            && request.NewAdditionalDepartmentIds.Count > 0
+        )
         {
             foreach (var encDeptId in request.NewAdditionalDepartmentIds)
             {
-                if (string.IsNullOrWhiteSpace(encDeptId)) continue;
+                if (string.IsNullOrWhiteSpace(encDeptId))
+                    continue;
                 var dec = _idEncryption.TryDecrypt(encDeptId);
                 if (dec is null || dec == Guid.Empty)
                 {
-                    return Error.Validation(ErrorCodes.ValidationFailed, $"Invalid department ID: '{encDeptId}'.");
+                    return Error.Validation(
+                        ErrorCodes.ValidationFailed,
+                        $"Invalid department ID: '{encDeptId}'."
+                    );
                 }
 
-                if (dec.Value == newPrimaryDeptGuid) continue; // duplicate of primary
+                if (dec.Value == newPrimaryDeptGuid)
+                    continue; // duplicate of primary
 
-                var deptResult = await _departmentReader.GetByIdAsync(tenantId.Value, dec.Value, ct);
+                var deptResult = await _departmentReader.GetByIdAsync(
+                    tenantId.Value,
+                    dec.Value,
+                    ct
+                );
                 if (deptResult.IsFailure || !deptResult.Value.IsActive)
                 {
-                    return Error.Validation(ErrorCodes.ValidationFailed, $"Additional department not found in tenant or is inactive.");
+                    return Error.Validation(
+                        ErrorCodes.ValidationFailed,
+                        $"Additional department not found in tenant or is inactive."
+                    );
                 }
                 if (deptResult.Value.BranchId != newBranchGuid.Value)
                 {
-                    return Error.Validation(ErrorCodes.ValidationFailed, $"Additional department must belong to the specified home branch.");
+                    return Error.Validation(
+                        ErrorCodes.ValidationFailed,
+                        $"Additional department must belong to the specified home branch."
+                    );
                 }
 
                 if (!newAdditionalDeptGuids.Contains(dec.Value))
@@ -143,7 +189,11 @@ public sealed class TransferEmployeeCommandHandler : IRequestHandler<TransferEmp
         var prevBranchName = "None";
         if (prevBranch.HasValue)
         {
-            var prevBranchRes = await _branchReader.GetByIdAsync(tenantId.Value, prevBranch.Value, ct);
+            var prevBranchRes = await _branchReader.GetByIdAsync(
+                tenantId.Value,
+                prevBranch.Value,
+                ct
+            );
             if (prevBranchRes.IsSuccess && !string.IsNullOrWhiteSpace(prevBranchRes.Value.Name))
             {
                 prevBranchName = prevBranchRes.Value.Name;
@@ -153,7 +203,11 @@ public sealed class TransferEmployeeCommandHandler : IRequestHandler<TransferEmp
         var prevDeptName = "None";
         if (prevPrimaryDept.HasValue)
         {
-            var prevDeptRes = await _departmentReader.GetByIdAsync(tenantId.Value, prevPrimaryDept.Value, ct);
+            var prevDeptRes = await _departmentReader.GetByIdAsync(
+                tenantId.Value,
+                prevPrimaryDept.Value,
+                ct
+            );
             if (prevDeptRes.IsSuccess)
             {
                 var resolved = !string.IsNullOrWhiteSpace(prevDeptRes.Value.NameEn)
@@ -185,7 +239,7 @@ public sealed class TransferEmployeeCommandHandler : IRequestHandler<TransferEmp
             PreviousPrimaryDepartmentId = prevPrimaryDept,
             NewPrimaryDepartmentId = newPrimaryDeptGuid,
             PreviousSummary = $"Branch: {prevBranchName}, Dept: {prevDeptName}",
-            NewSummary = $"Branch: {newBranchName}, Dept: {newPrimaryDeptName ?? "None"}"
+            NewSummary = $"Branch: {newBranchName}, Dept: {newPrimaryDeptName ?? "None"}",
         };
 
         await _lifecycleRepository.AddAsync(change, ct);

@@ -15,6 +15,5 @@ public enum CompensationComponentCategory
     Commission = 3,
 
     /// <summary>Explicit administrative deduction (advance recovery, equipment, loan repayment).</summary>
-    Deduction = 4
+    Deduction = 4,
 }
-

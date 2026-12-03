@@ -105,7 +105,9 @@ public static partial class LeaveBalanceMaps
     public static partial LeaveBalanceDto ToDto(this LeaveBalanceModel model);
 
     [AstraGenerateMapping]
-    public static partial LeaveBalanceMovementDto ToMovementDto(this LeaveBalanceMovementModel model);
+    public static partial LeaveBalanceMovementDto ToMovementDto(
+        this LeaveBalanceMovementModel model
+    );
 
     public static LeaveBalanceMovementType IdentityMovementType(LeaveBalanceMovementType value) =>
         value;

@@ -1,7 +1,7 @@
-using Core.Application.Idempotency;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 using FluentValidation;
 using Hrms.Application.Abstractions;
 using Hrms.Application.DTOs;
@@ -19,23 +19,27 @@ public sealed record TerminateEmploymentContractCommand(
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 }
 
-public sealed class TerminateEmploymentContractCommandValidator : AbstractValidator<TerminateEmploymentContractCommand>
+public sealed class TerminateEmploymentContractCommandValidator
+    : AbstractValidator<TerminateEmploymentContractCommand>
 {
     public TerminateEmploymentContractCommandValidator()
     {
-        RuleFor(x => x.ContractId)
-            .NotEmpty().WithMessage("Contract ID is required.");
+        RuleFor(x => x.ContractId).NotEmpty().WithMessage("Contract ID is required.");
 
         RuleFor(x => x.Request.TerminationDate)
-            .NotEmpty().WithMessage("Termination date is required.");
+            .NotEmpty()
+            .WithMessage("Termination date is required.");
 
         RuleFor(x => x.Request.Reason)
-            .NotEmpty().WithMessage("Termination reason is required.")
-            .MaximumLength(200).WithMessage("Reason cannot exceed 200 characters.");
+            .NotEmpty()
+            .WithMessage("Termination reason is required.")
+            .MaximumLength(200)
+            .WithMessage("Reason cannot exceed 200 characters.");
     }
 }
 
-public sealed class TerminateEmploymentContractCommandHandler : IRequestHandler<TerminateEmploymentContractCommand, Result>
+public sealed class TerminateEmploymentContractCommandHandler
+    : IRequestHandler<TerminateEmploymentContractCommand, Result>
 {
     private readonly IEmploymentContractRepository _contractRepository;
     private readonly IEmploymentLifecycleChangeRepository _lifecycleRepository;
@@ -48,7 +52,8 @@ public sealed class TerminateEmploymentContractCommandHandler : IRequestHandler<
         IEmploymentLifecycleChangeRepository lifecycleRepository,
         IIdEncryptionService idEncryption,
         IHrmsUnitOfWork unitOfWork,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser
+    )
     {
         _contractRepository = contractRepository;
         _lifecycleRepository = lifecycleRepository;
@@ -57,7 +62,10 @@ public sealed class TerminateEmploymentContractCommandHandler : IRequestHandler<
         _currentUser = currentUser;
     }
 
-    public async Task<Result> Handle(TerminateEmploymentContractCommand command, CancellationToken ct)
+    public async Task<Result> Handle(
+        TerminateEmploymentContractCommand command,
+        CancellationToken ct
+    )
     {
         var contractId = _idEncryption.TryDecrypt(command.ContractId);
         if (!contractId.HasValue)
@@ -86,8 +94,10 @@ public sealed class TerminateEmploymentContractCommandHandler : IRequestHandler<
             ChangeType = "ContractTerminated",
             EffectiveDate = req.TerminationDate.Date,
             Reason = req.Reason.Trim(),
-            PreviousSummary = $"Active Contract: {contract.ContractNumber} ({contract.ContractType})",
-            NewSummary = $"Terminated Contract: {contract.ContractNumber}, End Date: {req.TerminationDate:yyyy-MM-dd}, Reason: {req.Reason.Trim()}"
+            PreviousSummary =
+                $"Active Contract: {contract.ContractNumber} ({contract.ContractType})",
+            NewSummary =
+                $"Terminated Contract: {contract.ContractNumber}, End Date: {req.TerminationDate:yyyy-MM-dd}, Reason: {req.Reason.Trim()}",
         };
         await _lifecycleRepository.AddAsync(lifecycleChange, ct);
 

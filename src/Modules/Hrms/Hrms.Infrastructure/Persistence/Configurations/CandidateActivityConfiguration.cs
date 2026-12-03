@@ -12,23 +12,21 @@ public class CandidateActivityConfiguration : IEntityTypeConfiguration<Candidate
 
         builder.HasIndex(e => e.TenantId);
         builder.HasIndex(e => e.CandidateId);
-        builder.HasIndex(e => new { e.TenantId, e.CandidateId, e.OccurredAtUtc });
+        builder.HasIndex(e => new
+        {
+            e.TenantId,
+            e.CandidateId,
+            e.OccurredAtUtc,
+        });
 
-        builder.Property(e => e.ActivityType)
-            .IsRequired()
-            .HasMaxLength(100);
+        builder.Property(e => e.ActivityType).IsRequired().HasMaxLength(100);
 
-        builder.Property(e => e.Summary)
-            .IsRequired()
-            .HasMaxLength(500);
+        builder.Property(e => e.Summary).IsRequired().HasMaxLength(500);
 
-        builder.Property(e => e.Details)
-            .HasMaxLength(2000);
+        builder.Property(e => e.Details).HasMaxLength(2000);
 
-        builder.Property(e => e.PerformedByName)
-            .HasMaxLength(200);
+        builder.Property(e => e.PerformedByName).HasMaxLength(200);
 
-        builder.Property(e => e.Notes)
-            .HasMaxLength(1000);
+        builder.Property(e => e.Notes).HasMaxLength(1000);
     }
 }

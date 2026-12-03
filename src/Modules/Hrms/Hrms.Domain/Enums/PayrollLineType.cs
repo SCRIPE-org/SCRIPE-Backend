@@ -16,6 +16,5 @@ public enum PayrollLineType
     EmployerSocialInsurance = 9,
     IncomeTaxWithholding = 10,
     MartyrsFund = 11,
-    AuthorizedDeduction = 12
+    AuthorizedDeduction = 12,
 }
-

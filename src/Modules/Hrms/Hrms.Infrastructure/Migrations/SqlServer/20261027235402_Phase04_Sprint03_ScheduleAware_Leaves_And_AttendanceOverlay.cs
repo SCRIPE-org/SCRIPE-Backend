@@ -16,13 +16,15 @@ namespace Hrms.Infrastructure.Migrations.SqlServer
                 schema: "hrms",
                 table: "AttendanceRecords",
                 type: "uniqueidentifier",
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_AttendanceRecords_LeaveRequestId",
                 schema: "hrms",
                 table: "AttendanceRecords",
-                column: "LeaveRequestId");
+                column: "LeaveRequestId"
+            );
 
             migrationBuilder.AddForeignKey(
                 name: "FK_AttendanceRecords_LeaveRequests_LeaveRequestId",
@@ -32,7 +34,8 @@ namespace Hrms.Infrastructure.Migrations.SqlServer
                 principalSchema: "hrms",
                 principalTable: "LeaveRequests",
                 principalColumn: "Id",
-                onDelete: ReferentialAction.SetNull);
+                onDelete: ReferentialAction.SetNull
+            );
         }
 
         /// <inheritdoc />
@@ -41,17 +44,20 @@ namespace Hrms.Infrastructure.Migrations.SqlServer
             migrationBuilder.DropForeignKey(
                 name: "FK_AttendanceRecords_LeaveRequests_LeaveRequestId",
                 schema: "hrms",
-                table: "AttendanceRecords");
+                table: "AttendanceRecords"
+            );
 
             migrationBuilder.DropIndex(
                 name: "IX_AttendanceRecords_LeaveRequestId",
                 schema: "hrms",
-                table: "AttendanceRecords");
+                table: "AttendanceRecords"
+            );
 
             migrationBuilder.DropColumn(
                 name: "LeaveRequestId",
                 schema: "hrms",
-                table: "AttendanceRecords");
+                table: "AttendanceRecords"
+            );
         }
     }
 }

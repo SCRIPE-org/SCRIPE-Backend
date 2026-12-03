@@ -1,14 +1,14 @@
+using AstraFlow.Assertions;
+using AstraFlow.Mapper;
+using AstraFlow.Testing;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mapper;
-using AstraFlow.Assertions;
-using AstraFlow.Testing;
-using NSubstitute;
-using Hrms.Application.Queries;
 using Hrms.Application.DTOs;
+using Hrms.Application.Queries;
 using Hrms.Domain.Entities;
 using Hrms.Domain.Interfaces;
+using NSubstitute;
 
 namespace Hrms.Application.Tests.Queries;
 
@@ -26,7 +26,14 @@ public sealed class GetStaffMemberByIdQueryHandlerTests
 
     public GetStaffMemberByIdQueryHandlerTests()
     {
-        _handler = new GetStaffMemberByIdQueryHandler(_repository, _idEncryption, _ids, _l, _branchReader, _departmentReader);
+        _handler = new GetStaffMemberByIdQueryHandler(
+            _repository,
+            _idEncryption,
+            _ids,
+            _l,
+            _branchReader,
+            _departmentReader
+        );
     }
 
     [Fact]
@@ -45,7 +52,7 @@ public sealed class GetStaffMemberByIdQueryHandlerTests
             Email = "layla.haddad@academy.eg",
             JobTitle = "Head Coach",
             HireDate = DateTime.UtcNow.Date,
-            IsActive = true
+            IsActive = true,
         };
 
         _idEncryption.TryDecrypt("enc-id").Returns(id);
@@ -80,14 +87,15 @@ public sealed class GetStaffMemberByIdQueryHandlerTests
             LastName = "HRMS-UAT",
             EmployeeCode = "EMP-000006",
             HomeBranchId = branchId,
-            IsActive = true
+            IsActive = true,
         };
 
         _idEncryption.TryDecrypt("enc-id").Returns(id);
         _idEncryption.Encrypt(id).Returns("enc-id");
         _idEncryption.Encrypt(branchId).Returns("enc-branch");
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
-        _branchReader.GetByIdAsync(tenantId, branchId, Arg.Any<CancellationToken>())
+        _branchReader
+            .GetByIdAsync(tenantId, branchId, Arg.Any<CancellationToken>())
             .Returns(new BranchSummary(branchId, tenantId, "Gezira Main Campus", "GMC", true));
 
         var query = new GetStaffMemberByIdQuery("enc-id");
@@ -153,7 +161,7 @@ public sealed class GetStaffMemberByIdQueryHandlerTests
             EmployeeCode = "EMP-000007",
             HomeBranchId = branchId,
             PrimaryDepartmentId = deptId,
-            IsActive = true
+            IsActive = true,
         };
 
         _idEncryption.TryDecrypt("enc-id").Returns(id);
@@ -161,10 +169,23 @@ public sealed class GetStaffMemberByIdQueryHandlerTests
         _idEncryption.Encrypt(branchId).Returns("enc-branch");
         _idEncryption.Encrypt(deptId).Returns("enc-dept");
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
-        _branchReader.GetByIdAsync(tenantId, branchId, Arg.Any<CancellationToken>())
+        _branchReader
+            .GetByIdAsync(tenantId, branchId, Arg.Any<CancellationToken>())
             .Returns(new BranchSummary(branchId, tenantId, "Gezira Main Campus", "GMC", true));
-        _departmentReader.GetByIdAsync(tenantId, deptId, Arg.Any<CancellationToken>())
-            .Returns(new DepartmentSummary(deptId, tenantId, "Engineering", branchId, true, "ENG", "Engineering", "الهندسة"));
+        _departmentReader
+            .GetByIdAsync(tenantId, deptId, Arg.Any<CancellationToken>())
+            .Returns(
+                new DepartmentSummary(
+                    deptId,
+                    tenantId,
+                    "Engineering",
+                    branchId,
+                    true,
+                    "ENG",
+                    "Engineering",
+                    "الهندسة"
+                )
+            );
 
         var query = new GetStaffMemberByIdQuery("enc-id");
 

@@ -47,7 +47,8 @@ public class IndependentPayrollClosureTests
             new DateOnly(2026, 2, 28),
             Array.Empty<CompensationComponent>(),
             nationalId: "29005150101234",
-            WageBasis.Monthly);
+            WageBasis.Monthly
+        );
 
         result.InsurableWage.Should().Be(16_700.00m);
         result.EmployeeSocialInsurance.Should().Be(1_837.00m);
@@ -67,7 +68,7 @@ public class IndependentPayrollClosureTests
             TenantId = _tenantId,
             FirstName = "Omar",
             LastName = "Adel",
-            HireDate = new DateTime(2024, 1, 1, 0, 0, 0, DateTimeKind.Utc)
+            HireDate = new DateTime(2024, 1, 1, 0, 0, 0, DateTimeKind.Utc),
         };
 
         // 31 days in March 2026:
@@ -85,7 +86,7 @@ public class IndependentPayrollClosureTests
                 BaseRate = 15_500m,
                 Currency = "EGP",
                 EffectiveFrom = new DateOnly(2026, 3, 1),
-                EffectiveTo = new DateOnly(2026, 3, 15)
+                EffectiveTo = new DateOnly(2026, 3, 15),
             },
             new()
             {
@@ -96,8 +97,8 @@ public class IndependentPayrollClosureTests
                 BaseRate = 23_250m,
                 Currency = "EGP",
                 EffectiveFrom = new DateOnly(2026, 3, 16),
-                EffectiveTo = null
-            }
+                EffectiveTo = null,
+            },
         };
 
         var result = _grossCalculator.Calculate(
@@ -107,7 +108,8 @@ public class IndependentPayrollClosureTests
             Array.Empty<AttendanceRecord>(),
             new DateOnly(2026, 3, 1),
             new DateOnly(2026, 3, 31),
-            _runId);
+            _runId
+        );
 
         result.EmployeeResult.RequiresReview.Should().BeFalse();
         result.EmployeeResult.BaseEarnings.Should().Be(19_500.00m);
@@ -125,7 +127,7 @@ public class IndependentPayrollClosureTests
             TenantId = _tenantId,
             FirstName = "Dina",
             LastName = "Samy",
-            HireDate = new DateTime(2025, 1, 1, 0, 0, 0, DateTimeKind.Utc)
+            HireDate = new DateTime(2025, 1, 1, 0, 0, 0, DateTimeKind.Utc),
         };
 
         // Compensation effective Mar 17..31 (15 calendar days out of 31) @ 15,500 = 7,500.00
@@ -138,7 +140,7 @@ public class IndependentPayrollClosureTests
             BaseRate = 15_500m,
             Currency = "EGP",
             EffectiveFrom = new DateOnly(2026, 3, 17),
-            EffectiveTo = null
+            EffectiveTo = null,
         };
 
         var result = _grossCalculator.Calculate(
@@ -148,7 +150,8 @@ public class IndependentPayrollClosureTests
             Array.Empty<AttendanceRecord>(),
             new DateOnly(2026, 3, 1),
             new DateOnly(2026, 3, 31),
-            _runId);
+            _runId
+        );
 
         result.EmployeeResult.BaseEarnings.Should().Be(7_500.00m);
         result.EmployeeResult.GrossEarnings.Should().Be(7_500.00m);
@@ -163,7 +166,7 @@ public class IndependentPayrollClosureTests
             TenantId = _tenantId,
             FirstName = "Rami",
             LastName = "Nasser",
-            HireDate = new DateTime(2025, 1, 1, 0, 0, 0, DateTimeKind.Utc)
+            HireDate = new DateTime(2025, 1, 1, 0, 0, 0, DateTimeKind.Utc),
         };
 
         var comp = new CompensationRecord
@@ -174,7 +177,7 @@ public class IndependentPayrollClosureTests
             WageBasis = WageBasis.Monthly,
             BaseRate = 10_000m,
             Currency = "EGP",
-            EffectiveFrom = new DateOnly(2025, 1, 1)
+            EffectiveFrom = new DateOnly(2025, 1, 1),
         };
 
         // Prior month (January) one-time non-taxable + insurable bonus with EffectiveTo == null
@@ -190,14 +193,21 @@ public class IndependentPayrollClosureTests
             IsSubjectToSocialInsurance = true,
             Status = CompensationComponentStatus.Active,
             EffectiveFrom = new DateOnly(2026, 1, 15),
-            EffectiveTo = null
+            EffectiveTo = null,
         };
 
         var febStart = new DateOnly(2026, 2, 1);
         var febEnd = new DateOnly(2026, 2, 28);
 
         var gross = _grossCalculator.Calculate(
-            staff, [comp], [janOneTime], Array.Empty<AttendanceRecord>(), febStart, febEnd, _runId);
+            staff,
+            [comp],
+            [janOneTime],
+            Array.Empty<AttendanceRecord>(),
+            febStart,
+            febEnd,
+            _runId
+        );
 
         gross.EmployeeResult.GrossEarnings.Should().Be(10_000.00m);
         gross.EmployeeResult.OneOffEarnings.Should().Be(0m);
@@ -211,7 +221,8 @@ public class IndependentPayrollClosureTests
             febEnd,
             [janOneTime],
             nationalId: "29010151234567",
-            WageBasis.Monthly);
+            WageBasis.Monthly
+        );
 
         stat.InsurableWage.Should().Be(10_000.00m);
         stat.EmployeeSocialInsurance.Should().Be(1_100.00m);
@@ -229,7 +240,7 @@ public class IndependentPayrollClosureTests
             TenantId = _tenantId,
             FirstName = "Nour",
             LastName = "Hamed",
-            HireDate = new DateTime(2025, 1, 1, 0, 0, 0, DateTimeKind.Utc)
+            HireDate = new DateTime(2025, 1, 1, 0, 0, 0, DateTimeKind.Utc),
         };
 
         var comp = new CompensationRecord
@@ -240,7 +251,7 @@ public class IndependentPayrollClosureTests
             WageBasis = WageBasis.Hourly,
             BaseRate = 200m,
             Currency = "EGP",
-            EffectiveFrom = new DateOnly(2025, 1, 1)
+            EffectiveFrom = new DateOnly(2025, 1, 1),
         };
 
         var punches = new List<AttendanceRecord>
@@ -252,7 +263,7 @@ public class IndependentPayrollClosureTests
                 CheckInTime = new DateTime(2026, 4, 5, 9, 0, 0, DateTimeKind.Utc),
                 CheckOutTime = new DateTime(2026, 4, 5, 17, 30, 0, DateTimeKind.Utc), // 8.5 hrs
                 IsOvertimeApproved = true,
-                ApprovedOvertimeMinutes = 90 // 1.5 hrs @ 1.5x = 1.5 * 200 * 1.5 = 450.00
+                ApprovedOvertimeMinutes = 90, // 1.5 hrs @ 1.5x = 1.5 * 200 * 1.5 = 450.00
             },
             new()
             {
@@ -261,14 +272,22 @@ public class IndependentPayrollClosureTests
                 CheckInTime = new DateTime(2026, 4, 6, 9, 0, 0, DateTimeKind.Utc),
                 CheckOutTime = null, // Unconfirmed incomplete punch — never paid or cash-deducted
                 Status = AttendanceStatus.Incomplete,
-                IsConfirmedAbsence = false
-            }
+                IsConfirmedAbsence = false,
+            },
         };
 
         var start = new DateOnly(2026, 4, 1);
         var end = new DateOnly(2026, 4, 30);
 
-        var gross = _grossCalculator.Calculate(staff, [comp], Array.Empty<CompensationComponent>(), punches, start, end, _runId);
+        var gross = _grossCalculator.Calculate(
+            staff,
+            [comp],
+            Array.Empty<CompensationComponent>(),
+            punches,
+            start,
+            end,
+            _runId
+        );
 
         // 8.5 * 200 = 1,700 + 450 = 2,150.00
         gross.EmployeeResult.BaseEarnings.Should().Be(1_700.00m);
@@ -284,7 +303,8 @@ public class IndependentPayrollClosureTests
             end,
             Array.Empty<CompensationComponent>(),
             nationalId: "29201011234567",
-            WageBasis.Hourly);
+            WageBasis.Hourly
+        );
 
         // Hourly workers exempt from Martyrs Fund (0.00)
         stat.MartyrsFund.Should().Be(0m);
@@ -302,7 +322,7 @@ public class IndependentPayrollClosureTests
             Title = "Loan Full Settlement",
             Amount = 8_000m,
             Status = CompensationComponentStatus.Active,
-            EffectiveFrom = new DateOnly(2026, 5, 10)
+            EffectiveFrom = new DateOnly(2026, 5, 10),
         };
 
         var stat = _statutoryCalculator.Calculate(
@@ -313,7 +333,8 @@ public class IndependentPayrollClosureTests
             new DateOnly(2026, 5, 31),
             [deduction],
             nationalId: "29201011234567",
-            WageBasis.Monthly);
+            WageBasis.Monthly
+        );
 
         stat.NetPayable.Should().Be(0m);
         stat.RequiresReview.Should().BeTrue();
@@ -327,9 +348,35 @@ public class IndependentPayrollClosureTests
         var currentUser = Substitute.For<ICurrentUser>();
         var idEncryption = Substitute.For<IIdEncryptionService>();
         var resultId = Guid.NewGuid();
-        var period = new PayrollPeriod { Id = Guid.NewGuid(), Name = "June 2026", Year = 2026, Month = 6, StartDate = new DateOnly(2026, 6, 1), EndDate = new DateOnly(2026, 6, 30) };
-        var run = new PayrollRun { Id = _runId, TenantId = _tenantId, PayrollPeriodId = period.Id, PayrollPeriod = period, RunNumber = "PR-2026-06-01", Status = PayrollRunStatus.Finalized, PaymentStatus = PayrollPaymentStatus.PaymentReported, PaymentReference = "BANK-06" };
-        var staff = new StaffMember { Id = _staffId, TenantId = _tenantId, IdentityUserId = Guid.NewGuid(), EmployeeCode = "EMP-01", FirstName = "Ali", LastName = "Hassan" };
+        var period = new PayrollPeriod
+        {
+            Id = Guid.NewGuid(),
+            Name = "June 2026",
+            Year = 2026,
+            Month = 6,
+            StartDate = new DateOnly(2026, 6, 1),
+            EndDate = new DateOnly(2026, 6, 30),
+        };
+        var run = new PayrollRun
+        {
+            Id = _runId,
+            TenantId = _tenantId,
+            PayrollPeriodId = period.Id,
+            PayrollPeriod = period,
+            RunNumber = "PR-2026-06-01",
+            Status = PayrollRunStatus.Finalized,
+            PaymentStatus = PayrollPaymentStatus.PaymentReported,
+            PaymentReference = "BANK-06",
+        };
+        var staff = new StaffMember
+        {
+            Id = _staffId,
+            TenantId = _tenantId,
+            IdentityUserId = Guid.NewGuid(),
+            EmployeeCode = "EMP-01",
+            FirstName = "Ali",
+            LastName = "Hassan",
+        };
         var empResult = new PayrollEmployeeResult
         {
             Id = resultId,
@@ -347,17 +394,49 @@ public class IndependentPayrollClosureTests
             NetPayable = 8_302.50m,
             LineItems =
             [
-                new PayrollLineItem { Id = Guid.NewGuid(), LineType = PayrollLineType.BaseWage, Description = "Monthly Base Salary", Amount = 10_000m },
-                new PayrollLineItem { Id = Guid.NewGuid(), LineType = PayrollLineType.EmployeeSocialInsurance, Description = "Emp SI", Amount = 1_100m },
-                new PayrollLineItem { Id = Guid.NewGuid(), LineType = PayrollLineType.EmployerSocialInsurance, Description = "Er SI", Amount = 1_875m },
-                new PayrollLineItem { Id = Guid.NewGuid(), LineType = PayrollLineType.IncomeTaxWithholding, Description = "Tax", Amount = 592.50m },
-                new PayrollLineItem { Id = Guid.NewGuid(), LineType = PayrollLineType.MartyrsFund, Description = "Martyrs", Amount = 5m }
-            ]
+                new PayrollLineItem
+                {
+                    Id = Guid.NewGuid(),
+                    LineType = PayrollLineType.BaseWage,
+                    Description = "Monthly Base Salary",
+                    Amount = 10_000m,
+                },
+                new PayrollLineItem
+                {
+                    Id = Guid.NewGuid(),
+                    LineType = PayrollLineType.EmployeeSocialInsurance,
+                    Description = "Emp SI",
+                    Amount = 1_100m,
+                },
+                new PayrollLineItem
+                {
+                    Id = Guid.NewGuid(),
+                    LineType = PayrollLineType.EmployerSocialInsurance,
+                    Description = "Er SI",
+                    Amount = 1_875m,
+                },
+                new PayrollLineItem
+                {
+                    Id = Guid.NewGuid(),
+                    LineType = PayrollLineType.IncomeTaxWithholding,
+                    Description = "Tax",
+                    Amount = 592.50m,
+                },
+                new PayrollLineItem
+                {
+                    Id = Guid.NewGuid(),
+                    LineType = PayrollLineType.MartyrsFund,
+                    Description = "Martyrs",
+                    Amount = 5m,
+                },
+            ],
         };
 
         idEncryption.TryDecrypt("enc-res").Returns(resultId);
         idEncryption.Encrypt(Arg.Any<Guid>()).Returns(ci => $"enc-{ci.Arg<Guid>()}");
-        runRepo.GetEmployeeResultByIdAsync(resultId, Arg.Any<CancellationToken>()).Returns(empResult);
+        runRepo
+            .GetEmployeeResultByIdAsync(resultId, Arg.Any<CancellationToken>())
+            .Returns(empResult);
 
         var handler = new GetEmployeePayslipQueryHandler(runRepo, currentUser, idEncryption);
 
@@ -368,13 +447,19 @@ public class IndependentPayrollClosureTests
         currentUser.HasPermission("payroll.view-sensitive").Returns(false);
         currentUser.HasPermission("compensation.view").Returns(false);
 
-        var denied = await handler.Handle(new GetEmployeePayslipQuery("enc-run", "enc-res"), CancellationToken.None);
+        var denied = await handler.Handle(
+            new GetEmployeePayslipQuery("enc-run", "enc-res"),
+            CancellationToken.None
+        );
         denied.IsFailure.Should().BeTrue();
         denied.Error.Code.Should().Be("PayslipForbidden");
 
         // Authorized payroll operator gets exact reconciled figures
         currentUser.HasPermission("payroll.view-sensitive").Returns(true);
-        var ok = await handler.Handle(new GetEmployeePayslipQuery("enc-run", "enc-res"), CancellationToken.None);
+        var ok = await handler.Handle(
+            new GetEmployeePayslipQuery("enc-run", "enc-res"),
+            CancellationToken.None
+        );
         ok.IsSuccess.Should().BeTrue();
         ok.Value!.GrossEarnings.Should().Be(10_000m);
         ok.Value.EmployeeSocialInsurance.Should().Be(1_100m);
@@ -400,27 +485,110 @@ public class IndependentPayrollClosureTests
         var logger = Substitute.For<ILogger<RecalculateDraftPayrollRunCommandHandler>>();
 
         var periodId = Guid.NewGuid();
-        var period = new PayrollPeriod { Id = periodId, TenantId = _tenantId, Year = 2026, Month = 7, StartDate = new DateOnly(2026, 7, 1), EndDate = new DateOnly(2026, 7, 31), Name = "July 2026" };
-        var run = new PayrollRun { Id = _runId, TenantId = _tenantId, PayrollPeriodId = periodId, RunNumber = "PR-2026-07-01", Status = PayrollRunStatus.Draft };
-        var staff = new StaffMember { Id = _staffId, TenantId = _tenantId, FirstName = "Aya", LastName = "Kamal", HireDate = new DateTime(2025, 1, 1) };
-        var comp = new CompensationRecord { Id = Guid.NewGuid(), StaffMemberId = _staffId, TenantId = _tenantId, WageBasis = WageBasis.Monthly, BaseRate = 10_000m, Currency = "EGP", EffectiveFrom = new DateOnly(2025, 1, 1) };
+        var period = new PayrollPeriod
+        {
+            Id = periodId,
+            TenantId = _tenantId,
+            Year = 2026,
+            Month = 7,
+            StartDate = new DateOnly(2026, 7, 1),
+            EndDate = new DateOnly(2026, 7, 31),
+            Name = "July 2026",
+        };
+        var run = new PayrollRun
+        {
+            Id = _runId,
+            TenantId = _tenantId,
+            PayrollPeriodId = periodId,
+            RunNumber = "PR-2026-07-01",
+            Status = PayrollRunStatus.Draft,
+        };
+        var staff = new StaffMember
+        {
+            Id = _staffId,
+            TenantId = _tenantId,
+            FirstName = "Aya",
+            LastName = "Kamal",
+            HireDate = new DateTime(2025, 1, 1),
+        };
+        var comp = new CompensationRecord
+        {
+            Id = Guid.NewGuid(),
+            StaffMemberId = _staffId,
+            TenantId = _tenantId,
+            WageBasis = WageBasis.Monthly,
+            BaseRate = 10_000m,
+            Currency = "EGP",
+            EffectiveFrom = new DateOnly(2025, 1, 1),
+        };
 
         idEncryption.TryDecrypt("enc-run").Returns(_runId);
         idEncryption.Encrypt(Arg.Any<Guid>()).Returns(ci => $"enc-{ci.Arg<Guid>()}");
         runRepo.GetByIdAsync(_runId, Arg.Any<CancellationToken>()).Returns(run);
         periodRepo.GetByIdAsync(periodId, Arg.Any<CancellationToken>()).Returns(period);
-        staffRepo.GetAllAsync(Arg.Any<CancellationToken>()).Returns(new List<StaffMember> { staff });
-        compRepo.GetRatesForPeriodAsync(Arg.Any<IReadOnlyCollection<Guid>>(), period.StartDate, period.EndDate, Arg.Any<CancellationToken>()).Returns(new List<CompensationRecord> { comp });
-        compCompRepo.GetForPeriodAsync(Arg.Any<IReadOnlyCollection<Guid>>(), period.StartDate, period.EndDate, Arg.Any<CancellationToken>()).Returns(new List<CompensationComponent>());
-        attRepo.GetByDateRangeAsync(period.StartDate, period.EndDate, null, null, Arg.Any<CancellationToken>()).Returns(new List<AttendanceRecord>());
-        persRepo.GetByStaffMemberIdAsync(_staffId, Arg.Any<CancellationToken>()).Returns(new StaffPersonalRecord { StaffMemberId = _staffId, NationalId = "29010151234567" });
+        staffRepo
+            .GetAllAsync(Arg.Any<CancellationToken>())
+            .Returns(new List<StaffMember> { staff });
+        compRepo
+            .GetRatesForPeriodAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                period.StartDate,
+                period.EndDate,
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(new List<CompensationRecord> { comp });
+        compCompRepo
+            .GetForPeriodAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                period.StartDate,
+                period.EndDate,
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(new List<CompensationComponent>());
+        attRepo
+            .GetByDateRangeAsync(
+                period.StartDate,
+                period.EndDate,
+                null,
+                null,
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(new List<AttendanceRecord>());
+        persRepo
+            .GetByStaffMemberIdAsync(_staffId, Arg.Any<CancellationToken>())
+            .Returns(
+                new StaffPersonalRecord { StaffMemberId = _staffId, NationalId = "29010151234567" }
+            );
 
         var handler = new RecalculateDraftPayrollRunCommandHandler(
-            periodRepo, runRepo, staffRepo, compRepo, compCompRepo, attRepo,
-            _grossCalculator, _statutoryCalculator, persRepo, idEncryption, uow, logger);
+            periodRepo,
+            runRepo,
+            staffRepo,
+            compRepo,
+            compCompRepo,
+            attRepo,
+            _grossCalculator,
+            _statutoryCalculator,
+            persRepo,
+            idEncryption,
+            uow,
+            logger
+        );
 
-        var first = await handler.Handle(new RecalculateDraftPayrollRunCommand("enc-run", new RecalculateDraftPayrollRunRequest(null)), CancellationToken.None);
-        var second = await handler.Handle(new RecalculateDraftPayrollRunCommand("enc-run", new RecalculateDraftPayrollRunRequest(null)), CancellationToken.None);
+        var first = await handler.Handle(
+            new RecalculateDraftPayrollRunCommand(
+                "enc-run",
+                new RecalculateDraftPayrollRunRequest(null)
+            ),
+            CancellationToken.None
+        );
+        var second = await handler.Handle(
+            new RecalculateDraftPayrollRunCommand(
+                "enc-run",
+                new RecalculateDraftPayrollRunRequest(null)
+            ),
+            CancellationToken.None
+        );
 
         first.IsSuccess.Should().BeTrue();
         second.IsSuccess.Should().BeTrue();

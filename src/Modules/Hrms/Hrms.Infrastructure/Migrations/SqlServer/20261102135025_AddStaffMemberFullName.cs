@@ -16,7 +16,8 @@ namespace Hrms.Infrastructure.Migrations.SqlServer
                 table: "StaffMembers",
                 type: "nvarchar(300)",
                 maxLength: 300,
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AlterColumn<int>(
                 name: "SortOrder",
@@ -26,16 +27,14 @@ namespace Hrms.Infrastructure.Migrations.SqlServer
                 nullable: false,
                 defaultValue: 0,
                 oldClrType: typeof(int),
-                oldType: "int");
+                oldType: "int"
+            );
         }
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.DropColumn(
-                name: "FullName",
-                schema: "hrms",
-                table: "StaffMembers");
+            migrationBuilder.DropColumn(name: "FullName", schema: "hrms", table: "StaffMembers");
 
             migrationBuilder.AlterColumn<int>(
                 name: "SortOrder",
@@ -45,7 +44,8 @@ namespace Hrms.Infrastructure.Migrations.SqlServer
                 nullable: false,
                 oldClrType: typeof(int),
                 oldType: "int",
-                oldDefaultValue: 0);
+                oldDefaultValue: 0
+            );
         }
     }
 }

@@ -10,15 +10,25 @@ namespace Hrms.Infrastructure.Persistence.Repositories;
 
 public class JobGradeRepository : Repository<JobGrade, Guid>, IJobGradeRepository
 {
-    public JobGradeRepository(HrmsDbContext context) : base(context) { }
+    public JobGradeRepository(HrmsDbContext context)
+        : base(context) { }
 
     public Task<(IReadOnlyList<JobGrade> Items, int TotalCount)> GetPagedAsync(
         int page,
         int pageSize,
         string? search = null,
         bool? isActive = null,
-        CancellationToken ct = default) =>
-        GetPagedSortedAsync(page, pageSize, search, isActive, sortBy: null, sortDirection: null, ct);
+        CancellationToken ct = default
+    ) =>
+        GetPagedSortedAsync(
+            page,
+            pageSize,
+            search,
+            isActive,
+            sortBy: null,
+            sortDirection: null,
+            ct
+        );
 
     public async Task<(IReadOnlyList<JobGrade> Items, int TotalCount)> GetPagedSortedAsync(
         int page,
@@ -27,11 +37,15 @@ public class JobGradeRepository : Repository<JobGrade, Guid>, IJobGradeRepositor
         bool? isActive,
         string? sortBy,
         string? sortDirection,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
-        if (page < 1) page = 1;
-        if (pageSize < 1) pageSize = 1;
-        if (pageSize > 100) pageSize = 100;
+        if (page < 1)
+            page = 1;
+        if (pageSize < 1)
+            pageSize = 1;
+        if (pageSize > 100)
+            pageSize = 100;
 
         var query = AsNoTracking().Where(new NotDeletedSpec<JobGrade>());
 
@@ -56,11 +70,21 @@ public class JobGradeRepository : Repository<JobGrade, Guid>, IJobGradeRepositor
         var descending = SortCriteriaHelper.IsDescending(sortDirection);
         IOrderedQueryable<JobGrade> ordered = SortCriteriaHelper.NormalizeKey(sortBy) switch
         {
-            "code" => descending ? query.OrderByDescending(g => g.Code) : query.OrderBy(g => g.Code),
-            "label" => descending ? query.OrderByDescending(g => g.Label) : query.OrderBy(g => g.Label),
-            "sortorder" => descending ? query.OrderByDescending(g => g.SortOrder).ThenBy(g => g.Code) : query.OrderBy(g => g.SortOrder).ThenBy(g => g.Code),
-            "isactive" => descending ? query.OrderByDescending(g => g.IsActive) : query.OrderBy(g => g.IsActive),
-            "createdat" => descending ? query.OrderByDescending(g => g.CreatedAt) : query.OrderBy(g => g.CreatedAt),
+            "code" => descending
+                ? query.OrderByDescending(g => g.Code)
+                : query.OrderBy(g => g.Code),
+            "label" => descending
+                ? query.OrderByDescending(g => g.Label)
+                : query.OrderBy(g => g.Label),
+            "sortorder" => descending
+                ? query.OrderByDescending(g => g.SortOrder).ThenBy(g => g.Code)
+                : query.OrderBy(g => g.SortOrder).ThenBy(g => g.Code),
+            "isactive" => descending
+                ? query.OrderByDescending(g => g.IsActive)
+                : query.OrderBy(g => g.IsActive),
+            "createdat" => descending
+                ? query.OrderByDescending(g => g.CreatedAt)
+                : query.OrderBy(g => g.CreatedAt),
             _ => query.OrderBy(g => g.SortOrder).ThenBy(g => g.Code),
         };
 
@@ -73,11 +97,18 @@ public class JobGradeRepository : Repository<JobGrade, Guid>, IJobGradeRepositor
         return (items, totalCount);
     }
 
-    public Task<JobGrade?> GetByCodeAsync(string code, Guid? tenantId, CancellationToken ct = default)
+    public Task<JobGrade?> GetByCodeAsync(
+        string code,
+        Guid? tenantId,
+        CancellationToken ct = default
+    )
     {
-        return Context.Set<JobGrade>()
+        return Context
+            .Set<JobGrade>()
             .AsNoTracking()
-            .Where(g => g.TenantId == tenantId && g.Code.ToLower() == code.ToLower() && !g.IsDeleted)
+            .Where(g =>
+                g.TenantId == tenantId && g.Code.ToLower() == code.ToLower() && !g.IsDeleted
+            )
             .FirstOrDefaultAsync(ct);
     }
 }

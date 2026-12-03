@@ -10,7 +10,8 @@ using Hrms.Domain.Interfaces;
 
 namespace Hrms.Application.Queries;
 
-public sealed class GetAttendanceRecordsQueryHandler : IRequestHandler<GetAttendanceRecordsQuery, Result<List<AttendanceRecordListResponse>>>
+public sealed class GetAttendanceRecordsQueryHandler
+    : IRequestHandler<GetAttendanceRecordsQuery, Result<List<AttendanceRecordListResponse>>>
 {
     private readonly IAttendanceRecordRepository _attendanceRepo;
     private readonly ICurrentUser _currentUser;
@@ -21,7 +22,8 @@ public sealed class GetAttendanceRecordsQueryHandler : IRequestHandler<GetAttend
         IAttendanceRecordRepository attendanceRepo,
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
-        IOperationalScopeAccessResolver? scopeResolver = null)
+        IOperationalScopeAccessResolver? scopeResolver = null
+    )
     {
         _attendanceRepo = attendanceRepo;
         _currentUser = currentUser;
@@ -29,7 +31,10 @@ public sealed class GetAttendanceRecordsQueryHandler : IRequestHandler<GetAttend
         _scopeResolver = scopeResolver;
     }
 
-    public async Task<Result<List<AttendanceRecordListResponse>>> Handle(GetAttendanceRecordsQuery query, CancellationToken ct)
+    public async Task<Result<List<AttendanceRecordListResponse>>> Handle(
+        GetAttendanceRecordsQuery query,
+        CancellationToken ct
+    )
     {
         Guid? branchId = null;
         if (!string.IsNullOrWhiteSpace(query.BranchId))
@@ -37,12 +42,24 @@ public sealed class GetAttendanceRecordsQueryHandler : IRequestHandler<GetAttend
             branchId = _idEncryption.TryDecrypt(query.BranchId);
             if (!branchId.HasValue || branchId.Value == Guid.Empty)
             {
-                return Error.Validation(ErrorCodes.InvalidFormat, "Invalid branch filter identifier.");
+                return Error.Validation(
+                    ErrorCodes.InvalidFormat,
+                    "Invalid branch filter identifier."
+                );
             }
 
-            if (!await HrmsBranchScopeHelper.CanAccessExplicitBranchAsync(_scopeResolver, _currentUser, branchId.Value, ct))
+            if (
+                !await HrmsBranchScopeHelper.CanAccessExplicitBranchAsync(
+                    _scopeResolver,
+                    _currentUser,
+                    branchId.Value,
+                    ct
+                )
+            )
             {
-                return Error.Forbidden("Access to attendance records in this branch is not authorized.");
+                return Error.Forbidden(
+                    "Access to attendance records in this branch is not authorized."
+                );
             }
         }
 
@@ -52,7 +69,10 @@ public sealed class GetAttendanceRecordsQueryHandler : IRequestHandler<GetAttend
             staffMemberId = _idEncryption.TryDecrypt(query.StaffMemberId);
             if (!staffMemberId.HasValue || staffMemberId.Value == Guid.Empty)
             {
-                return Error.Validation(ErrorCodes.InvalidFormat, "Invalid staff member filter identifier.");
+                return Error.Validation(
+                    ErrorCodes.InvalidFormat,
+                    "Invalid staff member filter identifier."
+                );
             }
         }
 
@@ -61,7 +81,8 @@ public sealed class GetAttendanceRecordsQueryHandler : IRequestHandler<GetAttend
             query.EndDate,
             branchId,
             staffMemberId,
-            ct);
+            ct
+        );
 
         var tenantRecords = records.Where(r => r.TenantId == _currentUser.TenantId).ToList();
         if (!branchId.HasValue)
@@ -69,43 +90,96 @@ public sealed class GetAttendanceRecordsQueryHandler : IRequestHandler<GetAttend
             var candidateBranches = tenantRecords
                 .Where(r => r.StaffMember?.HomeBranchId is { } hb && hb != Guid.Empty)
                 .Select(r => r.StaffMember!.HomeBranchId!.Value);
-            var allowedBranches = await HrmsBranchScopeHelper.ResolveAccessibleBranchesAsync(_scopeResolver, _currentUser, candidateBranches, ct);
+            var allowedBranches = await HrmsBranchScopeHelper.ResolveAccessibleBranchesAsync(
+                _scopeResolver,
+                _currentUser,
+                candidateBranches,
+                ct
+            );
             if (allowedBranches is not null)
             {
                 tenantRecords = tenantRecords
-                    .Where(r => r.StaffMember?.HomeBranchId is { } hb && allowedBranches.Contains(hb))
+                    .Where(r =>
+                        r.StaffMember?.HomeBranchId is { } hb && allowedBranches.Contains(hb)
+                    )
                     .ToList();
             }
         }
 
         var descending = SortCriteriaHelper.IsDescending(query.SortDirection);
-        IOrderedEnumerable<Domain.Entities.AttendanceRecord> ordered = SortCriteriaHelper.NormalizeKey(query.SortBy) switch
-        {
-            "date" => descending ? tenantRecords.OrderByDescending(r => r.Date) : tenantRecords.OrderBy(r => r.Date),
-            "employeecode" => descending
-                ? tenantRecords.OrderByDescending(r => r.StaffMember?.EmployeeCode ?? string.Empty, StringComparer.OrdinalIgnoreCase)
-                : tenantRecords.OrderBy(r => r.StaffMember?.EmployeeCode ?? string.Empty, StringComparer.OrdinalIgnoreCase),
-            "staffmembername" => descending
-                ? tenantRecords.OrderByDescending(r => r.StaffMember != null ? $"{r.StaffMember.FirstName} {r.StaffMember.LastName}".Trim() : string.Empty, StringComparer.OrdinalIgnoreCase)
-                : tenantRecords.OrderBy(r => r.StaffMember != null ? $"{r.StaffMember.FirstName} {r.StaffMember.LastName}".Trim() : string.Empty, StringComparer.OrdinalIgnoreCase),
-            "checkintime" => descending ? tenantRecords.OrderByDescending(r => r.CheckInTime) : tenantRecords.OrderBy(r => r.CheckInTime),
-            "checkouttime" => descending ? tenantRecords.OrderByDescending(r => r.CheckOutTime) : tenantRecords.OrderBy(r => r.CheckOutTime),
-            "totalworkedhours" => descending ? tenantRecords.OrderByDescending(r => r.TotalWorkedHours) : tenantRecords.OrderBy(r => r.TotalWorkedHours),
-            "lateminutes" => descending ? tenantRecords.OrderByDescending(r => r.LateMinutes) : tenantRecords.OrderBy(r => r.LateMinutes),
-            "recordedovertimeminutes" => descending ? tenantRecords.OrderByDescending(r => r.RecordedOvertimeMinutes) : tenantRecords.OrderBy(r => r.RecordedOvertimeMinutes),
-            "approvedovertimeminutes" => descending ? tenantRecords.OrderByDescending(r => r.ApprovedOvertimeMinutes) : tenantRecords.OrderBy(r => r.ApprovedOvertimeMinutes),
-            "status" => descending ? tenantRecords.OrderByDescending(r => r.Status) : tenantRecords.OrderBy(r => r.Status),
-            "source" => descending ? tenantRecords.OrderByDescending(r => r.Source) : tenantRecords.OrderBy(r => r.Source),
-            "createdat" => descending ? tenantRecords.OrderByDescending(r => r.CreatedAt) : tenantRecords.OrderBy(r => r.CreatedAt),
-            _ => tenantRecords.OrderByDescending(r => r.Date).ThenBy(r => r.StaffMember?.EmployeeCode ?? string.Empty, StringComparer.OrdinalIgnoreCase),
-        };
+        IOrderedEnumerable<Domain.Entities.AttendanceRecord> ordered =
+            SortCriteriaHelper.NormalizeKey(query.SortBy) switch
+            {
+                "date" => descending
+                    ? tenantRecords.OrderByDescending(r => r.Date)
+                    : tenantRecords.OrderBy(r => r.Date),
+                "employeecode" => descending
+                    ? tenantRecords.OrderByDescending(
+                        r => r.StaffMember?.EmployeeCode ?? string.Empty,
+                        StringComparer.OrdinalIgnoreCase
+                    )
+                    : tenantRecords.OrderBy(
+                        r => r.StaffMember?.EmployeeCode ?? string.Empty,
+                        StringComparer.OrdinalIgnoreCase
+                    ),
+                "staffmembername" => descending
+                    ? tenantRecords.OrderByDescending(
+                        r =>
+                            r.StaffMember != null
+                                ? $"{r.StaffMember.FirstName} {r.StaffMember.LastName}".Trim()
+                                : string.Empty,
+                        StringComparer.OrdinalIgnoreCase
+                    )
+                    : tenantRecords.OrderBy(
+                        r =>
+                            r.StaffMember != null
+                                ? $"{r.StaffMember.FirstName} {r.StaffMember.LastName}".Trim()
+                                : string.Empty,
+                        StringComparer.OrdinalIgnoreCase
+                    ),
+                "checkintime" => descending
+                    ? tenantRecords.OrderByDescending(r => r.CheckInTime)
+                    : tenantRecords.OrderBy(r => r.CheckInTime),
+                "checkouttime" => descending
+                    ? tenantRecords.OrderByDescending(r => r.CheckOutTime)
+                    : tenantRecords.OrderBy(r => r.CheckOutTime),
+                "totalworkedhours" => descending
+                    ? tenantRecords.OrderByDescending(r => r.TotalWorkedHours)
+                    : tenantRecords.OrderBy(r => r.TotalWorkedHours),
+                "lateminutes" => descending
+                    ? tenantRecords.OrderByDescending(r => r.LateMinutes)
+                    : tenantRecords.OrderBy(r => r.LateMinutes),
+                "recordedovertimeminutes" => descending
+                    ? tenantRecords.OrderByDescending(r => r.RecordedOvertimeMinutes)
+                    : tenantRecords.OrderBy(r => r.RecordedOvertimeMinutes),
+                "approvedovertimeminutes" => descending
+                    ? tenantRecords.OrderByDescending(r => r.ApprovedOvertimeMinutes)
+                    : tenantRecords.OrderBy(r => r.ApprovedOvertimeMinutes),
+                "status" => descending
+                    ? tenantRecords.OrderByDescending(r => r.Status)
+                    : tenantRecords.OrderBy(r => r.Status),
+                "source" => descending
+                    ? tenantRecords.OrderByDescending(r => r.Source)
+                    : tenantRecords.OrderBy(r => r.Source),
+                "createdat" => descending
+                    ? tenantRecords.OrderByDescending(r => r.CreatedAt)
+                    : tenantRecords.OrderBy(r => r.CreatedAt),
+                _ => tenantRecords
+                    .OrderByDescending(r => r.Date)
+                    .ThenBy(
+                        r => r.StaffMember?.EmployeeCode ?? string.Empty,
+                        StringComparer.OrdinalIgnoreCase
+                    ),
+            };
 
         var list = ordered
             .ThenBy(r => r.Id)
             .Select(r => new AttendanceRecordListResponse(
                 _idEncryption.Encrypt(r.Id),
                 _idEncryption.Encrypt(r.StaffMemberId),
-                r.StaffMember != null ? $"{r.StaffMember.FirstName} {r.StaffMember.LastName}".Trim() : "—",
+                r.StaffMember != null
+                    ? $"{r.StaffMember.FirstName} {r.StaffMember.LastName}".Trim()
+                    : "—",
                 r.StaffMember?.EmployeeCode ?? "—",
                 r.StaffMember?.HomeBranchId is { } hb ? _idEncryption.Encrypt(hb) : null,
                 null,
@@ -133,7 +207,8 @@ public sealed class GetAttendanceRecordsQueryHandler : IRequestHandler<GetAttend
     }
 }
 
-public sealed class GetAttendanceRecordByIdQueryHandler : IRequestHandler<GetAttendanceRecordByIdQuery, Result<AttendanceRecordResponse>>
+public sealed class GetAttendanceRecordByIdQueryHandler
+    : IRequestHandler<GetAttendanceRecordByIdQuery, Result<AttendanceRecordResponse>>
 {
     private readonly IAttendanceRecordRepository _attendanceRepo;
     private readonly ICurrentUser _currentUser;
@@ -144,7 +219,8 @@ public sealed class GetAttendanceRecordByIdQueryHandler : IRequestHandler<GetAtt
         IAttendanceRecordRepository attendanceRepo,
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
-        IOperationalScopeAccessResolver? scopeResolver = null)
+        IOperationalScopeAccessResolver? scopeResolver = null
+    )
     {
         _attendanceRepo = attendanceRepo;
         _currentUser = currentUser;
@@ -152,7 +228,10 @@ public sealed class GetAttendanceRecordByIdQueryHandler : IRequestHandler<GetAtt
         _scopeResolver = scopeResolver;
     }
 
-    public async Task<Result<AttendanceRecordResponse>> Handle(GetAttendanceRecordByIdQuery query, CancellationToken ct)
+    public async Task<Result<AttendanceRecordResponse>> Handle(
+        GetAttendanceRecordByIdQuery query,
+        CancellationToken ct
+    )
     {
         var id = _idEncryption.TryDecrypt(query.Id);
         if (!id.HasValue || id.Value == Guid.Empty)
@@ -166,14 +245,24 @@ public sealed class GetAttendanceRecordByIdQueryHandler : IRequestHandler<GetAtt
             return Error.NotFound(ErrorCodes.NotFound, "Attendance record not found.");
         }
 
-        if (r.StaffMember?.HomeBranchId is { } hb && hb != Guid.Empty &&
-            !await HrmsBranchScopeHelper.CanAccessExplicitBranchAsync(_scopeResolver, _currentUser, hb, ct))
+        if (
+            r.StaffMember?.HomeBranchId is { } hb
+            && hb != Guid.Empty
+            && !await HrmsBranchScopeHelper.CanAccessExplicitBranchAsync(
+                _scopeResolver,
+                _currentUser,
+                hb,
+                ct
+            )
+        )
         {
-            return Error.Forbidden("Access to attendance records in this branch is not authorized.");
+            return Error.Forbidden(
+                "Access to attendance records in this branch is not authorized."
+            );
         }
 
-        var corrections = r.Corrections?
-            .Select(c => new AttendanceCorrectionHistoryDto(
+        var corrections = r
+            .Corrections?.Select(c => new AttendanceCorrectionHistoryDto(
                 _idEncryption.Encrypt(c.Id),
                 _idEncryption.Encrypt(c.AttendanceRecordId),
                 c.PreviousCheckInTime,
@@ -192,9 +281,13 @@ public sealed class GetAttendanceRecordByIdQueryHandler : IRequestHandler<GetAtt
         var res = new AttendanceRecordResponse(
             _idEncryption.Encrypt(r.Id),
             _idEncryption.Encrypt(r.StaffMemberId),
-            r.StaffMember != null ? $"{r.StaffMember.FirstName} {r.StaffMember.LastName}".Trim() : "—",
+            r.StaffMember != null
+                ? $"{r.StaffMember.FirstName} {r.StaffMember.LastName}".Trim()
+                : "—",
             r.StaffMember?.EmployeeCode ?? "—",
-            r.StaffMember?.HomeBranchId is { } staffHomeBranch ? _idEncryption.Encrypt(staffHomeBranch) : null,
+            r.StaffMember?.HomeBranchId is { } staffHomeBranch
+                ? _idEncryption.Encrypt(staffHomeBranch)
+                : null,
             null,
             r.Date,
             r.CheckInTime,
@@ -235,7 +328,8 @@ public sealed class GetAttendanceRecordByIdQueryHandler : IRequestHandler<GetAtt
     }
 }
 
-public sealed class GetAttendanceCorrectionsQueryHandler : IRequestHandler<GetAttendanceCorrectionsQuery, Result<List<AttendanceCorrectionHistoryDto>>>
+public sealed class GetAttendanceCorrectionsQueryHandler
+    : IRequestHandler<GetAttendanceCorrectionsQuery, Result<List<AttendanceCorrectionHistoryDto>>>
 {
     private readonly IAttendanceRecordCorrectionRepository _correctionRepo;
     private readonly IAttendanceRecordRepository _attendanceRepo;
@@ -246,7 +340,8 @@ public sealed class GetAttendanceCorrectionsQueryHandler : IRequestHandler<GetAt
         IAttendanceRecordCorrectionRepository correctionRepo,
         IAttendanceRecordRepository attendanceRepo,
         ICurrentUser currentUser,
-        IIdEncryptionService idEncryption)
+        IIdEncryptionService idEncryption
+    )
     {
         _correctionRepo = correctionRepo;
         _attendanceRepo = attendanceRepo;
@@ -254,7 +349,10 @@ public sealed class GetAttendanceCorrectionsQueryHandler : IRequestHandler<GetAt
         _idEncryption = idEncryption;
     }
 
-    public async Task<Result<List<AttendanceCorrectionHistoryDto>>> Handle(GetAttendanceCorrectionsQuery query, CancellationToken ct)
+    public async Task<Result<List<AttendanceCorrectionHistoryDto>>> Handle(
+        GetAttendanceCorrectionsQuery query,
+        CancellationToken ct
+    )
     {
         var recordId = _idEncryption.TryDecrypt(query.AttendanceRecordId);
         if (!recordId.HasValue || recordId.Value == Guid.Empty)
@@ -289,14 +387,23 @@ public sealed class GetAttendanceCorrectionsQueryHandler : IRequestHandler<GetAt
             .ToList();
 
         var descending = SortCriteriaHelper.IsDescending(query.SortDirection);
-        IOrderedEnumerable<AttendanceCorrectionHistoryDto> orderedCorrections = SortCriteriaHelper.NormalizeKey(query.SortBy) switch
-        {
-            "createdat" => descending ? rawList.OrderByDescending(c => c.CreatedAt) : rawList.OrderBy(c => c.CreatedAt),
-            "previousworkedhours" => descending ? rawList.OrderByDescending(c => c.PreviousWorkedHours) : rawList.OrderBy(c => c.PreviousWorkedHours),
-            "newworkedhours" => descending ? rawList.OrderByDescending(c => c.NewWorkedHours) : rawList.OrderBy(c => c.NewWorkedHours),
-            "reason" => descending ? rawList.OrderByDescending(c => c.Reason, StringComparer.OrdinalIgnoreCase) : rawList.OrderBy(c => c.Reason, StringComparer.OrdinalIgnoreCase),
-            _ => rawList.OrderByDescending(c => c.CreatedAt),
-        };
+        IOrderedEnumerable<AttendanceCorrectionHistoryDto> orderedCorrections =
+            SortCriteriaHelper.NormalizeKey(query.SortBy) switch
+            {
+                "createdat" => descending
+                    ? rawList.OrderByDescending(c => c.CreatedAt)
+                    : rawList.OrderBy(c => c.CreatedAt),
+                "previousworkedhours" => descending
+                    ? rawList.OrderByDescending(c => c.PreviousWorkedHours)
+                    : rawList.OrderBy(c => c.PreviousWorkedHours),
+                "newworkedhours" => descending
+                    ? rawList.OrderByDescending(c => c.NewWorkedHours)
+                    : rawList.OrderBy(c => c.NewWorkedHours),
+                "reason" => descending
+                    ? rawList.OrderByDescending(c => c.Reason, StringComparer.OrdinalIgnoreCase)
+                    : rawList.OrderBy(c => c.Reason, StringComparer.OrdinalIgnoreCase),
+                _ => rawList.OrderByDescending(c => c.CreatedAt),
+            };
 
         var list = orderedCorrections.ThenBy(c => c.Id, StringComparer.Ordinal).ToList();
 
@@ -304,7 +411,8 @@ public sealed class GetAttendanceCorrectionsQueryHandler : IRequestHandler<GetAt
     }
 }
 
-public sealed class GetPeriodAttendanceSummaryQueryHandler : IRequestHandler<GetPeriodAttendanceSummaryQuery, Result<PeriodAttendanceReportResponse>>
+public sealed class GetPeriodAttendanceSummaryQueryHandler
+    : IRequestHandler<GetPeriodAttendanceSummaryQuery, Result<PeriodAttendanceReportResponse>>
 {
     private readonly IStaffMemberRepository _staffRepo;
     private readonly IAttendanceRecordRepository _attendanceRepo;
@@ -321,7 +429,8 @@ public sealed class GetPeriodAttendanceSummaryQueryHandler : IRequestHandler<Get
         IStaffShiftAssignmentRepository shiftAssignmentRepo,
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
-        IOperationalScopeAccessResolver? scopeResolver = null)
+        IOperationalScopeAccessResolver? scopeResolver = null
+    )
     {
         _staffRepo = staffRepo;
         _attendanceRepo = attendanceRepo;
@@ -332,7 +441,10 @@ public sealed class GetPeriodAttendanceSummaryQueryHandler : IRequestHandler<Get
         _scopeResolver = scopeResolver;
     }
 
-    public async Task<Result<PeriodAttendanceReportResponse>> Handle(GetPeriodAttendanceSummaryQuery query, CancellationToken ct)
+    public async Task<Result<PeriodAttendanceReportResponse>> Handle(
+        GetPeriodAttendanceSummaryQuery query,
+        CancellationToken ct
+    )
     {
         var tenantId = _currentUser.TenantId;
         if (query.StartDate > query.EndDate)
@@ -346,12 +458,24 @@ public sealed class GetPeriodAttendanceSummaryQueryHandler : IRequestHandler<Get
             branchId = _idEncryption.TryDecrypt(query.BranchId);
             if (!branchId.HasValue || branchId.Value == Guid.Empty)
             {
-                return Error.Validation(ErrorCodes.InvalidFormat, "Invalid branch filter identifier.");
+                return Error.Validation(
+                    ErrorCodes.InvalidFormat,
+                    "Invalid branch filter identifier."
+                );
             }
 
-            if (!await HrmsBranchScopeHelper.CanAccessExplicitBranchAsync(_scopeResolver, _currentUser, branchId.Value, ct))
+            if (
+                !await HrmsBranchScopeHelper.CanAccessExplicitBranchAsync(
+                    _scopeResolver,
+                    _currentUser,
+                    branchId.Value,
+                    ct
+                )
+            )
             {
-                return Error.Forbidden("Access to attendance summary in this branch is not authorized.");
+                return Error.Forbidden(
+                    "Access to attendance summary in this branch is not authorized."
+                );
             }
         }
 
@@ -361,12 +485,18 @@ public sealed class GetPeriodAttendanceSummaryQueryHandler : IRequestHandler<Get
             staffMemberId = _idEncryption.TryDecrypt(query.StaffMemberId);
             if (!staffMemberId.HasValue || staffMemberId.Value == Guid.Empty)
             {
-                return Error.Validation(ErrorCodes.InvalidFormat, "Invalid staff member filter identifier.");
+                return Error.Validation(
+                    ErrorCodes.InvalidFormat,
+                    "Invalid staff member filter identifier."
+                );
             }
         }
 
         // Fetch staff members in tenant
-        var allStaff = await _staffRepo.FindAsync(s => !s.IsDeleted && s.TenantId == tenantId && s.IsActive, ct);
+        var allStaff = await _staffRepo.FindAsync(
+            s => !s.IsDeleted && s.TenantId == tenantId && s.IsActive,
+            ct
+        );
         if (branchId.HasValue)
         {
             allStaff = allStaff.Where(s => s.HomeBranchId == branchId.Value).ToList();
@@ -376,11 +506,18 @@ public sealed class GetPeriodAttendanceSummaryQueryHandler : IRequestHandler<Get
             var candidateBranches = allStaff
                 .Where(s => s.HomeBranchId.HasValue && s.HomeBranchId.Value != Guid.Empty)
                 .Select(s => s.HomeBranchId!.Value);
-            var allowedBranches = await HrmsBranchScopeHelper.ResolveAccessibleBranchesAsync(_scopeResolver, _currentUser, candidateBranches, ct);
+            var allowedBranches = await HrmsBranchScopeHelper.ResolveAccessibleBranchesAsync(
+                _scopeResolver,
+                _currentUser,
+                candidateBranches,
+                ct
+            );
             if (allowedBranches is not null)
             {
                 allStaff = allStaff
-                    .Where(s => s.HomeBranchId.HasValue && allowedBranches.Contains(s.HomeBranchId.Value))
+                    .Where(s =>
+                        s.HomeBranchId.HasValue && allowedBranches.Contains(s.HomeBranchId.Value)
+                    )
                     .ToList();
             }
         }
@@ -389,7 +526,13 @@ public sealed class GetPeriodAttendanceSummaryQueryHandler : IRequestHandler<Get
             allStaff = allStaff.Where(s => s.Id == staffMemberId.Value).ToList();
         }
 
-        var allRecords = await _attendanceRepo.GetByDateRangeAsync(query.StartDate, query.EndDate, branchId, staffMemberId, ct);
+        var allRecords = await _attendanceRepo.GetByDateRangeAsync(
+            query.StartDate,
+            query.EndDate,
+            branchId,
+            staffMemberId,
+            ct
+        );
         var tenantRecords = allRecords.Where(r => r.TenantId == tenantId).ToList();
 
         var summaries = new List<PeriodAttendanceStaffSummaryDto>();
@@ -397,8 +540,16 @@ public sealed class GetPeriodAttendanceSummaryQueryHandler : IRequestHandler<Get
         foreach (var staff in allStaff)
         {
             var staffRecords = tenantRecords.Where(r => r.StaffMemberId == staff.Id).ToList();
-            var shiftAssignments = await _shiftAssignmentRepo.GetByStaffMemberAndDateRangeAsync(staff.Id, query.StartDate, query.EndDate, ct);
-            var scheduleAssignments = await _scheduleAssignmentRepo.GetByStaffMemberIdAsync(staff.Id, ct);
+            var shiftAssignments = await _shiftAssignmentRepo.GetByStaffMemberAndDateRangeAsync(
+                staff.Id,
+                query.StartDate,
+                query.EndDate,
+                ct
+            );
+            var scheduleAssignments = await _scheduleAssignmentRepo.GetByStaffMemberIdAsync(
+                staff.Id,
+                ct
+            );
 
             int scheduledDaysCount = 0;
             decimal expectedWorkHours = 0m;
@@ -413,7 +564,8 @@ public sealed class GetPeriodAttendanceSummaryQueryHandler : IRequestHandler<Get
                     {
                         var diff = shift.CustomEndTime.Value - shift.CustomStartTime.Value;
                         dur = Math.Round((decimal)diff.TotalHours, 2);
-                        if (dur < 0) dur += 24m; // Overnight custom shift
+                        if (dur < 0)
+                            dur += 24m; // Overnight custom shift
                     }
                     else
                     {
@@ -430,13 +582,19 @@ public sealed class GetPeriodAttendanceSummaryQueryHandler : IRequestHandler<Get
 
                 // Primary schedule for day d
                 var schedAssign = scheduleAssignments
-                    .Where(a => a.IsPrimary && a.EffectiveStartDate <= d && (!a.EffectiveEndDate.HasValue || a.EffectiveEndDate.Value >= d))
+                    .Where(a =>
+                        a.IsPrimary
+                        && a.EffectiveStartDate <= d
+                        && (!a.EffectiveEndDate.HasValue || a.EffectiveEndDate.Value >= d)
+                    )
                     .OrderByDescending(a => a.EffectiveStartDate)
                     .FirstOrDefault();
 
                 if (schedAssign?.WorkSchedule?.Days != null)
                 {
-                    var dayConfig = schedAssign.WorkSchedule.Days.FirstOrDefault(cfg => cfg.DayOfWeek == d.DayOfWeek);
+                    var dayConfig = schedAssign.WorkSchedule.Days.FirstOrDefault(cfg =>
+                        cfg.DayOfWeek == d.DayOfWeek
+                    );
                     if (dayConfig != null && dayConfig.IsWorkingDay)
                     {
                         scheduledDaysCount++;
@@ -448,53 +606,91 @@ public sealed class GetPeriodAttendanceSummaryQueryHandler : IRequestHandler<Get
             int presentDays = staffRecords.Count(r => r.Status == AttendanceStatus.Present);
             int lateDays = staffRecords.Count(r => r.LateMinutes > 0);
             int earlyDays = staffRecords.Count(r => r.EarlyDepartureMinutes > 0);
-            int incompleteDays = staffRecords.Count(r => r.Status == AttendanceStatus.Incomplete && !r.IsConfirmedAbsence);
+            int incompleteDays = staffRecords.Count(r =>
+                r.Status == AttendanceStatus.Incomplete && !r.IsConfirmedAbsence
+            );
             int confirmedAbsences = staffRecords.Count(r => r.IsConfirmedAbsence);
             decimal totalWorked = staffRecords.Sum(r => r.TotalWorkedHours);
             int overtimeRecorded = staffRecords.Sum(r => r.RecordedOvertimeMinutes);
             int overtimeApproved = staffRecords.Sum(r => r.ApprovedOvertimeMinutes);
-            int reviewRequired = staffRecords.Count(r => r.Status == AttendanceStatus.NeedsReview || (r.Status == AttendanceStatus.Incomplete && !r.IsConfirmedAbsence));
+            int reviewRequired = staffRecords.Count(r =>
+                r.Status == AttendanceStatus.NeedsReview
+                || (r.Status == AttendanceStatus.Incomplete && !r.IsConfirmedAbsence)
+            );
 
             var variance = totalWorked - expectedWorkHours;
 
-            summaries.Add(new PeriodAttendanceStaffSummaryDto(
-                _idEncryption.Encrypt(staff.Id),
-                $"{staff.FirstName} {staff.LastName}".Trim(),
-                staff.EmployeeCode,
-                staff.HomeBranchId is { } hb ? _idEncryption.Encrypt(hb) : null,
-                null,
-                scheduledDaysCount,
-                presentDays,
-                lateDays,
-                earlyDays,
-                incompleteDays,
-                confirmedAbsences,
-                totalWorked,
-                expectedWorkHours,
-                variance,
-                overtimeRecorded,
-                overtimeApproved,
-                reviewRequired
-            ));
+            summaries.Add(
+                new PeriodAttendanceStaffSummaryDto(
+                    _idEncryption.Encrypt(staff.Id),
+                    $"{staff.FirstName} {staff.LastName}".Trim(),
+                    staff.EmployeeCode,
+                    staff.HomeBranchId is { } hb ? _idEncryption.Encrypt(hb) : null,
+                    null,
+                    scheduledDaysCount,
+                    presentDays,
+                    lateDays,
+                    earlyDays,
+                    incompleteDays,
+                    confirmedAbsences,
+                    totalWorked,
+                    expectedWorkHours,
+                    variance,
+                    overtimeRecorded,
+                    overtimeApproved,
+                    reviewRequired
+                )
+            );
         }
 
         var descending = SortCriteriaHelper.IsDescending(query.SortDirection);
-        IOrderedEnumerable<PeriodAttendanceStaffSummaryDto> orderedSummaries = SortCriteriaHelper.NormalizeKey(query.SortBy) switch
-        {
-            "employeecode" => descending ? summaries.OrderByDescending(s => s.EmployeeCode, StringComparer.OrdinalIgnoreCase) : summaries.OrderBy(s => s.EmployeeCode, StringComparer.OrdinalIgnoreCase),
-            "staffmembername" => descending ? summaries.OrderByDescending(s => s.StaffMemberName, StringComparer.OrdinalIgnoreCase) : summaries.OrderBy(s => s.StaffMemberName, StringComparer.OrdinalIgnoreCase),
-            "scheduleddayscount" => descending ? summaries.OrderByDescending(s => s.ScheduledDaysCount) : summaries.OrderBy(s => s.ScheduledDaysCount),
-            "presentdayscount" => descending ? summaries.OrderByDescending(s => s.PresentDaysCount) : summaries.OrderBy(s => s.PresentDaysCount),
-            "latedayscount" => descending ? summaries.OrderByDescending(s => s.LateDaysCount) : summaries.OrderBy(s => s.LateDaysCount),
-            "totalworkedhours" => descending ? summaries.OrderByDescending(s => s.TotalWorkedHours) : summaries.OrderBy(s => s.TotalWorkedHours),
-            "expectedworkhours" => descending ? summaries.OrderByDescending(s => s.ExpectedWorkHours) : summaries.OrderBy(s => s.ExpectedWorkHours),
-            "hoursvariance" => descending ? summaries.OrderByDescending(s => s.HoursVariance) : summaries.OrderBy(s => s.HoursVariance),
-            "recordedovertimeminutes" => descending ? summaries.OrderByDescending(s => s.RecordedOvertimeMinutes) : summaries.OrderBy(s => s.RecordedOvertimeMinutes),
-            "approvedovertimeminutes" => descending ? summaries.OrderByDescending(s => s.ApprovedOvertimeMinutes) : summaries.OrderBy(s => s.ApprovedOvertimeMinutes),
-            "reviewrequiredcount" => descending ? summaries.OrderByDescending(s => s.ReviewRequiredCount) : summaries.OrderBy(s => s.ReviewRequiredCount),
-            _ => summaries.OrderBy(s => s.EmployeeCode, StringComparer.OrdinalIgnoreCase),
-        };
-        var sortedSummaries = orderedSummaries.ThenBy(s => s.StaffMemberId, StringComparer.Ordinal).ToList();
+        IOrderedEnumerable<PeriodAttendanceStaffSummaryDto> orderedSummaries =
+            SortCriteriaHelper.NormalizeKey(query.SortBy) switch
+            {
+                "employeecode" => descending
+                    ? summaries.OrderByDescending(
+                        s => s.EmployeeCode,
+                        StringComparer.OrdinalIgnoreCase
+                    )
+                    : summaries.OrderBy(s => s.EmployeeCode, StringComparer.OrdinalIgnoreCase),
+                "staffmembername" => descending
+                    ? summaries.OrderByDescending(
+                        s => s.StaffMemberName,
+                        StringComparer.OrdinalIgnoreCase
+                    )
+                    : summaries.OrderBy(s => s.StaffMemberName, StringComparer.OrdinalIgnoreCase),
+                "scheduleddayscount" => descending
+                    ? summaries.OrderByDescending(s => s.ScheduledDaysCount)
+                    : summaries.OrderBy(s => s.ScheduledDaysCount),
+                "presentdayscount" => descending
+                    ? summaries.OrderByDescending(s => s.PresentDaysCount)
+                    : summaries.OrderBy(s => s.PresentDaysCount),
+                "latedayscount" => descending
+                    ? summaries.OrderByDescending(s => s.LateDaysCount)
+                    : summaries.OrderBy(s => s.LateDaysCount),
+                "totalworkedhours" => descending
+                    ? summaries.OrderByDescending(s => s.TotalWorkedHours)
+                    : summaries.OrderBy(s => s.TotalWorkedHours),
+                "expectedworkhours" => descending
+                    ? summaries.OrderByDescending(s => s.ExpectedWorkHours)
+                    : summaries.OrderBy(s => s.ExpectedWorkHours),
+                "hoursvariance" => descending
+                    ? summaries.OrderByDescending(s => s.HoursVariance)
+                    : summaries.OrderBy(s => s.HoursVariance),
+                "recordedovertimeminutes" => descending
+                    ? summaries.OrderByDescending(s => s.RecordedOvertimeMinutes)
+                    : summaries.OrderBy(s => s.RecordedOvertimeMinutes),
+                "approvedovertimeminutes" => descending
+                    ? summaries.OrderByDescending(s => s.ApprovedOvertimeMinutes)
+                    : summaries.OrderBy(s => s.ApprovedOvertimeMinutes),
+                "reviewrequiredcount" => descending
+                    ? summaries.OrderByDescending(s => s.ReviewRequiredCount)
+                    : summaries.OrderBy(s => s.ReviewRequiredCount),
+                _ => summaries.OrderBy(s => s.EmployeeCode, StringComparer.OrdinalIgnoreCase),
+            };
+        var sortedSummaries = orderedSummaries
+            .ThenBy(s => s.StaffMemberId, StringComparer.Ordinal)
+            .ToList();
 
         var totalWorkedHours = summaries.Sum(s => s.TotalWorkedHours);
         var totalExpectedHours = summaries.Sum(s => s.ExpectedWorkHours);

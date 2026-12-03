@@ -8,9 +8,13 @@ namespace Hrms.Infrastructure.Persistence.Repositories;
 
 public class LeaveTypeRepository : Repository<LeaveType, Guid>, ILeaveTypeRepository
 {
-    public LeaveTypeRepository(HrmsDbContext context) : base(context) { }
+    public LeaveTypeRepository(HrmsDbContext context)
+        : base(context) { }
 
-    public async Task<IReadOnlyList<LeaveType>> GetAllAsync(bool? isActiveOnly = null, CancellationToken ct = default)
+    public async Task<IReadOnlyList<LeaveType>> GetAllAsync(
+        bool? isActiveOnly = null,
+        CancellationToken ct = default
+    )
     {
         var query = AsNoTracking().Where(new NotDeletedSpec<LeaveType>());
 
@@ -30,7 +34,11 @@ public class LeaveTypeRepository : Repository<LeaveType, Guid>, ILeaveTypeReposi
             .FirstOrDefaultAsync(x => x.Code.ToUpper() == cleanCode, ct);
     }
 
-    public Task<bool> ExistsByCodeAsync(string code, Guid? excludeId = null, CancellationToken ct = default)
+    public Task<bool> ExistsByCodeAsync(
+        string code,
+        Guid? excludeId = null,
+        CancellationToken ct = default
+    )
     {
         var cleanCode = code.Trim().ToUpper();
         var query = AsNoTracking()

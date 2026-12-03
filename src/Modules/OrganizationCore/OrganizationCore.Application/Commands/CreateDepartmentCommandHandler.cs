@@ -89,14 +89,16 @@ public sealed class CreateDepartmentCommandHandler
         {
             return Error.Forbidden(
                 ErrorCodes.TenantAccessDenied,
-                _l["entity.accessDenied", new { entity = _l.Entity("branch") }]);
+                _l["entity.accessDenied", new { entity = _l.Entity("branch") }]
+            );
         }
 
         if (!branch.IsActive)
         {
             return Error.Validation(
                 ErrorCodes.ValidationFailed,
-                "Cannot assign a department to an inactive branch.");
+                "Cannot assign a department to an inactive branch."
+            );
         }
 
         // A brand-new department can never be its own ancestor -- nothing can reference an id
@@ -124,33 +126,32 @@ public sealed class CreateDepartmentCommandHandler
             {
                 return Error.Forbidden(
                     ErrorCodes.TenantAccessDenied,
-                    _l["entity.accessDenied", new { entity = _l.Entity("department") }]);
+                    _l["entity.accessDenied", new { entity = _l.Entity("department") }]
+                );
             }
 
             if (parent.BranchId != branchId.Value)
             {
                 return Error.Validation(
                     ErrorCodes.ValidationFailed,
-                    "Parent department must belong to the same branch.");
+                    "Parent department must belong to the same branch."
+                );
             }
 
             if (!parent.IsActive)
             {
                 return Error.Validation(
                     ErrorCodes.ValidationFailed,
-                    "Parent department must be active.");
+                    "Parent department must be active."
+                );
             }
         }
 
         var nameEn = !string.IsNullOrWhiteSpace(request.NameEn)
             ? request.NameEn.Trim()
             : (request.Name ?? string.Empty).Trim();
-        var nameAr = !string.IsNullOrWhiteSpace(request.NameAr)
-            ? request.NameAr.Trim()
-            : nameEn;
-        var displayName = !string.IsNullOrWhiteSpace(request.Name)
-            ? request.Name.Trim()
-            : nameEn;
+        var nameAr = !string.IsNullOrWhiteSpace(request.NameAr) ? request.NameAr.Trim() : nameEn;
+        var displayName = !string.IsNullOrWhiteSpace(request.Name) ? request.Name.Trim() : nameEn;
 
         var entityId = Guid.NewGuid();
         var normalizedCode = !string.IsNullOrWhiteSpace(request.Code)
@@ -161,14 +162,25 @@ public sealed class CreateDepartmentCommandHandler
         {
             return Error.Conflict(
                 ErrorCodes.AlreadyExists,
-                $"A department with code '{normalizedCode}' already exists.");
+                $"A department with code '{normalizedCode}' already exists."
+            );
         }
 
-        if (await _repository.ExistsByNameInBranchAsync(tenantId.Value, branchId.Value, nameEn, nameAr, null, ct))
+        if (
+            await _repository.ExistsByNameInBranchAsync(
+                tenantId.Value,
+                branchId.Value,
+                nameEn,
+                nameAr,
+                null,
+                ct
+            )
+        )
         {
             return Error.Conflict(
                 ErrorCodes.AlreadyExists,
-                "A department with the same name already exists in this branch.");
+                "A department with the same name already exists in this branch."
+            );
         }
 
         var entity = new Department
@@ -179,7 +191,9 @@ public sealed class CreateDepartmentCommandHandler
             Name = displayName,
             NameEn = nameEn,
             NameAr = nameAr,
-            Description = string.IsNullOrWhiteSpace(request.Description) ? null : request.Description.Trim(),
+            Description = string.IsNullOrWhiteSpace(request.Description)
+                ? null
+                : request.Description.Trim(),
             BranchId = branchId.Value,
             ParentDepartmentId = parentDepartmentId,
             IsActive = request.IsActive,

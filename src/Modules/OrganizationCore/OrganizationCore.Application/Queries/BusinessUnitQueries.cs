@@ -15,8 +15,7 @@ public sealed record GetBusinessUnitsQuery(
     string? Search = null,
     string? SortBy = null,
     string? SortDirection = null
-)
-    : IQuery<Result<PagedResult<BusinessUnitListResponse>>>, IRequireFeature
+) : IQuery<Result<PagedResult<BusinessUnitListResponse>>>, IRequireFeature
 {
     public string RequiredFeatureName => "OrganizationCore.Enabled";
 }
@@ -26,7 +25,8 @@ public sealed record GetBusinessUnitsQuery(
 /// </summary>
 public sealed record GetBusinessUnitByIdQuery(string Id)
     : IQuery<Result<BusinessUnitResponse>>,
-        ICacheable, IRequireFeature
+        ICacheable,
+        IRequireFeature
 {
     public string RequiredFeatureName => "OrganizationCore.Enabled";
     public string CacheKey => $"BusinessUnits:{Id}";

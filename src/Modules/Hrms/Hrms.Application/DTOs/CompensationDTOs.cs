@@ -48,4 +48,3 @@ public sealed record UpdateCompensationRequest(
     string? Notes = null,
     bool IsActive = true
 );
-

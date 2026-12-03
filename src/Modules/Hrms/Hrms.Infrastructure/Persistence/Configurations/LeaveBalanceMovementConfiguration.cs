@@ -12,20 +12,14 @@ public class LeaveBalanceMovementConfiguration : IEntityTypeConfiguration<LeaveB
         builder.HasIndex(e => e.TenantId);
         builder.HasIndex(e => e.LeaveBalanceId);
         builder.HasIndex(e => new { e.TenantId, e.StaffMemberId });
-        builder.HasIndex(e => new { e.TenantId, e.IdempotencyKey })
-            .IsUnique();
+        builder.HasIndex(e => new { e.TenantId, e.IdempotencyKey }).IsUnique();
 
-        builder.Property(e => e.AmountDays)
-            .HasPrecision(5, 2);
+        builder.Property(e => e.AmountDays).HasPrecision(5, 2);
 
-        builder.Property(e => e.BalanceAfter)
-            .HasPrecision(5, 2);
+        builder.Property(e => e.BalanceAfter).HasPrecision(5, 2);
 
-        builder.Property(e => e.Reason)
-            .IsRequired()
-            .HasMaxLength(500);
+        builder.Property(e => e.Reason).IsRequired().HasMaxLength(500);
 
-        builder.Property(e => e.IdempotencyKey)
-            .HasMaxLength(100);
+        builder.Property(e => e.IdempotencyKey).HasMaxLength(100);
     }
 }

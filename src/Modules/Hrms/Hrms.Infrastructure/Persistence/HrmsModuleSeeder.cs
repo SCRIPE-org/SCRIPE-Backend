@@ -49,10 +49,11 @@ public class HrmsModuleSeeder : IModuleSeeder
     private static async Task EnsureEmployeeSequenceFloorsAsync(
         HrmsDbContext context,
         ISequenceGenerator sequenceGenerator,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
-        var employeeCodes = await context.StaffMembers
-            .IgnoreQueryFilters()
+        var employeeCodes = await context
+            .StaffMembers.IgnoreQueryFilters()
             .AsNoTracking()
             .Where(s => s.TenantId.HasValue && s.EmployeeCode.StartsWith("EMP-"))
             .Select(s => new { TenantId = s.TenantId!.Value, s.EmployeeCode })
@@ -62,13 +63,21 @@ public class HrmsModuleSeeder : IModuleSeeder
         foreach (var item in employeeCodes)
         {
             var suffix = item.EmployeeCode.AsSpan(4);
-            if (suffix.Length == 6 &&
-                long.TryParse(suffix, NumberStyles.None, CultureInfo.InvariantCulture, out var parsed) &&
-                parsed > 0)
+            if (
+                suffix.Length == 6
+                && long.TryParse(
+                    suffix,
+                    NumberStyles.None,
+                    CultureInfo.InvariantCulture,
+                    out var parsed
+                )
+                && parsed > 0
+            )
             {
                 tenantMaxMap[item.TenantId] = Math.Max(
                     tenantMaxMap.GetValueOrDefault(item.TenantId),
-                    parsed);
+                    parsed
+                );
             }
         }
 
@@ -79,7 +88,8 @@ public class HrmsModuleSeeder : IModuleSeeder
                 "hrms-employee",
                 floor,
                 SequenceResetPeriod.None,
-                ct);
+                ct
+            );
         }
     }
 }

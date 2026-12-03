@@ -21,25 +21,48 @@ namespace Hrms.Infrastructure.Migrations.SqlServer
                     LeaveBalanceId = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
                     StaffMemberId = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
                     MovementType = table.Column<int>(type: "int", nullable: false),
-                    AmountDays = table.Column<decimal>(type: "decimal(5,2)", precision: 5, scale: 2, nullable: false),
-                    BalanceAfter = table.Column<decimal>(type: "decimal(5,2)", precision: 5, scale: 2, nullable: false),
-                    Reason = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: false),
+                    AmountDays = table.Column<decimal>(
+                        type: "decimal(5,2)",
+                        precision: 5,
+                        scale: 2,
+                        nullable: false
+                    ),
+                    BalanceAfter = table.Column<decimal>(
+                        type: "decimal(5,2)",
+                        precision: 5,
+                        scale: 2,
+                        nullable: false
+                    ),
+                    Reason = table.Column<string>(
+                        type: "nvarchar(500)",
+                        maxLength: 500,
+                        nullable: false
+                    ),
                     ReferenceId = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
-                    IdempotencyKey = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: true),
+                    IdempotencyKey = table.Column<string>(
+                        type: "nvarchar(100)",
+                        maxLength: 100,
+                        nullable: true
+                    ),
                     IsDeleted = table.Column<bool>(type: "bit", nullable: false),
                     IsActive = table.Column<bool>(type: "bit", nullable: false),
                     DeletedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
                     DeletedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
-                    Notes = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
+                    Notes = table.Column<string>(
+                        type: "nvarchar(500)",
+                        maxLength: 500,
+                        nullable: true
+                    ),
                     CreatedAt = table.Column<DateTime>(type: "datetime2", nullable: false),
                     CreatedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                     ModifiedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
-                    ModifiedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true)
+                    ModifiedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                 },
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_LeaveBalanceMovements", x => x.Id);
-                });
+                }
+            );
 
             migrationBuilder.CreateTable(
                 name: "LeaveBalances",
@@ -50,32 +73,75 @@ namespace Hrms.Infrastructure.Migrations.SqlServer
                     TenantId = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                     StaffMemberId = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
                     LeaveYear = table.Column<int>(type: "int", nullable: false),
-                    EntitledDays = table.Column<decimal>(type: "decimal(5,2)", precision: 5, scale: 2, nullable: false),
-                    OpeningBalanceDays = table.Column<decimal>(type: "decimal(5,2)", precision: 5, scale: 2, nullable: false),
-                    CarriedOverDays = table.Column<decimal>(type: "decimal(5,2)", precision: 5, scale: 2, nullable: false),
-                    AdjustedDays = table.Column<decimal>(type: "decimal(5,2)", precision: 5, scale: 2, nullable: false),
-                    UsedDays = table.Column<decimal>(type: "decimal(5,2)", precision: 5, scale: 2, nullable: false),
+                    EntitledDays = table.Column<decimal>(
+                        type: "decimal(5,2)",
+                        precision: 5,
+                        scale: 2,
+                        nullable: false
+                    ),
+                    OpeningBalanceDays = table.Column<decimal>(
+                        type: "decimal(5,2)",
+                        precision: 5,
+                        scale: 2,
+                        nullable: false
+                    ),
+                    CarriedOverDays = table.Column<decimal>(
+                        type: "decimal(5,2)",
+                        precision: 5,
+                        scale: 2,
+                        nullable: false
+                    ),
+                    AdjustedDays = table.Column<decimal>(
+                        type: "decimal(5,2)",
+                        precision: 5,
+                        scale: 2,
+                        nullable: false
+                    ),
+                    UsedDays = table.Column<decimal>(
+                        type: "decimal(5,2)",
+                        precision: 5,
+                        scale: 2,
+                        nullable: false
+                    ),
                     PriorServiceYears = table.Column<int>(type: "int", nullable: false),
                     HasVerifiedDisability = table.Column<bool>(type: "bit", nullable: false),
                     IsHazardousLocation = table.Column<bool>(type: "bit", nullable: false),
-                    CompanyPolicyDaysOverride = table.Column<decimal>(type: "decimal(5,2)", precision: 5, scale: 2, nullable: true),
-                    EntitlementRuleApplied = table.Column<string>(type: "nvarchar(200)", maxLength: 200, nullable: true),
+                    CompanyPolicyDaysOverride = table.Column<decimal>(
+                        type: "decimal(5,2)",
+                        precision: 5,
+                        scale: 2,
+                        nullable: true
+                    ),
+                    EntitlementRuleApplied = table.Column<string>(
+                        type: "nvarchar(200)",
+                        maxLength: 200,
+                        nullable: true
+                    ),
                     RequiresReview = table.Column<bool>(type: "bit", nullable: false),
-                    ReviewReason = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
+                    ReviewReason = table.Column<string>(
+                        type: "nvarchar(500)",
+                        maxLength: 500,
+                        nullable: true
+                    ),
                     IsDeleted = table.Column<bool>(type: "bit", nullable: false),
                     IsActive = table.Column<bool>(type: "bit", nullable: false),
                     DeletedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
                     DeletedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
-                    Notes = table.Column<string>(type: "nvarchar(1000)", maxLength: 1000, nullable: true),
+                    Notes = table.Column<string>(
+                        type: "nvarchar(1000)",
+                        maxLength: 1000,
+                        nullable: true
+                    ),
                     CreatedAt = table.Column<DateTime>(type: "datetime2", nullable: false),
                     CreatedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                     ModifiedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
-                    ModifiedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true)
+                    ModifiedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                 },
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_LeaveBalances", x => x.Id);
-                });
+                }
+            );
 
             migrationBuilder.CreateTable(
                 name: "LeaveTypes",
@@ -84,9 +150,21 @@ namespace Hrms.Infrastructure.Migrations.SqlServer
                 {
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
                     TenantId = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
-                    NameEn = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
-                    NameAr = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
-                    Code = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: false),
+                    NameEn = table.Column<string>(
+                        type: "nvarchar(100)",
+                        maxLength: 100,
+                        nullable: false
+                    ),
+                    NameAr = table.Column<string>(
+                        type: "nvarchar(100)",
+                        maxLength: 100,
+                        nullable: false
+                    ),
+                    Code = table.Column<string>(
+                        type: "nvarchar(50)",
+                        maxLength: 50,
+                        nullable: false
+                    ),
                     Category = table.Column<int>(type: "int", nullable: false),
                     DeductsFromAnnualBalance = table.Column<bool>(type: "bit", nullable: false),
                     MaxConsecutiveDays = table.Column<int>(type: "int", nullable: true),
@@ -94,20 +172,29 @@ namespace Hrms.Infrastructure.Migrations.SqlServer
                     RequiresAttachment = table.Column<bool>(type: "bit", nullable: false),
                     IsPaid = table.Column<bool>(type: "bit", nullable: false),
                     IsActive = table.Column<bool>(type: "bit", nullable: false),
-                    Description = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
+                    Description = table.Column<string>(
+                        type: "nvarchar(500)",
+                        maxLength: 500,
+                        nullable: true
+                    ),
                     IsDeleted = table.Column<bool>(type: "bit", nullable: false),
                     DeletedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
                     DeletedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
-                    Notes = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
+                    Notes = table.Column<string>(
+                        type: "nvarchar(500)",
+                        maxLength: 500,
+                        nullable: true
+                    ),
                     CreatedAt = table.Column<DateTime>(type: "datetime2", nullable: false),
                     CreatedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                     ModifiedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
-                    ModifiedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true)
+                    ModifiedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                 },
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_LeaveTypes", x => x.Id);
-                });
+                }
+            );
 
             migrationBuilder.CreateTable(
                 name: "PublicHolidays",
@@ -116,8 +203,16 @@ namespace Hrms.Infrastructure.Migrations.SqlServer
                 {
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
                     TenantId = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
-                    NameEn = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
-                    NameAr = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
+                    NameEn = table.Column<string>(
+                        type: "nvarchar(100)",
+                        maxLength: 100,
+                        nullable: false
+                    ),
+                    NameAr = table.Column<string>(
+                        type: "nvarchar(100)",
+                        maxLength: 100,
+                        nullable: false
+                    ),
                     Date = table.Column<DateOnly>(type: "date", nullable: false),
                     Year = table.Column<int>(type: "int", nullable: false),
                     BranchId = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
@@ -125,47 +220,57 @@ namespace Hrms.Infrastructure.Migrations.SqlServer
                     IsDeleted = table.Column<bool>(type: "bit", nullable: false),
                     DeletedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
                     DeletedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
-                    Notes = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
+                    Notes = table.Column<string>(
+                        type: "nvarchar(500)",
+                        maxLength: 500,
+                        nullable: true
+                    ),
                     CreatedAt = table.Column<DateTime>(type: "datetime2", nullable: false),
                     CreatedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                     ModifiedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
-                    ModifiedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true)
+                    ModifiedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                 },
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_PublicHolidays", x => x.Id);
-                });
+                }
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_LeaveBalanceMovements_LeaveBalanceId",
                 schema: "hrms",
                 table: "LeaveBalanceMovements",
-                column: "LeaveBalanceId");
+                column: "LeaveBalanceId"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_LeaveBalanceMovements_TenantId",
                 schema: "hrms",
                 table: "LeaveBalanceMovements",
-                column: "TenantId");
+                column: "TenantId"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_LeaveBalanceMovements_TenantId_IdempotencyKey",
                 schema: "hrms",
                 table: "LeaveBalanceMovements",
                 columns: new[] { "TenantId", "IdempotencyKey" },
-                unique: true);
+                unique: true
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_LeaveBalanceMovements_TenantId_StaffMemberId",
                 schema: "hrms",
                 table: "LeaveBalanceMovements",
-                columns: new[] { "TenantId", "StaffMemberId" });
+                columns: new[] { "TenantId", "StaffMemberId" }
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_LeaveBalances_TenantId",
                 schema: "hrms",
                 table: "LeaveBalances",
-                column: "TenantId");
+                column: "TenantId"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_LeaveBalances_TenantId_StaffMemberId_LeaveYear",
@@ -173,13 +278,15 @@ namespace Hrms.Infrastructure.Migrations.SqlServer
                 table: "LeaveBalances",
                 columns: new[] { "TenantId", "StaffMemberId", "LeaveYear" },
                 unique: true,
-                filter: "[TenantId] IS NOT NULL");
+                filter: "[TenantId] IS NOT NULL"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_LeaveTypes_TenantId",
                 schema: "hrms",
                 table: "LeaveTypes",
-                column: "TenantId");
+                column: "TenantId"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_LeaveTypes_TenantId_Code",
@@ -187,13 +294,15 @@ namespace Hrms.Infrastructure.Migrations.SqlServer
                 table: "LeaveTypes",
                 columns: new[] { "TenantId", "Code" },
                 unique: true,
-                filter: "[TenantId] IS NOT NULL");
+                filter: "[TenantId] IS NOT NULL"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_PublicHolidays_TenantId",
                 schema: "hrms",
                 table: "PublicHolidays",
-                column: "TenantId");
+                column: "TenantId"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_PublicHolidays_TenantId_Date_BranchId",
@@ -201,27 +310,20 @@ namespace Hrms.Infrastructure.Migrations.SqlServer
                 table: "PublicHolidays",
                 columns: new[] { "TenantId", "Date", "BranchId" },
                 unique: true,
-                filter: "[TenantId] IS NOT NULL AND [BranchId] IS NOT NULL");
+                filter: "[TenantId] IS NOT NULL AND [BranchId] IS NOT NULL"
+            );
         }
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.DropTable(
-                name: "LeaveBalanceMovements",
-                schema: "hrms");
+            migrationBuilder.DropTable(name: "LeaveBalanceMovements", schema: "hrms");
 
-            migrationBuilder.DropTable(
-                name: "LeaveBalances",
-                schema: "hrms");
+            migrationBuilder.DropTable(name: "LeaveBalances", schema: "hrms");
 
-            migrationBuilder.DropTable(
-                name: "LeaveTypes",
-                schema: "hrms");
+            migrationBuilder.DropTable(name: "LeaveTypes", schema: "hrms");
 
-            migrationBuilder.DropTable(
-                name: "PublicHolidays",
-                schema: "hrms");
+            migrationBuilder.DropTable(name: "PublicHolidays", schema: "hrms");
         }
     }
 }

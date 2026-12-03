@@ -1,14 +1,15 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Abstractions;
-using AstraFlow.Mediator;
 using Hrms.Application.Abstractions;
 using Hrms.Domain.Interfaces;
 
 namespace Hrms.Application.Commands;
 
-public sealed class DeleteShiftTemplateCommandHandler : IRequestHandler<DeleteShiftTemplateCommand, Result>
+public sealed class DeleteShiftTemplateCommandHandler
+    : IRequestHandler<DeleteShiftTemplateCommand, Result>
 {
     private readonly IShiftTemplateRepository _repository;
     private readonly IIdEncryptionService _idEncryption;
@@ -19,7 +20,8 @@ public sealed class DeleteShiftTemplateCommandHandler : IRequestHandler<DeleteSh
         IShiftTemplateRepository repository,
         IIdEncryptionService idEncryption,
         IHrmsUnitOfWork unitOfWork,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser
+    )
     {
         _repository = repository;
         _idEncryption = idEncryption;

@@ -12,21 +12,16 @@ public class WorkScheduleConfiguration : IEntityTypeConfiguration<WorkSchedule>
         builder.HasIndex(e => e.TenantId);
         builder.HasIndex(e => new { e.TenantId, e.Code }).IsUnique();
 
-        builder.Property(e => e.Code)
-            .IsRequired()
-            .HasMaxLength(50);
+        builder.Property(e => e.Code).IsRequired().HasMaxLength(50);
 
-        builder.Property(e => e.Name)
-            .IsRequired()
-            .HasMaxLength(200);
+        builder.Property(e => e.Name).IsRequired().HasMaxLength(200);
 
-        builder.Property(e => e.Description)
-            .HasMaxLength(1000);
+        builder.Property(e => e.Description).HasMaxLength(1000);
 
-        builder.Property(e => e.WeeklyHours)
-            .HasPrecision(5, 2);
+        builder.Property(e => e.WeeklyHours).HasPrecision(5, 2);
 
-        builder.HasMany(e => e.Days)
+        builder
+            .HasMany(e => e.Days)
             .WithOne(d => d.WorkSchedule)
             .HasForeignKey(d => d.WorkScheduleId)
             .OnDelete(DeleteBehavior.Cascade);

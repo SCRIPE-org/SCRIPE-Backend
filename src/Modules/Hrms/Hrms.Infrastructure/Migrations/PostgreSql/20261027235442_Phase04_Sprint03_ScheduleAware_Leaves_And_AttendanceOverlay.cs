@@ -16,13 +16,15 @@ namespace Hrms.Infrastructure.Migrations.PostgreSql
                 schema: "hrms",
                 table: "attendance_records",
                 type: "uuid",
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_attendance_records_leave_request_id",
                 schema: "hrms",
                 table: "attendance_records",
-                column: "leave_request_id");
+                column: "leave_request_id"
+            );
 
             migrationBuilder.AddForeignKey(
                 name: "FK_attendance_records_leave_requests_leave_request_id",
@@ -32,7 +34,8 @@ namespace Hrms.Infrastructure.Migrations.PostgreSql
                 principalSchema: "hrms",
                 principalTable: "leave_requests",
                 principalColumn: "id",
-                onDelete: ReferentialAction.SetNull);
+                onDelete: ReferentialAction.SetNull
+            );
         }
 
         /// <inheritdoc />
@@ -41,17 +44,20 @@ namespace Hrms.Infrastructure.Migrations.PostgreSql
             migrationBuilder.DropForeignKey(
                 name: "FK_attendance_records_leave_requests_leave_request_id",
                 schema: "hrms",
-                table: "attendance_records");
+                table: "attendance_records"
+            );
 
             migrationBuilder.DropIndex(
                 name: "IX_attendance_records_leave_request_id",
                 schema: "hrms",
-                table: "attendance_records");
+                table: "attendance_records"
+            );
 
             migrationBuilder.DropColumn(
                 name: "leave_request_id",
                 schema: "hrms",
-                table: "attendance_records");
+                table: "attendance_records"
+            );
         }
     }
 }

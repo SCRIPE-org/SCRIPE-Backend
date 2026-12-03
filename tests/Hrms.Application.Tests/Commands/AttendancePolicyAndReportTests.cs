@@ -3,9 +3,9 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using AstraFlow.Assertions;
 using Hrms.Application.Abstractions;
 using Hrms.Application.Commands;
 using Hrms.Application.Common;
@@ -21,13 +21,19 @@ namespace Hrms.Application.Tests.Commands;
 
 public class AttendancePolicyAndReportTests
 {
-    private readonly IAttendanceRecordRepository _attendanceRepo = Substitute.For<IAttendanceRecordRepository>();
+    private readonly IAttendanceRecordRepository _attendanceRepo =
+        Substitute.For<IAttendanceRecordRepository>();
     private readonly IStaffMemberRepository _staffRepo = Substitute.For<IStaffMemberRepository>();
-    private readonly IStaffScheduleAssignmentRepository _scheduleAssignmentRepo = Substitute.For<IStaffScheduleAssignmentRepository>();
-    private readonly IStaffShiftAssignmentRepository _shiftAssignmentRepo = Substitute.For<IStaffShiftAssignmentRepository>();
-    private readonly IShiftTemplateRepository _shiftTemplateRepo = Substitute.For<IShiftTemplateRepository>();
-    private readonly IWorkScheduleRepository _workScheduleRepo = Substitute.For<IWorkScheduleRepository>();
-    private readonly IAttendanceRecordCorrectionRepository _correctionRepo = Substitute.For<IAttendanceRecordCorrectionRepository>();
+    private readonly IStaffScheduleAssignmentRepository _scheduleAssignmentRepo =
+        Substitute.For<IStaffScheduleAssignmentRepository>();
+    private readonly IStaffShiftAssignmentRepository _shiftAssignmentRepo =
+        Substitute.For<IStaffShiftAssignmentRepository>();
+    private readonly IShiftTemplateRepository _shiftTemplateRepo =
+        Substitute.For<IShiftTemplateRepository>();
+    private readonly IWorkScheduleRepository _workScheduleRepo =
+        Substitute.For<IWorkScheduleRepository>();
+    private readonly IAttendanceRecordCorrectionRepository _correctionRepo =
+        Substitute.For<IAttendanceRecordCorrectionRepository>();
     private readonly IHrmsUnitOfWork _unitOfWork = Substitute.For<IHrmsUnitOfWork>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
@@ -47,11 +53,13 @@ public class AttendancePolicyAndReportTests
         _currentUser.Id.Returns(_userId);
         _currentUser.Username.Returns("supervisor.admin");
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns(ci => $"enc-{ci.Arg<Guid>()}");
-        _idEncryption.TryDecrypt(Arg.Any<string>()).Returns(ci =>
-        {
-            var s = ci.Arg<string>();
-            return s.StartsWith("enc-") && Guid.TryParse(s[4..], out var g) ? g : (Guid?)null;
-        });
+        _idEncryption
+            .TryDecrypt(Arg.Any<string>())
+            .Returns(ci =>
+            {
+                var s = ci.Arg<string>();
+                return s.StartsWith("enc-") && Guid.TryParse(s[4..], out var g) ? g : (Guid?)null;
+            });
 
         _morningShift = new ShiftTemplate
         {
@@ -65,7 +73,7 @@ public class AttendancePolicyAndReportTests
             GraceLateMinutes = 15,
             GraceEarlyDepartureMinutes = 15,
             IsOvernight = false,
-            IsActive = true
+            IsActive = true,
         };
 
         _standardSchedule = new WorkSchedule
@@ -80,31 +88,81 @@ public class AttendancePolicyAndReportTests
             IsActive = true,
             Days = new List<WorkScheduleDay>
             {
-                new() { DayOfWeek = DayOfWeek.Monday, IsWorkingDay = true, StartTime = new TimeSpan(8, 0, 0), EndTime = new TimeSpan(16, 0, 0), ExpectedHours = 8m },
-                new() { DayOfWeek = DayOfWeek.Tuesday, IsWorkingDay = true, StartTime = new TimeSpan(8, 0, 0), EndTime = new TimeSpan(16, 0, 0), ExpectedHours = 8m },
-                new() { DayOfWeek = DayOfWeek.Wednesday, IsWorkingDay = true, StartTime = new TimeSpan(8, 0, 0), EndTime = new TimeSpan(16, 0, 0), ExpectedHours = 8m },
-                new() { DayOfWeek = DayOfWeek.Thursday, IsWorkingDay = true, StartTime = new TimeSpan(8, 0, 0), EndTime = new TimeSpan(16, 0, 0), ExpectedHours = 8m },
-                new() { DayOfWeek = DayOfWeek.Friday, IsWorkingDay = true, StartTime = new TimeSpan(8, 0, 0), EndTime = new TimeSpan(16, 0, 0), ExpectedHours = 8m },
-                new() { DayOfWeek = DayOfWeek.Saturday, IsWorkingDay = false, ExpectedHours = 0m },
-                new() { DayOfWeek = DayOfWeek.Sunday, IsWorkingDay = false, ExpectedHours = 0m }
-            }
+                new()
+                {
+                    DayOfWeek = DayOfWeek.Monday,
+                    IsWorkingDay = true,
+                    StartTime = new TimeSpan(8, 0, 0),
+                    EndTime = new TimeSpan(16, 0, 0),
+                    ExpectedHours = 8m,
+                },
+                new()
+                {
+                    DayOfWeek = DayOfWeek.Tuesday,
+                    IsWorkingDay = true,
+                    StartTime = new TimeSpan(8, 0, 0),
+                    EndTime = new TimeSpan(16, 0, 0),
+                    ExpectedHours = 8m,
+                },
+                new()
+                {
+                    DayOfWeek = DayOfWeek.Wednesday,
+                    IsWorkingDay = true,
+                    StartTime = new TimeSpan(8, 0, 0),
+                    EndTime = new TimeSpan(16, 0, 0),
+                    ExpectedHours = 8m,
+                },
+                new()
+                {
+                    DayOfWeek = DayOfWeek.Thursday,
+                    IsWorkingDay = true,
+                    StartTime = new TimeSpan(8, 0, 0),
+                    EndTime = new TimeSpan(16, 0, 0),
+                    ExpectedHours = 8m,
+                },
+                new()
+                {
+                    DayOfWeek = DayOfWeek.Friday,
+                    IsWorkingDay = true,
+                    StartTime = new TimeSpan(8, 0, 0),
+                    EndTime = new TimeSpan(16, 0, 0),
+                    ExpectedHours = 8m,
+                },
+                new()
+                {
+                    DayOfWeek = DayOfWeek.Saturday,
+                    IsWorkingDay = false,
+                    ExpectedHours = 0m,
+                },
+                new()
+                {
+                    DayOfWeek = DayOfWeek.Sunday,
+                    IsWorkingDay = false,
+                    ExpectedHours = 0m,
+                },
+            },
         };
 
-        _staffRepo.GetByIdAsync(_staffMemberId, Arg.Any<CancellationToken>())
-            .Returns(new StaffMember
-            {
-                Id = _staffMemberId,
-                TenantId = _tenantId,
-                FirstName = "Fatima",
-                LastName = "Ali",
-                EmployeeCode = "EMP-000042",
-                IsActive = true
-            });
+        _staffRepo
+            .GetByIdAsync(_staffMemberId, Arg.Any<CancellationToken>())
+            .Returns(
+                new StaffMember
+                {
+                    Id = _staffMemberId,
+                    TenantId = _tenantId,
+                    FirstName = "Fatima",
+                    LastName = "Ali",
+                    EmployeeCode = "EMP-000042",
+                    IsActive = true,
+                }
+            );
 
-        _shiftTemplateRepo.GetByIdAsync(_shiftId, Arg.Any<CancellationToken>())
+        _shiftTemplateRepo
+            .GetByIdAsync(_shiftId, Arg.Any<CancellationToken>())
             .Returns(_morningShift);
 
-        _workScheduleRepo.GetByIdAsync(_scheduleId, Arg.Any<CancellationToken>())
+        _workScheduleRepo
+            .GetByIdAsync(_scheduleId, Arg.Any<CancellationToken>())
             .Returns(_standardSchedule);
     }
 
@@ -118,7 +176,7 @@ public class AttendancePolicyAndReportTests
             Date = new DateOnly(2026, 11, 2), // Monday
             CheckInTime = new DateTimeOffset(2026, 11, 2, 8, 10, 0, TimeSpan.Zero),
             CheckOutTime = new DateTimeOffset(2026, 11, 2, 16, 0, 0, TimeSpan.Zero),
-            ShiftTemplateId = _shiftId
+            ShiftTemplateId = _shiftId,
         };
 
         AttendancePolicyCalculator.ApplyPolicy(record, _morningShift, null);
@@ -139,7 +197,7 @@ public class AttendancePolicyAndReportTests
             Date = new DateOnly(2026, 11, 2),
             CheckInTime = new DateTimeOffset(2026, 11, 2, 8, 35, 0, TimeSpan.Zero),
             CheckOutTime = new DateTimeOffset(2026, 11, 2, 16, 0, 0, TimeSpan.Zero),
-            ShiftTemplateId = _shiftId
+            ShiftTemplateId = _shiftId,
         };
 
         AttendancePolicyCalculator.ApplyPolicy(record, _morningShift, null);
@@ -158,7 +216,7 @@ public class AttendancePolicyAndReportTests
         {
             Date = new DateOnly(2026, 11, 2),
             CheckInTime = new DateTimeOffset(2026, 11, 2, 8, 0, 0, TimeSpan.Zero),
-            CheckOutTime = new DateTimeOffset(2026, 11, 2, 15, 50, 0, TimeSpan.Zero)
+            CheckOutTime = new DateTimeOffset(2026, 11, 2, 15, 50, 0, TimeSpan.Zero),
         };
         AttendancePolicyCalculator.ApplyPolicy(record1, _morningShift, null);
 
@@ -171,7 +229,7 @@ public class AttendancePolicyAndReportTests
         {
             Date = new DateOnly(2026, 11, 2),
             CheckInTime = new DateTimeOffset(2026, 11, 2, 8, 0, 0, TimeSpan.Zero),
-            CheckOutTime = new DateTimeOffset(2026, 11, 2, 15, 30, 0, TimeSpan.Zero)
+            CheckOutTime = new DateTimeOffset(2026, 11, 2, 15, 30, 0, TimeSpan.Zero),
         };
         AttendancePolicyCalculator.ApplyPolicy(record2, _morningShift, null);
 
@@ -188,7 +246,7 @@ public class AttendancePolicyAndReportTests
         {
             Date = new DateOnly(2026, 11, 2),
             CheckInTime = new DateTimeOffset(2026, 11, 2, 8, 0, 0, TimeSpan.Zero),
-            CheckOutTime = new DateTimeOffset(2026, 11, 2, 18, 30, 0, TimeSpan.Zero)
+            CheckOutTime = new DateTimeOffset(2026, 11, 2, 18, 30, 0, TimeSpan.Zero),
         };
 
         AttendancePolicyCalculator.ApplyPolicy(record, _morningShift, null);
@@ -211,14 +269,21 @@ public class AttendancePolicyAndReportTests
             Date = new DateOnly(2026, 11, 2),
             TotalWorkedHours = 10.5m,
             RecordedOvertimeMinutes = 150,
-            IsOvertimeApproved = false
+            IsOvertimeApproved = false,
         };
 
-        _attendanceRepo.GetByIdAsync(recordId, Arg.Any<CancellationToken>())
-            .Returns(record);
+        _attendanceRepo.GetByIdAsync(recordId, Arg.Any<CancellationToken>()).Returns(record);
 
-        var handler = new ApproveOvertimeCommandHandler(_attendanceRepo, _unitOfWork, _currentUser, _idEncryption);
-        var command = new ApproveOvertimeCommand($"enc-{recordId}", new ApproveOvertimeRequest(120, "Authorized by supervisor for inventory audit"));
+        var handler = new ApproveOvertimeCommandHandler(
+            _attendanceRepo,
+            _unitOfWork,
+            _currentUser,
+            _idEncryption
+        );
+        var command = new ApproveOvertimeCommand(
+            $"enc-{recordId}",
+            new ApproveOvertimeRequest(120, "Authorized by supervisor for inventory audit")
+        );
 
         var result = await handler.Handle(command, CancellationToken.None);
 
@@ -240,14 +305,21 @@ public class AttendancePolicyAndReportTests
             TenantId = _tenantId,
             StaffMemberId = _staffMemberId,
             Date = new DateOnly(2026, 11, 2),
-            RecordedOvertimeMinutes = 60
+            RecordedOvertimeMinutes = 60,
         };
 
-        _attendanceRepo.GetByIdAsync(recordId, Arg.Any<CancellationToken>())
-            .Returns(record);
+        _attendanceRepo.GetByIdAsync(recordId, Arg.Any<CancellationToken>()).Returns(record);
 
-        var handler = new ApproveOvertimeCommandHandler(_attendanceRepo, _unitOfWork, _currentUser, _idEncryption);
-        var command = new ApproveOvertimeCommand($"enc-{recordId}", new ApproveOvertimeRequest(90, "Exceeding request"));
+        var handler = new ApproveOvertimeCommandHandler(
+            _attendanceRepo,
+            _unitOfWork,
+            _currentUser,
+            _idEncryption
+        );
+        var command = new ApproveOvertimeCommand(
+            $"enc-{recordId}",
+            new ApproveOvertimeRequest(90, "Exceeding request")
+        );
 
         var result = await handler.Handle(command, CancellationToken.None);
 
@@ -271,19 +343,31 @@ public class AttendancePolicyAndReportTests
             TotalWorkedHours = 4.0m,
             ShiftTemplateId = _shiftId,
             ShiftTemplate = _morningShift,
-            IsManuallyCorrected = false
+            IsManuallyCorrected = false,
         };
 
-        _attendanceRepo.GetByIdWithDetailsAsync(recordId, Arg.Any<CancellationToken>())
+        _attendanceRepo
+            .GetByIdWithDetailsAsync(recordId, Arg.Any<CancellationToken>())
             .Returns(record);
 
         var handler = new SubmitAttendanceCorrectionCommandHandler(
-            _attendanceRepo, _shiftTemplateRepo, _workScheduleRepo, _unitOfWork, _currentUser, _idEncryption);
+            _attendanceRepo,
+            _shiftTemplateRepo,
+            _workScheduleRepo,
+            _unitOfWork,
+            _currentUser,
+            _idEncryption
+        );
 
         var newCheckOut = new DateTimeOffset(2026, 11, 2, 16, 0, 0, TimeSpan.Zero);
         var command = new SubmitAttendanceCorrectionCommand(
             $"enc-{recordId}",
-            new SubmitAttendanceCorrectionRequest(record.CheckInTime, newCheckOut, "Forgot to badge out at 16:00"));
+            new SubmitAttendanceCorrectionRequest(
+                record.CheckInTime,
+                newCheckOut,
+                "Forgot to badge out at 16:00"
+            )
+        );
 
         var result = await handler.Handle(command, CancellationToken.None);
 
@@ -294,7 +378,8 @@ public class AttendancePolicyAndReportTests
         record.Corrections.Should().HaveCount(1);
 
         var log = record.Corrections.First();
-        log.PreviousCheckOutTime.Should().Be(new DateTimeOffset(2026, 11, 2, 12, 0, 0, TimeSpan.Zero));
+        log.PreviousCheckOutTime.Should()
+            .Be(new DateTimeOffset(2026, 11, 2, 12, 0, 0, TimeSpan.Zero));
         log.NewCheckOutTime.Should().Be(newCheckOut);
         log.PreviousWorkedHours.Should().Be(4.0m);
         log.NewWorkedHours.Should().Be(8.0m);
@@ -311,36 +396,53 @@ public class AttendancePolicyAndReportTests
         var testDate = new DateOnly(2026, 11, 2); // Monday
 
         // Shift assigned on Monday
-        _shiftAssignmentRepo.GetByStaffMemberAndDateAsync(_staffMemberId, testDate, Arg.Any<CancellationToken>())
-            .Returns(new StaffShiftAssignment
-            {
-                StaffMemberId = _staffMemberId,
-                Date = testDate,
-                ShiftTemplateId = _shiftId,
-                ShiftTemplate = _morningShift
-            });
+        _shiftAssignmentRepo
+            .GetByStaffMemberAndDateAsync(_staffMemberId, testDate, Arg.Any<CancellationToken>())
+            .Returns(
+                new StaffShiftAssignment
+                {
+                    StaffMemberId = _staffMemberId,
+                    Date = testDate,
+                    ShiftTemplateId = _shiftId,
+                    ShiftTemplate = _morningShift,
+                }
+            );
 
-        _attendanceRepo.GetByStaffMemberAndDateAsync(_staffMemberId, testDate, Arg.Any<CancellationToken>())
+        _attendanceRepo
+            .GetByStaffMemberAndDateAsync(_staffMemberId, testDate, Arg.Any<CancellationToken>())
             .Returns((AttendanceRecord?)null);
 
         var handler = new ConfirmAbsenceCommandHandler(
-            _staffRepo, _attendanceRepo, _scheduleAssignmentRepo, _shiftAssignmentRepo, _unitOfWork, _currentUser, _idEncryption);
+            _staffRepo,
+            _attendanceRepo,
+            _scheduleAssignmentRepo,
+            _shiftAssignmentRepo,
+            _unitOfWork,
+            _currentUser,
+            _idEncryption
+        );
 
-        var command = new ConfirmAbsenceCommand(new ConfirmAbsenceRequest($"enc-{_staffMemberId}", testDate, "Unscheduled sick day"));
+        var command = new ConfirmAbsenceCommand(
+            new ConfirmAbsenceRequest($"enc-{_staffMemberId}", testDate, "Unscheduled sick day")
+        );
 
         var result = await handler.Handle(command, CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
-        await _attendanceRepo.Received(1).AddAsync(
-            Arg.Is<AttendanceRecord>(r =>
-                r.StaffMemberId == _staffMemberId &&
-                r.Date == testDate &&
-                r.IsConfirmedAbsence &&
-                r.ConfirmedAbsenceReason == "Unscheduled sick day" &&
-                r.ConfirmedAbsenceByUserId == _userId &&
-                r.Status == AttendanceStatus.Absent &&
-                r.TotalWorkedHours == 0),
-            Arg.Any<CancellationToken>());
+        await _attendanceRepo
+            .Received(1)
+            .AddAsync(
+                Arg.Is<AttendanceRecord>(r =>
+                    r.StaffMemberId == _staffMemberId
+                    && r.Date == testDate
+                    && r.IsConfirmedAbsence
+                    && r.ConfirmedAbsenceReason == "Unscheduled sick day"
+                    && r.ConfirmedAbsenceByUserId == _userId
+                    && r.Status == AttendanceStatus.Absent
+                    && r.TotalWorkedHours == 0
+                ),
+                Arg.Any<CancellationToken>()
+            );
 
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
@@ -350,35 +452,50 @@ public class AttendancePolicyAndReportTests
     {
         var testDate = new DateOnly(2026, 11, 8); // Sunday (Rest day)
 
-        _shiftAssignmentRepo.GetByStaffMemberAndDateAsync(_staffMemberId, testDate, Arg.Any<CancellationToken>())
+        _shiftAssignmentRepo
+            .GetByStaffMemberAndDateAsync(_staffMemberId, testDate, Arg.Any<CancellationToken>())
             .Returns((StaffShiftAssignment?)null);
 
-        _scheduleAssignmentRepo.GetPrimaryForDateAsync(_staffMemberId, testDate, Arg.Any<CancellationToken>())
-            .Returns(new StaffScheduleAssignment
-            {
-                StaffMemberId = _staffMemberId,
-                WorkScheduleId = _scheduleId,
-                WorkSchedule = _standardSchedule,
-                IsPrimary = true
-            });
+        _scheduleAssignmentRepo
+            .GetPrimaryForDateAsync(_staffMemberId, testDate, Arg.Any<CancellationToken>())
+            .Returns(
+                new StaffScheduleAssignment
+                {
+                    StaffMemberId = _staffMemberId,
+                    WorkScheduleId = _scheduleId,
+                    WorkSchedule = _standardSchedule,
+                    IsPrimary = true,
+                }
+            );
 
         var handler = new ConfirmAbsenceCommandHandler(
-            _staffRepo, _attendanceRepo, _scheduleAssignmentRepo, _shiftAssignmentRepo, _unitOfWork, _currentUser, _idEncryption);
+            _staffRepo,
+            _attendanceRepo,
+            _scheduleAssignmentRepo,
+            _shiftAssignmentRepo,
+            _unitOfWork,
+            _currentUser,
+            _idEncryption
+        );
 
-        var command = new ConfirmAbsenceCommand(new ConfirmAbsenceRequest($"enc-{_staffMemberId}", testDate, "Absence on rest day"));
+        var command = new ConfirmAbsenceCommand(
+            new ConfirmAbsenceRequest($"enc-{_staffMemberId}", testDate, "Absence on rest day")
+        );
 
         var result = await handler.Handle(command, CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be("NotScheduledWorkday");
-        await _attendanceRepo.DidNotReceive().AddAsync(Arg.Any<AttendanceRecord>(), Arg.Any<CancellationToken>());
+        await _attendanceRepo
+            .DidNotReceive()
+            .AddAsync(Arg.Any<AttendanceRecord>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task GetPeriodAttendanceSummaryQuery_ShouldAggregateVarianceDaysAndOvertimeCorrectly()
     {
         var startDate = new DateOnly(2026, 11, 2); // Monday
-        var endDate = new DateOnly(2026, 11, 6);   // Friday (5 working days, 40 hours)
+        var endDate = new DateOnly(2026, 11, 6); // Friday (5 working days, 40 hours)
 
         var staff = new StaffMember
         {
@@ -387,44 +504,105 @@ public class AttendancePolicyAndReportTests
             FirstName = "Mariam",
             LastName = "Khalid",
             EmployeeCode = "EMP-000088",
-            IsActive = true
+            IsActive = true,
         };
 
-        _staffRepo.FindAsync(Arg.Any<System.Linq.Expressions.Expression<Func<StaffMember, bool>>>(), Arg.Any<CancellationToken>())
+        _staffRepo
+            .FindAsync(
+                Arg.Any<System.Linq.Expressions.Expression<Func<StaffMember, bool>>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<StaffMember> { staff });
 
         // Assigned to 40h standard schedule
-        _scheduleAssignmentRepo.GetByStaffMemberIdAsync(_staffMemberId, Arg.Any<CancellationToken>())
-            .Returns(new List<StaffScheduleAssignment>
-            {
-                new()
+        _scheduleAssignmentRepo
+            .GetByStaffMemberIdAsync(_staffMemberId, Arg.Any<CancellationToken>())
+            .Returns(
+                new List<StaffScheduleAssignment>
                 {
-                    StaffMemberId = _staffMemberId,
-                    WorkScheduleId = _scheduleId,
-                    WorkSchedule = _standardSchedule,
-                    EffectiveStartDate = new DateOnly(2026, 1, 1),
-                    IsPrimary = true
+                    new()
+                    {
+                        StaffMemberId = _staffMemberId,
+                        WorkScheduleId = _scheduleId,
+                        WorkSchedule = _standardSchedule,
+                        EffectiveStartDate = new DateOnly(2026, 1, 1),
+                        IsPrimary = true,
+                    },
                 }
-            });
+            );
 
-        _shiftAssignmentRepo.GetByStaffMemberAndDateRangeAsync(_staffMemberId, startDate, endDate, Arg.Any<CancellationToken>())
+        _shiftAssignmentRepo
+            .GetByStaffMemberAndDateRangeAsync(
+                _staffMemberId,
+                startDate,
+                endDate,
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<StaffShiftAssignment>());
 
         // 3 days present (8h, 8h, 9h with 60m overtime and 20m late), 1 incomplete day, 1 confirmed absence
         var records = new List<AttendanceRecord>
         {
-            new() { TenantId = _tenantId, StaffMemberId = _staffMemberId, Date = new DateOnly(2026, 11, 2), TotalWorkedHours = 8.0m, Status = AttendanceStatus.Present },
-            new() { TenantId = _tenantId, StaffMemberId = _staffMemberId, Date = new DateOnly(2026, 11, 3), TotalWorkedHours = 8.0m, Status = AttendanceStatus.Present },
-            new() { TenantId = _tenantId, StaffMemberId = _staffMemberId, Date = new DateOnly(2026, 11, 4), TotalWorkedHours = 9.0m, Status = AttendanceStatus.Present, LateMinutes = 20, RecordedOvertimeMinutes = 60, ApprovedOvertimeMinutes = 60, IsOvertimeApproved = true },
-            new() { TenantId = _tenantId, StaffMemberId = _staffMemberId, Date = new DateOnly(2026, 11, 5), TotalWorkedHours = 0m, Status = AttendanceStatus.Incomplete },
-            new() { TenantId = _tenantId, StaffMemberId = _staffMemberId, Date = new DateOnly(2026, 11, 6), TotalWorkedHours = 0m, Status = AttendanceStatus.Absent, IsConfirmedAbsence = true, ConfirmedAbsenceReason = "Approved family emergency" }
+            new()
+            {
+                TenantId = _tenantId,
+                StaffMemberId = _staffMemberId,
+                Date = new DateOnly(2026, 11, 2),
+                TotalWorkedHours = 8.0m,
+                Status = AttendanceStatus.Present,
+            },
+            new()
+            {
+                TenantId = _tenantId,
+                StaffMemberId = _staffMemberId,
+                Date = new DateOnly(2026, 11, 3),
+                TotalWorkedHours = 8.0m,
+                Status = AttendanceStatus.Present,
+            },
+            new()
+            {
+                TenantId = _tenantId,
+                StaffMemberId = _staffMemberId,
+                Date = new DateOnly(2026, 11, 4),
+                TotalWorkedHours = 9.0m,
+                Status = AttendanceStatus.Present,
+                LateMinutes = 20,
+                RecordedOvertimeMinutes = 60,
+                ApprovedOvertimeMinutes = 60,
+                IsOvertimeApproved = true,
+            },
+            new()
+            {
+                TenantId = _tenantId,
+                StaffMemberId = _staffMemberId,
+                Date = new DateOnly(2026, 11, 5),
+                TotalWorkedHours = 0m,
+                Status = AttendanceStatus.Incomplete,
+            },
+            new()
+            {
+                TenantId = _tenantId,
+                StaffMemberId = _staffMemberId,
+                Date = new DateOnly(2026, 11, 6),
+                TotalWorkedHours = 0m,
+                Status = AttendanceStatus.Absent,
+                IsConfirmedAbsence = true,
+                ConfirmedAbsenceReason = "Approved family emergency",
+            },
         };
 
-        _attendanceRepo.GetByDateRangeAsync(startDate, endDate, null, null, Arg.Any<CancellationToken>())
+        _attendanceRepo
+            .GetByDateRangeAsync(startDate, endDate, null, null, Arg.Any<CancellationToken>())
             .Returns(records);
 
         var handler = new GetPeriodAttendanceSummaryQueryHandler(
-            _staffRepo, _attendanceRepo, _scheduleAssignmentRepo, _shiftAssignmentRepo, _currentUser, _idEncryption);
+            _staffRepo,
+            _attendanceRepo,
+            _scheduleAssignmentRepo,
+            _shiftAssignmentRepo,
+            _currentUser,
+            _idEncryption
+        );
 
         var query = new GetPeriodAttendanceSummaryQuery(startDate, endDate);
         var result = await handler.Handle(query, CancellationToken.None);
