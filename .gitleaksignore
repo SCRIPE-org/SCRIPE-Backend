@@ -1,0 +1,3 @@
+# Gitleaks ignore list for verified non-secret false positives in PR commits
+# Comment line describing Leaves/IdempotencyKey seeding counts in HrmsDevDataSeeder.OperationalModules.cs:528
+6b4898588d3d8e340a8b1102d85b21c370aecee1:src/Modules/Hrms/Hrms.Infrastructure/Persistence/Seeding/HrmsDevDataSeeder.OperationalModules.cs:generic-api-key:528

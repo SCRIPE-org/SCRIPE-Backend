@@ -10,7 +10,6 @@ using Core.Infrastructure.Persistence;
 using CRM.Application;
 using CRM.Application.Abstractions;
 using CRM.Application.Authorization;
-using CRM.Application.Contracts;
 using CRM.Domain.Interfaces;
 using CRM.Infrastructure.BackgroundJobs;
 using CRM.Infrastructure.DataExchange;

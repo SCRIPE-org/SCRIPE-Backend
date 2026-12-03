@@ -1,6 +1,6 @@
 using Core.Application.Abstractions.Sports;
 using Core.Application.Common;
-using CRM.Application.Contracts;
+using CRM.Application.Abstractions;
 
 namespace CRM.Infrastructure.Services;
 

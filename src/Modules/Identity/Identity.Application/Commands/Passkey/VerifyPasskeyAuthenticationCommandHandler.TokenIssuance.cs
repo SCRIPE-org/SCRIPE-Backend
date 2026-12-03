@@ -58,44 +58,6 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
         return Result.Success<Identity.Domain.Entities.Admin?>(loadedWithRoles);
     }
 
-    private async Task<Error?> ValidateTenantRecordAsync(
-        Identity.Domain.Entities.Admin loaded,
-        string fallbackUsername,
-        CancellationToken ct
-    )
-    {
-        var auditUsername = loaded.Username ?? fallbackUsername;
-        if (loaded.Tenant is { IsActive: false } or { IsDeleted: true })
-        {
-            await _auditService.LogLoginAttemptAsync(
-                auditUsername,
-                false,
-                true,
-                "Tenant inactive or deleted (passkey)",
-                ct
-            );
-            return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.tenantSuspended"]);
-        }
-
-        if (loaded.Tenant is { IsSuspended: true })
-        {
-            var locKey =
-                loaded.Tenant.SuspensionType == "Canceled"
-                    ? "auth.tenantCanceled"
-                    : "auth.tenantSuspended";
-            await _auditService.LogLoginAttemptAsync(
-                auditUsername,
-                false,
-                true,
-                "Tenant suspended (passkey)",
-                ct
-            );
-            return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l[locKey]);
-        }
-
-        return null;
-    }
-
     /// <summary>
     /// Enforces hybrid MFA policy (AAL2+ passkeys satisfy MFA), primes caches, issues session tokens.
     /// </summary>

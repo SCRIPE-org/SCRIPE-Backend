@@ -1,7 +1,7 @@
 using Core.Application.Abstractions.Sports;
 using Core.Application.Common;
 
-namespace CRM.Application.Contracts;
+namespace CRM.Application.Abstractions;
 
 /// <summary>
 /// Slim CRM ACL contract delegating sports taxonomy and athlete sporting profile lookups
