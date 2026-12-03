@@ -12,8 +12,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Hrms.Infrastructure.Migrations.PostgreSql
 {
     [DbContext(typeof(PostgreSqlHrmsDbContext))]
-    [Migration("20261126171210_AddRecruitmentAndInterviews")]
-    partial class AddRecruitmentAndInterviews
+    [Migration("20261203094851_AddRecruitmentAndIndexConvergence")]
+    partial class AddRecruitmentAndIndexConvergence
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -21,10 +21,86 @@ namespace Hrms.Infrastructure.Migrations.PostgreSql
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("hrms")
-                .HasAnnotation("ProductVersion", "10.0.13")
+                .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+            modelBuilder.Entity("Core.Domain.Entities.ModuleIdempotencyReceipt", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ActorKey")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("actor_key");
+
+                    b.Property<DateTime?>("CompletedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("completed_at_utc");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<DateTime>("ExpiresAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at_utc");
+
+                    b.Property<bool>("IsEncrypted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_encrypted");
+
+                    b.Property<string>("KeyHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("key_hash");
+
+                    b.Property<DateTime?>("LeaseExpiresAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("lease_expires_at_utc");
+
+                    b.Property<string>("Operation")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("operation");
+
+                    b.Property<string>("PayloadHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("payload_hash");
+
+                    b.Property<string>("SnapshotJson")
+                        .IsUnicode(true)
+                        .HasColumnType("text")
+                        .HasColumnName("snapshot_json");
+
+                    b.Property<short>("Status")
+                        .HasColumnType("smallint")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExpiresAtUtc")
+                        .HasDatabaseName("IX_idemp_rcpt_expires_at");
+
+                    b.HasIndex("TenantId", "ActorKey", "Operation", "KeyHash")
+                        .IsUnique()
+                        .HasDatabaseName("IX_idemp_rcpt_ten_act_op_key");
+
+                    b.ToTable("idempotency_receipts", "hrms");
+                });
 
             modelBuilder.Entity("Core.Infrastructure.Outbox.InboxMessage", b =>
                 {
@@ -804,6 +880,11 @@ namespace Hrms.Infrastructure.Migrations.PostgreSql
                     b.Property<int>("Recommendation")
                         .HasColumnType("integer")
                         .HasColumnName("recommendation");
+
+                    b.Property<string>("RescheduleReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("reschedule_reason");
 
                     b.Property<DateTime?>("RescheduledFromUtc")
                         .HasColumnType("timestamp with time zone")
@@ -1881,7 +1962,8 @@ namespace Hrms.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("TenantId");
 
                     b.HasIndex("TenantId", "IdempotencyKey")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("\"idempotency_key\" IS NOT NULL");
 
                     b.HasIndex("TenantId", "StaffMemberId");
 

@@ -95,7 +95,7 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 Resource: "employment-records",
                 Action: "view",
                 DescriptionEn: "View Employment Records records and their information.",
-                DescriptionAr: "عرض سجلات سجلات التوظيف ومعلوماتها.",
+                DescriptionAr: "عرض سجلات التوظيف ومعلوماتها.",
                 NameEn: "View Employment Records",
                 NameAr: "عرض سجلات التوظيف",
                 Category: "HRMS Management",
@@ -106,7 +106,7 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 Resource: "employment-records",
                 Action: "create",
                 DescriptionEn: "Create new Employment Records records.",
-                DescriptionAr: "إنشاء سجلات سجلات التوظيف جديدة.",
+                DescriptionAr: "إنشاء سجلات التوظيف جديدة.",
                 NameEn: "Create Employment Records",
                 NameAr: "إنشاء سجلات التوظيف",
                 Category: "HRMS Management",
@@ -117,7 +117,7 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 Resource: "employment-records",
                 Action: "update",
                 DescriptionEn: "Update existing Employment Records records.",
-                DescriptionAr: "تعديل سجلات سجلات التوظيف الحالية.",
+                DescriptionAr: "تعديل سجلات التوظيف الحالية.",
                 NameEn: "Update Employment Records",
                 NameAr: "تعديل سجلات التوظيف",
                 Category: "HRMS Management",
@@ -128,7 +128,7 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 Resource: "employment-records",
                 Action: "delete",
                 DescriptionEn: "Delete Employment Records records (soft delete).",
-                DescriptionAr: "حذف سجلات سجلات التوظيف (حذف مؤقت).",
+                DescriptionAr: "حذف سجلات التوظيف (حذف مؤقت).",
                 NameEn: "Delete Employment Records",
                 NameAr: "حذف سجلات التوظيف",
                 Category: "HRMS Management",
@@ -193,7 +193,8 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameEn: "View Compensation",
                 NameAr: "عرض الأجور والتعويضات",
                 Category: "HRMS Management",
-                RequiredModule: "Hrms"
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
             ),
             new(
                 Resource: "compensation",
@@ -203,7 +204,8 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameEn: "Manage Compensation",
                 NameAr: "إدارة الأجور والتعويضات",
                 Category: "HRMS Management",
-                RequiredModule: "Hrms"
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
             ),
 
             // ── Compensation Components ──
@@ -215,7 +217,8 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameEn: "View Compensation Components",
                 NameAr: "عرض بنود ومكونات الأجور",
                 Category: "HRMS Management",
-                RequiredModule: "Hrms"
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
             ),
             new(
                 Resource: "compensation-components",
@@ -225,7 +228,8 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameEn: "Manage Compensation Components",
                 NameAr: "إدارة بنود ومكونات الأجور",
                 Category: "HRMS Management",
-                RequiredModule: "Hrms"
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
             ),
 
             // ── HR Overview & Reports ──
@@ -237,7 +241,8 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameEn: "View HR Overview",
                 NameAr: "عرض لوحة الموارد البشرية",
                 Category: "HRMS Management",
-                RequiredModule: "Hrms"
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
             ),
             new(
                 Resource: "hrms-reports",
@@ -247,7 +252,8 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameEn: "View HR Reports",
                 NameAr: "عرض تقارير الموارد البشرية",
                 Category: "HRMS Management",
-                RequiredModule: "Hrms"
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
             ),
 
             // ── Payroll & Gross Earnings ──
@@ -259,7 +265,8 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameEn: "View Payroll",
                 NameAr: "عرض الرواتب",
                 Category: "HRMS Management",
-                RequiredModule: "Hrms"
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
             ),
             new(
                 Resource: "payroll",
@@ -269,7 +276,8 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameEn: "Calculate Payroll",
                 NameAr: "احتساب الرواتب",
                 Category: "HRMS Management",
-                RequiredModule: "Hrms"
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
             ),
             new(
                 Resource: "payroll",
@@ -279,7 +287,8 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameEn: "View Sensitive Payroll",
                 NameAr: "عرض تفاصيل الرواتب الحساسة",
                 Category: "HRMS Management",
-                RequiredModule: "Hrms"
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
             ),
             new(
                 Resource: "payroll",
@@ -289,7 +298,8 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameEn: "Approve Payroll",
                 NameAr: "اعتماد الرواتب",
                 Category: "HRMS Management",
-                RequiredModule: "Hrms"
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
             ),
         };
 }

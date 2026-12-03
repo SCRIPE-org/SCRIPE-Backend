@@ -684,6 +684,10 @@ public sealed class RecruitmentTests
             ("job-positions", 10),
             ("job-grades", 11),
             ("payroll", 12),
+            ("work-schedules", 13),
+            ("shift-templates", 14),
+            ("attendance", 15),
+            ("leaves", 16),
         }, opts => opts.WithStrictOrdering());
 
         var recruitmentItem = group.Children!.Single(c => c.Slug == "hrms-recruitment");

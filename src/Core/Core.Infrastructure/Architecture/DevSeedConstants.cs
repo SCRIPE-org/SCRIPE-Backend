@@ -213,6 +213,12 @@ public static class DevSeedConstants
     );
     public static readonly Guid AhlyCrmSalesRepRoleId = new("7a220002-6c0f-4767-88ef-a413e395d1fa");
     public static readonly Guid AhlySuspendedAdminId = new("23adaea6-a527-4951-b80f-9b831f1d35b4");
+    public static readonly Guid AhlyHrMgrAdminId = new("8b110001-f40c-4df5-b1ba-760ce297b8d7");
+    public static readonly Guid AhlyHrMgrRoleId = new("8b110002-6c0f-4767-88ef-a413e395d1fa");
+    public static readonly Guid AhlyBranchMgrAdminId = new("8b220001-f40c-4df5-b1ba-760ce297b8d7");
+    public static readonly Guid AhlyBranchMgrRoleId = new("8b220002-6c0f-4767-88ef-a413e395d1fa");
+    public static readonly Guid AhlyHrAuditorAdminId = new("8b330001-f40c-4df5-b1ba-760ce297b8d7");
+    public static readonly Guid AhlyHrAuditorRoleId = new("8b330002-6c0f-4767-88ef-a413e395d1fa");
 
     // City Football Performance (Pro Academy Tenant)
     public static readonly Guid CityBookingCoordinatorAdminId = new(
@@ -348,6 +354,15 @@ public static class DevSeedConstants
     public static readonly Guid AcfcCoachOmarPartyId = new("9d6b2e40-7c13-45f2-9489-5e7b2a9f3c16");
     public static readonly Guid AcfcCoachKarimPartyId = new("0e7c3f51-8d24-4603-a59a-6f8c3b0a4d27");
     public static readonly Guid AcfcCoachTarekPartyId = new("1f8d4a62-9e35-4714-b6ab-7a9d4c1b5e38");
+
+    // ── Well-Known Branch & Department IDs (OrganizationCore / HRMS Shared Keys) ──
+    public static readonly Guid AhlyMainBranchId = new("a1000001-75ef-42b2-8368-ea831c228b46");
+    public static readonly Guid AhlyEastBranchId = new("a1000002-75ef-42b2-8368-ea831c228b46");
+    public static readonly Guid AhlyCoachingDeptId = new("d1000001-75ef-42b2-8368-ea831c228b46");
+    public static readonly Guid AhlyYouthCoachingDeptId = new("d1000002-75ef-42b2-8368-ea831c228b46");
+    public static readonly Guid AhlyMedicalDeptId = new("d1000003-75ef-42b2-8368-ea831c228b46");
+    public static readonly Guid AhlyFinanceDeptId = new("d1000004-75ef-42b2-8368-ea831c228b46");
+    public static readonly Guid AhlyOpsDeptId = new("d1000005-75ef-42b2-8368-ea831c228b46");
 
     // ── Well-Known Site IDs (OrganizationCore) ──
     public static readonly Guid AhlyMainSiteId = new("a98f7401-75ef-42b2-8368-ea831c228b46");

@@ -218,6 +218,21 @@ public partial class IdentityDevDataSeeder
             adminId = DevSeedConstants.ArabContractorsCrmSalesRepAdminId;
             roleId = DevSeedConstants.ArabContractorsCrmSalesRepRoleId;
         }
+        else if (suffix == "HR_MGR" && tenantCode == "AHLY")
+        {
+            adminId = DevSeedConstants.AhlyHrMgrAdminId;
+            roleId = DevSeedConstants.AhlyHrMgrRoleId;
+        }
+        else if (suffix == "BRANCH_MGR" && tenantCode == "AHLY")
+        {
+            adminId = DevSeedConstants.AhlyBranchMgrAdminId;
+            roleId = DevSeedConstants.AhlyBranchMgrRoleId;
+        }
+        else if (suffix == "HR_AUDITOR" && tenantCode == "AHLY")
+        {
+            adminId = DevSeedConstants.AhlyHrAuditorAdminId;
+            roleId = DevSeedConstants.AhlyHrAuditorRoleId;
+        }
         else
         {
             adminId = DevSeedConstants.CreateDeterministicGuid(tenantId, "admin", index + 10);

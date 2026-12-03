@@ -52,12 +52,19 @@ public class StaffMemberConfiguration : IEntityTypeConfiguration<StaffMember>
             .IsRequired()
             .HasMaxLength(50);
 
+        var guidListComparer = new Microsoft.EntityFrameworkCore.ChangeTracking.ValueComparer<List<Guid>>(
+            (c1, c2) => (c1 ?? new List<Guid>()).SequenceEqual(c2 ?? new List<Guid>()),
+            c => c.Aggregate(0, (a, v) => HashCode.Combine(a, v.GetHashCode())),
+            c => c.ToList()
+        );
+
         builder.Property(e => e.AdditionalDepartmentIds)
             .HasConversion(
-                v => string.Join(";", v),
-                v => string.IsNullOrWhiteSpace(v)
+                v => v == null || v.Count == 0 ? "[]" : string.Join(";", v),
+                v => string.IsNullOrWhiteSpace(v) || v == "[]"
                     ? new List<Guid>()
-                    : v.Split(';', StringSplitOptions.RemoveEmptyEntries).Select(Guid.Parse).ToList()
+                    : v.Split(';', StringSplitOptions.RemoveEmptyEntries).Select(Guid.Parse).ToList(),
+                guidListComparer
             );
 
         builder.Property(e => e.TerminationReason)

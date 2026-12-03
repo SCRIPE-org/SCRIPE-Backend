@@ -155,5 +155,60 @@ public partial class IdentityDevDataSeeder
                 seededCount
             );
         }
+
+        // Branch-scoped HRMS Manager (Gezira Main Campus only, proving multi-branch isolation)
+        var ahlyGrantAdmin = await context
+            .Admins.IgnoreQueryFilters()
+            .Where(a => a.TenantId == DevSeedConstants.AhlyTenantId && a.IsProtected && !a.IsDeleted)
+            .OrderBy(a => a.CreatedAt)
+            .Select(a => (Guid?)a.Id)
+            .FirstOrDefaultAsync(ct);
+
+        if (ahlyGrantAdmin.HasValue)
+        {
+            var existingBranchGrant = await context
+                .OperationalScopeGrants.IgnoreQueryFilters()
+                .FirstOrDefaultAsync(
+                    g =>
+                        g.AdminId == DevSeedConstants.AhlyBranchMgrAdminId
+                        && g.TenantId == DevSeedConstants.AhlyTenantId
+                        && g.TargetKind == OperationalScopeTargetKind.Branch
+                        && g.TargetId == DevSeedConstants.AhlyMainBranchId
+                        && !g.IsDeleted
+                        && !g.IsRevoked,
+                    ct
+                );
+
+            if (existingBranchGrant is null)
+            {
+                await context.OperationalScopeGrants.AddAsync(
+                    new OperationalScopeGrant
+                    {
+                        Id = Guid.NewGuid(),
+                        AdminId = DevSeedConstants.AhlyBranchMgrAdminId,
+                        TenantId = DevSeedConstants.AhlyTenantId,
+                        TargetKind = OperationalScopeTargetKind.Branch,
+                        TargetId = DevSeedConstants.AhlyMainBranchId,
+                        GrantedAt = now.AddMinutes(-5),
+                        ExpiresAt = targetExpiresAt,
+                        Reason = "Development UAT Gezira main branch HRMS scope grant",
+                        GrantedByAdminId = ahlyGrantAdmin.Value,
+                        IsRevoked = false,
+                        CreatedAt = now,
+                        CreatedBy = ahlyGrantAdmin.Value,
+                    },
+                    ct
+                );
+                await context.SaveChangesAsync(ct);
+            }
+            else if (
+                !existingBranchGrant.ExpiresAt.HasValue
+                || existingBranchGrant.ExpiresAt.Value <= refreshThreshold
+            )
+            {
+                existingBranchGrant.ExpiresAt = targetExpiresAt;
+                await context.SaveChangesAsync(ct);
+            }
+        }
     }
 }

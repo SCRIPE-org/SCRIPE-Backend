@@ -16,7 +16,8 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameEn: "View Candidates",
                 NameAr: "عرض المرشحين",
                 Category: "HRMS Management",
-                RequiredModule: "Hrms"
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
             ),
             new(
                 Resource: "candidates",
@@ -26,7 +27,8 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameEn: "Create Candidates",
                 NameAr: "إضافة مرشحين",
                 Category: "HRMS Management",
-                RequiredModule: "Hrms"
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
             ),
             new(
                 Resource: "candidates",
@@ -36,7 +38,8 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameEn: "Update Candidates",
                 NameAr: "تعديل المرشحين",
                 Category: "HRMS Management",
-                RequiredModule: "Hrms"
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
             ),
             new(
                 Resource: "candidates",
@@ -46,7 +49,8 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameEn: "Delete Candidates",
                 NameAr: "حذف المرشحين",
                 Category: "HRMS Management",
-                RequiredModule: "Hrms"
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
             ),
             new(
                 Resource: "candidates",
@@ -56,7 +60,8 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameEn: "Convert Candidates to Employees",
                 NameAr: "تحويل المرشحين إلى موظفين",
                 Category: "HRMS Management",
-                RequiredModule: "Hrms"
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
             ),
 
             // ── Interviews ──
@@ -68,7 +73,8 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameEn: "View Interviews",
                 NameAr: "عرض المقابلات",
                 Category: "HRMS Management",
-                RequiredModule: "Hrms"
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
             ),
             new(
                 Resource: "interviews",
@@ -78,7 +84,8 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameEn: "Manage Interviews",
                 NameAr: "إدارة المقابلات",
                 Category: "HRMS Management",
-                RequiredModule: "Hrms"
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
             ),
         };
 }

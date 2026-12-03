@@ -71,5 +71,40 @@ public abstract class HrmsDbContext : BaseDbContext
         base.OnModelCreating(modelBuilder);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(HrmsDbContext).Assembly);
         ApplyTenantFilters(modelBuilder);
+        ApplyProviderSpecificIndexFilters(modelBuilder);
+    }
+
+    private void ApplyProviderSpecificIndexFilters(ModelBuilder modelBuilder)
+    {
+        if (Provider == DatabaseProvider.SqlServer)
+        {
+            modelBuilder
+                .Entity<LeaveBalanceMovement>()
+                .HasIndex(e => new { e.TenantId, e.IdempotencyKey })
+                .IsUnique()
+                .HasFilter("[IdempotencyKey] IS NOT NULL");
+        }
+        else if (Provider == DatabaseProvider.PostgreSql)
+        {
+            modelBuilder
+                .Entity<LeaveBalanceMovement>()
+                .HasIndex(e => new { e.TenantId, e.IdempotencyKey })
+                .IsUnique()
+                .HasFilter("\"idempotency_key\" IS NOT NULL");
+        }
+        else if (Provider == DatabaseProvider.Oracle)
+        {
+            // Oracle does not support WHERE filters on unique indexes and treats (Key, NULL)
+            // as composite duplicates; keep nullable FK/idempotency unique indexes non-unique in EF model.
+            modelBuilder
+                .Entity<LeaveBalanceMovement>()
+                .HasIndex(e => new { e.TenantId, e.IdempotencyKey })
+                .IsUnique(false);
+
+            modelBuilder
+                .Entity<Candidate>()
+                .HasIndex(e => new { e.TenantId, e.ConvertedStaffMemberId })
+                .IsUnique(false);
+        }
     }
 }

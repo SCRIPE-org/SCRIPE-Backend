@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore.Migrations;
+﻿using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
@@ -44,25 +44,6 @@ namespace OrganizationCore.Infrastructure.Migrations.PostgreSql
                 maxLength: 200,
                 nullable: false,
                 defaultValue: "");
-
-            migrationBuilder.Sql("""
-                UPDATE organizationcore.departments
-                SET
-                    name_en = COALESCE(NULLIF(BTRIM(name_en), ''), name),
-                    name_ar = COALESCE(
-                        NULLIF(BTRIM(name_ar), ''),
-                        CASE
-                            WHEN name = 'First Team & Elite Academy' THEN 'الفريق الأول والأكاديمية النخبوية'
-                            ELSE name
-                        END),
-                    code = COALESCE(
-                        NULLIF(BTRIM(code), ''),
-                        CASE
-                            WHEN id = '609d68e6-3935-49f4-b524-6e8f5f1ff8d3' THEN 'DEPT-FTEA'
-                            ELSE 'DEPT-' || UPPER(LEFT(REPLACE(id::text, '-', ''), 8))
-                        END)
-                WHERE code = '' OR name_en = '' OR name_ar = '';
-                """);
 
             migrationBuilder.CreateIndex(
                 name: "IX_departments_tenant_id_code",

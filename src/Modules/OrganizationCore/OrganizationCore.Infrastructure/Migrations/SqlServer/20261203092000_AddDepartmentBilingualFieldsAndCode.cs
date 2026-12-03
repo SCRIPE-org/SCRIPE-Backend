@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore.Migrations;
+﻿using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
@@ -44,23 +44,6 @@ namespace OrganizationCore.Infrastructure.Migrations.SqlServer
                 maxLength: 200,
                 nullable: false,
                 defaultValue: "");
-
-            migrationBuilder.Sql("""
-                UPDATE [organizationcore].[Departments]
-                SET
-                    [NameEn] = CASE WHEN NULLIF(LTRIM(RTRIM([NameEn])), N'') IS NULL THEN [Name] ELSE [NameEn] END,
-                    [NameAr] = CASE
-                        WHEN NULLIF(LTRIM(RTRIM([NameAr])), N'') IS NULL
-                        THEN CASE WHEN [Name] = N'First Team & Elite Academy' THEN N'الفريق الأول والأكاديمية النخبوية' ELSE [Name] END
-                        ELSE [NameAr]
-                    END,
-                    [Code] = CASE
-                        WHEN NULLIF(LTRIM(RTRIM([Code])), N'') IS NULL
-                        THEN N'DEPT-' + UPPER(LEFT(REPLACE(CAST([Id] AS nvarchar(36)), N'-', N''), 8))
-                        ELSE [Code]
-                    END
-                WHERE [Code] = N'' OR [NameEn] = N'' OR [NameAr] = N'';
-                """);
 
             migrationBuilder.CreateIndex(
                 name: "IX_Departments_TenantId_Code",

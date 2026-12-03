@@ -332,6 +332,11 @@ public sealed class GetCandidateByIdQueryHandler
             return Error.Forbidden("Access to this candidate's branch is not authorized.");
         }
 
+        var includeInterviews = _currentUser.IsSuperAdmin
+            || _currentUser.HasPermission("interviews.view")
+            || _currentUser.HasPermission("interviews.manage")
+            || _currentUser.HasPermission("candidates.view");
+
         return await CandidateProjectionHelper.BuildDetailResponseAsync(
             candidate,
             _idEncryption,
@@ -340,6 +345,7 @@ public sealed class GetCandidateByIdQueryHandler
             _jobDefinitionRepository,
             _jobGradeRepository,
             _staffMemberRepository,
-            ct);
+            ct,
+            includeInterviews);
     }
 }

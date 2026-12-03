@@ -159,6 +159,42 @@ public sealed class HrmsMenuProvider : IModuleMenuProvider
                         SortOrder: 12,
                         Resource: "payroll"
                     ),
+                    new(
+                        Slug: "work-schedules",
+                        NameEn: "Work Schedules",
+                        NameAr: "جداول العمل",
+                        Route: "/hrms/work-schedules",
+                        Icon: "CalendarClock",
+                        SortOrder: 13,
+                        Resource: "work-schedules"
+                    ),
+                    new(
+                        Slug: "shift-templates",
+                        NameEn: "Shift Templates",
+                        NameAr: "قوالب الورديات",
+                        Route: "/hrms/shift-templates",
+                        Icon: "Clock",
+                        SortOrder: 14,
+                        Resource: "shift-templates"
+                    ),
+                    new(
+                        Slug: "attendance",
+                        NameEn: "Attendance",
+                        NameAr: "الحضور والانصراف",
+                        Route: "/hrms/attendance",
+                        Icon: "UserCheck",
+                        SortOrder: 15,
+                        Resource: "attendance-records"
+                    ),
+                    new(
+                        Slug: "leaves",
+                        NameEn: "Leaves & Holidays",
+                        NameAr: "الإجازات والعطلات",
+                        Route: "/hrms/leaves",
+                        Icon: "CalendarOff",
+                        SortOrder: 16,
+                        Resource: "leave-requests"
+                    ),
                 }.AsReadOnly()
             ),
         }.AsReadOnly();

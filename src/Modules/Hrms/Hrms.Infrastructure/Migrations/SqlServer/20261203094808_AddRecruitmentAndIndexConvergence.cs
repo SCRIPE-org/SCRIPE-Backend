@@ -6,11 +6,16 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Hrms.Infrastructure.Migrations.SqlServer
 {
     /// <inheritdoc />
-    public partial class AddRecruitmentAndInterviews : Migration
+    public partial class AddRecruitmentAndIndexConvergence : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.DropIndex(
+                name: "IX_LeaveBalanceMovements_TenantId_IdempotencyKey",
+                schema: "hrms",
+                table: "LeaveBalanceMovements");
+
             migrationBuilder.CreateTable(
                 name: "Candidates",
                 schema: "hrms",
@@ -144,6 +149,7 @@ namespace Hrms.Infrastructure.Migrations.SqlServer
                     Recommendation = table.Column<int>(type: "int", nullable: false),
                     EvaluationSummary = table.Column<string>(type: "nvarchar(2000)", maxLength: 2000, nullable: true),
                     RescheduledFromUtc = table.Column<DateTime>(type: "datetime2", nullable: true),
+                    RescheduleReason = table.Column<string>(type: "nvarchar(1000)", maxLength: 1000, nullable: true),
                     CancellationReason = table.Column<string>(type: "nvarchar(1000)", maxLength: 1000, nullable: true),
                     IsDeleted = table.Column<bool>(type: "bit", nullable: false),
                     IsActive = table.Column<bool>(type: "bit", nullable: false),
@@ -166,6 +172,14 @@ namespace Hrms.Infrastructure.Migrations.SqlServer
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
                 });
+
+            migrationBuilder.CreateIndex(
+                name: "IX_LeaveBalanceMovements_TenantId_IdempotencyKey",
+                schema: "hrms",
+                table: "LeaveBalanceMovements",
+                columns: new[] { "TenantId", "IdempotencyKey" },
+                unique: true,
+                filter: "[IdempotencyKey] IS NOT NULL");
 
             migrationBuilder.CreateIndex(
                 name: "IX_CandidateActivities_CandidateId",
@@ -286,6 +300,18 @@ namespace Hrms.Infrastructure.Migrations.SqlServer
             migrationBuilder.DropTable(
                 name: "Candidates",
                 schema: "hrms");
+
+            migrationBuilder.DropIndex(
+                name: "IX_LeaveBalanceMovements_TenantId_IdempotencyKey",
+                schema: "hrms",
+                table: "LeaveBalanceMovements");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_LeaveBalanceMovements_TenantId_IdempotencyKey",
+                schema: "hrms",
+                table: "LeaveBalanceMovements",
+                columns: new[] { "TenantId", "IdempotencyKey" },
+                unique: true);
         }
     }
 }

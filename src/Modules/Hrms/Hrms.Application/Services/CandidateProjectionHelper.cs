@@ -160,7 +160,8 @@ internal static class CandidateProjectionHelper
         IJobDefinitionRepository? jobDefinitionRepository,
         IJobGradeRepository? jobGradeRepository,
         IStaffMemberRepository? staffMemberRepository,
-        CancellationToken ct)
+        CancellationToken ct,
+        bool includeInterviews = true)
     {
         string? branchName = null;
         if (entity.IntendedBranchId.HasValue && entity.TenantId.HasValue && branchReader != null)
@@ -231,19 +232,21 @@ internal static class CandidateProjectionHelper
             .GroupBy(x => x.Round!.Value)
             .ToDictionary(g => g.Key, g => g.First().Reason);
 
-        var interviews = entity.Interviews
-            .Where(i => !i.IsDeleted)
-            .OrderBy(i => i.RoundNumber)
-            .ThenBy(i => i.CreatedAt)
-            .Select(i => ToInterviewResponse(
-                i,
-                idEncryption,
-                !string.IsNullOrWhiteSpace(i.RescheduleReason)
-                    ? i.RescheduleReason
-                    : rescheduleReasonByRound.TryGetValue(i.RoundNumber, out var fallbackReason)
-                        ? fallbackReason
-                        : null))
-            .ToList();
+        var interviews = includeInterviews
+            ? entity.Interviews
+                .Where(i => !i.IsDeleted)
+                .OrderBy(i => i.RoundNumber)
+                .ThenBy(i => i.CreatedAt)
+                .Select(i => ToInterviewResponse(
+                    i,
+                    idEncryption,
+                    !string.IsNullOrWhiteSpace(i.RescheduleReason)
+                        ? i.RescheduleReason
+                        : rescheduleReasonByRound.TryGetValue(i.RoundNumber, out var fallbackReason)
+                            ? fallbackReason
+                            : null))
+                .ToList()
+            : new List<CandidateInterviewResponse>();
 
         var documents = entity.Documents
             .Where(d => !d.IsDeleted)

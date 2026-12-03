@@ -218,16 +218,20 @@ public class OrganizationCoreDevDataSeeder : IModuleDevDataSeeder
                 await context.SaveChangesAsync(ct);
             }
 
-            // 3. Branch
+            // 3. Branch (Main + AHLY Second Branch for Branch-Scope Isolation)
+            var mainBranchId = tc.TenantId == DevSeedConstants.AhlyTenantId
+                ? DevSeedConstants.AhlyMainBranchId
+                : DevSeedConstants.CreateDeterministicGuid(tc.TenantId, "branch", 1);
+
             var branch = await context
                 .Branches.IgnoreQueryFilters()
-                .FirstOrDefaultAsync(b => b.TenantId == tc.TenantId, ct);
+                .FirstOrDefaultAsync(b => b.Id == mainBranchId || (b.TenantId == tc.TenantId && b.Name == tc.BranchName), ct);
 
             if (branch == null)
             {
                 branch = new Branch
                 {
-                    Id = Guid.NewGuid(),
+                    Id = mainBranchId,
                     TenantId = tc.TenantId,
                     Name = tc.BranchName,
                     BusinessUnitId = bu.Id,
@@ -237,6 +241,33 @@ public class OrganizationCoreDevDataSeeder : IModuleDevDataSeeder
                 };
                 await context.Branches.AddAsync(branch, ct);
                 await context.SaveChangesAsync(ct);
+            }
+
+            Branch? eastBranch = null;
+            if (tc.TenantId == DevSeedConstants.AhlyTenantId)
+            {
+                eastBranch = await context
+                    .Branches.IgnoreQueryFilters()
+                    .FirstOrDefaultAsync(
+                        b => b.Id == DevSeedConstants.AhlyEastBranchId
+                            || (b.TenantId == tc.TenantId && b.Name == "Nasr City Sports City"),
+                        ct
+                    );
+                if (eastBranch == null)
+                {
+                    eastBranch = new Branch
+                    {
+                        Id = DevSeedConstants.AhlyEastBranchId,
+                        TenantId = tc.TenantId,
+                        Name = "Nasr City Sports City",
+                        BusinessUnitId = bu.Id,
+                        TimeZone = tc.TimeZone,
+                        NormalizedSearchName = "NASR CITY SPORTS CITY",
+                        CreatedAt = DateTime.UtcNow.AddMonths(-8),
+                    };
+                    await context.Branches.AddAsync(eastBranch, ct);
+                    await context.SaveChangesAsync(ct);
+                }
             }
 
             // 4. Sites (Deterministic IDs for VenueProfile cross-module linkage)
@@ -271,6 +302,7 @@ public class OrganizationCoreDevDataSeeder : IModuleDevDataSeeder
 
             if (tc.SecondSiteId.HasValue && tc.SecondSiteName != null)
             {
+                var secondSiteBranchId = eastBranch?.Id ?? branch.Id;
                 var secondSite = await context
                     .Sites.IgnoreQueryFilters()
                     .FirstOrDefaultAsync(s => s.Id == tc.SecondSiteId.Value, ct);
@@ -281,7 +313,7 @@ public class OrganizationCoreDevDataSeeder : IModuleDevDataSeeder
                         Id = tc.SecondSiteId.Value,
                         TenantId = tc.TenantId,
                         Name = tc.SecondSiteName,
-                        BranchId = branch.Id,
+                        BranchId = secondSiteBranchId,
                         TimeZone = tc.TimeZone,
                         Address = tc.SecondSiteName,
                         CreatedAt = DateTime.UtcNow.AddMonths(-8),
@@ -295,16 +327,20 @@ public class OrganizationCoreDevDataSeeder : IModuleDevDataSeeder
                 }
             }
 
-            // 5. Department
+            // 5. Department (Main + Hierarchical Departments for AHLY)
+            var mainDeptId = tc.TenantId == DevSeedConstants.AhlyTenantId
+                ? DevSeedConstants.AhlyCoachingDeptId
+                : DevSeedConstants.CreateDeterministicGuid(tc.TenantId, "dept", 1);
+
             var dept = await context
                 .Departments.IgnoreQueryFilters()
-                .FirstOrDefaultAsync(d => d.TenantId == tc.TenantId, ct);
+                .FirstOrDefaultAsync(d => d.Id == mainDeptId || (d.TenantId == tc.TenantId && d.Code == tc.DeptCode), ct);
 
             if (dept == null)
             {
                 dept = new Department
                 {
-                    Id = Guid.NewGuid(),
+                    Id = mainDeptId,
                     TenantId = tc.TenantId,
                     Code = tc.DeptCode,
                     Name = tc.DeptName,
@@ -315,6 +351,79 @@ public class OrganizationCoreDevDataSeeder : IModuleDevDataSeeder
                     CreatedAt = DateTime.UtcNow.AddMonths(-8),
                 };
                 await context.Departments.AddAsync(dept, ct);
+                await context.SaveChangesAsync(ct);
+            }
+
+            if (tc.TenantId == DevSeedConstants.AhlyTenantId)
+            {
+                var ahlyExtraDepts = new[]
+                {
+                    new
+                    {
+                        Id = DevSeedConstants.AhlyYouthCoachingDeptId,
+                        Code = "DEPT-YOUTH-COACH",
+                        NameEn = "Youth Academy Coaching",
+                        NameAr = "تدريب أكاديمية الناشئين",
+                        BranchId = branch.Id,
+                        ParentId = (Guid?)dept.Id,
+                    },
+                    new
+                    {
+                        Id = DevSeedConstants.AhlyMedicalDeptId,
+                        Code = "DEPT-MEDICAL",
+                        NameEn = "Sports Medicine & Rehabilitation",
+                        NameAr = "الطب الرياضي والتأهيل",
+                        BranchId = branch.Id,
+                        ParentId = (Guid?)null,
+                    },
+                    new
+                    {
+                        Id = DevSeedConstants.AhlyFinanceDeptId,
+                        Code = "DEPT-FINANCE",
+                        NameEn = "Finance & Payroll Administration",
+                        NameAr = "الإدارة المالية والرواتب",
+                        BranchId = branch.Id,
+                        ParentId = (Guid?)null,
+                    },
+                    new
+                    {
+                        Id = DevSeedConstants.AhlyOpsDeptId,
+                        Code = "DEPT-OPERATIONS",
+                        NameEn = "Nasr City Facility Operations",
+                        NameAr = "عمليات منشآت فرع مدينة نصر",
+                        BranchId = eastBranch?.Id ?? branch.Id,
+                        ParentId = (Guid?)null,
+                    },
+                };
+
+                foreach (var ed in ahlyExtraDepts)
+                {
+                    var existingEd = await context
+                        .Departments.IgnoreQueryFilters()
+                        .FirstOrDefaultAsync(
+                            d => d.Id == ed.Id || (d.TenantId == tc.TenantId && d.Code == ed.Code),
+                            ct
+                        );
+                    if (existingEd == null)
+                    {
+                        await context.Departments.AddAsync(
+                            new Department
+                            {
+                                Id = ed.Id,
+                                TenantId = tc.TenantId,
+                                Code = ed.Code,
+                                Name = ed.NameEn,
+                                NameEn = ed.NameEn,
+                                NameAr = ed.NameAr,
+                                BranchId = ed.BranchId,
+                                ParentDepartmentId = ed.ParentId,
+                                IsActive = true,
+                                CreatedAt = DateTime.UtcNow.AddMonths(-8),
+                            },
+                            ct
+                        );
+                    }
+                }
                 await context.SaveChangesAsync(ct);
             }
 

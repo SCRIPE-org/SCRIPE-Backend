@@ -13,8 +13,7 @@ public class LeaveBalanceMovementConfiguration : IEntityTypeConfiguration<LeaveB
         builder.HasIndex(e => e.LeaveBalanceId);
         builder.HasIndex(e => new { e.TenantId, e.StaffMemberId });
         builder.HasIndex(e => new { e.TenantId, e.IdempotencyKey })
-            .IsUnique()
-            .HasFilter(null); // Will be indexed when not null
+            .IsUnique();
 
         builder.Property(e => e.AmountDays)
             .HasPrecision(5, 2);

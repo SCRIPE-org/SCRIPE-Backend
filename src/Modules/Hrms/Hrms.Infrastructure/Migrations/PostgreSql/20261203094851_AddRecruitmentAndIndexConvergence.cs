@@ -6,11 +6,16 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Hrms.Infrastructure.Migrations.PostgreSql
 {
     /// <inheritdoc />
-    public partial class AddRecruitmentAndInterviews : Migration
+    public partial class AddRecruitmentAndIndexConvergence : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.DropIndex(
+                name: "IX_leave_balance_movements_tenant_id_idempotency_key",
+                schema: "hrms",
+                table: "leave_balance_movements");
+
             migrationBuilder.CreateTable(
                 name: "candidates",
                 schema: "hrms",
@@ -144,6 +149,7 @@ namespace Hrms.Infrastructure.Migrations.PostgreSql
                     recommendation = table.Column<int>(type: "integer", nullable: false),
                     evaluation_summary = table.Column<string>(type: "character varying(2000)", maxLength: 2000, nullable: true),
                     rescheduled_from_utc = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
+                    reschedule_reason = table.Column<string>(type: "character varying(1000)", maxLength: 1000, nullable: true),
                     cancellation_reason = table.Column<string>(type: "character varying(1000)", maxLength: 1000, nullable: true),
                     is_deleted = table.Column<bool>(type: "boolean", nullable: false),
                     is_active = table.Column<bool>(type: "boolean", nullable: false),
@@ -166,6 +172,14 @@ namespace Hrms.Infrastructure.Migrations.PostgreSql
                         principalColumn: "id",
                         onDelete: ReferentialAction.Restrict);
                 });
+
+            migrationBuilder.CreateIndex(
+                name: "IX_leave_balance_movements_tenant_id_idempotency_key",
+                schema: "hrms",
+                table: "leave_balance_movements",
+                columns: new[] { "tenant_id", "idempotency_key" },
+                unique: true,
+                filter: "\"idempotency_key\" IS NOT NULL");
 
             migrationBuilder.CreateIndex(
                 name: "IX_candidate_activities_candidate_id",
@@ -284,6 +298,18 @@ namespace Hrms.Infrastructure.Migrations.PostgreSql
             migrationBuilder.DropTable(
                 name: "candidates",
                 schema: "hrms");
+
+            migrationBuilder.DropIndex(
+                name: "IX_leave_balance_movements_tenant_id_idempotency_key",
+                schema: "hrms",
+                table: "leave_balance_movements");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_leave_balance_movements_tenant_id_idempotency_key",
+                schema: "hrms",
+                table: "leave_balance_movements",
+                columns: new[] { "tenant_id", "idempotency_key" },
+                unique: true);
         }
     }
 }

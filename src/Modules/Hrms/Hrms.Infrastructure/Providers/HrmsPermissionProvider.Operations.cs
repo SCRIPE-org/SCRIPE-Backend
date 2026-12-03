@@ -16,7 +16,8 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameEn: "View Job Grades",
                 NameAr: "عرض الدرجات الوظيفية",
                 Category: "HRMS Management",
-                RequiredModule: "Hrms"
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
             ),
             new(
                 Resource: "job-grades",
@@ -26,7 +27,8 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameEn: "Create Job Grades",
                 NameAr: "إنشاء الدرجات الوظيفية",
                 Category: "HRMS Management",
-                RequiredModule: "Hrms"
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
             ),
             new(
                 Resource: "job-grades",
@@ -36,7 +38,8 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameEn: "Update Job Grades",
                 NameAr: "تعديل الدرجات الوظيفية",
                 Category: "HRMS Management",
-                RequiredModule: "Hrms"
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
             ),
             new(
                 Resource: "job-grades",
@@ -46,7 +49,8 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameEn: "Delete Job Grades",
                 NameAr: "حذف الدرجات الوظيفية",
                 Category: "HRMS Management",
-                RequiredModule: "Hrms"
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
             ),
 
             // ── Job Definitions ──
@@ -58,7 +62,8 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameEn: "View Job Definitions",
                 NameAr: "عرض مسميات الوظائف",
                 Category: "HRMS Management",
-                RequiredModule: "Hrms"
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
             ),
             new(
                 Resource: "job-definitions",
@@ -68,7 +73,8 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameEn: "Create Job Definitions",
                 NameAr: "إنشاء مسميات الوظائف",
                 Category: "HRMS Management",
-                RequiredModule: "Hrms"
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
             ),
             new(
                 Resource: "job-definitions",
@@ -78,7 +84,8 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameEn: "Update Job Definitions",
                 NameAr: "تعديل مسميات الوظائف",
                 Category: "HRMS Management",
-                RequiredModule: "Hrms"
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
             ),
             new(
                 Resource: "job-definitions",
@@ -88,7 +95,8 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameEn: "Delete Job Definitions",
                 NameAr: "حذف مسميات الوظائف",
                 Category: "HRMS Management",
-                RequiredModule: "Hrms"
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
             ),
         };
 
@@ -104,7 +112,8 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameEn: "View Employment Contracts",
                 NameAr: "عرض عقود العمل",
                 Category: "HRMS Management",
-                RequiredModule: "Hrms"
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
             ),
             new(
                 Resource: "employment-contracts",
@@ -114,7 +123,8 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameEn: "Create Employment Contracts",
                 NameAr: "إنشاء عقود العمل",
                 Category: "HRMS Management",
-                RequiredModule: "Hrms"
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
             ),
             new(
                 Resource: "employment-contracts",
@@ -124,7 +134,19 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameEn: "Update Employment Contracts",
                 NameAr: "تعديل عقود العمل",
                 Category: "HRMS Management",
-                RequiredModule: "Hrms"
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
+            ),
+            new(
+                Resource: "employment-contracts",
+                Action: "view-salary",
+                DescriptionEn: "View sensitive compensation and base salary terms on employment contracts.",
+                DescriptionAr: "عرض البيانات المالية الحساسة والراتب الأساسي في عقود العمل.",
+                NameEn: "View Contract Salary Terms",
+                NameAr: "عرض الراتب في عقود العمل",
+                Category: "HRMS Management",
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
             ),
 
             // ── Personal Records ──
@@ -136,7 +158,19 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameEn: "View Personal Records",
                 NameAr: "عرض السجلات الشخصية",
                 Category: "HRMS Management",
-                RequiredModule: "Hrms"
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
+            ),
+            new(
+                Resource: "personal-records",
+                Action: "view-sensitive",
+                DescriptionEn: "View sensitive employee national ID, passport, and medical/banking personal fields.",
+                DescriptionAr: "عرض الحقول الشخصية الحساسة مثل الرقم القومي وجواز السفر والبيانات البنكية.",
+                NameEn: "View Sensitive Personal Records",
+                NameAr: "عرض البيانات الشخصية الحساسة",
+                Category: "HRMS Management",
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
             ),
             new(
                 Resource: "personal-records",
@@ -146,7 +180,8 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameEn: "Update Personal Records",
                 NameAr: "تعديل السجلات الشخصية",
                 Category: "HRMS Management",
-                RequiredModule: "Hrms"
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
             ),
 
             // ── Employee Documents ──
@@ -158,7 +193,19 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameEn: "View Employee Documents",
                 NameAr: "عرض مستندات الموظف",
                 Category: "HRMS Management",
-                RequiredModule: "Hrms"
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
+            ),
+            new(
+                Resource: "employee-documents",
+                Action: "view-confidential",
+                DescriptionEn: "View and download confidential employee documents marked as restricted.",
+                DescriptionAr: "عرض وتحميل مستندات الموظف السرية والمقيدة.",
+                NameEn: "View Confidential Employee Documents",
+                NameAr: "عرض مستندات الموظف السرية",
+                Category: "HRMS Management",
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
             ),
             new(
                 Resource: "employee-documents",
@@ -168,7 +215,8 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameEn: "Upload Employee Documents",
                 NameAr: "رفع مستندات الموظف",
                 Category: "HRMS Management",
-                RequiredModule: "Hrms"
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
             ),
             new(
                 Resource: "employee-documents",
@@ -178,7 +226,8 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameEn: "Delete Employee Documents",
                 NameAr: "حذف مستندات الموظف",
                 Category: "HRMS Management",
-                RequiredModule: "Hrms"
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
             ),
         };
 
@@ -194,7 +243,8 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameEn: "View Shift Templates",
                 NameAr: "عرض قوالب الورديات",
                 Category: "HRMS Management",
-                RequiredModule: "Hrms"
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
             ),
             new(
                 Resource: "shift-templates",
@@ -204,7 +254,8 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameEn: "Create Shift Templates",
                 NameAr: "إنشاء قوالب الورديات",
                 Category: "HRMS Management",
-                RequiredModule: "Hrms"
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
             ),
             new(
                 Resource: "shift-templates",
@@ -214,7 +265,8 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameEn: "Update Shift Templates",
                 NameAr: "تعديل قوالب الورديات",
                 Category: "HRMS Management",
-                RequiredModule: "Hrms"
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
             ),
             new(
                 Resource: "shift-templates",
@@ -224,7 +276,8 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameEn: "Delete Shift Templates",
                 NameAr: "حذف قوالب الورديات",
                 Category: "HRMS Management",
-                RequiredModule: "Hrms"
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
             ),
 
             // ── Work Schedules ──
@@ -236,7 +289,8 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameEn: "View Work Schedules",
                 NameAr: "عرض جداول العمل",
                 Category: "HRMS Management",
-                RequiredModule: "Hrms"
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
             ),
             new(
                 Resource: "work-schedules",
@@ -246,7 +300,8 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameEn: "Create Work Schedules",
                 NameAr: "إنشاء جداول العمل",
                 Category: "HRMS Management",
-                RequiredModule: "Hrms"
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
             ),
             new(
                 Resource: "work-schedules",
@@ -256,7 +311,8 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameEn: "Update Work Schedules",
                 NameAr: "تعديل جداول العمل",
                 Category: "HRMS Management",
-                RequiredModule: "Hrms"
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
             ),
             new(
                 Resource: "work-schedules",
@@ -266,7 +322,8 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameEn: "Delete Work Schedules",
                 NameAr: "حذف جداول العمل",
                 Category: "HRMS Management",
-                RequiredModule: "Hrms"
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
             ),
 
             // ── Schedule Assignments ──
@@ -278,7 +335,8 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameEn: "View Schedule Assignments",
                 NameAr: "عرض تكليفات جداول العمل",
                 Category: "HRMS Management",
-                RequiredModule: "Hrms"
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
             ),
             new(
                 Resource: "schedule-assignments",
@@ -288,7 +346,8 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameEn: "Create Schedule Assignments",
                 NameAr: "إسناد جداول العمل",
                 Category: "HRMS Management",
-                RequiredModule: "Hrms"
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
             ),
             new(
                 Resource: "schedule-assignments",
@@ -298,7 +357,8 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameEn: "Update Schedule Assignments",
                 NameAr: "تعديل تكليفات جداول العمل",
                 Category: "HRMS Management",
-                RequiredModule: "Hrms"
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
             ),
             new(
                 Resource: "schedule-assignments",
@@ -308,7 +368,8 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameEn: "Delete Schedule Assignments",
                 NameAr: "إلغاء تكليفات جداول العمل",
                 Category: "HRMS Management",
-                RequiredModule: "Hrms"
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
             ),
 
             // ── Shift Assignments ──
@@ -320,7 +381,8 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameEn: "View Shift Assignments",
                 NameAr: "عرض تكليفات الورديات",
                 Category: "HRMS Management",
-                RequiredModule: "Hrms"
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
             ),
             new(
                 Resource: "shift-assignments",
@@ -330,7 +392,8 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameEn: "Create Shift Assignments",
                 NameAr: "إسناد الورديات",
                 Category: "HRMS Management",
-                RequiredModule: "Hrms"
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
             ),
             new(
                 Resource: "shift-assignments",
@@ -340,7 +403,8 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameEn: "Update Shift Assignments",
                 NameAr: "تعديل تكليفات الورديات",
                 Category: "HRMS Management",
-                RequiredModule: "Hrms"
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
             ),
             new(
                 Resource: "shift-assignments",
@@ -350,7 +414,8 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameEn: "Delete Shift Assignments",
                 NameAr: "إلغاء تكليفات الورديات",
                 Category: "HRMS Management",
-                RequiredModule: "Hrms"
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
             ),
 
             // ── Attendance Records ──
@@ -362,7 +427,8 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameEn: "View Attendance Records",
                 NameAr: "عرض سجلات الحضور والانصراف",
                 Category: "HRMS Management",
-                RequiredModule: "Hrms"
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
             ),
             new(
                 Resource: "attendance-records",
@@ -372,7 +438,8 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameEn: "Create Attendance Records",
                 NameAr: "تسجيل الحضور والانصراف",
                 Category: "HRMS Management",
-                RequiredModule: "Hrms"
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
             ),
             new(
                 Resource: "attendance-records",
@@ -382,7 +449,8 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameEn: "Update Attendance Records",
                 NameAr: "تعديل سجلات الحضور والانصراف",
                 Category: "HRMS Management",
-                RequiredModule: "Hrms"
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
             ),
             new(
                 Resource: "attendance-records",
@@ -392,7 +460,8 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameEn: "Correct Attendance Records",
                 NameAr: "تصحيح سجلات الحضور والانصراف",
                 Category: "HRMS Management",
-                RequiredModule: "Hrms"
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
             ),
             new(
                 Resource: "attendance-records",
@@ -402,7 +471,8 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameEn: "Import Attendance Logs",
                 NameAr: "استيراد حركات الحضور",
                 Category: "HRMS Management",
-                RequiredModule: "Hrms"
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
             ),
             new(
                 Resource: "attendance-records",
@@ -412,7 +482,8 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameEn: "Approve Overtime",
                 NameAr: "اعتماد الساعات الإضافية",
                 Category: "HRMS Management",
-                RequiredModule: "Hrms"
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
             ),
             new(
                 Resource: "attendance-records",
@@ -422,7 +493,8 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameEn: "Confirm Absence",
                 NameAr: "تأكيد الغياب",
                 Category: "HRMS Management",
-                RequiredModule: "Hrms"
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
             ),
             new(
                 Resource: "attendance-reports",
@@ -432,7 +504,8 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameEn: "View Attendance Reports",
                 NameAr: "عرض تقارير الحضور والانصراف",
                 Category: "HRMS Management",
-                RequiredModule: "Hrms"
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
             ),
         };
 
@@ -448,7 +521,8 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameEn: "View Leave Types",
                 NameAr: "عرض أنواع الإجازات",
                 Category: "HRMS Management",
-                RequiredModule: "Hrms"
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
             ),
             new(
                 Resource: "leave-types",
@@ -458,7 +532,8 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameEn: "Manage Leave Types",
                 NameAr: "إدارة أنواع الإجازات",
                 Category: "HRMS Management",
-                RequiredModule: "Hrms"
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
             ),
 
             // ── Leave Balances ──
@@ -470,7 +545,8 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameEn: "View Leave Balances",
                 NameAr: "عرض أرصدة الإجازات",
                 Category: "HRMS Management",
-                RequiredModule: "Hrms"
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
             ),
             new(
                 Resource: "leave-balances",
@@ -480,7 +556,8 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameEn: "Adjust Leave Balances",
                 NameAr: "تعديل أرصدة الإجازات",
                 Category: "HRMS Management",
-                RequiredModule: "Hrms"
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
             ),
 
             // ── Leave Requests ──
@@ -492,7 +569,8 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameEn: "View Leave Requests",
                 NameAr: "عرض طلبات الإجازات",
                 Category: "HRMS Management",
-                RequiredModule: "Hrms"
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
             ),
             new(
                 Resource: "leave-requests",
@@ -502,7 +580,8 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameEn: "Create Leave Requests",
                 NameAr: "إنشاء طلبات الإجازات",
                 Category: "HRMS Management",
-                RequiredModule: "Hrms"
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
             ),
             new(
                 Resource: "leave-requests",
@@ -512,7 +591,8 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameEn: "Approve Leave Requests",
                 NameAr: "الموافقة على طلبات الإجازات",
                 Category: "HRMS Management",
-                RequiredModule: "Hrms"
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
             ),
             new(
                 Resource: "leave-requests",
@@ -522,7 +602,8 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameEn: "Reject Leave Requests",
                 NameAr: "رفض طلبات الإجازات",
                 Category: "HRMS Management",
-                RequiredModule: "Hrms"
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
             ),
             new(
                 Resource: "leave-requests",
@@ -532,7 +613,8 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameEn: "Cancel Leave Requests",
                 NameAr: "إلغاء طلبات الإجازات",
                 Category: "HRMS Management",
-                RequiredModule: "Hrms"
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
             ),
 
             // ── Leave Reports ──
@@ -544,7 +626,8 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameEn: "View Leave Reports",
                 NameAr: "عرض تقارير الإجازات",
                 Category: "HRMS Management",
-                RequiredModule: "Hrms"
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
             ),
 
             // ── Public Holidays ──
@@ -556,7 +639,8 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameEn: "View Public Holidays",
                 NameAr: "عرض العطلات الرسمية",
                 Category: "HRMS Management",
-                RequiredModule: "Hrms"
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
             ),
             new(
                 Resource: "public-holidays",
@@ -566,7 +650,8 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameEn: "Manage Public Holidays",
                 NameAr: "إدارة العطلات الرسمية",
                 Category: "HRMS Management",
-                RequiredModule: "Hrms"
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
             ),
         };
 }

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
@@ -6,11 +6,16 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Hrms.Infrastructure.Migrations.Oracle
 {
     /// <inheritdoc />
-    public partial class AddRecruitmentAndInterviews : Migration
+    public partial class AddRecruitmentAndIndexConvergence : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.DropIndex(
+                name: "IX_LEAVE_BALANCE_MOVEMENTS_TENANT_ID_IDEMPOTENCY_KEY",
+                schema: "HRMS",
+                table: "LEAVE_BALANCE_MOVEMENTS");
+
             migrationBuilder.CreateTable(
                 name: "CANDIDATES",
                 schema: "HRMS",
@@ -144,6 +149,7 @@ namespace Hrms.Infrastructure.Migrations.Oracle
                     RECOMMENDATION = table.Column<int>(type: "NUMBER(10)", nullable: false),
                     EVALUATION_SUMMARY = table.Column<string>(type: "VARCHAR2(2000)", maxLength: 2000, nullable: true),
                     RESCHEDULED_FROM_UTC = table.Column<DateTime>(type: "TIMESTAMP", nullable: true),
+                    RESCHEDULE_REASON = table.Column<string>(type: "VARCHAR2(1000)", maxLength: 1000, nullable: true),
                     CANCELLATION_REASON = table.Column<string>(type: "VARCHAR2(1000)", maxLength: 1000, nullable: true),
                     IS_DELETED = table.Column<bool>(type: "NUMBER(1)", nullable: false),
                     IS_ACTIVE = table.Column<bool>(type: "NUMBER(1)", nullable: false),
@@ -166,6 +172,12 @@ namespace Hrms.Infrastructure.Migrations.Oracle
                         principalColumn: "ID",
                         onDelete: ReferentialAction.Restrict);
                 });
+
+            migrationBuilder.CreateIndex(
+                name: "IX_LEAVE_BALANCE_MOVEMENTS_TENANT_ID_IDEMPOTENCY_KEY",
+                schema: "HRMS",
+                table: "LEAVE_BALANCE_MOVEMENTS",
+                columns: new[] { "TENANT_ID", "IDEMPOTENCY_KEY" });
 
             migrationBuilder.CreateIndex(
                 name: "IX_CANDIDATE_ACTIVITIES_CANDIDATE_ID",
@@ -238,15 +250,14 @@ namespace Hrms.Infrastructure.Migrations.Oracle
                 schema: "HRMS",
                 table: "CANDIDATES",
                 columns: new[] { "TENANT_ID", "CANDIDATE_CODE" },
-                unique: true);
+                unique: true,
+                filter: "\"TENANT_ID\" IS NOT NULL");
 
-            migrationBuilder.Sql("""
-                CREATE UNIQUE INDEX "IX_CANDIDATES_TENANT_ID_CONVERTED_STAFF_MEMBER_ID"
-                ON "HRMS"."CANDIDATES" (
-                    CASE WHEN "CONVERTED_STAFF_MEMBER_ID" IS NOT NULL THEN "TENANT_ID" END,
-                    "CONVERTED_STAFF_MEMBER_ID"
-                )
-                """);
+            migrationBuilder.CreateIndex(
+                name: "IX_CANDIDATES_TENANT_ID_CONVERTED_STAFF_MEMBER_ID",
+                schema: "HRMS",
+                table: "CANDIDATES",
+                columns: new[] { "TENANT_ID", "CONVERTED_STAFF_MEMBER_ID" });
 
             migrationBuilder.CreateIndex(
                 name: "IX_CANDIDATES_TENANT_ID_INTENDED_BRANCH_ID",
@@ -285,6 +296,18 @@ namespace Hrms.Infrastructure.Migrations.Oracle
             migrationBuilder.DropTable(
                 name: "CANDIDATES",
                 schema: "HRMS");
+
+            migrationBuilder.DropIndex(
+                name: "IX_LEAVE_BALANCE_MOVEMENTS_TENANT_ID_IDEMPOTENCY_KEY",
+                schema: "HRMS",
+                table: "LEAVE_BALANCE_MOVEMENTS");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_LEAVE_BALANCE_MOVEMENTS_TENANT_ID_IDEMPOTENCY_KEY",
+                schema: "HRMS",
+                table: "LEAVE_BALANCE_MOVEMENTS",
+                columns: new[] { "TENANT_ID", "IDEMPOTENCY_KEY" },
+                unique: true);
         }
     }
 }
