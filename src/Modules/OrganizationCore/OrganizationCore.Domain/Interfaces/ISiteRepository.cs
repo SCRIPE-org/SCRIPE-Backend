@@ -17,4 +17,13 @@ public interface ISiteRepository : IRepository<Site, Guid>
         string? search = null,
         CancellationToken ct = default
     );
+
+    Task<(IReadOnlyList<Site> Items, int TotalCount)> GetPagedSortedAsync(
+        int page,
+        int pageSize,
+        string? search,
+        string? sortBy,
+        string? sortDirection,
+        CancellationToken ct = default
+    ) => GetPagedAsync(page, pageSize, search, ct);
 }

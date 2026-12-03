@@ -138,7 +138,27 @@ public sealed class GetDepartmentsQueryHandler
         }
 
         var hasRestrictedSearch = !includeName || !includeNameEn || !includeNameAr || !includeCode;
-        var (items, totalCount) = allowedBranchIds is not null
+        var effectiveSortBy = SortCriteriaHelper.SuppressRestrictedSortBy(request.SortBy, restricted);
+        var effectiveSortDirection = effectiveSortBy is null && !string.IsNullOrWhiteSpace(request.SortBy)
+            ? null
+            : request.SortDirection;
+
+        var (items, totalCount) = (!string.IsNullOrWhiteSpace(effectiveSortBy) || !string.IsNullOrWhiteSpace(effectiveSortDirection))
+            ? await _repository.GetPagedSortedAsync(
+                request.Page,
+                request.PageSize,
+                request.Search,
+                branchId,
+                allowedBranchIds,
+                request.IsActive,
+                includeName,
+                includeNameEn,
+                includeNameAr,
+                includeCode,
+                effectiveSortBy,
+                effectiveSortDirection,
+                ct)
+            : allowedBranchIds is not null
             ? await _repository.GetPagedByBranchesAsync(
                 request.Page,
                 request.PageSize,

@@ -62,6 +62,7 @@ public class QualificationRepository : Repository<Qualification, Guid>, IQualifi
                 : query.OrderBy(e => e.AwardedOn),
             _ => query.OrderByDescending(e => e.CreatedAt),
         };
+        query = ((IOrderedQueryable<Qualification>)query).ThenBy(e => e.Id);
 
         var items = await query.Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(ct);
 

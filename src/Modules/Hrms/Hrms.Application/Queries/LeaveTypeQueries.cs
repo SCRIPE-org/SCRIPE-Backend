@@ -8,7 +8,11 @@ using Hrms.Domain.Interfaces;
 
 namespace Hrms.Application.Queries;
 
-public sealed record GetLeaveTypesQuery(bool? IsActiveOnly = null) : IQuery<Result<IReadOnlyList<LeaveTypeListResponse>>>, IRequireFeature
+public sealed record GetLeaveTypesQuery(
+    bool? IsActiveOnly = null,
+    string? SortBy = null,
+    string? SortDirection = null
+) : IQuery<Result<IReadOnlyList<LeaveTypeListResponse>>>, IRequireFeature
 {
     public string RequiredFeatureName => "Hrms.Enabled";
 }
@@ -27,7 +31,20 @@ public sealed class GetLeaveTypesQueryHandler : IRequestHandler<GetLeaveTypesQue
     public async Task<Result<IReadOnlyList<LeaveTypeListResponse>>> Handle(GetLeaveTypesQuery request, CancellationToken ct)
     {
         var items = await _repository.GetAllAsync(request.IsActiveOnly, ct);
-        var dtos = items.Select(x => x.ToListResponse(_ids)).ToList();
+        var descending = SortCriteriaHelper.IsDescending(request.SortDirection);
+        IOrderedEnumerable<Domain.Entities.LeaveType> ordered = SortCriteriaHelper.NormalizeKey(request.SortBy) switch
+        {
+            "code" => descending ? items.OrderByDescending(x => x.Code, StringComparer.OrdinalIgnoreCase) : items.OrderBy(x => x.Code, StringComparer.OrdinalIgnoreCase),
+            "nameen" => descending ? items.OrderByDescending(x => x.NameEn, StringComparer.OrdinalIgnoreCase) : items.OrderBy(x => x.NameEn, StringComparer.OrdinalIgnoreCase),
+            "namear" => descending ? items.OrderByDescending(x => x.NameAr, StringComparer.OrdinalIgnoreCase) : items.OrderBy(x => x.NameAr, StringComparer.OrdinalIgnoreCase),
+            "category" => descending ? items.OrderByDescending(x => x.Category) : items.OrderBy(x => x.Category),
+            "ispaid" => descending ? items.OrderByDescending(x => x.IsPaid) : items.OrderBy(x => x.IsPaid),
+            "isactive" => descending ? items.OrderByDescending(x => x.IsActive) : items.OrderBy(x => x.IsActive),
+            "createdat" => descending ? items.OrderByDescending(x => x.CreatedAt) : items.OrderBy(x => x.CreatedAt),
+            _ => items.OrderBy(x => x.NameEn, StringComparer.OrdinalIgnoreCase),
+        };
+
+        var dtos = ordered.ThenBy(x => x.Id).Select(x => x.ToListResponse(_ids)).ToList();
         return Result.Success<IReadOnlyList<LeaveTypeListResponse>>(dtos);
     }
 }

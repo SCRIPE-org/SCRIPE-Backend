@@ -134,6 +134,8 @@ public class StaffMemberRepository : Repository<StaffMember, Guid>, IStaffMember
             "firstname" => descending ? query.OrderByDescending(e => e.FirstName).ThenBy(e => e.Id) : query.OrderBy(e => e.FirstName).ThenBy(e => e.Id),
             "lastname" => descending ? query.OrderByDescending(e => e.LastName).ThenBy(e => e.Id) : query.OrderBy(e => e.LastName).ThenBy(e => e.Id),
             "email" => descending ? query.OrderByDescending(e => e.Email).ThenBy(e => e.Id) : query.OrderBy(e => e.Email).ThenBy(e => e.Id),
+            "phone" => descending ? query.OrderByDescending(e => e.Phone).ThenBy(e => e.Id) : query.OrderBy(e => e.Phone).ThenBy(e => e.Id),
+            "status" => descending ? query.OrderByDescending(e => e.Status).ThenBy(e => e.Id) : query.OrderBy(e => e.Status).ThenBy(e => e.Id),
             "jobtitle" => descending ? query.OrderByDescending(e => e.JobTitle).ThenBy(e => e.Id) : query.OrderBy(e => e.JobTitle).ThenBy(e => e.Id),
             _ => query.OrderByDescending(e => e.CreatedAt).ThenBy(e => e.Id),
         };
@@ -288,6 +290,8 @@ public class StaffMemberRepository : Repository<StaffMember, Guid>, IStaffMember
             "firstname" => descending ? query.OrderByDescending(e => e.FirstName).ThenBy(e => e.Id) : query.OrderBy(e => e.FirstName).ThenBy(e => e.Id),
             "lastname" => descending ? query.OrderByDescending(e => e.LastName).ThenBy(e => e.Id) : query.OrderBy(e => e.LastName).ThenBy(e => e.Id),
             "email" => descending ? query.OrderByDescending(e => e.Email).ThenBy(e => e.Id) : query.OrderBy(e => e.Email).ThenBy(e => e.Id),
+            "phone" => descending ? query.OrderByDescending(e => e.Phone).ThenBy(e => e.Id) : query.OrderBy(e => e.Phone).ThenBy(e => e.Id),
+            "status" => descending ? query.OrderByDescending(e => e.Status).ThenBy(e => e.Id) : query.OrderBy(e => e.Status).ThenBy(e => e.Id),
             "jobtitle" => descending ? query.OrderByDescending(e => e.JobTitle).ThenBy(e => e.Id) : query.OrderBy(e => e.JobTitle).ThenBy(e => e.Id),
             "hiredate" => descending ? query.OrderByDescending(e => e.HireDate).ThenBy(e => e.Id) : query.OrderBy(e => e.HireDate).ThenBy(e => e.Id),
             _ => query.OrderByDescending(e => e.CreatedAt).ThenBy(e => e.Id),

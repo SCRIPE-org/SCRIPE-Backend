@@ -32,8 +32,21 @@ public sealed class GetStaffScheduleAssignmentsQueryHandler : IRequestHandler<Ge
         }
 
         var assignments = await _assignmentRepo.GetByStaffMemberIdAsync(staffMemberId.Value, ct);
-        var responses = assignments
-            .Where(a => a.TenantId == _currentUser.TenantId)
+        var scopedSchedules = assignments.Where(a => a.TenantId == _currentUser.TenantId);
+        var scheduleDesc = SortCriteriaHelper.IsDescending(query.SortDirection);
+        IOrderedEnumerable<Domain.Entities.StaffScheduleAssignment> orderedSchedules = SortCriteriaHelper.NormalizeKey(query.SortBy) switch
+        {
+            "effectivestartdate" => scheduleDesc ? scopedSchedules.OrderByDescending(a => a.EffectiveStartDate) : scopedSchedules.OrderBy(a => a.EffectiveStartDate),
+            "effectiveenddate" => scheduleDesc ? scopedSchedules.OrderByDescending(a => a.EffectiveEndDate) : scopedSchedules.OrderBy(a => a.EffectiveEndDate),
+            "isprimary" => scheduleDesc ? scopedSchedules.OrderByDescending(a => a.IsPrimary) : scopedSchedules.OrderBy(a => a.IsPrimary),
+            "isactive" => scheduleDesc ? scopedSchedules.OrderByDescending(a => a.IsActive) : scopedSchedules.OrderBy(a => a.IsActive),
+            "workschedulename" => scheduleDesc ? scopedSchedules.OrderByDescending(a => a.WorkSchedule?.Name ?? string.Empty, StringComparer.OrdinalIgnoreCase) : scopedSchedules.OrderBy(a => a.WorkSchedule?.Name ?? string.Empty, StringComparer.OrdinalIgnoreCase),
+            "createdat" => scheduleDesc ? scopedSchedules.OrderByDescending(a => a.CreatedAt) : scopedSchedules.OrderBy(a => a.CreatedAt),
+            _ => scopedSchedules.OrderByDescending(a => a.EffectiveStartDate).ThenByDescending(a => a.CreatedAt),
+        };
+
+        var responses = orderedSchedules
+            .ThenBy(a => a.Id)
             .Select(a => new StaffScheduleAssignmentResponse(
                 _idEncryption.Encrypt(a.Id),
                 _idEncryption.Encrypt(a.StaffMemberId),
@@ -87,8 +100,19 @@ public sealed class GetStaffShiftAssignmentsQueryHandler : IRequestHandler<GetSt
             query.EndDate,
             ct);
 
-        var responses = assignments
-            .Where(a => a.TenantId == _currentUser.TenantId)
+        var scopedShifts = assignments.Where(a => a.TenantId == _currentUser.TenantId);
+        var shiftDesc = SortCriteriaHelper.IsDescending(query.SortDirection);
+        IOrderedEnumerable<Domain.Entities.StaffShiftAssignment> orderedShifts = SortCriteriaHelper.NormalizeKey(query.SortBy) switch
+        {
+            "date" => shiftDesc ? scopedShifts.OrderByDescending(a => a.Date) : scopedShifts.OrderBy(a => a.Date),
+            "shifttemplatename" => shiftDesc ? scopedShifts.OrderByDescending(a => a.ShiftTemplate?.Name ?? string.Empty, StringComparer.OrdinalIgnoreCase) : scopedShifts.OrderBy(a => a.ShiftTemplate?.Name ?? string.Empty, StringComparer.OrdinalIgnoreCase),
+            "durationhours" => shiftDesc ? scopedShifts.OrderByDescending(a => a.ShiftTemplate?.DurationHours ?? 0) : scopedShifts.OrderBy(a => a.ShiftTemplate?.DurationHours ?? 0),
+            "createdat" => shiftDesc ? scopedShifts.OrderByDescending(a => a.CreatedAt) : scopedShifts.OrderBy(a => a.CreatedAt),
+            _ => scopedShifts.OrderBy(a => a.Date).ThenBy(a => a.CreatedAt),
+        };
+
+        var responses = orderedShifts
+            .ThenBy(a => a.Id)
             .Select(a => new StaffShiftAssignmentResponse(
                 _idEncryption.Encrypt(a.Id),
                 _idEncryption.Encrypt(a.StaffMemberId),

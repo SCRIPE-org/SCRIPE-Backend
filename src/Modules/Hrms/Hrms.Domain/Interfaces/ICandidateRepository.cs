@@ -74,6 +74,34 @@ public interface ICandidateRepository : IRepository<Candidate, Guid>
             page, pageSize, search, status, null, intendedDepartmentId, jobDefinitionId, source,
             includeFullName, includeCandidateCode, includeEmail, includePhone, includeAppliedJobTitle, ct);
 
+    Task<(IReadOnlyList<Candidate> Items, int TotalCount)> GetPagedSortedAsync(
+        int page,
+        int pageSize,
+        string? search,
+        CandidateStatus? status,
+        Guid? intendedBranchId,
+        IReadOnlyCollection<Guid>? allowedIntendedBranchIds,
+        Guid? intendedDepartmentId,
+        Guid? jobDefinitionId,
+        string? source,
+        bool includeFullName,
+        bool includeCandidateCode,
+        bool includeEmail,
+        bool includePhone,
+        bool includeAppliedJobTitle,
+        string? sortBy,
+        string? sortDirection,
+        CancellationToken ct = default) =>
+        allowedIntendedBranchIds is not null
+            ? GetPagedByBranchesAsync(
+                page, pageSize, search, status, allowedIntendedBranchIds, intendedDepartmentId, jobDefinitionId, source,
+                includeFullName, includeCandidateCode, includeEmail, includePhone, includeAppliedJobTitle, ct)
+            : (!string.IsNullOrWhiteSpace(search) && (!includeFullName || !includeCandidateCode || !includeEmail || !includePhone || !includeAppliedJobTitle))
+                ? GetPagedFilteredAsync(
+                    page, pageSize, search, status, intendedBranchId, intendedDepartmentId, jobDefinitionId, source,
+                    includeFullName, includeCandidateCode, includeEmail, includePhone, includeAppliedJobTitle, ct)
+                : GetPagedAsync(page, pageSize, search, status, intendedBranchId, intendedDepartmentId, jobDefinitionId, source, ct);
+
     /// <summary>
     /// Atomically marks an Accepted, unconverted candidate as converted to the given staff member.
     /// Returns false if the candidate was already converted or is not eligible.

@@ -44,6 +44,8 @@ public class CandidatesController : ControllerBase
         [FromQuery] string? intendedDepartmentId = null,
         [FromQuery] string? jobDefinitionId = null,
         [FromQuery] string? source = null,
+        [FromQuery] string? sortBy = null,
+        [FromQuery] string? sortDirection = null,
         CancellationToken ct = default)
     {
         pageSize = Math.Min(pageSize, 100);
@@ -56,7 +58,9 @@ public class CandidatesController : ControllerBase
             IntendedBranchId: intendedBranchId,
             IntendedDepartmentId: intendedDepartmentId,
             JobDefinitionId: jobDefinitionId,
-            Source: source), ct);
+            Source: source,
+            SortBy: sortBy,
+            SortDirection: sortDirection), ct);
 
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }

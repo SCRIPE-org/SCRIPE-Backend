@@ -36,9 +36,13 @@ public class EmploymentContractsController : ControllerBase
     /// </summary>
     [HttpGet("staff/{staffMemberId}")]
     [PermissionRequired("employment-contracts.view")]
-    public async Task<IActionResult> GetByStaffMember(string staffMemberId, CancellationToken ct = default)
+    public async Task<IActionResult> GetByStaffMember(
+        string staffMemberId,
+        [FromQuery] string? sortBy = null,
+        [FromQuery] string? sortDirection = null,
+        CancellationToken ct = default)
     {
-        var result = await _mediator.Send(new GetEmploymentContractsByStaffMemberQuery(staffMemberId), ct);
+        var result = await _mediator.Send(new GetEmploymentContractsByStaffMemberQuery(staffMemberId, sortBy, sortDirection), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
@@ -58,9 +62,13 @@ public class EmploymentContractsController : ControllerBase
     /// </summary>
     [HttpGet("expiring")]
     [PermissionRequired("employment-contracts.view")]
-    public async Task<IActionResult> GetExpiring([FromQuery] int withinDays = 30, CancellationToken ct = default)
+    public async Task<IActionResult> GetExpiring(
+        [FromQuery] int withinDays = 30,
+        [FromQuery] string? sortBy = null,
+        [FromQuery] string? sortDirection = null,
+        CancellationToken ct = default)
     {
-        var result = await _mediator.Send(new GetExpiringContractsQuery(withinDays), ct);
+        var result = await _mediator.Send(new GetExpiringContractsQuery(withinDays, sortBy, sortDirection), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 

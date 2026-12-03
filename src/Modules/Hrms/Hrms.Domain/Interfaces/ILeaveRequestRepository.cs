@@ -34,6 +34,24 @@ public interface ILeaveRequestRepository : IRepository<LeaveRequest, Guid>
         CancellationToken ct = default) =>
         GetPagedAsync(tenantId, staffMemberId, null, leaveTypeId, status, fromDate, toDate, page, pageSize, ct);
 
+    Task<(IReadOnlyList<LeaveRequest> Items, int TotalCount)> GetPagedSortedAsync(
+        Guid? tenantId,
+        Guid? staffMemberId,
+        Guid? branchId,
+        IReadOnlyCollection<Guid>? allowedBranchIds,
+        Guid? leaveTypeId,
+        LeaveRequestStatus? status,
+        DateOnly? fromDate,
+        DateOnly? toDate,
+        int page,
+        int pageSize,
+        string? sortBy,
+        string? sortDirection,
+        CancellationToken ct = default) =>
+        allowedBranchIds is not null
+            ? GetPagedByBranchesAsync(tenantId, staffMemberId, allowedBranchIds, leaveTypeId, status, fromDate, toDate, page, pageSize, ct)
+            : GetPagedAsync(tenantId, staffMemberId, branchId, leaveTypeId, status, fromDate, toDate, page, pageSize, ct);
+
     Task<bool> HasOverlappingRequestAsync(
         Guid tenantId,
         Guid staffMemberId,

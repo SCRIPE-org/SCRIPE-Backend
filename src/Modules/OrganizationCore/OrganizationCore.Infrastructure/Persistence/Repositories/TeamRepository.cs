@@ -1,3 +1,4 @@
+using Core.Application.Common;
 using Core.Domain.Specifications;
 using Core.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -21,7 +22,16 @@ public class TeamRepository : Repository<Team, Guid>, ITeamRepository
         int pageSize,
         string? search = null,
         CancellationToken ct = default
-    ) => GetPagedCoreAsync(page, pageSize, search, tenantIds: null, includePlatformRows: true, ct);
+    ) => GetPagedCoreAsync(page, pageSize, search, sortBy: null, sortDirection: null, tenantIds: null, includePlatformRows: true, ct);
+
+    public Task<(IReadOnlyList<Team> Items, int TotalCount)> GetPagedSortedAsync(
+        int page,
+        int pageSize,
+        string? search,
+        string? sortBy,
+        string? sortDirection,
+        CancellationToken ct = default
+    ) => GetPagedCoreAsync(page, pageSize, search, sortBy, sortDirection, tenantIds: null, includePlatformRows: true, ct);
 
     public Task<(IReadOnlyList<Team> Items, int TotalCount)> GetLookupPagedAsync(
         int page,
@@ -30,7 +40,7 @@ public class TeamRepository : Repository<Team, Guid>, ITeamRepository
         IReadOnlyList<Guid>? tenantIds,
         bool includePlatformRows,
         CancellationToken ct = default
-    ) => GetPagedCoreAsync(page, pageSize, search, tenantIds, includePlatformRows, ct);
+    ) => GetPagedCoreAsync(page, pageSize, search, sortBy: null, sortDirection: null, tenantIds, includePlatformRows, ct);
 
     public async Task<Team?> GetLookupByIdAsync(
         Guid teamId,
@@ -65,6 +75,8 @@ public class TeamRepository : Repository<Team, Guid>, ITeamRepository
         int page,
         int pageSize,
         string? search,
+        string? sortBy,
+        string? sortDirection,
         IReadOnlyList<Guid>? tenantIds,
         bool includePlatformRows,
         CancellationToken ct
@@ -101,8 +113,16 @@ public class TeamRepository : Repository<Team, Guid>, ITeamRepository
 
         var totalCount = await query.CountAsync(ct);
 
-        var items = await query
-            .OrderByDescending(e => e.CreatedAt)
+        var descending = SortCriteriaHelper.IsDescending(sortDirection);
+        IOrderedQueryable<Team> ordered = SortCriteriaHelper.NormalizeKey(sortBy) switch
+        {
+            "name" => descending ? query.OrderByDescending(e => e.Name) : query.OrderBy(e => e.Name),
+            "isactive" => descending ? query.OrderByDescending(e => e.IsActive) : query.OrderBy(e => e.IsActive),
+            "createdat" => descending ? query.OrderByDescending(e => e.CreatedAt) : query.OrderBy(e => e.CreatedAt),
+            _ => query.OrderByDescending(e => e.CreatedAt),
+        };
+
+        var items = await ordered
             .ThenBy(e => e.Id)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)

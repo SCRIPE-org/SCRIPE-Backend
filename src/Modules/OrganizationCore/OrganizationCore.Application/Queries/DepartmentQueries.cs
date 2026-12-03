@@ -14,7 +14,9 @@ public sealed record GetDepartmentsQuery(
     int PageSize = 20,
     string? Search = null,
     string? BranchId = null,
-    bool? IsActive = null
+    bool? IsActive = null,
+    string? SortBy = null,
+    string? SortDirection = null
 ) : IQuery<Result<PagedResult<DepartmentListResponse>>>, IRequireFeature
 {
     public string RequiredFeatureName => "OrganizationCore.Enabled";

@@ -36,9 +36,13 @@ public class StaffDocumentsController : ControllerBase
     /// </summary>
     [HttpGet("staff/{staffMemberId}")]
     [PermissionRequired("employee-documents.view")]
-    public async Task<IActionResult> GetByStaffMember(string staffMemberId, CancellationToken ct = default)
+    public async Task<IActionResult> GetByStaffMember(
+        string staffMemberId,
+        [FromQuery] string? sortBy = null,
+        [FromQuery] string? sortDirection = null,
+        CancellationToken ct = default)
     {
-        var result = await _mediator.Send(new GetStaffDocumentsByStaffMemberQuery(staffMemberId), ct);
+        var result = await _mediator.Send(new GetStaffDocumentsByStaffMemberQuery(staffMemberId, sortBy, sortDirection), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 

@@ -14,7 +14,9 @@ namespace Hrms.Application.Queries.Compensation;
 public sealed record GetStaffCompensationComponentsQuery(
     string StaffMemberId,
     CompensationComponentCategory? Category = null,
-    bool ActiveOnly = false
+    bool ActiveOnly = false,
+    string? SortBy = null,
+    string? SortDirection = null
 ) : IQuery<Result<IReadOnlyList<CompensationComponentResponse>>>, IRequireFeature
 {
     public string RequiredFeatureName => "Hrms.Enabled";
@@ -76,7 +78,26 @@ public sealed class GetStaffCompensationComponentsQueryHandler : IRequestHandler
                             _currentUser.HasPermission("compensation-components.view") ||
                             _currentUser.HasPermission("compensation.view");
 
-        var dtos = components.Select(c =>
+        var effectiveSortBy = SortCriteriaHelper.SuppressRestrictedSortBy(
+            query.SortBy,
+            null,
+            canViewAmount ? Array.Empty<string>() : new[] { "amount" });
+        var descending = SortCriteriaHelper.IsDescending(query.SortDirection);
+        IOrderedEnumerable<Domain.Entities.CompensationComponent> ordered = effectiveSortBy switch
+        {
+            "title" => descending ? components.OrderByDescending(c => c.Title, StringComparer.OrdinalIgnoreCase) : components.OrderBy(c => c.Title, StringComparer.OrdinalIgnoreCase),
+            "code" => descending ? components.OrderByDescending(c => c.Code, StringComparer.OrdinalIgnoreCase) : components.OrderBy(c => c.Code, StringComparer.OrdinalIgnoreCase),
+            "category" => descending ? components.OrderByDescending(c => c.Category) : components.OrderBy(c => c.Category),
+            "frequency" => descending ? components.OrderByDescending(c => c.Frequency) : components.OrderBy(c => c.Frequency),
+            "amount" => descending ? components.OrderByDescending(c => c.Amount) : components.OrderBy(c => c.Amount),
+            "effectivefrom" => descending ? components.OrderByDescending(c => c.EffectiveFrom) : components.OrderBy(c => c.EffectiveFrom),
+            "effectiveto" => descending ? components.OrderByDescending(c => c.EffectiveTo) : components.OrderBy(c => c.EffectiveTo),
+            "status" => descending ? components.OrderByDescending(c => c.Status) : components.OrderBy(c => c.Status),
+            "createdat" => descending ? components.OrderByDescending(c => c.CreatedAt) : components.OrderBy(c => c.CreatedAt),
+            _ => components.OrderByDescending(c => c.EffectiveFrom).ThenByDescending(c => c.CreatedAt),
+        };
+
+        var dtos = ordered.ThenBy(c => c.Id).Select(c =>
         {
             var res = c.ToResponse(_ids);
             return canViewAmount ? res : res with { Amount = null };

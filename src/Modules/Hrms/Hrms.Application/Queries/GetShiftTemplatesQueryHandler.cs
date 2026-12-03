@@ -1,4 +1,5 @@
 using Core.Application.Common;
+using Core.Application.Abstractions;
 using AstraFlow.Mapper;
 using AstraFlow.Mediator;
 using Hrms.Application.DTOs;
@@ -12,25 +13,45 @@ public sealed class GetShiftTemplatesQueryHandler
 {
     private readonly IShiftTemplateRepository _repository;
     private readonly SecureIdMapper _ids;
+    private readonly IRestrictedFieldsResolver? _restrictedFieldsResolver;
 
     public GetShiftTemplatesQueryHandler(
         IShiftTemplateRepository repository,
-        SecureIdMapper ids)
+        SecureIdMapper ids,
+        IRestrictedFieldsResolver? restrictedFieldsResolver = null)
     {
         _repository = repository;
         _ids = ids;
+        _restrictedFieldsResolver = restrictedFieldsResolver;
     }
 
     public async Task<Result<PagedResult<ShiftTemplateListResponse>>> Handle(
         GetShiftTemplatesQuery request,
         CancellationToken ct)
     {
-        var (items, totalCount) = await _repository.GetPagedAsync(
-            request.Page,
-            request.PageSize,
-            request.Search,
-            request.IsActive,
-            ct);
+        var restricted = _restrictedFieldsResolver is not null
+            ? await _restrictedFieldsResolver.GetRestrictedFieldsAsync("shift-templates", ct)
+            : null;
+        var effectiveSortBy = SortCriteriaHelper.SuppressRestrictedSortBy(request.SortBy, restricted);
+        var effectiveSortDirection = effectiveSortBy is null && !string.IsNullOrWhiteSpace(request.SortBy)
+            ? null
+            : request.SortDirection;
+
+        var (items, totalCount) = !string.IsNullOrWhiteSpace(effectiveSortBy) || !string.IsNullOrWhiteSpace(effectiveSortDirection)
+            ? await _repository.GetPagedSortedAsync(
+                request.Page,
+                request.PageSize,
+                request.Search,
+                request.IsActive,
+                effectiveSortBy,
+                effectiveSortDirection,
+                ct)
+            : await _repository.GetPagedAsync(
+                request.Page,
+                request.PageSize,
+                request.Search,
+                request.IsActive,
+                ct);
 
         var dtos = items.Select(x => x.ToListResponse(_ids)).ToList();
         return new PagedResult<ShiftTemplateListResponse>(

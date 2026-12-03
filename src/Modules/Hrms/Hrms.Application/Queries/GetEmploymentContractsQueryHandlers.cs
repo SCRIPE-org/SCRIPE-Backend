@@ -59,8 +59,25 @@ public sealed class GetEmploymentContractsByStaffMemberQueryHandler : IRequestHa
 
         var contracts = await _contractRepository.GetByStaffMemberIdAsync(staff.Id, ct);
         var canViewSalary = _currentUser.IsSuperAdmin || _currentUser.HasPermission("employment-contracts.view-salary");
+        var effectiveSortBy = SortCriteriaHelper.SuppressRestrictedSortBy(
+            request.SortBy,
+            null,
+            canViewSalary ? Array.Empty<string>() : new[] { "basesalary" });
+        var descending = SortCriteriaHelper.IsDescending(request.SortDirection);
+        IOrderedEnumerable<EmploymentContract> orderedContracts = effectiveSortBy switch
+        {
+            "contractnumber" => descending ? contracts.OrderByDescending(c => c.ContractNumber, StringComparer.OrdinalIgnoreCase) : contracts.OrderBy(c => c.ContractNumber, StringComparer.OrdinalIgnoreCase),
+            "contracttype" => descending ? contracts.OrderByDescending(c => c.ContractType) : contracts.OrderBy(c => c.ContractType),
+            "status" => descending ? contracts.OrderByDescending(c => c.Status) : contracts.OrderBy(c => c.Status),
+            "startdate" => descending ? contracts.OrderByDescending(c => c.StartDate) : contracts.OrderBy(c => c.StartDate),
+            "enddate" => descending ? contracts.OrderByDescending(c => c.EndDate) : contracts.OrderBy(c => c.EndDate),
+            "basesalary" => descending ? contracts.OrderByDescending(c => c.BaseSalary) : contracts.OrderBy(c => c.BaseSalary),
+            "isactive" => descending ? contracts.OrderByDescending(c => c.IsActive) : contracts.OrderBy(c => c.IsActive),
+            "createdat" => descending ? contracts.OrderByDescending(c => c.CreatedAt) : contracts.OrderBy(c => c.CreatedAt),
+            _ => contracts.OrderByDescending(c => c.StartDate).ThenByDescending(c => c.CreatedAt),
+        };
 
-        var dtos = contracts.Select(c =>
+        var dtos = orderedContracts.ThenBy(c => c.Id).Select(c =>
         {
             var res = c.ToResponse(_ids);
             return canViewSalary ? res : res with { BaseSalary = null };
@@ -167,8 +184,24 @@ public sealed class GetExpiringContractsQueryHandler : IRequestHandler<GetExpiri
         }
 
         var canViewSalary = _currentUser.IsSuperAdmin || _currentUser.HasPermission("employment-contracts.view-salary");
+        var effectiveSortBy = SortCriteriaHelper.SuppressRestrictedSortBy(
+            request.SortBy,
+            null,
+            canViewSalary ? Array.Empty<string>() : new[] { "basesalary" });
+        var descending = SortCriteriaHelper.IsDescending(request.SortDirection);
+        IOrderedEnumerable<EmploymentContract> orderedContracts = effectiveSortBy switch
+        {
+            "contractnumber" => descending ? contracts.OrderByDescending(c => c.ContractNumber, StringComparer.OrdinalIgnoreCase) : contracts.OrderBy(c => c.ContractNumber, StringComparer.OrdinalIgnoreCase),
+            "contracttype" => descending ? contracts.OrderByDescending(c => c.ContractType) : contracts.OrderBy(c => c.ContractType),
+            "startdate" => descending ? contracts.OrderByDescending(c => c.StartDate) : contracts.OrderBy(c => c.StartDate),
+            "enddate" => descending ? contracts.OrderByDescending(c => c.EndDate) : contracts.OrderBy(c => c.EndDate),
+            "basesalary" => descending ? contracts.OrderByDescending(c => c.BaseSalary) : contracts.OrderBy(c => c.BaseSalary),
+            "status" => descending ? contracts.OrderByDescending(c => c.Status) : contracts.OrderBy(c => c.Status),
+            "createdat" => descending ? contracts.OrderByDescending(c => c.CreatedAt) : contracts.OrderBy(c => c.CreatedAt),
+            _ => contracts.OrderBy(c => c.EndDate),
+        };
 
-        var dtos = contracts.Select(c =>
+        var dtos = orderedContracts.ThenBy(c => c.Id).Select(c =>
         {
             var res = c.ToResponse(_ids);
             return canViewSalary ? res : res with { BaseSalary = null };

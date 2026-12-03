@@ -17,7 +17,9 @@ public sealed record GetLeaveBalancesQuery(
     string? DepartmentId = null,
     string? Search = null,
     int Page = 1,
-    int PageSize = 20
+    int PageSize = 20,
+    string? SortBy = null,
+    string? SortDirection = null
 ) : IQuery<Result<PagedResult<LeaveBalanceListResponse>>>, IRequireFeature
 {
     public string RequiredFeatureName => "Hrms.Enabled";
@@ -90,7 +92,19 @@ public sealed class GetLeaveBalancesQueryHandler
                 request.PageSize);
         }
 
-        var (items, totalCount) = allowedBranchIds is not null
+        var (items, totalCount) = (!string.IsNullOrWhiteSpace(request.SortBy) || !string.IsNullOrWhiteSpace(request.SortDirection))
+            ? await _balanceRepository.GetPagedSortedAsync(
+                request.Year,
+                branchId,
+                allowedBranchIds,
+                deptId,
+                request.Search,
+                request.Page,
+                request.PageSize,
+                request.SortBy,
+                request.SortDirection,
+                ct)
+            : allowedBranchIds is not null
             ? await _balanceRepository.GetPagedByBranchesAsync(
                 request.Year,
                 allowedBranchIds,
@@ -235,7 +249,12 @@ public sealed class GetStaffLeaveBalanceQueryHandler
     }
 }
 
-public sealed record GetLeaveBalanceMovementsQuery(string StaffMemberId, int Year)
+public sealed record GetLeaveBalanceMovementsQuery(
+    string StaffMemberId,
+    int Year,
+    string? SortBy = null,
+    string? SortDirection = null
+)
     : IQuery<Result<IReadOnlyList<LeaveBalanceMovementResponse>>>, IRequireFeature
 {
     public string RequiredFeatureName => "Hrms.Enabled";
@@ -268,7 +287,17 @@ public sealed class GetLeaveBalanceMovementsQueryHandler
         }
 
         var movements = await _movementRepository.GetByStaffAndYearAsync(staffId.Value, request.Year, ct);
-        var dtos = movements.Select(m => m.ToResponse(_ids)).ToList();
+        var descending = SortCriteriaHelper.IsDescending(request.SortDirection);
+        IOrderedEnumerable<LeaveBalanceMovement> ordered = SortCriteriaHelper.NormalizeKey(request.SortBy) switch
+        {
+            "createdat" => descending ? movements.OrderByDescending(m => m.CreatedAt) : movements.OrderBy(m => m.CreatedAt),
+            "movementtype" => descending ? movements.OrderByDescending(m => m.MovementType) : movements.OrderBy(m => m.MovementType),
+            "amountdays" => descending ? movements.OrderByDescending(m => m.AmountDays) : movements.OrderBy(m => m.AmountDays),
+            "balanceafter" => descending ? movements.OrderByDescending(m => m.BalanceAfter) : movements.OrderBy(m => m.BalanceAfter),
+            _ => movements.OrderByDescending(m => m.CreatedAt),
+        };
+
+        var dtos = ordered.ThenBy(m => m.Id).Select(m => m.ToResponse(_ids)).ToList();
         return Result.Success<IReadOnlyList<LeaveBalanceMovementResponse>>(dtos);
     }
 }

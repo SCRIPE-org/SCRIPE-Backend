@@ -36,7 +36,11 @@ public sealed record GetStaffMemberByIdQuery(string Id) : IQuery<Result<StaffMem
 /// <summary>
 /// Get dated employment lifecycle history for a staff member
 /// </summary>
-public sealed record GetStaffMemberHistoryQuery(string StaffMemberId) : IQuery<Result<IReadOnlyList<EmploymentLifecycleChangeResponse>>>, IRequireFeature
+public sealed record GetStaffMemberHistoryQuery(
+    string StaffMemberId,
+    string? SortBy = null,
+    string? SortDirection = null
+) : IQuery<Result<IReadOnlyList<EmploymentLifecycleChangeResponse>>>, IRequireFeature
 {
     public string RequiredFeatureName => "Hrms.Enabled";
 }

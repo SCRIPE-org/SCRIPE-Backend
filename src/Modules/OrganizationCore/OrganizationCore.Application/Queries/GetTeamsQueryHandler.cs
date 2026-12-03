@@ -48,12 +48,24 @@ public sealed class GetTeamsQueryHandler
                 request.PageSize);
         }
 
-        var (items, totalCount) = await _repository.GetPagedAsync(
-            request.Page,
-            request.PageSize,
-            request.Search,
-            ct
-        );
+        var effectiveSortBy = SortCriteriaHelper.SuppressRestrictedSortBy(request.SortBy, restricted);
+        var effectiveSortDirection = effectiveSortBy is null && !string.IsNullOrWhiteSpace(request.SortBy)
+            ? null
+            : request.SortDirection;
+
+        var (items, totalCount) = !string.IsNullOrWhiteSpace(effectiveSortBy) || !string.IsNullOrWhiteSpace(effectiveSortDirection)
+            ? await _repository.GetPagedSortedAsync(
+                request.Page,
+                request.PageSize,
+                request.Search,
+                effectiveSortBy,
+                effectiveSortDirection,
+                ct)
+            : await _repository.GetPagedAsync(
+                request.Page,
+                request.PageSize,
+                request.Search,
+                ct);
 
         var dtos = items.Select(item => item.ToListResponse(_ids)).ToList();
         return new PagedResult<TeamListResponse>(dtos, totalCount, request.Page, request.PageSize);

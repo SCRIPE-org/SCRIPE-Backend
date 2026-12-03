@@ -1,3 +1,4 @@
+using Core.Application.Common;
 using Core.Domain.Specifications;
 using Core.Infrastructure.Persistence;
 using Hrms.Domain.Entities;
@@ -34,7 +35,7 @@ public class LeaveBalanceRepository : Repository<LeaveBalance, Guid>, ILeaveBala
         int page = 1,
         int pageSize = 20,
         CancellationToken ct = default) =>
-        GetPagedCoreAsync(year, branchId, allowedBranchIds: null, departmentId, search, page, pageSize, ct);
+        GetPagedCoreAsync(year, branchId, allowedBranchIds: null, departmentId, search, page, pageSize, sortBy: null, sortDirection: null, ct);
 
     public Task<(IReadOnlyList<LeaveBalance> Items, int TotalCount)> GetPagedByBranchesAsync(
         int year,
@@ -44,7 +45,20 @@ public class LeaveBalanceRepository : Repository<LeaveBalance, Guid>, ILeaveBala
         int page,
         int pageSize,
         CancellationToken ct = default) =>
-        GetPagedCoreAsync(year, branchId: null, allowedBranchIds, departmentId, search, page, pageSize, ct);
+        GetPagedCoreAsync(year, branchId: null, allowedBranchIds, departmentId, search, page, pageSize, sortBy: null, sortDirection: null, ct);
+
+    public Task<(IReadOnlyList<LeaveBalance> Items, int TotalCount)> GetPagedSortedAsync(
+        int year,
+        Guid? branchId,
+        IReadOnlyCollection<Guid>? allowedBranchIds,
+        Guid? departmentId,
+        string? search,
+        int page,
+        int pageSize,
+        string? sortBy,
+        string? sortDirection,
+        CancellationToken ct = default) =>
+        GetPagedCoreAsync(year, branchId, allowedBranchIds, departmentId, search, page, pageSize, sortBy, sortDirection, ct);
 
     private async Task<(IReadOnlyList<LeaveBalance> Items, int TotalCount)> GetPagedCoreAsync(
         int year,
@@ -54,6 +68,8 @@ public class LeaveBalanceRepository : Repository<LeaveBalance, Guid>, ILeaveBala
         string? search,
         int page,
         int pageSize,
+        string? sortBy,
+        string? sortDirection,
         CancellationToken ct)
     {
         if (page < 1) page = 1;
@@ -109,8 +125,29 @@ public class LeaveBalanceRepository : Repository<LeaveBalance, Guid>, ILeaveBala
             return (Array.Empty<LeaveBalance>(), totalCount);
         }
 
-        var items = await query
-            .OrderByDescending(b => b.CreatedAt)
+        var descending = SortCriteriaHelper.IsDescending(sortDirection);
+        IOrderedQueryable<LeaveBalance> ordered = SortCriteriaHelper.NormalizeKey(sortBy) switch
+        {
+            "employeecode" => descending
+                ? query.OrderByDescending(b => Context.Set<StaffMember>().Where(s => s.Id == b.StaffMemberId).Select(s => s.EmployeeCode).FirstOrDefault())
+                : query.OrderBy(b => Context.Set<StaffMember>().Where(s => s.Id == b.StaffMemberId).Select(s => s.EmployeeCode).FirstOrDefault()),
+            "stafffullname" => descending
+                ? query.OrderByDescending(b => Context.Set<StaffMember>().Where(s => s.Id == b.StaffMemberId).Select(s => s.FirstName + " " + s.LastName).FirstOrDefault())
+                : query.OrderBy(b => Context.Set<StaffMember>().Where(s => s.Id == b.StaffMemberId).Select(s => s.FirstName + " " + s.LastName).FirstOrDefault()),
+            "entitleddays" => descending ? query.OrderByDescending(b => b.EntitledDays) : query.OrderBy(b => b.EntitledDays),
+            "openingbalancedays" => descending ? query.OrderByDescending(b => b.OpeningBalanceDays) : query.OrderBy(b => b.OpeningBalanceDays),
+            "carriedoverdays" => descending ? query.OrderByDescending(b => b.CarriedOverDays) : query.OrderBy(b => b.CarriedOverDays),
+            "adjusteddays" => descending ? query.OrderByDescending(b => b.AdjustedDays) : query.OrderBy(b => b.AdjustedDays),
+            "useddays" => descending ? query.OrderByDescending(b => b.UsedDays) : query.OrderBy(b => b.UsedDays),
+            "remainingdays" => descending
+                ? query.OrderByDescending(b => b.EntitledDays + b.OpeningBalanceDays + b.CarriedOverDays + b.AdjustedDays - b.UsedDays)
+                : query.OrderBy(b => b.EntitledDays + b.OpeningBalanceDays + b.CarriedOverDays + b.AdjustedDays - b.UsedDays),
+            "requiresreview" => descending ? query.OrderByDescending(b => b.RequiresReview) : query.OrderBy(b => b.RequiresReview),
+            _ => query.OrderBy(b => Context.Set<StaffMember>().Where(s => s.Id == b.StaffMemberId).Select(s => s.FirstName + " " + s.LastName).FirstOrDefault()),
+        };
+
+        var items = await ordered
+            .ThenBy(b => b.Id)
             .Skip((int)offset)
             .Take(pageSize)
             .ToListAsync(ct);

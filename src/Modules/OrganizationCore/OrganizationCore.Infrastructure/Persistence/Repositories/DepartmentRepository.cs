@@ -1,3 +1,4 @@
+using Core.Application.Common;
 using Core.Domain.Specifications;
 using Core.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -25,7 +26,7 @@ public class DepartmentRepository : Repository<Department, Guid>, IDepartmentRep
         CancellationToken ct = default) =>
         GetPagedCoreAsync(
             page, pageSize, search, branchId, allowedBranchIds: null, isActive,
-            includeName: true, includeNameEn: true, includeNameAr: true, includeCode: true, ct);
+            includeName: true, includeNameEn: true, includeNameAr: true, includeCode: true, sortBy: null, sortDirection: null, ct);
 
     public Task<(IReadOnlyList<Department> Items, int TotalCount)> GetPagedFilteredAsync(
         int page,
@@ -40,7 +41,7 @@ public class DepartmentRepository : Repository<Department, Guid>, IDepartmentRep
         CancellationToken ct = default) =>
         GetPagedCoreAsync(
             page, pageSize, search, branchId, allowedBranchIds: null, isActive,
-            includeName, includeNameEn, includeNameAr, includeCode, ct);
+            includeName, includeNameEn, includeNameAr, includeCode, sortBy: null, sortDirection: null, ct);
 
     public async Task<IReadOnlyList<Guid>?> GetDistinctBranchIdsAsync(CancellationToken ct = default) =>
         await AsNoTracking()
@@ -62,7 +63,25 @@ public class DepartmentRepository : Repository<Department, Guid>, IDepartmentRep
         CancellationToken ct = default) =>
         GetPagedCoreAsync(
             page, pageSize, search, branchId: null, allowedBranchIds, isActive,
-            includeName, includeNameEn, includeNameAr, includeCode, ct);
+            includeName, includeNameEn, includeNameAr, includeCode, sortBy: null, sortDirection: null, ct);
+
+    public Task<(IReadOnlyList<Department> Items, int TotalCount)> GetPagedSortedAsync(
+        int page,
+        int pageSize,
+        string? search,
+        Guid? branchId,
+        IReadOnlyCollection<Guid>? allowedBranchIds,
+        bool? isActive,
+        bool includeName,
+        bool includeNameEn,
+        bool includeNameAr,
+        bool includeCode,
+        string? sortBy,
+        string? sortDirection,
+        CancellationToken ct = default) =>
+        GetPagedCoreAsync(
+            page, pageSize, search, branchId, allowedBranchIds, isActive,
+            includeName, includeNameEn, includeNameAr, includeCode, sortBy, sortDirection, ct);
 
     private async Task<(IReadOnlyList<Department> Items, int TotalCount)> GetPagedCoreAsync(
         int page,
@@ -75,6 +94,8 @@ public class DepartmentRepository : Repository<Department, Guid>, IDepartmentRep
         bool includeNameEn,
         bool includeNameAr,
         bool includeCode,
+        string? sortBy,
+        string? sortDirection,
         CancellationToken ct)
     {
         // Clamp paging before Skip/Take. The controller only caps the upper bound of
@@ -116,8 +137,20 @@ public class DepartmentRepository : Repository<Department, Guid>, IDepartmentRep
 
         var totalCount = await query.CountAsync(ct);
 
-        var items = await query
-            .OrderByDescending(e => e.CreatedAt)
+        var descending = SortCriteriaHelper.IsDescending(sortDirection);
+        IOrderedQueryable<Department> ordered = SortCriteriaHelper.NormalizeKey(sortBy) switch
+        {
+            "code" => descending ? query.OrderByDescending(e => e.Code) : query.OrderBy(e => e.Code),
+            "name" => descending ? query.OrderByDescending(e => e.Name) : query.OrderBy(e => e.Name),
+            "nameen" => descending ? query.OrderByDescending(e => e.NameEn) : query.OrderBy(e => e.NameEn),
+            "namear" => descending ? query.OrderByDescending(e => e.NameAr) : query.OrderBy(e => e.NameAr),
+            "isactive" => descending ? query.OrderByDescending(e => e.IsActive) : query.OrderBy(e => e.IsActive),
+            "createdat" => descending ? query.OrderByDescending(e => e.CreatedAt) : query.OrderBy(e => e.CreatedAt),
+            _ => query.OrderByDescending(e => e.CreatedAt),
+        };
+
+        var items = await ordered
+            .ThenBy(e => e.Id)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .ToListAsync(ct);

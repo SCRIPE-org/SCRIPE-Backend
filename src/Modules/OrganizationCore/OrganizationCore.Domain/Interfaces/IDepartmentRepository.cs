@@ -50,6 +50,26 @@ public interface IDepartmentRepository : IRepository<Department, Guid>
         CancellationToken ct = default) =>
         GetPagedFilteredAsync(page, pageSize, search, null, isActive, includeName, includeNameEn, includeNameAr, includeCode, ct);
 
+    Task<(IReadOnlyList<Department> Items, int TotalCount)> GetPagedSortedAsync(
+        int page,
+        int pageSize,
+        string? search,
+        Guid? branchId,
+        IReadOnlyCollection<Guid>? allowedBranchIds,
+        bool? isActive,
+        bool includeName,
+        bool includeNameEn,
+        bool includeNameAr,
+        bool includeCode,
+        string? sortBy,
+        string? sortDirection,
+        CancellationToken ct = default) =>
+        allowedBranchIds is not null
+            ? GetPagedByBranchesAsync(page, pageSize, search, allowedBranchIds, isActive, includeName, includeNameEn, includeNameAr, includeCode, ct)
+            : (!string.IsNullOrWhiteSpace(search) && (!includeName || !includeNameEn || !includeNameAr || !includeCode))
+                ? GetPagedFilteredAsync(page, pageSize, search, branchId, isActive, includeName, includeNameEn, includeNameAr, includeCode, ct)
+                : GetPagedAsync(page, pageSize, search, branchId, isActive, ct);
+
     /// <summary>
     /// Get a non-deleted department by ID with Branch and ParentDepartment navigation properties loaded (read-only).
     /// </summary>

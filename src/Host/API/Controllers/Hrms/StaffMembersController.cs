@@ -297,9 +297,13 @@ public class StaffMembersController : ControllerBase
     /// </summary>
     [HttpGet("{id}/history")]
     [PermissionRequired("staff-members.view")]
-    public async Task<IActionResult> GetHistory(string id, CancellationToken ct = default)
+    public async Task<IActionResult> GetHistory(
+        string id,
+        [FromQuery] string? sortBy = null,
+        [FromQuery] string? sortDirection = null,
+        CancellationToken ct = default)
     {
-        var query = new GetStaffMemberHistoryQuery(id);
+        var query = new GetStaffMemberHistoryQuery(id, sortBy, sortDirection);
         var result = await _mediator.Send(query, ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }

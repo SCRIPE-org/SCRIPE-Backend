@@ -64,6 +64,7 @@ public class EmploymentRecordRepository
                 : query.OrderBy(e => e.EndDate),
             _ => query.OrderByDescending(e => e.CreatedAt),
         };
+        query = ((IOrderedQueryable<EmploymentRecord>)query).ThenBy(e => e.Id);
 
         var items = await query.Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(ct);
 

@@ -30,9 +30,13 @@ public class ScheduleAssignmentsController : ControllerBase
 
     [HttpGet("staff/{staffMemberId}")]
     [PermissionRequired("schedule-assignments.view")]
-    public async Task<IActionResult> GetByStaffMember(string staffMemberId, CancellationToken ct = default)
+    public async Task<IActionResult> GetByStaffMember(
+        string staffMemberId,
+        [FromQuery] string? sortBy = null,
+        [FromQuery] string? sortDirection = null,
+        CancellationToken ct = default)
     {
-        var result = await _mediator.Send(new GetStaffScheduleAssignmentsQuery(staffMemberId), ct);
+        var result = await _mediator.Send(new GetStaffScheduleAssignmentsQuery(staffMemberId, sortBy, sortDirection), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 

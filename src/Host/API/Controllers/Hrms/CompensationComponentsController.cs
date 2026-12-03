@@ -41,9 +41,11 @@ public class CompensationComponentsController : ControllerBase
         string staffMemberId,
         [FromQuery] CompensationComponentCategory? category = null,
         [FromQuery] bool activeOnly = false,
+        [FromQuery] string? sortBy = null,
+        [FromQuery] string? sortDirection = null,
         CancellationToken ct = default)
     {
-        var result = await _mediator.Send(new GetStaffCompensationComponentsQuery(staffMemberId, category, activeOnly), ct);
+        var result = await _mediator.Send(new GetStaffCompensationComponentsQuery(staffMemberId, category, activeOnly, sortBy, sortDirection), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 

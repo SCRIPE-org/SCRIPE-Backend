@@ -35,9 +35,11 @@ public class AttendanceRecordsController : ControllerBase
         [FromQuery] DateOnly endDate,
         [FromQuery] string? branchId = null,
         [FromQuery] string? staffMemberId = null,
+        [FromQuery] string? sortBy = null,
+        [FromQuery] string? sortDirection = null,
         CancellationToken ct = default)
     {
-        var result = await _mediator.Send(new GetAttendanceRecordsQuery(startDate, endDate, branchId, staffMemberId), ct);
+        var result = await _mediator.Send(new GetAttendanceRecordsQuery(startDate, endDate, branchId, staffMemberId, sortBy, sortDirection), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
@@ -105,9 +107,13 @@ public class AttendanceRecordsController : ControllerBase
 
     [HttpGet("{id}/corrections")]
     [PermissionRequired("attendance-records.view")]
-    public async Task<IActionResult> GetCorrections(string id, CancellationToken ct = default)
+    public async Task<IActionResult> GetCorrections(
+        string id,
+        [FromQuery] string? sortBy = null,
+        [FromQuery] string? sortDirection = null,
+        CancellationToken ct = default)
     {
-        var result = await _mediator.Send(new GetAttendanceCorrectionsQuery(id), ct);
+        var result = await _mediator.Send(new GetAttendanceCorrectionsQuery(id, sortBy, sortDirection), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
@@ -140,9 +146,11 @@ public class AttendanceRecordsController : ControllerBase
         [FromQuery] DateOnly endDate,
         [FromQuery] string? branchId = null,
         [FromQuery] string? staffMemberId = null,
+        [FromQuery] string? sortBy = null,
+        [FromQuery] string? sortDirection = null,
         CancellationToken ct = default)
     {
-        var result = await _mediator.Send(new GetPeriodAttendanceSummaryQuery(startDate, endDate, branchId, staffMemberId), ct);
+        var result = await _mediator.Send(new GetPeriodAttendanceSummaryQuery(startDate, endDate, branchId, staffMemberId, sortBy, sortDirection), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 }

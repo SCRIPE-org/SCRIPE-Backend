@@ -43,12 +43,14 @@ public class DepartmentsController : ControllerBase
           [FromQuery] string? search = null,
           [FromQuery] string? branchId = null,
           [FromQuery] bool? isActive = null,
+          [FromQuery] string? sortBy = null,
+          [FromQuery] string? sortDirection = null,
           CancellationToken ct = default)
     {
         // P5.3: Cap pageSize to prevent abuse
         pageSize = Math.Min(pageSize, 100);
 
-        var query = new GetDepartmentsQuery(page, pageSize, search, branchId, isActive);
+        var query = new GetDepartmentsQuery(page, pageSize, search, branchId, isActive, sortBy, sortDirection);
         var result = await _mediator.Send(query, ct);
 
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);

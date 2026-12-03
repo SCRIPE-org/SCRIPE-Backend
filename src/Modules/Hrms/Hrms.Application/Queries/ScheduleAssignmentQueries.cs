@@ -5,7 +5,11 @@ using Hrms.Application.DTOs;
 
 namespace Hrms.Application.Queries;
 
-public record GetStaffScheduleAssignmentsQuery(string StaffMemberId) : IQuery<Result<List<StaffScheduleAssignmentResponse>>>, IRequireFeature
+public record GetStaffScheduleAssignmentsQuery(
+    string StaffMemberId,
+    string? SortBy = null,
+    string? SortDirection = null
+) : IQuery<Result<List<StaffScheduleAssignmentResponse>>>, IRequireFeature
 {
     public string RequiredFeatureName => "Hrms.Enabled";
 }

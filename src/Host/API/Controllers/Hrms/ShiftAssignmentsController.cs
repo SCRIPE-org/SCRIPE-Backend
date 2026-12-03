@@ -34,9 +34,11 @@ public class ShiftAssignmentsController : ControllerBase
         string staffMemberId,
         [FromQuery] DateOnly startDate,
         [FromQuery] DateOnly endDate,
+        [FromQuery] string? sortBy = null,
+        [FromQuery] string? sortDirection = null,
         CancellationToken ct = default)
     {
-        var result = await _mediator.Send(new GetStaffShiftAssignmentsQuery(staffMemberId, startDate, endDate), ct);
+        var result = await _mediator.Send(new GetStaffShiftAssignmentsQuery(staffMemberId, startDate, endDate, sortBy, sortDirection), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 

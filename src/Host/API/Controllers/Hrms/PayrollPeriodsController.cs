@@ -36,9 +36,12 @@ public class PayrollPeriodsController : ControllerBase
     /// </summary>
     [HttpGet]
     [PermissionRequired("payroll.view")]
-    public async Task<IActionResult> GetAll(CancellationToken ct = default)
+    public async Task<IActionResult> GetAll(
+        [FromQuery] string? sortBy = null,
+        [FromQuery] string? sortDirection = null,
+        CancellationToken ct = default)
     {
-        var result = await _mediator.Send(new GetPayrollPeriodsQuery(), ct);
+        var result = await _mediator.Send(new GetPayrollPeriodsQuery(sortBy, sortDirection), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 

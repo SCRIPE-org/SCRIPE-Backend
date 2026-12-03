@@ -43,12 +43,14 @@ public class LeaveBalancesController : ControllerBase
         [FromQuery] string? search = null,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
+        [FromQuery] string? sortBy = null,
+        [FromQuery] string? sortDirection = null,
         CancellationToken ct = default)
     {
         pageSize = Math.Min(pageSize, 100);
         var targetYear = year ?? DateTime.UtcNow.Year;
 
-        var query = new GetLeaveBalancesQuery(targetYear, branchId, departmentId, search, page, pageSize);
+        var query = new GetLeaveBalancesQuery(targetYear, branchId, departmentId, search, page, pageSize, sortBy, sortDirection);
         var result = await _mediator.Send(query, ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
@@ -76,10 +78,12 @@ public class LeaveBalancesController : ControllerBase
     public async Task<IActionResult> GetMovements(
         string staffMemberId,
         [FromQuery] int? year = null,
+        [FromQuery] string? sortBy = null,
+        [FromQuery] string? sortDirection = null,
         CancellationToken ct = default)
     {
         var targetYear = year ?? DateTime.UtcNow.Year;
-        var result = await _mediator.Send(new GetLeaveBalanceMovementsQuery(staffMemberId, targetYear), ct);
+        var result = await _mediator.Send(new GetLeaveBalanceMovementsQuery(staffMemberId, targetYear, sortBy, sortDirection), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 

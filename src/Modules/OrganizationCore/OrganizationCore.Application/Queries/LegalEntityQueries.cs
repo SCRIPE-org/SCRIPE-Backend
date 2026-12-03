@@ -9,7 +9,13 @@ namespace OrganizationCore.Application.Queries;
 /// <summary>
 /// Get legalEntities with pagination
 /// </summary>
-public sealed record GetLegalEntitiesQuery(int Page = 1, int PageSize = 20, string? Search = null)
+public sealed record GetLegalEntitiesQuery(
+    int Page = 1,
+    int PageSize = 20,
+    string? Search = null,
+    string? SortBy = null,
+    string? SortDirection = null
+)
     : IQuery<Result<PagedResult<LegalEntityListResponse>>>, IRequireFeature
 {
     public string RequiredFeatureName => "OrganizationCore.Enabled";

@@ -9,7 +9,9 @@ using Hrms.Domain.Interfaces;
 namespace Hrms.Application.Queries.Payroll;
 
 public sealed record GetPayrollRunsQuery(
-    string? PeriodId = null
+    string? PeriodId = null,
+    string? SortBy = null,
+    string? SortDirection = null
 ) : IQuery<Result<IReadOnlyList<PayrollRunListResponse>>>, IRequireFeature
 {
     public string RequiredFeatureName => "Hrms.Enabled";
@@ -59,7 +61,26 @@ public sealed class GetPayrollRunsQueryHandler : IRequestHandler<GetPayrollRunsQ
         bool canViewSensitive = _currentUser.HasPermission("payroll.view-sensitive") ||
                                 _currentUser.HasPermission("compensation.view");
 
-        IReadOnlyList<PayrollRunListResponse> response = runs.Select(r => new PayrollRunListResponse(
+        var effectiveSortBy = SortCriteriaHelper.SuppressRestrictedSortBy(
+            query.SortBy,
+            null,
+            canViewSensitive ? Array.Empty<string>() : new[] { "totalgrossearnings", "totalnetpayable" });
+        var descending = SortCriteriaHelper.IsDescending(query.SortDirection);
+        IOrderedEnumerable<Domain.Entities.PayrollRun> orderedRuns = effectiveSortBy switch
+        {
+            "runnumber" => descending ? runs.OrderByDescending(r => r.RunNumber) : runs.OrderBy(r => r.RunNumber),
+            "rundate" => descending ? runs.OrderByDescending(r => r.RunDate) : runs.OrderBy(r => r.RunDate),
+            "status" => descending ? runs.OrderByDescending(r => r.Status) : runs.OrderBy(r => r.Status),
+            "totalemployeescount" => descending ? runs.OrderByDescending(r => r.TotalEmployeesCount) : runs.OrderBy(r => r.TotalEmployeesCount),
+            "needsreviewcount" => descending ? runs.OrderByDescending(r => r.NeedsReviewCount) : runs.OrderBy(r => r.NeedsReviewCount),
+            "totalgrossearnings" => descending ? runs.OrderByDescending(r => r.TotalGrossEarnings) : runs.OrderBy(r => r.TotalGrossEarnings),
+            "totalnetpayable" => descending ? runs.OrderByDescending(r => r.TotalNetPayable) : runs.OrderBy(r => r.TotalNetPayable),
+            "paymentstatus" => descending ? runs.OrderByDescending(r => r.PaymentStatus) : runs.OrderBy(r => r.PaymentStatus),
+            "createdat" => descending ? runs.OrderByDescending(r => r.CreatedAt) : runs.OrderBy(r => r.CreatedAt),
+            _ => runs.OrderByDescending(r => r.RunDate).ThenByDescending(r => r.CreatedAt),
+        };
+
+        IReadOnlyList<PayrollRunListResponse> response = orderedRuns.ThenBy(r => r.Id).Select(r => new PayrollRunListResponse(
             _idEncryption.Encrypt(r.Id),
             _idEncryption.Encrypt(r.PayrollPeriodId),
             r.PayrollPeriod?.Name ?? string.Empty,

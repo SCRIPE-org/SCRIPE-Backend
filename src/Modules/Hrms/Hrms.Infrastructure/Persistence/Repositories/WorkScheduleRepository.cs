@@ -1,3 +1,4 @@
+using Core.Application.Common;
 using Core.Domain.Specifications;
 using Core.Infrastructure.Persistence;
 using Hrms.Domain.Entities;
@@ -11,11 +12,21 @@ public class WorkScheduleRepository : Repository<WorkSchedule, Guid>, IWorkSched
 {
     public WorkScheduleRepository(HrmsDbContext context) : base(context) { }
 
-    public async Task<(IReadOnlyList<WorkSchedule> Items, int TotalCount)> GetPagedAsync(
+    public Task<(IReadOnlyList<WorkSchedule> Items, int TotalCount)> GetPagedAsync(
         int page,
         int pageSize,
         string? search = null,
         bool? isActive = null,
+        CancellationToken ct = default) =>
+        GetPagedSortedAsync(page, pageSize, search, isActive, sortBy: null, sortDirection: null, ct);
+
+    public async Task<(IReadOnlyList<WorkSchedule> Items, int TotalCount)> GetPagedSortedAsync(
+        int page,
+        int pageSize,
+        string? search,
+        bool? isActive,
+        string? sortBy,
+        string? sortDirection,
         CancellationToken ct = default)
     {
         if (page < 1) page = 1;
@@ -44,8 +55,19 @@ public class WorkScheduleRepository : Repository<WorkSchedule, Guid>, IWorkSched
             return (Array.Empty<WorkSchedule>(), totalCount);
         }
 
-        var items = await query
-            .OrderBy(w => w.Code)
+        var descending = SortCriteriaHelper.IsDescending(sortDirection);
+        IOrderedQueryable<WorkSchedule> ordered = SortCriteriaHelper.NormalizeKey(sortBy) switch
+        {
+            "code" => descending ? query.OrderByDescending(w => w.Code) : query.OrderBy(w => w.Code),
+            "name" => descending ? query.OrderByDescending(w => w.Name) : query.OrderBy(w => w.Name),
+            "weeklyhours" => descending ? query.OrderByDescending(w => w.WeeklyHours) : query.OrderBy(w => w.WeeklyHours),
+            "isactive" => descending ? query.OrderByDescending(w => w.IsActive) : query.OrderBy(w => w.IsActive),
+            "createdat" => descending ? query.OrderByDescending(w => w.CreatedAt) : query.OrderBy(w => w.CreatedAt),
+            _ => query.OrderBy(w => w.Code),
+        };
+
+        var items = await ordered
+            .ThenBy(w => w.Id)
             .Skip((int)offset)
             .Take(pageSize)
             .ToListAsync(ct);

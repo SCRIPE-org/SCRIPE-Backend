@@ -1,3 +1,4 @@
+using Core.Application.Common;
 using Core.Domain.Specifications;
 using Core.Infrastructure.Persistence;
 using Hrms.Domain.Entities;
@@ -11,11 +12,21 @@ public class JobDefinitionRepository : Repository<JobDefinition, Guid>, IJobDefi
 {
     public JobDefinitionRepository(HrmsDbContext context) : base(context) { }
 
-    public async Task<(IReadOnlyList<JobDefinition> Items, int TotalCount)> GetPagedAsync(
+    public Task<(IReadOnlyList<JobDefinition> Items, int TotalCount)> GetPagedAsync(
         int page,
         int pageSize,
         string? search = null,
         bool? isActive = null,
+        CancellationToken ct = default) =>
+        GetPagedSortedAsync(page, pageSize, search, isActive, sortBy: null, sortDirection: null, ct);
+
+    public async Task<(IReadOnlyList<JobDefinition> Items, int TotalCount)> GetPagedSortedAsync(
+        int page,
+        int pageSize,
+        string? search,
+        bool? isActive,
+        string? sortBy,
+        string? sortDirection,
         CancellationToken ct = default)
     {
         if (page < 1) page = 1;
@@ -42,8 +53,18 @@ public class JobDefinitionRepository : Repository<JobDefinition, Guid>, IJobDefi
             return (Array.Empty<JobDefinition>(), totalCount);
         }
 
-        var items = await query
-            .OrderBy(j => j.Code)
+        var descending = SortCriteriaHelper.IsDescending(sortDirection);
+        IOrderedQueryable<JobDefinition> ordered = SortCriteriaHelper.NormalizeKey(sortBy) switch
+        {
+            "code" => descending ? query.OrderByDescending(j => j.Code) : query.OrderBy(j => j.Code),
+            "title" => descending ? query.OrderByDescending(j => j.Title) : query.OrderBy(j => j.Title),
+            "isactive" => descending ? query.OrderByDescending(j => j.IsActive) : query.OrderBy(j => j.IsActive),
+            "createdat" => descending ? query.OrderByDescending(j => j.CreatedAt) : query.OrderBy(j => j.CreatedAt),
+            _ => query.OrderBy(j => j.Code),
+        };
+
+        var items = await ordered
+            .ThenBy(j => j.Id)
             .Skip((int)offset)
             .Take(pageSize)
             .ToListAsync(ct);

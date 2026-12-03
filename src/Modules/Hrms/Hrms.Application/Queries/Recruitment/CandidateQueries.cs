@@ -21,7 +21,9 @@ public sealed record GetCandidatesQuery(
     string? IntendedBranchId = null,
     string? IntendedDepartmentId = null,
     string? JobDefinitionId = null,
-    string? Source = null
+    string? Source = null,
+    string? SortBy = null,
+    string? SortDirection = null
 ) : IQuery<Result<PagedResult<CandidateListResponse>>>, IRequireFeature
 {
     public string RequiredFeatureName => "Hrms.Enabled";
@@ -156,7 +158,31 @@ public sealed class GetCandidatesQueryHandler
         }
 
         var hasRestrictedSearch = !includeFullName || !includeCandidateCode || !includeEmail || !includePhone || !includeAppliedJobTitle;
-        var (items, totalCount) = allowedBranchIds is not null
+        var effectiveSortBy = SortCriteriaHelper.SuppressRestrictedSortBy(request.SortBy, restricted, "email", "phone");
+        var effectiveSortDirection = effectiveSortBy is null && !string.IsNullOrWhiteSpace(request.SortBy)
+            ? null
+            : request.SortDirection;
+
+        var (items, totalCount) = (!string.IsNullOrWhiteSpace(effectiveSortBy) || !string.IsNullOrWhiteSpace(effectiveSortDirection))
+            ? await _candidateRepository.GetPagedSortedAsync(
+                page,
+                pageSize,
+                request.Search,
+                request.Status,
+                branchGuid,
+                allowedBranchIds,
+                departmentGuid,
+                jobDefGuid,
+                request.Source,
+                includeFullName,
+                includeCandidateCode,
+                includeEmail,
+                includePhone,
+                includeAppliedJobTitle,
+                effectiveSortBy,
+                effectiveSortDirection,
+                ct)
+            : allowedBranchIds is not null
             ? await _candidateRepository.GetPagedByBranchesAsync(
                 page,
                 pageSize,

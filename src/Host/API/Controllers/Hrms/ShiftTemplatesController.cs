@@ -41,12 +41,14 @@ public class ShiftTemplatesController : ControllerBase
         [FromQuery] int pageSize = 20,
         [FromQuery] string? search = null,
         [FromQuery] bool? isActive = null,
+        [FromQuery] string? sortBy = null,
+        [FromQuery] string? sortDirection = null,
         CancellationToken ct = default
     )
     {
         pageSize = Math.Min(pageSize, 100);
 
-        var query = new GetShiftTemplatesQuery(page, pageSize, search, isActive);
+        var query = new GetShiftTemplatesQuery(page, pageSize, search, isActive, sortBy, sortDirection);
         var result = await _mediator.Send(query, ct);
 
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);

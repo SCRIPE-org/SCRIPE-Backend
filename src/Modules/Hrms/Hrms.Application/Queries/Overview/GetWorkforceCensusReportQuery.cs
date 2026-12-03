@@ -20,7 +20,9 @@ public sealed record GetWorkforceCensusReportQuery(
     string? Search = null,
     string? BranchId = null,
     string? DepartmentId = null,
-    string? Status = null
+    string? Status = null,
+    string? SortBy = null,
+    string? SortDirection = null
 ) : IQuery<Result<PagedResult<WorkforceCensusReportItemDto>>>, IRequireFeature
 {
     public string RequiredFeatureName => "Hrms.Enabled";
@@ -118,7 +120,32 @@ public sealed class GetWorkforceCensusReportQueryHandler
         }
 
         var hasRestrictedSearch = !includeFullName || !includeFirstName || !includeLastName || !includeEmployeeCode;
-        var (items, totalCount) = allowedBranchIds is not null
+        var extraBlocked = new List<string>();
+        if (!includeFullName || !includeFirstName || !includeLastName) extraBlocked.Add("fullname");
+        if (!includeEmployeeCode) extraBlocked.Add("employeecode");
+        if (restrictedFields is not null && restrictedFields.Contains("IsActive", StringComparer.OrdinalIgnoreCase)) extraBlocked.Add("status");
+        var effectiveSortBy = SortCriteriaHelper.SuppressRestrictedSortBy(query.SortBy, restrictedFields, extraBlocked.ToArray());
+        var effectiveSortDirection = effectiveSortBy is null && !string.IsNullOrWhiteSpace(query.SortBy)
+            ? null
+            : query.SortDirection;
+
+        var (items, totalCount) = (!string.IsNullOrWhiteSpace(effectiveSortBy) || !string.IsNullOrWhiteSpace(effectiveSortDirection))
+            ? await _overviewRepo.GetWorkforceCensusSortedAsync(
+                page,
+                pageSize,
+                query.Search,
+                branchGuid,
+                allowedBranchIds,
+                deptGuid,
+                query.Status,
+                includeFullName,
+                includeFirstName,
+                includeLastName,
+                includeEmployeeCode,
+                effectiveSortBy,
+                effectiveSortDirection,
+                ct)
+            : allowedBranchIds is not null
             ? await _overviewRepo.GetWorkforceCensusByBranchesAsync(
                 page,
                 pageSize,

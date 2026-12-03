@@ -1,3 +1,4 @@
+using Core.Application.Common;
 using Core.Domain.Specifications;
 using Core.Infrastructure.Persistence;
 using Hrms.Domain.Entities;
@@ -38,7 +39,7 @@ public class LeaveRequestRepository : Repository<LeaveRequest, Guid>, ILeaveRequ
         int page,
         int pageSize,
         CancellationToken ct = default) =>
-        GetPagedCoreAsync(tenantId, staffMemberId, branchId, allowedBranchIds: null, leaveTypeId, status, fromDate, toDate, page, pageSize, ct);
+        GetPagedCoreAsync(tenantId, staffMemberId, branchId, allowedBranchIds: null, leaveTypeId, status, fromDate, toDate, page, pageSize, sortBy: null, sortDirection: null, ct);
 
     public Task<(IReadOnlyList<LeaveRequest> Items, int TotalCount)> GetPagedByBranchesAsync(
         Guid? tenantId,
@@ -51,7 +52,23 @@ public class LeaveRequestRepository : Repository<LeaveRequest, Guid>, ILeaveRequ
         int page,
         int pageSize,
         CancellationToken ct = default) =>
-        GetPagedCoreAsync(tenantId, staffMemberId, branchId: null, allowedBranchIds, leaveTypeId, status, fromDate, toDate, page, pageSize, ct);
+        GetPagedCoreAsync(tenantId, staffMemberId, branchId: null, allowedBranchIds, leaveTypeId, status, fromDate, toDate, page, pageSize, sortBy: null, sortDirection: null, ct);
+
+    public Task<(IReadOnlyList<LeaveRequest> Items, int TotalCount)> GetPagedSortedAsync(
+        Guid? tenantId,
+        Guid? staffMemberId,
+        Guid? branchId,
+        IReadOnlyCollection<Guid>? allowedBranchIds,
+        Guid? leaveTypeId,
+        LeaveRequestStatus? status,
+        DateOnly? fromDate,
+        DateOnly? toDate,
+        int page,
+        int pageSize,
+        string? sortBy,
+        string? sortDirection,
+        CancellationToken ct = default) =>
+        GetPagedCoreAsync(tenantId, staffMemberId, branchId, allowedBranchIds, leaveTypeId, status, fromDate, toDate, page, pageSize, sortBy, sortDirection, ct);
 
     private async Task<(IReadOnlyList<LeaveRequest> Items, int TotalCount)> GetPagedCoreAsync(
         Guid? tenantId,
@@ -64,6 +81,8 @@ public class LeaveRequestRepository : Repository<LeaveRequest, Guid>, ILeaveRequ
         DateOnly? toDate,
         int page,
         int pageSize,
+        string? sortBy,
+        string? sortDirection,
         CancellationToken ct)
     {
         if (page < 1) page = 1;
@@ -129,8 +148,25 @@ public class LeaveRequestRepository : Repository<LeaveRequest, Guid>, ILeaveRequ
 
         var totalCount = await query.CountAsync(ct);
 
-        var items = await query
-            .OrderByDescending(x => x.CreatedAt)
+        var descending = SortCriteriaHelper.IsDescending(sortDirection);
+        IOrderedQueryable<LeaveRequest> ordered = SortCriteriaHelper.NormalizeKey(sortBy) switch
+        {
+            "employeecode" => descending
+                ? query.OrderByDescending(x => Context.Set<StaffMember>().Where(s => s.Id == x.StaffMemberId).Select(s => s.EmployeeCode).FirstOrDefault())
+                : query.OrderBy(x => Context.Set<StaffMember>().Where(s => s.Id == x.StaffMemberId).Select(s => s.EmployeeCode).FirstOrDefault()),
+            "stafffullname" => descending
+                ? query.OrderByDescending(x => Context.Set<StaffMember>().Where(s => s.Id == x.StaffMemberId).Select(s => s.FirstName + " " + s.LastName).FirstOrDefault())
+                : query.OrderBy(x => Context.Set<StaffMember>().Where(s => s.Id == x.StaffMemberId).Select(s => s.FirstName + " " + s.LastName).FirstOrDefault()),
+            "startdate" => descending ? query.OrderByDescending(x => x.StartDate) : query.OrderBy(x => x.StartDate),
+            "enddate" => descending ? query.OrderByDescending(x => x.EndDate) : query.OrderBy(x => x.EndDate),
+            "totaldays" => descending ? query.OrderByDescending(x => x.TotalDays) : query.OrderBy(x => x.TotalDays),
+            "status" => descending ? query.OrderByDescending(x => x.Status) : query.OrderBy(x => x.Status),
+            "createdat" => descending ? query.OrderByDescending(x => x.CreatedAt) : query.OrderBy(x => x.CreatedAt),
+            _ => query.OrderByDescending(x => x.CreatedAt),
+        };
+
+        var items = await ordered
+            .ThenBy(x => x.Id)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .ToListAsync(ct);

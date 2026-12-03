@@ -8,7 +8,9 @@ namespace Hrms.Application.Queries;
 public record GetStaffShiftAssignmentsQuery(
     string StaffMemberId,
     DateOnly StartDate,
-    DateOnly EndDate
+    DateOnly EndDate,
+    string? SortBy = null,
+    string? SortDirection = null
 ) : IQuery<Result<List<StaffShiftAssignmentResponse>>>, IRequireFeature
 {
     public string RequiredFeatureName => "Hrms.Enabled";

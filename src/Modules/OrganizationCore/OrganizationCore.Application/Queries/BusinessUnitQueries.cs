@@ -9,7 +9,13 @@ namespace OrganizationCore.Application.Queries;
 /// <summary>
 /// Get businessUnits with pagination
 /// </summary>
-public sealed record GetBusinessUnitsQuery(int Page = 1, int PageSize = 20, string? Search = null)
+public sealed record GetBusinessUnitsQuery(
+    int Page = 1,
+    int PageSize = 20,
+    string? Search = null,
+    string? SortBy = null,
+    string? SortDirection = null
+)
     : IQuery<Result<PagedResult<BusinessUnitListResponse>>>, IRequireFeature
 {
     public string RequiredFeatureName => "OrganizationCore.Enabled";

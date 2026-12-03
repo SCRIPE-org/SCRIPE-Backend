@@ -36,9 +36,13 @@ public class LeaveTypesController : ControllerBase
     /// </summary>
     [HttpGet]
     [PermissionRequired("leave-types.view")]
-    public async Task<IActionResult> GetAll([FromQuery] bool? isActive = null, CancellationToken ct = default)
+    public async Task<IActionResult> GetAll(
+        [FromQuery] bool? isActive = null,
+        [FromQuery] string? sortBy = null,
+        [FromQuery] string? sortDirection = null,
+        CancellationToken ct = default)
     {
-        var result = await _mediator.Send(new GetLeaveTypesQuery(isActive), ct);
+        var result = await _mediator.Send(new GetLeaveTypesQuery(isActive, sortBy, sortDirection), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 

@@ -27,6 +27,21 @@ public interface ILeaveBalanceRepository : IRepository<LeaveBalance, Guid>
         int pageSize,
         CancellationToken ct = default) =>
         GetPagedAsync(year, null, departmentId, search, page, pageSize, ct);
+
+    Task<(IReadOnlyList<LeaveBalance> Items, int TotalCount)> GetPagedSortedAsync(
+        int year,
+        Guid? branchId,
+        IReadOnlyCollection<Guid>? allowedBranchIds,
+        Guid? departmentId,
+        string? search,
+        int page,
+        int pageSize,
+        string? sortBy,
+        string? sortDirection,
+        CancellationToken ct = default) =>
+        allowedBranchIds is not null
+            ? GetPagedByBranchesAsync(year, allowedBranchIds, departmentId, search, page, pageSize, ct)
+            : GetPagedAsync(year, branchId, departmentId, search, page, pageSize, ct);
     Task<IReadOnlyList<LeaveBalance>> GetAllForYearAsync(
         int year,
         Guid? branchId = null,

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Core.Application.Common;
 using Hrms.Domain.Entities;
 using Hrms.Domain.Enums;
 using Hrms.Domain.Interfaces;
@@ -410,7 +411,8 @@ public class HrmsOverviewRepository : IHrmsOverviewRepository
         CancellationToken ct = default) =>
         GetWorkforceCensusCoreAsync(
             page, pageSize, search, branchId, allowedBranchIds: null, departmentId, status,
-            includeFullName: true, includeFirstName: true, includeLastName: true, includeEmployeeCode: true, ct);
+            includeFullName: true, includeFirstName: true, includeLastName: true, includeEmployeeCode: true,
+            sortBy: null, sortDirection: null, ct);
 
     public Task<(List<WorkforceCensusRow> Items, int TotalCount)> GetWorkforceCensusFilteredAsync(
         int page,
@@ -426,7 +428,8 @@ public class HrmsOverviewRepository : IHrmsOverviewRepository
         CancellationToken ct = default) =>
         GetWorkforceCensusCoreAsync(
             page, pageSize, search, branchId, allowedBranchIds: null, departmentId, status,
-            includeFullName, includeFirstName, includeLastName, includeEmployeeCode, ct);
+            includeFullName, includeFirstName, includeLastName, includeEmployeeCode,
+            sortBy: null, sortDirection: null, ct);
 
     public Task<(List<WorkforceCensusRow> Items, int TotalCount)> GetWorkforceCensusByBranchesAsync(
         int page,
@@ -442,7 +445,28 @@ public class HrmsOverviewRepository : IHrmsOverviewRepository
         CancellationToken ct = default) =>
         GetWorkforceCensusCoreAsync(
             page, pageSize, search, branchId: null, allowedBranchIds, departmentId, status,
-            includeFullName, includeFirstName, includeLastName, includeEmployeeCode, ct);
+            includeFullName, includeFirstName, includeLastName, includeEmployeeCode,
+            sortBy: null, sortDirection: null, ct);
+
+    public Task<(List<WorkforceCensusRow> Items, int TotalCount)> GetWorkforceCensusSortedAsync(
+        int page,
+        int pageSize,
+        string? search,
+        Guid? branchId,
+        IReadOnlyCollection<Guid>? allowedBranchIds,
+        Guid? departmentId,
+        string? status,
+        bool includeFullName,
+        bool includeFirstName,
+        bool includeLastName,
+        bool includeEmployeeCode,
+        string? sortBy,
+        string? sortDirection,
+        CancellationToken ct = default) =>
+        GetWorkforceCensusCoreAsync(
+            page, pageSize, search, branchId, allowedBranchIds, departmentId, status,
+            includeFullName, includeFirstName, includeLastName, includeEmployeeCode,
+            sortBy, sortDirection, ct);
 
     private async Task<(List<WorkforceCensusRow> Items, int TotalCount)> GetWorkforceCensusCoreAsync(
         int page,
@@ -456,6 +480,8 @@ public class HrmsOverviewRepository : IHrmsOverviewRepository
         bool includeFirstName,
         bool includeLastName,
         bool includeEmployeeCode,
+        string? sortBy,
+        string? sortDirection,
         CancellationToken ct)
     {
         var query = _context.StaffMembers.AsNoTracking().Where(s => !s.IsDeleted);
@@ -509,10 +535,23 @@ public class HrmsOverviewRepository : IHrmsOverviewRepository
 
         var totalCount = await query.CountAsync(ct);
 
-        var rows = await query
-            .OrderBy(s => s.LastName)
-            .ThenBy(s => s.FirstName)
-            .ThenBy(s => s.FullName)
+        var descending = SortCriteriaHelper.IsDescending(sortDirection);
+        IOrderedQueryable<StaffMember> orderedCensus = SortCriteriaHelper.NormalizeKey(sortBy) switch
+        {
+            "employeecode" => descending ? query.OrderByDescending(s => s.EmployeeCode) : query.OrderBy(s => s.EmployeeCode),
+            "fullname" => descending
+                ? query.OrderByDescending(s => !string.IsNullOrEmpty(s.FullName) ? s.FullName : s.FirstName + " " + s.LastName)
+                : query.OrderBy(s => !string.IsNullOrEmpty(s.FullName) ? s.FullName : s.FirstName + " " + s.LastName),
+            "jobtitle" => descending ? query.OrderByDescending(s => s.JobTitle) : query.OrderBy(s => s.JobTitle),
+            "hiredate" => descending ? query.OrderByDescending(s => s.HireDate) : query.OrderBy(s => s.HireDate),
+            "status" => descending
+                ? query.OrderByDescending(s => s.IsActive && (!s.EndDate.HasValue || s.EndDate.Value.Date > today) ? (s.HireDate.Date > today ? 1 : 0) : 2)
+                : query.OrderBy(s => s.IsActive && (!s.EndDate.HasValue || s.EndDate.Value.Date > today) ? (s.HireDate.Date > today ? 1 : 0) : 2),
+            _ => query.OrderBy(s => s.EmployeeCode),
+        };
+
+        var rows = await orderedCensus
+            .ThenBy(s => s.Id)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .Select(s => new
@@ -574,7 +613,7 @@ public class HrmsOverviewRepository : IHrmsOverviewRepository
         int daysAhead,
         Guid? branchId,
         CancellationToken ct = default) =>
-        GetExpiringContractsCoreAsync(page, pageSize, daysAhead, branchId, allowedBranchIds: null, ct);
+        GetExpiringContractsCoreAsync(page, pageSize, daysAhead, branchId, allowedBranchIds: null, sortBy: null, sortDirection: null, ct);
 
     public Task<(List<ExpiringContractRow> Items, int TotalCount)> GetExpiringContractsByBranchesAsync(
         int page,
@@ -582,7 +621,18 @@ public class HrmsOverviewRepository : IHrmsOverviewRepository
         int daysAhead,
         IReadOnlyCollection<Guid> allowedBranchIds,
         CancellationToken ct = default) =>
-        GetExpiringContractsCoreAsync(page, pageSize, daysAhead, branchId: null, allowedBranchIds, ct);
+        GetExpiringContractsCoreAsync(page, pageSize, daysAhead, branchId: null, allowedBranchIds, sortBy: null, sortDirection: null, ct);
+
+    public Task<(List<ExpiringContractRow> Items, int TotalCount)> GetExpiringContractsSortedAsync(
+        int page,
+        int pageSize,
+        int daysAhead,
+        Guid? branchId,
+        IReadOnlyCollection<Guid>? allowedBranchIds,
+        string? sortBy,
+        string? sortDirection,
+        CancellationToken ct = default) =>
+        GetExpiringContractsCoreAsync(page, pageSize, daysAhead, branchId, allowedBranchIds, sortBy, sortDirection, ct);
 
     private async Task<(List<ExpiringContractRow> Items, int TotalCount)> GetExpiringContractsCoreAsync(
         int page,
@@ -590,6 +640,8 @@ public class HrmsOverviewRepository : IHrmsOverviewRepository
         int daysAhead,
         Guid? branchId,
         IReadOnlyCollection<Guid>? allowedBranchIds,
+        string? sortBy,
+        string? sortDirection,
         CancellationToken ct)
     {
         var today = DateTime.UtcNow.Date;
@@ -623,8 +675,22 @@ public class HrmsOverviewRepository : IHrmsOverviewRepository
 
         var totalCount = await query.CountAsync(ct);
 
-        var rawContracts = await query
-            .OrderBy(c => c.EndDate)
+        var descending = SortCriteriaHelper.IsDescending(sortDirection);
+        IOrderedQueryable<EmploymentContract> orderedContracts = SortCriteriaHelper.NormalizeKey(sortBy) switch
+        {
+            "contractnumber" => descending ? query.OrderByDescending(c => c.ContractNumber) : query.OrderBy(c => c.ContractNumber),
+            "staffname" => descending
+                ? query.OrderByDescending(c => _context.StaffMembers.Where(s => s.Id == c.StaffMemberId).Select(s => s.FirstName + " " + s.LastName).FirstOrDefault())
+                : query.OrderBy(c => _context.StaffMembers.Where(s => s.Id == c.StaffMemberId).Select(s => s.FirstName + " " + s.LastName).FirstOrDefault()),
+            "contracttype" => descending ? query.OrderByDescending(c => c.ContractType) : query.OrderBy(c => c.ContractType),
+            "startdate" => descending ? query.OrderByDescending(c => c.StartDate) : query.OrderBy(c => c.StartDate),
+            "enddate" or "daysremaining" => descending ? query.OrderByDescending(c => c.EndDate) : query.OrderBy(c => c.EndDate),
+            "status" => descending ? query.OrderByDescending(c => c.Status) : query.OrderBy(c => c.Status),
+            _ => query.OrderBy(c => c.EndDate),
+        };
+
+        var rawContracts = await orderedContracts
+            .ThenBy(c => c.Id)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .Select(c => new

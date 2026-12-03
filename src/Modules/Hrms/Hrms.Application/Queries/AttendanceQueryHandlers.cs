@@ -78,7 +78,30 @@ public sealed class GetAttendanceRecordsQueryHandler : IRequestHandler<GetAttend
             }
         }
 
-        var list = tenantRecords
+        var descending = SortCriteriaHelper.IsDescending(query.SortDirection);
+        IOrderedEnumerable<Domain.Entities.AttendanceRecord> ordered = SortCriteriaHelper.NormalizeKey(query.SortBy) switch
+        {
+            "date" => descending ? tenantRecords.OrderByDescending(r => r.Date) : tenantRecords.OrderBy(r => r.Date),
+            "employeecode" => descending
+                ? tenantRecords.OrderByDescending(r => r.StaffMember?.EmployeeCode ?? string.Empty, StringComparer.OrdinalIgnoreCase)
+                : tenantRecords.OrderBy(r => r.StaffMember?.EmployeeCode ?? string.Empty, StringComparer.OrdinalIgnoreCase),
+            "staffmembername" => descending
+                ? tenantRecords.OrderByDescending(r => r.StaffMember != null ? $"{r.StaffMember.FirstName} {r.StaffMember.LastName}".Trim() : string.Empty, StringComparer.OrdinalIgnoreCase)
+                : tenantRecords.OrderBy(r => r.StaffMember != null ? $"{r.StaffMember.FirstName} {r.StaffMember.LastName}".Trim() : string.Empty, StringComparer.OrdinalIgnoreCase),
+            "checkintime" => descending ? tenantRecords.OrderByDescending(r => r.CheckInTime) : tenantRecords.OrderBy(r => r.CheckInTime),
+            "checkouttime" => descending ? tenantRecords.OrderByDescending(r => r.CheckOutTime) : tenantRecords.OrderBy(r => r.CheckOutTime),
+            "totalworkedhours" => descending ? tenantRecords.OrderByDescending(r => r.TotalWorkedHours) : tenantRecords.OrderBy(r => r.TotalWorkedHours),
+            "lateminutes" => descending ? tenantRecords.OrderByDescending(r => r.LateMinutes) : tenantRecords.OrderBy(r => r.LateMinutes),
+            "recordedovertimeminutes" => descending ? tenantRecords.OrderByDescending(r => r.RecordedOvertimeMinutes) : tenantRecords.OrderBy(r => r.RecordedOvertimeMinutes),
+            "approvedovertimeminutes" => descending ? tenantRecords.OrderByDescending(r => r.ApprovedOvertimeMinutes) : tenantRecords.OrderBy(r => r.ApprovedOvertimeMinutes),
+            "status" => descending ? tenantRecords.OrderByDescending(r => r.Status) : tenantRecords.OrderBy(r => r.Status),
+            "source" => descending ? tenantRecords.OrderByDescending(r => r.Source) : tenantRecords.OrderBy(r => r.Source),
+            "createdat" => descending ? tenantRecords.OrderByDescending(r => r.CreatedAt) : tenantRecords.OrderBy(r => r.CreatedAt),
+            _ => tenantRecords.OrderByDescending(r => r.Date).ThenBy(r => r.StaffMember?.EmployeeCode ?? string.Empty, StringComparer.OrdinalIgnoreCase),
+        };
+
+        var list = ordered
+            .ThenBy(r => r.Id)
             .Select(r => new AttendanceRecordListResponse(
                 _idEncryption.Encrypt(r.Id),
                 _idEncryption.Encrypt(r.StaffMemberId),
@@ -247,7 +270,7 @@ public sealed class GetAttendanceCorrectionsQueryHandler : IRequestHandler<GetAt
 
         var corrections = await _correctionRepo.GetByAttendanceRecordIdAsync(recordId.Value, ct);
 
-        var list = corrections
+        var rawList = corrections
             .Where(c => c.TenantId == _currentUser.TenantId)
             .Select(c => new AttendanceCorrectionHistoryDto(
                 _idEncryption.Encrypt(c.Id),
@@ -264,6 +287,18 @@ public sealed class GetAttendanceCorrectionsQueryHandler : IRequestHandler<GetAt
                 c.CreatedAt
             ))
             .ToList();
+
+        var descending = SortCriteriaHelper.IsDescending(query.SortDirection);
+        IOrderedEnumerable<AttendanceCorrectionHistoryDto> orderedCorrections = SortCriteriaHelper.NormalizeKey(query.SortBy) switch
+        {
+            "createdat" => descending ? rawList.OrderByDescending(c => c.CreatedAt) : rawList.OrderBy(c => c.CreatedAt),
+            "previousworkedhours" => descending ? rawList.OrderByDescending(c => c.PreviousWorkedHours) : rawList.OrderBy(c => c.PreviousWorkedHours),
+            "newworkedhours" => descending ? rawList.OrderByDescending(c => c.NewWorkedHours) : rawList.OrderBy(c => c.NewWorkedHours),
+            "reason" => descending ? rawList.OrderByDescending(c => c.Reason, StringComparer.OrdinalIgnoreCase) : rawList.OrderBy(c => c.Reason, StringComparer.OrdinalIgnoreCase),
+            _ => rawList.OrderByDescending(c => c.CreatedAt),
+        };
+
+        var list = orderedCorrections.ThenBy(c => c.Id, StringComparer.Ordinal).ToList();
 
         return Result<List<AttendanceCorrectionHistoryDto>>.Success(list);
     }
@@ -443,6 +478,24 @@ public sealed class GetPeriodAttendanceSummaryQueryHandler : IRequestHandler<Get
             ));
         }
 
+        var descending = SortCriteriaHelper.IsDescending(query.SortDirection);
+        IOrderedEnumerable<PeriodAttendanceStaffSummaryDto> orderedSummaries = SortCriteriaHelper.NormalizeKey(query.SortBy) switch
+        {
+            "employeecode" => descending ? summaries.OrderByDescending(s => s.EmployeeCode, StringComparer.OrdinalIgnoreCase) : summaries.OrderBy(s => s.EmployeeCode, StringComparer.OrdinalIgnoreCase),
+            "staffmembername" => descending ? summaries.OrderByDescending(s => s.StaffMemberName, StringComparer.OrdinalIgnoreCase) : summaries.OrderBy(s => s.StaffMemberName, StringComparer.OrdinalIgnoreCase),
+            "scheduleddayscount" => descending ? summaries.OrderByDescending(s => s.ScheduledDaysCount) : summaries.OrderBy(s => s.ScheduledDaysCount),
+            "presentdayscount" => descending ? summaries.OrderByDescending(s => s.PresentDaysCount) : summaries.OrderBy(s => s.PresentDaysCount),
+            "latedayscount" => descending ? summaries.OrderByDescending(s => s.LateDaysCount) : summaries.OrderBy(s => s.LateDaysCount),
+            "totalworkedhours" => descending ? summaries.OrderByDescending(s => s.TotalWorkedHours) : summaries.OrderBy(s => s.TotalWorkedHours),
+            "expectedworkhours" => descending ? summaries.OrderByDescending(s => s.ExpectedWorkHours) : summaries.OrderBy(s => s.ExpectedWorkHours),
+            "hoursvariance" => descending ? summaries.OrderByDescending(s => s.HoursVariance) : summaries.OrderBy(s => s.HoursVariance),
+            "recordedovertimeminutes" => descending ? summaries.OrderByDescending(s => s.RecordedOvertimeMinutes) : summaries.OrderBy(s => s.RecordedOvertimeMinutes),
+            "approvedovertimeminutes" => descending ? summaries.OrderByDescending(s => s.ApprovedOvertimeMinutes) : summaries.OrderBy(s => s.ApprovedOvertimeMinutes),
+            "reviewrequiredcount" => descending ? summaries.OrderByDescending(s => s.ReviewRequiredCount) : summaries.OrderBy(s => s.ReviewRequiredCount),
+            _ => summaries.OrderBy(s => s.EmployeeCode, StringComparer.OrdinalIgnoreCase),
+        };
+        var sortedSummaries = orderedSummaries.ThenBy(s => s.StaffMemberId, StringComparer.Ordinal).ToList();
+
         var totalWorkedHours = summaries.Sum(s => s.TotalWorkedHours);
         var totalExpectedHours = summaries.Sum(s => s.ExpectedWorkHours);
         var totalVariance = totalWorkedHours - totalExpectedHours;
@@ -452,13 +505,13 @@ public sealed class GetPeriodAttendanceSummaryQueryHandler : IRequestHandler<Get
         var report = new PeriodAttendanceReportResponse(
             query.StartDate,
             query.EndDate,
-            summaries.Count,
+            sortedSummaries.Count,
             totalWorkedHours,
             totalExpectedHours,
             totalVariance,
             totalOvertimeRecorded,
             totalOvertimeApproved,
-            summaries
+            sortedSummaries
         );
 
         return Result<PeriodAttendanceReportResponse>.Success(report);

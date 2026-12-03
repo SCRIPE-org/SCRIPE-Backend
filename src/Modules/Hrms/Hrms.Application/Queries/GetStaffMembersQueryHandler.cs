@@ -109,6 +109,8 @@ public sealed class GetStaffMembersQueryHandler
                 "email" => !includeEmail,
                 "jobtitle" => restrictedFields.Contains("JobTitle", StringComparer.OrdinalIgnoreCase),
                 "hiredate" => restrictedFields.Contains("HireDate", StringComparer.OrdinalIgnoreCase),
+                "phone" => restrictedFields.Contains("Phone", StringComparer.OrdinalIgnoreCase),
+                "status" => restrictedFields.Contains("Status", StringComparer.OrdinalIgnoreCase),
                 _ => false
             };
 

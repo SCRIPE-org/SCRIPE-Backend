@@ -38,9 +38,11 @@ public class PayrollRunsController : ControllerBase
     [PermissionRequired("payroll.view")]
     public async Task<IActionResult> ListRuns(
         [FromQuery] string? periodId = null,
+        [FromQuery] string? sortBy = null,
+        [FromQuery] string? sortDirection = null,
         CancellationToken ct = default)
     {
-        var result = await _mediator.Send(new GetPayrollRunsQuery(periodId), ct);
+        var result = await _mediator.Send(new GetPayrollRunsQuery(periodId, sortBy, sortDirection), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 

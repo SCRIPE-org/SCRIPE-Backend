@@ -44,11 +44,13 @@ public class HrmsReportsController : ControllerBase
         [FromQuery] string? branchId = null,
         [FromQuery] string? departmentId = null,
         [FromQuery] string? status = null,
+        [FromQuery] string? sortBy = null,
+        [FromQuery] string? sortDirection = null,
         CancellationToken ct = default)
     {
         pageSize = Math.Clamp(pageSize, 1, 100);
         var result = await _mediator.Send(
-            new GetWorkforceCensusReportQuery(page, pageSize, search, branchId, departmentId, status),
+            new GetWorkforceCensusReportQuery(page, pageSize, search, branchId, departmentId, status, sortBy, sortDirection),
             ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
@@ -63,11 +65,13 @@ public class HrmsReportsController : ControllerBase
         [FromQuery] int pageSize = 20,
         [FromQuery] int daysAhead = 60,
         [FromQuery] string? branchId = null,
+        [FromQuery] string? sortBy = null,
+        [FromQuery] string? sortDirection = null,
         CancellationToken ct = default)
     {
         pageSize = Math.Clamp(pageSize, 1, 100);
         var result = await _mediator.Send(
-            new GetExpiringContractsReportQuery(page, pageSize, daysAhead, branchId),
+            new GetExpiringContractsReportQuery(page, pageSize, daysAhead, branchId, sortBy, sortDirection),
             ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }

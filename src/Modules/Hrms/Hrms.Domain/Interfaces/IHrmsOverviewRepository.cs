@@ -159,6 +159,44 @@ public interface IHrmsOverviewRepository
         CancellationToken ct = default) =>
         GetExpiringContractsAsync(page, pageSize, daysAhead, null, ct);
 
+    Task<(List<WorkforceCensusRow> Items, int TotalCount)> GetWorkforceCensusSortedAsync(
+        int page,
+        int pageSize,
+        string? search,
+        Guid? branchId,
+        IReadOnlyCollection<Guid>? allowedBranchIds,
+        Guid? departmentId,
+        string? status,
+        bool includeFullName,
+        bool includeFirstName,
+        bool includeLastName,
+        bool includeEmployeeCode,
+        string? sortBy,
+        string? sortDirection,
+        CancellationToken ct = default) =>
+        allowedBranchIds is not null
+            ? GetWorkforceCensusByBranchesAsync(
+                page, pageSize, search, allowedBranchIds, departmentId, status,
+                includeFullName, includeFirstName, includeLastName, includeEmployeeCode, ct)
+            : (!string.IsNullOrWhiteSpace(search) && (!includeFullName || !includeFirstName || !includeLastName || !includeEmployeeCode))
+                ? GetWorkforceCensusFilteredAsync(
+                    page, pageSize, search, branchId, departmentId, status,
+                    includeFullName, includeFirstName, includeLastName, includeEmployeeCode, ct)
+                : GetWorkforceCensusAsync(page, pageSize, search, branchId, departmentId, status, ct);
+
+    Task<(List<ExpiringContractRow> Items, int TotalCount)> GetExpiringContractsSortedAsync(
+        int page,
+        int pageSize,
+        int daysAhead,
+        Guid? branchId,
+        IReadOnlyCollection<Guid>? allowedBranchIds,
+        string? sortBy,
+        string? sortDirection,
+        CancellationToken ct = default) =>
+        allowedBranchIds is not null
+            ? GetExpiringContractsByBranchesAsync(page, pageSize, daysAhead, allowedBranchIds, ct)
+            : GetExpiringContractsAsync(page, pageSize, daysAhead, branchId, ct);
+
     Task<IReadOnlyList<Guid>?> GetDistinctStaffBranchIdsAsync(CancellationToken ct = default) =>
         Task.FromResult<IReadOnlyList<Guid>?>(null);
 }

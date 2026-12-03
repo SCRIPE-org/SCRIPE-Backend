@@ -52,9 +52,11 @@ public class CompensationController : ControllerBase
     [PermissionRequired("compensation.view")]
     public async Task<IActionResult> GetCompensationHistory(
         string staffMemberId,
+        [FromQuery] string? sortBy = null,
+        [FromQuery] string? sortDirection = null,
         CancellationToken ct = default)
     {
-        var result = await _mediator.Send(new GetCompensationHistoryQuery(staffMemberId), ct);
+        var result = await _mediator.Send(new GetCompensationHistoryQuery(staffMemberId, sortBy, sortDirection), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 

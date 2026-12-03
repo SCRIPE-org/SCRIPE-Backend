@@ -1,3 +1,4 @@
+using Core.Application.Common;
 using Core.Domain.Specifications;
 using Core.Infrastructure.Persistence;
 using Hrms.Domain.Entities;
@@ -11,11 +12,21 @@ public class JobGradeRepository : Repository<JobGrade, Guid>, IJobGradeRepositor
 {
     public JobGradeRepository(HrmsDbContext context) : base(context) { }
 
-    public async Task<(IReadOnlyList<JobGrade> Items, int TotalCount)> GetPagedAsync(
+    public Task<(IReadOnlyList<JobGrade> Items, int TotalCount)> GetPagedAsync(
         int page,
         int pageSize,
         string? search = null,
         bool? isActive = null,
+        CancellationToken ct = default) =>
+        GetPagedSortedAsync(page, pageSize, search, isActive, sortBy: null, sortDirection: null, ct);
+
+    public async Task<(IReadOnlyList<JobGrade> Items, int TotalCount)> GetPagedSortedAsync(
+        int page,
+        int pageSize,
+        string? search,
+        bool? isActive,
+        string? sortBy,
+        string? sortDirection,
         CancellationToken ct = default)
     {
         if (page < 1) page = 1;
@@ -42,9 +53,19 @@ public class JobGradeRepository : Repository<JobGrade, Guid>, IJobGradeRepositor
             return (Array.Empty<JobGrade>(), totalCount);
         }
 
-        var items = await query
-            .OrderBy(g => g.SortOrder)
-            .ThenBy(g => g.Code)
+        var descending = SortCriteriaHelper.IsDescending(sortDirection);
+        IOrderedQueryable<JobGrade> ordered = SortCriteriaHelper.NormalizeKey(sortBy) switch
+        {
+            "code" => descending ? query.OrderByDescending(g => g.Code) : query.OrderBy(g => g.Code),
+            "label" => descending ? query.OrderByDescending(g => g.Label) : query.OrderBy(g => g.Label),
+            "sortorder" => descending ? query.OrderByDescending(g => g.SortOrder).ThenBy(g => g.Code) : query.OrderBy(g => g.SortOrder).ThenBy(g => g.Code),
+            "isactive" => descending ? query.OrderByDescending(g => g.IsActive) : query.OrderBy(g => g.IsActive),
+            "createdat" => descending ? query.OrderByDescending(g => g.CreatedAt) : query.OrderBy(g => g.CreatedAt),
+            _ => query.OrderBy(g => g.SortOrder).ThenBy(g => g.Code),
+        };
+
+        var items = await ordered
+            .ThenBy(g => g.Id)
             .Skip((int)offset)
             .Take(pageSize)
             .ToListAsync(ct);

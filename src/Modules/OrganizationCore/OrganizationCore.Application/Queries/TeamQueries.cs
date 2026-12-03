@@ -9,7 +9,13 @@ namespace OrganizationCore.Application.Queries;
 /// <summary>
 /// Get teams with pagination
 /// </summary>
-public sealed record GetTeamsQuery(int Page = 1, int PageSize = 20, string? Search = null)
+public sealed record GetTeamsQuery(
+    int Page = 1,
+    int PageSize = 20,
+    string? Search = null,
+    string? SortBy = null,
+    string? SortDirection = null
+)
     : IQuery<Result<PagedResult<TeamListResponse>>>, IRequireFeature
 {
     public string RequiredFeatureName => "OrganizationCore.Enabled";

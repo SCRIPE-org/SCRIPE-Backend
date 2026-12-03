@@ -1,3 +1,4 @@
+using Core.Application.Common;
 using Core.Domain.Specifications;
 using Core.Infrastructure.Persistence;
 using Hrms.Domain.Entities;
@@ -71,7 +72,8 @@ public class CandidateRepository : Repository<Candidate, Guid>, ICandidateReposi
         CancellationToken ct = default) =>
         GetPagedCoreAsync(
             page, pageSize, search, status, intendedBranchId, allowedIntendedBranchIds: null, intendedDepartmentId, jobDefinitionId, source,
-            includeFullName: true, includeCandidateCode: true, includeEmail: true, includePhone: true, includeAppliedJobTitle: true, ct);
+            includeFullName: true, includeCandidateCode: true, includeEmail: true, includePhone: true, includeAppliedJobTitle: true,
+            sortBy: null, sortDirection: null, ct);
 
     public Task<(IReadOnlyList<Candidate> Items, int TotalCount)> GetPagedFilteredAsync(
         int page,
@@ -90,7 +92,31 @@ public class CandidateRepository : Repository<Candidate, Guid>, ICandidateReposi
         CancellationToken ct = default) =>
         GetPagedCoreAsync(
             page, pageSize, search, status, intendedBranchId, allowedIntendedBranchIds: null, intendedDepartmentId, jobDefinitionId, source,
-            includeFullName, includeCandidateCode, includeEmail, includePhone, includeAppliedJobTitle, ct);
+            includeFullName, includeCandidateCode, includeEmail, includePhone, includeAppliedJobTitle,
+            sortBy: null, sortDirection: null, ct);
+
+    public Task<(IReadOnlyList<Candidate> Items, int TotalCount)> GetPagedSortedAsync(
+        int page,
+        int pageSize,
+        string? search,
+        CandidateStatus? status,
+        Guid? intendedBranchId,
+        IReadOnlyCollection<Guid>? allowedIntendedBranchIds,
+        Guid? intendedDepartmentId,
+        Guid? jobDefinitionId,
+        string? source,
+        bool includeFullName,
+        bool includeCandidateCode,
+        bool includeEmail,
+        bool includePhone,
+        bool includeAppliedJobTitle,
+        string? sortBy,
+        string? sortDirection,
+        CancellationToken ct = default) =>
+        GetPagedCoreAsync(
+            page, pageSize, search, status, intendedBranchId, allowedIntendedBranchIds, intendedDepartmentId, jobDefinitionId, source,
+            includeFullName, includeCandidateCode, includeEmail, includePhone, includeAppliedJobTitle,
+            sortBy, sortDirection, ct);
 
     public async Task<IReadOnlyList<Guid>?> GetDistinctIntendedBranchIdsAsync(CancellationToken ct = default) =>
         await AsNoTracking()
@@ -117,7 +143,8 @@ public class CandidateRepository : Repository<Candidate, Guid>, ICandidateReposi
         CancellationToken ct = default) =>
         GetPagedCoreAsync(
             page, pageSize, search, status, intendedBranchId: null, allowedIntendedBranchIds, intendedDepartmentId, jobDefinitionId, source,
-            includeFullName, includeCandidateCode, includeEmail, includePhone, includeAppliedJobTitle, ct);
+            includeFullName, includeCandidateCode, includeEmail, includePhone, includeAppliedJobTitle,
+            sortBy: null, sortDirection: null, ct);
 
     private async Task<(IReadOnlyList<Candidate> Items, int TotalCount)> GetPagedCoreAsync(
         int page,
@@ -134,6 +161,8 @@ public class CandidateRepository : Repository<Candidate, Guid>, ICandidateReposi
         bool includeEmail,
         bool includePhone,
         bool includeAppliedJobTitle,
+        string? sortBy,
+        string? sortDirection,
         CancellationToken ct)
     {
         if (page < 1) page = 1;
@@ -195,9 +224,20 @@ public class CandidateRepository : Repository<Candidate, Guid>, ICandidateReposi
             return (Array.Empty<Candidate>(), totalCount);
         }
 
-        var items = await query
-            .OrderByDescending(c => c.ApplicationDate)
-            .ThenByDescending(c => c.CreatedAt)
+        var descending = SortCriteriaHelper.IsDescending(sortDirection);
+        IOrderedQueryable<Candidate> ordered = SortCriteriaHelper.NormalizeKey(sortBy) switch
+        {
+            "candidatecode" => descending ? query.OrderByDescending(c => c.CandidateCode) : query.OrderBy(c => c.CandidateCode),
+            "fullname" => descending ? query.OrderByDescending(c => c.FullName) : query.OrderBy(c => c.FullName),
+            "appliedjobtitle" => descending ? query.OrderByDescending(c => c.AppliedJobTitle) : query.OrderBy(c => c.AppliedJobTitle),
+            "applicationdate" => descending ? query.OrderByDescending(c => c.ApplicationDate) : query.OrderBy(c => c.ApplicationDate),
+            "status" => descending ? query.OrderByDescending(c => c.Status) : query.OrderBy(c => c.Status),
+            "source" => descending ? query.OrderByDescending(c => c.Source) : query.OrderBy(c => c.Source),
+            "createdat" => descending ? query.OrderByDescending(c => c.CreatedAt) : query.OrderBy(c => c.CreatedAt),
+            _ => query.OrderByDescending(c => c.CreatedAt),
+        };
+
+        var items = await ordered
             .ThenBy(c => c.Id)
             .Skip((int)offset)
             .Take(pageSize)

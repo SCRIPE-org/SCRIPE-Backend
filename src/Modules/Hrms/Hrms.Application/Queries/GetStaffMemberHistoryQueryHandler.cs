@@ -68,7 +68,24 @@ public sealed class GetStaffMemberHistoryQueryHandler : IRequestHandler<GetStaff
         }
 
         var effectiveTenantId = staff.TenantId ?? tenantId;
-        var historyEntities = await _lifecycleRepository.GetByStaffMemberIdAsync(staff.Id, ct);
+        var rawHistoryEntities = await _lifecycleRepository.GetByStaffMemberIdAsync(staff.Id, ct);
+        IReadOnlyList<Domain.Entities.EmploymentLifecycleChange> historyEntities;
+        if (string.IsNullOrWhiteSpace(request.SortBy) && string.IsNullOrWhiteSpace(request.SortDirection))
+        {
+            historyEntities = rawHistoryEntities;
+        }
+        else
+        {
+            var descending = SortCriteriaHelper.IsDescending(request.SortDirection);
+            IOrderedEnumerable<Domain.Entities.EmploymentLifecycleChange> orderedHistory = SortCriteriaHelper.NormalizeKey(request.SortBy) switch
+            {
+                "effectivedate" => descending ? rawHistoryEntities.OrderByDescending(e => e.EffectiveDate) : rawHistoryEntities.OrderBy(e => e.EffectiveDate),
+                "changetype" => descending ? rawHistoryEntities.OrderByDescending(e => e.ChangeType, StringComparer.OrdinalIgnoreCase) : rawHistoryEntities.OrderBy(e => e.ChangeType, StringComparer.OrdinalIgnoreCase),
+                "createdat" => descending ? rawHistoryEntities.OrderByDescending(e => e.CreatedAt) : rawHistoryEntities.OrderBy(e => e.CreatedAt),
+                _ => rawHistoryEntities.OrderByDescending(e => e.EffectiveDate).ThenByDescending(e => e.CreatedAt),
+            };
+            historyEntities = orderedHistory.ThenBy(e => e.Id).ToList();
+        }
 
         var branchCache = new Dictionary<Guid, string?>();
         var deptCache = new Dictionary<Guid, DepartmentSummary?>();

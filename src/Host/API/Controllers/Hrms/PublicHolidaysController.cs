@@ -39,10 +39,12 @@ public class PublicHolidaysController : ControllerBase
     public async Task<IActionResult> GetAll(
         [FromQuery] int? year = null,
         [FromQuery] string? branchId = null,
+        [FromQuery] string? sortBy = null,
+        [FromQuery] string? sortDirection = null,
         CancellationToken ct = default)
     {
         var targetYear = year ?? DateTime.UtcNow.Year;
-        var result = await _mediator.Send(new GetPublicHolidaysQuery(targetYear, branchId), ct);
+        var result = await _mediator.Send(new GetPublicHolidaysQuery(targetYear, branchId, sortBy, sortDirection), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 

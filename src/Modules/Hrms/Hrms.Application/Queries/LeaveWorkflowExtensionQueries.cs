@@ -100,7 +100,9 @@ public sealed class CalculateLeaveWorkingDaysQueryHandler : IRequestHandler<Calc
 public record GetLeaveBalancesSummaryReportQuery(
     int LeaveYear,
     string? BranchId = null,
-    string? DepartmentId = null
+    string? DepartmentId = null,
+    string? SortBy = null,
+    string? SortDirection = null
 ) : IQuery<Result<LeaveBalancesSummaryReportResponse>>, IRequireFeature
 {
     public string RequiredFeatureName => "Hrms.Enabled";
@@ -216,6 +218,22 @@ public sealed class GetLeaveBalancesSummaryReportQueryHandler : IRequestHandler<
         int negativeBalanceCount = items.Count(i => i.RemainingDays < 0m);
         int needsReviewCount = items.Count(i => i.RequiresReview);
 
+        var descending = SortCriteriaHelper.IsDescending(query.SortDirection);
+        IOrderedEnumerable<LeaveBalanceReportItemDto> orderedItems = SortCriteriaHelper.NormalizeKey(query.SortBy) switch
+        {
+            "employeecode" => descending ? items.OrderByDescending(i => i.EmployeeCode, StringComparer.OrdinalIgnoreCase) : items.OrderBy(i => i.EmployeeCode, StringComparer.OrdinalIgnoreCase),
+            "stafffullname" => descending ? items.OrderByDescending(i => i.StaffFullName, StringComparer.OrdinalIgnoreCase) : items.OrderBy(i => i.StaffFullName, StringComparer.OrdinalIgnoreCase),
+            "entitleddays" => descending ? items.OrderByDescending(i => i.EntitledDays) : items.OrderBy(i => i.EntitledDays),
+            "carriedoverdays" => descending ? items.OrderByDescending(i => i.CarriedOverDays) : items.OrderBy(i => i.CarriedOverDays),
+            "adjusteddays" => descending ? items.OrderByDescending(i => i.AdjustedDays) : items.OrderBy(i => i.AdjustedDays),
+            "useddays" => descending ? items.OrderByDescending(i => i.UsedDays) : items.OrderBy(i => i.UsedDays),
+            "remainingdays" => descending ? items.OrderByDescending(i => i.RemainingDays) : items.OrderBy(i => i.RemainingDays),
+            "utilizationpercentage" => descending ? items.OrderByDescending(i => i.UtilizationPercentage) : items.OrderBy(i => i.UtilizationPercentage),
+            "requiresreview" => descending ? items.OrderByDescending(i => i.RequiresReview) : items.OrderBy(i => i.RequiresReview),
+            _ => items.OrderBy(i => i.StaffFullName, StringComparer.OrdinalIgnoreCase),
+        };
+        var sortedItems = orderedItems.ThenBy(i => i.StaffMemberId, StringComparer.Ordinal).ToList();
+
         var report = new LeaveBalancesSummaryReportResponse(
             LeaveYear: query.LeaveYear,
             TotalEmployees: items.Count,
@@ -228,7 +246,7 @@ public sealed class GetLeaveBalancesSummaryReportQueryHandler : IRequestHandler<
             LowBalanceCount: lowBalanceCount,
             NegativeBalanceCount: negativeBalanceCount,
             NeedsReviewCount: needsReviewCount,
-            Items: items
+            Items: sortedItems
         );
 
         return Result<LeaveBalancesSummaryReportResponse>.Success(report);
@@ -241,7 +259,9 @@ public record GetUpcomingApprovedLeavesQuery(
     DateOnly? FromDate = null,
     DateOnly? ToDate = null,
     string? BranchId = null,
-    string? DepartmentId = null
+    string? DepartmentId = null,
+    string? SortBy = null,
+    string? SortDirection = null
 ) : IQuery<Result<List<UpcomingApprovedLeaveDto>>>, IRequireFeature
 {
     public string RequiredFeatureName => "Hrms.Enabled";
@@ -353,6 +373,19 @@ public sealed class GetUpcomingApprovedLeavesQueryHandler : IRequestHandler<GetU
             );
         }).ToList();
 
-        return Result<List<UpcomingApprovedLeaveDto>>.Success(dtos);
+        var descending = SortCriteriaHelper.IsDescending(query.SortDirection);
+        IOrderedEnumerable<UpcomingApprovedLeaveDto> ordered = SortCriteriaHelper.NormalizeKey(query.SortBy) switch
+        {
+            "startdate" => descending ? dtos.OrderByDescending(d => d.StartDate) : dtos.OrderBy(d => d.StartDate),
+            "enddate" => descending ? dtos.OrderByDescending(d => d.EndDate) : dtos.OrderBy(d => d.EndDate),
+            "totaldays" => descending ? dtos.OrderByDescending(d => d.TotalDays) : dtos.OrderBy(d => d.TotalDays),
+            "employeecode" => descending ? dtos.OrderByDescending(d => d.EmployeeCode, StringComparer.OrdinalIgnoreCase) : dtos.OrderBy(d => d.EmployeeCode, StringComparer.OrdinalIgnoreCase),
+            "stafffullname" => descending ? dtos.OrderByDescending(d => d.StaffFullName, StringComparer.OrdinalIgnoreCase) : dtos.OrderBy(d => d.StaffFullName, StringComparer.OrdinalIgnoreCase),
+            "leavetypecode" => descending ? dtos.OrderByDescending(d => d.LeaveTypeCode, StringComparer.OrdinalIgnoreCase) : dtos.OrderBy(d => d.LeaveTypeCode, StringComparer.OrdinalIgnoreCase),
+            _ => dtos.OrderBy(d => d.StartDate),
+        };
+
+        return Result<List<UpcomingApprovedLeaveDto>>.Success(
+            ordered.ThenBy(d => d.LeaveRequestId, StringComparer.Ordinal).ToList());
     }
 }

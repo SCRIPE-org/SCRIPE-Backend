@@ -18,7 +18,9 @@ public sealed record GetExpiringContractsReportQuery(
     int Page = 1,
     int PageSize = 20,
     int DaysAhead = 60,
-    string? BranchId = null
+    string? BranchId = null,
+    string? SortBy = null,
+    string? SortDirection = null
 ) : IQuery<Result<PagedResult<ExpiringContractReportItemDto>>>, IRequireFeature
 {
     public string RequiredFeatureName => "Hrms.Enabled";
@@ -31,17 +33,20 @@ public sealed class GetExpiringContractsReportQueryHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly ICurrentUser? _currentUser;
     private readonly IOperationalScopeAccessResolver? _scopeResolver;
+    private readonly IRestrictedFieldsResolver? _restrictedFieldsResolver;
 
     public GetExpiringContractsReportQueryHandler(
         IHrmsOverviewRepository overviewRepo,
         IIdEncryptionService idEncryption,
         ICurrentUser? currentUser = null,
-        IOperationalScopeAccessResolver? scopeResolver = null)
+        IOperationalScopeAccessResolver? scopeResolver = null,
+        IRestrictedFieldsResolver? restrictedFieldsResolver = null)
     {
         _overviewRepo = overviewRepo;
         _idEncryption = idEncryption;
         _currentUser = currentUser;
         _scopeResolver = scopeResolver;
+        _restrictedFieldsResolver = restrictedFieldsResolver;
     }
 
     public async Task<Result<PagedResult<ExpiringContractReportItemDto>>> Handle(
@@ -81,7 +86,18 @@ public sealed class GetExpiringContractsReportQueryHandler
                 new PagedResult<ExpiringContractReportItemDto>(Array.Empty<ExpiringContractReportItemDto>(), 0, page, pageSize));
         }
 
-        var (items, totalCount) = allowedBranchIds is not null
+        var restricted = _restrictedFieldsResolver is not null
+            ? await _restrictedFieldsResolver.GetRestrictedFieldsAsync("employment-contracts", ct)
+            : null;
+        var effectiveSortBy = SortCriteriaHelper.SuppressRestrictedSortBy(query.SortBy, restricted, "basesalary");
+        var effectiveSortDirection = effectiveSortBy is null && !string.IsNullOrWhiteSpace(query.SortBy)
+            ? null
+            : query.SortDirection;
+
+        var (items, totalCount) = (!string.IsNullOrWhiteSpace(effectiveSortBy) || !string.IsNullOrWhiteSpace(effectiveSortDirection))
+            ? await _overviewRepo.GetExpiringContractsSortedAsync(
+                page, pageSize, daysAhead, branchGuid, allowedBranchIds, effectiveSortBy, effectiveSortDirection, ct)
+            : allowedBranchIds is not null
             ? await _overviewRepo.GetExpiringContractsByBranchesAsync(page, pageSize, daysAhead, allowedBranchIds, ct)
             : await _overviewRepo.GetExpiringContractsAsync(page, pageSize, daysAhead, branchGuid, ct);
 

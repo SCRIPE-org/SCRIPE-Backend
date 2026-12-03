@@ -20,7 +20,9 @@ public sealed record GetLeaveRequestsQuery(
     DateOnly? FromDate = null,
     DateOnly? ToDate = null,
     int Page = 1,
-    int PageSize = 20
+    int PageSize = 20,
+    string? SortBy = null,
+    string? SortDirection = null
 ) : IQuery<Result<PagedResult<LeaveRequestListResponse>>>, IRequireFeature
 {
     public string RequiredFeatureName => "Hrms.Enabled";
@@ -109,7 +111,22 @@ public sealed class GetLeaveRequestsQueryHandler
                 request.PageSize);
         }
 
-        var (items, totalCount) = allowedBranchIds is not null
+        var (items, totalCount) = (!string.IsNullOrWhiteSpace(request.SortBy) || !string.IsNullOrWhiteSpace(request.SortDirection))
+            ? await _requestRepository.GetPagedSortedAsync(
+                tenantId,
+                staffId,
+                branchId,
+                allowedBranchIds,
+                leaveTypeId,
+                request.Status,
+                request.FromDate,
+                request.ToDate,
+                request.Page,
+                request.PageSize,
+                request.SortBy,
+                request.SortDirection,
+                ct)
+            : allowedBranchIds is not null
             ? await _requestRepository.GetPagedByBranchesAsync(
                 tenantId,
                 staffId,

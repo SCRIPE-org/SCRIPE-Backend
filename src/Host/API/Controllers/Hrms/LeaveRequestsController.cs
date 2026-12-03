@@ -46,6 +46,8 @@ public class LeaveRequestsController : ControllerBase
         [FromQuery] DateOnly? toDate = null,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
+        [FromQuery] string? sortBy = null,
+        [FromQuery] string? sortDirection = null,
         CancellationToken ct = default)
     {
         pageSize = Math.Clamp(pageSize, 1, 100);
@@ -57,7 +59,9 @@ public class LeaveRequestsController : ControllerBase
             FromDate: fromDate,
             ToDate: toDate,
             Page: page,
-            PageSize: pageSize
+            PageSize: pageSize,
+            SortBy: sortBy,
+            SortDirection: sortDirection
         ), ct);
 
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);

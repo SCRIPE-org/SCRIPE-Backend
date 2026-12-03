@@ -1,4 +1,5 @@
 using System.Linq.Expressions;
+using Core.Application.Common;
 using Core.Application.Search;
 using Core.Domain.Specifications;
 using Core.Infrastructure.Persistence;
@@ -28,7 +29,16 @@ public class BranchRepository : Repository<Branch, Guid>, IBranchRepository
         int pageSize,
         string? search = null,
         CancellationToken ct = default
-    ) => GetPagedCoreAsync(page, pageSize, search, tenantIds: null, includePlatformRows: true, ct);
+    ) => GetPagedCoreAsync(page, pageSize, search, sortBy: null, sortDirection: null, tenantIds: null, includePlatformRows: true, ct);
+
+    public Task<(IReadOnlyList<Branch> Items, int TotalCount)> GetPagedSortedAsync(
+        int page,
+        int pageSize,
+        string? search,
+        string? sortBy,
+        string? sortDirection,
+        CancellationToken ct = default
+    ) => GetPagedCoreAsync(page, pageSize, search, sortBy, sortDirection, tenantIds: null, includePlatformRows: true, ct);
 
     public Task<(IReadOnlyList<Branch> Items, int TotalCount)> GetLookupPagedAsync(
         int page,
@@ -37,7 +47,7 @@ public class BranchRepository : Repository<Branch, Guid>, IBranchRepository
         IReadOnlyList<Guid>? tenantIds,
         bool includePlatformRows,
         CancellationToken ct = default
-    ) => GetPagedCoreAsync(page, pageSize, search, tenantIds, includePlatformRows, ct);
+    ) => GetPagedCoreAsync(page, pageSize, search, sortBy: null, sortDirection: null, tenantIds, includePlatformRows, ct);
 
     public async Task<Branch?> GetLookupByIdAsync(
         Guid branchId,
@@ -97,6 +107,8 @@ public class BranchRepository : Repository<Branch, Guid>, IBranchRepository
                 page,
                 pageSize,
                 search,
+                sortBy: null,
+                sortDirection: null,
                 tenantIds,
                 includePlatformRows,
                 ct
@@ -127,6 +139,8 @@ public class BranchRepository : Repository<Branch, Guid>, IBranchRepository
                 page,
                 pageSize,
                 search,
+                sortBy: null,
+                sortDirection: null,
                 tenantIds,
                 includePlatformRows,
                 ct
@@ -409,6 +423,8 @@ public class BranchRepository : Repository<Branch, Guid>, IBranchRepository
         int page,
         int pageSize,
         string? search,
+        string? sortBy,
+        string? sortDirection,
         IReadOnlyList<Guid>? tenantIds,
         bool includePlatformRows,
         CancellationToken ct
@@ -495,8 +511,17 @@ public class BranchRepository : Repository<Branch, Guid>, IBranchRepository
             return (Array.Empty<Branch>(), totalCount);
         }
 
-        var items = await query
-            .OrderByDescending(e => e.CreatedAt)
+        var descending = SortCriteriaHelper.IsDescending(sortDirection);
+        IOrderedQueryable<Branch> ordered = SortCriteriaHelper.NormalizeKey(sortBy) switch
+        {
+            "name" => descending ? query.OrderByDescending(e => e.Name) : query.OrderBy(e => e.Name),
+            "timezone" => descending ? query.OrderByDescending(e => e.TimeZone) : query.OrderBy(e => e.TimeZone),
+            "isactive" => descending ? query.OrderByDescending(e => e.IsActive) : query.OrderBy(e => e.IsActive),
+            "createdat" => descending ? query.OrderByDescending(e => e.CreatedAt) : query.OrderBy(e => e.CreatedAt),
+            _ => query.OrderByDescending(e => e.CreatedAt),
+        };
+
+        var items = await ordered
             .ThenBy(e => e.Id)
             .Skip((int)offset)
             .Take(pageSize)
