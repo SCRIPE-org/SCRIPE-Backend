@@ -18,6 +18,15 @@ public interface ILegalEntityRepository : IRepository<LegalEntity, Guid>
         CancellationToken ct = default
     );
 
+    Task<(IReadOnlyList<LegalEntity> Items, int TotalCount)> GetPagedSortedAsync(
+        int page,
+        int pageSize,
+        string? search,
+        string? sortBy,
+        string? sortDirection,
+        CancellationToken ct = default
+    ) => GetPagedAsync(page, pageSize, search, ct);
+
     /// <summary>
     /// True if any non-deleted BusinessUnit still references this legal entity. Soft-deleting a
     /// parent is an UPDATE (not a real DELETE), so the FK's OnDelete(Restrict) never fires and a

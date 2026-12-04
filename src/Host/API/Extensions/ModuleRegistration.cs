@@ -207,6 +207,15 @@ public static class ModuleRegistration
             );
         }
 
+        if (hrmsActive && !organizationCoreActive)
+        {
+            throw new InvalidOperationException(
+                "FATAL: Hrms module is active but OrganizationCore is not. "
+                    + "Hrms requires OrganizationCore's IBranchReader and IDepartmentReader fail-closed. "
+                    + $"Add \"OrganizationCore\" to Architecture:ServerRoles:{rawModuleName}:Services, or run monolith."
+            );
+        }
+
         if (academyActive && !hrmsActive)
         {
             throw new InvalidOperationException(

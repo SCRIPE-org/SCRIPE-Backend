@@ -265,37 +265,4 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
             NeedsLink: existing is null
         );
     }
-
-    private async Task<bool> IsTrustedForUnlinkedGlobalAutoLinkAsync(
-        IdentityProviderEntity provider,
-        AdminEntity candidate,
-        string email,
-        CancellationToken ct
-    )
-    {
-        if (candidate.TenantId is null)
-            return true;
-
-        if (
-            !await ExternalProviderTenantPolicy.IsProviderAllowedForPrincipalAsync(
-                providerTenantId: provider.TenantId,
-                candidate.TenantId,
-                candidate.Tenant,
-                _tenantRepository,
-                ct,
-                provider.Slug,
-                _idpRepository
-            )
-        )
-        {
-            return false;
-        }
-
-        return await ExternalProviderTenantPolicy.IsEmailDomainVerifiedForTenantAsync(
-            _tenantDomainRepository,
-            candidate.TenantId,
-            email,
-            ct
-        );
-    }
 }

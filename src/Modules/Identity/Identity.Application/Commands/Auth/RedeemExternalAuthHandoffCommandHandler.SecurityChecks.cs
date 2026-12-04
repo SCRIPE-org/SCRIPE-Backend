@@ -282,34 +282,4 @@ public sealed partial class RedeemExternalAuthHandoffCommandHandler
 
         return null;
     }
-
-    private static Guid? TryExtractSubjectGuid(string? jwt)
-    {
-        if (string.IsNullOrWhiteSpace(jwt))
-            return null;
-
-        var parts = jwt.Split('.');
-        if (parts.Length < 2)
-            return null;
-
-        try
-        {
-            var payloadBytes = WebAuthnChallengeHelper.FromBase64Url(parts[1]);
-            if (payloadBytes.Length == 0)
-                return null;
-
-            using var doc = JsonDocument.Parse(payloadBytes);
-            if (
-                doc.RootElement.TryGetProperty("sub", out var subProp)
-                && subProp.ValueKind == JsonValueKind.String
-                && Guid.TryParse(subProp.GetString(), out var guid)
-            )
-            {
-                return guid;
-            }
-        }
-        catch (JsonException) { }
-
-        return null;
-    }
 }

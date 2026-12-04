@@ -59,6 +59,16 @@ public partial class IdentityDevDataSeeder
                     p.Resource.StartsWith("finance.", StringComparison.OrdinalIgnoreCase)
                     || p.Resource == "staff-members"
                     || p.Resource == "transactions"
+                    || p.Resource == "payroll"
+                    || p.Resource == "compensation"
+                    || p.Resource == "compensation-components"
+                    || p.Resource == "employment-contracts"
+                    || (p.Resource == "hrms-overview" && p.Action == "view")
+                    || (p.Resource == "hrms-reports" && p.Action == "view")
+                    || (p.Resource == "attendance-records" && p.Action == "view")
+                    || (p.Resource == "leave-requests" && p.Action == "view")
+                    || (p.Resource == "leave-balances" && p.Action == "view")
+                    || p.Resource == "branches" && p.Action == "scope-override"
             ),
             (
                 "BILLING_AUDITOR",

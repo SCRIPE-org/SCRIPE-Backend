@@ -1,0 +1,168 @@
+using AstraFlow.Mediator;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Idempotency;
+using Core.Application.Localization;
+using Hrms.Application.Abstractions;
+using Hrms.Application.DTOs;
+using Hrms.Domain.Entities;
+using Hrms.Domain.Enums;
+using Hrms.Domain.Interfaces;
+
+namespace Hrms.Application.Commands.Payroll;
+
+public sealed record FinalizePayrollRunCommand(
+    string PayrollRunId,
+    FinalizePayrollRunRequest Request
+) : ICommand<PayrollRunDetailResponse>, IRequireFeature, IIdempotentCommand
+{
+    public string RequiredFeatureName => "Hrms.Enabled";
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
+
+public sealed class FinalizePayrollRunCommandHandler
+    : IRequestHandler<FinalizePayrollRunCommand, Result<PayrollRunDetailResponse>>
+{
+    private readonly IPayrollRunRepository _runRepository;
+    private readonly IHrmsUnitOfWork _unitOfWork;
+    private readonly ICurrentUser _currentUser;
+    private readonly IIdEncryptionService _idEncryption;
+
+    public FinalizePayrollRunCommandHandler(
+        IPayrollRunRepository runRepository,
+        IHrmsUnitOfWork unitOfWork,
+        ICurrentUser currentUser,
+        IIdEncryptionService idEncryption
+    )
+    {
+        _runRepository = runRepository;
+        _unitOfWork = unitOfWork;
+        _currentUser = currentUser;
+        _idEncryption = idEncryption;
+    }
+
+    public async Task<Result<PayrollRunDetailResponse>> Handle(
+        FinalizePayrollRunCommand command,
+        CancellationToken ct
+    )
+    {
+        var runId = _idEncryption.TryDecrypt(command.PayrollRunId);
+        if (!runId.HasValue)
+        {
+            return Error.Validation("InvalidPayrollRunId", "Invalid payroll run ID.");
+        }
+
+        var run = await _runRepository.GetByIdAsync(runId.Value, ct);
+        if (run == null)
+        {
+            return Error.NotFound("PayrollRunNotFound", "Payroll run not found.");
+        }
+
+        if (_currentUser.TenantId.HasValue)
+        {
+            if (run.TenantId != _currentUser.TenantId)
+                return Error.Forbidden(
+                    ErrorCodes.TenantAccessDenied,
+                    "Cross-tenant access forbidden."
+                );
+        }
+        else if (!_currentUser.IsSuperAdmin)
+        {
+            return Error.Forbidden(ErrorCodes.TenantAccessDenied, "Cross-tenant access forbidden.");
+        }
+
+        if (run.Status == PayrollRunStatus.Finalized)
+        {
+            return Error.Conflict(
+                "RunAlreadyFinalized",
+                "Payroll run is already finalized and sealed."
+            );
+        }
+
+        // Finalization checks
+        if (run.NeedsReviewCount > 0 && !command.Request.ForceOverrideReviewAlerts)
+        {
+            return Error.Validation(
+                "UnresolvedReviewAlerts",
+                $"Cannot finalize payroll run with {run.NeedsReviewCount} unresolved review alerts. Resolve review flags or supply explicit authorization override."
+            );
+        }
+
+        // Seal run immutably
+        run.Status = PayrollRunStatus.Finalized;
+        run.FinalizedAtUtc = DateTimeOffset.UtcNow;
+        run.FinalizedBy =
+            _currentUser.Username ?? _currentUser.Id?.ToString() ?? "Authorized Operator";
+
+        if (!string.IsNullOrWhiteSpace(command.Request.Notes))
+        {
+            run.Notes = string.IsNullOrWhiteSpace(run.Notes)
+                ? command.Request.Notes
+                : $"{run.Notes} | Finalization: {command.Request.Notes}";
+        }
+
+        await _runRepository.UpdateRunAsync(run, ct);
+        await _unitOfWork.SaveChangesAsync(ct);
+
+        bool canViewSensitive =
+            _currentUser.HasPermission("payroll.view-sensitive")
+            || _currentUser.HasPermission("compensation.view");
+
+        var employees = await _runRepository.GetEmployeeResultsByRunIdAsync(run.Id, ct);
+        var period = run.PayrollPeriod;
+
+        var employeeSummaries = employees
+            .Select(e => new PayrollEmployeeSummaryDto(
+                _idEncryption.Encrypt(e.Id),
+                _idEncryption.Encrypt(e.StaffMemberId),
+                e.StaffMember?.EmployeeCode ?? string.Empty,
+                e.StaffMember != null
+                    ? $"{e.StaffMember.FirstName} {e.StaffMember.LastName}".Trim()
+                    : string.Empty,
+                null,
+                e.WageBasis,
+                canViewSensitive ? e.BaseRate : null,
+                canViewSensitive ? e.BaseEarnings : null,
+                canViewSensitive ? e.RecurringAllowances : null,
+                canViewSensitive ? e.OneOffEarnings : null,
+                canViewSensitive ? e.ApprovedOvertimeEarnings : null,
+                canViewSensitive ? e.RecordedDeductions : null,
+                canViewSensitive ? e.GrossEarnings : null,
+                canViewSensitive ? e.EmployeeStatutoryWithholdings : null,
+                canViewSensitive ? e.EmployerStatutoryContributions : null,
+                canViewSensitive ? e.NetPayable : null,
+                e.RequiresReview,
+                e.ReviewReason,
+                IsRedacted: !canViewSensitive
+            ))
+            .ToList();
+
+        var response = new PayrollRunDetailResponse(
+            _idEncryption.Encrypt(run.Id),
+            _idEncryption.Encrypt(run.PayrollPeriodId),
+            period?.Name ?? string.Empty,
+            period?.Year ?? run.RunDate.Year,
+            period?.Month ?? run.RunDate.Month,
+            period?.StartDate ?? DateOnly.MinValue,
+            period?.EndDate ?? DateOnly.MinValue,
+            run.RunNumber,
+            run.RunDate,
+            run.Status,
+            canViewSensitive ? run.TotalGrossEarnings : null,
+            canViewSensitive ? run.TotalNetPayable : null,
+            run.TotalEmployeesCount,
+            run.NeedsReviewCount,
+            run.Notes,
+            IsRedacted: !canViewSensitive,
+            employeeSummaries,
+            run.FinalizedAtUtc,
+            run.FinalizedBy,
+            run.PaymentStatus,
+            run.PaymentReference,
+            run.PaymentMethod,
+            run.PaymentReportedAtUtc
+        );
+
+        return Result.Success(response);
+    }
+}

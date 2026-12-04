@@ -16,11 +16,17 @@ public sealed class GetQualificationsQueryHandler
 {
     private readonly IQualificationRepository _repository;
     private readonly SecureIdMapper _ids;
+    private readonly IRestrictedFieldsResolver? _restrictedFieldsResolver;
 
-    public GetQualificationsQueryHandler(IQualificationRepository repository, SecureIdMapper ids)
+    public GetQualificationsQueryHandler(
+        IQualificationRepository repository,
+        SecureIdMapper ids,
+        IRestrictedFieldsResolver? restrictedFieldsResolver = null
+    )
     {
         _repository = repository;
         _ids = ids;
+        _restrictedFieldsResolver = restrictedFieldsResolver;
     }
 
     public async Task<Result<PagedResult<QualificationListResponse>>> Handle(
@@ -28,12 +34,42 @@ public sealed class GetQualificationsQueryHandler
         CancellationToken ct
     )
     {
+        var restricted = _restrictedFieldsResolver is not null
+            ? await _restrictedFieldsResolver.GetRestrictedFieldsAsync("qualifications", ct)
+            : null;
+
+        if (
+            !string.IsNullOrWhiteSpace(request.Search)
+            && restricted is not null
+            && restricted.Contains("Title", StringComparer.OrdinalIgnoreCase)
+        )
+        {
+            return new PagedResult<QualificationListResponse>(
+                Array.Empty<QualificationListResponse>(),
+                0,
+                request.Page,
+                request.PageSize
+            );
+        }
+
+        var effectiveSortBy = request.SortBy;
+        var effectiveSortDirection = request.SortDirection;
+        if (
+            !string.IsNullOrWhiteSpace(request.SortBy)
+            && restricted is not null
+            && restricted.Contains(request.SortBy.Trim(), StringComparer.OrdinalIgnoreCase)
+        )
+        {
+            effectiveSortBy = null;
+            effectiveSortDirection = null;
+        }
+
         var (items, totalCount) = await _repository.GetPagedAsync(
             request.Page,
             request.PageSize,
             request.Search,
-            request.SortBy,
-            request.SortDirection,
+            effectiveSortBy,
+            effectiveSortDirection,
             ct
         );
 

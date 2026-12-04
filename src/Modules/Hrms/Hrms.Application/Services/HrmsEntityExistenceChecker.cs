@@ -18,7 +18,8 @@ public sealed class HrmsEntityExistenceChecker(
     IStaffCompetencyRepository staffCompetencies,
     IQualificationRepository qualifications,
     ICertificationRepository certifications,
-    IStaffAvailabilityRepository staffAvailabilities
+    IStaffAvailabilityRepository staffAvailabilities,
+    ICandidateRepository? candidates = null
 ) : IEntityExistenceChecker
 {
     public IReadOnlyList<string> HandledKeys { get; } =
@@ -30,6 +31,7 @@ public sealed class HrmsEntityExistenceChecker(
         "hrms.qualification",
         "hrms.certification",
         "hrms.staff-availability",
+        "hrms.candidate",
     ];
 
     public async Task<bool> ExistsAsync(
@@ -52,6 +54,8 @@ public sealed class HrmsEntityExistenceChecker(
             "hrms.certification" => await certifications.GetByIdAsync(entityId, ct) is not null,
             "hrms.staff-availability" => await staffAvailabilities.GetByIdAsync(entityId, ct)
                 is not null,
+            "hrms.candidate" => candidates is not null
+                && await candidates.GetByIdAsync(entityId, ct) is not null,
             _ => false,
         };
     }
@@ -103,6 +107,11 @@ public sealed class HrmsEntityExistenceChecker(
             )
                 .Select(e => e.Id)
                 .ToList(),
+            "hrms.candidate" => candidates is not null
+                ? (await candidates.FindAsync(e => entityIds.Contains(e.Id), ct))
+                    .Select(e => e.Id)
+                    .ToList()
+                : [],
             _ => [],
         };
 

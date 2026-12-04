@@ -2,9 +2,9 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Core.Application.Validation;
 using Venue.Application.Abstractions;
 using Venue.Application.Authorization;
-using Venue.Application.Validation;
 using Venue.Domain.Entities;
 using Venue.Domain.Interfaces;
 

@@ -12,8 +12,15 @@ public sealed class DepartmentModel
 {
     public string Id { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
+    public string Code { get; set; } = string.Empty;
+    public string NameEn { get; set; } = string.Empty;
+    public string NameAr { get; set; } = string.Empty;
     public string BranchId { get; set; } = string.Empty;
+    public string? BranchName { get; set; }
     public string? ParentDepartmentId { get; set; }
+    public string? ParentDepartmentName { get; set; }
+    public bool IsActive { get; set; } = true;
+    public string? Description { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime? ModifiedAt { get; set; }
 }
@@ -25,8 +32,15 @@ public sealed class DepartmentDto
 {
     public string Id { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
+    public string Code { get; set; } = string.Empty;
+    public string NameEn { get; set; } = string.Empty;
+    public string NameAr { get; set; } = string.Empty;
     public string BranchId { get; set; } = string.Empty;
+    public string? BranchName { get; set; }
     public string? ParentDepartmentId { get; set; }
+    public string? ParentDepartmentName { get; set; }
+    public bool IsActive { get; set; }
+    public string? Description { get; set; }
 
     [AstraValueConverter(typeof(DepartmentMaps), nameof(DepartmentMaps.IdentityDateTime))]
     public DateTime CreatedAt { get; set; }
@@ -42,6 +56,21 @@ public sealed class DepartmentListDto
 {
     public string Id { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
+    public string Code { get; set; } = string.Empty;
+    public string NameEn { get; set; } = string.Empty;
+    public string NameAr { get; set; } = string.Empty;
+    public string BranchId { get; set; } = string.Empty;
+    public string? BranchName { get; set; }
+    public string? ParentDepartmentId { get; set; }
+    public string? ParentDepartmentName { get; set; }
+    public bool IsActive { get; set; }
+    public string? Description { get; set; }
+
+    [AstraValueConverter(typeof(DepartmentMaps), nameof(DepartmentMaps.ToNullableDateTime))]
+    public DateTime? CreatedAt { get; set; }
+
+    [AstraValueConverter(typeof(DepartmentMaps), nameof(DepartmentMaps.IdentityNullableDateTime))]
+    public DateTime? ModifiedAt { get; set; }
 }
 
 /// <summary>
@@ -63,6 +92,9 @@ public static partial class DepartmentMaps
     /// <summary>Identity converter for nullable <see cref="DateTime"/>.</summary>
     public static DateTime? IdentityNullableDateTime(DateTime? value) => value;
 
+    /// <summary>Converts <see cref="DateTime"/> to nullable <see cref="DateTime"/>.</summary>
+    public static DateTime? ToNullableDateTime(DateTime value) => value;
+
     /// <summary>Converts a domain <see cref="Department"/> entity into a flat <see cref="DepartmentModel"/>.</summary>
     public static DepartmentModel ToModel(this Department entity, SecureIdMapper ids)
     {
@@ -73,10 +105,17 @@ public static partial class DepartmentMaps
         {
             Id = ids.Encrypt(entity.Id),
             Name = entity.Name,
+            Code = entity.Code,
+            NameEn = entity.NameEn,
+            NameAr = entity.NameAr,
             BranchId = ids.Encrypt(entity.BranchId),
+            BranchName = entity.BranchNavigation?.Name,
             ParentDepartmentId = entity.ParentDepartmentId.HasValue
                 ? ids.Encrypt(entity.ParentDepartmentId.Value)
                 : null,
+            ParentDepartmentName = entity.ParentDepartmentNavigation?.Name,
+            IsActive = entity.IsActive,
+            Description = entity.Description,
             CreatedAt = entity.CreatedAt,
             ModifiedAt = entity.ModifiedAt,
         };
@@ -92,7 +131,14 @@ public static partial class DepartmentMaps
             dto.BranchId,
             dto.ParentDepartmentId,
             dto.CreatedAt,
-            dto.ModifiedAt
+            dto.ModifiedAt,
+            dto.Code,
+            dto.NameEn,
+            dto.NameAr,
+            dto.BranchName,
+            dto.ParentDepartmentName,
+            dto.IsActive,
+            dto.Description
         );
     }
 
@@ -100,6 +146,20 @@ public static partial class DepartmentMaps
     public static DepartmentListResponse ToListResponse(this Department entity, SecureIdMapper ids)
     {
         var dto = entity.ToModel(ids).ToListDto();
-        return new DepartmentListResponse(dto.Id, dto.Name);
+        return new DepartmentListResponse(
+            dto.Id,
+            dto.Name,
+            dto.Code,
+            dto.NameEn,
+            dto.NameAr,
+            dto.BranchId,
+            dto.BranchName,
+            dto.ParentDepartmentId,
+            dto.ParentDepartmentName,
+            dto.IsActive,
+            dto.Description,
+            dto.CreatedAt,
+            dto.ModifiedAt
+        );
     }
 }

@@ -1,0 +1,52 @@
+namespace Hrms.Application.DTOs;
+
+public record StaffPersonalRecordResponse(
+    string Id,
+    string StaffMemberId,
+    DateTime? DateOfBirth,
+    string? Gender,
+    string? Nationality,
+    string? MaritalStatus,
+    string MilitaryStatus,
+    string? NationalId,
+    string? SocialInsuranceNumber,
+    string? TaxId,
+    string? EmergencyContactName,
+    string? EmergencyContactRelationship,
+    string? EmergencyContactPhone,
+    int DependentsCount,
+    string? BankName,
+    string? BankAccountNumber,
+    string? Iban,
+    string? SwiftCode,
+    string MedicalFitnessStatus,
+    DateTime? MedicalCertificateExpiryDate,
+    string? MedicalRestrictions,
+    string? Notes,
+    bool IsMasked,
+    DateTime CreatedAt,
+    DateTime? ModifiedAt
+);
+
+public record UpsertStaffPersonalRecordRequest(
+    DateTime? DateOfBirth,
+    string? Gender,
+    string? Nationality,
+    string? MaritalStatus,
+    string? MilitaryStatus,
+    string? NationalId,
+    string? SocialInsuranceNumber,
+    string? TaxId,
+    string? EmergencyContactName,
+    string? EmergencyContactRelationship,
+    string? EmergencyContactPhone,
+    int DependentsCount,
+    string? BankName,
+    string? BankAccountNumber,
+    string? Iban,
+    string? SwiftCode,
+    string? MedicalFitnessStatus,
+    DateTime? MedicalCertificateExpiryDate,
+    string? MedicalRestrictions,
+    string? Notes
+);

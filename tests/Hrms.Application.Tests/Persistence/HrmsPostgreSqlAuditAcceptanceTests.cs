@@ -35,8 +35,8 @@ public sealed class HrmsPostgreSqlAuditAcceptanceTests
         AssertApprovedConnection(connectionString);
         var tenantId = Guid.NewGuid();
         var staffMemberId = Guid.NewGuid();
-        var initialLastName = $"Initial-{Guid.NewGuid():N}";
-        var committedLastName = $"Committed-{Guid.NewGuid():N}";
+        var initialJobTitle = $"Initial-{Guid.NewGuid():N}";
+        var committedJobTitle = $"Committed-{Guid.NewGuid():N}";
         var currentUser = FakeCurrentUser.Authenticated().ForTenant(tenantId);
         using var services = new ServiceCollection()
             .AddSingleton<ICurrentUser>(currentUser)
@@ -119,7 +119,8 @@ public sealed class HrmsPostgreSqlAuditAcceptanceTests
                     Id = staffMemberId,
                     TenantId = tenantId,
                     FirstName = "Synthetic audit acceptance",
-                    LastName = initialLastName,
+                    LastName = "Doe",
+                    JobTitle = initialJobTitle,
                     IsActive = true,
                 };
                 context.StaffMembers.Add(staffMember);
@@ -127,7 +128,7 @@ public sealed class HrmsPostgreSqlAuditAcceptanceTests
                     context.SaveChangesAsync()
                 );
 
-                staffMember.LastName = committedLastName;
+                staffMember.JobTitle = committedJobTitle;
                 await context.SaveChangesAsync();
             }
 
@@ -140,7 +141,7 @@ public sealed class HrmsPostgreSqlAuditAcceptanceTests
                 .StaffMembers.IgnoreQueryFilters()
                 .AsNoTracking()
                 .SingleAsync(staff => staff.Id == staffMemberId);
-            Assert.Equal(committedLastName, persistedStaffMember.LastName);
+            Assert.Equal(committedJobTitle, persistedStaffMember.JobTitle);
 
             var auditMessages = await verification
                 .OutboxMessages.IgnoreQueryFilters()
@@ -166,8 +167,8 @@ public sealed class HrmsPostgreSqlAuditAcceptanceTests
 
             Assert.Equal(matching.Event!.EventId, matching.Message.Id);
             Assert.Equal("Create", matching.Event.AuditLog.EventType);
-            Assert.Contains(committedLastName, matching.Event.AuditLog.NewValues);
-            Assert.DoesNotContain(initialLastName, matching.Event.AuditLog.NewValues);
+            Assert.Contains(committedJobTitle, matching.Event.AuditLog.NewValues);
+            Assert.DoesNotContain(initialJobTitle, matching.Event.AuditLog.NewValues);
         }
         finally
         {

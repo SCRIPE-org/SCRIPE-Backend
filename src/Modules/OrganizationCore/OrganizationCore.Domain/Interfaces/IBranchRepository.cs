@@ -18,6 +18,15 @@ public interface IBranchRepository : IRepository<Branch, Guid>
         CancellationToken ct = default
     );
 
+    Task<(IReadOnlyList<Branch> Items, int TotalCount)> GetPagedSortedAsync(
+        int page,
+        int pageSize,
+        string? search,
+        string? sortBy,
+        string? sortDirection,
+        CancellationToken ct = default
+    ) => GetPagedAsync(page, pageSize, search, ct);
+
     /// <summary>Lookup-specific page whose tenant predicate is applied before count and pagination.</summary>
     Task<(IReadOnlyList<Branch> Items, int TotalCount)> GetLookupPagedAsync(
         int page,

@@ -49,7 +49,7 @@ public sealed class StaffReader : IStaffReader
             );
         }
 
-        var fullName = $"{staff.FirstName} {staff.LastName}".Trim();
+        var fullName = staff.DisplayName;
         return new StaffSummary(
             staff.Id,
             tenantId,
@@ -89,12 +89,12 @@ public sealed class StaffReader : IStaffReader
         CancellationToken ct = default
     )
     {
-        if (tenantId == Guid.Empty || identityUserId == Guid.Empty || _assignmentRepository is null)
+        if (tenantId == Guid.Empty || identityUserId == Guid.Empty)
         {
             return Array.Empty<Guid>();
         }
 
-        var staffIds = await _repository
+        var staffRows = await _repository
             .AsNoTracking()
             .Where(staff =>
                 staff.TenantId == tenantId
@@ -102,15 +102,29 @@ public sealed class StaffReader : IStaffReader
                 && staff.IsActive
                 && !staff.IsDeleted
             )
-            .Select(staff => staff.Id)
+            .Select(staff => new { staff.Id, staff.HomeBranchId })
             .ToListAsync(ct);
 
-        if (staffIds.Count == 0)
+        if (staffRows.Count == 0)
         {
             return Array.Empty<Guid>();
         }
 
-        var staffIdSet = staffIds.ToHashSet();
+        var unitIds = new HashSet<Guid>();
+        foreach (var row in staffRows)
+        {
+            if (row.HomeBranchId.HasValue && row.HomeBranchId.Value != Guid.Empty)
+            {
+                unitIds.Add(row.HomeBranchId.Value);
+            }
+        }
+
+        if (_assignmentRepository is null)
+        {
+            return unitIds;
+        }
+
+        var staffIdSet = staffRows.Select(r => r.Id).ToHashSet();
         var utcNow = DateTime.UtcNow;
 
         var activeAssignments = await _assignmentRepository
@@ -126,10 +140,8 @@ public sealed class StaffReader : IStaffReader
 
         if (activeAssignments.Count == 0)
         {
-            return Array.Empty<Guid>();
+            return unitIds;
         }
-
-        var unitIds = new HashSet<Guid>();
         foreach (var assignment in activeAssignments)
         {
             var resolvedStaffId = TryResolveGuid(assignment.StaffMemberId);

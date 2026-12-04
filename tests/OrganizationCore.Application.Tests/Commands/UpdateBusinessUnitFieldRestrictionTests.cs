@@ -113,7 +113,7 @@ public sealed class UpdateBusinessUnitFieldRestrictionTests
     [Fact]
     public async Task Handle_NameNotRestricted_RealValueSent_UpdatesName()
     {
-        SetRestrictedFields("businessunits"); // nothing restricted for "businessunits"
+        SetRestrictedFields("business-units"); // nothing restricted for "business-units"
 
         var command = new UpdateBusinessUnitCommand(
             EncryptedId,
@@ -133,7 +133,7 @@ public sealed class UpdateBusinessUnitFieldRestrictionTests
     [Fact]
     public async Task Handle_NameRestricted_RealValueSent_ReturnsForbidden_AndLeavesNameUnchanged()
     {
-        SetRestrictedFields("businessunits", "Name");
+        SetRestrictedFields("business-units", "Name");
 
         var command = new UpdateBusinessUnitCommand(
             EncryptedId,
@@ -153,14 +153,14 @@ public sealed class UpdateBusinessUnitFieldRestrictionTests
     }
 
     // (c) Name restricted, but the resolver's restriction is keyed on a DIFFERENT resource
-    // ("legalentities", not this handler's "businessunits") -> passes through unaffected,
+    // ("legal-entities", not this handler's "business-units") -> passes through unaffected,
     // proving the resource-key scoping actually matters.
     [Fact]
     public async Task Handle_NameRestrictedForDifferentResource_PassesThrough()
     {
-        SetRestrictedFields("legalentities", "Name");
+        SetRestrictedFields("legal-entities", "Name");
         _restrictedFieldsResolver
-            .GetRestrictedFieldsAsync("businessunits", Arg.Any<CancellationToken>())
+            .GetRestrictedFieldsAsync("business-units", Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new HashSet<string>(StringComparer.OrdinalIgnoreCase)));
 
         var command = new UpdateBusinessUnitCommand(

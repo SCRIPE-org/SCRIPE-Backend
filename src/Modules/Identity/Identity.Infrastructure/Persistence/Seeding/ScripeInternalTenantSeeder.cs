@@ -288,14 +288,4 @@ public static partial class ScripeInternalTenantSeeder
         await SaveAndClearAsync(context, ct);
         return roleId;
     }
-
-    private static async Task SaveAndClearAsync(IdentityDbContext context, CancellationToken ct)
-    {
-        if (context.ChangeTracker.HasChanges())
-        {
-            await context.SaveChangesAsync(ct);
-        }
-
-        context.ChangeTracker.Clear();
-    }
 }

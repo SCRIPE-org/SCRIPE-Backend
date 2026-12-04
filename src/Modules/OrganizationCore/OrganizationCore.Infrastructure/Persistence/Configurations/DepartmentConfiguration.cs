@@ -15,8 +15,13 @@ public class DepartmentConfiguration : IEntityTypeConfiguration<Department>
 
         // Tenant-scoped query index (global tenant filter runs on every read)
         builder.HasIndex(e => e.TenantId);
+        builder.HasIndex(e => new { e.TenantId, e.Code }).IsUnique();
 
+        builder.Property(e => e.Code).IsRequired().HasMaxLength(50);
         builder.Property(e => e.Name).IsRequired().HasMaxLength(200);
+        builder.Property(e => e.NameEn).IsRequired().HasMaxLength(200);
+        builder.Property(e => e.NameAr).IsRequired().HasMaxLength(200);
+        builder.Property(e => e.Description).HasMaxLength(500);
         builder.Property(e => e.BranchId).IsRequired();
         builder
             .HasOne(e => e.BranchNavigation)

@@ -165,6 +165,13 @@ public class StaffMemberRepository : Repository<StaffMember, Guid>, IStaffMember
         var descending = !string.Equals(sortDirection, "asc", StringComparison.OrdinalIgnoreCase);
         query = sortBy?.ToLowerInvariant() switch
         {
+            "fullname" or "name" => descending
+                ? query
+                    .OrderByDescending(e => e.FullName ?? (e.FirstName + " " + e.LastName))
+                    .ThenBy(e => e.Id)
+                : query
+                    .OrderBy(e => e.FullName ?? (e.FirstName + " " + e.LastName))
+                    .ThenBy(e => e.Id),
             "firstname" => descending
                 ? query.OrderByDescending(e => e.FirstName).ThenBy(e => e.Id)
                 : query.OrderBy(e => e.FirstName).ThenBy(e => e.Id),
@@ -174,6 +181,12 @@ public class StaffMemberRepository : Repository<StaffMember, Guid>, IStaffMember
             "email" => descending
                 ? query.OrderByDescending(e => e.Email).ThenBy(e => e.Id)
                 : query.OrderBy(e => e.Email).ThenBy(e => e.Id),
+            "phone" => descending
+                ? query.OrderByDescending(e => e.Phone).ThenBy(e => e.Id)
+                : query.OrderBy(e => e.Phone).ThenBy(e => e.Id),
+            "status" => descending
+                ? query.OrderByDescending(e => e.Status).ThenBy(e => e.Id)
+                : query.OrderBy(e => e.Status).ThenBy(e => e.Id),
             "jobtitle" => descending
                 ? query.OrderByDescending(e => e.JobTitle).ThenBy(e => e.Id)
                 : query.OrderBy(e => e.JobTitle).ThenBy(e => e.Id),
@@ -183,5 +196,383 @@ public class StaffMemberRepository : Repository<StaffMember, Guid>, IStaffMember
         var items = await query.Skip((int)offset).Take(pageSize).ToListAsync(ct);
 
         return (items, totalCount);
+    }
+
+    public Task<(IReadOnlyList<StaffMember> Items, int TotalCount)> GetScopedPagedAsync(
+        int page,
+        int pageSize,
+        string? search = null,
+        Guid? homeBranchId = null,
+        Guid? primaryDepartmentId = null,
+        string? status = null,
+        string? sortBy = null,
+        string? sortDirection = null,
+        CancellationToken ct = default
+    ) =>
+        GetScopedPagedCoreAsync(
+            page,
+            pageSize,
+            search,
+            homeBranchId,
+            allowedHomeBranchIds: null,
+            primaryDepartmentId,
+            status,
+            sortBy,
+            sortDirection,
+            includeFullName: true,
+            includeFirstName: true,
+            includeLastName: true,
+            includeEmployeeCode: true,
+            includeEmail: true,
+            ct
+        );
+
+    public Task<(IReadOnlyList<StaffMember> Items, int TotalCount)> GetScopedPagedFilteredAsync(
+        int page,
+        int pageSize,
+        string? search,
+        Guid? homeBranchId,
+        Guid? primaryDepartmentId,
+        string? status,
+        string? sortBy,
+        string? sortDirection,
+        bool includeFullName,
+        bool includeFirstName,
+        bool includeLastName,
+        bool includeEmployeeCode,
+        bool includeEmail,
+        CancellationToken ct = default
+    ) =>
+        GetScopedPagedCoreAsync(
+            page,
+            pageSize,
+            search,
+            homeBranchId,
+            allowedHomeBranchIds: null,
+            primaryDepartmentId,
+            status,
+            sortBy,
+            sortDirection,
+            includeFullName,
+            includeFirstName,
+            includeLastName,
+            includeEmployeeCode,
+            includeEmail,
+            ct
+        );
+
+    public async Task<IReadOnlyList<Guid>?> GetDistinctHomeBranchIdsAsync(
+        CancellationToken ct = default
+    ) =>
+        await AsNoTracking()
+            .Where(new NotDeletedSpec<StaffMember>())
+            .Where(s => s.HomeBranchId.HasValue && s.HomeBranchId.Value != Guid.Empty)
+            .Select(s => s.HomeBranchId!.Value)
+            .Distinct()
+            .ToListAsync(ct);
+
+    public Task<(IReadOnlyList<StaffMember> Items, int TotalCount)> GetScopedPagedByBranchesAsync(
+        int page,
+        int pageSize,
+        string? search,
+        IReadOnlyCollection<Guid> allowedHomeBranchIds,
+        Guid? primaryDepartmentId,
+        string? status,
+        string? sortBy,
+        string? sortDirection,
+        bool includeFullName,
+        bool includeFirstName,
+        bool includeLastName,
+        bool includeEmployeeCode,
+        bool includeEmail,
+        CancellationToken ct = default
+    ) =>
+        GetScopedPagedCoreAsync(
+            page,
+            pageSize,
+            search,
+            homeBranchId: null,
+            allowedHomeBranchIds,
+            primaryDepartmentId,
+            status,
+            sortBy,
+            sortDirection,
+            includeFullName,
+            includeFirstName,
+            includeLastName,
+            includeEmployeeCode,
+            includeEmail,
+            ct
+        );
+
+    private async Task<(IReadOnlyList<StaffMember> Items, int TotalCount)> GetScopedPagedCoreAsync(
+        int page,
+        int pageSize,
+        string? search,
+        Guid? homeBranchId,
+        IReadOnlyCollection<Guid>? allowedHomeBranchIds,
+        Guid? primaryDepartmentId,
+        string? status,
+        string? sortBy,
+        string? sortDirection,
+        bool includeFullName,
+        bool includeFirstName,
+        bool includeLastName,
+        bool includeEmployeeCode,
+        bool includeEmail,
+        CancellationToken ct
+    )
+    {
+        if (page < 1)
+            page = 1;
+        if (pageSize < 1)
+            pageSize = 1;
+        if (pageSize > 100)
+            pageSize = 100;
+
+        var query = AsNoTracking().Where(new NotDeletedSpec<StaffMember>());
+
+        if (homeBranchId.HasValue && homeBranchId.Value != Guid.Empty)
+        {
+            query = query.Where(s => s.HomeBranchId == homeBranchId.Value);
+        }
+        else if (allowedHomeBranchIds is not null)
+        {
+            if (allowedHomeBranchIds.Count == 0)
+            {
+                return (Array.Empty<StaffMember>(), 0);
+            }
+
+            query = query.Where(s =>
+                s.HomeBranchId.HasValue && allowedHomeBranchIds.Contains(s.HomeBranchId.Value)
+            );
+        }
+
+        if (primaryDepartmentId.HasValue && primaryDepartmentId.Value != Guid.Empty)
+        {
+            query = query.Where(s => s.PrimaryDepartmentId == primaryDepartmentId.Value);
+        }
+
+        if (!string.IsNullOrWhiteSpace(status))
+        {
+            var now = DateTime.UtcNow.Date;
+            query = status.Trim().ToLowerInvariant() switch
+            {
+                "active" => query.Where(s =>
+                    s.IsActive
+                    && (!s.EndDate.HasValue || s.EndDate.Value.Date > now)
+                    && s.HireDate.Date <= now
+                ),
+                "probation" => query.Where(s =>
+                    s.IsActive
+                    && s.ProbationEndDate.HasValue
+                    && s.ProbationEndDate.Value.Date >= now
+                    && s.ProbationOutcome != "Passed"
+                ),
+                "pendingstart" => query.Where(s =>
+                    s.IsActive
+                    && (!s.EndDate.HasValue || s.EndDate.Value.Date > now)
+                    && s.HireDate.Date > now
+                ),
+                "inactive" or "ended" or "terminated" => query.Where(s =>
+                    !s.IsActive || (s.EndDate.HasValue && s.EndDate.Value.Date <= now)
+                ),
+                _ => query,
+            };
+        }
+
+        if (!string.IsNullOrEmpty(search))
+        {
+            query = query.Where(
+                new StaffMemberSearchSpec(
+                    search,
+                    emailSearchAliases: null,
+                    includeFullName,
+                    includeFirstName,
+                    includeLastName,
+                    includeEmployeeCode,
+                    includeEmail
+                )
+            );
+        }
+
+        var totalCount = await query.CountAsync(ct);
+        var offset = ((long)page - 1) * pageSize;
+        if (offset >= totalCount)
+        {
+            return (Array.Empty<StaffMember>(), totalCount);
+        }
+
+        var descending = !string.Equals(sortDirection, "asc", StringComparison.OrdinalIgnoreCase);
+        query = sortBy?.ToLowerInvariant() switch
+        {
+            "employeecode" => descending
+                ? query.OrderByDescending(e => e.EmployeeCode).ThenBy(e => e.Id)
+                : query.OrderBy(e => e.EmployeeCode).ThenBy(e => e.Id),
+            "fullname" or "name" => descending
+                ? query
+                    .OrderByDescending(e => e.FullName ?? (e.FirstName + " " + e.LastName))
+                    .ThenBy(e => e.Id)
+                : query
+                    .OrderBy(e => e.FullName ?? (e.FirstName + " " + e.LastName))
+                    .ThenBy(e => e.Id),
+            "firstname" => descending
+                ? query.OrderByDescending(e => e.FirstName).ThenBy(e => e.Id)
+                : query.OrderBy(e => e.FirstName).ThenBy(e => e.Id),
+            "lastname" => descending
+                ? query.OrderByDescending(e => e.LastName).ThenBy(e => e.Id)
+                : query.OrderBy(e => e.LastName).ThenBy(e => e.Id),
+            "email" => descending
+                ? query.OrderByDescending(e => e.Email).ThenBy(e => e.Id)
+                : query.OrderBy(e => e.Email).ThenBy(e => e.Id),
+            "phone" => descending
+                ? query.OrderByDescending(e => e.Phone).ThenBy(e => e.Id)
+                : query.OrderBy(e => e.Phone).ThenBy(e => e.Id),
+            "status" => descending
+                ? query.OrderByDescending(e => e.Status).ThenBy(e => e.Id)
+                : query.OrderBy(e => e.Status).ThenBy(e => e.Id),
+            "jobtitle" => descending
+                ? query.OrderByDescending(e => e.JobTitle).ThenBy(e => e.Id)
+                : query.OrderBy(e => e.JobTitle).ThenBy(e => e.Id),
+            "hiredate" => descending
+                ? query.OrderByDescending(e => e.HireDate).ThenBy(e => e.Id)
+                : query.OrderBy(e => e.HireDate).ThenBy(e => e.Id),
+            _ => query.OrderByDescending(e => e.CreatedAt).ThenBy(e => e.Id),
+        };
+
+        var items = await query.Skip((int)offset).Take(pageSize).ToListAsync(ct);
+
+        return (items, totalCount);
+    }
+
+    public async Task<string> GetNextEmployeeCodeAsync(
+        Guid? tenantId,
+        CancellationToken ct = default
+    )
+    {
+        // Query all existing codes for this tenant (even soft-deleted, so codes are never reused)
+        var codes = await Context
+            .Set<StaffMember>()
+            .IgnoreQueryFilters()
+            .Where(s => s.TenantId == tenantId && !string.IsNullOrEmpty(s.EmployeeCode))
+            .Select(s => s.EmployeeCode)
+            .ToListAsync(ct);
+
+        var existingCodes = new HashSet<string>(codes, StringComparer.OrdinalIgnoreCase);
+        var maxNumber = 0;
+        foreach (var code in codes)
+        {
+            if (code.StartsWith("EMP-", StringComparison.OrdinalIgnoreCase))
+            {
+                var suffix = code[4..];
+                // Only consider standard 6-digit sequential employee codes (EMP-000001 to EMP-999999).
+                // Non-standard legacy codes (e.g. EMP-A1B2C3D4 or alphanumeric imports) must not distort the sequence.
+                if (suffix.Length == 6 && int.TryParse(suffix, out var num) && num > maxNumber)
+                {
+                    maxNumber = num;
+                }
+            }
+        }
+
+        var nextNum = maxNumber + 1;
+        var candidate = $"EMP-{nextNum:D6}";
+        while (existingCodes.Contains(candidate))
+        {
+            nextNum++;
+            candidate = $"EMP-{nextNum:D6}";
+        }
+
+        return candidate;
+    }
+
+    public async Task<bool> CheckManagerCycleAsync(
+        Guid staffMemberId,
+        Guid candidateManagerId,
+        CancellationToken ct = default
+    )
+    {
+        if (staffMemberId == candidateManagerId)
+        {
+            return true;
+        }
+
+        var currentManagerId = (Guid?)candidateManagerId;
+        var visited = new HashSet<Guid> { staffMemberId };
+        var maxDepth = 50;
+
+        while (currentManagerId.HasValue && maxDepth-- > 0)
+        {
+            if (!visited.Add(currentManagerId.Value))
+            {
+                return true; // Cycle detected
+            }
+
+            var manager = await Context
+                .Set<StaffMember>()
+                .AsNoTracking()
+                .Where(s => s.Id == currentManagerId.Value)
+                .Select(s => new { s.DirectManagerId })
+                .FirstOrDefaultAsync(ct);
+
+            if (manager is null)
+            {
+                break;
+            }
+
+            currentManagerId = manager.DirectManagerId;
+        }
+
+        return false;
+    }
+
+    public Task<bool> IsJobDefinitionReferencedAsync(
+        Guid jobDefinitionId,
+        CancellationToken ct = default
+    )
+    {
+        return Context
+            .Set<StaffMember>()
+            .AsNoTracking()
+            .Where(new NotDeletedSpec<StaffMember>())
+            .AnyAsync(s => s.JobDefinitionId == jobDefinitionId, ct);
+    }
+
+    public Task<bool> IsJobGradeReferencedAsync(Guid jobGradeId, CancellationToken ct = default)
+    {
+        return Context
+            .Set<StaffMember>()
+            .AsNoTracking()
+            .Where(new NotDeletedSpec<StaffMember>())
+            .AnyAsync(s => s.JobGradeId == jobGradeId, ct);
+    }
+
+    public Task<StaffMember?> GetByCodeAsync(
+        string employeeCode,
+        Guid? tenantId,
+        CancellationToken ct = default
+    )
+    {
+        return Context
+            .Set<StaffMember>()
+            .AsNoTracking()
+            .Where(s =>
+                s.TenantId == tenantId
+                && s.EmployeeCode.ToLower() == employeeCode.ToLower()
+                && !s.IsDeleted
+            )
+            .FirstOrDefaultAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<StaffMember>> GetByIdsAsync(
+        IEnumerable<Guid> ids,
+        CancellationToken ct = default
+    )
+    {
+        var idList = ids.Distinct().ToList();
+        return await Context
+            .Set<StaffMember>()
+            .AsNoTracking()
+            .Where(s => idList.Contains(s.Id) && !s.IsDeleted)
+            .ToListAsync(ct);
     }
 }

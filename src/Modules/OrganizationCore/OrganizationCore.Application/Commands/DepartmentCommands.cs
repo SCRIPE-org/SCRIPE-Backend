@@ -11,7 +11,12 @@ namespace OrganizationCore.Application.Commands;
 public sealed record CreateDepartmentCommand(
     string Name,
     string BranchId,
-    string? ParentDepartmentId
+    string? ParentDepartmentId,
+    string? Code = null,
+    string? NameEn = null,
+    string? NameAr = null,
+    string? Description = null,
+    bool IsActive = true
 ) : ICommand<string>, IInvalidatesCache, IRequireFeature, IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
@@ -26,7 +31,12 @@ public sealed record UpdateDepartmentCommand(
     string Id,
     string Name,
     string BranchId,
-    string? ParentDepartmentId
+    string? ParentDepartmentId,
+    string? Code = null,
+    string? NameEn = null,
+    string? NameAr = null,
+    string? Description = null,
+    bool? IsActive = null
 ) : ICommand, IInvalidatesCache, IRequireFeature, IHasRestrictableFields, IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
@@ -45,6 +55,20 @@ public sealed record UpdateDepartmentCommand(
     /// not a restrictable business field, so it is intentionally out of scope here.
     /// </summary>
     public string RestrictableResource => "departments";
+}
+
+/// <summary>
+/// Activate or deactivate a department
+/// </summary>
+public sealed record SetDepartmentStatusCommand(string Id, bool IsActive)
+    : ICommand,
+        IInvalidatesCache,
+        IRequireFeature,
+        IIdempotentCommand
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+    public string RequiredFeatureName => "OrganizationCore.Enabled";
+    public string[] CachePrefixesToInvalidate => ["Departments:"];
 }
 
 /// <summary>

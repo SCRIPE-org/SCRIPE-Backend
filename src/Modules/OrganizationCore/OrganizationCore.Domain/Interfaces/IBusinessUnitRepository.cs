@@ -18,6 +18,15 @@ public interface IBusinessUnitRepository : IRepository<BusinessUnit, Guid>
         CancellationToken ct = default
     );
 
+    Task<(IReadOnlyList<BusinessUnit> Items, int TotalCount)> GetPagedSortedAsync(
+        int page,
+        int pageSize,
+        string? search,
+        string? sortBy,
+        string? sortDirection,
+        CancellationToken ct = default
+    ) => GetPagedAsync(page, pageSize, search, ct);
+
     /// <summary>
     /// Walks ParentBusinessUnitId links from <paramref name="startId"/> to the root, returning
     /// every ancestor id encountered (not including <paramref name="startId"/> itself). Used by

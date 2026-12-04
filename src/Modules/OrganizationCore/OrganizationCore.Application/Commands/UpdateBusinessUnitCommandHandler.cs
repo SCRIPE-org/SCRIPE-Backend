@@ -2,9 +2,9 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Core.Application.Validation;
 using Core.Domain.Abstractions;
 using OrganizationCore.Application.Abstractions;
-using OrganizationCore.Application.Validation;
 using OrganizationCore.Domain.Interfaces;
 
 namespace OrganizationCore.Application.Commands;

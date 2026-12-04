@@ -61,6 +61,7 @@ public class StaffCompetencyRepository
                 : query.OrderBy(e => e.StaffMemberId),
             _ => query.OrderByDescending(e => e.CreatedAt),
         };
+        query = ((IOrderedQueryable<StaffCompetency>)query).ThenBy(e => e.Id);
 
         var items = await query.Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(ct);
 

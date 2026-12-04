@@ -19,18 +19,21 @@ public sealed class GetEmploymentRecordByIdQueryHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly SecureIdMapper _ids;
     private readonly ILocalizer _l;
+    private readonly IStaffMemberRepository? _staffMemberRepository;
 
     public GetEmploymentRecordByIdQueryHandler(
         IEmploymentRecordRepository repository,
         IIdEncryptionService idEncryption,
         SecureIdMapper ids,
-        ILocalizer localizer
+        ILocalizer localizer,
+        IStaffMemberRepository? staffMemberRepository = null
     )
     {
         _repository = repository;
         _idEncryption = idEncryption;
         _ids = ids;
         _l = localizer;
+        _staffMemberRepository = staffMemberRepository;
     }
 
     public async Task<Result<EmploymentRecordResponse>> Handle(
@@ -54,6 +57,26 @@ public sealed class GetEmploymentRecordByIdQueryHandler
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("employmentRecord"));
         }
 
-        return entity.ToResponse(_ids);
+        var response = entity.ToResponse(_ids);
+        if (_staffMemberRepository != null && !string.IsNullOrWhiteSpace(entity.StaffMemberId))
+        {
+            var sid =
+                _idEncryption.TryDecrypt(entity.StaffMemberId)
+                ?? (Guid.TryParse(entity.StaffMemberId, out var parsed) ? parsed : (Guid?)null);
+            if (sid.HasValue && sid.Value != Guid.Empty)
+            {
+                var staff = await _staffMemberRepository.GetByIdAsync(sid.Value, ct);
+                if (staff != null)
+                {
+                    response = response with
+                    {
+                        StaffMemberCode = staff.EmployeeCode,
+                        StaffMemberName = staff.DisplayName,
+                    };
+                }
+            }
+        }
+
+        return response;
     }
 }

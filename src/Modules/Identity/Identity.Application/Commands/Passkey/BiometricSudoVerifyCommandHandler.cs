@@ -19,7 +19,7 @@ namespace Identity.Application.Commands.Passkey;
 /// Atomically consumes the WebAuthn challenge, validates the assertion via <c>Fido2NetLib</c>,
 /// respects distributed brute-force lockouts, and issues a session-bound HMAC ticket via <see cref="ISudoService"/>.
 /// </summary>
-public sealed class BiometricSudoVerifyHandler
+public sealed partial class BiometricSudoVerifyHandler
     : IRequestHandler<BiometricSudoVerifyCommand, Result<SudoVerifyResult>>
 {
     private readonly ICurrentUser _currentUser;
@@ -278,32 +278,4 @@ public sealed class BiometricSudoVerifyHandler
             MandatoryFactorPolicy: ticket.MandatoryFactorPolicy
         );
     }
-
-    private async Task<Domain.Entities.AdminPasskey?> FindOwnedPasskeyAsync(
-        string credentialIdInput,
-        CancellationToken ct
-    )
-    {
-        var rawBytes = WebAuthnChallengeHelper.FromBase64Url(credentialIdInput);
-        if (rawBytes.Length > 0)
-        {
-            var b64Url = WebAuthnChallengeHelper.ToBase64Url(rawBytes);
-            var std = Convert.ToBase64String(rawBytes);
-            var byB64Url = await _passkeyRepository.GetByCredentialIdAsync(b64Url, ct);
-            if (byB64Url is not null)
-                return byB64Url;
-
-            if (!string.Equals(b64Url, std, StringComparison.Ordinal))
-            {
-                var byStd = await _passkeyRepository.GetByCredentialIdAsync(std, ct);
-                if (byStd is not null)
-                    return byStd;
-            }
-        }
-
-        return await _passkeyRepository.GetByCredentialIdAsync(credentialIdInput.Trim(), ct);
-    }
-
-    private string L(string key, string fallback) =>
-        IdentityLocalizationFallback.Get(_l, key, fallback);
 }

@@ -15,15 +15,20 @@ public sealed record GetQualificationsQuery(
     string? Search = null,
     string? SortBy = null,
     string? SortDirection = null
-) : IQuery<Result<PagedResult<QualificationListResponse>>>;
+) : IQuery<Result<PagedResult<QualificationListResponse>>>, IRequireFeature
+{
+    public string RequiredFeatureName => "Hrms.Enabled";
+}
 
 /// <summary>
 /// Get qualification by ID — cached for 10 minutes
 /// </summary>
 public sealed record GetQualificationByIdQuery(string Id)
     : IQuery<Result<QualificationResponse>>,
-        ICacheable
+        ICacheable,
+        IRequireFeature
 {
+    public string RequiredFeatureName => "Hrms.Enabled";
     public string CacheKey => $"Qualifications:{Id}";
     public TimeSpan? Expiration => TimeSpan.FromMinutes(10);
 }

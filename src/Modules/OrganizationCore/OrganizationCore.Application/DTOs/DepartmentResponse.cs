@@ -9,5 +9,12 @@ public sealed record DepartmentResponse(
     string BranchId,
     string? ParentDepartmentId,
     DateTime CreatedAt,
-    DateTime? ModifiedAt
+    DateTime? ModifiedAt,
+    string Code = "",
+    string NameEn = "",
+    string NameAr = "",
+    string? BranchName = null,
+    string? ParentDepartmentName = null,
+    bool IsActive = true,
+    string? Description = null
 );
