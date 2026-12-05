@@ -53,7 +53,8 @@ internal static class OidcInteractiveUrlResolver
             return null;
 
         var trimmed = candidate.Trim().TrimEnd('/');
-        return Uri.TryCreate(trimmed, UriKind.Absolute, out var uri)
+        return
+            Uri.TryCreate(trimmed, UriKind.Absolute, out var uri)
             && (
                 string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase)
                 || string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase)

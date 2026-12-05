@@ -1,6 +1,9 @@
+using System.Linq.Expressions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using CRM.Application.Authorization;
+using CRM.Domain.Entities;
+using CRM.Domain.Enums;
 
 namespace CRM.Application.Queries.Activities;
 
@@ -139,5 +142,90 @@ public sealed partial class GetSalesActivitiesQueryHandler
         }
 
         return (parentLeadId, parentAccountId, parentOpportunityId);
+    }
+
+    private Task<(IReadOnlyList<CrmSalesActivity> Items, int TotalCount)> FetchActivitiesPageAsync(
+        int page,
+        int pageSize,
+        Guid? leadId,
+        Guid? accountId,
+        Guid? opportunityId,
+        SalesActivityKind? activityKind,
+        string? sortBy,
+        string? sortDirection,
+        CancellationToken ct
+    )
+    {
+        var hasSortParams =
+            !string.IsNullOrWhiteSpace(sortBy) || !string.IsNullOrWhiteSpace(sortDirection);
+
+        return hasSortParams
+            ? _activityRepository.GetPagedActivitiesAsync(
+                page,
+                pageSize,
+                leadId,
+                accountId,
+                opportunityId,
+                activityKind,
+                sortBy,
+                sortDirection,
+                ct
+            )
+            : _activityRepository.GetPagedActivitiesAsync(
+                page,
+                pageSize,
+                leadId,
+                accountId,
+                opportunityId,
+                activityKind,
+                ct
+            );
+    }
+
+    private Task<(
+        IReadOnlyList<CrmSalesActivity> Items,
+        int TotalCount
+    )> FetchVisibleActivitiesPageAsync(
+        int page,
+        int pageSize,
+        Guid tenantId,
+        Guid callerUserId,
+        Expression<Func<CrmLead, bool>> leadVisibility,
+        Expression<Func<CrmAccountPartyRef, bool>> accountVisibility,
+        Expression<Func<CrmOpportunity, bool>> oppVisibility,
+        SalesActivityKind? activityKind,
+        string? sortBy,
+        string? sortDirection,
+        CancellationToken ct
+    )
+    {
+        var hasSortParams =
+            !string.IsNullOrWhiteSpace(sortBy) || !string.IsNullOrWhiteSpace(sortDirection);
+
+        return hasSortParams
+            ? _activityRepository.GetPagedVisibleActivitiesAsync(
+                page,
+                pageSize,
+                tenantId,
+                callerUserId,
+                leadVisibility,
+                accountVisibility,
+                oppVisibility,
+                activityKind,
+                sortBy,
+                sortDirection,
+                ct
+            )
+            : _activityRepository.GetPagedVisibleActivitiesAsync(
+                page,
+                pageSize,
+                tenantId,
+                callerUserId,
+                leadVisibility,
+                accountVisibility,
+                oppVisibility,
+                activityKind,
+                ct
+            );
     }
 }

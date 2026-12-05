@@ -61,8 +61,7 @@ public sealed class WebAuthnPolicyConfigurationTests
 
         result.Options.AuthenticatorSelection.UserVerification.Should().Be("required");
         using var doc = JsonDocument.Parse(result.OptionsJson);
-        doc.RootElement
-            .GetProperty("authenticatorSelection")
+        doc.RootElement.GetProperty("authenticatorSelection")
             .GetProperty("userVerification")
             .GetString()
             .Should()

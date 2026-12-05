@@ -51,6 +51,7 @@ public static class CorsOriginValidator
         var evaluator = requestServices?.GetService<IVerifiedOriginEvaluator>();
         return evaluator is not null && await evaluator.IsVerifiedOriginAsync(origin, ct);
     }
+
     public static bool IsAllowed(string? origin, IReadOnlyCollection<string>? allowedOrigins)
     {
         if (

@@ -87,10 +87,9 @@ public static class ForwardedHeadersConfiguration
     {
         if (configuration != null)
         {
-            var settings =
-                configuration
-                    .GetSection(ForwardedHeadersSettings.SectionName)
-                    .Get<ForwardedHeadersSettings>()
+            var settings = configuration
+                .GetSection(ForwardedHeadersSettings.SectionName)
+                .Get<ForwardedHeadersSettings>()
                 ?? new ForwardedHeadersSettings();
 
             services.Configure<ForwardedHeadersOptions>(options =>
@@ -106,10 +105,9 @@ public static class ForwardedHeadersConfiguration
                     (options, sp) =>
                     {
                         var config = sp.GetService<IConfiguration>();
-                        var settings =
-                            config
-                                ?.GetSection(ForwardedHeadersSettings.SectionName)
-                                .Get<ForwardedHeadersSettings>()
+                        var settings = config
+                            ?.GetSection(ForwardedHeadersSettings.SectionName)
+                            .Get<ForwardedHeadersSettings>()
                             ?? new ForwardedHeadersSettings();
 
                         ConfigureForwardedHeadersOptions(options, settings);

@@ -14,6 +14,9 @@ public class FacilityResourceUsageType
     /// <summary>Human-readable display label for the usage type.</summary>
     public string Label { get; set; } = string.Empty;
 
+    /// <summary>Optional canonical sport identifier from SportsCore.</summary>
+    public Guid? SportId { get; set; }
+
     /// <summary>Optimistic concurrency row version token.</summary>
     [Timestamp]
     public byte[] RowVersion { get; set; } = [];

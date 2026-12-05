@@ -192,8 +192,10 @@ public sealed partial class AdminsController
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> ResetPassword(
         string id,
-        [FromBody(EmptyBodyBehavior = Microsoft.AspNetCore.Mvc.ModelBinding.EmptyBodyBehavior.Allow)]
-        ResetPasswordRequest? request = null
+        [FromBody(
+            EmptyBodyBehavior = Microsoft.AspNetCore.Mvc.ModelBinding.EmptyBodyBehavior.Allow
+        )]
+            ResetPasswordRequest? request = null
     )
     {
         var command = new ResetAdminPasswordCommand(id, request?.Reason);
@@ -213,8 +215,10 @@ public sealed partial class AdminsController
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> ResetMfa(
         string id,
-        [FromBody(EmptyBodyBehavior = Microsoft.AspNetCore.Mvc.ModelBinding.EmptyBodyBehavior.Allow)]
-        ResetAdminMfaRequest? request = null
+        [FromBody(
+            EmptyBodyBehavior = Microsoft.AspNetCore.Mvc.ModelBinding.EmptyBodyBehavior.Allow
+        )]
+            ResetAdminMfaRequest? request = null
     )
     {
         var command = new ResetAdminMfaCommand(

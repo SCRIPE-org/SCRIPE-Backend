@@ -8,6 +8,7 @@ public enum FinanceUniqueConstraint
 {
     CustomerInvoiceNumber,
     CustomerInvoiceReservation,
+    CustomerInvoiceSourceReference,
     RecordedPaymentIdempotencyKey,
     PaymentAllocationIdempotencyKey,
     PaymentReceiptIdempotencyKey,

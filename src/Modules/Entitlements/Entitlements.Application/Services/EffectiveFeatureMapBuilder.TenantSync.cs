@@ -57,8 +57,7 @@ public static partial class EffectiveFeatureMapBuilder
 
         var activeSubs = (await subscriptionRepo.GetActiveForTenantAsync(tenantId, ct))
             .Where(s =>
-                !s.IsDeleted
-                && s.Status is SubscriptionStatus.Active or SubscriptionStatus.Trialing
+                !s.IsDeleted && s.Status is SubscriptionStatus.Active or SubscriptionStatus.Trialing
             )
             .ToList();
 
@@ -66,7 +65,8 @@ public static partial class EffectiveFeatureMapBuilder
             fallbackSubscription is not null
             && !fallbackSubscription.IsDeleted
             && fallbackSubscription.Status
-                is SubscriptionStatus.Active or SubscriptionStatus.Trialing
+                is SubscriptionStatus.Active
+                    or SubscriptionStatus.Trialing
             && activeSubs.All(s => s.Id != fallbackSubscription.Id)
         )
         {
@@ -110,8 +110,8 @@ public static partial class EffectiveFeatureMapBuilder
 
         var editions = new List<Edition>(orderedSubs.Count);
         Edition? baseEdition = null;
-        var baseSub =
-            orderedSubs.FirstOrDefault(s => s.Type != SubscriptionType.AddOn) ?? orderedSubs[0];
+        var baseSub = orderedSubs.FirstOrDefault(s => s.Type != SubscriptionType.AddOn)
+            ?? orderedSubs[0];
 
         foreach (var sub in orderedSubs)
         {

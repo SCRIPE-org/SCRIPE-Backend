@@ -118,7 +118,9 @@ public sealed class HostFramingAndSecurityHeadersTests
     [Fact]
     public void PlatformHealthController_DisablesResponseCaching()
     {
-        var method = typeof(PlatformHealthController).GetMethod(nameof(PlatformHealthController.GetHealth));
+        var method = typeof(PlatformHealthController).GetMethod(
+            nameof(PlatformHealthController.GetHealth)
+        );
         method.Should().NotBeNull();
 
         var attr = method!.GetCustomAttribute<ResponseCacheAttribute>();
@@ -151,18 +153,16 @@ public sealed class HostFramingAndSecurityHeadersTests
         await using var app = builder.Build();
         app.UseSecurityConfiguration(builder.Configuration);
         app.MapGet("/ok", () => Results.Ok(new { status = "ok" }));
-        app.MapPost(
-            "/echo",
-            async (HttpRequest req) =>
-            {
-                using var sr = new StreamReader(req.Body, Encoding.UTF8);
-                var body = await sr.ReadToEndAsync();
-                return Results.Ok(new { body, hasContentLength = req.Headers.ContainsKey("Content-Length") });
-            }
-        );
-        app.MapGet(
-            "/api/v1/auth/saml/sso",
-            () => Results.Content("<html><body><form></form></body></html>", "text/html")
+        app.MapPost("/echo", async (HttpRequest req) =>
+        {
+            using var sr = new StreamReader(req.Body, Encoding.UTF8);
+            var body = await sr.ReadToEndAsync();
+            return Results.Ok(
+                new { body, hasContentLength = req.Headers.ContainsKey("Content-Length") }
+            );
+        });
+        app.MapGet("/api/v1/auth/saml/sso", () =>
+            Results.Content("<html><body><form></form></body></html>", "text/html")
         );
 
         await app.StartAsync();
@@ -233,7 +233,10 @@ public sealed class HostFramingAndSecurityHeadersTests
             var samlResp = await http.GetAsync("/api/v1/auth/saml/sso");
             samlResp.StatusCode.Should().Be(HttpStatusCode.OK);
             var samlCsp = string.Join("", samlResp.Headers.GetValues("Content-Security-Policy"));
-            samlCsp.Should().Contain("form-action https:").And.Contain("script-src 'unsafe-inline'");
+            samlCsp
+                .Should()
+                .Contain("form-action https:")
+                .And.Contain("script-src 'unsafe-inline'");
         }
         finally
         {
@@ -247,14 +250,24 @@ public sealed class HostFramingAndSecurityHeadersTests
         var repoRoot = Path.GetFullPath(
             Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..")
         );
-        var pipelinePath = Path.Combine(repoRoot, "src", "Host", "API", "Extensions", "MiddlewarePipeline.cs");
+        var pipelinePath = Path.Combine(
+            repoRoot,
+            "src",
+            "Host",
+            "API",
+            "Extensions",
+            "MiddlewarePipeline.cs"
+        );
         var source = File.ReadAllText(pipelinePath);
 
         source.Should().Contain("MapPrometheusScrapingEndpoint(\"/metrics\")");
         source.Should().Contain(".RequireAuthorization(\"PlatformAdminPolicy\")");
 
         var authIdx = source.IndexOf("app.UseAuthorization();", StringComparison.Ordinal);
-        var bgIdx = source.IndexOf("app.UseBackgroundJobsConfiguration(configuration);", StringComparison.Ordinal);
+        var bgIdx = source.IndexOf(
+            "app.UseBackgroundJobsConfiguration(configuration);",
+            StringComparison.Ordinal
+        );
         authIdx.Should().BeGreaterThan(0);
         bgIdx.Should().BeGreaterThan(authIdx);
     }

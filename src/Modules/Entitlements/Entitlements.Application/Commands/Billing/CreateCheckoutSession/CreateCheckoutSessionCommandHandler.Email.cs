@@ -122,19 +122,12 @@ public sealed partial class CreateCheckoutSessionCommandHandler
         try
         {
             var qrCodeBase64 = _qrCodeService.GenerateDataUri(checkoutUrl);
-            _logger.LogInformation(
-                "QR code generated for checkout session {SessionId}",
-                sessionId
-            );
+            _logger.LogInformation("QR code generated for checkout session {SessionId}", sessionId);
             return qrCodeBase64;
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(
-                ex,
-                "Failed to generate QR code for session {SessionId}",
-                sessionId
-            );
+            _logger.LogWarning(ex, "Failed to generate QR code for session {SessionId}", sessionId);
             return null;
         }
     }

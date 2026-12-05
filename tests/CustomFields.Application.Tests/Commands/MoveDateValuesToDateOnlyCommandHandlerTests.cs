@@ -450,9 +450,8 @@ public sealed class MoveDateValuesToDateOnlyCommandHandlerTests
         result
             .Value.CustomFieldValueFailures.Select(f => f.RowId)
             .Should()
-            .BeEquivalentTo(
-                new[] { firstId, secondId },
-                options => options.IgnoringCollectionOrder()
+            .BeEquivalentTo(new[] { firstId, secondId }, options =>
+                options.IgnoringCollectionOrder()
             );
         result
             .Value.CustomFieldValueFailures.Should()

@@ -48,12 +48,7 @@ internal static class UserAmbientTenantResolver
             }
 
             var tenant = await tenantRepository.GetByCodeAsync(tenantCode.Trim(), ct);
-            if (
-                tenant is null
-                || tenant.IsDeleted
-                || !tenant.IsActive
-                || tenant.IsSuspended
-            )
+            if (tenant is null || tenant.IsDeleted || !tenant.IsActive || tenant.IsSuspended)
             {
                 return (true, null);
             }

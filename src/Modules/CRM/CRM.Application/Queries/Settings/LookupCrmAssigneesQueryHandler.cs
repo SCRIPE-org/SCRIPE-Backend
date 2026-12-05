@@ -101,9 +101,10 @@ public sealed class LookupCrmAssigneesQueryHandler
 
         if (includeUsers)
         {
-            var restrictedUserFields =
-                await _restrictedFieldsResolver.GetRestrictedFieldsAsync("users", ct)
-                ?? new HashSet<string>();
+            var restrictedUserFields = await _restrictedFieldsResolver.GetRestrictedFieldsAsync(
+                "users",
+                ct
+            ) ?? new HashSet<string>();
 
             var identityRestricted =
                 ContainsIgnoreCase(restrictedUserFields, "firstName")
@@ -151,9 +152,10 @@ public sealed class LookupCrmAssigneesQueryHandler
 
         if (includeTeams)
         {
-            var restrictedTeamFields =
-                await _restrictedFieldsResolver.GetRestrictedFieldsAsync("teams", ct)
-                ?? new HashSet<string>();
+            var restrictedTeamFields = await _restrictedFieldsResolver.GetRestrictedFieldsAsync(
+                "teams",
+                ct
+            ) ?? new HashSet<string>();
 
             if (!ContainsIgnoreCase(restrictedTeamFields, "name"))
             {

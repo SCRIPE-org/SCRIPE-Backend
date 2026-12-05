@@ -252,7 +252,10 @@ public sealed partial class Verify2FACommandHandler
         );
         return fallbackResult.IsSuccess && isExternalSsoFlow
             ? Result<Verify2FAResult>.Success(
-                fallbackResult.Value with { IsExternalSsoFlow = true }
+                fallbackResult.Value with
+                {
+                    IsExternalSsoFlow = true,
+                }
             )
             : fallbackResult;
     }

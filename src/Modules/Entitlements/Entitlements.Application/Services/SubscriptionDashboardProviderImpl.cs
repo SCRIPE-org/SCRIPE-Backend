@@ -44,8 +44,7 @@ public class SubscriptionDashboardProviderImpl : ISubscriptionDashboardProvider
         }
         else
         {
-            Guid? resolvedTenantId =
-                _currentUser.ContextTenantId
+            Guid? resolvedTenantId = _currentUser.ContextTenantId
                 ?? _currentUser.EffectiveTenantId
                 ?? _currentUser.TenantId;
 

@@ -17,8 +17,8 @@ public abstract class BaseCoreDbContextFactory<TContext> : IDesignTimeDbContextF
 
     public TContext CreateDbContext(string[] args)
     {
-        var environment =
-            Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") ?? "Development";
+        var environment = Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT")
+            ?? "Development";
         var isLocalOrDev =
             !environment.Equals("Production", StringComparison.OrdinalIgnoreCase)
             && !environment.Equals("Staging", StringComparison.OrdinalIgnoreCase);
@@ -56,6 +56,11 @@ public abstract class BaseCoreDbContextFactory<TContext> : IDesignTimeDbContextF
                 .LoadDotEnvFile(hostDir, $".env.{environment.ToLowerInvariant()}");
         }
 
+        var fileConfiguration = builder.Build();
+        var environmentPrefix = fileConfiguration["Branding:EnvironmentPrefix"] ?? "SCRIPE_";
+        builder.AddEnvironmentVariables(environmentPrefix);
+        builder.AddEnvironmentVariables();
+
         var configuration = builder.Build();
 
         var databaseOptions = new DatabaseOptions();
@@ -63,8 +68,9 @@ public abstract class BaseCoreDbContextFactory<TContext> : IDesignTimeDbContextF
 
         if (string.IsNullOrEmpty(databaseOptions.ConnectionString))
         {
-            databaseOptions.ConnectionString =
-                configuration.GetConnectionString("DefaultConnection") ?? "";
+            databaseOptions.ConnectionString = configuration.GetConnectionString(
+                "DefaultConnection"
+            ) ?? "";
         }
 
         var connectionString = databaseOptions.GetConnectionString("Core");
@@ -146,9 +152,8 @@ public class SqlServerCoreDbContextFactory : BaseCoreDbContextFactory<SqlServerC
         string connectionString
     )
     {
-        optionsBuilder.UseSqlServer(
-            connectionString,
-            o => o.MigrationsAssembly(typeof(SqlServerCoreDbContext).Assembly.GetName().Name)
+        optionsBuilder.UseSqlServer(connectionString, o =>
+            o.MigrationsAssembly(typeof(SqlServerCoreDbContext).Assembly.GetName().Name)
         );
     }
 }
@@ -165,14 +170,11 @@ public class OracleCoreDbContextFactory : BaseCoreDbContextFactory<OracleCoreDbC
         string connectionString
     )
     {
-        optionsBuilder.UseOracle(
-            connectionString,
-            o =>
-            {
-                o.MigrationsAssembly(typeof(OracleCoreDbContext).Assembly.GetName().Name);
-                o.UseOracleSQLCompatibility(OracleSQLCompatibility.DatabaseVersion19);
-            }
-        );
+        optionsBuilder.UseOracle(connectionString, o =>
+        {
+            o.MigrationsAssembly(typeof(OracleCoreDbContext).Assembly.GetName().Name);
+            o.UseOracleSQLCompatibility(OracleSQLCompatibility.DatabaseVersion19);
+        });
     }
 }
 
@@ -188,9 +190,8 @@ public class PostgreSqlCoreDbContextFactory : BaseCoreDbContextFactory<PostgreSq
         string connectionString
     )
     {
-        optionsBuilder.UseNpgsql(
-            connectionString,
-            o => o.MigrationsAssembly(typeof(PostgreSqlCoreDbContext).Assembly.GetName().Name)
+        optionsBuilder.UseNpgsql(connectionString, o =>
+            o.MigrationsAssembly(typeof(PostgreSqlCoreDbContext).Assembly.GetName().Name)
         );
     }
 }

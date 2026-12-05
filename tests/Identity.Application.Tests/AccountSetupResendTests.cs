@@ -305,7 +305,9 @@ public sealed class AccountSetupResendTests
             AccountSetupTokenFailedAttempts = 5,
         };
 
-        _urlResolver.GetPlatformUrl(Arg.Any<string>()).Returns("https://scripe.org/setup-account?token=t");
+        _urlResolver
+            .GetPlatformUrl(Arg.Any<string>())
+            .Returns("https://scripe.org/setup-account?token=t");
         _emailSender.ForRole(EmailSenderRole.Support).Returns(Substitute.For<IEmailSender>());
 
         var result = await _service.ResendSetupEmailAsync(admin, CancellationToken.None);
@@ -333,7 +335,9 @@ public sealed class AccountSetupResendTests
             AccountSetupTokenFailedAttempts = 2,
         };
 
-        _urlResolver.GetPlatformUrl(Arg.Any<string>()).Returns("https://scripe.org/setup-account?token=t");
+        _urlResolver
+            .GetPlatformUrl(Arg.Any<string>())
+            .Returns("https://scripe.org/setup-account?token=t");
         var failingSender = Substitute.For<IEmailSender>();
         failingSender
             .SendTemplatedEmailAsync(

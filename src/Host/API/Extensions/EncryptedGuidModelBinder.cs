@@ -66,9 +66,10 @@ public sealed class EncryptedGuidModelBinder : IModelBinder
             return Task.CompletedTask;
         }
 
-        var effectiveOptions =
-            _options?.Value
-            ?? bindingContext.HttpContext.RequestServices?.GetService<IOptions<IdEncryptionOptions>>()?.Value;
+        var effectiveOptions = _options?.Value
+            ?? bindingContext
+                .HttpContext.RequestServices?.GetService<IOptions<IdEncryptionOptions>>()
+                ?.Value;
         var allowPlaintextFallback = effectiveOptions?.AllowPlaintextGuidRouteFallback ?? false;
 
         if (allowPlaintextFallback && Guid.TryParse(value, out var plainGuid))

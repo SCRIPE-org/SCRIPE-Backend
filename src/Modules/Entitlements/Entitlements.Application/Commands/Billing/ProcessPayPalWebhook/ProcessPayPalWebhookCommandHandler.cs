@@ -90,11 +90,14 @@ public sealed partial class ProcessPayPalWebhookCommandHandler
         var receiptStore = _services.GetService<IDurableIdempotencyReceiptStore>();
         var cache = _services.GetService<ICacheService>();
 
-        if (await IsDuplicateEventAsync(verification.EventId, eventKeyHash, receiptStore, cache, ct))
+        if (
+            await IsDuplicateEventAsync(verification.EventId, eventKeyHash, receiptStore, cache, ct)
+        )
             return Result.Success();
 
         var lockKey = $"paypal:webhook:lock:{eventKeyHash}";
-        var lockAcquired = cache is null
+        var lockAcquired =
+            cache is null
             || await cache.TryAddAsync(lockKey, "Processing", TimeSpan.FromMinutes(5), ct);
         if (!lockAcquired)
         {

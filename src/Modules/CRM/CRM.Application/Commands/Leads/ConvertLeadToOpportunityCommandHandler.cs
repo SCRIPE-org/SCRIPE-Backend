@@ -176,8 +176,13 @@ public sealed partial class ConvertLeadToOpportunityCommandHandler
         var (lead, pipeline, stage) = prereqResult.Value;
 
         if (
-            await CrmWriteFlsGuard.EnsureAllowedAsync(_restrictedFieldsResolver, _currentUser, request, ct)
-            is { } leadFlsErr
+            await CrmWriteFlsGuard.EnsureAllowedAsync(
+                _restrictedFieldsResolver,
+                _currentUser,
+                request,
+                ct
+            ) is
+            { } leadFlsErr
         )
         {
             return leadFlsErr;
@@ -199,8 +204,8 @@ public sealed partial class ConvertLeadToOpportunityCommandHandler
                 ("dealKind", request.DealKind != DealKind.NewBusiness),
                 ("directCreateRationale", request.DirectCreateRationale is not null),
                 ("rationale", request.DirectCreateRationale is not null)
-            )
-            is { } oppFlsErr
+            ) is
+            { } oppFlsErr
         )
         {
             return oppFlsErr;
@@ -213,8 +218,9 @@ public sealed partial class ConvertLeadToOpportunityCommandHandler
 
         await AutoProvisionPartiesForLeadAsync(lead, ct);
 
-        var effectivePartyId =
-            lead.VerifiedPartyId ?? lead.OrganizationPartyId ?? lead.PersonPartyId;
+        var effectivePartyId = lead.VerifiedPartyId
+            ?? lead.OrganizationPartyId
+            ?? lead.PersonPartyId;
         var gateError = ValidateConversionStageGates(pipeline, stage, effectivePartyId, request);
         if (gateError is not null)
         {

@@ -20,7 +20,8 @@ public sealed record MoveOpportunityStageCommand(
     string? PrimaryContactRole = null,
     bool? SolutionFitConfirmed = null,
     string? StageTransitionNote = null,
-    [property: RestrictableFieldDictionary] IReadOnlyDictionary<string, string>? CustomFields = null,
+    [property: RestrictableFieldDictionary]
+        IReadOnlyDictionary<string, string>? CustomFields = null,
     string? CloseNotes = null,
     string? LossReasonCode = null,
     string? CompetitorName = null,

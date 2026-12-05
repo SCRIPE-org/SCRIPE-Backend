@@ -23,8 +23,9 @@ namespace Core.Application.Tests.Diagnostics;
 /// </summary>
 public sealed class AstraFlowRoslynDiagnosticsTests
 {
-    private static readonly string NugetPackagesRoot =
-        Environment.GetEnvironmentVariable("NUGET_PACKAGES")
+    private static readonly string NugetPackagesRoot = Environment.GetEnvironmentVariable(
+        "NUGET_PACKAGES"
+    )
         ?? Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
             ".nuget",
@@ -94,8 +95,7 @@ public sealed class AstraFlowRoslynDiagnosticsTests
     private static IIncrementalGenerator CreateMapperGenerator()
     {
         var asm = Assembly.LoadFrom(GeneratorsDllPath);
-        var type =
-            asm.GetType("AstraFlow.Generators.AstraFlowExecutableMapperGenerator")
+        var type = asm.GetType("AstraFlow.Generators.AstraFlowExecutableMapperGenerator")
             ?? throw new InvalidOperationException(
                 "AstraFlowExecutableMapperGenerator type not found in DLL."
             );
@@ -105,8 +105,7 @@ public sealed class AstraFlowRoslynDiagnosticsTests
     private static DiagnosticAnalyzer CreateAstraFlowAnalyzer()
     {
         var asm = Assembly.LoadFrom(AnalyzersDllPath);
-        var type =
-            asm.GetType("AstraFlow.Analyzers.AstraFlowAnalyzerFoundationAnalyzer")
+        var type = asm.GetType("AstraFlow.Analyzers.AstraFlowAnalyzerFoundationAnalyzer")
             ?? throw new InvalidOperationException(
                 "AstraFlowAnalyzerFoundationAnalyzer type not found in DLL."
             );

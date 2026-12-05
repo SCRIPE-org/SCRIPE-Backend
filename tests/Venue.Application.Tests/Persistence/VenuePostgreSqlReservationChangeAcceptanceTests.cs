@@ -244,13 +244,11 @@ public sealed class VenuePostgreSqlReservationChangeAcceptanceTests
                 )
                 .ToListAsync();
             Assert.Equal(4, buckets.Count);
-            Assert.All(
-                buckets.Where(row => sourceBuckets.Contains(row.BucketStartUtc)),
-                row => Assert.Equal(0, row.ConsumedQuantity)
+            Assert.All(buckets.Where(row => sourceBuckets.Contains(row.BucketStartUtc)), row =>
+                Assert.Equal(0, row.ConsumedQuantity)
             );
-            Assert.All(
-                buckets.Where(row => targetBuckets.Contains(row.BucketStartUtc)),
-                row => Assert.Equal(1, row.ConsumedQuantity)
+            Assert.All(buckets.Where(row => targetBuckets.Contains(row.BucketStartUtc)), row =>
+                Assert.Equal(1, row.ConsumedQuantity)
             );
 
             var changeLedger = await verification

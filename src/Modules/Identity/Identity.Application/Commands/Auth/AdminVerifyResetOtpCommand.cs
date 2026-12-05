@@ -9,11 +9,8 @@ namespace Identity.Application.Commands.Auth;
 /// <summary>
 /// Command payload record used to verify an administrator password reset OTP.
 /// </summary>
-public sealed record AdminVerifyResetOtpCommand(
-    string Email,
-    string Code,
-    string? Method = null
-) : ICommand<AdminVerifyOtpResponse>,
+public sealed record AdminVerifyResetOtpCommand(string Email, string Code, string? Method = null)
+    : ICommand<AdminVerifyOtpResponse>,
         IInvalidatesCache,
         IIdempotentCommand,
         IContainsSecretsInResponse

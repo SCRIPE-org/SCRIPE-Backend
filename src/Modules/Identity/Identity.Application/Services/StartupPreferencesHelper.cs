@@ -20,8 +20,9 @@ internal static class StartupPreferencesHelper
     /// </summary>
     public static string ResolveContextKey(ICurrentUser currentUser)
     {
-        var effectiveTenantId =
-            currentUser.ContextTenantId ?? currentUser.ClaimTenantId ?? currentUser.TenantId;
+        var effectiveTenantId = currentUser.ContextTenantId
+            ?? currentUser.ClaimTenantId
+            ?? currentUser.TenantId;
         return effectiveTenantId?.ToString("D") ?? "platform";
     }
 

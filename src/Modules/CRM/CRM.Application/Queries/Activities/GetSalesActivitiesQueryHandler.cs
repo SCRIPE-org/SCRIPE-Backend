@@ -148,30 +148,27 @@ public sealed partial class GetSalesActivitiesQueryHandler
             && !parentOpportunityId.HasValue
         )
         {
-            var leadGrants =
-                await _visibilityPolicy.ResolveActiveGrantsAsync(
-                    tenantId.Value,
-                    callerUserId.Value,
-                    DateTime.UtcNow,
-                    CrmGrantEntityType.Lead,
-                    ct
-                ) ?? activeGrants;
-            var accountGrants =
-                await _visibilityPolicy.ResolveActiveGrantsAsync(
-                    tenantId.Value,
-                    callerUserId.Value,
-                    DateTime.UtcNow,
-                    CrmGrantEntityType.Account,
-                    ct
-                ) ?? activeGrants;
-            var oppGrants =
-                await _visibilityPolicy.ResolveActiveGrantsAsync(
-                    tenantId.Value,
-                    callerUserId.Value,
-                    DateTime.UtcNow,
-                    CrmGrantEntityType.Opportunity,
-                    ct
-                ) ?? activeGrants;
+            var leadGrants = await _visibilityPolicy.ResolveActiveGrantsAsync(
+                tenantId.Value,
+                callerUserId.Value,
+                DateTime.UtcNow,
+                CrmGrantEntityType.Lead,
+                ct
+            ) ?? activeGrants;
+            var accountGrants = await _visibilityPolicy.ResolveActiveGrantsAsync(
+                tenantId.Value,
+                callerUserId.Value,
+                DateTime.UtcNow,
+                CrmGrantEntityType.Account,
+                ct
+            ) ?? activeGrants;
+            var oppGrants = await _visibilityPolicy.ResolveActiveGrantsAsync(
+                tenantId.Value,
+                callerUserId.Value,
+                DateTime.UtcNow,
+                CrmGrantEntityType.Opportunity,
+                ct
+            ) ?? activeGrants;
 
             var leadVisibility = _visibilityPolicy.BuildVisibilityPredicate<CrmLead>(
                 tenantId.Value,
@@ -194,7 +191,7 @@ public sealed partial class GetSalesActivitiesQueryHandler
 
             (activities, totalCount) =
                 leadVisibility != null && accountVisibility != null && oppVisibility != null
-                    ? await _activityRepository.GetPagedVisibleActivitiesAsync(
+                    ? await FetchVisibleActivitiesPageAsync(
                         page,
                         pageSize,
                         tenantId.Value,
@@ -203,15 +200,19 @@ public sealed partial class GetSalesActivitiesQueryHandler
                         accountVisibility,
                         oppVisibility,
                         request.ActivityKind,
+                        request.SortBy,
+                        request.SortDirection,
                         ct
                     )
-                    : await _activityRepository.GetPagedActivitiesAsync(
+                    : await FetchActivitiesPageAsync(
                         page,
                         pageSize,
                         null,
                         null,
                         null,
                         request.ActivityKind,
+                        request.SortBy,
+                        request.SortDirection,
                         ct
                     );
 
@@ -235,14 +236,16 @@ public sealed partial class GetSalesActivitiesQueryHandler
         }
         else
         {
-            (activities, totalCount) = await _activityRepository.GetPagedActivitiesAsync(
+            (activities, totalCount) = await FetchActivitiesPageAsync(
                 page,
                 pageSize,
-                leadId: parentLeadId,
-                accountId: parentAccountId,
-                opportunityId: parentOpportunityId,
-                activityKind: request.ActivityKind,
-                ct: ct
+                parentLeadId,
+                parentAccountId,
+                parentOpportunityId,
+                request.ActivityKind,
+                request.SortBy,
+                request.SortDirection,
+                ct
             );
 
             var tenantScoped = activities

@@ -151,8 +151,13 @@ public sealed partial class ReopenOpportunityCommandHandler
         }
 
         if (
-            await CrmWriteFlsGuard.EnsureAllowedAsync(_restrictedFieldsResolver, _currentUser, request, ct)
-            is { } flsErr
+            await CrmWriteFlsGuard.EnsureAllowedAsync(
+                _restrictedFieldsResolver,
+                _currentUser,
+                request,
+                ct
+            ) is
+            { } flsErr
         )
         {
             return flsErr;
@@ -190,8 +195,7 @@ public sealed partial class ReopenOpportunityCommandHandler
             );
         }
 
-        var pipeline =
-            await _pipelineRepository.GetByIdWithStagesAsync(opportunity.PipelineId, ct)
+        var pipeline = await _pipelineRepository.GetByIdWithStagesAsync(opportunity.PipelineId, ct)
             ?? await _pipelineRepository.EnsureDefaultPipelineAsync(ct);
 
         var stages = pipeline.Stages.OrderBy(s => s.SortOrder).ToList();

@@ -11,9 +11,8 @@ public sealed class AuditControllerAuthorizationTests
     {
         var action = typeof(AuditController).GetMethod(nameof(AuditController.GetHubSummary))!;
 
-        Assert.Contains(
-            action.GetCustomAttributes<PermissionRequiredAttribute>(),
-            requirement => requirement.Permission == "audit.view"
+        Assert.Contains(action.GetCustomAttributes<PermissionRequiredAttribute>(), requirement =>
+            requirement.Permission == "audit.view"
         );
     }
 }

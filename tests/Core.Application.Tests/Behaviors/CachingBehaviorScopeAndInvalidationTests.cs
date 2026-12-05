@@ -35,8 +35,7 @@ public sealed class CachingBehaviorScopeAndInvalidationTests
         private readonly Dictionary<string, long> _longs = new(StringComparer.Ordinal);
 
         public Task<T?> GetAsync<T>(string key, CancellationToken ct = default)
-            where T : class =>
-            Task.FromResult(_store.TryGetValue(key, out var v) ? v as T : null);
+            where T : class => Task.FromResult(_store.TryGetValue(key, out var v) ? v as T : null);
 
         public Task SetAsync<T>(
             string key,
@@ -73,7 +72,9 @@ public sealed class CachingBehaviorScopeAndInvalidationTests
         public Task RemoveByPrefixAsync(string prefix, CancellationToken ct = default)
         {
             foreach (
-                var k in _store.Keys.Where(k => k.StartsWith(prefix, StringComparison.Ordinal)).ToList()
+                var k in _store
+                    .Keys.Where(k => k.StartsWith(prefix, StringComparison.Ordinal))
+                    .ToList()
             )
             {
                 _store.Remove(k);
@@ -176,17 +177,49 @@ public sealed class CachingBehaviorScopeAndInvalidationTests
 
         var callsA = 0;
         var callsB = 0;
-        (await readerABehavior.Handle(new("item-1"), () => Task.FromResult(Result.Success($"A{++callsA}")), default))
-            .Value.Should().Be("A1");
-        (await readerBBehavior.Handle(new("item-1"), () => Task.FromResult(Result.Success($"B{++callsB}")), default))
-            .Value.Should().Be("B1");
+        (
+            await readerABehavior.Handle(
+                new("item-1"),
+                () => Task.FromResult(Result.Success($"A{++callsA}")),
+                default
+            )
+        )
+            .Value.Should()
+            .Be("A1");
+        (
+            await readerBBehavior.Handle(
+                new("item-1"),
+                () => Task.FromResult(Result.Success($"B{++callsB}")),
+                default
+            )
+        )
+            .Value.Should()
+            .Be("B1");
 
-        await writerABehavior.Handle(new("item-1"), () => Task.FromResult(Result.Success()), default);
+        await writerABehavior.Handle(
+            new("item-1"),
+            () => Task.FromResult(Result.Success()),
+            default
+        );
 
-        (await readerABehavior.Handle(new("item-1"), () => Task.FromResult(Result.Success($"A{++callsA}")), default))
-            .Value.Should().Be("A2");
-        (await readerBBehavior.Handle(new("item-1"), () => Task.FromResult(Result.Success($"B{++callsB}")), default))
-            .Value.Should().Be("B1");
+        (
+            await readerABehavior.Handle(
+                new("item-1"),
+                () => Task.FromResult(Result.Success($"A{++callsA}")),
+                default
+            )
+        )
+            .Value.Should()
+            .Be("A2");
+        (
+            await readerBBehavior.Handle(
+                new("item-1"),
+                () => Task.FromResult(Result.Success($"B{++callsB}")),
+                default
+            )
+        )
+            .Value.Should()
+            .Be("B1");
     }
 
     private static ICurrentUser BuildUser(Guid userId, Guid tenantId)

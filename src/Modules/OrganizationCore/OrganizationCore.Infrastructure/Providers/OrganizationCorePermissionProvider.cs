@@ -157,6 +157,18 @@ public sealed class OrganizationCorePermissionProvider : IModulePermissionProvid
                 RequiredModule: "OrganizationCore",
                 RequiredFeature: "OrganizationCore.Enabled"
             ),
+            new(
+                Resource: "branches",
+                Action: "scope-override",
+                DescriptionEn: "Bypass branch operational scope filtering and access all branches within the tenant.",
+                DescriptionAr: "تجاوز قيود النطاق التشغيلي للفروع والوصول إلى جميع الفروع داخل المؤسسة.",
+                NameEn: "Override Branch Scope",
+                NameAr: "تجاوز نطاق الفروع",
+                Category: "OrganizationCore Management",
+                RequiredModule: "OrganizationCore",
+                RequiredFeature: "OrganizationCore.Enabled",
+                DefaultRoles: ["TENANT_OWNER", "TENANT_ADMIN", "ACADEMY_DIRECTOR"]
+            ),
             // ── Sites ──
             new(
                 Resource: "sites",

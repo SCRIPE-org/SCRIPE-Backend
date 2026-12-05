@@ -1,0 +1,52 @@
+{
+  "validation": {
+    "required": "{field} is required",
+    "maxLength": "{field} must not exceed {max} characters",
+    "minLength": "{field} must be at least {min} characters"
+  },
+  "sessions": {
+    "forbidden": "You do not have permission to perform this session action.",
+    "notFound": "The requested session or reference was not found.",
+    "conflict": "This session changed or the group or a coach has an overlapping session. Reload and try again.",
+    "filter": "Use a valid date range, status and page size.",
+    "transition": "This action is not available in the current session state.",
+    "changeGroup": "The training group cannot change after the session is created.",
+    "cancellationReason": "Enter a cancellation reason of up to 500 characters.",
+    "expectedVersion": "A session version is required. Reload the session.",
+    "groupInactive": "Choose an active group in an offering that is open or in progress.",
+    "timeRange": "Enter UTC start and end times with the end after the start.",
+    "timeZone": "Choose the branch time zone, or a valid time zone if the branch has none.",
+    "offeringDates": "The session must fall within the offering dates in the branch time zone.",
+    "objectivesLength": "Objectives must not exceed 1,000 characters.",
+    "internalVenueUnavailable": "Internal Venue reservations cannot be linked yet. Choose an external location or a manual partner reference.",
+    "location": "Select an external training location.",
+    "partnerReference": "Enter a partner confirmation reference only for a partner reservation.",
+    "coachSelection": "Select one to twelve distinct coaches or substitutes.",
+    "coachNotAssigned": "Select coaches assigned to the group for the session date, or designate a substitute.",
+    "coachQualification": "A selected coach does not have a valid qualification for this sport and session date."
+  },
+  "attendance": {
+    "forbidden": "You do not have permission to perform this attendance action.",
+    "notFound": "The requested session or attendance mark was not found.",
+    "filter": "Use a valid date range, status and page size.",
+    "bulkRequest": "Provide a session version, a retry key and between 1 and 200 attendance marks.",
+    "athlete": "Each attendance mark must identify an athlete.",
+    "duplicateAthlete": "An athlete can appear only once in a bulk request.",
+    "status": "Select a supported attendance status.",
+    "reason": "Enter a reason for an excused or medical mark. Reasons can be up to 500 characters.",
+    "sessionClosed": "Attendance cannot be changed for this session.",
+    "conflict": "The session or attendance changed. Reload the register and try again.",
+    "rosterConflict": "One or more athletes are no longer eligible or already have a saved mark. Reload the register.",
+    "idempotencyConflict": "This retry key already belongs to a different request.",
+    "expectedVersion": "A valid session and attendance version are required. Reload the register.",
+    "correctionReason": "Enter a correction reason of up to 500 characters.",
+    "noChange": "Change the status or attendance reason before submitting a correction."
+  },
+  "entity": {
+    "notFound": "{entity} not found",
+    "alreadyExists": "{entity} already exists",
+    "createSuccess": "{entity} created successfully",
+    "updateSuccess": "{entity} updated successfully",
+    "deleteSuccess": "{entity} deleted successfully"
+  }
+}

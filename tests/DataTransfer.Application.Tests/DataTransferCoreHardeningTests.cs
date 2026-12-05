@@ -99,9 +99,7 @@ public sealed class DataTransferCoreHardeningTests
             uploadedUrl.Should().Contain(key);
 
             // Second operation uses latched local storage without re-logging warning
-            (await storage.ExistsAsync("data-transfer", key))
-                .Should()
-                .BeTrue();
+            (await storage.ExistsAsync("data-transfer", key)).Should().BeTrue();
             await using (var downloaded = await storage.DownloadAsync("data-transfer", key))
             {
                 downloaded.Should().NotBeNull();
@@ -1656,8 +1654,8 @@ public sealed class DataTransferCoreHardeningTests
                 entityTypeRegistry.IsRegistered(key).Returns(true);
         }
 
-        var effectiveCustomFieldBridge =
-            customFieldBridge ?? new NoOpCustomFieldBatchDataExchangeBridge();
+        var effectiveCustomFieldBridge = customFieldBridge
+            ?? new NoOpCustomFieldBatchDataExchangeBridge();
 
         var storage = blobStorage ?? new FaultInjectableBlobStorage();
         var orchestrator = new DataExchangeOrchestrator(
@@ -1864,8 +1862,7 @@ public sealed class DataTransferCoreHardeningTests
         {
             _tenantId = tenantId;
             _allPermissions = allPermissions;
-            _permissions =
-                permissions?.ToHashSet(StringComparer.OrdinalIgnoreCase)
+            _permissions = permissions?.ToHashSet(StringComparer.OrdinalIgnoreCase)
                 ?? new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         }
 

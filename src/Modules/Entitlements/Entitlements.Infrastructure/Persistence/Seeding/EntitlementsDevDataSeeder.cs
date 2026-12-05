@@ -71,34 +71,30 @@ public partial class EntitlementsDevDataSeeder : IModuleDevDataSeeder
             return;
         }
 
-        var enterpriseEdition =
-            editions.FirstOrDefault(e =>
-                e.Name.Equals("sports-enterprise", StringComparison.OrdinalIgnoreCase)
-            )
+        var enterpriseEdition = editions.FirstOrDefault(e =>
+            e.Name.Equals("sports-enterprise", StringComparison.OrdinalIgnoreCase)
+        )
             ?? editions.FirstOrDefault(e =>
                 e.Name.Contains("enterprise", StringComparison.OrdinalIgnoreCase)
             )
             ?? editions.First();
-        var ultraEdition =
-            editions.FirstOrDefault(e =>
-                e.Name.Equals("sports-ultra", StringComparison.OrdinalIgnoreCase)
-            )
+        var ultraEdition = editions.FirstOrDefault(e =>
+            e.Name.Equals("sports-ultra", StringComparison.OrdinalIgnoreCase)
+        )
             ?? editions.FirstOrDefault(e =>
                 e.Name.Contains("ultra", StringComparison.OrdinalIgnoreCase)
             )
             ?? editions.First();
-        var proEdition =
-            editions.FirstOrDefault(e =>
-                e.Name.Equals("sports-pro", StringComparison.OrdinalIgnoreCase)
-            )
+        var proEdition = editions.FirstOrDefault(e =>
+            e.Name.Equals("sports-pro", StringComparison.OrdinalIgnoreCase)
+        )
             ?? editions.FirstOrDefault(e =>
                 e.Name.Contains("pro", StringComparison.OrdinalIgnoreCase)
             )
             ?? editions.First();
-        var freeEdition =
-            editions.FirstOrDefault(e =>
-                e.Name.Equals("sports-starter", StringComparison.OrdinalIgnoreCase)
-            )
+        var freeEdition = editions.FirstOrDefault(e =>
+            e.Name.Equals("sports-starter", StringComparison.OrdinalIgnoreCase)
+        )
             ?? editions.FirstOrDefault(e =>
                 e.Name.Contains("starter", StringComparison.OrdinalIgnoreCase)
                 || e.Name.Contains("free", StringComparison.OrdinalIgnoreCase)

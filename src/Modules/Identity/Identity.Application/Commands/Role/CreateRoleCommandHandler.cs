@@ -12,7 +12,8 @@ namespace Identity.Application.Commands.Role;
 /// <summary>
 /// Handler for create role command
 /// </summary>
-public sealed partial class CreateRoleCommandHandler : IRequestHandler<CreateRoleCommand, Result<string>>
+public sealed partial class CreateRoleCommandHandler
+    : IRequestHandler<CreateRoleCommand, Result<string>>
 {
     private readonly IRoleRepository _roleRepository;
     private readonly IAdminRepository _adminRepository;

@@ -46,7 +46,9 @@ public sealed partial class AdminResetPasswordWithOtpCommandHandler
                 false,
                 grantToken,
                 null,
-                PasswordRecoveryHelpers.DeserializeAllowedTenantIds(grantToken!.AllowedTenantIdsJson)
+                PasswordRecoveryHelpers.DeserializeAllowedTenantIds(
+                    grantToken!.AllowedTenantIdsJson
+                )
             );
         }
 
@@ -72,7 +74,9 @@ public sealed partial class AdminResetPasswordWithOtpCommandHandler
                 false,
                 magicToken,
                 null,
-                PasswordRecoveryHelpers.DeserializeAllowedTenantIds(magicToken!.AllowedTenantIdsJson)
+                PasswordRecoveryHelpers.DeserializeAllowedTenantIds(
+                    magicToken!.AllowedTenantIdsJson
+                )
             );
         }
 

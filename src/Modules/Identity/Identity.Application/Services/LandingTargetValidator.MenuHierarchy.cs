@@ -18,8 +18,7 @@ public sealed partial class LandingTargetValidator
         CancellationToken ct
     )
     {
-        var leafWorkspace =
-            item.Workspace
+        var leafWorkspace = item.Workspace
             ?? (
                 item.WorkspaceId.HasValue
                     ? await _workspaceRepository.GetByIdAsync(item.WorkspaceId.Value, ct)
@@ -86,8 +85,7 @@ public sealed partial class LandingTargetValidator
                 || (parent.WorkspaceId.HasValue && parent.WorkspaceId != item.WorkspaceId)
             )
             {
-                var parentWorkspace =
-                    parent.Workspace
+                var parentWorkspace = parent.Workspace
                     ?? await _workspaceRepository.GetByIdAsync(parent.WorkspaceId!.Value, ct);
                 if (parentWorkspace is not null)
                 {

@@ -201,11 +201,7 @@ public sealed partial class AdminRequestPasswordResetCommandHandler
             await _passwordResetTokenRepository.AddAsync(resetToken, ct);
             await _unitOfWork.SaveChangesAsync(ct);
 
-            var baseResetUrl = await ResolveResetBaseUrlAsync(
-                eligibleAdmins,
-                scopedTenantId,
-                ct
-            );
+            var baseResetUrl = await ResolveResetBaseUrlAsync(eligibleAdmins, scopedTenantId, ct);
             var resetLink =
                 $"{baseResetUrl}#token={rawToken}&email={Uri.EscapeDataString(normalizedEmail)}";
 

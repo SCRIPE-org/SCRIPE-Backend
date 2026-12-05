@@ -17,8 +17,8 @@ public abstract class BaseAnalyticsDbContextFactory<TContext>
 
     public TContext CreateDbContext(string[] args)
     {
-        var environment =
-            Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") ?? "Development";
+        var environment = Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT")
+            ?? "Development";
         var isLocalOrDev =
             !environment.Equals("Production", StringComparison.OrdinalIgnoreCase)
             && !environment.Equals("Staging", StringComparison.OrdinalIgnoreCase);
@@ -56,6 +56,11 @@ public abstract class BaseAnalyticsDbContextFactory<TContext>
                 .LoadDotEnvFile(hostDir, $".env.{environment.ToLowerInvariant()}");
         }
 
+        var fileConfiguration = builder.Build();
+        var environmentPrefix = fileConfiguration["Branding:EnvironmentPrefix"] ?? "SCRIPE_";
+        builder.AddEnvironmentVariables(environmentPrefix);
+        builder.AddEnvironmentVariables();
+
         var configuration = builder.Build();
 
         var databaseOptions = new DatabaseOptions();
@@ -63,8 +68,9 @@ public abstract class BaseAnalyticsDbContextFactory<TContext>
 
         if (string.IsNullOrEmpty(databaseOptions.ConnectionString))
         {
-            databaseOptions.ConnectionString =
-                configuration.GetConnectionString("DefaultConnection") ?? "";
+            databaseOptions.ConnectionString = configuration.GetConnectionString(
+                "DefaultConnection"
+            ) ?? "";
         }
 
         var connectionString = databaseOptions.GetConnectionString("Analytics");
@@ -148,9 +154,8 @@ public class SqlServerAnalyticsDbContextFactory
         string connectionString
     )
     {
-        optionsBuilder.UseSqlServer(
-            connectionString,
-            o => o.MigrationsAssembly(typeof(SqlServerAnalyticsDbContext).Assembly.GetName().Name)
+        optionsBuilder.UseSqlServer(connectionString, o =>
+            o.MigrationsAssembly(typeof(SqlServerAnalyticsDbContext).Assembly.GetName().Name)
         );
     }
 }
@@ -168,14 +173,11 @@ public class OracleAnalyticsDbContextFactory
         string connectionString
     )
     {
-        optionsBuilder.UseOracle(
-            connectionString,
-            o =>
-            {
-                o.MigrationsAssembly(typeof(OracleAnalyticsDbContext).Assembly.GetName().Name);
-                o.UseOracleSQLCompatibility(OracleSQLCompatibility.DatabaseVersion19);
-            }
-        );
+        optionsBuilder.UseOracle(connectionString, o =>
+        {
+            o.MigrationsAssembly(typeof(OracleAnalyticsDbContext).Assembly.GetName().Name);
+            o.UseOracleSQLCompatibility(OracleSQLCompatibility.DatabaseVersion19);
+        });
     }
 }
 
@@ -192,9 +194,8 @@ public class PostgreSqlAnalyticsDbContextFactory
         string connectionString
     )
     {
-        optionsBuilder.UseNpgsql(
-            connectionString,
-            o => o.MigrationsAssembly(typeof(PostgreSqlAnalyticsDbContext).Assembly.GetName().Name)
+        optionsBuilder.UseNpgsql(connectionString, o =>
+            o.MigrationsAssembly(typeof(PostgreSqlAnalyticsDbContext).Assembly.GetName().Name)
         );
     }
 }

@@ -93,7 +93,9 @@ public sealed class SecurityPolicyServiceTests
         policy.Verification.ResendCooldownMinutes.Should().Be(45);
         policy.Verification.MaxVerificationAttempts.Should().Be(6);
         policy.Verification.ResendWindowMinutes.Should().Be(90);
-        await tenantRepo.DidNotReceiveWithAnyArgs().GetByIdWithSettingsReadOnlyAsync(default, default);
+        await tenantRepo
+            .DidNotReceiveWithAnyArgs()
+            .GetByIdWithSettingsReadOnlyAsync(default, default);
     }
 
     [Fact]
@@ -118,7 +120,9 @@ public sealed class SecurityPolicyServiceTests
         for (var i = 0; i < 9; i++)
         {
             var tenant = MakeTenant(ids[i], ids[i + 1], settings: null);
-            tenantRepo.GetByIdWithSettingsReadOnlyAsync(ids[i], Arg.Any<CancellationToken>()).Returns(tenant);
+            tenantRepo
+                .GetByIdWithSettingsReadOnlyAsync(ids[i], Arg.Any<CancellationToken>())
+                .Returns(tenant);
         }
 
         tenantRepo
@@ -127,7 +131,13 @@ public sealed class SecurityPolicyServiceTests
 
         tenantRepo
             .GetByIdWithSettingsReadOnlyAsync(ids[10], Arg.Any<CancellationToken>())
-            .Returns(MakeTenant(ids[10], null, settings: new TenantSettings { TenantId = ids[10], PasswordMinLength = 20 }));
+            .Returns(
+                MakeTenant(
+                    ids[10],
+                    null,
+                    settings: new TenantSettings { TenantId = ids[10], PasswordMinLength = 20 }
+                )
+            );
 
         var sut = CreateSut(tenantRepo, new NoOpFeatureChecker());
 
@@ -151,18 +161,32 @@ public sealed class SecurityPolicyServiceTests
         for (var i = 0; i < 10; i++)
         {
             var node = MakeTenant(deepIds[i], deepIds[i + 1], settings: null);
-            chainRepo.GetByIdWithSettingsReadOnlyAsync(deepIds[i], Arg.Any<CancellationToken>()).Returns(node);
+            chainRepo
+                .GetByIdWithSettingsReadOnlyAsync(deepIds[i], Arg.Any<CancellationToken>())
+                .Returns(node);
         }
 
         chainRepo
             .GetByIdWithSettingsReadOnlyAsync(deepIds[10], Arg.Any<CancellationToken>())
-            .Returns(MakeTenant(deepIds[10], null, settings: new TenantSettings { TenantId = deepIds[10], PasswordMinLength = 19 }));
+            .Returns(
+                MakeTenant(
+                    deepIds[10],
+                    null,
+                    settings: new TenantSettings { TenantId = deepIds[10], PasswordMinLength = 19 }
+                )
+            );
 
         var deepSut = CreateSut(chainRepo, new NoOpFeatureChecker());
-        var tooDeepSettings = await deepSut.GetEffectiveTenantSettingsAsync(node0WithTooDeep, CancellationToken.None);
+        var tooDeepSettings = await deepSut.GetEffectiveTenantSettingsAsync(
+            node0WithTooDeep,
+            CancellationToken.None
+        );
         tooDeepSettings.Should().BeNull();
 
-        var deepFallback = await deepSut.GetEffectivePolicyAsync(node0WithTooDeep, CancellationToken.None);
+        var deepFallback = await deepSut.GetEffectivePolicyAsync(
+            node0WithTooDeep,
+            CancellationToken.None
+        );
         deepFallback.Password.MinLength.Should().Be(8);
     }
 
@@ -224,11 +248,29 @@ public sealed class SecurityPolicyServiceTests
 
         // Real entitlement limits tighten relaxed tenant values (floor for MinLength, ceiling for MaxAttempts, OR for Require2FA)
         var featureChecker = Substitute.For<IFeatureChecker>();
-        featureChecker.GetLimitAsync(tenantId, "Identity.PasswordPolicy.MinLength", Arg.Any<CancellationToken>()).Returns(14);
-        featureChecker.GetLimitAsync(tenantId, "Identity.Login.MaxAttempts", Arg.Any<CancellationToken>()).Returns(4);
-        featureChecker.IsEnabledAsync(tenantId, "Identity.Require2FA", Arg.Any<CancellationToken>()).Returns(true);
-        featureChecker.GetLimitAsync(tenantId, "Identity.Session.TimeoutMinutes", Arg.Any<CancellationToken>()).Returns(30);
-        featureChecker.GetLimitAsync(tenantId, "Identity.Session.MaxConcurrent", Arg.Any<CancellationToken>()).Returns(3);
+        featureChecker
+            .GetLimitAsync(
+                tenantId,
+                "Identity.PasswordPolicy.MinLength",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(14);
+        featureChecker
+            .GetLimitAsync(tenantId, "Identity.Login.MaxAttempts", Arg.Any<CancellationToken>())
+            .Returns(4);
+        featureChecker
+            .IsEnabledAsync(tenantId, "Identity.Require2FA", Arg.Any<CancellationToken>())
+            .Returns(true);
+        featureChecker
+            .GetLimitAsync(
+                tenantId,
+                "Identity.Session.TimeoutMinutes",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(30);
+        featureChecker
+            .GetLimitAsync(tenantId, "Identity.Session.MaxConcurrent", Arg.Any<CancellationToken>())
+            .Returns(3);
 
         var strictSut = CreateSut(tenantRepo, featureChecker);
         var reconciled = await strictSut.GetEffectivePolicyAsync(tenantId, CancellationToken.None);
@@ -255,12 +297,32 @@ public sealed class SecurityPolicyServiceTests
                     }
                 )
             );
-        featureChecker.GetLimitAsync(stricterTenantId, "Identity.PasswordPolicy.MinLength", Arg.Any<CancellationToken>()).Returns(10);
-        featureChecker.GetLimitAsync(stricterTenantId, "Identity.Login.MaxAttempts", Arg.Any<CancellationToken>()).Returns(6);
-        featureChecker.IsEnabledAsync(stricterTenantId, "Identity.Require2FA", Arg.Any<CancellationToken>()).Returns(false);
+        featureChecker
+            .GetLimitAsync(
+                stricterTenantId,
+                "Identity.PasswordPolicy.MinLength",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(10);
+        featureChecker
+            .GetLimitAsync(
+                stricterTenantId,
+                "Identity.Login.MaxAttempts",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(6);
+        featureChecker
+            .IsEnabledAsync(stricterTenantId, "Identity.Require2FA", Arg.Any<CancellationToken>())
+            .Returns(false);
 
-        var tenantWins = await strictSut.GetPasswordPolicyAsync(stricterTenantId, CancellationToken.None);
-        var tenantEffective = await strictSut.GetEffectivePolicyAsync(stricterTenantId, CancellationToken.None);
+        var tenantWins = await strictSut.GetPasswordPolicyAsync(
+            stricterTenantId,
+            CancellationToken.None
+        );
+        var tenantEffective = await strictSut.GetEffectivePolicyAsync(
+            stricterTenantId,
+            CancellationToken.None
+        );
         tenantWins.MinLength.Should().Be(128);
         tenantWins.HistoryCount.Should().Be(0);
         tenantEffective.Lockout.MaxAttempts.Should().Be(2);

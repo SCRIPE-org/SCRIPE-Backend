@@ -178,14 +178,11 @@ public static class ValueTypeConversion
 
         return (from, to) switch
         {
-            (CustomFieldValueType.Text, CustomFieldValueType.LongText) => Move(
-                value,
-                v =>
-                {
-                    v.ValueLongText = v.ValueText;
-                    v.ValueText = null;
-                }
-            ),
+            (CustomFieldValueType.Text, CustomFieldValueType.LongText) => Move(value, v =>
+            {
+                v.ValueLongText = v.ValueText;
+                v.ValueText = null;
+            }),
 
             (CustomFieldValueType.LongText, CustomFieldValueType.Text) => value.ValueLongText
                 is { Length: > TextMaxLength }
@@ -193,50 +190,35 @@ public static class ValueTypeConversion
                     $"The stored text is {value.ValueLongText.Length} characters, which exceeds "
                         + $"the {TextMaxLength}-character limit of a Text field."
                 )
-                : Move(
-                    value,
-                    v =>
-                    {
-                        v.ValueText = v.ValueLongText;
-                        v.ValueLongText = null;
-                    }
-                ),
-
-            (CustomFieldValueType.Number, CustomFieldValueType.Text) => Move(
-                value,
-                v =>
+                : Move(value, v =>
                 {
-                    v.ValueText = Format(v.ValueNumber);
-                    v.ValueNumber = null;
-                }
-            ),
+                    v.ValueText = v.ValueLongText;
+                    v.ValueLongText = null;
+                }),
 
-            (CustomFieldValueType.Number, CustomFieldValueType.LongText) => Move(
-                value,
-                v =>
-                {
-                    v.ValueLongText = Format(v.ValueNumber);
-                    v.ValueNumber = null;
-                }
-            ),
+            (CustomFieldValueType.Number, CustomFieldValueType.Text) => Move(value, v =>
+            {
+                v.ValueText = Format(v.ValueNumber);
+                v.ValueNumber = null;
+            }),
 
-            (CustomFieldValueType.Percent, CustomFieldValueType.Text) => Move(
-                value,
-                v =>
-                {
-                    v.ValueText = Format(v.ValueNumber);
-                    v.ValueNumber = null;
-                }
-            ),
+            (CustomFieldValueType.Number, CustomFieldValueType.LongText) => Move(value, v =>
+            {
+                v.ValueLongText = Format(v.ValueNumber);
+                v.ValueNumber = null;
+            }),
 
-            (CustomFieldValueType.Rating, CustomFieldValueType.Text) => Move(
-                value,
-                v =>
-                {
-                    v.ValueText = Format(v.ValueNumber);
-                    v.ValueNumber = null;
-                }
-            ),
+            (CustomFieldValueType.Percent, CustomFieldValueType.Text) => Move(value, v =>
+            {
+                v.ValueText = Format(v.ValueNumber);
+                v.ValueNumber = null;
+            }),
+
+            (CustomFieldValueType.Rating, CustomFieldValueType.Text) => Move(value, v =>
+            {
+                v.ValueText = Format(v.ValueNumber);
+                v.ValueNumber = null;
+            }),
 
             (CustomFieldValueType.Text, CustomFieldValueType.Number) => ParseInto(
                 value,

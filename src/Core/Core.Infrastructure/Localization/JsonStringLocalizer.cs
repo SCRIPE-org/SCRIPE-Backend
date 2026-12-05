@@ -206,49 +206,44 @@ public sealed class JsonStringLocalizer : IStringLocalizer, IDisposable
     {
         var cacheKey = CacheKey(culture);
 
-        return _cache.GetOrCreate(
-            cacheKey,
-            entry =>
+        return _cache.GetOrCreate(cacheKey, entry =>
+        {
+            entry.SlidingExpiration = TimeSpan.FromHours(1);
+            entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromHours(24);
+
+            var filePath = GetResourceFilePath(culture);
+            if (!File.Exists(filePath))
             {
-                entry.SlidingExpiration = TimeSpan.FromHours(1);
-                entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromHours(24);
-
-                var filePath = GetResourceFilePath(culture);
-                if (!File.Exists(filePath))
-                {
-                    _logger.LogDebug("Resource file not found: {FilePath}", filePath);
-                    return new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-                }
-
-                try
-                {
-                    var json = File.ReadAllText(filePath);
-                    var document = JsonDocument.Parse(json);
-                    var flattened = new Dictionary<string, string>(
-                        StringComparer.OrdinalIgnoreCase
-                    );
-                    FlattenJson(document.RootElement, "", flattened);
-
-                    // Setup hot-reload watcher
-                    if (_options.EnableHotReload)
-                    {
-                        SetupFileWatcher(filePath, culture);
-                    }
-
-                    _logger.LogInformation(
-                        "Loaded {Count} localization keys from {File}",
-                        flattened.Count,
-                        filePath
-                    );
-                    return flattened;
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogError(ex, "Failed to load localization file: {FilePath}", filePath);
-                    return new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-                }
+                _logger.LogDebug("Resource file not found: {FilePath}", filePath);
+                return new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             }
-        )!;
+
+            try
+            {
+                var json = File.ReadAllText(filePath);
+                var document = JsonDocument.Parse(json);
+                var flattened = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                FlattenJson(document.RootElement, "", flattened);
+
+                // Setup hot-reload watcher
+                if (_options.EnableHotReload)
+                {
+                    SetupFileWatcher(filePath, culture);
+                }
+
+                _logger.LogInformation(
+                    "Loaded {Count} localization keys from {File}",
+                    flattened.Count,
+                    filePath
+                );
+                return flattened;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to load localization file: {FilePath}", filePath);
+                return new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            }
+        })!;
     }
 
     /// <summary>

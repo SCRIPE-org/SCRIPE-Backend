@@ -39,12 +39,12 @@ public sealed record UpdateBusinessUnitCommand(
     public string[] CachePrefixesToInvalidate => ["BusinessUnits:"];
 
     /// <summary>
-    /// FLS write-path enforcement resource key -- matches the "businessunits" key
+    /// FLS write-path enforcement resource key -- matches the "business-units" key
     /// <c>RestrictedFieldsAuthorizationFilter</c> derives from <c>BusinessUnitsController</c>.
     /// Guards <c>Name</c>. <see cref="ParentBusinessUnitId"/> is a structural tree-composition
     /// FK, not a restrictable business field, so it is intentionally out of scope here.
     /// </summary>
-    public string RestrictableResource => "businessunits";
+    public string RestrictableResource => "business-units";
 }
 
 /// <summary>

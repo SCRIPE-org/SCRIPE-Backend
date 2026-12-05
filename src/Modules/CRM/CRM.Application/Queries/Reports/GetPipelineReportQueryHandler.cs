@@ -80,13 +80,13 @@ public sealed partial class GetPipelineReportQueryHandler
         var callerTeamIds = request.CallerTeamIds ?? Array.Empty<Guid>();
         var utcNow = DateTime.UtcNow;
 
-        var pipeline =
-            await _pipelineRepository.GetDefaultPipelineAsync(ct)
+        var pipeline = await _pipelineRepository.GetDefaultPipelineAsync(ct)
             ?? await _pipelineRepository.GetActivePipelineAsync("deal", ct)
             ?? GetDefaultPipelineQueryHandler.BuildTransientDefaultPipeline(tenantId.Value);
         var orderedStages = pipeline.Stages.OrderBy(s => s.SortOrder).ToList();
-        var proposalSortOrder =
-            orderedStages.FirstOrDefault(s => s.StageKey == DefaultStageKeys.Proposal)?.SortOrder
+        var proposalSortOrder = orderedStages
+            .FirstOrDefault(s => s.StageKey == DefaultStageKeys.Proposal)
+            ?.SortOrder
             ?? 4;
 
         var oppGrants = await _visibilityPolicy.ResolveActiveGrantsAsync(

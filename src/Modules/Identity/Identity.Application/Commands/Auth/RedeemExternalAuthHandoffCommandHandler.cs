@@ -201,9 +201,15 @@ public sealed partial class RedeemExternalAuthHandoffCommandHandler
             IdentityProviderId: ticket.IdentityProviderId,
             Requires2FA: ticket.Requires2FA,
             TwoFactorPendingToken: ticket.TwoFactorPendingToken,
-            AccessToken: ticket.RequiresWorkspaceSelection || ticket.Requires2FA ? null : ticket.AccessToken,
-            RefreshToken: ticket.RequiresWorkspaceSelection || ticket.Requires2FA ? null : ticket.RefreshToken,
-            ExpiresAt: ticket.RequiresWorkspaceSelection || ticket.Requires2FA ? null : ticket.ExpiresAt,
+            AccessToken: ticket.RequiresWorkspaceSelection || ticket.Requires2FA
+                ? null
+                : ticket.AccessToken,
+            RefreshToken: ticket.RequiresWorkspaceSelection || ticket.Requires2FA
+                ? null
+                : ticket.RefreshToken,
+            ExpiresAt: ticket.RequiresWorkspaceSelection || ticket.Requires2FA
+                ? null
+                : ticket.ExpiresAt,
             SubscriptionStatus: ticket.SubscriptionStatus,
             GracePhase: ticket.GracePhase,
             EditionName: ticket.EditionName,

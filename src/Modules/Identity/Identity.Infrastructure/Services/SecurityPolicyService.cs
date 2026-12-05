@@ -59,7 +59,8 @@ public sealed class SecurityPolicyService : ISecurityPolicyService
     {
         var settings = await GetEffectiveTenantSettingsAsync(tenantId, ct);
 
-        var minLength = settings?.PasswordMinLength > 0 ? settings.PasswordMinLength : DefaultMinLength;
+        var minLength =
+            settings?.PasswordMinLength > 0 ? settings.PasswordMinLength : DefaultMinLength;
         minLength = Math.Clamp(minLength, 8, AbsoluteMaxLength);
 
         var historyCount = settings is not null
@@ -68,13 +69,15 @@ public sealed class SecurityPolicyService : ISecurityPolicyService
 
         int? expiryDays = settings?.PasswordExpiryDays is > 0 ? settings.PasswordExpiryDays : null;
 
-        var lockoutAttempts = settings?.LoginLockoutThreshold > 0
-            ? settings.LoginLockoutThreshold
-            : Math.Max(1, _securityOptions.MaxFailedAttempts);
+        var lockoutAttempts =
+            settings?.LoginLockoutThreshold > 0
+                ? settings.LoginLockoutThreshold
+                : Math.Max(1, _securityOptions.MaxFailedAttempts);
 
-        var lockoutMinutes = settings?.LoginLockoutMinutes > 0
-            ? settings.LoginLockoutMinutes
-            : Math.Max(1, _securityOptions.LockoutMinutes);
+        var lockoutMinutes =
+            settings?.LoginLockoutMinutes > 0
+                ? settings.LoginLockoutMinutes
+                : Math.Max(1, _securityOptions.LockoutMinutes);
 
         var require2Fa = settings?.Require2FA ?? false;
 
@@ -235,7 +238,10 @@ public sealed class SecurityPolicyService : ISecurityPolicyService
                 return null;
             }
 
-            var tenant = await _tenantRepository.GetByIdWithSettingsReadOnlyAsync(currentId.Value, ct);
+            var tenant = await _tenantRepository.GetByIdWithSettingsReadOnlyAsync(
+                currentId.Value,
+                ct
+            );
             if (tenant is null)
             {
                 return null;

@@ -15,7 +15,9 @@ public sealed class AuthenticatedXmlEncryptor : IXmlEncryptor
     internal const int NonceSizeBytes = 12;
     internal const int TagSizeBytes = 16;
 
-    internal static readonly byte[] AssociatedData = Encoding.UTF8.GetBytes("scripe:dataprotection:xmlkey:v1");
+    internal static readonly byte[] AssociatedData = Encoding.UTF8.GetBytes(
+        "scripe:dataprotection:xmlkey:v1"
+    );
 
     private readonly DataProtectionKeyMaterial _keyMaterial;
 
@@ -34,7 +36,9 @@ public sealed class AuthenticatedXmlEncryptor : IXmlEncryptor
     {
         ArgumentNullException.ThrowIfNull(plaintextElement);
 
-        var plaintext = Encoding.UTF8.GetBytes(plaintextElement.ToString(SaveOptions.DisableFormatting));
+        var plaintext = Encoding.UTF8.GetBytes(
+            plaintextElement.ToString(SaveOptions.DisableFormatting)
+        );
         var nonce = RandomNumberGenerator.GetBytes(NonceSizeBytes);
         var ciphertext = new byte[plaintext.Length];
         var tag = new byte[TagSizeBytes];
@@ -57,7 +61,8 @@ public sealed class AuthenticatedXmlEncryptor : IXmlEncryptor
             new XAttribute("alg", AlgorithmId),
             new XElement("nonce", Convert.ToBase64String(nonce)),
             new XElement("tag", Convert.ToBase64String(tag)),
-            new XElement("ciphertext", Convert.ToBase64String(ciphertext)));
+            new XElement("ciphertext", Convert.ToBase64String(ciphertext))
+        );
 
         return new EncryptedXmlInfo(encryptedElement, typeof(AuthenticatedXmlDecryptor));
     }

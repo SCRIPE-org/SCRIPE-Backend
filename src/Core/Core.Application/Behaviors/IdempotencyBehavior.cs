@@ -69,8 +69,8 @@ public sealed class IdempotencyBehavior<TRequest, TResponse>
             return await next();
         }
 
-        var idempotencyContext =
-            _serviceProvider.GetService<IIdempotencyContext>() ?? IdempotencyContext.Current;
+        var idempotencyContext = _serviceProvider.GetService<IIdempotencyContext>()
+            ?? IdempotencyContext.Current;
 
         // 1. Hydrate IdempotencyKey between request and ambient IIdempotencyContext before ValidationBehavior
         var effectiveKey = SynchronizeAndResolveKey(request, idempotencyContext);
@@ -148,8 +148,8 @@ public sealed class IdempotencyBehavior<TRequest, TResponse>
         }
 
         var currentUser = _serviceProvider.GetService<ICurrentUser>();
-        var tenantScope =
-            (currentUser?.EffectiveTenantId ?? currentUser?.TenantId)?.ToString("N") ?? "global";
+        var tenantScope = (currentUser?.EffectiveTenantId ?? currentUser?.TenantId)?.ToString("N")
+            ?? "global";
         var actorScope = currentUser?.Id?.ToString("N") ?? "anonymous";
         var operationScope = RequestMetadata.OperationName;
         var keyHash = IdempotencyReceiptHelper.ComputeKeyHash(normalizedKey);
@@ -1202,8 +1202,10 @@ public sealed class IdempotencyBehavior<TRequest, TResponse>
                 return null;
             }
 
-            var prop =
-                ResultValueType.GetProperty("IsReplay", BindingFlags.Public | BindingFlags.Instance)
+            var prop = ResultValueType.GetProperty(
+                "IsReplay",
+                BindingFlags.Public | BindingFlags.Instance
+            )
                 ?? ResultValueType.GetProperty(
                     "WasIdempotentReplay",
                     BindingFlags.Public | BindingFlags.Instance

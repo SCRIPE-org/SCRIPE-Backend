@@ -18,9 +18,8 @@ public class PostgreSqlVenueDbContextFactory : BaseVenueDbContextFactory<Postgre
         string connectionString
     )
     {
-        optionsBuilder.UseNpgsql(
-            connectionString,
-            o => o.MigrationsAssembly(typeof(PostgreSqlVenueDbContext).Assembly.GetName().Name)
+        optionsBuilder.UseNpgsql(connectionString, o =>
+            o.MigrationsAssembly(typeof(PostgreSqlVenueDbContext).Assembly.GetName().Name)
         );
     }
 }

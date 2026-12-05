@@ -91,7 +91,10 @@ public sealed class PasswordHasherAndValidatorTests
         BreachedPasswordChecker.ContainsContextIdentifier("MyScripe99!", ctx).Should().BeTrue();
         BreachedPasswordChecker.ContainsContextIdentifier("AlAhly!2026#", ctx).Should().BeTrue();
         BreachedPasswordChecker.ContainsContextIdentifier("Omar!Safe#99", ctx).Should().BeTrue();
-        BreachedPasswordChecker.ContainsContextIdentifier("Unique!Vault#99", ctx).Should().BeFalse();
+        BreachedPasswordChecker
+            .ContainsContextIdentifier("Unique!Vault#99", ctx)
+            .Should()
+            .BeFalse();
     }
 
     [Fact]
@@ -152,15 +155,43 @@ public sealed class PasswordHasherAndValidatorTests
         policyService
             .GetPasswordPolicyAsync(breachedTenantId, Arg.Any<CancellationToken>())
             .Returns(
-                new PasswordPolicyDto(8, 128, false, true, true, true, null, 5, CheckBreachedPasswords: true),
-                new PasswordPolicyDto(8, 128, false, true, true, true, null, 5, CheckBreachedPasswords: false)
+                new PasswordPolicyDto(
+                    8,
+                    128,
+                    false,
+                    true,
+                    true,
+                    true,
+                    null,
+                    5,
+                    CheckBreachedPasswords: true
+                ),
+                new PasswordPolicyDto(
+                    8,
+                    128,
+                    false,
+                    true,
+                    true,
+                    true,
+                    null,
+                    5,
+                    CheckBreachedPasswords: false
+                )
             );
 
-        var blockedBreach = await sut.ValidateAsync("!123password", breachedTenantId, CancellationToken.None);
+        var blockedBreach = await sut.ValidateAsync(
+            "!123password",
+            breachedTenantId,
+            CancellationToken.None
+        );
         blockedBreach.IsFailure.Should().BeTrue();
         blockedBreach.Error.Code.Should().Be(ErrorCodes.PasswordBreached);
 
-        var allowedWhenDisabled = await sut.ValidateAsync("!123password", breachedTenantId, CancellationToken.None);
+        var allowedWhenDisabled = await sut.ValidateAsync(
+            "!123password",
+            breachedTenantId,
+            CancellationToken.None
+        );
         allowedWhenDisabled.IsSuccess.Should().BeTrue();
     }
 
@@ -171,13 +202,29 @@ public sealed class PasswordHasherAndValidatorTests
         var policyService = Substitute.For<ISecurityPolicyService>();
         policyService
             .GetPasswordPolicyAsync(tenantId, Arg.Any<CancellationToken>())
-            .Returns(new PasswordPolicyDto(12, 128, true, true, true, false, ExpiryDays: 90, HistoryCount: 7, CheckBreachedPasswords: true));
+            .Returns(
+                new PasswordPolicyDto(
+                    12,
+                    128,
+                    true,
+                    true,
+                    true,
+                    false,
+                    ExpiryDays: 90,
+                    HistoryCount: 7,
+                    CheckBreachedPasswords: true
+                )
+            );
 
         var sut = new TenantPasswordValidator(policyService, CreateLocalizer());
 
         (await sut.IsPasswordExpiredAsync(null, tenantId)).Should().BeFalse();
-        (await sut.IsPasswordExpiredAsync(DateTime.UtcNow.AddDays(-91), tenantId)).Should().BeTrue();
-        (await sut.IsPasswordExpiredAsync(DateTime.UtcNow.AddDays(-89), tenantId)).Should().BeFalse();
+        (await sut.IsPasswordExpiredAsync(DateTime.UtcNow.AddDays(-91), tenantId))
+            .Should()
+            .BeTrue();
+        (await sut.IsPasswordExpiredAsync(DateTime.UtcNow.AddDays(-89), tenantId))
+            .Should()
+            .BeFalse();
 
         var mapped = await sut.GetPasswordPolicyAsync(tenantId);
         mapped.MinLength.Should().Be(12);

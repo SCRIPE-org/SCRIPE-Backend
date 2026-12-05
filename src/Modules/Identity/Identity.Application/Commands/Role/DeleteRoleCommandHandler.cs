@@ -76,8 +76,7 @@ public sealed class DeleteRoleCommandHandler : IRequestHandler<DeleteRoleCommand
         }
         var id = idDecrypted.Value;
 
-        var role =
-            await _roleRepository.GetByIdAsync(id, ct)
+        var role = await _roleRepository.GetByIdAsync(id, ct)
             ?? await _roleRepository.GetByIdIgnoringFiltersAsync(id, ct);
         if (role == null)
         {
@@ -160,8 +159,7 @@ public sealed class DeleteRoleCommandHandler : IRequestHandler<DeleteRoleCommand
             }
             fallbackId = fallbackIdDecrypted.Value;
 
-            var fallbackRole =
-                await _roleRepository.GetByIdAsync(fallbackId.Value, ct)
+            var fallbackRole = await _roleRepository.GetByIdAsync(fallbackId.Value, ct)
                 ?? await _roleRepository.GetByIdIgnoringFiltersAsync(fallbackId.Value, ct);
             if (fallbackRole == null || fallbackRole.Id == role.Id)
             {

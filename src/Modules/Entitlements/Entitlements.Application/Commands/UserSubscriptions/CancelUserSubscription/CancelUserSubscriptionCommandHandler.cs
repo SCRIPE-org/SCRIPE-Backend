@@ -69,8 +69,7 @@ public sealed class CancelUserSubscriptionCommandHandler
         if (sub.Status == UserSubscriptionStatus.Expired)
             return Error.Validation(ErrorCodes.ValidationFailed, _l["subscription.expired"]);
 
-        var planName =
-            sub.TenantPlan?.Name
+        var planName = sub.TenantPlan?.Name
             ?? (await _plans.GetByIdAsync(sub.TenantPlanId, ct))?.Name
             ?? "Unknown Plan";
 

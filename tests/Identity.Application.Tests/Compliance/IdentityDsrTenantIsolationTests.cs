@@ -146,10 +146,18 @@ public sealed class IdentityDsrTenantIsolationTests
         ownJson.Should().Contain("198.51.100.10");
 
         // Tenant B attempting to export Tenant A admin or Platform Admin receives empty data (no tokens/logins leaked)
-        var crossTenantExport = await provider.ExportUserDataAsync(adminAId, SubjectType.Admin, tenantB);
+        var crossTenantExport = await provider.ExportUserDataAsync(
+            adminAId,
+            SubjectType.Admin,
+            tenantB
+        );
         crossTenantExport.Data.Should().BeEmpty();
 
-        var platformProbe = await provider.ExportUserDataAsync(platformAdminId, SubjectType.Admin, tenantA);
+        var platformProbe = await provider.ExportUserDataAsync(
+            platformAdminId,
+            SubjectType.Admin,
+            tenantA
+        );
         platformProbe.Data.Should().BeEmpty();
     }
 

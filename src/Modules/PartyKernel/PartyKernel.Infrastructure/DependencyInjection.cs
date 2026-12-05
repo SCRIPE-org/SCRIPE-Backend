@@ -83,6 +83,7 @@ public static class DependencyInjection
 
         // Cross-module read contract (D-12/D-25): mandatory, no permissive no-op default.
         services.AddScoped<IPartyReader, PartyReader>();
+        services.AddScoped<IPartyKernelContract, PartyKernelContract>();
         services.AddScoped<IPartyPersonRepository, PartyPersonRepository>();
         services.AddScoped<
             IPartyPersonCreateReceiptRepository,

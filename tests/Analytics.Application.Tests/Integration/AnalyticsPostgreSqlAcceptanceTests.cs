@@ -146,12 +146,10 @@ public sealed class AnalyticsPostgreSqlAcceptanceTests
     )
     {
         var options = new DbContextOptionsBuilder<PostgreSqlAnalyticsDbContext>()
-            .UseNpgsql(
-                connectionString,
-                provider =>
-                    provider.MigrationsAssembly(
-                        typeof(PostgreSqlAnalyticsDbContext).Assembly.GetName().Name
-                    )
+            .UseNpgsql(connectionString, provider =>
+                provider.MigrationsAssembly(
+                    typeof(PostgreSqlAnalyticsDbContext).Assembly.GetName().Name
+                )
             )
             .AddInterceptors(barrier is null ? [] : [barrier])
             .Options;

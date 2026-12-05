@@ -151,12 +151,10 @@ public sealed class EntitlementsWebhookPostgreSqlAcceptanceTests
     private static PostgreSqlEntitlementsDbContext CreateContext(string connectionString)
     {
         var options = new DbContextOptionsBuilder<PostgreSqlEntitlementsDbContext>()
-            .UseNpgsql(
-                connectionString,
-                npgsql =>
-                    npgsql.MigrationsAssembly(
-                        typeof(PostgreSqlEntitlementsDbContext).Assembly.GetName().Name
-                    )
+            .UseNpgsql(connectionString, npgsql =>
+                npgsql.MigrationsAssembly(
+                    typeof(PostgreSqlEntitlementsDbContext).Assembly.GetName().Name
+                )
             )
             .Options;
 
@@ -349,12 +347,10 @@ public sealed class EntitlementsWebhookSqlServerAcceptanceTests
     private static SqlServerEntitlementsDbContext CreateContext(string connectionString)
     {
         var options = new DbContextOptionsBuilder<SqlServerEntitlementsDbContext>()
-            .UseSqlServer(
-                connectionString,
-                sqlServer =>
-                    sqlServer.MigrationsAssembly(
-                        typeof(SqlServerEntitlementsDbContext).Assembly.GetName().Name
-                    )
+            .UseSqlServer(connectionString, sqlServer =>
+                sqlServer.MigrationsAssembly(
+                    typeof(SqlServerEntitlementsDbContext).Assembly.GetName().Name
+                )
             )
             .Options;
 

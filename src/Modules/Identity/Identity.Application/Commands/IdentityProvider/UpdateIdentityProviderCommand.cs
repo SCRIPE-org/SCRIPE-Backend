@@ -42,6 +42,7 @@ public sealed record UpdateIdentityProviderCommand(
 
     /// <inheritdoc />
     public bool EnforceStrictStepUp => true;
+
     /// <summary>Explicit tenant scope (platform admin tenant-scoped endpoints only); null = caller's own scope.</summary>
     public Guid? TargetTenantId { get; init; }
 

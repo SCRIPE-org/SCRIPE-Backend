@@ -145,8 +145,9 @@ public sealed partial class AdminAuthController : ControllerBase
             HttpContext.Items[AuthLogoutScopeHelper.ClearOidcSessionItemKey] = clearOidcSession;
 
             var hostEnv =
-                HttpContext.RequestServices?.GetService(typeof(Microsoft.Extensions.Hosting.IHostEnvironment))
-                as Microsoft.Extensions.Hosting.IHostEnvironment;
+                HttpContext.RequestServices?.GetService(
+                    typeof(Microsoft.Extensions.Hosting.IHostEnvironment)
+                ) as Microsoft.Extensions.Hosting.IHostEnvironment;
             var isDev = string.Equals(
                 hostEnv?.EnvironmentName,
                 Microsoft.Extensions.Hosting.Environments.Development,

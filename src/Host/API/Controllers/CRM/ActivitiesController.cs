@@ -50,6 +50,8 @@ public class ActivitiesController : ControllerBase
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
         [FromQuery] bool includeAllVisible = false,
+        [FromQuery] string? sortBy = null,
+        [FromQuery] string? sortDirection = null,
         CancellationToken ct = default
     )
     {
@@ -62,7 +64,9 @@ public class ActivitiesController : ControllerBase
             ActivityKind: activityKind,
             Page: page,
             PageSize: pageSize,
-            IncludeAllVisible: includeAllVisible
+            IncludeAllVisible: includeAllVisible,
+            SortBy: sortBy,
+            SortDirection: sortDirection
         );
 
         var result = await _mediator.Send(query, ct);

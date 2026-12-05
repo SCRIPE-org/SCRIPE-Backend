@@ -252,17 +252,13 @@ public class ApiKeyUsageMiddleware(RequestDelegate next, IServiceProvider servic
                     );
                     if (responseStatusCode == 429)
                     {
-                        await IncrementAsync(
-                            cache,
-                            $"hits:apikey:{apiKey.Id}:blocked",
-                            async () =>
-                            {
-                                return await scopedDb
-                                    .Set<ApiKeyUsageLog>()
-                                    .Where(l => l.ApiKeyId == apiKey.Id && l.StatusCode == 429)
-                                    .CountAsync();
-                            }
-                        );
+                        await IncrementAsync(cache, $"hits:apikey:{apiKey.Id}:blocked", async () =>
+                        {
+                            return await scopedDb
+                                .Set<ApiKeyUsageLog>()
+                                .Where(l => l.ApiKeyId == apiKey.Id && l.StatusCode == 429)
+                                .CountAsync();
+                        });
                     }
                 }
 
@@ -456,19 +452,15 @@ public class ApiKeyUsageMiddleware(RequestDelegate next, IServiceProvider servic
         // Increment hits:apikey:{id}:blocked, total, failure
         await IncrementAsync(cache, $"hits:apikey:{apiKey.Id}:total", apiKey.TotalHits);
         await IncrementAsync(cache, $"hits:apikey:{apiKey.Id}:failure", apiKey.TotalFailureHits);
-        await IncrementAsync(
-            cache,
-            $"hits:apikey:{apiKey.Id}:blocked",
-            async () =>
-            {
-                using var scope = serviceProvider.CreateScope();
-                var scopedDb = scope.ServiceProvider.GetRequiredService<IntegrationsDbContext>();
-                return await scopedDb
-                    .Set<ApiKeyUsageLog>()
-                    .Where(l => l.ApiKeyId == apiKey.Id && l.StatusCode == 429)
-                    .CountAsync();
-            }
-        );
+        await IncrementAsync(cache, $"hits:apikey:{apiKey.Id}:blocked", async () =>
+        {
+            using var scope = serviceProvider.CreateScope();
+            var scopedDb = scope.ServiceProvider.GetRequiredService<IntegrationsDbContext>();
+            return await scopedDb
+                .Set<ApiKeyUsageLog>()
+                .Where(l => l.ApiKeyId == apiKey.Id && l.StatusCode == 429)
+                .CountAsync();
+        });
 
         // Also increment monthly quota hits in cache so that monthHits correctly reflects all attempts
         if (apiKey.MonthlyQuota.HasValue)

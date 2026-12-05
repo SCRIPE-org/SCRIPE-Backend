@@ -125,15 +125,14 @@ public sealed class CancelStripeSubscriptionCommandHandler
 
                 // Recompute remaining subscriptions (e.g. Base remains active after AddOn cancel) or wipe fail-closed
                 _featureCache.InvalidateTenant(tenantId.Value);
-                var snapshot =
-                    await EffectiveFeatureMapBuilder.BuildTenantEffectiveFeaturesAsync(
-                        tenantId.Value,
-                        _subscriptionRepo,
-                        _editionRepo,
-                        _overrideRepo,
-                        _featureRepo,
-                        ct: ct
-                    );
+                var snapshot = await EffectiveFeatureMapBuilder.BuildTenantEffectiveFeaturesAsync(
+                    tenantId.Value,
+                    _subscriptionRepo,
+                    _editionRepo,
+                    _overrideRepo,
+                    _featureRepo,
+                    ct: ct
+                );
                 if (snapshot.BaseEditionId.HasValue)
                 {
                     await _publisher.Publish(

@@ -175,9 +175,8 @@ public sealed class IdentityDevDataSeederOperationalScopeGrantTests
         superSwitchable
             .Value.Items.Select(t => t.Code)
             .Should()
-            .BeEquivalentTo(
-                ["AHLY", "CITY", "FALCON", "APEX", "COMMUNITY", "ACFC"],
-                options => options.IgnoringCollectionOrder()
+            .BeEquivalentTo(["AHLY", "CITY", "FALCON", "APEX", "COMMUNITY", "ACFC"], options =>
+                options.IgnoringCollectionOrder()
             );
 
         var opsUser = Substitute.For<ICurrentUser>();
@@ -202,9 +201,8 @@ public sealed class IdentityDevDataSeederOperationalScopeGrantTests
         opsSwitchable
             .Value.Items.Select(t => t.Code)
             .Should()
-            .BeEquivalentTo(
-                ["AHLY", "CITY", "FALCON", "APEX", "COMMUNITY", "ACFC"],
-                options => options.IgnoringCollectionOrder()
+            .BeEquivalentTo(["AHLY", "CITY", "FALCON", "APEX", "COMMUNITY", "ACFC"], options =>
+                options.IgnoringCollectionOrder()
             );
 
         var adminRepo = new AdminRepository(verifyCtx, superAdminUser);

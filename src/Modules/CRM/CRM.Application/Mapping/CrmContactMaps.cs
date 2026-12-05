@@ -51,8 +51,8 @@ public static partial class CrmContactMaps
                 : null,
             PrimaryAccountNameEn = accountSummary?.LegalNameEn,
             PrimaryAccountNameAr = accountSummary?.LegalNameAr,
-            PersonLegalNameEn =
-                personSummary?.LegalNameEn ?? $"Contact #{contact.Id.ToString()[..8]}",
+            PersonLegalNameEn = personSummary?.LegalNameEn
+                ?? $"Contact #{contact.Id.ToString()[..8]}",
             PersonLegalNameAr = personSummary?.LegalNameAr,
             JobTitleSnapshot = contact.JobTitleSnapshot,
             DepartmentName = contact.DepartmentName,

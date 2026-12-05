@@ -21,8 +21,8 @@ public abstract class BaseCRMDbContextFactory<TContext> : IDesignTimeDbContextFa
     /// </summary>
     public TContext CreateDbContext(string[] args)
     {
-        var environment =
-            Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") ?? "Development";
+        var environment = Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT")
+            ?? "Development";
         var isLocalOrDev =
             !environment.Equals("Production", StringComparison.OrdinalIgnoreCase)
             && !environment.Equals("Staging", StringComparison.OrdinalIgnoreCase);
@@ -60,6 +60,11 @@ public abstract class BaseCRMDbContextFactory<TContext> : IDesignTimeDbContextFa
                 .LoadDotEnvFile(hostDir, $".env.{environment.ToLowerInvariant()}");
         }
 
+        var fileConfiguration = builder.Build();
+        var environmentPrefix = fileConfiguration["Branding:EnvironmentPrefix"] ?? "SCRIPE_";
+        builder.AddEnvironmentVariables(environmentPrefix);
+        builder.AddEnvironmentVariables();
+
         var configuration = builder.Build();
 
         var databaseOptions = new DatabaseOptions();
@@ -67,8 +72,9 @@ public abstract class BaseCRMDbContextFactory<TContext> : IDesignTimeDbContextFa
 
         if (string.IsNullOrEmpty(databaseOptions.ConnectionString))
         {
-            databaseOptions.ConnectionString =
-                configuration.GetConnectionString("DefaultConnection") ?? string.Empty;
+            databaseOptions.ConnectionString = configuration.GetConnectionString(
+                "DefaultConnection"
+            ) ?? string.Empty;
         }
 
         var connectionString = databaseOptions.GetConnectionString("CRM");

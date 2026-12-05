@@ -26,7 +26,9 @@ public sealed class SsrfSafeHttpClientHandlerFactoryTests
     [InlineData("192.168.1.50")]
     [InlineData("::1")]
     [InlineData("::ffff:127.0.0.1")]
-    public async Task ResolveAndValidateAddressesAsync_BlocksPrivateOrReservedIpLiterals(string ipLiteral)
+    public async Task ResolveAndValidateAddressesAsync_BlocksPrivateOrReservedIpLiterals(
+        string ipLiteral
+    )
     {
         await Assert.ThrowsAsync<HttpRequestException>(() =>
             SsrfSafeHttpClientHandlerFactory.ResolveAndValidateAddressesAsync(ipLiteral).AsTask()
@@ -52,17 +54,19 @@ public sealed class SsrfSafeHttpClientHandlerFactoryTests
         static Task<IPAddress[]> PublicDnsResolver(string _, CancellationToken __) =>
             Task.FromResult(new[] { IPAddress.Parse("8.8.8.8") });
 
-        var publicResolved = await SsrfSafeHttpClientHandlerFactory.ResolveAndValidateAddressesAsync(
-            "public.example",
-            dnsResolver: PublicDnsResolver
-        );
+        var publicResolved =
+            await SsrfSafeHttpClientHandlerFactory.ResolveAndValidateAddressesAsync(
+                "public.example",
+                dnsResolver: PublicDnsResolver
+            );
         Assert.Single(publicResolved);
         Assert.Equal(IPAddress.Parse("8.8.8.8"), publicResolved[0]);
 
-        var allowedPrivate = await SsrfSafeHttpClientHandlerFactory.ResolveAndValidateAddressesAsync(
-            "127.0.0.1",
-            allowPrivateNetworks: true
-        );
+        var allowedPrivate =
+            await SsrfSafeHttpClientHandlerFactory.ResolveAndValidateAddressesAsync(
+                "127.0.0.1",
+                allowPrivateNetworks: true
+            );
         Assert.Single(allowedPrivate);
     }
 

@@ -52,12 +52,30 @@ public sealed class HrmsMenuProvider : IModuleMenuProvider
                 Children: new List<MenuItemDefinition>
                 {
                     new(
+                        Slug: "hrms-overview",
+                        NameEn: "Overview",
+                        NameAr: "نظرة عامة",
+                        Route: "/hrms",
+                        Icon: "LayoutDashboard",
+                        SortOrder: 1,
+                        Resource: "hrms-overview"
+                    ),
+                    new(
+                        Slug: "hrms-recruitment",
+                        NameEn: "Recruitment & Interviews",
+                        NameAr: "التوظيف والمقابلات",
+                        Route: "/hrms/recruitment",
+                        Icon: "UserPlus",
+                        SortOrder: 2,
+                        Resource: "candidates"
+                    ),
+                    new(
                         Slug: "staff-members",
                         NameEn: "Staff Members",
                         NameAr: "الموظفون",
-                        Route: "/hrms/staff-members",
+                        Route: "/hrms/employees",
                         Icon: "UserCircle",
-                        SortOrder: 1,
+                        SortOrder: 3,
                         Resource: "staff-members"
                     ),
                     new(
@@ -66,7 +84,7 @@ public sealed class HrmsMenuProvider : IModuleMenuProvider
                         NameAr: "سجلات التوظيف",
                         Route: "/hrms/employment-records",
                         Icon: "FileText",
-                        SortOrder: 2,
+                        SortOrder: 4,
                         Resource: "employment-records"
                     ),
                     new(
@@ -75,7 +93,7 @@ public sealed class HrmsMenuProvider : IModuleMenuProvider
                         NameAr: "تكليفات الموظفين",
                         Route: "/hrms/staff-assignments",
                         Icon: "ClipboardList",
-                        SortOrder: 3,
+                        SortOrder: 5,
                         Resource: "staff-assignments"
                     ),
                     new(
@@ -84,7 +102,7 @@ public sealed class HrmsMenuProvider : IModuleMenuProvider
                         NameAr: "كفاءات الموظفين",
                         Route: "/hrms/staff-competencies",
                         Icon: "Award",
-                        SortOrder: 4,
+                        SortOrder: 6,
                         Resource: "staff-competencies"
                     ),
                     new(
@@ -93,7 +111,7 @@ public sealed class HrmsMenuProvider : IModuleMenuProvider
                         NameAr: "المؤهلات",
                         Route: "/hrms/qualifications",
                         Icon: "GraduationCap",
-                        SortOrder: 5,
+                        SortOrder: 7,
                         Resource: "qualifications"
                     ),
                     new(
@@ -102,7 +120,7 @@ public sealed class HrmsMenuProvider : IModuleMenuProvider
                         NameAr: "الشهادات",
                         Route: "/hrms/certifications",
                         Icon: "BadgeCheck",
-                        SortOrder: 6,
+                        SortOrder: 8,
                         Resource: "certifications"
                     ),
                     new(
@@ -111,8 +129,71 @@ public sealed class HrmsMenuProvider : IModuleMenuProvider
                         NameAr: "توفر الموظفين",
                         Route: "/hrms/staff-availabilities",
                         Icon: "Calendar",
-                        SortOrder: 7,
+                        SortOrder: 9,
                         Resource: "staff-availabilities"
+                    ),
+                    new(
+                        Slug: "job-positions",
+                        NameEn: "Job Positions",
+                        NameAr: "الوظائف",
+                        Route: "/hrms/job-positions",
+                        Icon: "Briefcase",
+                        SortOrder: 10,
+                        Resource: "job-definitions"
+                    ),
+                    new(
+                        Slug: "job-grades",
+                        NameEn: "Job Grades",
+                        NameAr: "الدرجات الوظيفية",
+                        Route: "/hrms/job-grades",
+                        Icon: "Layers",
+                        SortOrder: 11,
+                        Resource: "job-grades"
+                    ),
+                    new(
+                        Slug: "payroll",
+                        NameEn: "Payroll",
+                        NameAr: "الرواتب والأجور",
+                        Route: "/hrms/payroll",
+                        Icon: "CreditCard",
+                        SortOrder: 12,
+                        Resource: "payroll"
+                    ),
+                    new(
+                        Slug: "work-schedules",
+                        NameEn: "Work Schedules",
+                        NameAr: "جداول العمل",
+                        Route: "/hrms/work-schedules",
+                        Icon: "CalendarClock",
+                        SortOrder: 13,
+                        Resource: "work-schedules"
+                    ),
+                    new(
+                        Slug: "shift-templates",
+                        NameEn: "Shift Templates",
+                        NameAr: "قوالب الورديات",
+                        Route: "/hrms/shift-templates",
+                        Icon: "Clock",
+                        SortOrder: 14,
+                        Resource: "shift-templates"
+                    ),
+                    new(
+                        Slug: "attendance",
+                        NameEn: "Attendance",
+                        NameAr: "الحضور والانصراف",
+                        Route: "/hrms/attendance",
+                        Icon: "UserCheck",
+                        SortOrder: 15,
+                        Resource: "attendance-records"
+                    ),
+                    new(
+                        Slug: "leaves",
+                        NameEn: "Leaves & Holidays",
+                        NameAr: "الإجازات والعطلات",
+                        Route: "/hrms/leaves",
+                        Icon: "CalendarOff",
+                        SortOrder: 16,
+                        Resource: "leave-requests"
                     ),
                 }.AsReadOnly()
             ),

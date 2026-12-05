@@ -10,11 +10,23 @@ namespace Hrms.Application.Commands;
 /// </summary>
 public sealed record CreateStaffMemberCommand(
     string? IdentityUserId,
-    string FirstName,
-    string LastName,
+    string? FirstName,
+    string? LastName,
     string? Email,
-    string? JobTitle,
-    bool IsActive
+    string? Phone = null,
+    string? JobTitle = null,
+    string? EmployeeCode = null,
+    DateTime? HireDate = null,
+    string? HomeBranchId = null,
+    string? PrimaryDepartmentId = null,
+    List<string>? AdditionalDepartmentIds = null,
+    string? JobDefinitionId = null,
+    string? JobGradeId = null,
+    string? DirectManagerId = null,
+    bool IsActive = true,
+    DateTime? ProbationStartDate = null,
+    DateTime? ProbationEndDate = null,
+    string? FullName = null
 ) : ICommand<string>, IInvalidatesCache, IRequireFeature, IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
@@ -28,11 +40,24 @@ public sealed record CreateStaffMemberCommand(
 public sealed record UpdateStaffMemberCommand(
     string Id,
     string? IdentityUserId,
-    string FirstName,
-    string LastName,
+    string? FirstName,
+    string? LastName,
     string? Email,
-    string? JobTitle,
-    bool IsActive
+    string? Phone = null,
+    string? JobTitle = null,
+    string? EmployeeCode = null,
+    DateTime? HireDate = null,
+    string? HomeBranchId = null,
+    string? PrimaryDepartmentId = null,
+    List<string>? AdditionalDepartmentIds = null,
+    string? JobDefinitionId = null,
+    string? JobGradeId = null,
+    string? DirectManagerId = null,
+    bool? IsActive = null,
+    string? FullName = null,
+    string? Status = null,
+    IReadOnlyList<string>? ClearFields = null,
+    IReadOnlySet<string>? ProvidedFields = null
 ) : ICommand, IInvalidatesCache, IRequireFeature, IHasRestrictableFields, IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();

@@ -21,8 +21,7 @@ public class CorrelationIdMiddleware
     public async Task InvokeAsync(HttpContext context)
     {
         // Get existing correlation ID from header or generate new one
-        var correlationId =
-            context.Request.Headers[CorrelationIdHeader].FirstOrDefault()
+        var correlationId = context.Request.Headers[CorrelationIdHeader].FirstOrDefault()
             ?? Guid.NewGuid().ToString("N")[..8]; // Short 8-char ID
 
         // Store in HttpContext for downstream access

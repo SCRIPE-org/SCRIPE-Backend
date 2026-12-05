@@ -45,9 +45,7 @@ public sealed class TenantMembershipContextIsolationTests
             StringComparer.OrdinalIgnoreCase
         );
         var permCache = Substitute.For<IAdminPermissionCache>();
-        permCache
-            .GetPermissionsAsync(adminId, Arg.Any<CancellationToken>())
-            .Returns(homePerms);
+        permCache.GetPermissionsAsync(adminId, Arg.Any<CancellationToken>()).Returns(homePerms);
         permCache
             .TryGetCachedPermissions(adminId, out Arg.Any<HashSet<string>?>())
             .Returns(ci =>
@@ -77,12 +75,19 @@ public sealed class TenantMembershipContextIsolationTests
             .Returns(
                 new TenantMembershipSecurityContext(
                     Roles: ["T_SCRIPE_CRM_MANAGER"],
-                    Permissions: new HashSet<string>(["crm.leads.view"], StringComparer.OrdinalIgnoreCase),
-                    PermissionScopes: new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+                    Permissions: new HashSet<string>(
+                        ["crm.leads.view"],
+                        StringComparer.OrdinalIgnoreCase
+                    ),
+                    PermissionScopes: new Dictionary<string, string>(
+                        StringComparer.OrdinalIgnoreCase
+                    )
                     {
                         ["crm.leads.view"] = "hierarchy",
                     },
-                    RestrictedFields: new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase)
+                    RestrictedFields: new Dictionary<string, List<string>>(
+                        StringComparer.OrdinalIgnoreCase
+                    )
                     {
                         ["crm.opportunities"] = ["estimatedAmount", "closeNotes"],
                         ["admins"] = ["phoneNumber"],
@@ -113,8 +118,12 @@ public sealed class TenantMembershipContextIsolationTests
         );
 
         var featureChecker = Substitute.For<IFeatureChecker>();
-        featureChecker.IsEnabledAsync(homeTenantA, "CRM.Enabled", Arg.Any<CancellationToken>()).Returns(false);
-        featureChecker.IsEnabledAsync(targetTenantB, "CRM.Enabled", Arg.Any<CancellationToken>()).Returns(true);
+        featureChecker
+            .IsEnabledAsync(homeTenantA, "CRM.Enabled", Arg.Any<CancellationToken>())
+            .Returns(false);
+        featureChecker
+            .IsEnabledAsync(targetTenantB, "CRM.Enabled", Arg.Any<CancellationToken>())
+            .Returns(true);
 
         var catalog = new PermissionCatalogCache([
             new StubProvider(
@@ -174,7 +183,10 @@ public sealed class TenantMembershipContextIsolationTests
         nextCalled.Should().BeTrue();
         observedMembershipMode.Should().BeTrue();
         observedRestricted.Should().NotBeNull();
-        observedRestricted!["crm.opportunities"].Should().BeEquivalentTo(["estimatedAmount", "closeNotes"]);
+        observedRestricted!
+            ["crm.opportunities"]
+            .Should()
+            .BeEquivalentTo(["estimatedAmount", "closeNotes"]);
         observedRestricted["admins"].Should().BeEquivalentTo(["phoneNumber"]);
         // Home Tenant A restriction ("parties") must NOT bleed into Target Tenant B membership context
         observedRestricted.Should().NotContainKey("parties");
@@ -198,7 +210,9 @@ public sealed class TenantMembershipContextIsolationTests
             .Returns(true);
 
         var tenantRepo = Substitute.For<ITenantRepository>();
-        tenantRepo.IsActiveTenantAsync(inactiveTenantId, Arg.Any<CancellationToken>()).Returns(false);
+        tenantRepo
+            .IsActiveTenantAsync(inactiveTenantId, Arg.Any<CancellationToken>())
+            .Returns(false);
 
         var idEncryption = Substitute.For<IIdEncryptionService>();
         idEncryption.TryDecrypt("enc-inactive").Returns(inactiveTenantId);
@@ -206,9 +220,19 @@ public sealed class TenantMembershipContextIsolationTests
         var httpContext = new DefaultHttpContext();
         httpContext.Response.Body = new MemoryStream();
         httpContext.Request.Headers["X-Tenant-Context"] = "enc-inactive";
-        httpContext.Items[TenantContextRequestItemKeys.EffectiveRestrictedFields] =
-            new Dictionary<string, List<string>> { ["stale"] = ["field"] };
-        httpContext.User = BuildPrincipal(adminId, homeTenantA, isPat: true, "identity_context.switch");
+        httpContext.Items[TenantContextRequestItemKeys.EffectiveRestrictedFields] = new Dictionary<
+            string,
+            List<string>
+        >
+        {
+            ["stale"] = ["field"],
+        };
+        httpContext.User = BuildPrincipal(
+            adminId,
+            homeTenantA,
+            isPat: true,
+            "identity_context.switch"
+        );
         httpContext.RequestServices = new ServiceCollection()
             .AddSingleton(permCache)
             .AddSingleton(tenantRepo)
@@ -243,8 +267,14 @@ public sealed class TenantMembershipContextIsolationTests
 
         nextCalled.Should().BeFalse();
         httpContext.Response.StatusCode.Should().Be(StatusCodes.Status403Forbidden);
-        httpContext.Items.ContainsKey(TenantContextRequestItemKeys.EffectiveRestrictedFields).Should().BeFalse();
-        httpContext.Items.ContainsKey(TenantContextRequestItemKeys.ValidatedContextMode).Should().BeFalse();
+        httpContext
+            .Items.ContainsKey(TenantContextRequestItemKeys.EffectiveRestrictedFields)
+            .Should()
+            .BeFalse();
+        httpContext
+            .Items.ContainsKey(TenantContextRequestItemKeys.ValidatedContextMode)
+            .Should()
+            .BeFalse();
     }
 
     private static ClaimsPrincipal BuildPrincipal(

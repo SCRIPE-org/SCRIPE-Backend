@@ -19,7 +19,7 @@ namespace Identity.Application.Commands.Passkey;
 /// Atomically consumes the WebAuthn challenge, validates the assertion via <c>Fido2NetLib</c>,
 /// respects distributed brute-force lockouts, and issues a session-bound HMAC ticket via <see cref="ISudoService"/>.
 /// </summary>
-public sealed class BiometricSudoVerifyHandler
+public sealed partial class BiometricSudoVerifyHandler
     : IRequestHandler<BiometricSudoVerifyCommand, Result<SudoVerifyResult>>
 {
     private readonly ICurrentUser _currentUser;
@@ -74,13 +74,28 @@ public sealed class BiometricSudoVerifyHandler
     {
         var adminId = _currentUser.Id;
         if (!adminId.HasValue)
-            return Error.Unauthorized(ErrorCodes.Unauthorized, L("auth.notAuthenticated", "Authentication required"));
+            return Error.Unauthorized(
+                ErrorCodes.Unauthorized,
+                L("auth.notAuthenticated", "Authentication required")
+            );
 
         if (!_currentUser.IsAdmin)
-            return Error.Forbidden(ErrorCodes.Forbidden, L("sudo.biometricAdminAuthRequired", "Administrator authentication is required for biometric Sudo verification."));
+            return Error.Forbidden(
+                ErrorCodes.Forbidden,
+                L(
+                    "sudo.biometricAdminAuthRequired",
+                    "Administrator authentication is required for biometric Sudo verification."
+                )
+            );
 
         if (_currentUser.IsImpersonating)
-            return Error.Forbidden(ErrorCodes.ImpersonationWriteForbidden, L("sudo.biometricImpersonationForbidden", "Biometric Sudo verification is forbidden while impersonating another administrator."));
+            return Error.Forbidden(
+                ErrorCodes.ImpersonationWriteForbidden,
+                L(
+                    "sudo.biometricImpersonationForbidden",
+                    "Biometric Sudo verification is forbidden while impersonating another administrator."
+                )
+            );
 
         var lockoutResult = await _sudoService.EnsureNotLockedOutAsync(adminId.Value, ct);
         if (lockoutResult.IsFailure)
@@ -99,7 +114,13 @@ public sealed class BiometricSudoVerifyHandler
         );
 
         if (consumedChallenge is null)
-            return Error.Unauthorized(ErrorCodes.InvalidCredentials, L("sudo.passkeyChallengeInvalid", "No valid Sudo passkey challenge found. Please restart verification."));
+            return Error.Unauthorized(
+                ErrorCodes.InvalidCredentials,
+                L(
+                    "sudo.passkeyChallengeInvalid",
+                    "No valid Sudo passkey challenge found. Please restart verification."
+                )
+            );
 
         if (
             !string.IsNullOrWhiteSpace(consumedChallenge.ChallengeToken)
@@ -110,11 +131,23 @@ public sealed class BiometricSudoVerifyHandler
             )
         )
         {
-            return Error.Unauthorized(ErrorCodes.InvalidCredentials, L("sudo.challengeTokenMismatch", "Challenge token verification failed. Please restart verification."));
+            return Error.Unauthorized(
+                ErrorCodes.InvalidCredentials,
+                L(
+                    "sudo.challengeTokenMismatch",
+                    "Challenge token verification failed. Please restart verification."
+                )
+            );
         }
 
         if (string.IsNullOrWhiteSpace(consumedChallenge.OptionsJson))
-            return Error.Unauthorized(ErrorCodes.InvalidCredentials, L("sudo.passkeyChallengeInvalid", "No valid Sudo passkey challenge found. Please restart verification."));
+            return Error.Unauthorized(
+                ErrorCodes.InvalidCredentials,
+                L(
+                    "sudo.passkeyChallengeInvalid",
+                    "No valid Sudo passkey challenge found. Please restart verification."
+                )
+            );
 
         var passkey = await FindOwnedPasskeyAsync(request.CredentialIdBase64, ct);
         if (passkey is null || passkey.IsDeleted || passkey.AdminId != adminId.Value)
@@ -134,7 +167,13 @@ public sealed class BiometricSudoVerifyHandler
         var credentialIdBytes = WebAuthnChallengeHelper.FromBase64Url(passkey.CredentialId);
         var publicKeyBytes = WebAuthnChallengeHelper.FromBase64Url(passkey.PublicKey);
         if (credentialIdBytes.Length == 0 || publicKeyBytes.Length == 0)
-            return Error.Validation(ErrorCodes.ValidationFailed, L("passkey.invalidStoredCredential", "Invalid passkey credential format in storage."));
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                L(
+                    "passkey.invalidStoredCredential",
+                    "Invalid passkey credential format in storage."
+                )
+            );
 
         uint newSignCount;
         bool isBackedUp;
@@ -202,7 +241,10 @@ public sealed class BiometricSudoVerifyHandler
             );
             return Error.Unauthorized(
                 "Identity.SessionContextMissing",
-                L("sudo.sessionContextMissing", "Current authentication session lacks a valid 'sid' or 'jti' claim required to bind a Sudo ticket.")
+                L(
+                    "sudo.sessionContextMissing",
+                    "Current authentication session lacks a valid 'sid' or 'jti' claim required to bind a Sudo ticket."
+                )
             );
         }
 
@@ -236,31 +278,4 @@ public sealed class BiometricSudoVerifyHandler
             MandatoryFactorPolicy: ticket.MandatoryFactorPolicy
         );
     }
-
-    private async Task<Domain.Entities.AdminPasskey?> FindOwnedPasskeyAsync(
-        string credentialIdInput,
-        CancellationToken ct
-    )
-    {
-        var rawBytes = WebAuthnChallengeHelper.FromBase64Url(credentialIdInput);
-        if (rawBytes.Length > 0)
-        {
-            var b64Url = WebAuthnChallengeHelper.ToBase64Url(rawBytes);
-            var std = Convert.ToBase64String(rawBytes);
-            var byB64Url = await _passkeyRepository.GetByCredentialIdAsync(b64Url, ct);
-            if (byB64Url is not null)
-                return byB64Url;
-
-            if (!string.Equals(b64Url, std, StringComparison.Ordinal))
-            {
-                var byStd = await _passkeyRepository.GetByCredentialIdAsync(std, ct);
-                if (byStd is not null)
-                    return byStd;
-            }
-        }
-
-        return await _passkeyRepository.GetByCredentialIdAsync(credentialIdInput.Trim(), ct);
-    }
-
-    private string L(string key, string fallback) => IdentityLocalizationFallback.Get(_l, key, fallback);
 }

@@ -46,8 +46,7 @@ public sealed class GetEditionsQueryHandler
         // 1. If the query explicitly provides VisibleToTenantId, use it (e.g., creating child for specific parent)
         // 2. Else if the caller is a tenant admin or super admin in tenant context, scope to their effective tenant
         // 3. Else (super admin, no context) → show system editions only (visibleToTenantId = null)
-        var visibleToTenantId =
-            request.VisibleToTenantId
+        var visibleToTenantId = request.VisibleToTenantId
             ?? (
                 _currentUser.IsSystemProtectedAdmin && _currentUser.ContextTenantId == null
                     ? null

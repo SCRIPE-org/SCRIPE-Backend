@@ -226,9 +226,7 @@ public sealed class CustomFieldPropertyForwardingTests
         // pin every field that was never configured -- including every reference field created before
         // the column existed, whose next write would then be refused for disagreeing with a constraint
         // nobody set.
-        new CustomField()
-            .ReferenceTargetEntityTypeKey.Should()
-            .BeNull();
+        new CustomField().ReferenceTargetEntityTypeKey.Should().BeNull();
 
         new CreateCustomFieldRequest(
             "staff",

@@ -24,8 +24,8 @@ public abstract class BaseIdentityDbContextFactory<TContext> : IDesignTimeDbCont
     /// <returns>Configured <typeparamref name="TContext"/> instance.</returns>
     public TContext CreateDbContext(string[] args)
     {
-        var environment =
-            Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") ?? "Development";
+        var environment = Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT")
+            ?? "Development";
         var isLocalOrDev =
             !environment.Equals("Production", StringComparison.OrdinalIgnoreCase)
             && !environment.Equals("Staging", StringComparison.OrdinalIgnoreCase);
@@ -71,6 +71,8 @@ public abstract class BaseIdentityDbContextFactory<TContext> : IDesignTimeDbCont
         var fileConfiguration = builder.Build();
         var environmentPrefix = fileConfiguration["Branding:EnvironmentPrefix"] ?? "SCRIPE_";
         builder.AddEnvironmentVariables(environmentPrefix);
+        builder.AddEnvironmentVariables();
+
         var configuration = builder.Build();
 
         var databaseOptions = new DatabaseOptions();
@@ -78,8 +80,9 @@ public abstract class BaseIdentityDbContextFactory<TContext> : IDesignTimeDbCont
 
         if (string.IsNullOrEmpty(databaseOptions.ConnectionString))
         {
-            databaseOptions.ConnectionString =
-                configuration.GetConnectionString("DefaultConnection") ?? "";
+            databaseOptions.ConnectionString = configuration.GetConnectionString(
+                "DefaultConnection"
+            ) ?? "";
         }
 
         var connectionString = databaseOptions.GetConnectionString("Identity");

@@ -301,12 +301,9 @@ public sealed class SovereignAccountNotificationsAndPreferencesTests
             new UpdateAccountSecurityCommand(new UpdateAccountSecurityRequest()),
         ];
 
-        Assert.All(
-            commands,
-            cmd =>
-            {
-                Assert.NotEmpty(cmd.CachePrefixesToInvalidate);
-            }
-        );
+        Assert.All(commands, cmd =>
+        {
+            Assert.NotEmpty(cmd.CachePrefixesToInvalidate);
+        });
     }
 }

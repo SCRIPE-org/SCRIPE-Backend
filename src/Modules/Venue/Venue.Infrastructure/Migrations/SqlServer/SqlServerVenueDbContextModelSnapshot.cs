@@ -1977,6 +1977,10 @@ namespace Venue.Infrastructure.Migrations.SqlServer
                                 .HasColumnType("rowversion")
                                 .HasColumnName("RowVersion");
 
+                            b1.Property<Guid?>("SportId")
+                                .HasColumnType("uniqueidentifier")
+                                .HasColumnName("SportId");
+
                             b1.HasKey("Id");
 
                             b1.HasIndex("FacilityResourceProfileId", "Code")

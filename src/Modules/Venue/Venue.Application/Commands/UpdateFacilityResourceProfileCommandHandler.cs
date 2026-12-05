@@ -4,6 +4,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Venue.Application.Abstractions;
 using Venue.Application.Authorization;
+using Venue.Application.Contracts;
 using Venue.Application.Validation;
 using Venue.Domain.Interfaces;
 
@@ -18,6 +19,7 @@ public sealed class UpdateFacilityResourceProfileCommandHandler
     private readonly IVenueUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
     private readonly FacilityOperationalScopeGuard _scopeGuard;
+    private readonly IVenueSportsContract? _sportsContract;
 
     /// <summary>
     /// Initializes a new instance of <see cref="UpdateFacilityResourceProfileCommandHandler"/>.
@@ -27,7 +29,8 @@ public sealed class UpdateFacilityResourceProfileCommandHandler
         IIdEncryptionService idEncryption,
         IVenueUnitOfWork unitOfWork,
         ILocalizer localizer,
-        FacilityOperationalScopeGuard scopeGuard
+        FacilityOperationalScopeGuard scopeGuard,
+        IVenueSportsContract? sportsContract = null
     )
     {
         _repository = repository;
@@ -35,6 +38,7 @@ public sealed class UpdateFacilityResourceProfileCommandHandler
         _unitOfWork = unitOfWork;
         _l = localizer;
         _scopeGuard = scopeGuard;
+        _sportsContract = sportsContract;
     }
 
     /// <summary>
@@ -105,11 +109,23 @@ public sealed class UpdateFacilityResourceProfileCommandHandler
 
         var usageTypesResult = FacilityResourceProfileValidation.BuildUsageTypes(
             request.UsageTypes,
-            _l
+            _l,
+            _idEncryption
         );
         if (!usageTypesResult.IsSuccess)
         {
             return usageTypesResult.Error;
+        }
+
+        var sportValidation = await FacilityResourceProfileValidation.ValidateUsageTypeSportsAsync(
+            usageTypesResult.Value,
+            _sportsContract,
+            _l,
+            ct
+        );
+        if (!sportValidation.IsSuccess)
+        {
+            return sportValidation.Error;
         }
 
         entity.Code = request.Code;

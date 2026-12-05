@@ -204,8 +204,7 @@ public sealed class SendManualEmailCommandHandler
                 $"<div style='margin-top:24px;border-top:1px solid #e2e8f0;padding-top:16px'>{sanitizedSignature}</div>";
         }
 
-        var scheduledAt =
-            request.ScheduledAt
+        var scheduledAt = request.ScheduledAt
             ?? DateTime.UtcNow.AddMinutes(Math.Max(0, _emailSettings.ManualEmailDelayMinutes));
 
         var logEntry = new SentEmailLog
@@ -223,10 +222,9 @@ public sealed class SendManualEmailCommandHandler
             RecipientId = recipientId,
             Cc = request.Cc is { Count: > 0 } ? string.Join(",", request.Cc) : null,
             Bcc = request.Bcc is { Count: > 0 } ? string.Join(",", request.Bcc) : null,
-            Attachments =
-                normalizedAttachments is { Count: > 0 }
-                    ? string.Join(",", normalizedAttachments)
-                    : null,
+            Attachments = normalizedAttachments is { Count: > 0 }
+                ? string.Join(",", normalizedAttachments)
+                : null,
         };
 
         await _logRepo.AddAsync(logEntry, cancellationToken);

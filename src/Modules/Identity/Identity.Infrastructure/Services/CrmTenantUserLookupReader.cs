@@ -40,11 +40,10 @@ public sealed partial class CrmTenantUserLookupReader : ICrmTenantUserLookupRead
         var normalizedSearch = string.IsNullOrWhiteSpace(search)
             ? null
             : search.Trim().ToLowerInvariant();
-        var searchTokens =
-            normalizedSearch?.Split(
-                ' ',
-                StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
-            ) ?? Array.Empty<string>();
+        var searchTokens = normalizedSearch?.Split(
+            ' ',
+            StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
+        ) ?? Array.Empty<string>();
 
         var results = new List<CrmAssigneeCandidateDto>(clampedLimit);
         var seenIds = new HashSet<Guid>();

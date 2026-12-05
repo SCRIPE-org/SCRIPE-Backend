@@ -238,13 +238,42 @@ public static partial class ScripeInternalTenantSeeder
         }
 
         var roleChanged = false;
-        if (!role.IsTenantSuperAdmin) { role.IsTenantSuperAdmin = true; roleChanged = true; }
-        if (!role.IsSystem) { role.IsSystem = true; roleChanged = true; }
-        if (role.IsDeletable) { role.IsDeletable = false; roleChanged = true; }
-        if (!role.IsPermissionLocked) { role.IsPermissionLocked = true; roleChanged = true; }
-        if (!role.IsActive) { role.IsActive = true; roleChanged = true; }
-        if (role.IsDeleted) { role.IsDeleted = false; role.DeletedAt = null; roleChanged = true; }
-        if (role.Priority != 0) { role.Priority = 0; roleChanged = true; }
+        if (!role.IsTenantSuperAdmin)
+        {
+            role.IsTenantSuperAdmin = true;
+            roleChanged = true;
+        }
+        if (!role.IsSystem)
+        {
+            role.IsSystem = true;
+            roleChanged = true;
+        }
+        if (role.IsDeletable)
+        {
+            role.IsDeletable = false;
+            roleChanged = true;
+        }
+        if (!role.IsPermissionLocked)
+        {
+            role.IsPermissionLocked = true;
+            roleChanged = true;
+        }
+        if (!role.IsActive)
+        {
+            role.IsActive = true;
+            roleChanged = true;
+        }
+        if (role.IsDeleted)
+        {
+            role.IsDeleted = false;
+            role.DeletedAt = null;
+            roleChanged = true;
+        }
+        if (role.Priority != 0)
+        {
+            role.Priority = 0;
+            roleChanged = true;
+        }
         if (string.IsNullOrWhiteSpace(role.DefaultLandingTarget))
         {
             role.DefaultLandingTarget = "overview";
@@ -258,15 +287,5 @@ public static partial class ScripeInternalTenantSeeder
         var roleId = role.Id;
         await SaveAndClearAsync(context, ct);
         return roleId;
-    }
-
-    private static async Task SaveAndClearAsync(IdentityDbContext context, CancellationToken ct)
-    {
-        if (context.ChangeTracker.HasChanges())
-        {
-            await context.SaveChangesAsync(ct);
-        }
-
-        context.ChangeTracker.Clear();
     }
 }

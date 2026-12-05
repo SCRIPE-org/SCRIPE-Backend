@@ -77,45 +77,42 @@ public sealed class GetUserGroupByIdQueryHandler
             );
         }
 
-        var members =
-            group
-                .AdminUserGroups?.Where(aug => aug.Admin != null && !aug.IsDeleted)
-                .Select(aug => new UserGroupMemberResponse(
-                    _idEncryption.Encrypt(aug.AdminId),
-                    aug.Admin!.FirstName,
-                    aug.Admin!.LastName,
-                    aug.Admin!.Username,
-                    aug.Admin!.Email,
-                    aug.Admin!.IsActive
-                ))
-                .ToList()
+        var members = group
+            .AdminUserGroups?.Where(aug => aug.Admin != null && !aug.IsDeleted)
+            .Select(aug => new UserGroupMemberResponse(
+                _idEncryption.Encrypt(aug.AdminId),
+                aug.Admin!.FirstName,
+                aug.Admin!.LastName,
+                aug.Admin!.Username,
+                aug.Admin!.Email,
+                aug.Admin!.IsActive
+            ))
+            .ToList()
             ?? [];
 
-        var roles =
-            group
-                .UserGroupRoles?.Where(ugr => ugr.Role != null && !ugr.IsDeleted)
-                .Select(ugr => new UserGroupRoleResponse(
-                    _idEncryption.Encrypt(ugr.RoleId),
-                    ugr.Role!.NameEn,
-                    ugr.Role!.NameAr,
-                    ugr.Role!.Code,
-                    ugr.Role!.RolePermissions?.Count ?? 0
-                ))
-                .ToList()
+        var roles = group
+            .UserGroupRoles?.Where(ugr => ugr.Role != null && !ugr.IsDeleted)
+            .Select(ugr => new UserGroupRoleResponse(
+                _idEncryption.Encrypt(ugr.RoleId),
+                ugr.Role!.NameEn,
+                ugr.Role!.NameAr,
+                ugr.Role!.Code,
+                ugr.Role!.RolePermissions?.Count ?? 0
+            ))
+            .ToList()
             ?? [];
 
-        var restrictions =
-            group
-                .UserGroupRestrictions?.Where(r => !r.IsDeleted)
-                .Select(r => new UserGroupRestrictionResponse(
-                    r.PermissionCode,
-                    string.IsNullOrEmpty(r.RestrictedFieldsJson)
-                        ? []
-                        : System.Text.Json.JsonSerializer.Deserialize<List<string>>(
-                            r.RestrictedFieldsJson
-                        ) ?? []
-                ))
-                .ToList()
+        var restrictions = group
+            .UserGroupRestrictions?.Where(r => !r.IsDeleted)
+            .Select(r => new UserGroupRestrictionResponse(
+                r.PermissionCode,
+                string.IsNullOrEmpty(r.RestrictedFieldsJson)
+                    ? []
+                    : System.Text.Json.JsonSerializer.Deserialize<List<string>>(
+                        r.RestrictedFieldsJson
+                    ) ?? []
+            ))
+            .ToList()
             ?? [];
 
         return new UserGroupDetailResponse(

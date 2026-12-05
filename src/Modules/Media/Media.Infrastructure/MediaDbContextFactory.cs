@@ -16,8 +16,8 @@ public abstract class BaseMediaDbContextFactory<TContext> : IDesignTimeDbContext
 
     public TContext CreateDbContext(string[] args)
     {
-        var environment =
-            Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") ?? "Development";
+        var environment = Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT")
+            ?? "Development";
 
         var isLocalOrDev =
             !environment.Equals("Production", StringComparison.OrdinalIgnoreCase)
@@ -56,6 +56,11 @@ public abstract class BaseMediaDbContextFactory<TContext> : IDesignTimeDbContext
                 .LoadDotEnvFile(hostDir, $".env.{environment.ToLowerInvariant()}");
         }
 
+        var fileConfiguration = builder.Build();
+        var environmentPrefix = fileConfiguration["Branding:EnvironmentPrefix"] ?? "SCRIPE_";
+        builder.AddEnvironmentVariables(environmentPrefix);
+        builder.AddEnvironmentVariables();
+
         var configuration = builder.Build();
 
         var databaseOptions = new DatabaseOptions();
@@ -63,8 +68,9 @@ public abstract class BaseMediaDbContextFactory<TContext> : IDesignTimeDbContext
 
         if (string.IsNullOrEmpty(databaseOptions.ConnectionString))
         {
-            databaseOptions.ConnectionString =
-                configuration.GetConnectionString("DefaultConnection") ?? "";
+            databaseOptions.ConnectionString = configuration.GetConnectionString(
+                "DefaultConnection"
+            ) ?? "";
         }
 
         var connectionString = databaseOptions.GetConnectionString("Media");
@@ -147,9 +153,8 @@ public class SqlServerMediaDbContextFactory : BaseMediaDbContextFactory<SqlServe
         string connectionString
     )
     {
-        optionsBuilder.UseSqlServer(
-            connectionString,
-            o => o.MigrationsAssembly(typeof(SqlServerMediaDbContext).Assembly.GetName().Name)
+        optionsBuilder.UseSqlServer(connectionString, o =>
+            o.MigrationsAssembly(typeof(SqlServerMediaDbContext).Assembly.GetName().Name)
         );
     }
 }
@@ -166,14 +171,11 @@ public class OracleMediaDbContextFactory : BaseMediaDbContextFactory<OracleMedia
         string connectionString
     )
     {
-        optionsBuilder.UseOracle(
-            connectionString,
-            o =>
-            {
-                o.MigrationsAssembly(typeof(OracleMediaDbContext).Assembly.GetName().Name);
-                o.UseOracleSQLCompatibility(OracleSQLCompatibility.DatabaseVersion19);
-            }
-        );
+        optionsBuilder.UseOracle(connectionString, o =>
+        {
+            o.MigrationsAssembly(typeof(OracleMediaDbContext).Assembly.GetName().Name);
+            o.UseOracleSQLCompatibility(OracleSQLCompatibility.DatabaseVersion19);
+        });
     }
 }
 
@@ -189,9 +191,8 @@ public class PostgreSqlMediaDbContextFactory : BaseMediaDbContextFactory<Postgre
         string connectionString
     )
     {
-        optionsBuilder.UseNpgsql(
-            connectionString,
-            o => o.MigrationsAssembly(typeof(PostgreSqlMediaDbContext).Assembly.GetName().Name)
+        optionsBuilder.UseNpgsql(connectionString, o =>
+            o.MigrationsAssembly(typeof(PostgreSqlMediaDbContext).Assembly.GetName().Name)
         );
     }
 }

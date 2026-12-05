@@ -9,16 +9,28 @@ namespace OrganizationCore.Application.Queries;
 /// <summary>
 /// Get departments with pagination
 /// </summary>
-public sealed record GetDepartmentsQuery(int Page = 1, int PageSize = 20, string? Search = null)
-    : IQuery<Result<PagedResult<DepartmentListResponse>>>;
+public sealed record GetDepartmentsQuery(
+    int Page = 1,
+    int PageSize = 20,
+    string? Search = null,
+    string? BranchId = null,
+    bool? IsActive = null,
+    string? SortBy = null,
+    string? SortDirection = null
+) : IQuery<Result<PagedResult<DepartmentListResponse>>>, IRequireFeature
+{
+    public string RequiredFeatureName => "OrganizationCore.Enabled";
+}
 
 /// <summary>
 /// Get department by ID — cached for 10 minutes
 /// </summary>
 public sealed record GetDepartmentByIdQuery(string Id)
     : IQuery<Result<DepartmentResponse>>,
-        ICacheable
+        ICacheable,
+        IRequireFeature
 {
+    public string RequiredFeatureName => "OrganizationCore.Enabled";
     public string CacheKey => $"Departments:{Id}";
     public TimeSpan? Expiration => TimeSpan.FromMinutes(10);
 }

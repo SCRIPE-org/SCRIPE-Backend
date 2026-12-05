@@ -151,10 +151,7 @@ public static partial class DependencyInjection
         var tenantActive = await dbContext
             .Tenants.IgnoreQueryFilters()
             .AsNoTracking()
-            .AnyAsync(
-                t => t.Id == tenantId && t.IsActive && !t.IsSuspended && !t.IsDeleted,
-                ct
-            );
+            .AnyAsync(t => t.Id == tenantId && t.IsActive && !t.IsSuspended && !t.IsDeleted, ct);
 
         if (!tenantActive)
         {

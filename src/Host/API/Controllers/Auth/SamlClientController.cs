@@ -203,7 +203,8 @@ public sealed partial class SamlClientController : ControllerBase
         );
 
         var unifiedHandoffActive =
-            (_federationOptions?.Value.IsUnifiedHandoffActive ?? false) && _handoffStore is not null;
+            (_federationOptions?.Value.IsUnifiedHandoffActive ?? false)
+            && _handoffStore is not null;
 
         var authResult = await _mediator.Send(
             new AuthenticateExternalSamlUserCommand(
@@ -237,25 +238,23 @@ public sealed partial class SamlClientController : ControllerBase
             && Uri.TryCreate(origin, UriKind.Absolute, out var originUri)
         )
         {
-            var ownershipError =
-                _tenantOriginOwnershipValidator is not null
-                    ? await _tenantOriginOwnershipValidator.ValidateAsync(
-                        originUri,
-                        result.TargetTenantId ?? ticket.TargetTenantId,
-                        result.TargetTenantCode ?? ticket.TargetTenantCode,
-                        ct
-                    )
-                    : await PostMfaHandoffHelper.ValidateTenantOriginOwnershipAsync(
-                        originUri,
-                        result.TargetTenantId ?? ticket.TargetTenantId,
-                        result.TargetTenantCode ?? ticket.TargetTenantCode,
-                        null,
-                        ct
-                    );
+            var ownershipError = _tenantOriginOwnershipValidator is not null
+                ? await _tenantOriginOwnershipValidator.ValidateAsync(
+                    originUri,
+                    result.TargetTenantId ?? ticket.TargetTenantId,
+                    result.TargetTenantCode ?? ticket.TargetTenantCode,
+                    ct
+                )
+                : await PostMfaHandoffHelper.ValidateTenantOriginOwnershipAsync(
+                    originUri,
+                    result.TargetTenantId ?? ticket.TargetTenantId,
+                    result.TargetTenantCode ?? ticket.TargetTenantCode,
+                    null,
+                    ct
+                );
             if (ownershipError is not null)
             {
-                var safeFallbackOrigin =
-                    _tenancySettings?.Value.GetEffectiveAuthBaseUrl()
+                var safeFallbackOrigin = _tenancySettings?.Value.GetEffectiveAuthBaseUrl()
                     ?? _urlResolver.GetPlatformUrl(string.Empty).TrimEnd('/');
                 return FailureRedirect(safeFallbackOrigin, isLink, "cross_tenant_origin_forbidden");
             }

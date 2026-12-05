@@ -65,6 +65,7 @@ public class CertificationRepository : Repository<Certification, Guid>, ICertifi
                 : query.OrderBy(e => e.ExpiresOn),
             _ => query.OrderByDescending(e => e.CreatedAt),
         };
+        query = ((IOrderedQueryable<Certification>)query).ThenBy(e => e.Id);
 
         var items = await query.Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(ct);
 

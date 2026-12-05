@@ -33,7 +33,8 @@ namespace API.UnitTests.Security;
 /// </summary>
 public sealed class MembershipPipelineAndColdCacheTests
 {
-    private sealed class StubProvider(params PermissionDefinition[] definitions) : IModulePermissionProvider
+    private sealed class StubProvider(params PermissionDefinition[] definitions)
+        : IModulePermissionProvider
     {
         public string ModuleName => definitions.FirstOrDefault()?.RequiredModule ?? "Test";
 
@@ -80,10 +81,22 @@ public sealed class MembershipPipelineAndColdCacheTests
         var source = File.ReadAllText(pipelinePath);
 
         var authnIdx = source.IndexOf("app.UseAuthentication();", StringComparison.Ordinal);
-        var cidrIdx = source.IndexOf("app.UseMiddleware<TrustedCidrEnforcementMiddleware>();", StringComparison.Ordinal);
-        var mcpIdx = source.IndexOf("app.UseMiddleware<MustChangePasswordMiddleware>();", StringComparison.Ordinal);
-        var tenantCtxIdx = source.IndexOf("app.UseTenantContextValidation();", StringComparison.Ordinal);
-        var mfaIdx = source.IndexOf("app.UseMiddleware<RequireMfaEnrollmentMiddleware>();", StringComparison.Ordinal);
+        var cidrIdx = source.IndexOf(
+            "app.UseMiddleware<TrustedCidrEnforcementMiddleware>();",
+            StringComparison.Ordinal
+        );
+        var mcpIdx = source.IndexOf(
+            "app.UseMiddleware<MustChangePasswordMiddleware>();",
+            StringComparison.Ordinal
+        );
+        var tenantCtxIdx = source.IndexOf(
+            "app.UseTenantContextValidation();",
+            StringComparison.Ordinal
+        );
+        var mfaIdx = source.IndexOf(
+            "app.UseMiddleware<RequireMfaEnrollmentMiddleware>();",
+            StringComparison.Ordinal
+        );
         var authzIdx = source.IndexOf("app.UseAuthorization();", StringComparison.Ordinal);
 
         authnIdx.Should().BeGreaterThan(0);
@@ -151,11 +164,15 @@ public sealed class MembershipPipelineAndColdCacheTests
                 cachedSet = new HashSet<string>(["medias.view"], StringComparer.OrdinalIgnoreCase);
                 return cachedSet;
             });
-        permissionCache.GetIsSystemProtectedAdminAsync(adminId, Arg.Any<CancellationToken>()).Returns(false);
+        permissionCache
+            .GetIsSystemProtectedAdminAsync(adminId, Arg.Any<CancellationToken>())
+            .Returns(false);
 
         var httpContext = new DefaultHttpContext
         {
-            RequestServices = new ServiceCollection().AddSingleton(permissionCache).BuildServiceProvider(),
+            RequestServices = new ServiceCollection()
+                .AddSingleton(permissionCache)
+                .BuildServiceProvider(),
             User = new ClaimsPrincipal(
                 new ClaimsIdentity(
                     [
@@ -195,7 +212,9 @@ public sealed class MembershipPipelineAndColdCacheTests
             Substitute.For<ITenantContextGrantVerifier>()
         );
 
-        await permissionCache.Received(1).GetPermissionsAsync(adminId, Arg.Any<CancellationToken>());
+        await permissionCache
+            .Received(1)
+            .GetPermissionsAsync(adminId, Arg.Any<CancellationToken>());
         await permissionCache
             .Received(1)
             .GetIsSystemProtectedAdminAsync(adminId, Arg.Any<CancellationToken>());
@@ -226,7 +245,9 @@ public sealed class MembershipPipelineAndColdCacheTests
                 cacheLoaded = true;
                 return loadedPerms;
             });
-        permissionCache.GetIsSystemProtectedAdminAsync(adminId, Arg.Any<CancellationToken>()).Returns(false);
+        permissionCache
+            .GetIsSystemProtectedAdminAsync(adminId, Arg.Any<CancellationToken>())
+            .Returns(false);
 
         var tenantRepo = Substitute.For<ITenantRepository>();
         tenantRepo.IsActiveTenantAsync(targetTenantId, Arg.Any<CancellationToken>()).Returns(true);
@@ -283,17 +304,24 @@ public sealed class MembershipPipelineAndColdCacheTests
         );
 
         nextCalled.Should().BeTrue();
-        httpContext.Items[TenantContextRequestItemKeys.ValidatedTenantId].Should().Be(targetTenantId);
-        httpContext.Items[TenantContextRequestItemKeys.ValidatedContextMode].Should().Be(
-            TenantContextRequestItemKeys.DrillDownMode
-        );
+        httpContext
+            .Items[TenantContextRequestItemKeys.ValidatedTenantId]
+            .Should()
+            .Be(targetTenantId);
+        httpContext
+            .Items[TenantContextRequestItemKeys.ValidatedContextMode]
+            .Should()
+            .Be(TenantContextRequestItemKeys.DrillDownMode);
     }
 
     [Fact]
     public async Task TenantContextMiddleware_ColdCacheSkipsApiKeyAndEndUserCallers()
     {
         var permissionCache = Substitute.For<IAdminPermissionCache>();
-        var middleware = new TenantContextMiddleware(_ => Task.CompletedTask, NullLogger<TenantContextMiddleware>.Instance);
+        var middleware = new TenantContextMiddleware(
+            _ => Task.CompletedTask,
+            NullLogger<TenantContextMiddleware>.Instance
+        );
 
         var apiKeyId = Guid.NewGuid();
         var apiKeyUser = Substitute.For<ICurrentUser>();
@@ -301,10 +329,16 @@ public sealed class MembershipPipelineAndColdCacheTests
         apiKeyUser.Id.Returns(apiKeyId);
         var apiKeyContext = new DefaultHttpContext
         {
-            RequestServices = new ServiceCollection().AddSingleton(permissionCache).BuildServiceProvider(),
+            RequestServices = new ServiceCollection()
+                .AddSingleton(permissionCache)
+                .BuildServiceProvider(),
             User = new ClaimsPrincipal(
                 new ClaimsIdentity(
-                    [new(ClaimTypes.NameIdentifier, apiKeyId.ToString()), new("auth_method", "api_key"), new("admin", "true")],
+                    [
+                        new(ClaimTypes.NameIdentifier, apiKeyId.ToString()),
+                        new("auth_method", "api_key"),
+                        new("admin", "true"),
+                    ],
                     "ApiKeyAuthentication"
                 )
             ),
@@ -323,7 +357,9 @@ public sealed class MembershipPipelineAndColdCacheTests
         regularUser.Id.Returns(userId);
         var endUserContext = new DefaultHttpContext
         {
-            RequestServices = new ServiceCollection().AddSingleton(permissionCache).BuildServiceProvider(),
+            RequestServices = new ServiceCollection()
+                .AddSingleton(permissionCache)
+                .BuildServiceProvider(),
             User = new ClaimsPrincipal(
                 new ClaimsIdentity(
                     [new(ClaimTypes.NameIdentifier, userId.ToString()), new("admin", "false")],
@@ -340,7 +376,9 @@ public sealed class MembershipPipelineAndColdCacheTests
         );
 
         await permissionCache.DidNotReceiveWithAnyArgs().GetPermissionsAsync(default, default);
-        await permissionCache.DidNotReceiveWithAnyArgs().GetIsSystemProtectedAdminAsync(default, default);
+        await permissionCache
+            .DidNotReceiveWithAnyArgs()
+            .GetIsSystemProtectedAdminAsync(default, default);
     }
 
     [Fact]
@@ -430,7 +468,9 @@ public sealed class MembershipPipelineAndColdCacheTests
         );
         var callerContext = Substitute.For<HubCallerContext>();
         callerContext.ConnectionId.Returns("conn-1");
-        callerContext.User.Returns(new ClaimsPrincipal(new ClaimsIdentity([new("admin", "true")], "Bearer")));
+        callerContext.User.Returns(
+            new ClaimsPrincipal(new ClaimsIdentity([new("admin", "true")], "Bearer"))
+        );
 
         var hub = new AuditHub(
             NullLogger<AuditHub>.Instance,
@@ -461,7 +501,11 @@ public sealed class MembershipPipelineAndColdCacheTests
         await hub.JoinTenantGroup(tenantId.ToString());
         await groups
             .Received(1)
-            .AddToGroupAsync("conn-1", HubGroupNames.ForTenant(tenantId), Arg.Any<CancellationToken>());
+            .AddToGroupAsync(
+                "conn-1",
+                HubGroupNames.ForTenant(tenantId),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -490,10 +534,7 @@ public sealed class MembershipPipelineAndColdCacheTests
             catalog
         )
         {
-            ControllerContext = new ControllerContext
-            {
-                HttpContext = new DefaultHttpContext(),
-            },
+            ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() },
         };
 
         var result = await controller.Create(

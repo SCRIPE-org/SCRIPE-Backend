@@ -22,7 +22,7 @@ public class CrmOpportunityRepository : Repository<CrmOpportunity, Guid>, ICrmOp
         _context = context;
     }
 
-    public async Task<(IReadOnlyList<CrmOpportunity> Items, int TotalCount)> GetPagedAsync(
+    public Task<(IReadOnlyList<CrmOpportunity> Items, int TotalCount)> GetPagedAsync(
         int page,
         int pageSize,
         Expression<Func<CrmOpportunity, bool>>? visibilityFilter = null,
@@ -30,6 +30,31 @@ public class CrmOpportunityRepository : Repository<CrmOpportunity, Guid>, ICrmOp
         OpportunityStatus? status = null,
         string? stageKey = null,
         string? currencyCode = null,
+        CancellationToken ct = default
+    ) =>
+        GetPagedAsync(
+            page,
+            pageSize,
+            visibilityFilter,
+            search,
+            status,
+            stageKey,
+            currencyCode,
+            null,
+            null,
+            ct
+        );
+
+    public async Task<(IReadOnlyList<CrmOpportunity> Items, int TotalCount)> GetPagedAsync(
+        int page,
+        int pageSize,
+        Expression<Func<CrmOpportunity, bool>>? visibilityFilter,
+        string? search,
+        OpportunityStatus? status,
+        string? stageKey,
+        string? currencyCode,
+        string? sortBy,
+        string? sortDirection,
         CancellationToken ct = default
     )
     {
@@ -77,11 +102,62 @@ public class CrmOpportunityRepository : Repository<CrmOpportunity, Guid>, ICrmOp
 
         var totalCount = await query.CountAsync(ct);
 
-        var items = await query
-            .OrderByDescending(x => x.CreatedAt)
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
-            .ToListAsync(ct);
+        var normalizedSortBy = CrmSortDirectionHelper.NormalizeKey(sortBy);
+        var descending = CrmSortDirectionHelper.IsDescending(sortDirection);
+
+        if (string.Equals(normalizedSortBy, "probability", StringComparison.Ordinal))
+        {
+            var joinedQuery =
+                from o in query
+                join s in _context.PipelineStages.AsNoTracking()
+                    on o.StageId equals s.Id
+                    into stages
+                from stage in stages.DefaultIfEmpty()
+                select new
+                {
+                    Opportunity = o,
+                    Probability = stage != null
+                        ? (stage.ProbabilityPercent ?? 0)
+                        : (o.Status == OpportunityStatus.Won ? 100 : 0),
+                };
+
+            var orderedJoined = descending
+                ? joinedQuery.OrderByDescending(x => x.Probability).ThenBy(x => x.Opportunity.Id)
+                : joinedQuery.OrderBy(x => x.Probability).ThenBy(x => x.Opportunity.Id);
+
+            var joinedItems = await orderedJoined
+                .Skip((page - 1) * pageSize)
+                .Take(pageSize)
+                .Select(x => x.Opportunity)
+                .ToListAsync(ct);
+
+            return (joinedItems, totalCount);
+        }
+
+        query = normalizedSortBy switch
+        {
+            "title" => descending
+                ? query.OrderByDescending(x => x.Title).ThenBy(x => x.Id)
+                : query.OrderBy(x => x.Title).ThenBy(x => x.Id),
+            "stagekey" => descending
+                ? query.OrderByDescending(x => x.StageKey).ThenBy(x => x.Id)
+                : query.OrderBy(x => x.StageKey).ThenBy(x => x.Id),
+            "status" => descending
+                ? query.OrderByDescending(x => x.Status).ThenBy(x => x.Id)
+                : query.OrderBy(x => x.Status).ThenBy(x => x.Id),
+            "estimatedamount" => descending
+                ? query.OrderByDescending(x => x.EstimatedAmount).ThenBy(x => x.Id)
+                : query.OrderBy(x => x.EstimatedAmount).ThenBy(x => x.Id),
+            "targetclosedate" => descending
+                ? query.OrderByDescending(x => x.TargetCloseDate).ThenBy(x => x.Id)
+                : query.OrderBy(x => x.TargetCloseDate).ThenBy(x => x.Id),
+            "createdat" => descending
+                ? query.OrderByDescending(x => x.CreatedAt).ThenBy(x => x.Id)
+                : query.OrderBy(x => x.CreatedAt).ThenBy(x => x.Id),
+            _ => query.OrderByDescending(x => x.CreatedAt).ThenBy(x => x.Id),
+        };
+
+        var items = await query.Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(ct);
 
         return (items, totalCount);
     }

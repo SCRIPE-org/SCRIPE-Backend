@@ -70,8 +70,8 @@ public sealed class SubscriptionStatusProvider : ISubscriptionStatusProvider
         if (subscription == null)
             return null;
 
-        var edition =
-            subscription.Edition ?? await _editionRepo.GetByIdAsync(subscription.EditionId, ct);
+        var edition = subscription.Edition
+            ?? await _editionRepo.GetByIdAsync(subscription.EditionId, ct);
         var gracePeriodDays = edition?.GracePeriodDays ?? 0;
 
         string? gracePhase = null;

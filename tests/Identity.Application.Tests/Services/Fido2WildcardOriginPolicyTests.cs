@@ -37,8 +37,7 @@ public sealed class Fido2WildcardOriginPolicyTests
         WebAuthnOptions? optionsOverride = null
     )
     {
-        var opts =
-            optionsOverride
+        var opts = optionsOverride
             ?? new WebAuthnOptions
             {
                 RpId = RpId,

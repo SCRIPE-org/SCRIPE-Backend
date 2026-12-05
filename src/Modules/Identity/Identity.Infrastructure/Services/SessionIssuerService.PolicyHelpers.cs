@@ -15,10 +15,15 @@ public sealed partial class SessionIssuerService
         return _jwtService.ExpiryMinutes > 0 ? _jwtService.ExpiryMinutes : 30;
     }
 
-    private DateTime ResolveAccessTokenExpiresAtUtc(DateTimeOffset issuedAtOffset, int accessMinutes)
+    private DateTime ResolveAccessTokenExpiresAtUtc(
+        DateTimeOffset issuedAtOffset,
+        int accessMinutes
+    )
     {
         var computed = _jwtService.GetAccessTokenExpiresAtUtc(issuedAtOffset, accessMinutes);
-        return computed != default ? computed : issuedAtOffset.UtcDateTime.AddMinutes(accessMinutes);
+        return computed != default
+            ? computed
+            : issuedAtOffset.UtcDateTime.AddMinutes(accessMinutes);
     }
 
     private Result<(DateTime RollingExpiresAt, DateTime AbsoluteExpiresAt)> ResolveRefreshWindow(
@@ -47,9 +52,10 @@ public sealed partial class SessionIssuerService
             return (impCap, impCap);
         }
 
-        var refreshDays = sessionPolicy.RefreshTokenExpiryDays > 0
-            ? sessionPolicy.RefreshTokenExpiryDays
-            : (_jwtService.RefreshExpiryDays > 0 ? _jwtService.RefreshExpiryDays : 7);
+        var refreshDays =
+            sessionPolicy.RefreshTokenExpiryDays > 0
+                ? sessionPolicy.RefreshTokenExpiryDays
+                : (_jwtService.RefreshExpiryDays > 0 ? _jwtService.RefreshExpiryDays : 7);
 
         DateTime rollingExpiresAt;
         if (staySignedIn)
@@ -83,18 +89,21 @@ public sealed partial class SessionIssuerService
                 if (staySignedIn)
                 {
                     var defaultCeiling = nowUtc.AddDays(Math.Max(refreshDays * 4, 30));
-                    absoluteMax = replaceToken.ExpiresAt > defaultCeiling
-                        ? replaceToken.ExpiresAt
-                        : defaultCeiling;
+                    absoluteMax =
+                        replaceToken.ExpiresAt > defaultCeiling
+                            ? replaceToken.ExpiresAt
+                            : defaultCeiling;
                 }
                 else
                 {
-                    var createdCeiling = replaceToken.CreatedAt != default
-                        ? replaceToken.CreatedAt.AddHours(24)
-                        : replaceToken.ExpiresAt;
-                    absoluteMax = replaceToken.ExpiresAt <= createdCeiling
-                        ? replaceToken.ExpiresAt
-                        : createdCeiling;
+                    var createdCeiling =
+                        replaceToken.CreatedAt != default
+                            ? replaceToken.CreatedAt.AddHours(24)
+                            : replaceToken.ExpiresAt;
+                    absoluteMax =
+                        replaceToken.ExpiresAt <= createdCeiling
+                            ? replaceToken.ExpiresAt
+                            : createdCeiling;
                     if (absoluteMax <= nowUtc)
                     {
                         return Error.Unauthorized(ErrorCodes.SessionExpired, _l["session.expired"]);
@@ -120,32 +129,64 @@ public sealed partial class SessionIssuerService
     }
 
     private async Task PruneConcurrentAdminSessionsAsync(
-        Guid adminId, SessionPolicyDto sessionPolicy, bool isImpersonation, bool isRotation,
-        bool enforceLimit, string? ipAddress, int accessTokenMinutes, CancellationToken ct)
+        Guid adminId,
+        SessionPolicyDto sessionPolicy,
+        bool isImpersonation,
+        bool isRotation,
+        bool enforceLimit,
+        string? ipAddress,
+        int accessTokenMinutes,
+        CancellationToken ct
+    )
     {
-        if (isImpersonation || isRotation || !enforceLimit || sessionPolicy.MaxConcurrentSessions is not > 0)
+        if (
+            isImpersonation
+            || isRotation
+            || !enforceLimit
+            || sessionPolicy.MaxConcurrentSessions is not > 0
+        )
             return;
 
         var active = await _refreshTokenRepository.GetActiveTrackedByAdminIdAsync(adminId, ct);
         await RevokeExcessTrackedSessionsAsync(
-            active, sessionPolicy.MaxConcurrentSessions.Value, ipAddress, accessTokenMinutes, ct);
+            active,
+            sessionPolicy.MaxConcurrentSessions.Value,
+            ipAddress,
+            accessTokenMinutes,
+            ct
+        );
     }
 
     private async Task PruneConcurrentUserSessionsAsync(
-        Guid userId, SessionPolicyDto sessionPolicy, bool isRotation,
-        bool enforceLimit, string? ipAddress, int accessTokenMinutes, CancellationToken ct)
+        Guid userId,
+        SessionPolicyDto sessionPolicy,
+        bool isRotation,
+        bool enforceLimit,
+        string? ipAddress,
+        int accessTokenMinutes,
+        CancellationToken ct
+    )
     {
         if (isRotation || !enforceLimit || sessionPolicy.MaxConcurrentSessions is not > 0)
             return;
 
         var active = await _refreshTokenRepository.GetActiveTrackedByUserIdAsync(userId, ct);
         await RevokeExcessTrackedSessionsAsync(
-            active, sessionPolicy.MaxConcurrentSessions.Value, ipAddress, accessTokenMinutes, ct);
+            active,
+            sessionPolicy.MaxConcurrentSessions.Value,
+            ipAddress,
+            accessTokenMinutes,
+            ct
+        );
     }
 
     private async Task RevokeExcessTrackedSessionsAsync(
-        List<RefreshToken>? activeOldestFirst, int maxConcurrentSessions,
-        string? ipAddress, int accessTokenMinutes, CancellationToken ct)
+        List<RefreshToken>? activeOldestFirst,
+        int maxConcurrentSessions,
+        string? ipAddress,
+        int accessTokenMinutes,
+        CancellationToken ct
+    )
     {
         if (activeOldestFirst is null || activeOldestFirst.Count < maxConcurrentSessions)
             return;
@@ -179,9 +220,7 @@ public sealed partial class SessionIssuerService
             tenantId.Value,
             ct
         );
-        return info is null
-            ? (null, null, null)
-            : (info.Status, info.GracePhase, info.EditionName);
+        return info is null ? (null, null, null) : (info.Status, info.GracePhase, info.EditionName);
     }
 
     private async Task<Result> PersistSessionMutationsAsync(

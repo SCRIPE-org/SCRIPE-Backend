@@ -30,8 +30,7 @@ public sealed partial class ExportCustomFieldValuesQueryHandler
         {
             if (useCutover)
             {
-                var fieldMap =
-                    entityValuesByOwner.GetValueOrDefault(owner.Id)
+                var fieldMap = entityValuesByOwner.GetValueOrDefault(owner.Id)
                     ?? new Dictionary<Guid, EntityFieldValue>();
                 foreach (var definition in definitions)
                 {
@@ -44,8 +43,7 @@ public sealed partial class ExportCustomFieldValuesQueryHandler
             }
             else
             {
-                var fieldMap =
-                    valuesByOwner.GetValueOrDefault(owner.Id)
+                var fieldMap = valuesByOwner.GetValueOrDefault(owner.Id)
                     ?? new Dictionary<Guid, CustomFieldValue>();
                 foreach (var definition in definitions)
                 {

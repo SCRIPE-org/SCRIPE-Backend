@@ -36,10 +36,7 @@ public sealed class PermissionResourceNormalizerTests
     [InlineData("datatransfer.jobs", "datatransfer.jobs")]
     [InlineData("system.security", "system.security")]
     [InlineData("CRM.Opportunities", "crm.opportunities")]
-    public void ExtractResource_BareResources_AreNeverTruncated(
-        string input,
-        string expected
-    )
+    public void ExtractResource_BareResources_AreNeverTruncated(string input, string expected)
     {
         PermissionResourceNormalizer.ExtractResource(input).Should().Be(expected);
     }

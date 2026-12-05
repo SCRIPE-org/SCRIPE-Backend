@@ -59,13 +59,7 @@ public sealed class BulkDeleteUserGroupsCommandHandler(
         if (request.Ids.Count == 0)
             return 0;
 
-        if (
-            !EncryptedIdListResolver.TryResolveAll(
-                request.Ids,
-                idEncryption,
-                out var decryptedIds
-            )
-        )
+        if (!EncryptedIdListResolver.TryResolveAll(request.Ids, idEncryption, out var decryptedIds))
         {
             return Error.Validation(
                 ErrorCodes.InvalidId,
@@ -117,7 +111,10 @@ public sealed class BulkDeleteUserGroupsCommandHandler(
             foreach (var member in grp.AdminUserGroups)
                 affectedAdminIds.Add(member.AdminId);
 
-            if (request.CascadeAdmins && !AccountScopePolicyHelper.IsSystemProtectedAdmin(currentUser))
+            if (
+                request.CascadeAdmins
+                && !AccountScopePolicyHelper.IsSystemProtectedAdmin(currentUser)
+            )
             {
                 var cascadeCheck = await RolePriorityPolicyHelper.ValidateCascadeAdminsAsync(
                     grp.AdminUserGroups,

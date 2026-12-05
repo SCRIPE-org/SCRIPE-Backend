@@ -63,6 +63,10 @@
     <ProjectReference Include="..\..\src\Modules\CatalogPricing\CatalogPricing.Infrastructure\CatalogPricing.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\Modules\DataTransfer\DataTransfer.Application\DataTransfer.Application.csproj" />
     <ProjectReference Include="..\..\src\Modules\DataTransfer\DataTransfer.Infrastructure\DataTransfer.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Academy\Academy.Application\Academy.Application.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Academy\Academy.Infrastructure\Academy.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Modules\SportsCore\SportsCore.Application\SportsCore.Application.csproj" />
+    <ProjectReference Include="..\..\src\Modules\SportsCore\SportsCore.Infrastructure\SportsCore.Infrastructure.csproj" />
     <ProjectReference Include="..\TestCommon\TestCommon.csproj" />
     <!-- Real (non-mocked) IIdEncryptionService, used to prove the actual
          thrown-exception behavior of malformed/stale-id decryption end to end.

@@ -98,7 +98,10 @@ public sealed class BulkDeleteRolesCommandHandler(
             }
 
             if (role.IsSystem)
-                return Error.Validation(ErrorCodes.RoleSystemProtected, localizer["role.cannotDeleteSystem"]);
+                return Error.Validation(
+                    ErrorCodes.RoleSystemProtected,
+                    localizer["role.cannotDeleteSystem"]
+                );
 
             if (callerMinPriority.HasValue && role.Priority <= callerMinPriority.Value)
             {
@@ -140,13 +143,12 @@ public sealed class BulkDeleteRolesCommandHandler(
             deletableIds.Add(role.Id);
         }
 
-        var countResult =
-            unitOfWork is not null
-                ? await unitOfWork.ExecuteInTransactionAsync<Result<int>>(
-                    async ct => await repository.BulkDeleteAsync(deletableIds, ct),
-                    cancellationToken
-                )
-                : Result.Success(await repository.BulkDeleteAsync(deletableIds, cancellationToken));
+        var countResult = unitOfWork is not null
+            ? await unitOfWork.ExecuteInTransactionAsync<Result<int>>(
+                async ct => await repository.BulkDeleteAsync(deletableIds, ct),
+                cancellationToken
+            )
+            : Result.Success(await repository.BulkDeleteAsync(deletableIds, cancellationToken));
 
         if (countResult.IsFailure)
             return countResult;
@@ -158,7 +160,11 @@ public sealed class BulkDeleteRolesCommandHandler(
                 permissionCache?.InvalidateByRole(role.Id);
 
                 if (quotaService is not null && role.TenantId.HasValue)
-                    await quotaService.OnResourceDeletedAsync(role.TenantId.Value, "role", cancellationToken);
+                    await quotaService.OnResourceDeletedAsync(
+                        role.TenantId.Value,
+                        "role",
+                        cancellationToken
+                    );
 
                 if (roleAuditService is not null)
                 {

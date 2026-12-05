@@ -76,9 +76,11 @@ public sealed class SendPhoneVerificationCommandHandler
         }
 
         var phoneNumber = request.PhoneNumber.Trim();
-        var user =
-            await _userRepository.GetByPhoneForVerificationAsync(phoneNumber, activeTenantId, ct)
-            ?? await _userRepository.GetByPhoneNumberAsync(phoneNumber, ct);
+        var user = await _userRepository.GetByPhoneForVerificationAsync(
+            phoneNumber,
+            activeTenantId,
+            ct
+        ) ?? await _userRepository.GetByPhoneNumberAsync(phoneNumber, ct);
 
         if (activeTenantId.HasValue && user is not null && user.TenantId != activeTenantId.Value)
         {
@@ -90,8 +92,7 @@ public sealed class SendPhoneVerificationCommandHandler
                 user,
                 _tenantRepository,
                 ct
-            )
-            || user.IsPhoneVerified
+            ) || user.IsPhoneVerified
         )
         {
             return new OtpSendResponse(true, null, null);

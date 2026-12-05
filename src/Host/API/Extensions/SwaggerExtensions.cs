@@ -85,17 +85,17 @@ public static class SwaggerExtensions
                                 .ActionDescriptor.EndpointMetadata.OfType<BelongsToModuleAttribute>()
                                 .FirstOrDefault();
                             return attr?.ModuleName.Equals(
-                                    docName,
-                                    StringComparison.OrdinalIgnoreCase
-                                ) ?? false;
+                                docName,
+                                StringComparison.OrdinalIgnoreCase
+                            ) ?? false;
                         }
 
                         var moduleAttr =
                             controllerType.GetCustomAttribute<BelongsToModuleAttribute>();
                         return moduleAttr?.ModuleName.Equals(
-                                docName,
-                                StringComparison.OrdinalIgnoreCase
-                            ) ?? false;
+                            docName,
+                            StringComparison.OrdinalIgnoreCase
+                        ) ?? false;
                     }
                 );
             }

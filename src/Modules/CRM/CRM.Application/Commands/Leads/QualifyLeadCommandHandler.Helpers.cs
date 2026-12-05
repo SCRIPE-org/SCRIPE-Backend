@@ -40,12 +40,10 @@ public sealed partial class QualifyLeadCommandHandler
 
         if (lead.ConvertedOpportunityId.HasValue && _opportunityRepository != null)
         {
-            var opportunity =
-                await _opportunityRepository.GetByIdWithTrackingAsync(
-                    lead.ConvertedOpportunityId.Value,
-                    ct
-                )
-                ?? await _opportunityRepository.GetByIdAsync(lead.ConvertedOpportunityId.Value, ct);
+            var opportunity = await _opportunityRepository.GetByIdWithTrackingAsync(
+                lead.ConvertedOpportunityId.Value,
+                ct
+            ) ?? await _opportunityRepository.GetByIdAsync(lead.ConvertedOpportunityId.Value, ct);
             if (opportunity != null && !opportunity.IsDeleted)
             {
                 var pipeline =
@@ -58,8 +56,8 @@ public sealed partial class QualifyLeadCommandHandler
                         )
                         : null;
                 var orderedStages = pipeline?.Stages.OrderBy(s => s.SortOrder).ToList();
-                var initialStageKey =
-                    orderedStages?.FirstOrDefault()?.StageKey ?? "default.discovery";
+                var initialStageKey = orderedStages?.FirstOrDefault()?.StageKey
+                    ?? "default.discovery";
                 var isAtInitialStage = string.Equals(
                     opportunity.StageKey,
                     initialStageKey,

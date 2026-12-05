@@ -135,8 +135,7 @@ public sealed partial class ChangeAdminPasswordCommandHandler
         if (scopeError is not null)
             return scopeError;
 
-        var policyTenantId =
-            adminWithRoles.TenantId
+        var policyTenantId = adminWithRoles.TenantId
             ?? adminWithRoles.AdminRoles.FirstOrDefault(ar => ar.TenantId.HasValue)?.TenantId;
 
         await using var attemptLock = await TwoFactorAttemptLockHelper.AcquireAsync(
@@ -146,8 +145,8 @@ public sealed partial class ChangeAdminPasswordCommandHandler
             ct
         );
 
-        var targetAdmin =
-            await _adminRepository.GetByIdTrackedIgnoreFiltersAsync(id, ct) ?? adminWithRoles;
+        var targetAdmin = await _adminRepository.GetByIdTrackedIgnoreFiltersAsync(id, ct)
+            ?? adminWithRoles;
         if (!ReferenceEquals(targetAdmin, adminWithRoles))
         {
             targetAdmin.Tenant ??= adminWithRoles.Tenant;
@@ -176,24 +175,36 @@ public sealed partial class ChangeAdminPasswordCommandHandler
         var hasLocalPassword = !string.IsNullOrEmpty(targetAdmin.PasswordHash);
         if (
             hasLocalPassword
-            && (string.IsNullOrEmpty(request.CurrentPassword) || !_passwordHasher.Verify(request.CurrentPassword, targetAdmin.PasswordHash!))
+            && (
+                string.IsNullOrEmpty(request.CurrentPassword)
+                || !_passwordHasher.Verify(request.CurrentPassword, targetAdmin.PasswordHash!)
+            )
         )
         {
             await AccountLockoutRecordingHelper.RecordAdminFailureAsync(
-                targetAdmin, policyTenantId, "Invalid current password on admin password change",
-                _securityPolicyService, _unitOfWork, _auditService, ct: ct
+                targetAdmin,
+                policyTenantId,
+                "Invalid current password on admin password change",
+                _securityPolicyService,
+                _unitOfWork,
+                _auditService,
+                ct: ct
             );
             return Error.Validation(ErrorCodes.PasswordIncorrect, _l["password.incorrect"]);
         }
 
-        var hasPasskey = _passkeyRepository is not null
+        var hasPasskey =
+            _passkeyRepository is not null
             && (await _passkeyRepository.GetByAdminIdAsync(id, ct)).Any(p => !p.IsDeleted);
 
         if (targetAdmin.IsTwoFactorEnabled)
         {
             var codeError = await VerifySecondFactorAsync(
-                targetAdmin, policyTenantId, request.TwoFactorCode,
-                allowPasskeySudoFallback: !hasLocalPassword && hasPasskey, ct: ct
+                targetAdmin,
+                policyTenantId,
+                request.TwoFactorCode,
+                allowPasskeySudoFallback: !hasLocalPassword && hasPasskey,
+                ct: ct
             );
             if (codeError is not null)
                 return codeError;
@@ -202,11 +213,21 @@ public sealed partial class ChangeAdminPasswordCommandHandler
         {
             var sudo = await _sudoService.ValidateCurrentSessionElevationAsync(id, null, ct);
             if (!sudo.IsValid)
-                return Error.Forbidden(sudo.FailureCode ?? "Identity.SudoRequired", sudo.FailureMessage ?? "Cryptographic Sudo elevation is required for initial password setup.");
+                return Error.Forbidden(
+                    sudo.FailureCode ?? "Identity.SudoRequired",
+                    sudo.FailureMessage
+                        ?? "Cryptographic Sudo elevation is required for initial password setup."
+                );
         }
 
         if (_passwordMutationService is not null && _sessionIssuerService is not null)
-            return await RotateWithAuthoritativeServicesAsync(targetAdmin, adminWithRoles, policyTenantId, request, ct);
+            return await RotateWithAuthoritativeServicesAsync(
+                targetAdmin,
+                adminWithRoles,
+                policyTenantId,
+                request,
+                ct
+            );
 
         return await RotateLegacyFallbackAsync(targetAdmin, id, request.NewPassword, ct);
     }
@@ -216,50 +237,19 @@ public sealed partial class ChangeAdminPasswordCommandHandler
         if (admin.IsDeleted || !admin.IsActive)
             return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.accountDeactivated"]);
         if (!admin.IsAccountActivated)
-            return Error.Unauthorized(ErrorCodes.AccountNotActivated, _l["auth.accountNotActivated"]);
+            return Error.Unauthorized(
+                ErrorCodes.AccountNotActivated,
+                _l["auth.accountNotActivated"]
+            );
         if (admin.Tenant is { IsActive: false } or { IsDeleted: true })
             return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.tenantDeactivated"]);
         if (admin.Tenant is { IsSuspended: true })
             return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.tenantSuspended"]);
         if (admin.LockoutEnd.HasValue && admin.LockoutEnd > DateTime.UtcNow)
-            return Error.Unauthorized(ErrorCodes.AccountLocked, AccountLockoutRecordingHelper.FormatAccountLockedMessage(_l, admin.LockoutEnd));
+            return Error.Unauthorized(
+                ErrorCodes.AccountLocked,
+                AccountLockoutRecordingHelper.FormatAccountLockedMessage(_l, admin.LockoutEnd)
+            );
         return null;
-    }
-
-    private async Task<Error?> VerifySecondFactorAsync(
-        AdminEntity admin,
-        Guid? policyTenantId,
-        string? rawCode,
-        bool allowPasskeySudoFallback,
-        CancellationToken ct
-    )
-    {
-        var code = rawCode?.Trim();
-        if (string.IsNullOrEmpty(code))
-        {
-            if (allowPasskeySudoFallback && _sudoService is not null)
-            {
-                var sudo = await _sudoService.ValidateCurrentSessionElevationAsync(admin.Id, null, ct);
-                if (sudo.IsValid && string.Equals(sudo.MethodUsed, "passkey", StringComparison.OrdinalIgnoreCase))
-                    return null;
-                if (!sudo.IsValid)
-                    return Error.Forbidden(sudo.FailureCode ?? "Identity.SudoRequired", sudo.FailureMessage ?? "Passkey Sudo elevation or TOTP code is required.");
-            }
-            return Error.Validation(ErrorCodes.TwoFactorCodeRequired, _l["twoFactor.codeRequired"]);
-        }
-
-        var totpStatus = await TotpVerificationGuard.VerifyAndTrackAdminTotpAsync(admin, code, _tfaService, _distributedCache, ct);
-        if (totpStatus == TotpVerificationStatus.Valid)
-            return null;
-        if (totpStatus == TotpVerificationStatus.Replayed)
-            return Error.Validation(ErrorCodes.TwoFactorCodeAlreadyUsed, _l["twoFactor.codeAlreadyUsed"]);
-        if (admin.VerifyAndConsumeBackupCode(code, _tfaService.HashBackupCode))
-            return null;
-
-        await AccountLockoutRecordingHelper.RecordAdminFailureAsync(
-            admin, policyTenantId, "Invalid 2FA code on admin password change",
-            _securityPolicyService, _unitOfWork, _auditService, ct: ct
-        );
-        return Error.Validation(ErrorCodes.TwoFactorInvalidCode, _l["twoFactor.invalidCode"]);
     }
 }

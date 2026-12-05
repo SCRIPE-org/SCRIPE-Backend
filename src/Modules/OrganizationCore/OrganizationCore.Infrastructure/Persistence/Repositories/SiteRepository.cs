@@ -1,3 +1,4 @@
+using Core.Application.Common;
 using Core.Domain.Specifications;
 using Core.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -16,10 +17,19 @@ public class SiteRepository : Repository<Site, Guid>, ISiteRepository
     public SiteRepository(OrganizationCoreDbContext context)
         : base(context) { }
 
-    public async Task<(IReadOnlyList<Site> Items, int TotalCount)> GetPagedAsync(
+    public Task<(IReadOnlyList<Site> Items, int TotalCount)> GetPagedAsync(
         int page,
         int pageSize,
         string? search = null,
+        CancellationToken ct = default
+    ) => GetPagedSortedAsync(page, pageSize, search, sortBy: null, sortDirection: null, ct);
+
+    public async Task<(IReadOnlyList<Site> Items, int TotalCount)> GetPagedSortedAsync(
+        int page,
+        int pageSize,
+        string? search,
+        string? sortBy,
+        string? sortDirection,
         CancellationToken ct = default
     )
     {
@@ -40,8 +50,26 @@ public class SiteRepository : Repository<Site, Guid>, ISiteRepository
 
         var totalCount = await query.CountAsync(ct);
 
-        var items = await query
-            .OrderByDescending(e => e.CreatedAt)
+        var descending = SortCriteriaHelper.IsDescending(sortDirection);
+        IOrderedQueryable<Site> ordered = SortCriteriaHelper.NormalizeKey(sortBy) switch
+        {
+            "name" => descending
+                ? query.OrderByDescending(e => e.Name)
+                : query.OrderBy(e => e.Name),
+            "timezone" => descending
+                ? query.OrderByDescending(e => e.TimeZone)
+                : query.OrderBy(e => e.TimeZone),
+            "isactive" => descending
+                ? query.OrderByDescending(e => e.IsActive)
+                : query.OrderBy(e => e.IsActive),
+            "createdat" => descending
+                ? query.OrderByDescending(e => e.CreatedAt)
+                : query.OrderBy(e => e.CreatedAt),
+            _ => query.OrderByDescending(e => e.CreatedAt),
+        };
+
+        var items = await ordered
+            .ThenBy(e => e.Id)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .ToListAsync(ct);

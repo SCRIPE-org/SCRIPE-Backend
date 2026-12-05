@@ -52,11 +52,7 @@ public sealed partial class AdminRequestPasswordResetCommandHandler
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            _logger.LogError(
-                ex,
-                "Failed to send admin password reset {Kind} email",
-                kindLabel
-            );
+            _logger.LogError(ex, "Failed to send admin password reset {Kind} email", kindLabel);
         }
     }
 }

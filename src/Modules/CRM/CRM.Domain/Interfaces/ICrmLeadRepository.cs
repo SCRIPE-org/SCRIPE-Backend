@@ -35,6 +35,32 @@ public interface ICrmLeadRepository : IRepository<CrmLead, Guid>
     );
 
     /// <summary>
+    /// Gets a paged list of CRM leads filtered by D4 visibility predicate, search query, status, and allowlisted sorting.
+    /// </summary>
+    Task<(IReadOnlyList<CrmLead> Items, int TotalCount)> GetPagedAsync(
+        int page,
+        int pageSize,
+        Expression<Func<CrmLead, bool>>? visibilityFilter,
+        string? search,
+        LeadStatus? status,
+        bool includeEmailInSearch,
+        bool includePhoneInSearch,
+        string? sortBy,
+        string? sortDirection,
+        CancellationToken ct = default
+    ) =>
+        GetPagedAsync(
+            page,
+            pageSize,
+            visibilityFilter,
+            search,
+            status,
+            includeEmailInSearch,
+            includePhoneInSearch,
+            ct
+        );
+
+    /// <summary>
     /// Retrieves a lead by ID with tracking for state modifications.
     /// </summary>
     /// <param name="id">Lead identifier.</param>

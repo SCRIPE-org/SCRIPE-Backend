@@ -18,7 +18,7 @@ namespace CRM.Infrastructure.Migrations.PostgreSql
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("crm")
-                .HasAnnotation("ProductVersion", "10.0.14")
+                .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -383,7 +383,8 @@ namespace CRM.Infrastructure.Migrations.PostgreSql
 
                     b.Property<string>("ResponsePayloadJson")
                         .IsRequired()
-                        .HasColumnType("text")
+                        .HasMaxLength(64000)
+                        .HasColumnType("character varying(64000)")
                         .HasColumnName("response_payload_json");
 
                     b.Property<int>("StatusCode")
@@ -1184,7 +1185,6 @@ namespace CRM.Infrastructure.Migrations.PostgreSql
             modelBuilder.Entity("CRM.Domain.Entities.CrmPipeline", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -1257,7 +1257,8 @@ namespace CRM.Infrastructure.Migrations.PostgreSql
                         .HasColumnName("notes");
 
                     b.Property<string>("PropertiesJson")
-                        .HasColumnType("text")
+                        .HasMaxLength(16000)
+                        .HasColumnType("character varying(16000)")
                         .HasColumnName("properties_json");
 
                     b.Property<byte[]>("RowVersion")
@@ -1271,7 +1272,8 @@ namespace CRM.Infrastructure.Migrations.PostgreSql
                         .HasColumnName("tenant_id");
 
                     b.Property<string>("TransitionsJson")
-                        .HasColumnType("text")
+                        .HasMaxLength(64000)
+                        .HasColumnType("character varying(64000)")
                         .HasColumnName("transitions_json");
 
                     b.Property<int>("Version")
@@ -1293,7 +1295,6 @@ namespace CRM.Infrastructure.Migrations.PostgreSql
             modelBuilder.Entity("CRM.Domain.Entities.CrmPipelineRule", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -1387,7 +1388,6 @@ namespace CRM.Infrastructure.Migrations.PostgreSql
             modelBuilder.Entity("CRM.Domain.Entities.CrmPipelineStage", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -1521,7 +1521,6 @@ namespace CRM.Infrastructure.Migrations.PostgreSql
             modelBuilder.Entity("CRM.Domain.Entities.CrmPipelineTransition", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 

@@ -88,7 +88,12 @@ public sealed partial class UserLoginCommandHandler
         if (user.LockoutEnd.HasValue && user.LockoutEnd > DateTime.UtcNow)
         {
             ConstantTimePasswordVerificationHelper.VerifyDummy(_passwordHasher, request.Password);
-            await LogAttemptAsync(request.Username, false, $"Account locked until {user.LockoutEnd:g}", ct);
+            await LogAttemptAsync(
+                request.Username,
+                false,
+                $"Account locked until {user.LockoutEnd:g}",
+                ct
+            );
             return Error.Unauthorized(
                 ErrorCodes.AccountLocked,
                 AccountLockoutRecordingHelper.FormatAccountLockedMessage(_l, user.LockoutEnd)
@@ -112,7 +117,12 @@ public sealed partial class UserLoginCommandHandler
             var locKey = isCanceled ? "auth.tenantCanceled" : "auth.tenantSuspended";
             var message = string.IsNullOrEmpty(reason) ? _l[locKey] : $"{_l[locKey]} — {reason}";
 
-            await LogAttemptAsync(request.Username, false, $"Tenant is {user.Tenant.SuspensionType}", ct);
+            await LogAttemptAsync(
+                request.Username,
+                false,
+                $"Tenant is {user.Tenant.SuspensionType}",
+                ct
+            );
             return Error.Unauthorized(ErrorCodes.AccountDeactivated, message);
         }
 
@@ -172,7 +182,12 @@ public sealed partial class UserLoginCommandHandler
             await _unitOfWork.SaveChangesAsync(ct);
 
             var locked = user.LockoutEnd.HasValue && user.LockoutEnd > DateTime.UtcNow;
-            await LogAttemptAsync(request.Username, false, locked ? "Account locked" : "Invalid password", ct);
+            await LogAttemptAsync(
+                request.Username,
+                false,
+                locked ? "Account locked" : "Invalid password",
+                ct
+            );
 
             return Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.invalidCredentials"]);
         }
@@ -258,7 +273,9 @@ public sealed partial class UserLoginCommandHandler
         await _unitOfWork.SaveChangesAsync(ct);
         await LogAttemptAsync(request.Username, true, null, ct);
 
-        var expiresAt = _jwtService.GetAccessTokenExpiresAtUtc(new DateTimeOffset(now, TimeSpan.Zero));
+        var expiresAt = _jwtService.GetAccessTokenExpiresAtUtc(
+            new DateTimeOffset(now, TimeSpan.Zero)
+        );
         if (expiresAt == default)
         {
             var minutes = _jwtService.ExpiryMinutes > 0 ? _jwtService.ExpiryMinutes : 30;

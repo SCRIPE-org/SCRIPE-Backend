@@ -167,10 +167,20 @@ public sealed class DistributedRateLimitingAndHostPipelineTests
             failClosedOnError: true
         );
 
-        var allowed = await store.TryAcquireAsync("login:198.51.100.1", TimeSpan.FromMinutes(5), 5, slidingWindow: false);
+        var allowed = await store.TryAcquireAsync(
+            "login:198.51.100.1",
+            TimeSpan.FromMinutes(5),
+            5,
+            slidingWindow: false
+        );
         allowed.IsAcquired.Should().BeTrue();
 
-        var throttled = await store.TryAcquireAsync("login:198.51.100.1", TimeSpan.FromMinutes(5), 5, slidingWindow: false);
+        var throttled = await store.TryAcquireAsync(
+            "login:198.51.100.1",
+            TimeSpan.FromMinutes(5),
+            5,
+            slidingWindow: false
+        );
         throttled.IsAcquired.Should().BeFalse();
         throttled.RetryAfter.Should().Be(TimeSpan.FromSeconds(15));
 
@@ -181,21 +191,32 @@ public sealed class DistributedRateLimitingAndHostPipelineTests
                 Arg.Any<RedisValue[]?>(),
                 Arg.Any<CommandFlags>()
             )
-            .ThrowsAsync(new RedisConnectionException(ConnectionFailureType.UnableToConnect, "down"));
+            .ThrowsAsync(
+                new RedisConnectionException(ConnectionFailureType.UnableToConnect, "down")
+            );
 
-        var outage = await store.TryAcquireAsync("login:198.51.100.1", TimeSpan.FromMinutes(5), 5, slidingWindow: false);
+        var outage = await store.TryAcquireAsync(
+            "login:198.51.100.1",
+            TimeSpan.FromMinutes(5),
+            5,
+            slidingWindow: false
+        );
         outage.IsAcquired.Should().BeFalse();
         outage.RetryAfter.Should().Be(TimeSpan.FromSeconds(30));
 
         // Verify DI uses RedisRateLimitCounterStore automatically when IConnectionMultiplexer is registered
         var config = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?> { ["RateLimiting:Enabled"] = "true" })
+            .AddInMemoryCollection(
+                new Dictionary<string, string?> { ["RateLimiting:Enabled"] = "true" }
+            )
             .Build();
         var services = new ServiceCollection();
         services.AddSingleton(mux);
         services.AddRateLimitingConfiguration(config);
         using var sp = services.BuildServiceProvider();
-        sp.GetRequiredService<IRateLimitCounterStore>().Should().BeOfType<RedisRateLimitCounterStore>();
+        sp.GetRequiredService<IRateLimitCounterStore>()
+            .Should()
+            .BeOfType<RedisRateLimitCounterStore>();
     }
 
     [Fact]
@@ -233,7 +254,9 @@ public sealed class DistributedRateLimitingAndHostPipelineTests
         await using var trustedApp = trustedBuilder.Build();
         trustedApp.UseForwardedHeadersConfiguration();
         trustedApp.UseSecurityConfiguration(trustedBuilder.Configuration);
-        trustedApp.MapGet("/probe", (HttpContext ctx) => Results.Ok(new { https = ctx.Request.IsHttps }));
+        trustedApp.MapGet("/probe", (HttpContext ctx) =>
+            Results.Ok(new { https = ctx.Request.IsHttps })
+        );
         await trustedApp.StartAsync();
 
         try
@@ -246,7 +269,9 @@ public sealed class DistributedRateLimitingAndHostPipelineTests
 
             var resp = await http.SendAsync(req);
             resp.StatusCode.Should().Be(HttpStatusCode.OK);
-            resp.Headers.TryGetValues("Strict-Transport-Security", out var hstsValues).Should().BeTrue();
+            resp.Headers.TryGetValues("Strict-Transport-Security", out var hstsValues)
+                .Should()
+                .BeTrue();
             hstsValues!.Should().HaveCount(1);
             var body = await resp.Content.ReadAsStringAsync();
             body.Should().Contain("\"https\":true");
@@ -278,7 +303,9 @@ public sealed class DistributedRateLimitingAndHostPipelineTests
         await using var untrustedApp = untrustedBuilder.Build();
         untrustedApp.UseForwardedHeadersConfiguration();
         untrustedApp.UseSecurityConfiguration(untrustedBuilder.Configuration);
-        untrustedApp.MapGet("/probe", (HttpContext ctx) => Results.Ok(new { https = ctx.Request.IsHttps }));
+        untrustedApp.MapGet("/probe", (HttpContext ctx) =>
+            Results.Ok(new { https = ctx.Request.IsHttps })
+        );
         await untrustedApp.StartAsync();
 
         try
@@ -321,16 +348,13 @@ public sealed class DistributedRateLimitingAndHostPipelineTests
             branch => branch.UseResponseCaching()
         );
         app.UseMiddleware<CacheHeadersMiddleware>();
-        app.MapGet(
-            "/api/v1/public/catalog",
-            (HttpContext ctx) =>
-            {
-                var count = Interlocked.Increment(ref hitCount);
-                var actor = ctx.Request.Headers.Authorization.FirstOrDefault() ?? "anon";
-                ctx.Response.Headers.CacheControl = "public, max-age=60";
-                return Results.Ok(new { count, actor });
-            }
-        );
+        app.MapGet("/api/v1/public/catalog", (HttpContext ctx) =>
+        {
+            var count = Interlocked.Increment(ref hitCount);
+            var actor = ctx.Request.Headers.Authorization.FirstOrDefault() ?? "anon";
+            ctx.Response.Headers.CacheControl = "public, max-age=60";
+            return Results.Ok(new { count, actor });
+        });
 
         await app.StartAsync();
         try
@@ -387,13 +411,25 @@ public sealed class DistributedRateLimitingAndHostPipelineTests
         Directory.CreateDirectory(Path.Combine(fileHost, "pdfs"));
         Directory.CreateDirectory(Path.Combine(fileHost, "profile-images"));
 
-        await File.WriteAllBytesAsync(Path.Combine(fileHost, "tenant-logos", "club.png"), [0x89, 0x50, 0x4E, 0x47]);
-        await File.WriteAllTextAsync(Path.Combine(fileHost, "tenant-logos", "club.svg"), "<svg xmlns=\"http://www.w3.org/2000/svg\"></svg>");
-        await File.WriteAllBytesAsync(Path.Combine(fileHost, "email-images", "banner.png"), [0x89, 0x50, 0x4E, 0x47]);
+        await File.WriteAllBytesAsync(
+            Path.Combine(fileHost, "tenant-logos", "club.png"),
+            [0x89, 0x50, 0x4E, 0x47]
+        );
+        await File.WriteAllTextAsync(
+            Path.Combine(fileHost, "tenant-logos", "club.svg"),
+            "<svg xmlns=\"http://www.w3.org/2000/svg\"></svg>"
+        );
+        await File.WriteAllBytesAsync(
+            Path.Combine(fileHost, "email-images", "banner.png"),
+            [0x89, 0x50, 0x4E, 0x47]
+        );
         await File.WriteAllTextAsync(Path.Combine(fileHost, "tenant-logos", "bad.exe"), "MZ");
         await File.WriteAllTextAsync(Path.Combine(fileHost, "images", "private.png"), "secret");
         await File.WriteAllTextAsync(Path.Combine(fileHost, "pdfs", "invoice.pdf"), "%PDF");
-        await File.WriteAllTextAsync(Path.Combine(fileHost, "profile-images", "admin.png"), "avatar");
+        await File.WriteAllTextAsync(
+            Path.Combine(fileHost, "profile-images", "admin.png"),
+            "avatar"
+        );
 
         var builder = WebApplication.CreateBuilder(
             new WebApplicationOptions
@@ -404,9 +440,14 @@ public sealed class DistributedRateLimitingAndHostPipelineTests
             }
         );
         builder.WebHost.ConfigureKestrel(o => o.Listen(IPAddress.Loopback, 0));
-        builder.Services.AddSingleton<IOptions<Core.Application.Diagnostics.ScripeAstraFlowDiagnosticsOptions>>(
+        builder.Services.AddSingleton<
+            IOptions<Core.Application.Diagnostics.ScripeAstraFlowDiagnosticsOptions>
+        >(
             Microsoft.Extensions.Options.Options.Create(
-                new Core.Application.Diagnostics.ScripeAstraFlowDiagnosticsOptions { EnableDiagnosticsEndpoint = false }
+                new Core.Application.Diagnostics.ScripeAstraFlowDiagnosticsOptions
+                {
+                    EnableDiagnosticsEndpoint = false,
+                }
             )
         );
         builder.Services.AddAuthorization();
@@ -434,7 +475,10 @@ public sealed class DistributedRateLimitingAndHostPipelineTests
                                 return;
                             }
 
-                            if (!HttpMethods.IsGet(context.Request.Method) && !HttpMethods.IsHead(context.Request.Method))
+                            if (
+                                !HttpMethods.IsGet(context.Request.Method)
+                                && !HttpMethods.IsHead(context.Request.Method)
+                            )
                             {
                                 context.Response.StatusCode = StatusCodes.Status404NotFound;
                                 return;
@@ -442,7 +486,11 @@ public sealed class DistributedRateLimitingAndHostPipelineTests
 
                             var isPubliclyServable = Array.Exists(
                                 publiclyServableFilePrefixes,
-                                prefix => context.Request.Path.StartsWithSegments(prefix, StringComparison.OrdinalIgnoreCase)
+                                prefix =>
+                                    context.Request.Path.StartsWithSegments(
+                                        prefix,
+                                        StringComparison.OrdinalIgnoreCase
+                                    )
                             );
                             if (!isPubliclyServable)
                             {
@@ -456,7 +504,10 @@ public sealed class DistributedRateLimitingAndHostPipelineTests
                                 || rawPath.Contains('\\', StringComparison.Ordinal)
                                 || rawPath.Contains('\0', StringComparison.Ordinal)
                                 || !contentTypeProvider.TryGetContentType(rawPath, out var mimeType)
-                                || !mimeType.StartsWith("image/", StringComparison.OrdinalIgnoreCase)
+                                || !mimeType.StartsWith(
+                                    "image/",
+                                    StringComparison.OrdinalIgnoreCase
+                                )
                             )
                             {
                                 context.Response.StatusCode = StatusCodes.Status404NotFound;
@@ -474,8 +525,14 @@ public sealed class DistributedRateLimitingAndHostPipelineTests
                             ContentTypeProvider = contentTypeProvider,
                             OnPrepareResponse = ctx =>
                             {
-                                ctx.Context.Response.Headers["Cross-Origin-Resource-Policy"] = "cross-origin";
-                                if (ctx.File.Name.EndsWith(".svg", StringComparison.OrdinalIgnoreCase))
+                                ctx.Context.Response.Headers["Cross-Origin-Resource-Policy"] =
+                                    "cross-origin";
+                                if (
+                                    ctx.File.Name.EndsWith(
+                                        ".svg",
+                                        StringComparison.OrdinalIgnoreCase
+                                    )
+                                )
                                 {
                                     ctx.Context.Response.Headers["Content-Security-Policy"] =
                                         "default-src 'none'; style-src 'unsafe-inline'; sandbox";
@@ -493,23 +550,46 @@ public sealed class DistributedRateLimitingAndHostPipelineTests
             // Public tenant logo GET & HEAD succeed anonymously with CORP: cross-origin
             var logoResp = await http.GetAsync("/api/files/tenant-logos/club.png");
             logoResp.StatusCode.Should().Be(HttpStatusCode.OK);
-            logoResp.Headers.GetValues("Cross-Origin-Resource-Policy").Should().Equal("cross-origin");
+            logoResp
+                .Headers.GetValues("Cross-Origin-Resource-Policy")
+                .Should()
+                .Equal("cross-origin");
 
-            using var headReq = new HttpRequestMessage(HttpMethod.Head, "/api/files/email-images/banner.png");
+            using var headReq = new HttpRequestMessage(
+                HttpMethod.Head,
+                "/api/files/email-images/banner.png"
+            );
             var headResp = await http.SendAsync(headReq);
             headResp.StatusCode.Should().Be(HttpStatusCode.OK);
-            headResp.Headers.GetValues("Cross-Origin-Resource-Policy").Should().Equal("cross-origin");
+            headResp
+                .Headers.GetValues("Cross-Origin-Resource-Policy")
+                .Should()
+                .Equal("cross-origin");
 
             var svgResp = await http.GetAsync("/api/files/tenant-logos/club.svg");
             svgResp.StatusCode.Should().Be(HttpStatusCode.OK);
-            svgResp.Headers.GetValues("Content-Security-Policy").Single().Should().Contain("sandbox");
+            svgResp
+                .Headers.GetValues("Content-Security-Policy")
+                .Single()
+                .Should()
+                .Contain("sandbox");
 
             // Unknown MIME & traversal & private files return bare 404
-            (await http.GetAsync("/api/files/tenant-logos/bad.exe")).StatusCode.Should().Be(HttpStatusCode.NotFound);
-            (await http.GetAsync("/api/files/tenant-logos/%2e%2e/images/private.png")).StatusCode.Should().Be(HttpStatusCode.NotFound);
-            (await http.GetAsync("/api/files/images/private.png")).StatusCode.Should().Be(HttpStatusCode.NotFound);
-            (await http.GetAsync("/api/files/pdfs/invoice.pdf")).StatusCode.Should().Be(HttpStatusCode.NotFound);
-            (await http.GetAsync("/api/files/profile-images/admin.png")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+            (await http.GetAsync("/api/files/tenant-logos/bad.exe"))
+                .StatusCode.Should()
+                .Be(HttpStatusCode.NotFound);
+            (await http.GetAsync("/api/files/tenant-logos/%2e%2e/images/private.png"))
+                .StatusCode.Should()
+                .Be(HttpStatusCode.NotFound);
+            (await http.GetAsync("/api/files/images/private.png"))
+                .StatusCode.Should()
+                .Be(HttpStatusCode.NotFound);
+            (await http.GetAsync("/api/files/pdfs/invoice.pdf"))
+                .StatusCode.Should()
+                .Be(HttpStatusCode.NotFound);
+            (await http.GetAsync("/api/files/profile-images/admin.png"))
+                .StatusCode.Should()
+                .Be(HttpStatusCode.NotFound);
         }
         finally
         {
@@ -525,18 +605,23 @@ public sealed class DistributedRateLimitingAndHostPipelineTests
         var builder = WebApplication.CreateBuilder(
             new WebApplicationOptions { EnvironmentName = Environments.Production, Args = [] }
         );
+        builder.Configuration.Sources.Clear();
         builder.WebHost.ConfigureKestrel(o => o.Listen(IPAddress.Loopback, 0));
         builder.Services.AddRouting();
-        builder.Services
-            .AddAuthentication("TestHeader")
+        builder
+            .Services.AddAuthentication("TestHeader")
             .AddScheme<AuthenticationSchemeOptions, TestHeaderAuthHandler>("TestHeader", _ => { });
         builder.Services.AddAuthorization(opts =>
         {
             opts.AddPolicy("PlatformAdminPolicy", p => p.RequireClaim("platform_admin", "true"));
         });
-        builder.Services
-            .AddHealthChecks()
-            .AddCheck("internal_sql_host_probe", () => HealthCheckResult.Healthy("sql://internal-host:5432"), tags: ["ready", "deep"]);
+        builder
+            .Services.AddHealthChecks()
+            .AddCheck(
+                "internal_sql_host_probe",
+                () => HealthCheckResult.Healthy("sql://internal-host:5432"),
+                tags: ["ready", "deep"]
+            );
 
         await using var app = builder.Build();
         app.UseAuthentication();
@@ -560,7 +645,9 @@ public sealed class DistributedRateLimitingAndHostPipelineTests
 
             // Unauthenticated /health and /health/deep fail closed 401
             (await http.GetAsync("/health")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
-            (await http.GetAsync("/health/deep")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+            (await http.GetAsync("/health/deep"))
+                .StatusCode.Should()
+                .Be(HttpStatusCode.Unauthorized);
 
             // Regular authenticated user gets 403 on /health/deep
             using var tenantUserReq = new HttpRequestMessage(HttpMethod.Get, "/health/deep");
@@ -572,7 +659,9 @@ public sealed class DistributedRateLimitingAndHostPipelineTests
             platformAdminReq.Headers.Add("X-Test-User", "platform-admin");
             var deepResp = await http.SendAsync(platformAdminReq);
             deepResp.StatusCode.Should().Be(HttpStatusCode.OK);
-            (await deepResp.Content.ReadAsStringAsync()).Should().Contain("internal_sql_host_probe");
+            (await deepResp.Content.ReadAsStringAsync())
+                .Should()
+                .Contain("internal_sql_host_probe");
         }
         finally
         {

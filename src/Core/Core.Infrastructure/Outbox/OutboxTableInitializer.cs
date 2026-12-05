@@ -2,6 +2,8 @@
 #pragma warning disable EF1002
 using Core.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -42,9 +44,21 @@ public class OutboxTableInitializer : IHostedService
                 var dbContext = (BaseDbContext)
                     scope.ServiceProvider.GetRequiredService(contextType);
 
-                // When the context owns outbox migrations (e.g. Identity),
-                // outbox and inbox tables are provisioned through migrations.
-                if (dbContext.OwnsOutboxMigrations)
+                // When the context owns outbox migrations (explicitly via IncludeOutboxInMigrations or
+                // because its EF Core migrations include OutboxMessage), skip pre-creating tables to avoid
+                // colliding with initial migrations (e.g., PostgreSQL 42P07 relation already exists).
+                var migrationOwned =
+                    dbContext.OwnsOutboxMigrations
+                    || (
+                        dbContext.Database.IsRelational()
+                        && dbContext.Database.GetMigrations().Any()
+                        && dbContext
+                            .GetInfrastructure()
+                            .GetService<IDesignTimeModel>()
+                            ?.Model.FindEntityType(typeof(OutboxMessage))
+                            ?.IsTableExcludedFromMigrations() != true
+                    );
+                if (migrationOwned)
                 {
                     _logger.LogDebug(
                         "Skipping outbox table initialization for {ContextType}; schema is migration-owned.",
@@ -85,8 +99,7 @@ public class OutboxTableInitializer : IHostedService
     )
     {
         var providerName = dbContext.Database.ProviderName ?? string.Empty;
-        var schema =
-            dbContext.Model.FindEntityType(typeof(OutboxMessage))?.GetSchema()
+        var schema = dbContext.Model.FindEntityType(typeof(OutboxMessage))?.GetSchema()
             ?? dbContext.Model.GetDefaultSchema();
 
         if (providerName.Contains("SqlServer", StringComparison.OrdinalIgnoreCase))

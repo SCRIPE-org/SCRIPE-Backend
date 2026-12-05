@@ -192,7 +192,9 @@ public sealed class AuthCsrfRelayAndRateLimitHardeningTests
     [Fact]
     public async Task OidcLoginController_Logout_BlocksSubresourceAndUntrustedCrossSiteGet_AllowsSafeNavigate()
     {
-        var logoutMethod = typeof(OidcLoginController).GetMethod(nameof(OidcLoginController.Logout));
+        var logoutMethod = typeof(OidcLoginController).GetMethod(
+            nameof(OidcLoginController.Logout)
+        );
         logoutMethod!.GetCustomAttribute<HttpPostAttribute>().Should().NotBeNull();
 
         var authService = Substitute.For<IAuthenticationService>();
@@ -222,35 +224,32 @@ public sealed class AuthCsrfRelayAndRateLimitHardeningTests
             };
         }
 
-        var imgGet = await CreateController(
-                HttpMethods.Get,
-                r => r.Headers["Sec-Fetch-Dest"] = "image"
+        var imgGet = await CreateController(HttpMethods.Get, r =>
+                r.Headers["Sec-Fetch-Dest"] = "image"
             )
             .Logout("/signed-out");
         imgGet.Should().BeOfTypeAndWhich<ObjectResult>().Subject.StatusCode.Should().Be(403);
 
-        var crossUntrusted = await CreateController(
-                HttpMethods.Get,
-                r =>
-                {
-                    r.Headers["Sec-Fetch-Site"] = "cross-site";
-                    r.Headers["Sec-Fetch-Mode"] = "navigate";
-                    r.Headers["Sec-Fetch-Dest"] = "document";
-                    r.Headers.Origin = "https://evil.example";
-                }
-            )
+        var crossUntrusted = await CreateController(HttpMethods.Get, r =>
+            {
+                r.Headers["Sec-Fetch-Site"] = "cross-site";
+                r.Headers["Sec-Fetch-Mode"] = "navigate";
+                r.Headers["Sec-Fetch-Dest"] = "document";
+                r.Headers.Origin = "https://evil.example";
+            })
             .Logout("/signed-out");
-        crossUntrusted.Should().BeOfTypeAndWhich<ObjectResult>().Subject.StatusCode.Should().Be(403);
+        crossUntrusted
+            .Should()
+            .BeOfTypeAndWhich<ObjectResult>()
+            .Subject.StatusCode.Should()
+            .Be(403);
 
-        var safeNav = await CreateController(
-                HttpMethods.Get,
-                r =>
-                {
-                    r.Headers["Sec-Fetch-Site"] = "same-site";
-                    r.Headers["Sec-Fetch-Mode"] = "navigate";
-                    r.Headers["Sec-Fetch-Dest"] = "document";
-                }
-            )
+        var safeNav = await CreateController(HttpMethods.Get, r =>
+            {
+                r.Headers["Sec-Fetch-Site"] = "same-site";
+                r.Headers["Sec-Fetch-Mode"] = "navigate";
+                r.Headers["Sec-Fetch-Dest"] = "document";
+            })
             .Logout("/signed-out");
         safeNav.Should().BeOfTypeAndWhich<RedirectResult>().Subject.Url.Should().Be("/signed-out");
         await authService.Received(1).SignOutAsync(Arg.Any<HttpContext>(), "OidcSession", null);

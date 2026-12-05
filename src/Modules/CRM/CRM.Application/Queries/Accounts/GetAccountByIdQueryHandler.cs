@@ -137,14 +137,13 @@ public sealed class GetAccountByIdQueryHandler
         }
 
         // 2. Resolve Linked Contacts (with D4 visibility + FLS masking + batch PartyKernel lookups)
-        var contactGrants =
-            await _visibilityPolicy.ResolveActiveGrantsAsync(
-                tenantId.Value,
-                callerUserId.Value,
-                DateTime.UtcNow,
-                CrmGrantEntityType.Contact,
-                ct
-            ) ?? activeGrants;
+        var contactGrants = await _visibilityPolicy.ResolveActiveGrantsAsync(
+            tenantId.Value,
+            callerUserId.Value,
+            DateTime.UtcNow,
+            CrmGrantEntityType.Contact,
+            ct
+        ) ?? activeGrants;
         var contactVisibilityPred = _visibilityPolicy.BuildVisibilityPredicate<CrmContactPartyRef>(
             tenantId.Value,
             callerUserId.Value,
@@ -265,14 +264,13 @@ public sealed class GetAccountByIdQueryHandler
             StringComparer.OrdinalIgnoreCase
         );
 
-        var oppGrants =
-            await _visibilityPolicy.ResolveActiveGrantsAsync(
-                tenantId.Value,
-                callerUserId.Value,
-                DateTime.UtcNow,
-                CrmGrantEntityType.Opportunity,
-                ct
-            ) ?? activeGrants;
+        var oppGrants = await _visibilityPolicy.ResolveActiveGrantsAsync(
+            tenantId.Value,
+            callerUserId.Value,
+            DateTime.UtcNow,
+            CrmGrantEntityType.Opportunity,
+            ct
+        ) ?? activeGrants;
         var oppVisibilityPred = _visibilityPolicy.BuildVisibilityPredicate<CrmOpportunity>(
             tenantId.Value,
             callerUserId.Value,

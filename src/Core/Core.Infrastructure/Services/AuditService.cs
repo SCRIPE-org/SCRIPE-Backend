@@ -147,8 +147,7 @@ public class AuditService : IAuditService
 
         using (var scope = _scopeFactory.CreateScope())
         {
-            var context =
-                scope.ServiceProvider.GetService<IAuditDbContext>()
+            var context = scope.ServiceProvider.GetService<IAuditDbContext>()
                 ?? throw new InvalidOperationException(
                     "Committed entity audit delivery requires an audit database context."
                 );
@@ -174,8 +173,7 @@ public class AuditService : IAuditService
                 // Two outbox workers may deliver the same event concurrently. A fresh context is
                 // required because a failed provider transaction cannot safely issue this check.
                 using var verifyScope = _scopeFactory.CreateScope();
-                var verificationContext =
-                    verifyScope.ServiceProvider.GetService<IAuditDbContext>()
+                var verificationContext = verifyScope.ServiceProvider.GetService<IAuditDbContext>()
                     ?? throw new InvalidOperationException(
                         "Committed entity audit delivery requires an audit database context."
                     );

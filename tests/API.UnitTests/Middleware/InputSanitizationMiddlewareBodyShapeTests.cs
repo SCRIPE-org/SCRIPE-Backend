@@ -606,9 +606,7 @@ public class InputSanitizationMiddlewareBodyShapeTests
         // Sized in InputSanitizationOptions.MaxBodySize against the largest legitimate JSON body in
         // the API. Pinned here because lowering it turns a legitimate custom-field save into a 413 and
         // raising it costs CPU on a body nothing needs to send.
-        new InputSanitizationOptions()
-            .MaxBodySize.Should()
-            .Be(10_485_760);
+        new InputSanitizationOptions().MaxBodySize.Should().Be(10_485_760);
     }
 
     [Fact]

@@ -1,3 +1,6 @@
+using System.Globalization;
+using Core.Application.Abstractions;
+using Core.Domain.Enums;
 using Core.Infrastructure.Architecture;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -34,9 +37,59 @@ public class HrmsModuleSeeder : IModuleSeeder
             await context.Database.MigrateAsync(ct);
         }
 
-        // Add custom seeding logic here:
-        // await MyEntitySeeder.SeedIfEmptyAsync(context, logger, ct);
+        var sequenceGenerator = scope.ServiceProvider.GetService<ISequenceGenerator>();
+        if (sequenceGenerator is not null)
+        {
+            await EnsureEmployeeSequenceFloorsAsync(context, sequenceGenerator, ct);
+        }
 
-        logger.LogInformation("Hrms seeding complete ✅");
+        logger.LogInformation("Hrms seeding complete");
+    }
+
+    private static async Task EnsureEmployeeSequenceFloorsAsync(
+        HrmsDbContext context,
+        ISequenceGenerator sequenceGenerator,
+        CancellationToken ct
+    )
+    {
+        var employeeCodes = await context
+            .StaffMembers.IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(s => s.TenantId.HasValue && s.EmployeeCode.StartsWith("EMP-"))
+            .Select(s => new { TenantId = s.TenantId!.Value, s.EmployeeCode })
+            .ToListAsync(ct);
+
+        var tenantMaxMap = new Dictionary<Guid, long>();
+        foreach (var item in employeeCodes)
+        {
+            var suffix = item.EmployeeCode.AsSpan(4);
+            if (
+                suffix.Length == 6
+                && long.TryParse(
+                    suffix,
+                    NumberStyles.None,
+                    CultureInfo.InvariantCulture,
+                    out var parsed
+                )
+                && parsed > 0
+            )
+            {
+                tenantMaxMap[item.TenantId] = Math.Max(
+                    tenantMaxMap.GetValueOrDefault(item.TenantId),
+                    parsed
+                );
+            }
+        }
+
+        foreach (var (tenantId, floor) in tenantMaxMap)
+        {
+            await sequenceGenerator.EnsureFloorAsync(
+                tenantId,
+                "hrms-employee",
+                floor,
+                SequenceResetPeriod.None,
+                ct
+            );
+        }
     }
 }

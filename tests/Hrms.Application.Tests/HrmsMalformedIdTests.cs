@@ -82,9 +82,22 @@ public sealed class HrmsMalformedIdTests
             unitOfWork,
             Substitute.For<IAdminReader>(),
             Substitute.For<IUserReader>(),
-            Localizer()
+            Substitute.For<IBranchReader>(),
+            Substitute.For<IDepartmentReader>(),
+            Substitute.For<IJobDefinitionRepository>(),
+            Substitute.For<IJobGradeRepository>(),
+            Localizer(),
+            Substitute.For<ICurrentUser>()
         );
-        var command = new UpdateStaffMemberCommand(badId, null, "First", "Last", null, null, true);
+        var command = new UpdateStaffMemberCommand(
+            badId,
+            null,
+            "First",
+            "Last",
+            null,
+            JobTitle: null,
+            IsActive: true
+        );
 
         var act = async () => await handler.Handle(command, CancellationToken.None);
         await act.Should().NotThrowAsync();

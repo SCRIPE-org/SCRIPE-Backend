@@ -65,12 +65,7 @@ public sealed class GetPublicPasswordPolicyQueryHandler
         else if (!string.IsNullOrWhiteSpace(request.TenantCode))
         {
             var tenant = await _tenantRepository.GetByCodeAsync(request.TenantCode.Trim(), ct);
-            if (
-                tenant is not null
-                && tenant.IsActive
-                && !tenant.IsSuspended
-                && !tenant.IsDeleted
-            )
+            if (tenant is not null && tenant.IsActive && !tenant.IsSuspended && !tenant.IsDeleted)
             {
                 resolvedTenantId = tenant.Id;
             }

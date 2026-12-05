@@ -237,10 +237,9 @@ public sealed partial class CloneRoleCommandHandler
             return newRole.Id;
         }
 
-        var txResult =
-            _unitOfWork is not null
-                ? await _unitOfWork.ExecuteInTransactionAsync<Result<Guid>>(PersistCloneAsync, ct)
-                : await PersistCloneAsync(ct);
+        var txResult = _unitOfWork is not null
+            ? await _unitOfWork.ExecuteInTransactionAsync<Result<Guid>>(PersistCloneAsync, ct)
+            : await PersistCloneAsync(ct);
 
         if (txResult.IsFailure)
             return txResult;

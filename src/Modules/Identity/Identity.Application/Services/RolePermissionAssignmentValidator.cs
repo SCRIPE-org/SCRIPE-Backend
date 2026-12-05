@@ -49,7 +49,10 @@ internal static partial class RolePermissionAssignmentValidator
                 {
                     return Error.Validation(
                         ErrorCodes.InvalidId,
-                        localizer["entity.invalidId", new { entity = localizer.Entity("permission") }]
+                        localizer[
+                            "entity.invalidId",
+                            new { entity = localizer.Entity("permission") }
+                        ]
                     );
                 }
 
@@ -74,7 +77,10 @@ internal static partial class RolePermissionAssignmentValidator
                 {
                     return Error.Validation(
                         ErrorCodes.InvalidId,
-                        localizer["entity.invalidId", new { entity = localizer.Entity("permission") }]
+                        localizer[
+                            "entity.invalidId",
+                            new { entity = localizer.Entity("permission") }
+                        ]
                     );
                 }
 
@@ -187,7 +193,11 @@ internal static partial class RolePermissionAssignmentValidator
 
                 var callerRestricted = currentUser
                     .RestrictedFields.Where(kv =>
-                        string.Equals(kv.Key, permission.Resource, StringComparison.OrdinalIgnoreCase)
+                        string.Equals(
+                            kv.Key,
+                            permission.Resource,
+                            StringComparison.OrdinalIgnoreCase
+                        )
                     )
                     .SelectMany(kv => kv.Value)
                     .ToList();

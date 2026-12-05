@@ -143,11 +143,16 @@ public sealed class OidcInteractiveUrlDecouplingTests
         );
         authService
             .AuthenticateAsync(Arg.Any<HttpContext>(), "OidcSession")
-            .Returns(AuthenticateResult.Success(new AuthenticationTicket(principal, "OidcSession")));
+            .Returns(
+                AuthenticateResult.Success(new AuthenticationTicket(principal, "OidcSession"))
+            );
 
         var services = new ServiceCollection();
         services.AddSingleton(authService);
-        var httpContext = new DefaultHttpContext { RequestServices = services.BuildServiceProvider() };
+        var httpContext = new DefaultHttpContext
+        {
+            RequestServices = services.BuildServiceProvider(),
+        };
         httpContext.Request.Method = HttpMethods.Get;
         httpContext.Request.Headers.Cookie = $"{branding.RefreshTokenCookie}=rt-1";
         httpContext.Features.Set(
@@ -167,10 +172,15 @@ public sealed class OidcInteractiveUrlDecouplingTests
         );
 
         var resolver = Substitute.For<ITenantUrlResolver>();
-        resolver.GetFrontendBaseUrlAsync(tenantId, Arg.Any<CancellationToken>()).Returns("https://portal.club.com");
+        resolver
+            .GetFrontendBaseUrlAsync(tenantId, Arg.Any<CancellationToken>())
+            .Returns("https://portal.club.com");
         var config = new ConfigurationBuilder()
             .AddInMemoryCollection(
-                new Dictionary<string, string?> { ["OpenIddict:FrontendBaseUrl"] = "https://auth.scripe.org" }
+                new Dictionary<string, string?>
+                {
+                    ["OpenIddict:FrontendBaseUrl"] = "https://auth.scripe.org",
+                }
             )
             .Build();
 

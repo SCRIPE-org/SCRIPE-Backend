@@ -10,5 +10,7 @@ public sealed record GetUsersQuery(
     int Page = 1,
     int PageSize = 20,
     string? Search = null,
-    bool? IsActive = null
+    bool? IsActive = null,
+    string? SortBy = null,
+    string? SortDirection = null
 ) : IQuery<Result<PagedResult<UserListResponse>>>;

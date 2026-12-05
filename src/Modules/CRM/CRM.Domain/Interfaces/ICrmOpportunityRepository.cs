@@ -35,6 +35,23 @@ public interface ICrmOpportunityRepository : IRepository<CrmOpportunity, Guid>
     );
 
     /// <summary>
+    /// Gets a paged list of opportunities with allowlisted server-side sorting.
+    /// </summary>
+    Task<(IReadOnlyList<CrmOpportunity> Items, int TotalCount)> GetPagedAsync(
+        int page,
+        int pageSize,
+        Expression<Func<CrmOpportunity, bool>>? visibilityFilter,
+        string? search,
+        OpportunityStatus? status,
+        string? stageKey,
+        string? currencyCode,
+        string? sortBy,
+        string? sortDirection,
+        CancellationToken ct = default
+    ) =>
+        GetPagedAsync(page, pageSize, visibilityFilter, search, status, stageKey, currencyCode, ct);
+
+    /// <summary>
     /// Retrieves a single opportunity by ID with EF change tracking enabled for mutations.
     /// </summary>
     /// <param name="id">Unique identifier of the opportunity.</param>

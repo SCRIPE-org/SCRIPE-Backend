@@ -14,7 +14,7 @@ public sealed class ExternalLegacyKeyMapConfiguration
     /// <param name="builder">Entity type builder for <see cref="ExternalLegacyKeyMap"/>.</param>
     public void Configure(EntityTypeBuilder<ExternalLegacyKeyMap> builder)
     {
-        builder.ToTable("external_legacy_key_maps", "datatransfer");
+        builder.ToTable("external_legacy_key_maps");
         builder.HasKey(x => x.Id);
 
         builder.Property(x => x.EntityKey).HasMaxLength(120).IsRequired();

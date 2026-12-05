@@ -24,15 +24,12 @@ public sealed class DynamicVerifiedCorsCredentialsTests
     )
     {
         var corsOptions = new CorsOptions();
-        corsOptions.AddPolicy(
-            "TestPolicy",
-            builder =>
-            {
-                builder.WithOrigins("https://admin.scripe.org").AllowAnyHeader().AllowAnyMethod();
-                if (baseAllowsCredentials)
-                    builder.AllowCredentials();
-            }
-        );
+        corsOptions.AddPolicy("TestPolicy", builder =>
+        {
+            builder.WithOrigins("https://admin.scripe.org").AllowAnyHeader().AllowAnyMethod();
+            if (baseAllowsCredentials)
+                builder.AllowCredentials();
+        });
 
         var evaluator = Substitute.For<IVerifiedOriginEvaluator>();
         evaluator
@@ -51,10 +48,7 @@ public sealed class DynamicVerifiedCorsCredentialsTests
         );
         services.AddSingleton(evaluator);
 
-        var context = new DefaultHttpContext
-        {
-            RequestServices = services.BuildServiceProvider(),
-        };
+        var context = new DefaultHttpContext { RequestServices = services.BuildServiceProvider() };
         context.Request.Headers.Origin = "https://portal.club.org";
 
         var provider = new DynamicVerifiedCorsPolicyProvider(MsOptions.Create(corsOptions));

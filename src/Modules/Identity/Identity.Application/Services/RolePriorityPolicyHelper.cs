@@ -17,7 +17,11 @@ internal static class RolePriorityPolicyHelper
         !string.IsNullOrWhiteSpace(roleCode)
         && (
             string.Equals(roleCode.Trim(), "SUPER_ADMIN", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(roleCode.Trim(), "SYSTEM_SUPER_ADMIN", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(
+                roleCode.Trim(),
+                "SYSTEM_SUPER_ADMIN",
+                StringComparison.OrdinalIgnoreCase
+            )
             || string.Equals(
                 roleCode.Trim(),
                 "PLATFORM_SUPER_ADMIN",
@@ -75,8 +79,9 @@ internal static class RolePriorityPolicyHelper
         CancellationToken ct
     )
     {
-        var targetTenantId =
-            currentUser.EffectiveTenantId ?? currentUser.ContextTenantId ?? currentUser.TenantId;
+        var targetTenantId = currentUser.EffectiveTenantId
+            ?? currentUser.ContextTenantId
+            ?? currentUser.TenantId;
         if (
             !targetTenantId.HasValue
             || targetTenantId.Value == Guid.Empty
@@ -146,7 +151,11 @@ internal static class RolePriorityPolicyHelper
                 .Min();
         }
 
-        if (adminRepository is null || currentUser.Id is not Guid callerId || callerId == Guid.Empty)
+        if (
+            adminRepository is null
+            || currentUser.Id is not Guid callerId
+            || callerId == Guid.Empty
+        )
             return failClosedWhenCallerMissing ? int.MaxValue : null;
 
         var admin = await adminRepository.GetWithRolesAsync(callerId, ct);
@@ -219,13 +228,17 @@ internal static class RolePriorityPolicyHelper
 
         if (callerMinPriority.Value == int.MaxValue || requestedPriority <= callerMinPriority.Value)
         {
-            var minAllowedPriority = callerMinPriority.Value == int.MaxValue
-                ? int.MaxValue
-                : ClampNonProtectedPriority((long)callerMinPriority.Value + 1L);
+            var minAllowedPriority =
+                callerMinPriority.Value == int.MaxValue
+                    ? int.MaxValue
+                    : ClampNonProtectedPriority((long)callerMinPriority.Value + 1L);
 
             return Error.Forbidden(
                 ErrorCodes.RoleInsufficientPriority,
-                localizer["role.insufficientPriority", new { priority = requestedPriority, minPriority = minAllowedPriority }]
+                localizer[
+                    "role.insufficientPriority",
+                    new { priority = requestedPriority, minPriority = minAllowedPriority }
+                ]
             );
         }
 
@@ -251,8 +264,16 @@ internal static class RolePriorityPolicyHelper
         if (memberships.Any(static m => m.Admin is { IsProtected: true }))
             return AccountScopePolicyHelper.Forbidden(localizer);
 
-        if (!callerMinPriority.HasValue || callerMinPriority.Value == int.MaxValue || adminRepository is null)
-            return AccountScopePolicyHelper.Forbidden(localizer, ErrorCodes.RoleInsufficientPriority, "role.insufficientPriority");
+        if (
+            !callerMinPriority.HasValue
+            || callerMinPriority.Value == int.MaxValue
+            || adminRepository is null
+        )
+            return AccountScopePolicyHelper.Forbidden(
+                localizer,
+                ErrorCodes.RoleInsufficientPriority,
+                "role.insufficientPriority"
+            );
 
         var now = DateTime.UtcNow;
         foreach (var memberId in memberships.Select(static m => m.AdminId).Distinct())
@@ -268,7 +289,11 @@ internal static class RolePriorityPolicyHelper
                 ? GetCallerMinActiveRolePriority(memberWithRoles, now)
                 : int.MaxValue;
             if (memberBestPriority <= callerMinPriority.Value)
-                return AccountScopePolicyHelper.Forbidden(localizer, ErrorCodes.RoleInsufficientPriority, "role.insufficientPriority");
+                return AccountScopePolicyHelper.Forbidden(
+                    localizer,
+                    ErrorCodes.RoleInsufficientPriority,
+                    "role.insufficientPriority"
+                );
         }
 
         return Result.Success();

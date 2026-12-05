@@ -20,7 +20,9 @@ public sealed class RequireMfaEnrollmentMiddlewareTests
         context.Request.Path = path;
         context.Response.Body = new MemoryStream();
         var claims = requireEnroll ? new[] { new Claim("mfa_enroll", "true") } : [];
-        context.User = new ClaimsPrincipal(new ClaimsIdentity(claims, authenticationType: "TestJwt"));
+        context.User = new ClaimsPrincipal(
+            new ClaimsIdentity(claims, authenticationType: "TestJwt")
+        );
         return context;
     }
 

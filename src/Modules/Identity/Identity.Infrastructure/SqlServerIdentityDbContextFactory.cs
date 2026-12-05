@@ -19,9 +19,8 @@ public class SqlServerIdentityDbContextFactory
         string connectionString
     )
     {
-        optionsBuilder.UseSqlServer(
-            connectionString,
-            o => o.MigrationsAssembly(typeof(SqlServerIdentityDbContext).Assembly.GetName().Name)
+        optionsBuilder.UseSqlServer(connectionString, o =>
+            o.MigrationsAssembly(typeof(SqlServerIdentityDbContext).Assembly.GetName().Name)
         );
     }
 }

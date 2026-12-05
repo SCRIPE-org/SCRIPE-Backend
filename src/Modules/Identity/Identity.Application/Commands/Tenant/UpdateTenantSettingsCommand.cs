@@ -81,6 +81,7 @@ public sealed record UpdateTenantSettingsCommand(
         || VenueOperatorScopeMode.HasValue
         || AuthenticationMode.HasValue
         || AllowOwnerBreakGlassLocalLogin.HasValue;
+
     /// <summary>Gets or sets the idempotency key for deduplicating duplicate requests.</summary>
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 

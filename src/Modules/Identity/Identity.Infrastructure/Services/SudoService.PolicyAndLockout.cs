@@ -51,8 +51,7 @@ public sealed partial class SudoService
         Guid? ownerTenantId = null;
         if (_securityPolicyService is not null)
         {
-            var admin =
-                await _adminRepository.GetByIdTrackedIgnoreFiltersAsync(adminId, ct)
+            var admin = await _adminRepository.GetByIdTrackedIgnoreFiltersAsync(adminId, ct)
                 ?? await _adminRepository.GetWithRolesAsync(adminId, ct);
             ownerTenantId = admin?.TenantId;
         }
@@ -103,7 +102,10 @@ public sealed partial class SudoService
             await _distributedCache.SetStringAsync(
                 failKey,
                 count.ToString(System.Globalization.CultureInfo.InvariantCulture),
-                new DistributedCacheEntryOptions { AbsoluteExpirationRelativeToNow = lockoutWindow },
+                new DistributedCacheEntryOptions
+                {
+                    AbsoluteExpirationRelativeToNow = lockoutWindow,
+                },
                 ct
             );
 
@@ -119,7 +121,10 @@ public sealed partial class SudoService
                 await _distributedCache.SetStringAsync(
                     BuildLockoutKey(adminId),
                     lockUntil.ToString("O", System.Globalization.CultureInfo.InvariantCulture),
-                    new DistributedCacheEntryOptions { AbsoluteExpirationRelativeToNow = lockoutWindow },
+                    new DistributedCacheEntryOptions
+                    {
+                        AbsoluteExpirationRelativeToNow = lockoutWindow,
+                    },
                     ct
                 );
 
@@ -254,43 +259,5 @@ public sealed partial class SudoService
         }
 
         return false;
-    }
-
-    private async Task<SudoValidationOutcome?> ValidateCachedMethodAgainstCurrentPolicyAsync(
-        Guid adminId,
-        string sessionHash,
-        string ticketJti,
-        string cachedMethodUsed,
-        CancellationToken ct
-    )
-    {
-        var admin = await _adminRepository.GetWithRolesAsync(adminId, ct);
-        if (IsAdminUnavailableForSudo(admin))
-        {
-            await _distributedCache.RemoveAsync(BuildSessionKey(adminId, sessionHash), ct);
-            await _distributedCache.RemoveAsync(BuildTicketKey(ticketJti), ct);
-            return InvalidSudoOutcome(
-                "Identity.SudoRevokedOrExpired",
-                L("sudo.ticketAccountUnavailable", "Sudo ticket is no longer active because the administrator account is unavailable.")
-            );
-        }
-
-        var policyEval = await EvaluateFactorPolicyAsync(admin!, ct);
-        if (!policyEval.AvailableMethods.Contains(cachedMethodUsed, StringComparer.Ordinal))
-        {
-            await _distributedCache.RemoveAsync(BuildSessionKey(adminId, sessionHash), ct);
-            await _distributedCache.RemoveAsync(BuildTicketKey(ticketJti), ct);
-            await _auditService.LogSecurityEventAsync(
-                "SudoPolicyDowngradeRefused",
-                $"AdminId={adminId}; CachedMethod={cachedMethodUsed}; Policy={policyEval.MandatoryFactorPolicy}",
-                ct
-            );
-            return InvalidSudoOutcome(
-                "Identity.SudoPolicyDowngradeRefused",
-                L("sudo.policyDowngradeRefused", "Your elevation factor no longer satisfies your account's mandatory authentication policy. Re-authenticate with your strongest enrolled factor.")
-            );
-        }
-
-        return null;
     }
 }

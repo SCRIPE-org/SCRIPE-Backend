@@ -164,9 +164,7 @@ public sealed class FieldVisibilityRuleValidatorTests
         // Refused while the administrator is present. Stored, it would HIDE its field at runtime --
         // safe, because values are preserved, but completely mystifying to whoever reports the field
         // missing.
-        (await Validate(Reason(), "{ not json"))
-            .Should()
-            .NotBeNull();
+        (await Validate(Reason(), "{ not json")).Should().NotBeNull();
         (await Validate(Reason(), null)).Should().NotBeNull();
         (
             await Validate(
@@ -184,13 +182,9 @@ public sealed class FieldVisibilityRuleValidatorTests
     {
         // Ruling R8. "Show reason when reason = x" is not merely useless, it is unreasonable about: the
         // field's own value would decide whether the field is shown.
-        (await Validate(Reason(), Expression("reason")))
-            .Should()
-            .NotBeNull();
+        (await Validate(Reason(), Expression("reason"))).Should().NotBeNull();
         // Case-insensitively, because that is how every key comparison in this feature works.
-        (await Validate(Reason(), Expression("REASON")))
-            .Should()
-            .NotBeNull();
+        (await Validate(Reason(), Expression("REASON"))).Should().NotBeNull();
     }
 
     [Fact]
@@ -199,9 +193,7 @@ public sealed class FieldVisibilityRuleValidatorTests
         // Ruling R6. The save path demands a value for a required field and a hidden field cannot be
         // supplied by the client, so the record would be permanently unsavable. Same reasoning as Tier
         // 1's required-versus-restricted guard.
-        (await Validate(Reason(required: true), Expression("status")))
-            .Should()
-            .NotBeNull();
+        (await Validate(Reason(required: true), Expression("status"))).Should().NotBeNull();
     }
 
     [Fact]
@@ -209,9 +201,7 @@ public sealed class FieldVisibilityRuleValidatorTests
     {
         // A typo is not caught at evaluation time: an unresolvable operand reads as ABSENT, which never
         // satisfies a comparison, so the target would be hidden on every record with no indication why.
-        (await Validate(Reason(), Expression("stauts")))
-            .Should()
-            .NotBeNull();
+        (await Validate(Reason(), Expression("stauts"))).Should().NotBeNull();
     }
 
     [Fact]

@@ -68,6 +68,10 @@ public static class DependencyInjection
         services.AddScoped<IPriceQuoteOverrideRepository, PriceQuoteOverrideRepository>();
         services.AddScoped<IPriceSnapshotRepository, PriceSnapshotRepository>();
         services.AddScoped<IPriceSnapshotLineRepository, PriceSnapshotLineRepository>();
+        services.AddScoped<
+            Core.Application.Abstractions.ICatalogPricingContract,
+            CatalogPricing.Infrastructure.Services.CatalogPricingContract
+        >();
 
         // Register soft-delete cleanup background job (IAutoRegisteredJob — auto-discovered by all providers)
         services.AddScoped<CatalogPricingSoftDeleteCleanupJob>();

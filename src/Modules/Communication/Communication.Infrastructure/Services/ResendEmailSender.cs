@@ -89,7 +89,9 @@ public sealed partial class ResendEmailSender : IEmailSender
         if (!string.IsNullOrWhiteSpace(settings.Resend.ApiKey))
             return settings.Resend.ApiKey.Trim();
 
-        if (settings.Pass?.TrimStart().StartsWith("re_", StringComparison.OrdinalIgnoreCase) == true)
+        if (
+            settings.Pass?.TrimStart().StartsWith("re_", StringComparison.OrdinalIgnoreCase) == true
+        )
             return settings.Pass.Trim();
 
         return null;
@@ -194,8 +196,8 @@ public sealed partial class ResendEmailSender : IEmailSender
             );
         }
 
-        var (rawFromEmail, rawFromName) =
-            _fromOverride ?? (_settings.FromEmail, _settings.FromName);
+        var (rawFromEmail, rawFromName) = _fromOverride
+            ?? (_settings.FromEmail, _settings.FromName);
         var fromEmail = EmailHeaderSanitizer.SanitizeAddress(rawFromEmail);
         var fromName = EmailSecurityPolicies.SanitizeDisplayName(rawFromName);
         var formattedFrom = string.IsNullOrWhiteSpace(fromName)

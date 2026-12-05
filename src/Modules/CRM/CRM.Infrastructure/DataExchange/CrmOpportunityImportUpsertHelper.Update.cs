@@ -106,8 +106,9 @@ internal static partial class CrmOpportunityImportUpsertHelper
                 )
             )
             {
-                var fromSort =
-                    oppPipeline.Stages.FirstOrDefault(s => s.Id == existing.StageId)?.SortOrder
+                var fromSort = oppPipeline
+                    .Stages.FirstOrDefault(s => s.Id == existing.StageId)
+                    ?.SortOrder
                     ?? 0;
                 var transitionKind =
                     targetStage.SortOrder < fromSort

@@ -19,7 +19,9 @@ namespace Identity.Application.Commands.Passkey;
 /// </summary>
 public sealed partial class VerifyPasskeyAuthenticationHandler
 {
-    private async Task<Result<Identity.Domain.Entities.Admin?>> ResolveAndValidatePasskeyTenantHealthAsync(
+    private async Task<
+        Result<Identity.Domain.Entities.Admin?>
+    > ResolveAndValidatePasskeyTenantHealthAsync(
         Identity.Domain.Entities.Admin admin,
         CancellationToken ct
     )
@@ -42,7 +44,10 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
             if (admin.Tenant is not null)
                 return Result.Success<Identity.Domain.Entities.Admin?>(null);
 
-            _logger.LogWarning("Passkey authentication failed: admin {AdminId} with roles not found.", admin.Id);
+            _logger.LogWarning(
+                "Passkey authentication failed: admin {AdminId} with roles not found.",
+                admin.Id
+            );
             return Error.Unauthorized(ErrorCodes.NotFound, _l.NotFound("admin"));
         }
 
@@ -51,44 +56,6 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
             return tenantError;
 
         return Result.Success<Identity.Domain.Entities.Admin?>(loadedWithRoles);
-    }
-
-    private async Task<Error?> ValidateTenantRecordAsync(
-        Identity.Domain.Entities.Admin loaded,
-        string fallbackUsername,
-        CancellationToken ct
-    )
-    {
-        var auditUsername = loaded.Username ?? fallbackUsername;
-        if (loaded.Tenant is { IsActive: false } or { IsDeleted: true })
-        {
-            await _auditService.LogLoginAttemptAsync(
-                auditUsername,
-                false,
-                true,
-                "Tenant inactive or deleted (passkey)",
-                ct
-            );
-            return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.tenantSuspended"]);
-        }
-
-        if (loaded.Tenant is { IsSuspended: true })
-        {
-            var locKey =
-                loaded.Tenant.SuspensionType == "Canceled"
-                    ? "auth.tenantCanceled"
-                    : "auth.tenantSuspended";
-            await _auditService.LogLoginAttemptAsync(
-                auditUsername,
-                false,
-                true,
-                "Tenant suspended (passkey)",
-                ct
-            );
-            return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l[locKey]);
-        }
-
-        return null;
     }
 
     /// <summary>
@@ -161,7 +128,13 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
             return session.Value.Tokens;
         }
 
-        if (HybridMfaPolicy.RequiresSecondFactor(admin, trustIdpMfa: false, mfaSatisfied: mfaSatisfied))
+        if (
+            HybridMfaPolicy.RequiresSecondFactor(
+                admin,
+                trustIdpMfa: false,
+                mfaSatisfied: mfaSatisfied
+            )
+        )
         {
             var pendingToken = _twoFactorTickets is not null
                 ? await _twoFactorTickets.IssueAsync(admin.Id, "passkey", request.StaySignedIn, ct)
@@ -276,7 +249,9 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
 
         _logger.LogInformation("Admin {AdminId} logged in via passkey (AAL2+)", admin.Id);
 
-        var expiresAt = _jwtService.GetAccessTokenExpiresAtUtc(new DateTimeOffset(now, TimeSpan.Zero));
+        var expiresAt = _jwtService.GetAccessTokenExpiresAtUtc(
+            new DateTimeOffset(now, TimeSpan.Zero)
+        );
         if (expiresAt == default)
         {
             var minutes = _jwtService.ExpiryMinutes > 0 ? _jwtService.ExpiryMinutes : 30;

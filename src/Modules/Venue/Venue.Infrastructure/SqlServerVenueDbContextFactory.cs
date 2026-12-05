@@ -18,9 +18,8 @@ public class SqlServerVenueDbContextFactory : BaseVenueDbContextFactory<SqlServe
         string connectionString
     )
     {
-        optionsBuilder.UseSqlServer(
-            connectionString,
-            o => o.MigrationsAssembly(typeof(SqlServerVenueDbContext).Assembly.GetName().Name)
+        optionsBuilder.UseSqlServer(connectionString, o =>
+            o.MigrationsAssembly(typeof(SqlServerVenueDbContext).Assembly.GetName().Name)
         );
     }
 }

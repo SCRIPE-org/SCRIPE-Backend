@@ -99,54 +99,50 @@ public sealed partial class AstraFlowConcurrencyAndMappingTests
         const int threadCount = 20;
         const int iterationsPerThread = 2000;
 
-        Parallel.For(
-            0,
-            threadCount,
-            threadIdx =>
+        Parallel.For(0, threadCount, threadIdx =>
+        {
+            for (var i = 0; i < iterationsPerThread; i++)
             {
-                for (var i = 0; i < iterationsPerThread; i++)
+                var guid = Guid.NewGuid();
+
+                // Test Encrypt
+                var enc = SecureIdEncryptResolver.Encrypt(guid);
+                if (enc != "stress_" + guid)
                 {
-                    var guid = Guid.NewGuid();
+                    throw new InvalidOperationException($"Mismatch in Encrypt: got {enc}");
+                }
 
-                    // Test Encrypt
-                    var enc = SecureIdEncryptResolver.Encrypt(guid);
-                    if (enc != "stress_" + guid)
-                    {
-                        throw new InvalidOperationException($"Mismatch in Encrypt: got {enc}");
-                    }
+                // Test EncryptNullable
+                var encNull = SecureIdEncryptResolver.EncryptNullable(null);
+                if (encNull is not null)
+                {
+                    throw new InvalidOperationException($"Expected null, got {encNull}");
+                }
 
-                    // Test EncryptNullable
-                    var encNull = SecureIdEncryptResolver.EncryptNullable(null);
-                    if (encNull is not null)
-                    {
-                        throw new InvalidOperationException($"Expected null, got {encNull}");
-                    }
+                var encVal = SecureIdEncryptResolver.EncryptNullable(guid);
+                if (encVal != "stress_" + guid)
+                {
+                    throw new InvalidOperationException(
+                        $"Mismatch in EncryptNullable: got {encVal}"
+                    );
+                }
 
-                    var encVal = SecureIdEncryptResolver.EncryptNullable(guid);
-                    if (encVal != "stress_" + guid)
-                    {
-                        throw new InvalidOperationException(
-                            $"Mismatch in EncryptNullable: got {encVal}"
-                        );
-                    }
+                // Test EncryptNullableString
+                var encStrNull = SecureIdEncryptResolver.EncryptNullableString(null);
+                if (encStrNull != string.Empty)
+                {
+                    throw new InvalidOperationException(
+                        $"Expected string.Empty, got '{encStrNull}'"
+                    );
+                }
 
-                    // Test EncryptNullableString
-                    var encStrNull = SecureIdEncryptResolver.EncryptNullableString(null);
-                    if (encStrNull != string.Empty)
-                    {
-                        throw new InvalidOperationException(
-                            $"Expected string.Empty, got '{encStrNull}'"
-                        );
-                    }
-
-                    // Random re-configuration stress
-                    if (i % 500 == 0)
-                    {
-                        SecureIdEncryptResolver.Configure(new FakeIdEncryptionService("stress_"));
-                    }
+                // Random re-configuration stress
+                if (i % 500 == 0)
+                {
+                    SecureIdEncryptResolver.Configure(new FakeIdEncryptionService("stress_"));
                 }
             }
-        );
+        });
     }
 
     // ══════════════════════════════════════════════════════════════════════

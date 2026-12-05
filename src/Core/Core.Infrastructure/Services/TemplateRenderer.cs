@@ -60,14 +60,11 @@ public sealed class TemplateRenderer : ITemplateRenderer
     {
         var cacheKey = BuildCacheKey(key, language, tenantId);
 
-        var template = await _cache.GetOrCreateAsync(
-            cacheKey,
-            async entry =>
-            {
-                entry.AbsoluteExpirationRelativeToNow = CacheDuration;
-                return await _templateRepository.GetByKeyAsync(key, language, tenantId, ct);
-            }
-        );
+        var template = await _cache.GetOrCreateAsync(cacheKey, async entry =>
+        {
+            entry.AbsoluteExpirationRelativeToNow = CacheDuration;
+            return await _templateRepository.GetByKeyAsync(key, language, tenantId, ct);
+        });
 
         if (template == null || !template.IsActive)
         {
@@ -252,9 +249,7 @@ public sealed class TemplateRenderer : ITemplateRenderer
             JsonValueKind.False => false,
             JsonValueKind.Null or JsonValueKind.Undefined => null,
             JsonValueKind.Object => BuildSafeScriptObject(
-                element
-                    .EnumerateObject()
-                    .ToDictionary(p => p.Name, p => (object)p.Value),
+                element.EnumerateObject().ToDictionary(p => p.Name, p => (object)p.Value),
                 encodeScalarsForHtml,
                 depth + 1
             ),

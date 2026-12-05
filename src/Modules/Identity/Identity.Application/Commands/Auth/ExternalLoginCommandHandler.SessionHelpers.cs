@@ -136,7 +136,10 @@ public sealed partial class ExternalLoginCommandHandler
     {
         if (user.Tenant is not null && user.Tenant.IsSuspended)
         {
-            var locKey = user.Tenant.SuspensionType == "Canceled" ? "auth.tenantCanceled" : "auth.tenantSuspended";
+            var locKey =
+                user.Tenant.SuspensionType == "Canceled"
+                    ? "auth.tenantCanceled"
+                    : "auth.tenantSuspended";
             return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l[locKey]);
         }
 
@@ -163,14 +166,23 @@ public sealed partial class ExternalLoginCommandHandler
             return;
         try
         {
-            await _auditService.LogLoginAttemptAsync(identifier, success, false, reason, CancellationToken.None);
+            await _auditService.LogLoginAttemptAsync(
+                identifier,
+                success,
+                false,
+                reason,
+                CancellationToken.None
+            );
         }
         catch { }
     }
 
     private static string? BuildDisplayName(string? firstName, string? lastName)
     {
-        var combined = string.Join(" ", new[] { firstName, lastName }.Where(p => !string.IsNullOrWhiteSpace(p)));
+        var combined = string.Join(
+            " ",
+            new[] { firstName, lastName }.Where(p => !string.IsNullOrWhiteSpace(p))
+        );
         return string.IsNullOrWhiteSpace(combined) ? null : combined;
     }
 }

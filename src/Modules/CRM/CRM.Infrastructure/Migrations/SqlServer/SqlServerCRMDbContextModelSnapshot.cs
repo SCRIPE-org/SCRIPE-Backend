@@ -18,7 +18,7 @@ namespace CRM.Infrastructure.Migrations.SqlServer
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("crm")
-                .HasAnnotation("ProductVersion", "10.0.14")
+                .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -383,6 +383,7 @@ namespace CRM.Infrastructure.Migrations.SqlServer
 
                     b.Property<string>("ResponsePayloadJson")
                         .IsRequired()
+                        .HasMaxLength(64000)
                         .HasColumnType("nvarchar(max)")
                         .HasColumnName("ResponsePayloadJson");
 
@@ -1184,7 +1185,6 @@ namespace CRM.Infrastructure.Migrations.SqlServer
             modelBuilder.Entity("CRM.Domain.Entities.CrmPipeline", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("Id");
 
@@ -1257,6 +1257,7 @@ namespace CRM.Infrastructure.Migrations.SqlServer
                         .HasColumnName("Notes");
 
                     b.Property<string>("PropertiesJson")
+                        .HasMaxLength(16000)
                         .HasColumnType("nvarchar(max)")
                         .HasColumnName("PropertiesJson");
 
@@ -1271,6 +1272,7 @@ namespace CRM.Infrastructure.Migrations.SqlServer
                         .HasColumnName("TenantId");
 
                     b.Property<string>("TransitionsJson")
+                        .HasMaxLength(64000)
                         .HasColumnType("nvarchar(max)")
                         .HasColumnName("TransitionsJson");
 
@@ -1293,7 +1295,6 @@ namespace CRM.Infrastructure.Migrations.SqlServer
             modelBuilder.Entity("CRM.Domain.Entities.CrmPipelineRule", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("Id");
 
@@ -1387,7 +1388,6 @@ namespace CRM.Infrastructure.Migrations.SqlServer
             modelBuilder.Entity("CRM.Domain.Entities.CrmPipelineStage", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("Id");
 
@@ -1521,7 +1521,6 @@ namespace CRM.Infrastructure.Migrations.SqlServer
             modelBuilder.Entity("CRM.Domain.Entities.CrmPipelineTransition", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("Id");
 

@@ -93,15 +93,14 @@ public sealed class GetAccountDossierQueryHandler
         IReadOnlyList<SetupCustomFieldDto> customFields = [];
         if (_customFieldService is not null)
         {
-            customFields =
-                (
-                    await _customFieldService.GetFieldsForSetupAsync(
-                        "identity.admin",
-                        admin.Id,
-                        admin.TenantId,
-                        ct
-                    )
-                ) ?? [];
+            customFields = (
+                await _customFieldService.GetFieldsForSetupAsync(
+                    "identity.admin",
+                    admin.Id,
+                    admin.TenantId,
+                    ct
+                )
+            ) ?? [];
         }
 
         var clubAffiliation =

@@ -33,16 +33,13 @@ namespace PartyKernel.Infrastructure.Migrations.PostgreSql
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey(
-                        "PK_PartyLookupSearchTerms",
-                        x => new
-                        {
-                            x.party_id,
-                            x.field_key,
-                            x.profile_version,
-                            x.term,
-                        }
-                    );
+                    table.PrimaryKey("PK_PartyLookupSearchTerms", x => new
+                    {
+                        x.party_id,
+                        x.field_key,
+                        x.profile_version,
+                        x.term,
+                    });
                     table.ForeignKey(
                         name: "FK_PartyLookupSearchTerms_parties_party_id",
                         column: x => x.party_id,

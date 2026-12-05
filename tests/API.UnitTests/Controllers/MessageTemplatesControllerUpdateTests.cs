@@ -24,10 +24,7 @@ public sealed class MessageTemplatesControllerUpdateTests
         UpdateMessageTemplateCommand? capturedCommand = null;
 
         mediator
-            .Send(
-                Arg.Any<UpdateMessageTemplateCommand>(),
-                Arg.Any<CancellationToken>()
-            )
+            .Send(Arg.Any<UpdateMessageTemplateCommand>(), Arg.Any<CancellationToken>())
             .Returns(callInfo =>
             {
                 capturedCommand = callInfo.Arg<UpdateMessageTemplateCommand>();

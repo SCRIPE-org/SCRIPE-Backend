@@ -206,9 +206,7 @@ public static partial class EmailSecurityPolicies
             return "application/octet-stream";
 
         var mediaType = singleLine.Split(';', 2)[0].Trim();
-        return ValidMimeTypeRegex().IsMatch(mediaType)
-            ? mediaType
-            : "application/octet-stream";
+        return ValidMimeTypeRegex().IsMatch(mediaType) ? mediaType : "application/octet-stream";
     }
 
     private static bool HasControlCharacters(string value)
@@ -233,6 +231,9 @@ public static partial class EmailSecurityPolicies
     [GeneratedRegex(@"[\""\\/:;*?<>|]+", RegexOptions.CultureInvariant)]
     private static partial Regex AttachmentMetaInvalidRegex();
 
-    [GeneratedRegex(@"^[a-zA-Z0-9!#$&^_.+-]+/[a-zA-Z0-9!#$&^_.+-]+$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(
+        @"^[a-zA-Z0-9!#$&^_.+-]+/[a-zA-Z0-9!#$&^_.+-]+$",
+        RegexOptions.CultureInvariant
+    )]
     private static partial Regex ValidMimeTypeRegex();
 }

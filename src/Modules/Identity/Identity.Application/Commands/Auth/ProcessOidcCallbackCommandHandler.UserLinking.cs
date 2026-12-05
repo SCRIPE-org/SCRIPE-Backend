@@ -70,17 +70,18 @@ public sealed partial class ProcessOidcCallbackCommandHandler
         if (string.IsNullOrEmpty(email))
             return default;
 
-        var (existingUser, failure) = await ExternalProviderTenantPolicy.ResolveUserForAutoLinkAsync(
-            _userRepository,
-            _tenantRepository,
-            email,
-            userInfo.TenantId,
-            userInfo.TargetTenantId,
-            _l["auth.forbidden"],
-            ct,
-            userInfo.ProviderName,
-            _idpRepository
-        );
+        var (existingUser, failure) =
+            await ExternalProviderTenantPolicy.ResolveUserForAutoLinkAsync(
+                _userRepository,
+                _tenantRepository,
+                email,
+                userInfo.TenantId,
+                userInfo.TargetTenantId,
+                _l["auth.forbidden"],
+                ct,
+                userInfo.ProviderName,
+                _idpRepository
+            );
         if (failure is not null)
             return new LinkAttempt(null, failure);
         if (existingUser is null)

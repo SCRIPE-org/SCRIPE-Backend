@@ -330,6 +330,10 @@ namespace Finance.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId", "SchedulableResourceId");
 
+                    b.HasIndex("TenantId", "SourceReference")
+                        .IsUnique()
+                        .HasFilter("\"TENANT_ID\" IS NOT NULL AND \"SOURCE_REFERENCE\" IS NOT NULL");
+
                     b.ToTable("CUSTOMER_INVOICES", "FINANCE");
                 });
 

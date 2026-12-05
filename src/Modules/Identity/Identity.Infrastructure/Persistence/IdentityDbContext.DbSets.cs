@@ -122,6 +122,10 @@ public abstract partial class IdentityDbContext
     /// <summary>Gets the user notification preferences set.</summary>
     public DbSet<NotificationPreference> NotificationPreferences => Set<NotificationPreference>();
 
+    /// <summary>Gets the durable notification dispatch idempotency records set.</summary>
+    public DbSet<NotificationDispatchRecord> NotificationDispatchRecords =>
+        Set<NotificationDispatchRecord>();
+
     // Unified Identity System
 
     /// <summary>Gets the linked external SSO login mappings set.</summary>

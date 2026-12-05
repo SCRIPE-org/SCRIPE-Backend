@@ -14,7 +14,11 @@ public sealed record NotificationPushDto(
     string Type,
     string Category,
     string? ActionUrl,
-    DateTime CreatedAt
+    DateTime CreatedAt,
+    string? TitleEn = null,
+    string? TitleAr = null,
+    string? BodyEn = null,
+    string? BodyAr = null
 );
 
 // ─── Responses ───────────────────────────────────────────────
@@ -32,7 +36,11 @@ public sealed record NotificationResponse(
     DateTime? ReadAt,
     string? ActionUrl,
     string? MetadataJson,
-    DateTime CreatedAt
+    DateTime CreatedAt,
+    string? TitleEn = null,
+    string? TitleAr = null,
+    string? BodyEn = null,
+    string? BodyAr = null
 );
 
 /// <summary>

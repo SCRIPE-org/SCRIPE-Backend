@@ -182,8 +182,7 @@ public sealed class AdminLandingResolutionServiceTests
         string[]? permissions = null
     )
     {
-        var flags =
-            unlockedFlags
+        var flags = unlockedFlags
             ?? new HashSet<string>(
                 ["Venue.Enabled", "CRM.Enabled"],
                 StringComparer.OrdinalIgnoreCase

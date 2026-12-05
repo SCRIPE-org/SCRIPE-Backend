@@ -45,8 +45,7 @@ internal static class RoleWorkspaceEntryPolicyHelper
             );
         }
 
-        var role =
-            await roleRepository.GetWithPermissionsAsync(decryptedId.Value, ct)
+        var role = await roleRepository.GetWithPermissionsAsync(decryptedId.Value, ct)
             ?? await roleRepository.GetByIdAsync(decryptedId.Value, ct)
             ?? await roleRepository.GetByIdIgnoringFiltersAsync(decryptedId.Value, ct);
 

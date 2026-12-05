@@ -92,7 +92,10 @@ public sealed partial class AdminLoginCommandHandler
                 if (originErr is not null)
                 {
                     originMismatchError ??= originErr;
-                    ConstantTimePasswordVerificationHelper.VerifyDummy(_passwordHasher, request.Password);
+                    ConstantTimePasswordVerificationHelper.VerifyDummy(
+                        _passwordHasher,
+                        request.Password
+                    );
                     continue;
                 }
             }
@@ -108,14 +111,20 @@ public sealed partial class AdminLoginCommandHandler
             if (ssoErr is not null)
             {
                 ssoOnlyRejectionError ??= ssoErr;
-                ConstantTimePasswordVerificationHelper.VerifyDummy(_passwordHasher, request.Password);
+                ConstantTimePasswordVerificationHelper.VerifyDummy(
+                    _passwordHasher,
+                    request.Password
+                );
                 continue;
             }
 
             // ── Lockout check ────────────────────────────────────────────────────
             if (candidate.LockoutEnd.HasValue && candidate.LockoutEnd > DateTime.UtcNow)
             {
-                ConstantTimePasswordVerificationHelper.VerifyDummy(_passwordHasher, request.Password);
+                ConstantTimePasswordVerificationHelper.VerifyDummy(
+                    _passwordHasher,
+                    request.Password
+                );
                 workspaceResults.Add(
                     (candidate, PwdVerified: false, IsLocked: true, candidate.LockoutEnd)
                 );
@@ -124,7 +133,10 @@ public sealed partial class AdminLoginCommandHandler
 
             if (!candidate.IsAccountActivated || string.IsNullOrEmpty(candidate.PasswordHash))
             {
-                ConstantTimePasswordVerificationHelper.VerifyDummy(_passwordHasher, request.Password);
+                ConstantTimePasswordVerificationHelper.VerifyDummy(
+                    _passwordHasher,
+                    request.Password
+                );
                 workspaceResults.Add((candidate, PwdVerified: false, IsLocked: false, null));
                 continue;
             }
@@ -259,32 +271,11 @@ public sealed partial class AdminLoginCommandHandler
             }
         }
 
-        // ── Build workspace list for picker (all workspaces, mixed states) ───────
-        var workspaces = workspaceResults
-            .Select(r => ToWorkspaceChoiceDto(r.Admin, r.PwdVerified, r.IsLocked, r.LockedUntil))
-            .ToList();
-
-        try
-        {
-            await _auditService.LogLoginAttemptAsync(
-                request.Identifier,
-                false,
-                false,
-                $"Hybrid workspace picker — {workspaceResults.Count} total, {passwordVerifiedAdmins.Count} password-verified",
-                ct
-            );
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Failed to log hybrid workspace picker login audit event");
-        }
-
-        return new TokenResponse(
-            AccessToken: null!,
-            RefreshToken: null!,
-            ExpiresAt: DateTime.MinValue,
-            RequiresWorkspaceSelection: true,
-            AvailableWorkspaces: workspaces
+        return await BuildWorkspacePickerResponseAsync(
+            request,
+            workspaceResults,
+            passwordVerifiedAdmins,
+            ct
         );
     }
 }

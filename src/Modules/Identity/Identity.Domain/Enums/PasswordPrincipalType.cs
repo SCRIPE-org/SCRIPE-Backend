@@ -9,5 +9,5 @@ public enum PasswordPrincipalType
     Admin = 0,
 
     /// <summary>End user / athlete / customer (<see cref="Entities.User"/>).</summary>
-    User = 1
+    User = 1,
 }

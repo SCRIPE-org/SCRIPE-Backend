@@ -20,12 +20,34 @@ public class FacilityResourceProfileRepository
         : base(context) { }
 
     /// <inheritdoc />
-    public async Task<(IReadOnlyList<FacilityResourceProfile> Items, int TotalCount)> GetPagedAsync(
+    public Task<(IReadOnlyList<FacilityResourceProfile> Items, int TotalCount)> GetPagedAsync(
         int page,
         int pageSize,
         string? search = null,
         Guid? facilityId = null,
         IReadOnlyCollection<Guid>? allowedIds = null,
+        CancellationToken ct = default
+    ) =>
+        GetPagedAsync(
+            page,
+            pageSize,
+            search,
+            facilityId,
+            allowedIds,
+            sortBy: null,
+            sortDirection: null,
+            ct
+        );
+
+    /// <inheritdoc />
+    public async Task<(IReadOnlyList<FacilityResourceProfile> Items, int TotalCount)> GetPagedAsync(
+        int page,
+        int pageSize,
+        string? search,
+        Guid? facilityId,
+        IReadOnlyCollection<Guid>? allowedIds,
+        string? sortBy,
+        string? sortDirection,
         CancellationToken ct = default
     )
     {
@@ -54,13 +76,45 @@ public class FacilityResourceProfileRepository
 
         var totalCount = await query.CountAsync(ct);
 
-        var items = await query
-            .OrderByDescending(e => e.CreatedAt)
+        var items = await ApplySort(query, sortBy, sortDirection)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .ToListAsync(ct);
 
         return (items, totalCount);
+    }
+
+    private static IOrderedQueryable<FacilityResourceProfile> ApplySort(
+        IQueryable<FacilityResourceProfile> query,
+        string? sortBy,
+        string? sortDirection
+    )
+    {
+        var descending = !string.Equals(
+            sortDirection?.Trim(),
+            "asc",
+            StringComparison.OrdinalIgnoreCase
+        );
+
+        return (sortBy?.Trim().ToLowerInvariant()) switch
+        {
+            "code" => descending
+                ? query.OrderByDescending(e => e.Code).ThenBy(e => e.Id)
+                : query.OrderBy(e => e.Code).ThenBy(e => e.Id),
+            "name" => descending
+                ? query.OrderByDescending(e => e.Name).ThenBy(e => e.Id)
+                : query.OrderBy(e => e.Name).ThenBy(e => e.Id),
+            "resourcekindcode" => descending
+                ? query.OrderByDescending(e => e.ResourceKindCode).ThenBy(e => e.Id)
+                : query.OrderBy(e => e.ResourceKindCode).ThenBy(e => e.Id),
+            "isactive" or "status" => descending
+                ? query.OrderByDescending(e => e.IsActive).ThenBy(e => e.Id)
+                : query.OrderBy(e => e.IsActive).ThenBy(e => e.Id),
+            "createdat" => descending
+                ? query.OrderByDescending(e => e.CreatedAt).ThenBy(e => e.Id)
+                : query.OrderBy(e => e.CreatedAt).ThenBy(e => e.Id),
+            _ => query.OrderByDescending(e => e.CreatedAt).ThenBy(e => e.Id),
+        };
     }
 
     /// <inheritdoc />

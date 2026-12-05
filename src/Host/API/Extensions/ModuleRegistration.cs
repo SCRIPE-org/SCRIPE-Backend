@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using Academy.Infrastructure;
 using Analytics.Infrastructure;
 using CatalogPricing.Infrastructure;
 using Communication.Infrastructure;
@@ -20,6 +21,7 @@ using Microsoft.Extensions.Configuration;
 using OrganizationCore.Infrastructure;
 using PartyKernel.Infrastructure;
 using Plugins.Infrastructure;
+using SportsCore.Infrastructure;
 using Venue.Infrastructure;
 using WorkManagement.Infrastructure;
 
@@ -81,11 +83,19 @@ public static class ModuleRegistration
             isMonolith || moduleName.Equals("OrganizationCore", StringComparison.OrdinalIgnoreCase);
         var mediaActive =
             isMonolith || moduleName.Equals("Media", StringComparison.OrdinalIgnoreCase);
+        var hrmsActive =
+            isMonolith || moduleName.Equals("Hrms", StringComparison.OrdinalIgnoreCase);
         var financeActive =
             isMonolith || moduleName.Equals("Finance", StringComparison.OrdinalIgnoreCase);
         var catalogPricingActive =
             isMonolith || moduleName.Equals("CatalogPricing", StringComparison.OrdinalIgnoreCase);
         var crmActive = isMonolith || moduleName.Equals("CRM", StringComparison.OrdinalIgnoreCase);
+        var academyActive =
+            isMonolith || moduleName.Equals("Academy", StringComparison.OrdinalIgnoreCase);
+        var sportsCoreActive =
+            isMonolith
+            || moduleName.Equals("SportsCore", StringComparison.OrdinalIgnoreCase)
+            || academyActive;
 
         if (identityActive != customFieldsActive)
         {
@@ -167,6 +177,69 @@ public static class ModuleRegistration
                 "FATAL: CRM module is active but PartyKernel is not. "
                     + "CRM requires PartyKernel services for party reference and synchronization fail-closed. "
                     + $"Add \"PartyKernel\" to Architecture:ServerRoles:{rawModuleName}:Services, or run monolith."
+            );
+        }
+
+        if (academyActive && !sportsCoreActive)
+        {
+            throw new InvalidOperationException(
+                "FATAL: Academy module is active but SportsCore is not. "
+                    + "Academy requires SportsCore's ISportsCoreContract fail-closed. "
+                    + $"Add \"SportsCore\" to Architecture:ServerRoles:{rawModuleName}:Services, or run monolith."
+            );
+        }
+
+        if (academyActive && !partyKernelActive)
+        {
+            throw new InvalidOperationException(
+                "FATAL: Academy module is active but PartyKernel is not. "
+                    + "Academy athlete/guardian registration requires PartyKernel's IPartyKernelContract fail-closed. "
+                    + $"Add \"PartyKernel\" to Architecture:ServerRoles:{rawModuleName}:Services, or run monolith."
+            );
+        }
+
+        if (academyActive && !organizationCoreActive)
+        {
+            throw new InvalidOperationException(
+                "FATAL: Academy module is active but OrganizationCore is not. "
+                    + "Academy session scheduling requires OrganizationCore's IBranchOperationsReader fail-closed. "
+                    + $"Add \"OrganizationCore\" to Architecture:ServerRoles:{rawModuleName}:Services, or run monolith."
+            );
+        }
+
+        if (hrmsActive && !organizationCoreActive)
+        {
+            throw new InvalidOperationException(
+                "FATAL: Hrms module is active but OrganizationCore is not. "
+                    + "Hrms requires OrganizationCore's IBranchReader and IDepartmentReader fail-closed. "
+                    + $"Add \"OrganizationCore\" to Architecture:ServerRoles:{rawModuleName}:Services, or run monolith."
+            );
+        }
+
+        if (academyActive && !hrmsActive)
+        {
+            throw new InvalidOperationException(
+                "FATAL: Academy module is active but Hrms is not. "
+                    + "Academy coaching/roster/session workflows require Hrms's IStaffReader fail-closed. "
+                    + $"Add \"Hrms\" to Architecture:ServerRoles:{rawModuleName}:Services, or run monolith."
+            );
+        }
+
+        if (academyActive && !catalogPricingActive)
+        {
+            throw new InvalidOperationException(
+                "FATAL: Academy module is active but CatalogPricing is not. "
+                    + "Academy governed enrollment requires CatalogPricing's ICatalogPricingContract fail-closed. "
+                    + $"Add \"CatalogPricing\" to Architecture:ServerRoles:{rawModuleName}:Services, or run monolith."
+            );
+        }
+
+        if (academyActive && !financeActive)
+        {
+            throw new InvalidOperationException(
+                "FATAL: Academy module is active but Finance is not. "
+                    + "Academy enrollment billing and fee receivables require Finance's IFinanceContract fail-closed. "
+                    + $"Add \"Finance\" to Architecture:ServerRoles:{rawModuleName}:Services, or run monolith."
             );
         }
 
@@ -283,6 +356,22 @@ public static class ModuleRegistration
         {
             mediatorAssemblies.Add(typeof(DataTransfer.Application.DependencyInjection));
             builder.Services.AddDataTransferModule(builder.Configuration);
+        }
+
+        if (isMonolith || moduleName.Equals("Academy", StringComparison.OrdinalIgnoreCase))
+        {
+            mediatorAssemblies.Add(typeof(Academy.Application.DependencyInjection));
+            builder.Services.AddAcademyModule(builder.Configuration);
+        }
+
+        if (
+            isMonolith
+            || moduleName.Equals("SportsCore", StringComparison.OrdinalIgnoreCase)
+            || moduleName.Equals("Academy", StringComparison.OrdinalIgnoreCase)
+        )
+        {
+            mediatorAssemblies.Add(typeof(SportsCore.Application.DependencyInjection));
+            builder.Services.AddSportsCoreModule(builder.Configuration);
         }
 
         // Register Core Application after all active module services. Its generated

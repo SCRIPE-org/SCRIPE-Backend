@@ -123,7 +123,11 @@ public static class PermissionCatalogFeatureGateExtensions
 
         return catalog
             .GetAll()
-            .Where(p => !p.PlatformOnly && p.IsGloballyAvailable && !string.IsNullOrWhiteSpace(p.RequiredModule))
+            .Where(p =>
+                !p.PlatformOnly
+                && p.IsGloballyAvailable
+                && !string.IsNullOrWhiteSpace(p.RequiredModule)
+            )
             .Select(p => p.RequiredModule!)
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();

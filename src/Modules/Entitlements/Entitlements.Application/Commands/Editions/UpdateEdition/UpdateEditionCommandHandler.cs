@@ -107,10 +107,7 @@ public sealed class UpdateEditionCommandHandler : IRequestHandler<UpdateEditionC
             if (minPaidTier.HasValue && finalTier >= minPaidTier.Value)
             {
                 // Silently override: force free to TierLevel = minPaidTier - 1 (minimum 0).
-                request = request with
-                {
-                    TierLevel = Math.Max(0, minPaidTier.Value - 1),
-                };
+                request = request with { TierLevel = Math.Max(0, minPaidTier.Value - 1) };
             }
         }
 

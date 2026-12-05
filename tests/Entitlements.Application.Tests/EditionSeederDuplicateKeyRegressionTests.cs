@@ -55,8 +55,7 @@ public sealed partial class EditionSeederDuplicateKeyRegressionTests
             var block = source.Substring(openBraceIndex + 1, closeBraceIndex - openBraceIndex - 1);
             var blockOffset = openBraceIndex + 1;
 
-            var methodName =
-                methodMatches.LastOrDefault(m => m.Index < dictMatch.Index).Name
+            var methodName = methodMatches.LastOrDefault(m => m.Index < dictMatch.Index).Name
                 ?? "<unknown method>";
 
             var seen = new Dictionary<string, int>();

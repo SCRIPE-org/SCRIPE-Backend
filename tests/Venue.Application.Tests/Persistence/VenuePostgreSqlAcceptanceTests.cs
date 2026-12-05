@@ -219,17 +219,14 @@ public sealed class VenuePostgreSqlAcceptanceTests
             var winners = await Task.WhenAll(firstTask, secondTask);
 
             Assert.Equal(winners[0].Id, winners[1].Id);
-            Assert.All(
-                winners,
-                winner =>
-                {
-                    Assert.Equal(tenantId, winner.TenantId);
-                    Assert.Equal(resourceId, winner.ResourceId);
-                    Assert.Equal(bucketStartUtc, winner.BucketStartUtc);
-                    Assert.Equal(0, winner.ConsumedQuantity);
-                    Assert.Equal(0, winner.Version);
-                }
-            );
+            Assert.All(winners, winner =>
+            {
+                Assert.Equal(tenantId, winner.TenantId);
+                Assert.Equal(resourceId, winner.ResourceId);
+                Assert.Equal(bucketStartUtc, winner.BucketStartUtc);
+                Assert.Equal(0, winner.ConsumedQuantity);
+                Assert.Equal(0, winner.Version);
+            });
 
             await using var verification = CreateContext(connectionString, tenantId, actorId);
             Assert.Single(
@@ -455,14 +452,11 @@ public sealed class VenuePostgreSqlAcceptanceTests
                 .Where(row => row.TenantId == tenantId && row.ResourceId == resourceId)
                 .ToListAsync();
             Assert.Equal(2, buckets.Count);
-            Assert.All(
-                buckets,
-                bucket =>
-                {
-                    Assert.Equal(1, bucket.ConsumedQuantity);
-                    Assert.Equal(1, bucket.Version);
-                }
-            );
+            Assert.All(buckets, bucket =>
+            {
+                Assert.Equal(1, bucket.ConsumedQuantity);
+                Assert.Equal(1, bucket.Version);
+            });
             Assert.Equal(
                 2,
                 await verification
@@ -667,15 +661,12 @@ public sealed class VenuePostgreSqlAcceptanceTests
                 );
 
                 Assert.Equal(2, holdConversionBarrier.ArrivalCount);
-                Assert.All(
-                    concurrentResults,
-                    result =>
-                    {
-                        Assert.True(result.IsSuccess);
-                        Assert.Equal(reservationToken, result.Value.ReservationId);
-                        Assert.Equal(holdId.ToString("D"), result.Value.BookingHoldId);
-                    }
-                );
+                Assert.All(concurrentResults, result =>
+                {
+                    Assert.True(result.IsSuccess);
+                    Assert.Equal(reservationToken, result.Value.ReservationId);
+                    Assert.Equal(holdId.ToString("D"), result.Value.BookingHoldId);
+                });
             }
 
             // A new context models a retry after the first response was lost.
@@ -759,9 +750,8 @@ public sealed class VenuePostgreSqlAcceptanceTests
                     == typeof(ReservationCommercialSnapshotBoundEvent).AssemblyQualifiedName
                 )
                 .ToListAsync();
-            Assert.Single(
-                handoffMessages,
-                row => row.Content.Contains(reservationId.ToString("D"))
+            Assert.Single(handoffMessages, row =>
+                row.Content.Contains(reservationId.ToString("D"))
             );
             await quotaCounter
                 .Received(1)
@@ -1177,9 +1167,8 @@ public sealed class VenuePostgreSqlAcceptanceTests
                         == typeof(ReservationCommercialSnapshotBoundEvent).AssemblyQualifiedName
                     )
                     .ToListAsync();
-                Assert.Single(
-                    outboxMessages,
-                    row => row.Content.Contains(reservationId.ToString("D"))
+                Assert.Single(outboxMessages, row =>
+                    row.Content.Contains(reservationId.ToString("D"))
                 );
 
                 await quotaCounter
@@ -1538,14 +1527,11 @@ public sealed class VenuePostgreSqlAcceptanceTests
                 .Where(row => row.TenantId == tenantId && row.ResourceId == resourceId)
                 .ToListAsync();
             Assert.Equal(2, buckets.Count);
-            Assert.All(
-                buckets,
-                bucket =>
-                {
-                    Assert.Equal(0, bucket.ConsumedQuantity);
-                    Assert.Equal(1, bucket.Version);
-                }
-            );
+            Assert.All(buckets, bucket =>
+            {
+                Assert.Equal(0, bucket.ConsumedQuantity);
+                Assert.Equal(1, bucket.Version);
+            });
             var releaseEntries = await verification
                 .CapacityLedgerEntries.AsNoTracking()
                 .Where(row =>
@@ -1824,13 +1810,11 @@ public sealed class VenuePostgreSqlAcceptanceTests
                 .Where(auditEvent => auditEvent is not null)
                 .Cast<EntityChangeAuditCommittedEvent>()
                 .ToArray();
-            Assert.Single(
-                payloads,
-                auditEvent => auditEvent.AuditLog.EntityId == committedResource.Id.ToString()
+            Assert.Single(payloads, auditEvent =>
+                auditEvent.AuditLog.EntityId == committedResource.Id.ToString()
             );
-            var retryEvent = Assert.Single(
-                payloads,
-                auditEvent => auditEvent.AuditLog.EntityId == retriedResource.Id.ToString()
+            var retryEvent = Assert.Single(payloads, auditEvent =>
+                auditEvent.AuditLog.EntityId == retriedResource.Id.ToString()
             );
             Assert.Equal(pendingEventId, retryEvent.EventId);
         }
@@ -1935,21 +1919,17 @@ public sealed class VenuePostgreSqlAcceptanceTests
                 .Cast<EntityChangeAuditCommittedEvent>()
                 .Select(auditEvent => auditEvent.AuditLog)
                 .ToArray();
-            Assert.Contains(
-                auditPayloads,
-                audit =>
-                    audit.EventType == AuditEventTypes.Create
-                    && audit.EntityId == committedResource.Id.ToString()
+            Assert.Contains(auditPayloads, audit =>
+                audit.EventType == AuditEventTypes.Create
+                && audit.EntityId == committedResource.Id.ToString()
             );
-            Assert.Contains(
-                auditPayloads,
-                audit =>
-                    audit.EventType == AuditEventTypes.Update
-                    && audit.EntityId == committedResource.Id.ToString()
-                    && audit.NewValues!.Contains(
-                        "Synthetic transaction audit committed update",
-                        StringComparison.Ordinal
-                    )
+            Assert.Contains(auditPayloads, audit =>
+                audit.EventType == AuditEventTypes.Update
+                && audit.EntityId == committedResource.Id.ToString()
+                && audit.NewValues!.Contains(
+                    "Synthetic transaction audit committed update",
+                    StringComparison.Ordinal
+                )
             );
         }
         finally
@@ -2591,14 +2571,11 @@ public sealed class VenuePostgreSqlAcceptanceTests
                 .Where(row => row.TenantId == tenantId && row.ResourceId == resourceId)
                 .ToListAsync();
             Assert.Equal(2, buckets.Count);
-            Assert.All(
-                buckets,
-                bucket =>
-                {
-                    Assert.Equal(0, bucket.ConsumedQuantity);
-                    Assert.Equal(1, bucket.Version);
-                }
-            );
+            Assert.All(buckets, bucket =>
+            {
+                Assert.Equal(0, bucket.ConsumedQuantity);
+                Assert.Equal(1, bucket.Version);
+            });
             var releases = await verification
                 .CapacityLedgerEntries.AsNoTracking()
                 .Where(row =>
@@ -3329,14 +3306,11 @@ public sealed class VenueSqlServerAcceptanceTests
                 .Where(row => row.TenantId == tenantId && row.ResourceId == resourceId)
                 .ToListAsync();
             Assert.Equal(2, buckets.Count);
-            Assert.All(
-                buckets,
-                bucket =>
-                {
-                    Assert.Equal(1, bucket.ConsumedQuantity);
-                    Assert.Equal(1, bucket.Version);
-                }
-            );
+            Assert.All(buckets, bucket =>
+            {
+                Assert.Equal(1, bucket.ConsumedQuantity);
+                Assert.Equal(1, bucket.Version);
+            });
             Assert.Equal(
                 2,
                 await verification
@@ -3475,9 +3449,8 @@ public sealed class VenueSqlServerAcceptanceTests
             Assert.Equal(1, message.RetryCount);
             Assert.Equal("TimeoutException", message.Error);
             Assert.DoesNotContain(sensitiveSentinel, message.Error, StringComparison.Ordinal);
-            Assert.DoesNotContain(
-                logger.Entries,
-                entry => entry.Contains(sensitiveSentinel, StringComparison.Ordinal)
+            Assert.DoesNotContain(logger.Entries, entry =>
+                entry.Contains(sensitiveSentinel, StringComparison.Ordinal)
             );
             Assert.All(logger.Exceptions, exception => Assert.Null(exception));
         }
@@ -3624,15 +3597,12 @@ public sealed class VenueSqlServerAcceptanceTests
                 );
 
                 Assert.Equal(2, holdConversionBarrier.ArrivalCount);
-                Assert.All(
-                    concurrentResults,
-                    result =>
-                    {
-                        Assert.True(result.IsSuccess);
-                        Assert.Equal(reservationToken, result.Value.ReservationId);
-                        Assert.Equal(holdId.ToString("D"), result.Value.BookingHoldId);
-                    }
-                );
+                Assert.All(concurrentResults, result =>
+                {
+                    Assert.True(result.IsSuccess);
+                    Assert.Equal(reservationToken, result.Value.ReservationId);
+                    Assert.Equal(holdId.ToString("D"), result.Value.BookingHoldId);
+                });
             }
 
             await using (var replayContext = CreateContext(connectionString, tenantId, actorId))
@@ -3712,9 +3682,8 @@ public sealed class VenueSqlServerAcceptanceTests
                     == typeof(ReservationCommercialSnapshotBoundEvent).AssemblyQualifiedName
                 )
                 .ToListAsync();
-            Assert.Single(
-                handoffMessages,
-                row => row.Content.Contains(reservationId.ToString("D"))
+            Assert.Single(handoffMessages, row =>
+                row.Content.Contains(reservationId.ToString("D"))
             );
             await quotaCounter
                 .Received(1)
@@ -3952,14 +3921,11 @@ public sealed class VenueSqlServerAcceptanceTests
                 .Where(row => row.TenantId == tenantId && row.ResourceId == resourceId)
                 .ToListAsync();
             Assert.Equal(2, buckets.Count);
-            Assert.All(
-                buckets,
-                bucket =>
-                {
-                    Assert.Equal(0, bucket.ConsumedQuantity);
-                    Assert.Equal(1, bucket.Version);
-                }
-            );
+            Assert.All(buckets, bucket =>
+            {
+                Assert.Equal(0, bucket.ConsumedQuantity);
+                Assert.Equal(1, bucket.Version);
+            });
             var releaseEntries = await verification
                 .CapacityLedgerEntries.AsNoTracking()
                 .Where(row =>
@@ -4137,21 +4103,17 @@ public sealed class VenueSqlServerAcceptanceTests
                 .Where(auditEvent => auditEvent is not null)
                 .Select(auditEvent => auditEvent!.AuditLog)
                 .ToArray();
-            Assert.Contains(
-                auditLogs,
-                audit =>
-                    audit.EventType == AuditEventTypes.Create
-                    && audit.EntityId == committedResource.Id.ToString()
+            Assert.Contains(auditLogs, audit =>
+                audit.EventType == AuditEventTypes.Create
+                && audit.EntityId == committedResource.Id.ToString()
             );
-            Assert.Contains(
-                auditLogs,
-                audit =>
-                    audit.EventType == AuditEventTypes.Update
-                    && audit.EntityId == committedResource.Id.ToString()
-                    && audit.NewValues!.Contains(
-                        "Synthetic SQL Server committed audit update",
-                        StringComparison.Ordinal
-                    )
+            Assert.Contains(auditLogs, audit =>
+                audit.EventType == AuditEventTypes.Update
+                && audit.EntityId == committedResource.Id.ToString()
+                && audit.NewValues!.Contains(
+                    "Synthetic SQL Server committed audit update",
+                    StringComparison.Ordinal
+                )
             );
         }
         finally
@@ -4482,13 +4444,11 @@ public sealed class VenueSqlServerAcceptanceTests
                 .Where(auditEvent => auditEvent is not null)
                 .Cast<EntityChangeAuditCommittedEvent>()
                 .ToArray();
-            Assert.Single(
-                payloads,
-                auditEvent => auditEvent.AuditLog.EntityId == committedResource.Id.ToString()
+            Assert.Single(payloads, auditEvent =>
+                auditEvent.AuditLog.EntityId == committedResource.Id.ToString()
             );
-            var retryEvent = Assert.Single(
-                payloads,
-                auditEvent => auditEvent.AuditLog.EntityId == retriedResource.Id.ToString()
+            var retryEvent = Assert.Single(payloads, auditEvent =>
+                auditEvent.AuditLog.EntityId == retriedResource.Id.ToString()
             );
             Assert.Equal(pendingEventId, retryEvent.EventId);
         }
@@ -4571,10 +4531,8 @@ public sealed class VenueSqlServerAcceptanceTests
                 )
             );
 
-            Assert.All(
-                results,
-                result =>
-                    Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Message : null)
+            Assert.All(results, result =>
+                Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Message : null)
             );
             Assert.Equal(results[0].Value, results[1].Value);
 

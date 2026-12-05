@@ -39,7 +39,12 @@ public sealed partial class UserLoginCommandHandler
         }
     }
 
-    private Task LogAttemptAsync(string identifier, bool succeeded, string? reason, CancellationToken ct) =>
+    private Task LogAttemptAsync(
+        string identifier,
+        bool succeeded,
+        string? reason,
+        CancellationToken ct
+    ) =>
         _auditService is null
             ? Task.CompletedTask
             : _auditService.LogLoginAttemptAsync(identifier, succeeded, isAdmin: false, reason, ct);

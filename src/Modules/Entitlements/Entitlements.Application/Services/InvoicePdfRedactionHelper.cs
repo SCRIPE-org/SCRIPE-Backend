@@ -126,9 +126,7 @@ public static class InvoicePdfRedactionHelper
             CreatedAtDisplay: hideCreatedAt
                 ? RedactedPlaceholder
                 : $"{invoice.CreatedAt:MMM dd, yyyy}",
-            DueDateDisplay: hideDueDate
-                ? RedactedPlaceholder
-                : $"{invoice.DueDate:MMM dd, yyyy}",
+            DueDateDisplay: hideDueDate ? RedactedPlaceholder : $"{invoice.DueDate:MMM dd, yyyy}",
             PaidAtDisplay: hidePaidAt || !invoice.PaidAt.HasValue
                 ? null
                 : $"{invoice.PaidAt.Value:MMM dd, yyyy}",

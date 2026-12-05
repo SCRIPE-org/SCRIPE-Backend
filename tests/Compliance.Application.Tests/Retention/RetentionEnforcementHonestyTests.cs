@@ -186,9 +186,7 @@ public sealed class RetentionEnforcementHonestyTests
     {
         // RetentionPolicy.Category is persisted as an int. Inserting the new member anywhere but the
         // end would silently repoint every stored policy row at a different category.
-        ((int)RetentionCategory.UserProfile)
-            .Should()
-            .Be(0);
+        ((int)RetentionCategory.UserProfile).Should().Be(0);
         ((int)RetentionCategory.AuditLogs).Should().Be(1);
         ((int)RetentionCategory.LoginHistory).Should().Be(2);
         ((int)RetentionCategory.ConsentRecords).Should().Be(5);

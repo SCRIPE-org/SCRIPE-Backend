@@ -83,21 +83,18 @@ public sealed class CatalogPricingPostgreSqlAcceptanceTests
                 await Assert.ThrowsAsync<InvalidOperationException>(() =>
                     context.SaveChangesAsync()
                 );
-                var pendingAudit = Assert.Single(
-                    context.OutboxMessages.Local,
-                    message =>
-                        message.Type
-                            == typeof(Core.Domain.Events.EntityChangeAuditCommittedEvent).AssemblyQualifiedName
-                        && message.Content.Contains(
-                            catalogItemId.ToString("D"),
-                            StringComparison.Ordinal
-                        )
+                var pendingAudit = Assert.Single(context.OutboxMessages.Local, message =>
+                    message.Type
+                        == typeof(Core.Domain.Events.EntityChangeAuditCommittedEvent).AssemblyQualifiedName
+                    && message.Content.Contains(
+                        catalogItemId.ToString("D"),
+                        StringComparison.Ordinal
+                    )
                 );
                 auditEventId = pendingAudit.Id;
 
-                var item = Assert.Single(
-                    context.CatalogItems.Local,
-                    row => row.Id == catalogItemId
+                var item = Assert.Single(context.CatalogItems.Local, row =>
+                    row.Id == catalogItemId
                 );
                 item.Name = retriedSnapshot;
                 await context.SaveChangesAsync();
@@ -209,9 +206,8 @@ public sealed class CatalogPricingPostgreSqlAcceptanceTests
                 sameQuantity: true
             );
             Assert.Equal(2, samePayloadRace.Count(result => result.IsSuccess));
-            Assert.Single(
-                samePayloadRace,
-                result => result.IsSuccess && result.Value.WasIdempotentReplay
+            Assert.Single(samePayloadRace, result =>
+                result.IsSuccess && result.Value.WasIdempotentReplay
             );
             Assert.Single(samePayloadRace.Select(result => result.Value.QuoteNumber).Distinct());
 
@@ -221,13 +217,11 @@ public sealed class CatalogPricingPostgreSqlAcceptanceTests
                 changedRaceKey,
                 sameQuantity: false
             );
-            Assert.Single(
-                changedPayloadRace,
-                result => result.IsSuccess && !result.Value.WasIdempotentReplay
+            Assert.Single(changedPayloadRace, result =>
+                result.IsSuccess && !result.Value.WasIdempotentReplay
             );
-            Assert.Single(
-                changedPayloadRace,
-                result => result.IsFailure && result.Error.Code == ErrorCodes.OperationConflict
+            Assert.Single(changedPayloadRace, result =>
+                result.IsFailure && result.Error.Code == ErrorCodes.OperationConflict
             );
 
             await using var verificationContext = CreateSqlServerContext(
@@ -342,9 +336,8 @@ public sealed class CatalogPricingPostgreSqlAcceptanceTests
                 sameQuantity: true
             );
             Assert.Equal(2, samePayloadRace.Count(result => result.IsSuccess));
-            Assert.Single(
-                samePayloadRace,
-                result => result.IsSuccess && result.Value.WasIdempotentReplay
+            Assert.Single(samePayloadRace, result =>
+                result.IsSuccess && result.Value.WasIdempotentReplay
             );
             Assert.Single(samePayloadRace.Select(result => result.Value.QuoteNumber).Distinct());
 
@@ -354,13 +347,11 @@ public sealed class CatalogPricingPostgreSqlAcceptanceTests
                 changedRaceKey,
                 sameQuantity: false
             );
-            Assert.Single(
-                changedPayloadRace,
-                result => result.IsSuccess && !result.Value.WasIdempotentReplay
+            Assert.Single(changedPayloadRace, result =>
+                result.IsSuccess && !result.Value.WasIdempotentReplay
             );
-            Assert.Single(
-                changedPayloadRace,
-                result => result.IsFailure && result.Error.Code == ErrorCodes.OperationConflict
+            Assert.Single(changedPayloadRace, result =>
+                result.IsFailure && result.Error.Code == ErrorCodes.OperationConflict
             );
 
             await using var verificationContext = CreateContext(connectionString, seed.TenantId);
@@ -464,15 +455,11 @@ public sealed class CatalogPricingPostgreSqlAcceptanceTests
                 )
                 .ToListAsync();
             Assert.Equal(2, persistedQuotes.Count);
-            Assert.Contains(
-                persistedQuotes,
-                quote =>
-                    quote.TenantId == tenantA.TenantId && quote.QuoteNumber == quoteA.QuoteNumber
+            Assert.Contains(persistedQuotes, quote =>
+                quote.TenantId == tenantA.TenantId && quote.QuoteNumber == quoteA.QuoteNumber
             );
-            Assert.Contains(
-                persistedQuotes,
-                quote =>
-                    quote.TenantId == tenantB.TenantId && quote.QuoteNumber == quoteB.QuoteNumber
+            Assert.Contains(persistedQuotes, quote =>
+                quote.TenantId == tenantB.TenantId && quote.QuoteNumber == quoteB.QuoteNumber
             );
         }
         finally
@@ -567,15 +554,11 @@ public sealed class CatalogPricingPostgreSqlAcceptanceTests
                 )
                 .ToListAsync();
             Assert.Equal(2, persistedQuotes.Count);
-            Assert.Contains(
-                persistedQuotes,
-                quote =>
-                    quote.TenantId == tenantA.TenantId && quote.QuoteNumber == quoteA.QuoteNumber
+            Assert.Contains(persistedQuotes, quote =>
+                quote.TenantId == tenantA.TenantId && quote.QuoteNumber == quoteA.QuoteNumber
             );
-            Assert.Contains(
-                persistedQuotes,
-                quote =>
-                    quote.TenantId == tenantB.TenantId && quote.QuoteNumber == quoteB.QuoteNumber
+            Assert.Contains(persistedQuotes, quote =>
+                quote.TenantId == tenantB.TenantId && quote.QuoteNumber == quoteB.QuoteNumber
             );
         }
         finally

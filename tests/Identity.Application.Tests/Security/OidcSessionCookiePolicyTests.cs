@@ -56,14 +56,12 @@ public sealed class OidcSessionCookiePolicyTests
         services.AddLogging();
         services
             .AddAuthentication()
-            .AddCookie(
-                "OidcSession",
-                options =>
-                    Identity.Infrastructure.DependencyInjection.ConfigureOidcSessionCookie(
-                        options,
-                        config,
-                        env
-                    )
+            .AddCookie("OidcSession", options =>
+                Identity.Infrastructure.DependencyInjection.ConfigureOidcSessionCookie(
+                    options,
+                    config,
+                    env
+                )
             );
 
         await using var sp = services.BuildServiceProvider();

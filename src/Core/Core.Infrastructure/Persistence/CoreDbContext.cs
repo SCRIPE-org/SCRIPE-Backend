@@ -1,4 +1,5 @@
 using Core.Application.Abstractions;
+using Core.Domain.Entities;
 using Core.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
 
@@ -26,4 +27,9 @@ public class CoreDbContext : BaseDbContext
     /// Dedicated schema for the Core shared infrastructure (default: "core").
     /// </summary>
     protected override string? Schema => base.Schema ?? "core";
+
+    /// <summary>
+    /// Gets the durable atomic sequence counter records.
+    /// </summary>
+    public DbSet<CoreSequenceCounter> CoreSequenceCounters => Set<CoreSequenceCounter>();
 }

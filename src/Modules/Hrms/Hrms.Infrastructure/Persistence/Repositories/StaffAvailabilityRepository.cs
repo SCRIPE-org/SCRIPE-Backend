@@ -61,6 +61,7 @@ public class StaffAvailabilityRepository
                 : query.OrderBy(e => e.IsAvailable),
             _ => query.OrderByDescending(e => e.CreatedAt),
         };
+        query = ((IOrderedQueryable<StaffAvailability>)query).ThenBy(e => e.Id);
 
         var items = await query.Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(ct);
 

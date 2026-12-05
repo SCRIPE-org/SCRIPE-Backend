@@ -46,22 +46,16 @@ public static class SignalRConfiguration
     /// </summary>
     public static IEndpointRouteBuilder MapSignalRHubs(this IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapHub<AuditHub>(
-            "/hubs/audit",
-            options =>
-            {
-                // Permission invalidation also removes tracked AuditHub groups. Closing at token
-                // expiry remains the backstop for the authenticated principal on long-lived sockets.
-                options.CloseOnAuthenticationExpiration = true;
-            }
-        );
-        endpoints.MapHub<NotificationHub>(
-            "/hubs/notifications",
-            options =>
-            {
-                options.CloseOnAuthenticationExpiration = true;
-            }
-        );
+        endpoints.MapHub<AuditHub>("/hubs/audit", options =>
+        {
+            // Permission invalidation also removes tracked AuditHub groups. Closing at token
+            // expiry remains the backstop for the authenticated principal on long-lived sockets.
+            options.CloseOnAuthenticationExpiration = true;
+        });
+        endpoints.MapHub<NotificationHub>("/hubs/notifications", options =>
+        {
+            options.CloseOnAuthenticationExpiration = true;
+        });
 
         // Future hubs can be added here:
         // endpoints.MapHub<ChatHub>("/hubs/chat");

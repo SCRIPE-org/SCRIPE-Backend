@@ -79,7 +79,11 @@ public partial class IdentityDevDataSeeder
                 profile.view tenants.view_self
                 """
             ),
-            ("own_tenant", "[\"closeNotes\", \"approvalEvidenceRef\"]", "crm.opportunities.read crm.opportunities.view"),
+            (
+                "own_tenant",
+                "[\"closeNotes\", \"approvalEvidenceRef\"]",
+                "crm.opportunities.read crm.opportunities.view"
+            ),
             ("own_tenant", "[\"ipAddress\", \"userAgent\"]", "audit.view audit.view_children"),
             ("own_tenant", "[\"startDate\", \"endDate\"]", "employment-records.view")
         );

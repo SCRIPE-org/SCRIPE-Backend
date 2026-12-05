@@ -29,7 +29,9 @@ public sealed class RoleLifecycleAndSubscriptionHardeningTests
     private static readonly Guid TenantA = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
     private static readonly Guid ChildTenantA = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
     private static readonly Guid RoleA = Guid.Parse("11111111-1111-1111-1111-111111111111");
-    private static readonly Guid FallbackRoleId = Guid.Parse("22222222-2222-2222-2222-222222222222");
+    private static readonly Guid FallbackRoleId = Guid.Parse(
+        "22222222-2222-2222-2222-222222222222"
+    );
 
     private static ILocalizer CreateLocalizer()
     {
@@ -81,7 +83,9 @@ public sealed class RoleLifecycleAndSubscriptionHardeningTests
         roleRepo.GetByIdAsync(RoleA, Arg.Any<CancellationToken>()).Returns(targetRole);
         roleRepo.GetByIdAsync(FallbackRoleId, Arg.Any<CancellationToken>()).Returns(fallbackRole);
         roleRepo.CountAdminsWithRoleAsync(RoleA, Arg.Any<CancellationToken>()).Returns(2);
-        guardian.ValidateRoleDeletion(RoleA, Arg.Any<CancellationToken>()).Returns(Result.Success());
+        guardian
+            .ValidateRoleDeletion(RoleA, Arg.Any<CancellationToken>())
+            .Returns(Result.Success());
         dataScope
             .GetAccessibleTenantIdsAsync("roles.delete", Arg.Any<CancellationToken>())
             .Returns([TenantA]);
@@ -117,8 +121,7 @@ public sealed class RoleLifecycleAndSubscriptionHardeningTests
         var result = await handler.Handle(command, CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
-        await uow
-            .Received(1)
+        await uow.Received(1)
             .ExecuteInTransactionAsync(
                 Arg.Any<Func<CancellationToken, Task<Result>>>(),
                 Arg.Any<CancellationToken>()
@@ -130,7 +133,9 @@ public sealed class RoleLifecycleAndSubscriptionHardeningTests
         await uow.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
         permCache.Received(1).InvalidateByRole(RoleA);
         await navStamp.Received(1).BumpTenantAsync(TenantA, Arg.Any<CancellationToken>());
-        await quota.Received(1).OnResourceDeletedAsync(TenantA, "role", Arg.Any<CancellationToken>());
+        await quota
+            .Received(1)
+            .OnResourceDeletedAsync(TenantA, "role", Arg.Any<CancellationToken>());
         await roleAudit
             .Received(1)
             .LogRoleLifecycleAsync(
@@ -145,7 +150,11 @@ public sealed class RoleLifecycleAndSubscriptionHardeningTests
         var roleRepo = Substitute.For<IRoleRepository>();
         var featureChecker = Substitute.For<IFeatureChecker>();
         featureChecker
-            .IsEnabledAsync(TenantA, "Identity.BulkOperations.Enabled", Arg.Any<CancellationToken>())
+            .IsEnabledAsync(
+                TenantA,
+                "Identity.BulkOperations.Enabled",
+                Arg.Any<CancellationToken>()
+            )
             .Returns(true);
         var caller = FakeCurrentUser
             .SystemProtectedAdmin()
@@ -173,20 +182,18 @@ public sealed class RoleLifecycleAndSubscriptionHardeningTests
         // 2. Non-deletable role fails closed even without guardian
         roleRepo
             .GetByIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
-            .Returns(
-                [
-                    new RoleEntity
-                    {
-                        Id = RoleA,
-                        TenantId = TenantA,
-                        Code = "DEFAULT",
-                        NameEn = "Default",
-                        NameAr = "افتراضي",
-                        IsSystem = false,
-                        IsDeletable = false,
-                    },
-                ]
-            );
+            .Returns([
+                new RoleEntity
+                {
+                    Id = RoleA,
+                    TenantId = TenantA,
+                    Code = "DEFAULT",
+                    NameEn = "Default",
+                    NameAr = "افتراضي",
+                    IsSystem = false,
+                    IsDeletable = false,
+                },
+            ]);
         var protectedRes = await handler.Handle(
             new BulkDeleteRolesCommand([RoleA]),
             CancellationToken.None
@@ -199,20 +206,18 @@ public sealed class RoleLifecycleAndSubscriptionHardeningTests
         // 3. System role fails closed
         roleRepo
             .GetByIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
-            .Returns(
-                [
-                    new RoleEntity
-                    {
-                        Id = RoleA,
-                        TenantId = TenantA,
-                        Code = "SYS",
-                        NameEn = "Sys",
-                        NameAr = "نظام",
-                        IsSystem = true,
-                        IsDeletable = false,
-                    },
-                ]
-            );
+            .Returns([
+                new RoleEntity
+                {
+                    Id = RoleA,
+                    TenantId = TenantA,
+                    Code = "SYS",
+                    NameEn = "Sys",
+                    NameAr = "نظام",
+                    IsSystem = true,
+                    IsDeletable = false,
+                },
+            ]);
         var sysRes = await handler.Handle(
             new BulkDeleteRolesCommand([RoleA]),
             CancellationToken.None
@@ -230,7 +235,12 @@ public sealed class RoleLifecycleAndSubscriptionHardeningTests
         var roleRepo = Substitute.For<IRoleRepository>();
         var quota = Substitute.For<ITenantQuotaService>();
         var uow = Substitute.For<IIdentityUnitOfWork>();
-        var perm = new Permission { Id = Guid.NewGuid(), Resource = "crm", Action = "view" };
+        var perm = new Permission
+        {
+            Id = Guid.NewGuid(),
+            Resource = "crm",
+            Action = "view",
+        };
         var sourceRole = new RoleEntity
         {
             Id = RoleA,
@@ -286,13 +296,14 @@ public sealed class RoleLifecycleAndSubscriptionHardeningTests
         );
 
         res.IsSuccess.Should().BeTrue();
-        await uow
-            .Received(1)
+        await uow.Received(1)
             .ExecuteInTransactionAsync(
                 Arg.Any<Func<CancellationToken, Task<Result<Guid>>>>(),
                 Arg.Any<CancellationToken>()
             );
-        await quota.Received(1).OnResourceCreatedAsync(TenantA, "role", Arg.Any<CancellationToken>());
+        await quota
+            .Received(1)
+            .OnResourceCreatedAsync(TenantA, "role", Arg.Any<CancellationToken>());
         clonedPerms.Should().NotBeNull();
         clonedPerms!.Single().RestrictedFieldsJson.Should().BeNull();
     }
@@ -386,7 +397,9 @@ public sealed class RoleLifecycleAndSubscriptionHardeningTests
 
         res.IsFailure.Should().BeTrue();
         res.Error.Code.Should().Be(ErrorCodes.NotFound);
-        await roleRepo.DidNotReceive().AddAsync(Arg.Any<RoleEntity>(), Arg.Any<CancellationToken>());
+        await roleRepo
+            .DidNotReceive()
+            .AddAsync(Arg.Any<RoleEntity>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -404,17 +417,35 @@ public sealed class RoleLifecycleAndSubscriptionHardeningTests
         var tenantRepo = Substitute.For<ITenantRepository>();
         tenantRepo
             .GetByIdAsync(TenantA, Arg.Any<CancellationToken>())
-            .Returns(new Tenant { Id = TenantA, Name = "Root", Code = "TA" });
+            .Returns(
+                new Tenant
+                {
+                    Id = TenantA,
+                    Name = "Root",
+                    Code = "TA",
+                }
+            );
         tenantRepo
             .GetByIdAsync(ChildTenantA, Arg.Any<CancellationToken>())
-            .Returns(new Tenant { Id = ChildTenantA, Name = "Child", Code = "CH" });
+            .Returns(
+                new Tenant
+                {
+                    Id = ChildTenantA,
+                    Name = "Child",
+                    Code = "CH",
+                }
+            );
         tenantRepo
             .GetDescendantIdsAsync(TenantA, Arg.Any<CancellationToken>())
             .Returns([ChildTenantA]);
 
         var roleRepo = Substitute.For<IRoleRepository>();
-        roleRepo.GetTenantSuperAdminRoleAsync(TenantA, Arg.Any<CancellationToken>()).Returns(superAdminRole);
-        roleRepo.GetByIdIgnoringFiltersAsync(RoleA, Arg.Any<CancellationToken>()).Returns(superAdminRole);
+        roleRepo
+            .GetTenantSuperAdminRoleAsync(TenantA, Arg.Any<CancellationToken>())
+            .Returns(superAdminRole);
+        roleRepo
+            .GetByIdIgnoringFiltersAsync(RoleA, Arg.Any<CancellationToken>())
+            .Returns(superAdminRole);
 
         var tenantPermRepo = Substitute.For<ITenantPermissionRepository>();
         tenantPermRepo

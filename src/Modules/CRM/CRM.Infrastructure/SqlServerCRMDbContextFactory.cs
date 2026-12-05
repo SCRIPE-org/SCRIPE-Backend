@@ -18,9 +18,8 @@ public class SqlServerCRMDbContextFactory : BaseCRMDbContextFactory<SqlServerCRM
         string connectionString
     )
     {
-        optionsBuilder.UseSqlServer(
-            connectionString,
-            o => o.MigrationsAssembly(typeof(SqlServerCRMDbContext).Assembly.GetName().Name)
+        optionsBuilder.UseSqlServer(connectionString, o =>
+            o.MigrationsAssembly(typeof(SqlServerCRMDbContext).Assembly.GetName().Name)
         );
     }
 }

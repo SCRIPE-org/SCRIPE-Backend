@@ -215,10 +215,18 @@ public sealed class RevokeAllSessionsCommandHandlerTests
             );
         await _revocationCache
             .Received(1)
-            .MarkJtiRevokedAsync("jti-sibling-1", Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>());
+            .MarkJtiRevokedAsync(
+                "jti-sibling-1",
+                Arg.Any<TimeSpan>(),
+                Arg.Any<CancellationToken>()
+            );
         await _revocationCache
             .Received(1)
-            .MarkJtiRevokedAsync("jti-sibling-2", Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>());
+            .MarkJtiRevokedAsync(
+                "jti-sibling-2",
+                Arg.Any<TimeSpan>(),
+                Arg.Any<CancellationToken>()
+            );
         await _revocationCache
             .DidNotReceive()
             .MarkJtiRevokedAsync("jti-caller", Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>());

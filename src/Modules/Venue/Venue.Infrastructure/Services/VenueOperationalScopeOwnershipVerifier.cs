@@ -58,7 +58,8 @@ public sealed class VenueOperationalScopeOwnershipVerifier
                 from r in _db.SchedulableResources.IgnoreQueryFilters().AsNoTracking()
                 join p in _db.FacilityResourceProfiles.IgnoreQueryFilters().AsNoTracking()
                     on r.FacilityResourceProfileId equals p.Id
-                join f in _db.Facilities.IgnoreQueryFilters().AsNoTracking() on p.FacilityId equals f.Id
+                join f in _db.Facilities.IgnoreQueryFilters().AsNoTracking()
+                    on p.FacilityId equals f.Id
                 join v in _db.VenueProfiles.IgnoreQueryFilters().AsNoTracking()
                     on f.VenueProfileId equals v.Id
                 where
@@ -68,7 +69,12 @@ public sealed class VenueOperationalScopeOwnershipVerifier
                     && !p.IsDeleted
                     && !f.IsDeleted
                     && !v.IsDeleted
-                select new { r.Id, FacilityId = f.Id, v.SiteId }
+                select new
+                {
+                    r.Id,
+                    FacilityId = f.Id,
+                    v.SiteId,
+                }
             ).FirstOrDefaultAsync(ct);
 
             return resource is not null

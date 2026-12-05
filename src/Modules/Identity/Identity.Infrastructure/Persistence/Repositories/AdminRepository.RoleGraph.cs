@@ -82,10 +82,7 @@ public partial class AdminRepository
             )
             .SelectMany(aug =>
                 aug.UserGroup.UserGroupRoles.Where(ugr =>
-                    !ugr.IsDeleted
-                    && ugr.Role != null
-                    && !ugr.Role.IsDeleted
-                    && ugr.Role.IsActive
+                    !ugr.IsDeleted && ugr.Role != null && !ugr.Role.IsDeleted && ugr.Role.IsActive
                 )
             )
             .Select(ugr => ugr.Role!)
@@ -149,8 +146,7 @@ public partial class AdminRepository
         foreach (var roleData in activeRoles)
         {
             var ar = roleData.AdminRole;
-            var rolePerms =
-                rolePermsByRoleId?[roleData.Role!.Id]
+            var rolePerms = rolePermsByRoleId?[roleData.Role!.Id]
                 ?? Enumerable.Empty<(RolePermission, Permission)>();
             ar.Role = ResolveRole(rolesById, roleData.Role!, rolePerms, permissionsById);
             ar.Tenant = ResolveTenant(tenantsById, roleData.Tenant);
@@ -165,8 +161,7 @@ public partial class AdminRepository
 
             directRoleIds.Add(groupRole.Id);
 
-            var rolePerms =
-                rolePermsByRoleId?[groupRole.Id]
+            var rolePerms = rolePermsByRoleId?[groupRole.Id]
                 ?? Enumerable.Empty<(RolePermission, Permission)>();
             var syntheticAr = new AdminRole
             {

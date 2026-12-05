@@ -165,15 +165,12 @@ public sealed partial class MenusController
             )
         );
 
-        return this.ToIdempotentOkResult(
-            result,
-            id => new
-            {
-                statusCode = 200,
-                message = "Menu override saved",
-                data = new { id = _idEncryption.Encrypt(id) },
-            }
-        );
+        return this.ToIdempotentOkResult(result, id => new
+        {
+            statusCode = 200,
+            message = "Menu override saved",
+            data = new { id = _idEncryption.Encrypt(id) },
+        });
     }
 
     /// <summary>

@@ -30,7 +30,10 @@ public static partial class SecurityConfiguration
     private const string DefaultPermissionsPolicy =
         "accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()";
 
-    [GeneratedRegex(@"^/api/v\d+(?:\.\d+)?/auth/saml/sso/?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(
+        @"^/api/v\d+(?:\.\d+)?/auth/saml/sso/?$",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant
+    )]
     private static partial Regex SamlSsoPathRegex();
 
     /// <summary>
@@ -57,8 +60,9 @@ public static partial class SecurityConfiguration
         IConfiguration configuration
     )
     {
-        var settings =
-            configuration.GetSection(SecuritySettings.SectionName).Get<SecuritySettings>()
+        var settings = configuration
+            .GetSection(SecuritySettings.SectionName)
+            .Get<SecuritySettings>()
             ?? new SecuritySettings();
 
         // HSTS: Enforce HTTPS
@@ -77,8 +81,8 @@ public static partial class SecurityConfiguration
                 async (context, next) =>
                 {
                     var config = context.RequestServices.GetRequiredService<IConfiguration>();
-                    var corsOrigins =
-                        config.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
+                    var corsOrigins = config.GetSection("Cors:AllowedOrigins").Get<string[]>()
+                        ?? [];
 
                     ApplyDefaultSecurityHeaders(context.Response.Headers, corsOrigins);
 
@@ -104,10 +108,7 @@ public static partial class SecurityConfiguration
     /// <summary>
     /// Applies baseline security response headers via indexer assignment (no duplicate header values).
     /// </summary>
-    public static void ApplyDefaultSecurityHeaders(
-        IHeaderDictionary headers,
-        string[] corsOrigins
-    )
+    public static void ApplyDefaultSecurityHeaders(IHeaderDictionary headers, string[] corsOrigins)
     {
         // Use indexer assignment (never Append) so headers are never duplicated across middleware layers.
         headers["X-Content-Type-Options"] = "nosniff";

@@ -41,8 +41,7 @@ public sealed partial class UniversalWorkflowEngine
                 break;
 
             case "validate.buying_committee_role":
-                var requiredRolesCsv =
-                    GetParam(rule, "requiredRoles")
+                var requiredRolesCsv = GetParam(rule, "requiredRoles")
                     ?? GetParam(rule, "requiredRole")
                     ?? GetParam(rule, "role")
                     ?? "DecisionMaker";

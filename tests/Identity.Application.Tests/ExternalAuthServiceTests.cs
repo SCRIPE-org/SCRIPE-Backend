@@ -252,9 +252,7 @@ public sealed class ExternalAuthServiceTests
         (await sut.ValidateTokenAsync("microsoft", wrongIssuerJwt)).Should().BeNull();
 
         // 4. Opaque Graph access token must be rejected without touching shared Authorization header
-        (await sut.ValidateTokenAsync("microsoft", "opaque-graph-access-token"))
-            .Should()
-            .BeNull();
+        (await sut.ValidateTokenAsync("microsoft", "opaque-graph-access-token")).Should().BeNull();
         httpClient.DefaultRequestHeaders.Authorization.Should().BeNull();
     }
 
@@ -313,9 +311,7 @@ public sealed class ExternalAuthServiceTests
         var sut = CreateSut(handler);
 
         // Token belonging to a different Facebook app must be rejected
-        (await sut.ValidateTokenAsync("facebook", "wrong-app-token"))
-            .Should()
-            .BeNull();
+        (await sut.ValidateTokenAsync("facebook", "wrong-app-token")).Should().BeNull();
 
         // Valid token for THIS Facebook app succeeds, but EmailVerified MUST be false
         var valid = await sut.ValidateTokenAsync("facebook", "valid-fb-token");

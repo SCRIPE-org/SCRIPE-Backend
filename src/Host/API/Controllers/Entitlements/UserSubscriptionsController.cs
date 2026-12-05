@@ -56,8 +56,7 @@ public class UserSubscriptionsController : ControllerBase
     /// <summary>Resolve the tenant ID from JWT context, encrypt it for handler consumption.</summary>
     private string GetEncryptedTenantId()
     {
-        var tenantId =
-            _currentUser.EffectiveTenantId
+        var tenantId = _currentUser.EffectiveTenantId
             ?? throw new UnauthorizedAccessException("No tenant context available.");
         return _enc.Encrypt(tenantId);
     }
@@ -81,11 +80,10 @@ public class UserSubscriptionsController : ControllerBase
         CancellationToken ct = default
     )
     {
-        var tenantId =
-            _currentUser.EffectiveTenantId
+        var tenantId = _currentUser.EffectiveTenantId
             ?? throw new UnauthorizedAccessException("No tenant context available.");
-        var userId =
-            _currentUser.Id ?? throw new UnauthorizedAccessException("No user context available.");
+        var userId = _currentUser.Id
+            ?? throw new UnauthorizedAccessException("No user context available.");
 
         var command = new SelfServiceSubscribeCommand(
             tenantId,

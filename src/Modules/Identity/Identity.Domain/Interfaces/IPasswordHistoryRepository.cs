@@ -16,7 +16,8 @@ public interface IPasswordHistoryRepository
         PasswordPrincipalType principalType,
         Guid principalId,
         int count,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     /// <summary>Appends a new <see cref="PasswordHistory"/> entry to the unit of work.</summary>
     Task AddAsync(PasswordHistory entry, CancellationToken ct = default);
@@ -28,5 +29,6 @@ public interface IPasswordHistoryRepository
         PasswordPrincipalType principalType,
         Guid principalId,
         int retainCount,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 }

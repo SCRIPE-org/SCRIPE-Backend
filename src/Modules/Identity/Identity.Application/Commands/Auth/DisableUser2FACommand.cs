@@ -12,10 +12,7 @@ public sealed record DisableUser2FACommand(
     Guid UserId,
     string? Password,
     string? TwoFactorCode = null
-)
-    : ICommand<bool>,
-        IInvalidatesCache,
-        IIdempotentCommand
+) : ICommand<bool>, IInvalidatesCache, IIdempotentCommand
 {
     /// <summary>Gets the idempotency key for this request.</summary>
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();

@@ -30,8 +30,7 @@ public sealed class GetDsrListQueryHandler(
         }
 
         if (
-            !currentUser.IsSystemProtectedAdmin
-            && !currentUser.HasPermission("compliance_dsr.view")
+            !currentUser.IsSystemProtectedAdmin && !currentUser.HasPermission("compliance_dsr.view")
         )
         {
             return Result.Failure<PagedResult<DsrListResponse>>(
@@ -48,12 +47,15 @@ public sealed class GetDsrListQueryHandler(
             && !currentUser.IsMembershipContext
             && (currentUser.IsSystemProtectedAdmin || currentUser.IsSuperAdmin);
 
-        var callerTenantId =
-            currentUser.EffectiveTenantId
+        var callerTenantId = currentUser.EffectiveTenantId
             ?? currentUser.ClaimTenantId
             ?? currentUser.TenantId
             ?? Guid.Empty;
-        if (!isPlatformCaller && request.TenantId.HasValue && request.TenantId.Value != callerTenantId)
+        if (
+            !isPlatformCaller
+            && request.TenantId.HasValue
+            && request.TenantId.Value != callerTenantId
+        )
         {
             return Result.Failure<PagedResult<DsrListResponse>>(
                 Error.Forbidden(

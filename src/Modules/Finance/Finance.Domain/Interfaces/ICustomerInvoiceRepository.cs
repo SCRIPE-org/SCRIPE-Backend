@@ -1,4 +1,4 @@
-﻿using Core.Domain.Abstractions;
+using Core.Domain.Abstractions;
 using Finance.Domain.Entities;
 
 namespace Finance.Domain.Interfaces;
@@ -25,6 +25,24 @@ public interface ICustomerInvoiceRepository : IRepository<CustomerInvoice, Guid>
         CancellationToken ct = default
     );
 
+    Task<CustomerInvoice?> GetBySourceReferenceAsync(
+        Guid tenantId,
+        string sourceReference,
+        CancellationToken ct = default
+    );
+
+    Task<CustomerInvoice?> GetByInvoiceNumberAsync(
+        Guid tenantId,
+        string invoiceNumber,
+        CancellationToken ct = default
+    );
+
+    Task<IReadOnlyList<CustomerInvoice>> GetBySourceReferencesAsync(
+        Guid tenantId,
+        IReadOnlyCollection<string> sourceReferences,
+        CancellationToken ct = default
+    );
+
     Task<(IReadOnlyList<CustomerInvoice> Items, int TotalCount)> GetPagedAsync(
         int page,
         int pageSize,
@@ -33,6 +51,40 @@ public interface ICustomerInvoiceRepository : IRepository<CustomerInvoice, Guid>
         IReadOnlyCollection<Guid>? accessibleFacilityResourceProfileIds = null,
         CancellationToken ct = default
     );
+
+    /// <summary>
+    /// Returns a paged, server-sorted list of scoped customer invoices using allowlisted column keys.
+    /// </summary>
+    Task<(IReadOnlyList<CustomerInvoice> Items, int TotalCount)> GetPagedAsync(
+        int page,
+        int pageSize,
+        Guid? reservationId,
+        Guid? payerPartyId,
+        IReadOnlyCollection<Guid>? accessibleFacilityResourceProfileIds,
+        string? sortBy,
+        string? sortDirection,
+        CancellationToken ct = default
+    ) =>
+        GetPagedAsync(
+            page,
+            pageSize,
+            reservationId,
+            payerPartyId,
+            accessibleFacilityResourceProfileIds,
+            ct
+        );
+
+    /// <summary>
+    /// Returns up to <paramref name="maxRows"/> matching customer invoices for cross-page
+    /// cross-module display-name sorting.
+    /// </summary>
+    Task<IReadOnlyList<CustomerInvoice>> GetBoundedMatchingAsync(
+        Guid? reservationId,
+        Guid? payerPartyId,
+        IReadOnlyCollection<Guid>? accessibleFacilityResourceProfileIds,
+        int maxRows,
+        CancellationToken ct = default
+    ) => Task.FromResult<IReadOnlyList<CustomerInvoice>>(Array.Empty<CustomerInvoice>());
 
     Task<IReadOnlyList<Guid>> GetDistinctFacilityResourceProfileIdsAsync(
         CancellationToken ct = default

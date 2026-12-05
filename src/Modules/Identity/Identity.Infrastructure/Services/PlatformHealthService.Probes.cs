@@ -72,8 +72,8 @@ public sealed partial class PlatformHealthService
                     {
                         Name = entry.Key,
                         Status = statusStr,
-                        Description =
-                            entry.Value.Description ?? $"{entry.Key} check is {statusStr}",
+                        Description = entry.Value.Description
+                            ?? $"{entry.Key} check is {statusStr}",
                         DurationMs = durationMs,
                         Tags = entry.Value.Tags.ToList(),
                         Data =
@@ -108,8 +108,8 @@ public sealed partial class PlatformHealthService
                                     ? "Critical"
                                     : "Warning",
                             Status = "Investigating",
-                            Description =
-                                entry.Value.Description ?? $"Service check returned {statusStr}",
+                            Description = entry.Value.Description
+                                ?? $"Service check returned {statusStr}",
                             Impact =
                                 entry.Value.Status == HealthStatus.Unhealthy
                                     ? $"Service {entry.Key} is currently unavailable"

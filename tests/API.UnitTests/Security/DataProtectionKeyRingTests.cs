@@ -40,7 +40,8 @@ public sealed class DataProtectionKeyRingTests
                 ["Cache:InstanceName"] = "SCRIPE:",
                 ["DataProtection:EncryptionKey"] = masterKey,
                 ["DataProtection:RedisKey"] = "dataprotection:keys",
-            });
+            }
+        );
 
         using var replicaB = BuildDataProtectionProvider(
             Environments.Production,
@@ -51,17 +52,29 @@ public sealed class DataProtectionKeyRingTests
                 ["Cache:InstanceName"] = "SCRIPE:",
                 ["DataProtection:EncryptionKey"] = masterKey,
                 ["DataProtection:RedisKey"] = "dataprotection:keys",
-            });
+            }
+        );
 
-        var consentProtectorA = replicaA.GetRequiredService<IDataProtectionProvider>()
+        var consentProtectorA = replicaA
+            .GetRequiredService<IDataProtectionProvider>()
             .CreateProtector("OidcConsent.Ticket");
         var protectedConsent = consentProtectorA.Protect("consent:client-1:openid profile");
 
         var cookieFormatA = new TicketDataFormat(
-            replicaA.GetRequiredService<IDataProtectionProvider>()
-                .CreateProtector("Microsoft.AspNetCore.Authentication.Cookies.CookieAuthenticationMiddleware", "OidcSession", "v2"));
-        var principal = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, "user-42")], "OidcSession"));
-        var protectedCookie = cookieFormatA.Protect(new AuthenticationTicket(principal, "OidcSession"));
+            replicaA
+                .GetRequiredService<IDataProtectionProvider>()
+                .CreateProtector(
+                    "Microsoft.AspNetCore.Authentication.Cookies.CookieAuthenticationMiddleware",
+                    "OidcSession",
+                    "v2"
+                )
+        );
+        var principal = new ClaimsPrincipal(
+            new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, "user-42")], "OidcSession")
+        );
+        var protectedCookie = cookieFormatA.Protect(
+            new AuthenticationTicket(principal, "OidcSession")
+        );
 
         capturedKey().Should().Be("SCRIPE:dataprotection:keys");
         sharedList.Count.Should().BeGreaterThan(0);
@@ -74,17 +87,30 @@ public sealed class DataProtectionKeyRingTests
             xml.Should().Contain("alg=\"A256GCM\"");
         }
 
-        var consentProtectorB = replicaB.GetRequiredService<IDataProtectionProvider>()
+        var consentProtectorB = replicaB
+            .GetRequiredService<IDataProtectionProvider>()
             .CreateProtector("OidcConsent.Ticket");
-        consentProtectorB.Unprotect(protectedConsent).Should().Be("consent:client-1:openid profile");
+        consentProtectorB
+            .Unprotect(protectedConsent)
+            .Should()
+            .Be("consent:client-1:openid profile");
 
         var cookieFormatB = new TicketDataFormat(
-            replicaB.GetRequiredService<IDataProtectionProvider>()
-                .CreateProtector("Microsoft.AspNetCore.Authentication.Cookies.CookieAuthenticationMiddleware", "OidcSession", "v2"));
+            replicaB
+                .GetRequiredService<IDataProtectionProvider>()
+                .CreateProtector(
+                    "Microsoft.AspNetCore.Authentication.Cookies.CookieAuthenticationMiddleware",
+                    "OidcSession",
+                    "v2"
+                )
+        );
         var roundTrippedTicket = cookieFormatB.Unprotect(protectedCookie);
         roundTrippedTicket.Should().NotBeNull();
         roundTrippedTicket!.AuthenticationScheme.Should().Be("OidcSession");
-        roundTrippedTicket.Principal.FindFirstValue(ClaimTypes.NameIdentifier).Should().Be("user-42");
+        roundTrippedTicket
+            .Principal.FindFirstValue(ClaimTypes.NameIdentifier)
+            .Should()
+            .Be("user-42");
     }
 
     [Fact]
@@ -96,16 +122,20 @@ public sealed class DataProtectionKeyRingTests
         var keyV2 = CreateRandomKeyString();
 
         string protectedPayload;
-        using (var replicaV1 = BuildDataProtectionProvider(
-            Environments.Production,
-            redis,
-            new Dictionary<string, string?>
-            {
-                ["Cache:Mode"] = "Redis",
-                ["DataProtection:EncryptionKey"] = keyV1,
-            }))
+        using (
+            var replicaV1 = BuildDataProtectionProvider(
+                Environments.Production,
+                redis,
+                new Dictionary<string, string?>
+                {
+                    ["Cache:Mode"] = "Redis",
+                    ["DataProtection:EncryptionKey"] = keyV1,
+                }
+            )
+        )
         {
-            protectedPayload = replicaV1.GetRequiredService<IDataProtectionProvider>()
+            protectedPayload = replicaV1
+                .GetRequiredService<IDataProtectionProvider>()
                 .CreateProtector("OidcConsent.Ticket")
                 .Protect("rotated-consent-payload");
         }
@@ -118,9 +148,11 @@ public sealed class DataProtectionKeyRingTests
                 ["Cache:Mode"] = "Redis",
                 ["DataProtection:EncryptionKey"] = keyV2,
                 ["DataProtection:PreviousEncryptionKeys:0"] = keyV1,
-            });
+            }
+        );
 
-        var unprotected = replicaV2WithHistory.GetRequiredService<IDataProtectionProvider>()
+        var unprotected = replicaV2WithHistory
+            .GetRequiredService<IDataProtectionProvider>()
             .CreateProtector("OidcConsent.Ticket")
             .Unprotect(protectedPayload);
         unprotected.Should().Be("rotated-consent-payload");
@@ -128,9 +160,11 @@ public sealed class DataProtectionKeyRingTests
         var keyMaterialWithoutHistory = DataProtectionKeyMaterial.Create(
             new DataProtectionSettings { EncryptionKey = keyV2 },
             fallbackIdEncryptionKey: null,
-            allowNonProductionDefaults: false);
+            allowNonProductionDefaults: false
+        );
         var decryptorWithoutHistory = new AuthenticatedXmlDecryptor(keyMaterialWithoutHistory);
-        var firstEncryptedSecret = XElement.Parse((string)sharedList[0]!)
+        var firstEncryptedSecret = XElement
+            .Parse((string)sharedList[0]!)
             .Descendants("value")
             .First();
 
@@ -167,16 +201,24 @@ public sealed class DataProtectionKeyRingTests
     [InlineData("change-this-in-production-with-a-real-secret-32chars")]
     [InlineData("your-32-character-secret-key-here!")]
     [InlineData("SCRIPE_DEV_INTERNAL_KEY_not_for_production")]
-    public void AddScripeDataProtection_FailsClosedInProduction_WhenKeyIsWeakOrPlaceholder(string badKey)
+    public void AddScripeDataProtection_FailsClosedInProduction_WhenKeyIsWeakOrPlaceholder(
+        string badKey
+    )
     {
         var services = new ServiceCollection();
-        var config = BuildConfig(new Dictionary<string, string?>
-        {
-            ["Cache:Mode"] = "Redis",
-            ["DataProtection:EncryptionKey"] = badKey,
-        });
+        var config = BuildConfig(
+            new Dictionary<string, string?>
+            {
+                ["Cache:Mode"] = "Redis",
+                ["DataProtection:EncryptionKey"] = badKey,
+            }
+        );
 
-        Action act = () => services.AddScripeDataProtection(config, CreateHostEnvironment(Environments.Production));
+        Action act = () =>
+            services.AddScripeDataProtection(
+                config,
+                CreateHostEnvironment(Environments.Production)
+            );
         act.Should().Throw<InvalidOperationException>();
     }
 
@@ -184,13 +226,19 @@ public sealed class DataProtectionKeyRingTests
     public void AddScripeDataProtection_FailsClosedInProduction_WhenNoPersistentRepositoryConfigured()
     {
         var services = new ServiceCollection();
-        var config = BuildConfig(new Dictionary<string, string?>
-        {
-            ["Cache:Mode"] = "Memory",
-            ["DataProtection:EncryptionKey"] = CreateRandomKeyString(),
-        });
+        var config = BuildConfig(
+            new Dictionary<string, string?>
+            {
+                ["Cache:Mode"] = "Memory",
+                ["DataProtection:EncryptionKey"] = CreateRandomKeyString(),
+            }
+        );
 
-        Action act = () => services.AddScripeDataProtection(config, CreateHostEnvironment(Environments.Production));
+        Action act = () =>
+            services.AddScripeDataProtection(
+                config,
+                CreateHostEnvironment(Environments.Production)
+            );
         act.Should().Throw<InvalidOperationException>();
     }
 
@@ -208,9 +256,11 @@ public sealed class DataProtectionKeyRingTests
                     ["Cache:Mode"] = "Memory",
                     ["IdEncryption:Key"] = CreateRandomKeyString(),
                     ["DataProtection:KeyDirectory"] = tempDir,
-                });
+                }
+            );
 
-            var payload = provider.GetRequiredService<IDataProtectionProvider>()
+            var payload = provider
+                .GetRequiredService<IDataProtectionProvider>()
                 .CreateProtector("OidcConsent.Ticket")
                 .Protect("file-backed-payload");
 
@@ -229,7 +279,8 @@ public sealed class DataProtectionKeyRingTests
     private static ServiceProvider BuildDataProtectionProvider(
         string environmentName,
         IConnectionMultiplexer? redis,
-        Dictionary<string, string?> values)
+        Dictionary<string, string?> values
+    )
     {
         var services = new ServiceCollection();
         services.AddLogging();
@@ -239,7 +290,9 @@ public sealed class DataProtectionKeyRingTests
         var config = BuildConfig(values);
         services.AddScripeDataProtection(config, CreateHostEnvironment(environmentName));
         var provider = services.BuildServiceProvider();
-        _ = provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<KeyManagementOptions>>().Value;
+        _ = provider
+            .GetRequiredService<Microsoft.Extensions.Options.IOptions<KeyManagementOptions>>()
+            .Value;
         return provider;
     }
 
@@ -249,9 +302,13 @@ public sealed class DataProtectionKeyRingTests
     private static IHostEnvironment CreateHostEnvironment(string environmentName) =>
         new TestHostEnvironment { EnvironmentName = environmentName };
 
-    private static string CreateRandomKeyString() => Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+    private static string CreateRandomKeyString() =>
+        Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
 
-    private static IConnectionMultiplexer CreateMockRedis(List<RedisValue> backingList, out Func<string?> lastKey)
+    private static IConnectionMultiplexer CreateMockRedis(
+        List<RedisValue> backingList,
+        out Func<string?> lastKey
+    )
     {
         string? observedKey = null;
         var db = Substitute.For<IDatabase>();
@@ -261,7 +318,12 @@ public sealed class DataProtectionKeyRingTests
                 observedKey = call.ArgAt<RedisKey>(0);
                 return backingList.ToArray();
             });
-        db.ListRightPush(Arg.Any<RedisKey>(), Arg.Any<RedisValue>(), Arg.Any<When>(), Arg.Any<CommandFlags>())
+        db.ListRightPush(
+                Arg.Any<RedisKey>(),
+                Arg.Any<RedisValue>(),
+                Arg.Any<When>(),
+                Arg.Any<CommandFlags>()
+            )
             .Returns(call =>
             {
                 observedKey = call.ArgAt<RedisKey>(0);

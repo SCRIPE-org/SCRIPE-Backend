@@ -33,16 +33,13 @@ namespace PartyKernel.Infrastructure.Migrations.Oracle
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey(
-                        "PK_PartyLookupSearchTerms",
-                        x => new
-                        {
-                            x.PARTY_ID,
-                            x.FIELD_KEY,
-                            x.PROFILE_VERSION,
-                            x.TERM,
-                        }
-                    );
+                    table.PrimaryKey("PK_PartyLookupSearchTerms", x => new
+                    {
+                        x.PARTY_ID,
+                        x.FIELD_KEY,
+                        x.PROFILE_VERSION,
+                        x.TERM,
+                    });
                     table.ForeignKey(
                         name: "FK_PartyLookupSearchTerms_PARTIES_PARTY_ID",
                         column: x => x.PARTY_ID,

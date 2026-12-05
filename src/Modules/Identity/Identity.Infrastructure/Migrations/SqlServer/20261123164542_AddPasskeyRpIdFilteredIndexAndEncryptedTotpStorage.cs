@@ -13,7 +13,8 @@ namespace Identity.Infrastructure.Migrations.SqlServer
             migrationBuilder.DropIndex(
                 name: "IX_AdminPasskeys_CredentialId",
                 schema: "identity",
-                table: "AdminPasskeys");
+                table: "AdminPasskeys"
+            );
 
             migrationBuilder.AddColumn<string>(
                 name: "RpId",
@@ -21,7 +22,8 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                 table: "WebAuthnChallenges",
                 type: "nvarchar(253)",
                 maxLength: 253,
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AlterColumn<string>(
                 name: "TwoFactorSecret",
@@ -33,7 +35,8 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                 oldClrType: typeof(string),
                 oldType: "nvarchar(100)",
                 oldMaxLength: 100,
-                oldNullable: true);
+                oldNullable: true
+            );
 
             migrationBuilder.AlterColumn<string>(
                 name: "TwoFactorSecret",
@@ -45,7 +48,8 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                 oldClrType: typeof(string),
                 oldType: "nvarchar(100)",
                 oldMaxLength: 100,
-                oldNullable: true);
+                oldNullable: true
+            );
 
             migrationBuilder.AddColumn<string>(
                 name: "RegistrationOrigin",
@@ -53,7 +57,8 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                 table: "AdminPasskeys",
                 type: "nvarchar(255)",
                 maxLength: 255,
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<string>(
                 name: "RpId",
@@ -61,7 +66,8 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                 table: "AdminPasskeys",
                 type: "nvarchar(253)",
                 maxLength: 253,
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.Sql(
                 "EXEC(N'UPDATE [identity].[AdminPasskeys] SET [RpId] = N''admin.scripe.org'' WHERE [RpId] IS NULL;');"
@@ -73,7 +79,8 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                 table: "AdminPasskeys",
                 column: "CredentialId",
                 unique: true,
-                filter: "\"IsDeleted\" = 0");
+                filter: "\"IsDeleted\" = 0"
+            );
         }
 
         /// <inheritdoc />
@@ -82,22 +89,22 @@ namespace Identity.Infrastructure.Migrations.SqlServer
             migrationBuilder.DropIndex(
                 name: "IX_AdminPasskeys_CredentialId",
                 schema: "identity",
-                table: "AdminPasskeys");
+                table: "AdminPasskeys"
+            );
 
             migrationBuilder.DropColumn(
                 name: "RpId",
                 schema: "identity",
-                table: "WebAuthnChallenges");
+                table: "WebAuthnChallenges"
+            );
 
             migrationBuilder.DropColumn(
                 name: "RegistrationOrigin",
                 schema: "identity",
-                table: "AdminPasskeys");
+                table: "AdminPasskeys"
+            );
 
-            migrationBuilder.DropColumn(
-                name: "RpId",
-                schema: "identity",
-                table: "AdminPasskeys");
+            migrationBuilder.DropColumn(name: "RpId", schema: "identity", table: "AdminPasskeys");
 
             migrationBuilder.AlterColumn<string>(
                 name: "TwoFactorSecret",
@@ -109,7 +116,8 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                 oldClrType: typeof(string),
                 oldType: "nvarchar(512)",
                 oldMaxLength: 512,
-                oldNullable: true);
+                oldNullable: true
+            );
 
             migrationBuilder.AlterColumn<string>(
                 name: "TwoFactorSecret",
@@ -121,14 +129,16 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                 oldClrType: typeof(string),
                 oldType: "nvarchar(512)",
                 oldMaxLength: 512,
-                oldNullable: true);
+                oldNullable: true
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_AdminPasskeys_CredentialId",
                 schema: "identity",
                 table: "AdminPasskeys",
                 column: "CredentialId",
-                unique: true);
+                unique: true
+            );
         }
     }
 }

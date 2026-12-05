@@ -40,4 +40,116 @@ public interface IStaffMemberRepository : IRepository<StaffMember, Guid>
         bool includePlatformRows,
         CancellationToken ct = default
     );
+
+    /// <summary>
+    /// Scoped Employee Directory query supporting branch, department, and status filters.
+    /// </summary>
+    Task<(IReadOnlyList<StaffMember> Items, int TotalCount)> GetScopedPagedAsync(
+        int page,
+        int pageSize,
+        string? search = null,
+        Guid? homeBranchId = null,
+        Guid? primaryDepartmentId = null,
+        string? status = null,
+        string? sortBy = null,
+        string? sortDirection = null,
+        CancellationToken ct = default
+    );
+
+    /// <summary>
+    /// FLS-filtered overload of <see cref="GetScopedPagedAsync"/> excluding restricted search columns.
+    /// </summary>
+    Task<(IReadOnlyList<StaffMember> Items, int TotalCount)> GetScopedPagedFilteredAsync(
+        int page,
+        int pageSize,
+        string? search,
+        Guid? homeBranchId,
+        Guid? primaryDepartmentId,
+        string? status,
+        string? sortBy,
+        string? sortDirection,
+        bool includeFullName,
+        bool includeFirstName,
+        bool includeLastName,
+        bool includeEmployeeCode,
+        bool includeEmail,
+        CancellationToken ct = default
+    );
+
+    Task<IReadOnlyList<Guid>?> GetDistinctHomeBranchIdsAsync(CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyList<Guid>?>(null);
+
+    Task<(IReadOnlyList<StaffMember> Items, int TotalCount)> GetScopedPagedByBranchesAsync(
+        int page,
+        int pageSize,
+        string? search,
+        IReadOnlyCollection<Guid> allowedHomeBranchIds,
+        Guid? primaryDepartmentId,
+        string? status,
+        string? sortBy,
+        string? sortDirection,
+        bool includeFullName,
+        bool includeFirstName,
+        bool includeLastName,
+        bool includeEmployeeCode,
+        bool includeEmail,
+        CancellationToken ct = default
+    ) =>
+        GetScopedPagedFilteredAsync(
+            page,
+            pageSize,
+            search,
+            null,
+            primaryDepartmentId,
+            status,
+            sortBy,
+            sortDirection,
+            includeFullName,
+            includeFirstName,
+            includeLastName,
+            includeEmployeeCode,
+            includeEmail,
+            ct
+        );
+
+    /// <summary>
+    /// Generates or calculates the next sequential employee code for the specified tenant (e.g., EMP-000001).
+    /// </summary>
+    Task<string> GetNextEmployeeCodeAsync(Guid? tenantId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Checks if setting candidateManagerId as manager for staffMemberId would produce a circular dependency.
+    /// </summary>
+    Task<bool> CheckManagerCycleAsync(
+        Guid staffMemberId,
+        Guid candidateManagerId,
+        CancellationToken ct = default
+    );
+
+    /// <summary>
+    /// Checks if a JobDefinition is currently referenced by any active or inactive staff member.
+    /// </summary>
+    Task<bool> IsJobDefinitionReferencedAsync(Guid jobDefinitionId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Checks if a JobGrade is currently referenced by any active or inactive staff member.
+    /// </summary>
+    Task<bool> IsJobGradeReferencedAsync(Guid jobGradeId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Finds a staff member by employee code within the specified tenant.
+    /// </summary>
+    Task<StaffMember?> GetByCodeAsync(
+        string employeeCode,
+        Guid? tenantId,
+        CancellationToken ct = default
+    );
+
+    /// <summary>
+    /// Retrieves a list of staff members by their unique IDs.
+    /// </summary>
+    Task<IReadOnlyList<StaffMember>> GetByIdsAsync(
+        IEnumerable<Guid> ids,
+        CancellationToken ct = default
+    );
 }

@@ -50,14 +50,20 @@ public class TenantPasswordValidator : ITenantPasswordValidator
         if (candidate.Length < policy.MinLength)
         {
             errors.Add(
-                (ErrorCodes.PasswordMinLength, _l["password.minLength", new { min = policy.MinLength }])
+                (
+                    ErrorCodes.PasswordMinLength,
+                    _l["password.minLength", new { min = policy.MinLength }]
+                )
             );
         }
 
         if (candidate.Length > policy.MaxLength)
         {
             errors.Add(
-                (ErrorCodes.PasswordMaxLength, _l["password.maxLength", new { max = policy.MaxLength }])
+                (
+                    ErrorCodes.PasswordMaxLength,
+                    _l["password.maxLength", new { max = policy.MaxLength }]
+                )
             );
         }
 
@@ -81,10 +87,7 @@ public class TenantPasswordValidator : ITenantPasswordValidator
             errors.Add((ErrorCodes.PasswordSpecial, _l["password.special"]));
         }
 
-        if (
-            policy.CheckBreachedPasswords
-            && BreachedPasswordChecker.IsBreached(candidate)
-        )
+        if (policy.CheckBreachedPasswords && BreachedPasswordChecker.IsBreached(candidate))
         {
             errors.Add((ErrorCodes.PasswordBreached, _l["password.tooCommon"]));
         }
@@ -94,7 +97,9 @@ public class TenantPasswordValidator : ITenantPasswordValidator
             && BreachedPasswordChecker.ContainsContextIdentifier(candidate, context)
         )
         {
-            errors.Add((ErrorCodes.PasswordContainsPersonalInfo, _l["password.containsPersonalInfo"]));
+            errors.Add(
+                (ErrorCodes.PasswordContainsPersonalInfo, _l["password.containsPersonalInfo"])
+            );
         }
 
         if (errors.Count > 0)

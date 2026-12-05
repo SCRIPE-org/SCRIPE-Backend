@@ -65,8 +65,7 @@ public partial class CRMDevDataSeeder : IModuleDevDataSeeder
             var adminContact = adminEmailResolver is not null
                 ? await adminEmailResolver.ResolveAsync(scripeTenant.Id, ct)
                 : null;
-            var scripeAdminId =
-                adminContact?.AdminId
+            var scripeAdminId = adminContact?.AdminId
                 ?? DevSeedConstants.CreateDeterministicGuid(scripeTenant.Id, "ScripeCrmOwner", 1);
 
             await SeedScripeCrmDataAsync(context, scripeTenant.Id, scripeAdminId, logger, ct);

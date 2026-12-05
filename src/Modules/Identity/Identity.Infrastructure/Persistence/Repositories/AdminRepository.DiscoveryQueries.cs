@@ -74,7 +74,8 @@ public partial class AdminRepository
         var normalized = email.Trim().ToLowerInvariant();
         return await AsQueryable()
             .IgnoreQueryFilters()
-            .Include(a => a.Tenant).ThenInclude(t => t!.Settings)
+            .Include(a => a.Tenant)
+                .ThenInclude(t => t!.Settings)
             .Where(a => !a.IsDeleted && a.Email.ToLower() == normalized)
             .OrderBy(a => a.TenantId == null ? 0 : 1)
             .ThenBy(a => a.Tenant != null ? a.Tenant.Name : "")
@@ -100,7 +101,10 @@ public partial class AdminRepository
                 && a.IsActive
                 && a.IsAccountActivated
                 && a.Email.ToLower() == normalized
-                && (a.Tenant == null || (a.Tenant.IsActive && !a.Tenant.IsSuspended && !a.Tenant.IsDeleted))
+                && (
+                    a.Tenant == null
+                    || (a.Tenant.IsActive && !a.Tenant.IsSuspended && !a.Tenant.IsDeleted)
+                )
             );
 
         if (tenantId.HasValue)
@@ -122,13 +126,17 @@ public partial class AdminRepository
         var normalized = email.Trim().ToLowerInvariant();
         return await AsQueryable()
             .IgnoreQueryFilters()
-            .Include(a => a.Tenant).ThenInclude(t => t!.Settings)
+            .Include(a => a.Tenant)
+                .ThenInclude(t => t!.Settings)
             .Where(a =>
                 !a.IsDeleted
                 && a.IsActive
                 && a.IsAccountActivated
                 && a.Email.ToLower() == normalized
-                && (a.Tenant == null || (a.Tenant.IsActive && !a.Tenant.IsSuspended && !a.Tenant.IsDeleted))
+                && (
+                    a.Tenant == null
+                    || (a.Tenant.IsActive && !a.Tenant.IsSuspended && !a.Tenant.IsDeleted)
+                )
             )
             .OrderBy(a => a.TenantId == null ? 0 : 1)
             .ThenBy(a => a.Tenant != null ? a.Tenant.Name : "")
@@ -223,7 +231,8 @@ public partial class AdminRepository
     )
     {
         var normalized = email.Trim().ToLowerInvariant();
-        return await AsQueryable().IgnoreQueryFilters()
+        return await AsQueryable()
+            .IgnoreQueryFilters()
             .Include(a => a.Tenant)
                 .ThenInclude(t => t!.Settings)
             .Where(a => !a.IsDeleted && a.Email.ToLower() == normalized)
@@ -258,42 +267,5 @@ public partial class AdminRepository
             .ThenBy(a => a.Tenant != null ? a.Tenant.Name : "")
             .AsNoTracking()
             .ToListAsync(ct);
-    }
-
-    /// <inheritdoc />
-    public async IAsyncEnumerable<Admin> StreamFilteredAsync(
-        Guid? tenantId,
-        bool? isActive,
-        bool? isSuperAdmin,
-        string? search,
-        [EnumeratorCancellation] CancellationToken cancellationToken = default
-    )
-    {
-        var query = AsNoTracking()
-            .Where(a => !a.IsDeleted)
-            .Where(a => tenantId == null || a.TenantId == tenantId)
-            .Where(a => isActive == null || a.IsActive == isActive)
-            .Where(a => isSuperAdmin == null || a.IsSuperAdmin == isSuperAdmin);
-
-        if (!string.IsNullOrWhiteSpace(search))
-        {
-            var s = search.Trim().ToLowerInvariant();
-            query = query.Where(a =>
-                (a.Username != null && a.Username.ToLower().Contains(s))
-                || (a.FirstName != null && a.FirstName.ToLower().Contains(s))
-                || (a.LastName != null && a.LastName.ToLower().Contains(s))
-                || (a.Email != null && a.Email.ToLower().Contains(s))
-            );
-        }
-
-        await foreach (
-            var admin in query
-                .OrderBy(a => a.Username)
-                .AsAsyncEnumerable()
-                .WithCancellation(cancellationToken)
-        )
-        {
-            yield return admin;
-        }
     }
 }

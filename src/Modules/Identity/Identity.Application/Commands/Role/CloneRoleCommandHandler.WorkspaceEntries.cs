@@ -172,9 +172,10 @@ public sealed partial class CloneRoleCommandHandler
                             )
                         )
                         .SelectMany(kv => kv.Value);
-                    mergedRestrictions = RolePermissionAssignmentValidator.NormalizeRestrictedFields(
-                        mergedRestrictions.Concat(callerRestricted)
-                    ) ?? [];
+                    mergedRestrictions =
+                        RolePermissionAssignmentValidator.NormalizeRestrictedFields(
+                            mergedRestrictions.Concat(callerRestricted)
+                        ) ?? [];
                 }
 
                 var normalized = RolePermissionAssignmentValidator.NormalizeRestrictedFields(
@@ -186,10 +187,9 @@ public sealed partial class CloneRoleCommandHandler
                     RoleId = newRoleId,
                     PermissionId = rp.PermissionId,
                     ScopeOverride = scopeOverride,
-                    RestrictedFieldsJson =
-                        normalized is { Count: > 0 }
-                            ? JsonSerializer.Serialize(normalized)
-                            : null,
+                    RestrictedFieldsJson = normalized is { Count: > 0 }
+                        ? JsonSerializer.Serialize(normalized)
+                        : null,
                     IsActive = true,
                 };
             })

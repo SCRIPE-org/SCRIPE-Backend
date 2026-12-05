@@ -25,5 +25,5 @@ public enum PasswordMutationKind
     AdminReset = 5,
 
     /// <summary>Initial account registration / tenant provisioning recording baseline password history.</summary>
-    AccountCreation = 7
+    AccountCreation = 7,
 }

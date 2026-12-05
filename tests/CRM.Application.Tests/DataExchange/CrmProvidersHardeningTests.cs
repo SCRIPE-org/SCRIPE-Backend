@@ -187,9 +187,7 @@ public sealed class CrmProvidersHardeningTests
         var provider = new CrmLeadDataExchangeProvider(db);
 
         // Only active un-converted leads count toward CRM.MaxLeads
-        (await provider.GetCurrentUsageCountAsync(tenantId))
-            .Should()
-            .Be(1);
+        (await provider.GetCurrentUsageCountAsync(tenantId)).Should().Be(1);
 
         // Conflicting Status=Disqualified + QualificationDecision=Qualified rejected
         var conflictCtx = CreateContext(

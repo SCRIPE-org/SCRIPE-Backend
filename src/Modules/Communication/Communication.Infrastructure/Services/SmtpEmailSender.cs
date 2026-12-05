@@ -116,8 +116,8 @@ public sealed class SmtpEmailSender : IEmailSender
             Timeout = 10000,
         };
 
-        var (rawFromEmail, rawFromName) =
-            _fromOverride ?? (_settings.FromEmail, _settings.FromName);
+        var (rawFromEmail, rawFromName) = _fromOverride
+            ?? (_settings.FromEmail, _settings.FromName);
         var fromEmail = EmailHeaderSanitizer.SanitizeAddress(rawFromEmail);
         var fromName = EmailSecurityPolicies.SanitizeDisplayName(rawFromName);
         var safeSubject = EmailHeaderSanitizer.Sanitize(subject);
@@ -287,7 +287,14 @@ public sealed class SmtpEmailSender : IEmailSender
 
     private static bool IsPermanentSmtpFailure(SmtpException ex) =>
         IsSmtpAuthOrConfigFailure(ex)
-        || ex.StatusCode is SmtpStatusCode.MailboxUnavailable or SmtpStatusCode.UserNotLocalTryAlternatePath or SmtpStatusCode.MailboxNameNotAllowed or SmtpStatusCode.SyntaxError or SmtpStatusCode.CommandNotImplemented or SmtpStatusCode.CommandParameterNotImplemented or SmtpStatusCode.MustIssueStartTlsFirst;
+        || ex.StatusCode
+            is SmtpStatusCode.MailboxUnavailable
+                or SmtpStatusCode.UserNotLocalTryAlternatePath
+                or SmtpStatusCode.MailboxNameNotAllowed
+                or SmtpStatusCode.SyntaxError
+                or SmtpStatusCode.CommandNotImplemented
+                or SmtpStatusCode.CommandParameterNotImplemented
+                or SmtpStatusCode.MustIssueStartTlsFirst;
 
     private static bool IsSmtpAuthOrConfigFailure(SmtpException ex) =>
         ex.StatusCode is SmtpStatusCode.MustIssueStartTlsFirst

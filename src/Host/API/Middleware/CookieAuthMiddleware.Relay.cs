@@ -26,18 +26,17 @@ public partial class CookieAuthMiddleware
             !string.IsNullOrEmpty(_oidcSessionCookieName)
             && !string.IsNullOrEmpty(context.Request.Cookies[_oidcSessionCookieName])
         );
+
     private async Task<SessionRelayValidationOutcome> ValidateRelayRequestAsync(HttpContext context)
     {
         if (!SessionRelayAuthenticator.HasAnyRelayHeader(context.Request))
             return SessionRelayValidationOutcome.NotRelay();
 
-        var authenticator =
-            _relayAuthenticator
+        var authenticator = _relayAuthenticator
             ?? context.RequestServices?.GetService<SessionRelayAuthenticator>();
         if (authenticator is null)
         {
-            var fedOpts =
-                _federationOptions
+            var fedOpts = _federationOptions
                 ?? context.RequestServices?.GetService<IOptions<CentralFederationOptions>>();
             if (
                 fedOpts is null
@@ -124,8 +123,7 @@ public partial class CookieAuthMiddleware
             }
         }
 
-        var fedOptions =
-            _federationOptions
+        var fedOptions = _federationOptions
             ?? context.RequestServices?.GetService<IOptions<CentralFederationOptions>>();
         return AuthLogoutScopeHelper.ShouldClearOidcSession(logoutScope, fedOptions);
     }

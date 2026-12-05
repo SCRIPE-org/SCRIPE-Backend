@@ -58,7 +58,10 @@ public sealed class ValidateOidcTokenPrincipalQueryHandler
                 return Result.Failure(
                     Error.Unauthorized(
                         ErrorCodes.AccountLocked,
-                        AccountLockoutRecordingHelper.FormatAccountLockedMessage(_l, admin.LockoutEnd)
+                        AccountLockoutRecordingHelper.FormatAccountLockedMessage(
+                            _l,
+                            admin.LockoutEnd
+                        )
                     )
                 );
             }
@@ -102,7 +105,10 @@ public sealed class ValidateOidcTokenPrincipalQueryHandler
                 return Result.Failure(
                     Error.Unauthorized(
                         ErrorCodes.AccountLocked,
-                        AccountLockoutRecordingHelper.FormatAccountLockedMessage(_l, user.LockoutEnd)
+                        AccountLockoutRecordingHelper.FormatAccountLockedMessage(
+                            _l,
+                            user.LockoutEnd
+                        )
                     )
                 );
             }

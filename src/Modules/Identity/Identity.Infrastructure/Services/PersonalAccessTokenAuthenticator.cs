@@ -67,8 +67,7 @@ public sealed class PersonalAccessTokenAuthenticator : IPersonalAccessTokenAuthe
         var effectiveTenantId = pat.TenantId ?? pat.Admin.TenantId;
         if (effectiveTenantId.HasValue)
         {
-            var tenant =
-                pat.Admin.Tenant
+            var tenant = pat.Admin.Tenant
                 ?? await _db
                     .Tenants.IgnoreQueryFilters()
                     .AsNoTracking()

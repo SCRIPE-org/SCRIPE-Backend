@@ -168,13 +168,14 @@ public static class RoleAssignabilityGuard
             var membershipPermissions = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var scopedRole in scopedRoles)
             {
-                var hydrated =
-                    await roleRepository.GetWithPermissionsAsync(scopedRole.Id, ct) ?? scopedRole;
+                var hydrated = await roleRepository.GetWithPermissionsAsync(scopedRole.Id, ct)
+                    ?? scopedRole;
                 foreach (var rp in hydrated.RolePermissions)
                 {
                     if (
                         !rp.IsDeleted
-                        && rp.Permission is { IsDeleted: false, IsActive: true, PlatformOnly: false }
+                        && rp.Permission
+                            is { IsDeleted: false, IsActive: true, PlatformOnly: false }
                     )
                     {
                         membershipPermissions.Add(rp.Permission.PermissionCode);
@@ -199,17 +200,16 @@ public static class RoleAssignabilityGuard
             // caller's own best (lowest-number) active role priority within the active tenant scope.
             // Lower Priority number = higher privilege (0 is highest)
             var activeTenantId = currentUser.EffectiveTenantId ?? currentUser.TenantId;
-            var activeAssignments =
-                currentAdminWithRoles is not null
-                    ? RolePriorityPolicyHelper
-                        .FilterScopedActiveAdminRoles(
-                            currentAdminWithRoles,
-                            now,
-                            activeTenantId,
-                            isSystemProtectedAdmin: false
-                        )
-                        .ToList()
-                    : [];
+            var activeAssignments = currentAdminWithRoles is not null
+                ? RolePriorityPolicyHelper
+                    .FilterScopedActiveAdminRoles(
+                        currentAdminWithRoles,
+                        now,
+                        activeTenantId,
+                        isSystemProtectedAdmin: false
+                    )
+                    .ToList()
+                : [];
 
             assignerBestPriority = activeAssignments
                 .Select(static ar => ar.Role!.Priority)
@@ -250,12 +250,11 @@ public static class RoleAssignabilityGuard
             }
 
             var roleWithPermissions = await roleRepository.GetWithPermissionsAsync(role.Id, ct);
-            var rolePermissions =
-                roleWithPermissions
-                    ?.RolePermissions.Where(rp =>
-                        !rp.IsDeleted && rp.Permission is { IsDeleted: false }
-                    )
-                    .Select(rp => rp.Permission!.PermissionCode)
+            var rolePermissions = roleWithPermissions
+                ?.RolePermissions.Where(rp =>
+                    !rp.IsDeleted && rp.Permission is { IsDeleted: false }
+                )
+                .Select(rp => rp.Permission!.PermissionCode)
                 ?? [];
 
             foreach (var permission in rolePermissions)

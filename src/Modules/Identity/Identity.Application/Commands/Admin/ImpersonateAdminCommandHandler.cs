@@ -251,10 +251,15 @@ public sealed partial class ImpersonateAdminCommandHandler
             };
             await _refreshTokenRepository.AddAsync(refreshToken, ct);
 
-            string? subscriptionStatus = null, gracePhase = null, editionName = null;
+            string? subscriptionStatus = null,
+                gracePhase = null,
+                editionName = null;
             if (admin.TenantId.HasValue)
             {
-                var subInfo = await _subscriptionStatusProvider.GetTenantSubscriptionInfoAsync(admin.TenantId.Value, ct);
+                var subInfo = await _subscriptionStatusProvider.GetTenantSubscriptionInfoAsync(
+                    admin.TenantId.Value,
+                    ct
+                );
                 subscriptionStatus = subInfo?.Status;
                 gracePhase = subInfo?.GracePhase;
                 editionName = subInfo?.EditionName;
@@ -277,7 +282,8 @@ public sealed partial class ImpersonateAdminCommandHandler
                 EventType = "Impersonate",
                 EntityType = "Admin",
                 EntityId = request.AdminId,
-                Metadata = $"{{ \"details\": \"Admin '{impersonatorName}' impersonated '{admin.Username}'\" }}",
+                Metadata =
+                    $"{{ \"details\": \"Admin '{impersonatorName}' impersonated '{admin.Username}'\" }}",
                 UserId = impersonatorId,
                 Username = impersonatorName,
                 IsAdmin = _currentUser.IsAdmin,

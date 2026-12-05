@@ -37,6 +37,30 @@ public class UserNotification
     public string Body { get; set; } = null!;
 
     /// <summary>
+    /// Optional explicit English headline when bilingual payloads are supplied.
+    /// </summary>
+    [MaxLength(200)]
+    public string? TitleEn { get; set; }
+
+    /// <summary>
+    /// Optional explicit Arabic headline when bilingual payloads are supplied.
+    /// </summary>
+    [MaxLength(200)]
+    public string? TitleAr { get; set; }
+
+    /// <summary>
+    /// Optional explicit English body when bilingual payloads are supplied.
+    /// </summary>
+    [MaxLength(2000)]
+    public string? BodyEn { get; set; }
+
+    /// <summary>
+    /// Optional explicit Arabic body when bilingual payloads are supplied.
+    /// </summary>
+    [MaxLength(2000)]
+    public string? BodyAr { get; set; }
+
+    /// <summary>
     /// Visual severity: Info, Success, Warning, Error.
     /// </summary>
     public NotificationType Type { get; set; } = NotificationType.Info;

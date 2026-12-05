@@ -18,6 +18,8 @@ public sealed class DataTransferPermissionProvider : IModulePermissionProvider
         "CRM_MANAGER",
         "CRM_SALES_MANAGER",
         "CRM_SALES_REP",
+        "ACADEMY_DIRECTOR",
+        "ACADEMY_ADMIN",
     ];
 
     private static readonly string[] DataExchangeMigrationRoles =

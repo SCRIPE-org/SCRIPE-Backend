@@ -143,11 +143,13 @@ public sealed class QrLoginController : ControllerBase
         // Set-Cookie headers) when relay-authenticated, or move it into the httpOnly cookie for direct browser calls.
         if (!string.IsNullOrEmpty(status.RefreshToken))
         {
-            var cookieMaxAge =
-                (
-                    _cookieAuthOptions
-                    ?? HttpContext?.RequestServices?.GetService<IOptions<CookieAuthOptions>>()
-                )?.Value?.CookieMaxAge ?? TimeSpan.FromDays(7);
+            var cookieMaxAge = (
+                _cookieAuthOptions
+                ?? HttpContext?.RequestServices?.GetService<IOptions<CookieAuthOptions>>()
+            )
+                ?.Value
+                ?.CookieMaxAge
+                ?? TimeSpan.FromDays(7);
 
             if (relayAuthenticated)
             {
@@ -161,8 +163,7 @@ public sealed class QrLoginController : ControllerBase
             }
             else
             {
-                var cookieName =
-                    _brandingOptions?.Value?.RefreshTokenCookie ?? "scr_refresh_token";
+                var cookieName = _brandingOptions?.Value?.RefreshTokenCookie ?? "scr_refresh_token";
                 AuthCookiePolicy.AppendRefreshTokenCookie(
                     Response,
                     HttpContext,
@@ -173,8 +174,8 @@ public sealed class QrLoginController : ControllerBase
                     cookieMaxAge
                 );
 
-                var oidcCookieName =
-                    _brandingOptions?.Value?.OidcSessionCookie ?? "scr.oidc.session";
+                var oidcCookieName = _brandingOptions?.Value?.OidcSessionCookie
+                    ?? "scr.oidc.session";
                 if (!string.IsNullOrWhiteSpace(oidcCookieName) && !Response.HasStarted)
                 {
                     Response.Cookies.Delete(
@@ -199,13 +200,11 @@ public sealed class QrLoginController : ControllerBase
         CancellationToken ct
     )
     {
-        var authenticator =
-            _relayAuthenticator
+        var authenticator = _relayAuthenticator
             ?? HttpContext.RequestServices?.GetService<SessionRelayAuthenticator>();
         if (authenticator is null)
         {
-            var fedOpts =
-                _federationOptions
+            var fedOpts = _federationOptions
                 ?? HttpContext.RequestServices?.GetService<IOptions<CentralFederationOptions>>();
             if (
                 fedOpts is null

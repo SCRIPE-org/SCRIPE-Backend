@@ -232,7 +232,8 @@ public sealed class CustomFieldsDsrParticipationTests
         // look everywhere" are different statements and a subject is entitled to both.
         using var db = Seeded();
 
-        var section = await Provider(db).ExportUserDataAsync(Guid.NewGuid(), SubjectType.User, TenantId);
+        var section = await Provider(db)
+            .ExportUserDataAsync(Guid.NewGuid(), SubjectType.User, TenantId);
 
         section.Data.Should().ContainKey("coverage");
         section

@@ -81,10 +81,9 @@ public sealed class EditionConstraintValidator : IEditionConstraintValidator
             parentSubscription.EditionId,
             ct
         );
-        var parentFeatures =
-            parentEdition
-                ?.Features.Where(f => !string.IsNullOrEmpty(f.Feature?.Name))
-                .ToDictionary(f => f.Feature!.Name, f => f.Value)
+        var parentFeatures = parentEdition
+            ?.Features.Where(f => !string.IsNullOrEmpty(f.Feature?.Name))
+            .ToDictionary(f => f.Feature!.Name, f => f.Value)
             ?? new Dictionary<string, string>();
 
         // Check each target feature against parent features

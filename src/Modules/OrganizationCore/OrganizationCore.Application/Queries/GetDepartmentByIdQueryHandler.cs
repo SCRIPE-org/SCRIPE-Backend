@@ -19,18 +19,24 @@ public sealed class GetDepartmentByIdQueryHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly SecureIdMapper _ids;
     private readonly ILocalizer _l;
+    private readonly ICurrentUser? _currentUser;
+    private readonly IOperationalScopeAccessResolver? _scopeResolver;
 
     public GetDepartmentByIdQueryHandler(
         IDepartmentRepository repository,
         IIdEncryptionService idEncryption,
         SecureIdMapper ids,
-        ILocalizer localizer
+        ILocalizer localizer,
+        ICurrentUser? currentUser = null,
+        IOperationalScopeAccessResolver? scopeResolver = null
     )
     {
         _repository = repository;
         _idEncryption = idEncryption;
         _ids = ids;
         _l = localizer;
+        _currentUser = currentUser;
+        _scopeResolver = scopeResolver;
     }
 
     public async Task<Result<DepartmentResponse>> Handle(
@@ -48,10 +54,51 @@ public sealed class GetDepartmentByIdQueryHandler
         }
         var id = decrypted.Value;
 
-        var entity = await _repository.GetByIdAsync(id, ct);
+        var entity = await _repository.GetDetailedByIdAsync(id, ct);
         if (entity == null || entity.IsDeleted)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("department"));
+        }
+
+        if (_currentUser != null)
+        {
+            if (_currentUser.TenantId.HasValue)
+            {
+                if (entity.TenantId != _currentUser.TenantId)
+                {
+                    return Error.Forbidden(
+                        ErrorCodes.TenantAccessDenied,
+                        _l["entity.accessDenied", new { entity = _l.Entity("department") }]
+                    );
+                }
+            }
+            else if (!_currentUser.IsSuperAdmin)
+            {
+                return Error.Forbidden(
+                    ErrorCodes.TenantAccessDenied,
+                    _l["entity.accessDenied", new { entity = _l.Entity("department") }]
+                );
+            }
+
+            if (
+                _scopeResolver is not null
+                && !_currentUser.IsSystemProtectedAdmin
+                && !_currentUser.IsSuperAdmin
+                && _currentUser.TenantId is { } tid
+                && tid != Guid.Empty
+                && !await _scopeResolver.CanAccessBranchAsync(
+                    tid,
+                    entity.BranchId,
+                    "branches.scope-override",
+                    ct
+                )
+            )
+            {
+                return Error.Forbidden(
+                    ErrorCodes.TenantAccessDenied,
+                    _l["entity.accessDenied", new { entity = _l.Entity("department") }]
+                );
+            }
         }
 
         return entity.ToResponse(_ids);

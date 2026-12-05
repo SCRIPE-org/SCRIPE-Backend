@@ -23,7 +23,9 @@ namespace API.UnitTests.Security;
 /// </summary>
 public sealed class RateLimitingAndHostSecretHardeningTests
 {
-    private static WebApplicationBuilder CreateProdBuilder(Dictionary<string, string?>? extra = null)
+    private static WebApplicationBuilder CreateProdBuilder(
+        Dictionary<string, string?>? extra = null
+    )
     {
         var builder = WebApplication.CreateBuilder(
             new WebApplicationOptions { EnvironmentName = Environments.Production, Args = [] }
@@ -59,7 +61,8 @@ public sealed class RateLimitingAndHostSecretHardeningTests
         var devRelay = CreateProdBuilder(
             new Dictionary<string, string?>
             {
-                ["Authentication:CentralFederation:EnableCustomDomainFirstPartySessionRelay"] = "true",
+                ["Authentication:CentralFederation:EnableCustomDomainFirstPartySessionRelay"] =
+                    "true",
                 ["Authentication:CentralFederation:SessionRelayHmacSecret"] =
                     "SCRIPE_DEV_SESSION_RELAY_HMAC_not_for_production",
             }
@@ -92,7 +95,8 @@ public sealed class RateLimitingAndHostSecretHardeningTests
             new Dictionary<string, string?>
             {
                 ["Authentication:CentralFederation:Enabled"] = "true",
-                ["Authentication:CentralFederation:EnableCustomDomainFirstPartySessionRelay"] = "true",
+                ["Authentication:CentralFederation:EnableCustomDomainFirstPartySessionRelay"] =
+                    "true",
                 ["Authentication:CentralFederation:SessionRelayHmacSecret"] =
                     "prod-hmac-relay-secret-with-over-thirty-two-bytes-entropy",
             }
@@ -213,7 +217,9 @@ public sealed class RateLimitingAndHostSecretHardeningTests
         var services = new ServiceCollection();
         services.AddRateLimitingConfiguration(config);
         using var sp = services.BuildServiceProvider();
-        var globalLimiter = sp.GetRequiredService<IOptions<RateLimiterOptions>>().Value.GlobalLimiter!;
+        var globalLimiter = sp.GetRequiredService<
+            IOptions<RateLimiterOptions>
+        >().Value.GlobalLimiter!;
 
         var callerA = new DefaultHttpContext();
         callerA.Connection.RemoteIpAddress = IPAddress.Parse("203.0.113.10");
@@ -256,7 +262,8 @@ public sealed class RateLimitingAndHostSecretHardeningTests
         );
         method.Should().NotBeNull($"{controllerType.Name}.{methodName} should exist");
         var attr = method!.GetCustomAttribute<EnableRateLimitingAttribute>();
-        attr.Should().NotBeNull($"{controllerType.Name}.{methodName} must have [EnableRateLimiting]");
+        attr.Should()
+            .NotBeNull($"{controllerType.Name}.{methodName} must have [EnableRateLimiting]");
         attr!.PolicyName.Should().Be(expectedPolicy);
     }
 
@@ -320,7 +327,8 @@ public sealed class RateLimitingAndHostSecretHardeningTests
             probeCtx.Request.Method = HttpMethods.Get;
             probeCtx.Request.Path = probePath;
             await mw.InvokeAsync(probeCtx);
-            probeCtx.Response.Headers.SetCookie.ToString()
+            probeCtx
+                .Response.Headers.SetCookie.ToString()
                 .Should()
                 .BeEmpty($"{probePath} must not emit CSRF Set-Cookie");
         }
@@ -347,7 +355,9 @@ public sealed class RateLimitingAndHostSecretHardeningTests
             blockedCtx.Request.Path = guestMutation;
             blockedCtx.Request.Headers.Cookie = "scr_guest_session=guest-tok-1";
             await mw.InvokeAsync(blockedCtx);
-            blockedCtx.Response.StatusCode.Should().Be(403, $"{guestMutation} must block origin-less cookie CSRF");
+            blockedCtx
+                .Response.StatusCode.Should()
+                .Be(403, $"{guestMutation} must block origin-less cookie CSRF");
         }
 
         foreach (
@@ -364,7 +374,9 @@ public sealed class RateLimitingAndHostSecretHardeningTests
             trailingCtx.Request.Path = trailingAuthPath;
             trailingCtx.Request.Headers.Cookie = "scr_refresh_token=rt-1";
             await mw.InvokeAsync(trailingCtx);
-            trailingCtx.Response.StatusCode.Should().Be(403, $"{trailingAuthPath} must block trailing-slash bypass");
+            trailingCtx
+                .Response.StatusCode.Should()
+                .Be(403, $"{trailingAuthPath} must block trailing-slash bypass");
         }
 
         var allowedGuestCancel = new DefaultHttpContext();
@@ -375,7 +387,13 @@ public sealed class RateLimitingAndHostSecretHardeningTests
         await mw.InvokeAsync(allowedGuestCancel);
         allowedGuestCancel.Response.StatusCode.Should().Be(200);
 
-        foreach (var sessionExchangePath in new[] { "/api/v1/venue/guest/session", "/api/v1/venue/guest/session/" })
+        foreach (
+            var sessionExchangePath in new[]
+            {
+                "/api/v1/venue/guest/session",
+                "/api/v1/venue/guest/session/",
+            }
+        )
         {
             var guestSessionExchange = new DefaultHttpContext();
             guestSessionExchange.Request.Method = HttpMethods.Post;

@@ -334,6 +334,7 @@ public sealed partial class RuntimeArchitectureTests
             {
                 null,
                 [
+                    "Academy",
                     "Analytics",
                     "Auth",
                     "CatalogPricing",
@@ -342,6 +343,7 @@ public sealed partial class RuntimeArchitectureTests
                     "CRM",
                     "CustomFields",
                     "Customization",
+                    "DataTransfer",
                     "Entitlements",
                     "Finance",
                     "Hrms",
@@ -352,11 +354,26 @@ public sealed partial class RuntimeArchitectureTests
                     "OrganizationCore",
                     "PartyKernel",
                     "Plugins",
+                    "SportsCore",
                     "System",
                     "Venue",
                     "WorkManagement",
                 ],
                 []
+            },
+            {
+                "Academy",
+                ["Academy"],
+                [
+                    "Auth",
+                    "Compliance",
+                    "Entitlements",
+                    "Identity",
+                    "Integrations",
+                    "Marketplace",
+                    "Plugins",
+                    "Venue",
+                ]
             },
             {
                 "Identity",
@@ -460,6 +477,8 @@ public sealed partial class RuntimeArchitectureTests
             ["Architecture:ServerRoles:Marketplace:Services:0"] = "Marketplace",
             ["Architecture:ServerRoles:Integrations:Controllers:0"] = "Integrations",
             ["Architecture:ServerRoles:Integrations:Services:0"] = "Integrations",
+            ["Architecture:ServerRoles:Academy:Controllers:0"] = "Academy",
+            ["Architecture:ServerRoles:Academy:Services:0"] = "Academy",
         };
 
         if (includeServiceDiscovery)

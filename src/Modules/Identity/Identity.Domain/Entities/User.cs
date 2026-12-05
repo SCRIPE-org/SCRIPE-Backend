@@ -282,7 +282,9 @@ public class User : AggregateRoot<Guid>, IConcurrencyAwareEntity
     /// delete command actually performs.
     /// </param>
     public void RaiseDeletedEvent(bool wasSoftDeleted = true) =>
-        AddDomainEvent(new Core.Domain.Events.EntityDeletedEvent("identity.user", Id, TenantId, wasSoftDeleted));
+        AddDomainEvent(
+            new Core.Domain.Events.EntityDeletedEvent("identity.user", Id, TenantId, wasSoftDeleted)
+        );
 
     /// <summary>Portable optimistic concurrency token across PostgreSQL, SQL Server, and Oracle.</summary>
     public byte[]? RowVersion { get; private set; } = Guid.NewGuid().ToByteArray();

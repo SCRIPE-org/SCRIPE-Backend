@@ -107,13 +107,14 @@ public sealed partial class SudoService : ISudoService
         _l = localizer;
         _accountRevocationCache = accountRevocationCache;
         var configuredTtl = webAuthnOptions?.Value?.ChallengeTtlSeconds ?? 0;
-        _challengeTtl = configuredTtl > 0
-            ? TimeSpan.FromSeconds(configuredTtl)
-            : (
-                webAuthnService.ChallengeTtl > TimeSpan.Zero
-                    ? webAuthnService.ChallengeTtl
-                    : TimeSpan.FromMinutes(5)
-            );
+        _challengeTtl =
+            configuredTtl > 0
+                ? TimeSpan.FromSeconds(configuredTtl)
+                : (
+                    webAuthnService.ChallengeTtl > TimeSpan.Zero
+                        ? webAuthnService.ChallengeTtl
+                        : TimeSpan.FromMinutes(5)
+                );
 
         var rawSecret = configuration?["Security:SudoSigningKey"] ?? jwtOptions.Value.Secret;
 

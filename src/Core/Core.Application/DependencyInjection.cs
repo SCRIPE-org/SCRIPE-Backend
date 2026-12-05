@@ -254,10 +254,9 @@ public static class ApplicationServiceExtensions
         }
 
         // ── AstraFlow Diagnostics (2.4.7) ──────────────────────────────────────
-        var diagnosticsOptions =
-            configuration
-                ?.GetSection(ScripeAstraFlowDiagnosticsOptions.SectionName)
-                .Get<ScripeAstraFlowDiagnosticsOptions>()
+        var diagnosticsOptions = configuration
+            ?.GetSection(ScripeAstraFlowDiagnosticsOptions.SectionName)
+            .Get<ScripeAstraFlowDiagnosticsOptions>()
             ?? new ScripeAstraFlowDiagnosticsOptions();
 
         services.AddAstraFlowDiagnostics(opts =>

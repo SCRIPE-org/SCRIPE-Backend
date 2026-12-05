@@ -36,8 +36,7 @@ public sealed partial class FileService : IFileService
         _blobStorage = blobStorage;
         _blobStorageSettings = blobStorageSettings.Value;
 
-        var profileSettings =
-            configuration.GetSection("ProfileImageSettings").Get<FileSettings>()
+        var profileSettings = configuration.GetSection("ProfileImageSettings").Get<FileSettings>()
             ?? configuration.GetSection("AdminImageSettings").Get<FileSettings>()
             ?? new FileSettings
             {
@@ -71,8 +70,7 @@ public sealed partial class FileService : IFileService
                 AllowedExtensions = ["jpg", "jpeg", "png", "gif", "webp"],
                 MaxFileSizeMb = 10,
             },
-            ["tenant-logo"] =
-                configuration.GetSection("TenantLogoSettings").Get<FileSettings>()
+            ["tenant-logo"] = configuration.GetSection("TenantLogoSettings").Get<FileSettings>()
                 ?? new FileSettings
                 {
                     StoragePath = "FileHost/TenantLogos",
@@ -115,6 +113,13 @@ public sealed partial class FileService : IFileService
                 StoragePath = "FileHost/email-attachments",
                 RequestPath = "/api/files/email-attachments",
                 AllowedExtensions = ["pdf", "doc", "docx", "xls", "xlsx", "png", "jpg", "jpeg"],
+                MaxFileSizeMb = 10,
+            },
+            ["hrms-candidate-doc"] = new FileSettings
+            {
+                StoragePath = "FileHost/hrms-candidate-docs",
+                RequestPath = "/api/files/hrms-candidate-docs",
+                AllowedExtensions = ["pdf", "doc", "docx", "png", "jpg", "jpeg", "txt"],
                 MaxFileSizeMb = 10,
             },
         };

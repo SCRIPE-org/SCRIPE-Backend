@@ -109,9 +109,9 @@ public sealed partial class ForceChangePasswordCommandHandler
             {
                 var hasPasskey =
                     _adminPasskeyRepository is not null
-                    && (
-                        await _adminPasskeyRepository.GetByAdminIdAsync(admin.Id, ct)
-                    ).Any(p => !p.IsDeleted);
+                    && (await _adminPasskeyRepository.GetByAdminIdAsync(admin.Id, ct)).Any(p =>
+                        !p.IsDeleted
+                    );
                 requireMfaEnrollment = !hasPasskey;
             }
         }

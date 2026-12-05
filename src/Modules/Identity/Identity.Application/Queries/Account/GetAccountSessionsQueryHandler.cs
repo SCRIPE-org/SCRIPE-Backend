@@ -81,8 +81,8 @@ public sealed class GetAccountSessionsQueryHandler
             );
         }
 
-        var currentNodeId =
-            nodes.FirstOrDefault(static n => n.IsCurrentSession)?.SessionId ?? string.Empty;
+        var currentNodeId = nodes.FirstOrDefault(static n => n.IsCurrentSession)?.SessionId
+            ?? string.Empty;
         return new AccountSessionsDto(nodes.Count, currentNodeId, nodes);
     }
 

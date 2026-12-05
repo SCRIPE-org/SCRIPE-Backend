@@ -55,8 +55,9 @@ public sealed partial class GetLandingTargetsQueryHandler
             );
         }
 
-        var effectiveTenantId =
-            _currentUser.ContextTenantId ?? _currentUser.ClaimTenantId ?? _currentUser.TenantId;
+        var effectiveTenantId = _currentUser.ContextTenantId
+            ?? _currentUser.ClaimTenantId
+            ?? _currentUser.TenantId;
         var hasTenantContext = effectiveTenantId.HasValue;
         var contextKey = effectiveTenantId?.ToString("D") ?? "platform";
 

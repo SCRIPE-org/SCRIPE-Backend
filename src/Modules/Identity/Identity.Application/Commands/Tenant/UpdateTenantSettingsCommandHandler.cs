@@ -143,8 +143,8 @@ public sealed partial class UpdateTenantSettingsCommandHandler
         }
 
         // Create or update settings
-        var settings =
-            tenant.Settings ?? new Identity.Domain.Entities.TenantSettings { TenantId = tenantId };
+        var settings = tenant.Settings
+            ?? new Identity.Domain.Entities.TenantSettings { TenantId = tenantId };
 
         if (request.VenueOperatorScopeMode.HasValue)
             settings.VenueOperatorScopeMode = request.VenueOperatorScopeMode.Value;
@@ -201,7 +201,9 @@ public sealed partial class UpdateTenantSettingsCommandHandler
 
         if (request.AuthenticationMode == Identity.Domain.Enums.TenantAuthenticationMode.SsoOnly)
         {
-            var effectiveIdpMode = request.IdentityProviderMode ?? settings.IdentityProviderMode ?? "inherit";
+            var effectiveIdpMode = request.IdentityProviderMode
+                ?? settings.IdentityProviderMode
+                ?? "inherit";
             var hasActiveAdminSso = false;
             var hasActiveUserSso = false;
             if (_identityProviderRepository is not null)

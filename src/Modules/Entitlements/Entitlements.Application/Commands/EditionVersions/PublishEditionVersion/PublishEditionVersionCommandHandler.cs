@@ -176,9 +176,9 @@ public sealed class PublishEditionVersionCommandHandler
 
     private void ApplyVersionToEdition(Edition edition, EditionVersion version)
     {
-        var snapshot =
-            JsonSerializer.Deserialize<Dictionary<string, string>>(version.FeatureValuesJson)
-            ?? new Dictionary<string, string>();
+        var snapshot = JsonSerializer.Deserialize<Dictionary<string, string>>(
+            version.FeatureValuesJson
+        ) ?? new Dictionary<string, string>();
 
         foreach (var (featureIdStr, value) in snapshot)
         {
@@ -186,9 +186,7 @@ public sealed class PublishEditionVersionCommandHandler
                 continue;
 
             // Match soft-deleted EditionFeature rows too so re-enabling updates/undeletes instead of hitting unique index
-            var existingFeature = edition.Features.FirstOrDefault(f =>
-                f.FeatureId == featureId
-            );
+            var existingFeature = edition.Features.FirstOrDefault(f => f.FeatureId == featureId);
 
             if (existingFeature != null)
             {

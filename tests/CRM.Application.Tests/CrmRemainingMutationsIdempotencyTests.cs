@@ -221,10 +221,7 @@ public class CrmRemainingMutationsIdempotencyTests
             .UpdateReplayAsync(Arg.Any<Guid>(), Arg.Any<DateTime>(), Arg.Any<CancellationToken>());
 
         // Same key with mutated payload -> 409 Conflict
-        var mutatedCmd = cmd1 with
-        {
-            Title = "Different Lead Title",
-        };
+        var mutatedCmd = cmd1 with { Title = "Different Lead Title" };
         var conflictResult = await handler.Handle(mutatedCmd, CancellationToken.None);
         conflictResult.IsFailure.Should().BeTrue();
         conflictResult.Error.Type.Should().Be(ErrorType.Conflict);
@@ -286,10 +283,7 @@ public class CrmRemainingMutationsIdempotencyTests
             .UpdateReplayAsync(Arg.Any<Guid>(), Arg.Any<DateTime>(), Arg.Any<CancellationToken>());
 
         // Mutated payload with same key -> 409 Conflict
-        var mutatedCmd = cmd1 with
-        {
-            OwnerUserId = "enc_" + Guid.NewGuid().ToString("N"),
-        };
+        var mutatedCmd = cmd1 with { OwnerUserId = "enc_" + Guid.NewGuid().ToString("N") };
         var conflictResult = await handler.Handle(mutatedCmd, CancellationToken.None);
         conflictResult.IsFailure.Should().BeTrue();
         conflictResult.Error.Type.Should().Be(ErrorType.Conflict);
@@ -357,10 +351,7 @@ public class CrmRemainingMutationsIdempotencyTests
             .UpdateReplayAsync(Arg.Any<Guid>(), Arg.Any<DateTime>(), Arg.Any<CancellationToken>());
 
         // Mutated payload with same key -> 409 Conflict
-        var mutatedCmd = cmd1 with
-        {
-            CommercialTierCode = "VIP",
-        };
+        var mutatedCmd = cmd1 with { CommercialTierCode = "VIP" };
         var conflictResult = await handler.Handle(mutatedCmd, CancellationToken.None);
         conflictResult.IsFailure.Should().BeTrue();
         conflictResult.Error.Type.Should().Be(ErrorType.Conflict);
@@ -430,10 +421,7 @@ public class CrmRemainingMutationsIdempotencyTests
             .UpdateReplayAsync(Arg.Any<Guid>(), Arg.Any<DateTime>(), Arg.Any<CancellationToken>());
 
         // Mutated payload with same key -> 409 Conflict
-        var mutatedCmd = cmd1 with
-        {
-            JobTitleSnapshot = "Sporting Director",
-        };
+        var mutatedCmd = cmd1 with { JobTitleSnapshot = "Sporting Director" };
         var conflictResult = await handler.Handle(mutatedCmd, CancellationToken.None);
         conflictResult.IsFailure.Should().BeTrue();
         conflictResult.Error.Type.Should().Be(ErrorType.Conflict);
@@ -556,10 +544,7 @@ public class CrmRemainingMutationsIdempotencyTests
             .UpdateReplayAsync(Arg.Any<Guid>(), Arg.Any<DateTime>(), Arg.Any<CancellationToken>());
 
         // Mutated payload with same key -> 409 Conflict
-        var mutatedCmd = cmd1 with
-        {
-            NameEn = "Mutated Pipeline Name",
-        };
+        var mutatedCmd = cmd1 with { NameEn = "Mutated Pipeline Name" };
         var conflictResult = await handler.Handle(mutatedCmd, CancellationToken.None);
         conflictResult.IsFailure.Should().BeTrue();
         conflictResult.Error.Type.Should().Be(ErrorType.Conflict);

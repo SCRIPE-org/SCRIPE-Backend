@@ -72,14 +72,10 @@ public sealed class SudoCommandCoverageReflectionTests
     [Fact]
     public void CreateAccountPlanActionCommand_ShouldEnforceStrictStepUp_OnlyForRotateSupportPin()
     {
-        new CreateAccountPlanActionCommand(
-            new CreateAccountPlanActionRequest("RotateSupportPin")
-        )
+        new CreateAccountPlanActionCommand(new CreateAccountPlanActionRequest("RotateSupportPin"))
             .EnforceStrictStepUp.Should()
             .BeTrue();
-        new CreateAccountPlanActionCommand(
-            new CreateAccountPlanActionRequest("rotatesupportpin")
-        )
+        new CreateAccountPlanActionCommand(new CreateAccountPlanActionRequest("rotatesupportpin"))
             .EnforceStrictStepUp.Should()
             .BeTrue();
         new CreateAccountPlanActionCommand(
@@ -142,12 +138,18 @@ public sealed class SudoCommandCoverageReflectionTests
     [Fact]
     public async Task AdminRoleAndPasswordCommands_ShouldAlwaysEnforceStrictStepUp()
     {
-        new ResetAdminPasswordCommand("enc-admin", "Suspected compromise").EnforceStrictStepUp.Should().BeTrue();
-        new ResetAdminMfaCommand("enc-admin", "Lost authenticator").EnforceStrictStepUp.Should().BeTrue();
+        new ResetAdminPasswordCommand("enc-admin", "Suspected compromise")
+            .EnforceStrictStepUp.Should()
+            .BeTrue();
+        new ResetAdminMfaCommand("enc-admin", "Lost authenticator")
+            .EnforceStrictStepUp.Should()
+            .BeTrue();
         new Identity.Application.Commands.User.UnlockUserCommand("enc-user", "Verified identity")
             .EnforceStrictStepUp.Should()
             .BeTrue();
-        new AssignRoleToAdminCommand("enc-admin", "enc-role", null).EnforceStrictStepUp.Should().BeTrue();
+        new AssignRoleToAdminCommand("enc-admin", "enc-role", null)
+            .EnforceStrictStepUp.Should()
+            .BeTrue();
         new SyncAdminRolesCommand("enc-admin", Array.Empty<RoleAssignmentDto>())
             .EnforceStrictStepUp.Should()
             .BeTrue();
@@ -204,7 +206,9 @@ public sealed class SudoCommandCoverageReflectionTests
             .EnforceStrictStepUp.Should()
             .BeFalse();
 
-        new UpdateCurrentTenantSettingsCommand(Require2FA: false).EnforceStrictStepUp.Should().BeTrue();
+        new UpdateCurrentTenantSettingsCommand(Require2FA: false)
+            .EnforceStrictStepUp.Should()
+            .BeTrue();
         new UpdateCurrentTenantSettingsCommand(PasswordMinLength: 12)
             .EnforceStrictStepUp.Should()
             .BeTrue();
@@ -238,17 +242,31 @@ public sealed class SudoCommandCoverageReflectionTests
         (await evaluator.EvaluateIpAllowlistAsync(adminId, null)).Allowed.Should().BeTrue();
 
         repo.GetSecurityProfileReadOnlyAsync(adminId, Arg.Any<CancellationToken>())
-            .Returns(new AdminSecurityProfile { AdminId = adminId, AllowedCidrsJson = "[\"10.24.0.0/16\"]" });
+            .Returns(
+                new AdminSecurityProfile
+                {
+                    AdminId = adminId,
+                    AllowedCidrsJson = "[\"10.24.0.0/16\"]",
+                }
+            );
 
         (await evaluator.EvaluateIpAllowlistAsync(adminId, "10.24.5.12")).Allowed.Should().BeTrue();
         (await evaluator.EvaluateIpAllowlistAsync(adminId, "127.0.0.1")).Allowed.Should().BeFalse();
         (await evaluator.EvaluateIpAllowlistAsync(adminId, "::1")).Allowed.Should().BeFalse();
         (await evaluator.EvaluateIpAllowlistAsync(adminId, "")).Allowed.Should().BeFalse();
-        (await evaluator.EvaluateIpAllowlistAsync(adminId, "invalid-ip")).Allowed.Should().BeFalse();
+        (await evaluator.EvaluateIpAllowlistAsync(adminId, "invalid-ip"))
+            .Allowed.Should()
+            .BeFalse();
         (await evaluator.EvaluateIpAllowlistAsync(adminId, null)).Allowed.Should().BeFalse();
 
         repo.GetSecurityProfileReadOnlyAsync(adminId, Arg.Any<CancellationToken>())
-            .Returns(new AdminSecurityProfile { AdminId = adminId, AllowedCidrsJson = "[\"127.0.0.1/32\"]" });
+            .Returns(
+                new AdminSecurityProfile
+                {
+                    AdminId = adminId,
+                    AllowedCidrsJson = "[\"127.0.0.1/32\"]",
+                }
+            );
         (await evaluator.EvaluateIpAllowlistAsync(adminId, "127.0.0.1")).Allowed.Should().BeTrue();
     }
 

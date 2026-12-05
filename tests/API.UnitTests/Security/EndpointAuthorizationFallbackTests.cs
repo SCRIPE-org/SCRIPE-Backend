@@ -32,7 +32,10 @@ public sealed class EndpointAuthorizationFallbackTests
         var apiAssembly = typeof(OidcClientController).Assembly;
         var controllerTypes = apiAssembly
             .GetTypes()
-            .Where(t => typeof(ControllerBase).IsAssignableFrom(t) && t is { IsAbstract: false, IsPublic: true });
+            .Where(t =>
+                typeof(ControllerBase).IsAssignableFrom(t)
+                && t is { IsAbstract: false, IsPublic: true }
+            );
 
         var unannotatedActions = new List<string>();
 
@@ -116,7 +119,9 @@ public sealed class EndpointAuthorizationFallbackTests
         rateLimitAttr!.PolicyName.Should().Be("public-discovery");
 
         var config = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?> { ["RateLimiting:Enabled"] = "true" })
+            .AddInMemoryCollection(
+                new Dictionary<string, string?> { ["RateLimiting:Enabled"] = "true" }
+            )
             .Build();
         var services = new ServiceCollection();
         services.AddRateLimitingConfiguration(config);
@@ -185,7 +190,11 @@ public sealed class EndpointAuthorizationFallbackTests
         var endpoints = ((IEndpointRouteBuilder)app)
             .DataSources.SelectMany(ds => ds.Endpoints)
             .OfType<RouteEndpoint>()
-            .ToDictionary(e => e.RoutePattern.RawText ?? string.Empty, e => e, StringComparer.OrdinalIgnoreCase);
+            .ToDictionary(
+                e => e.RoutePattern.RawText ?? string.Empty,
+                e => e,
+                StringComparer.OrdinalIgnoreCase
+            );
 
         foreach (var publicProbe in new[] { "/health/live", "/health/startup", "/health/ready" })
         {

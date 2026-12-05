@@ -71,11 +71,7 @@ public sealed partial class RegisterTenantSelfServiceCommandHandler
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(
-                ex,
-                "Failed to persist security audit event {EventType}",
-                eventType
-            );
+            _logger.LogWarning(ex, "Failed to persist security audit event {EventType}", eventType);
         }
     }
 

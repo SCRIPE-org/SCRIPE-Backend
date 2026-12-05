@@ -46,8 +46,4 @@ public interface ITemplateRenderer
 /// True when rendered from a trusted platform-global (<c>TenantId == null</c>) template
 /// whose dark-mode/mobile stylesheet wrapper should be preserved after placeholder encoding.
 /// </param>
-public sealed record RenderedMessage(
-    string? Subject,
-    string Body,
-    bool IsPlatformTemplate = false
-);
+public sealed record RenderedMessage(string? Subject, string Body, bool IsPlatformTemplate = false);

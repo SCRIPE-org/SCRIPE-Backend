@@ -99,9 +99,10 @@ public sealed partial class TestIdentityProviderConnectionCommandHandler
             return Fail("Client ID is missing.");
 
         var authority = provider.Authority.Trim().TrimEnd('/');
-        var discoveryAuthority = Identity.Application.Services.ExternalProviderTenantPolicy.NormalizeDiscoveryAuthority(
-            authority
-        );
+        var discoveryAuthority =
+            Identity.Application.Services.ExternalProviderTenantPolicy.NormalizeDiscoveryAuthority(
+                authority
+            );
         var discoveryUrl = discoveryAuthority + "/.well-known/openid-configuration";
 
         var discovery = await _probe.GetAsync(discoveryUrl, ct);

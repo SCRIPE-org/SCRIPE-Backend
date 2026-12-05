@@ -119,7 +119,14 @@ public class PermissionAuthorizationHandler : AuthorizationHandler<PermissionReq
         {
             if (isMembershipContext)
             {
-                if (!HasMembershipPermission(context.User, httpContext, requirement.Permission, isPat))
+                if (
+                    !HasMembershipPermission(
+                        context.User,
+                        httpContext,
+                        requirement.Permission,
+                        isPat
+                    )
+                )
                 {
                     return;
                 }
@@ -142,8 +149,7 @@ public class PermissionAuthorizationHandler : AuthorizationHandler<PermissionReq
         // Re-checking here closes that gap categorically instead of depending on every tenant
         // having already been resynced — and blocks standing TenantMembership callers as well.
         var claimTenantId = ResolveClaimTenantId(context.User);
-        var isPlatformOnly =
-            _permissionCatalog?.IsPlatformOnly(requirement.Permission)
+        var isPlatformOnly = _permissionCatalog?.IsPlatformOnly(requirement.Permission)
             ?? (await _permissionCache.GetPlatformOnlyPermissionCodesAsync())?.Contains(
                 requirement.Permission
             ) == true;
@@ -164,7 +170,7 @@ public class PermissionAuthorizationHandler : AuthorizationHandler<PermissionReq
         {
             var isPlatformAdminEndpoint =
                 httpContext?.GetEndpoint()?.Metadata.GetMetadata<PlatformAdminOnlyAttribute>()
-                    is not null;
+                is not null;
             var requiredFeatures = _permissionCatalog.GetRequiredFeatures(requirement.Permission);
             var isPlatformIdentityProviderForHost =
                 !claimTenantId.HasValue
@@ -213,10 +219,7 @@ public class PermissionAuthorizationHandler : AuthorizationHandler<PermissionReq
 
         if (_currentUser is not null)
         {
-            return _currentUser.Permissions.Contains(
-                permission,
-                StringComparer.OrdinalIgnoreCase
-            );
+            return _currentUser.Permissions.Contains(permission, StringComparer.OrdinalIgnoreCase);
         }
 
         if (
@@ -241,9 +244,7 @@ public class PermissionAuthorizationHandler : AuthorizationHandler<PermissionReq
         }
 
         var tenantIdClaim = user.FindFirst("tenantId")?.Value ?? user.FindFirst("tenant_id")?.Value;
-        return Guid.TryParse(tenantIdClaim, out var parsed) && parsed != Guid.Empty
-            ? parsed
-            : null;
+        return Guid.TryParse(tenantIdClaim, out var parsed) && parsed != Guid.Empty ? parsed : null;
     }
 
     private Guid? ResolveEffectiveTenantId(Guid? claimTenantId, HttpContext? httpContext)

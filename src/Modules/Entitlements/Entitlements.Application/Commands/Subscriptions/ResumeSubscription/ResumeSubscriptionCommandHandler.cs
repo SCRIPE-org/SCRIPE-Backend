@@ -179,8 +179,9 @@ public sealed class ResumeSubscriptionCommandHandler
             );
         }
 
-        var restoreType =
-            overrideType ?? fallbackSub.DowngradedFromType ?? SubscriptionType.Monthly;
+        var restoreType = overrideType
+            ?? fallbackSub.DowngradedFromType
+            ?? SubscriptionType.Monthly;
 
         // Calculate end date based on subscription type
         DateTime? endDate = restoreType switch

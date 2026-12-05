@@ -68,6 +68,7 @@ public static class DependencyInjection
 
         // Register D4/B Record Visibility Policy and Idempotency Store
         services.AddScoped<ICrmRecordVisibilityPolicy, CrmRecordVisibilityPolicy>();
+        services.AddScoped<ICrmSportsContract, CrmSportsContract>();
         services.AddScoped<ICrmIdempotencyStore, CrmIdempotencyStore>();
         services.AddScoped<
             Core.Application.Idempotency.IIdempotencyReceiptPurger,

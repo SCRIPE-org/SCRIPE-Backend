@@ -100,6 +100,48 @@ public sealed class GetAccountsQueryHandler
         var page = Math.Max(1, request.Page);
         var pageSize = Math.Clamp(request.PageSize, 1, 100);
 
+        var contactGrants = await _visibilityPolicy.ResolveActiveGrantsAsync(
+            tenantId.Value,
+            callerUserId.Value,
+            DateTime.UtcNow,
+            CrmGrantEntityType.Contact,
+            ct
+        ) ?? activeGrants;
+        var contactVisibilityPred = _visibilityPolicy.BuildVisibilityPredicate<CrmContactPartyRef>(
+            tenantId.Value,
+            callerUserId.Value,
+            callerTeamIds,
+            contactGrants
+        );
+
+        var oppGrants = await _visibilityPolicy.ResolveActiveGrantsAsync(
+            tenantId.Value,
+            callerUserId.Value,
+            DateTime.UtcNow,
+            CrmGrantEntityType.Opportunity,
+            ct
+        ) ?? activeGrants;
+        var oppVisibilityPred = _visibilityPolicy.BuildVisibilityPredicate<CrmOpportunity>(
+            tenantId.Value,
+            callerUserId.Value,
+            callerTeamIds,
+            oppGrants
+        );
+
+        Expression<Func<CrmContactPartyRef, bool>> baseContactFilter = c =>
+            c.TenantId == tenantId.Value && !c.IsDeleted;
+        var combinedContactFilter = CrmDisplayNameResolutionHelper.CombineAnd(
+            baseContactFilter,
+            contactVisibilityPred
+        );
+
+        Expression<Func<CrmOpportunity, bool>> baseOppFilter = o =>
+            o.TenantId == tenantId.Value && !o.IsDeleted;
+        var combinedOppFilter = CrmDisplayNameResolutionHelper.CombineAnd(
+            baseOppFilter,
+            oppVisibilityPred
+        );
+
         IReadOnlyCollection<Guid>? matchedPartyIds = null;
         if (!string.IsNullOrWhiteSpace(request.Search) && _partyReadService is not null)
         {
@@ -121,104 +163,98 @@ public sealed class GetAccountsQueryHandler
             }
         }
 
-        var (items, totalCount) = matchedPartyIds is { Count: > 0 }
-            ? await _accountRepository.GetPagedMatchingPartyIdsAsync(
-                page,
-                pageSize,
-                visibilityPredicate,
-                request.Search,
-                request.TierCode,
-                matchedPartyIds,
-                ct
-            )
-            : await _accountRepository.GetPagedAsync(
-                page,
-                pageSize,
-                visibilityPredicate,
-                request.Search,
-                request.TierCode,
-                ct
-            );
+        IReadOnlyList<CrmAccountPartyRef> items;
+        int totalCount;
+        IReadOnlyDictionary<Guid, CrmPartyMaskedSummaryDto>? preResolvedSummaries = null;
+        IReadOnlyDictionary<Guid, int>? preComputedContactCounts = null;
+        IReadOnlyDictionary<Guid, int>? preComputedOppCounts = null;
 
-        var partyIds = items
-            .Where(a => a.PartyId != Guid.Empty)
-            .Select(a => a.PartyId)
-            .Distinct()
-            .ToList();
-        IReadOnlyDictionary<Guid, CrmPartyMaskedSummaryDto> partySummaries =
-            new Dictionary<Guid, CrmPartyMaskedSummaryDto>();
-        try
+        if (CrmAccountCountSortingHelper.IsCountSortKey(request.SortBy))
         {
-            partySummaries = await CrmDisplayNameResolutionHelper.BatchResolvePartiesAsync(
-                _partyReadService,
-                partyIds,
-                ct
-            );
+            (items, totalCount, preComputedContactCounts, preComputedOppCounts) =
+                await CrmAccountCountSortingHelper.FetchSortedByVisibleCountAsync(
+                    _accountRepository,
+                    _contactRepository,
+                    _opportunityRepository,
+                    page,
+                    pageSize,
+                    visibilityPredicate,
+                    request.Search,
+                    request.TierCode,
+                    matchedPartyIds,
+                    combinedContactFilter,
+                    combinedOppFilter,
+                    request.SortBy,
+                    request.SortDirection,
+                    ct
+                );
         }
-        catch
+        else
         {
-            // Graceful fallback if PartyKernel service is unavailable
+            (items, totalCount, preResolvedSummaries) =
+                await CrmPartyNameSortingHelper.FetchAccountsPageAsync(
+                    _accountRepository,
+                    _partyReadService,
+                    page,
+                    pageSize,
+                    visibilityPredicate,
+                    request.Search,
+                    request.TierCode,
+                    matchedPartyIds,
+                    request.SortBy,
+                    request.SortDirection,
+                    ct
+                );
         }
 
-        var contactGrants =
-            await _visibilityPolicy.ResolveActiveGrantsAsync(
-                tenantId.Value,
-                callerUserId.Value,
-                DateTime.UtcNow,
-                CrmGrantEntityType.Contact,
-                ct
-            ) ?? activeGrants;
-        var contactVisibilityPred = _visibilityPolicy.BuildVisibilityPredicate<CrmContactPartyRef>(
-            tenantId.Value,
-            callerUserId.Value,
-            callerTeamIds,
-            contactGrants
-        );
-
-        var oppGrants =
-            await _visibilityPolicy.ResolveActiveGrantsAsync(
-                tenantId.Value,
-                callerUserId.Value,
-                DateTime.UtcNow,
-                CrmGrantEntityType.Opportunity,
-                ct
-            ) ?? activeGrants;
-        var oppVisibilityPred = _visibilityPolicy.BuildVisibilityPredicate<CrmOpportunity>(
-            tenantId.Value,
-            callerUserId.Value,
-            callerTeamIds,
-            oppGrants
-        );
+        IReadOnlyDictionary<Guid, CrmPartyMaskedSummaryDto> partySummaries = preResolvedSummaries
+            ?? new Dictionary<Guid, CrmPartyMaskedSummaryDto>();
+        if (preResolvedSummaries == null)
+        {
+            var partyIds = items
+                .Where(a => a.PartyId != Guid.Empty)
+                .Select(a => a.PartyId)
+                .Distinct()
+                .ToList();
+            try
+            {
+                partySummaries = await CrmDisplayNameResolutionHelper.BatchResolvePartiesAsync(
+                    _partyReadService,
+                    partyIds,
+                    ct
+                );
+            }
+            catch
+            {
+                // Graceful fallback if PartyKernel service is unavailable
+            }
+        }
 
         var accountIds = items.Select(a => a.Id).Where(id => id != Guid.Empty).Distinct().ToList();
 
-        IReadOnlyDictionary<Guid, int> contactCountsByAccount = new Dictionary<Guid, int>();
-        IReadOnlyDictionary<Guid, int> oppCountsByAccount = new Dictionary<Guid, int>();
+        IReadOnlyDictionary<Guid, int> contactCountsByAccount = preComputedContactCounts
+            ?? new Dictionary<Guid, int>();
+        IReadOnlyDictionary<Guid, int> oppCountsByAccount = preComputedOppCounts
+            ?? new Dictionary<Guid, int>();
         if (accountIds.Count > 0)
         {
-            Expression<Func<CrmContactPartyRef, bool>> baseContactFilter = c =>
-                c.TenantId == tenantId.Value && !c.IsDeleted;
-            var combinedContactFilter = CrmDisplayNameResolutionHelper.CombineAnd(
-                baseContactFilter,
-                contactVisibilityPred
-            );
-            contactCountsByAccount = await _contactRepository.CountByAccountIdsAsync(
-                accountIds,
-                combinedContactFilter,
-                ct
-            );
+            if (preComputedContactCounts == null)
+            {
+                contactCountsByAccount = await _contactRepository.CountByAccountIdsAsync(
+                    accountIds,
+                    combinedContactFilter,
+                    ct
+                );
+            }
 
-            Expression<Func<CrmOpportunity, bool>> baseOppFilter = o =>
-                o.TenantId == tenantId.Value && !o.IsDeleted;
-            var combinedOppFilter = CrmDisplayNameResolutionHelper.CombineAnd(
-                baseOppFilter,
-                oppVisibilityPred
-            );
-            oppCountsByAccount = await _opportunityRepository.CountByAccountIdsAsync(
-                accountIds,
-                combinedOppFilter,
-                ct
-            );
+            if (preComputedOppCounts == null)
+            {
+                oppCountsByAccount = await _opportunityRepository.CountByAccountIdsAsync(
+                    accountIds,
+                    combinedOppFilter,
+                    ct
+                );
+            }
         }
 
         var dtos = new List<CrmAccountDto>(items.Count);

@@ -64,14 +64,14 @@ public sealed class GetAccountGovernanceQueryHandler
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
 
         var mapped = _mapper.Map<AdminResponse>(admin);
-        var delegations =
-            (await _sovereignRepository.GetDelegationsAsync(adminId, admin.TenantId, ct)) ?? [];
-        var personas =
-            (await _sovereignRepository.GetTenantRolePersonasAsync(admin.TenantId, ct)) ?? [];
+        var delegations = (
+            await _sovereignRepository.GetDelegationsAsync(adminId, admin.TenantId, ct)
+        ) ?? [];
+        var personas = (await _sovereignRepository.GetTenantRolePersonasAsync(admin.TenantId, ct))
+            ?? [];
         var memberships = (await _sovereignRepository.GetClubMembershipsAsync(adminId, ct)) ?? [];
 
-        var primaryRoleName =
-            mapped.Roles.FirstOrDefault()?.RoleNameEn
+        var primaryRoleName = mapped.Roles.FirstOrDefault()?.RoleNameEn
             ?? (admin.IsSuperAdmin ? "System SuperAdmin" : "Enterprise Operator");
         var scopeLabel = admin.IsSuperAdmin
             ? "Global Platform"
@@ -116,9 +116,10 @@ public sealed class GetAccountGovernanceQueryHandler
         var delegationDtos = new List<AccountDelegationItemDto>();
         foreach (var d in delegations)
         {
-            var grantorName =
-                await _sovereignRepository.ResolveAdminDisplayNameAsync(d.PrincipalAdminId, ct)
-                ?? "Grantor Admin";
+            var grantorName = await _sovereignRepository.ResolveAdminDisplayNameAsync(
+                d.PrincipalAdminId,
+                ct
+            ) ?? "Grantor Admin";
             var delegateName = !string.IsNullOrWhiteSpace(d.DelegateDisplayName)
                 ? d.DelegateDisplayName
                 : (

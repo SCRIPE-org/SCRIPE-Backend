@@ -1,6 +1,8 @@
 using AstraFlow.Assertions;
 using Core.Application.Localization;
+using Identity.Application.Tests.TestSupport;
 using Identity.Domain.Entities;
+using Identity.Domain.Enums;
 using Identity.Domain.Interfaces;
 using Identity.Infrastructure.Services;
 using NSubstitute;
@@ -111,4 +113,265 @@ public sealed class AdminReaderTests
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotFound);
     }
+
+    [Fact]
+    public async Task GetAdminsWithPermissionAsync_HandlesMultiSegmentPermissions_DropsMagicRoleCodes_AndFailsClosedWithoutBranchGrants()
+    {
+        var tenantId = Guid.NewGuid();
+        var otherTenantId = Guid.NewGuid();
+        var branchA = Guid.NewGuid();
+        var branchB = Guid.NewGuid();
+
+        await using var context = IdentityTestDbContextFactory.Create(tenantId);
+
+        var permSportsView = new Permission
+        {
+            Id = Guid.NewGuid(),
+            Resource = "sports-core.sports",
+            Action = "view",
+            NameEn = "View Sports",
+            NameAr = "عرض الرياضات",
+            Category = "SportsCore",
+        };
+        var permBranchOverride = new Permission
+        {
+            Id = Guid.NewGuid(),
+            Resource = "branches",
+            Action = "scope-override",
+            NameEn = "Override Branch Scope",
+            NameAr = "تجاوز نطاق الفروع",
+            Category = "OrganizationCore",
+        };
+        context.Permissions.AddRange(permSportsView, permBranchOverride);
+
+        // Role with magic legacy code "TENANT_ADMIN" MUST NOT receive permissions without explicit RolePermission.
+        var magicRoleNoPerms = new Role
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            Code = "TENANT_ADMIN",
+            NameEn = "Tenant Admin Magic",
+            NameAr = "مدير",
+            IsActive = true,
+        };
+        var branchOperatorRole = new Role
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            Code = "BRANCH_COACH",
+            NameEn = "Branch Coach",
+            NameAr = "مدرب",
+            IsActive = true,
+        };
+        var overrideDirectorRole = new Role
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            Code = "ACADEMY_DIRECTOR",
+            NameEn = "Director",
+            NameAr = "مدير الأكاديمية",
+            IsActive = true,
+        };
+        context.Roles.AddRange(magicRoleNoPerms, branchOperatorRole, overrideDirectorRole);
+
+        context.RolePermissions.AddRange(
+            new RolePermission
+            {
+                Id = Guid.NewGuid(),
+                RoleId = branchOperatorRole.Id,
+                PermissionId = permSportsView.Id,
+                IsActive = true,
+            },
+            new RolePermission
+            {
+                Id = Guid.NewGuid(),
+                RoleId = overrideDirectorRole.Id,
+                PermissionId = permSportsView.Id,
+                IsActive = true,
+            },
+            new RolePermission
+            {
+                Id = Guid.NewGuid(),
+                RoleId = overrideDirectorRole.Id,
+                PermissionId = permBranchOverride.Id,
+                IsActive = true,
+            }
+        );
+
+        var magicOnlyAdmin = CreateAdmin(tenantId, "magic");
+        var zeroGrantOperator = CreateAdmin(tenantId, "zerogrant");
+        var siteOnlyOperator = CreateAdmin(tenantId, "siteonly");
+        var branchAOperator = CreateAdmin(tenantId, "branchA");
+        var revokedBranchOperator = CreateAdmin(tenantId, "revoked");
+        var directorWithOverride = CreateAdmin(tenantId, "director");
+        var protectedOwner = CreateAdmin(tenantId, "owner", isProtected: true);
+        var foreignBranchAAdmin = CreateAdmin(otherTenantId, "foreign");
+
+        context.Admins.AddRange(
+            magicOnlyAdmin,
+            zeroGrantOperator,
+            siteOnlyOperator,
+            branchAOperator,
+            revokedBranchOperator,
+            directorWithOverride,
+            protectedOwner,
+            foreignBranchAAdmin
+        );
+
+        context.AdminRoles.AddRange(
+            new AdminRole
+            {
+                Id = Guid.NewGuid(),
+                AdminId = magicOnlyAdmin.Id,
+                RoleId = magicRoleNoPerms.Id,
+                TenantId = tenantId,
+                IsActive = true,
+            },
+            new AdminRole
+            {
+                Id = Guid.NewGuid(),
+                AdminId = zeroGrantOperator.Id,
+                RoleId = branchOperatorRole.Id,
+                TenantId = tenantId,
+                IsActive = true,
+            },
+            new AdminRole
+            {
+                Id = Guid.NewGuid(),
+                AdminId = siteOnlyOperator.Id,
+                RoleId = branchOperatorRole.Id,
+                TenantId = tenantId,
+                IsActive = true,
+            },
+            new AdminRole
+            {
+                Id = Guid.NewGuid(),
+                AdminId = branchAOperator.Id,
+                RoleId = branchOperatorRole.Id,
+                TenantId = tenantId,
+                IsActive = true,
+            },
+            new AdminRole
+            {
+                Id = Guid.NewGuid(),
+                AdminId = revokedBranchOperator.Id,
+                RoleId = branchOperatorRole.Id,
+                TenantId = tenantId,
+                IsActive = true,
+            },
+            new AdminRole
+            {
+                Id = Guid.NewGuid(),
+                AdminId = directorWithOverride.Id,
+                RoleId = overrideDirectorRole.Id,
+                TenantId = tenantId,
+                IsActive = true,
+            },
+            new AdminRole
+            {
+                Id = Guid.NewGuid(),
+                AdminId = foreignBranchAAdmin.Id,
+                RoleId = overrideDirectorRole.Id,
+                TenantId = otherTenantId,
+                IsActive = true,
+            }
+        );
+
+        context.OperationalScopeGrants.AddRange(
+            new OperationalScopeGrant
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                AdminId = branchAOperator.Id,
+                TargetKind = OperationalScopeTargetKind.Branch,
+                TargetId = branchA,
+                GrantedByAdminId = protectedOwner.Id,
+                GrantedAt = DateTime.UtcNow.AddDays(-1),
+            },
+            // Non-branch Site grant targeting the same GUID must NOT unlock branch scope.
+            new OperationalScopeGrant
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                AdminId = siteOnlyOperator.Id,
+                TargetKind = OperationalScopeTargetKind.Site,
+                TargetId = branchA,
+                GrantedByAdminId = protectedOwner.Id,
+                GrantedAt = DateTime.UtcNow.AddDays(-1),
+            },
+            new OperationalScopeGrant
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                AdminId = revokedBranchOperator.Id,
+                TargetKind = OperationalScopeTargetKind.Branch,
+                TargetId = branchA,
+                GrantedByAdminId = protectedOwner.Id,
+                GrantedAt = DateTime.UtcNow.AddDays(-2),
+                IsRevoked = true,
+            }
+        );
+
+        await context.SaveChangesAsync();
+
+        var reader = new AdminReader(_repository, context);
+
+        var tenantWide = await reader.GetAdminsWithPermissionAsync(
+            tenantId,
+            "sports-core.sports.view"
+        );
+        tenantWide
+            .Select(a => a.AdminId)
+            .Should()
+            .BeEquivalentTo([
+                zeroGrantOperator.Id,
+                siteOnlyOperator.Id,
+                branchAOperator.Id,
+                revokedBranchOperator.Id,
+                directorWithOverride.Id,
+                protectedOwner.Id,
+            ]);
+
+        var branchAScoped = await reader.GetAdminsWithPermissionAsync(
+            tenantId,
+            "sports-core.sports.view",
+            branchId: branchA
+        );
+        branchAScoped
+            .Select(a => a.AdminId)
+            .Should()
+            .BeEquivalentTo([branchAOperator.Id, directorWithOverride.Id, protectedOwner.Id]);
+
+        var branchBScoped = await reader.GetAdminsWithPermissionAsync(
+            tenantId,
+            "sports-core.sports.view",
+            branchId: branchB
+        );
+        branchBScoped
+            .Select(a => a.AdminId)
+            .Should()
+            .BeEquivalentTo([directorWithOverride.Id, protectedOwner.Id]);
+
+        var overrideScoped = await reader.GetAdminsWithPermissionAsync(
+            tenantId,
+            "branches.scope-override",
+            branchId: branchB
+        );
+        overrideScoped
+            .Select(a => a.AdminId)
+            .Should()
+            .BeEquivalentTo([directorWithOverride.Id, protectedOwner.Id]);
+    }
+
+    private static Admin CreateAdmin(Guid tenantId, string suffix, bool isProtected = false) =>
+        new()
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            Username = $"adm-{suffix}",
+            Email = $"{suffix}@example.test",
+            PasswordHash = "hash",
+            IsActive = true,
+            IsProtected = isProtected,
+        };
 }

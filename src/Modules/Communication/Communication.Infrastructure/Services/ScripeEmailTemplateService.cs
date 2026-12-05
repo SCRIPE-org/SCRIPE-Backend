@@ -23,26 +23,21 @@ public sealed partial class ScripeEmailTemplateService : IScripeEmailTemplateSer
         var withoutComments = CommentRx().Replace(withoutPreheader, string.Empty);
 
         var withLinks = AnchorHrefRx()
-            .Replace(
-                withoutComments,
-                match =>
+            .Replace(withoutComments, match =>
+            {
+                var href = WebUtility.HtmlDecode(match.Groups["href"].Value).Trim();
+                var label = TagRx().Replace(match.Groups["label"].Value, string.Empty).Trim();
+                var decodedLabel = WebUtility.HtmlDecode(label);
+                if (
+                    string.IsNullOrWhiteSpace(href)
+                    || href == "#"
+                    || decodedLabel.Contains(href, StringComparison.OrdinalIgnoreCase)
+                )
                 {
-                    var href = WebUtility.HtmlDecode(match.Groups["href"].Value).Trim();
-                    var label = TagRx().Replace(match.Groups["label"].Value, string.Empty).Trim();
-                    var decodedLabel = WebUtility.HtmlDecode(label);
-                    if (
-                        string.IsNullOrWhiteSpace(href)
-                        || href == "#"
-                        || decodedLabel.Contains(href, StringComparison.OrdinalIgnoreCase)
-                    )
-                    {
-                        return decodedLabel;
-                    }
-                    return string.IsNullOrWhiteSpace(decodedLabel)
-                        ? href
-                        : $"{decodedLabel} ({href})";
+                    return decodedLabel;
                 }
-            );
+                return string.IsNullOrWhiteSpace(decodedLabel) ? href : $"{decodedLabel} ({href})";
+            });
 
         var withCellGaps = CellBoundaryRx().Replace(withLinks, ": ");
         var withBreaks = BlockBreakRx().Replace(withCellGaps, "\n");
@@ -224,7 +219,11 @@ public sealed partial class ScripeEmailTemplateService : IScripeEmailTemplateSer
         return fallback;
     }
 
-    private static string SafeUrl(IDictionary<string, string> data, string key, string? altKey = null)
+    private static string SafeUrl(
+        IDictionary<string, string> data,
+        string key,
+        string? altKey = null
+    )
     {
         var raw = GetOrDefault(data, key, "#", altKey);
         return H(EmailSecurityPolicies.SafeHttpUrl(raw));
@@ -237,25 +236,49 @@ public sealed partial class ScripeEmailTemplateService : IScripeEmailTemplateSer
         data.TryGetValue("Language", out var lang)
         && lang.Trim().StartsWith("ar", StringComparison.OrdinalIgnoreCase);
 
-    [GeneratedRegex("<head[\\s\\S]*?</head>", RegexOptions.IgnoreCase | RegexOptions.Compiled, "en-US")]
+    [GeneratedRegex(
+        "<head[\\s\\S]*?</head>",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled,
+        "en-US"
+    )]
     private static partial Regex HeadRx();
 
-    [GeneratedRegex("<!--\\[if\\s+mso\\]>[\\s\\S]*?<!\\[endif\\]-->", RegexOptions.IgnoreCase | RegexOptions.Compiled, "en-US")]
+    [GeneratedRegex(
+        "<!--\\[if\\s+mso\\]>[\\s\\S]*?<!\\[endif\\]-->",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled,
+        "en-US"
+    )]
     private static partial Regex MsoConditionalRx();
 
-    [GeneratedRegex("<div[^>]*display\\s*:\\s*none[^>]*>[\\s\\S]*?</div>", RegexOptions.IgnoreCase | RegexOptions.Compiled, "en-US")]
+    [GeneratedRegex(
+        "<div[^>]*display\\s*:\\s*none[^>]*>[\\s\\S]*?</div>",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled,
+        "en-US"
+    )]
     private static partial Regex HiddenPreheaderRx();
 
     [GeneratedRegex("<!--[\\s\\S]*?-->", RegexOptions.Compiled)]
     private static partial Regex CommentRx();
 
-    [GeneratedRegex("<a\\b[^>]*\\bhref\\s*=\\s*[\"'](?<href>[^\"']+)[\"'][^>]*>(?<label>[\\s\\S]*?)</a>", RegexOptions.IgnoreCase | RegexOptions.Compiled, "en-US")]
+    [GeneratedRegex(
+        "<a\\b[^>]*\\bhref\\s*=\\s*[\"'](?<href>[^\"']+)[\"'][^>]*>(?<label>[\\s\\S]*?)</a>",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled,
+        "en-US"
+    )]
     private static partial Regex AnchorHrefRx();
 
-    [GeneratedRegex("</t[dh]>\\s*<t[dh]\\b[^>]*>", RegexOptions.IgnoreCase | RegexOptions.Compiled, "en-US")]
+    [GeneratedRegex(
+        "</t[dh]>\\s*<t[dh]\\b[^>]*>",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled,
+        "en-US"
+    )]
     private static partial Regex CellBoundaryRx();
 
-    [GeneratedRegex("</(p|div|tr|table|h1|h2|h3|li)>|<br\\s*/?>", RegexOptions.IgnoreCase | RegexOptions.Compiled, "en-US")]
+    [GeneratedRegex(
+        "</(p|div|tr|table|h1|h2|h3|li)>|<br\\s*/?>",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled,
+        "en-US"
+    )]
     private static partial Regex BlockBreakRx();
 
     [GeneratedRegex("<[^>]+>", RegexOptions.Compiled)]

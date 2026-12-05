@@ -83,7 +83,11 @@ public partial class IdentityDevDataSeeder
                 profile.view tenants.view_self
                 """
             ),
-            ("own_tenant", "[\"estimatedAmount\", \"closeNotes\"]", "crm.opportunities.read crm.opportunities.stage")
+            (
+                "own_tenant",
+                "[\"estimatedAmount\", \"closeNotes\"]",
+                "crm.opportunities.read crm.opportunities.stage"
+            )
         );
 
     private static Dictionary<string, (string Scope, string FlsJson)> BuildHrCoordPermissions() =>
@@ -109,10 +113,17 @@ public partial class IdentityDevDataSeeder
                 profile.view tenants.view_self
                 """
             ),
-            ("own_tenant", "[\"startDate\", \"endDate\", \"employmentType\"]", "employment-records.view")
+            (
+                "own_tenant",
+                "[\"startDate\", \"endDate\", \"employmentType\"]",
+                "employment-records.view"
+            )
         );
 
-    private static Dictionary<string, (string Scope, string FlsJson)> BuildVenueCoordPermissions() =>
+    private static Dictionary<
+        string,
+        (string Scope, string FlsJson)
+    > BuildVenueCoordPermissions() =>
         BuildRolePermissionMap(
             "own",
             """

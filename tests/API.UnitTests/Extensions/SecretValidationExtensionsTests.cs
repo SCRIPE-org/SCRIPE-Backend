@@ -577,7 +577,9 @@ public sealed class SecretValidationExtensionsTests
     [Fact]
     public void ValidateProductionSecrets_RejectsMemoryDistributedLockWhenRedisCacheActiveUnlessOptedIn()
     {
-        var memoryLockBuilder = CreateProductionBuilder("unit-test-dedicated-otp-verifier-key-32-characters");
+        var memoryLockBuilder = CreateProductionBuilder(
+            "unit-test-dedicated-otp-verifier-key-32-characters"
+        );
         memoryLockBuilder.Configuration.AddInMemoryCollection(
             new Dictionary<string, string?>
             {
@@ -592,7 +594,9 @@ public sealed class SecretValidationExtensionsTests
             .Throw<InvalidOperationException>()
             .WithMessage("*DistributedLock:Provider must be 'Redis'*");
 
-        var missingLockBuilder = CreateProductionBuilder("unit-test-dedicated-otp-verifier-key-32-characters");
+        var missingLockBuilder = CreateProductionBuilder(
+            "unit-test-dedicated-otp-verifier-key-32-characters"
+        );
         missingLockBuilder.Configuration.AddInMemoryCollection(
             new Dictionary<string, string?> { ["Cache:Mode"] = "Redis" }
         );
@@ -603,7 +607,9 @@ public sealed class SecretValidationExtensionsTests
             .Throw<InvalidOperationException>()
             .WithMessage("*DistributedLock:Provider must be 'Redis'*");
 
-        var redisLockBuilder = CreateProductionBuilder("unit-test-dedicated-otp-verifier-key-32-characters");
+        var redisLockBuilder = CreateProductionBuilder(
+            "unit-test-dedicated-otp-verifier-key-32-characters"
+        );
         redisLockBuilder.Configuration.AddInMemoryCollection(
             new Dictionary<string, string?>
             {
@@ -613,7 +619,9 @@ public sealed class SecretValidationExtensionsTests
         );
         redisLockBuilder.ValidateProductionSecrets().Should().BeSameAs(redisLockBuilder);
 
-        var singleInstanceOverride = CreateProductionBuilder("unit-test-dedicated-otp-verifier-key-32-characters");
+        var singleInstanceOverride = CreateProductionBuilder(
+            "unit-test-dedicated-otp-verifier-key-32-characters"
+        );
         singleInstanceOverride.Configuration.AddInMemoryCollection(
             new Dictionary<string, string?>
             {
@@ -622,13 +630,18 @@ public sealed class SecretValidationExtensionsTests
                 ["DistributedLock:AllowInMemoryForSingleInstance"] = "true",
             }
         );
-        singleInstanceOverride.ValidateProductionSecrets().Should().BeSameAs(singleInstanceOverride);
+        singleInstanceOverride
+            .ValidateProductionSecrets()
+            .Should()
+            .BeSameAs(singleInstanceOverride);
     }
 
     [Fact]
     public void ValidateProductionSecrets_EnforcesSmsFailClosedRules()
     {
-        var devSmsBuilder = CreateProductionBuilder("unit-test-dedicated-otp-verifier-key-32-characters");
+        var devSmsBuilder = CreateProductionBuilder(
+            "unit-test-dedicated-otp-verifier-key-32-characters"
+        );
         devSmsBuilder.Configuration.AddInMemoryCollection(
             new Dictionary<string, string?> { ["Sms:Mode"] = "Dev" }
         );
@@ -638,7 +651,9 @@ public sealed class SecretValidationExtensionsTests
             .Throw<InvalidOperationException>()
             .WithMessage("*Sms:Mode cannot be 'Dev'*");
 
-        var incompleteProdSms = CreateProductionBuilder("unit-test-dedicated-otp-verifier-key-32-characters");
+        var incompleteProdSms = CreateProductionBuilder(
+            "unit-test-dedicated-otp-verifier-key-32-characters"
+        );
         incompleteProdSms.Configuration.AddInMemoryCollection(
             new Dictionary<string, string?>
             {
@@ -654,13 +669,17 @@ public sealed class SecretValidationExtensionsTests
         incompleteEx.Message.Should().Contain("Sms:AuthToken");
         incompleteEx.Message.Should().Contain("Sms:FromNumber");
 
-        var disabledSms = CreateProductionBuilder("unit-test-dedicated-otp-verifier-key-32-characters");
+        var disabledSms = CreateProductionBuilder(
+            "unit-test-dedicated-otp-verifier-key-32-characters"
+        );
         disabledSms.Configuration.AddInMemoryCollection(
             new Dictionary<string, string?> { ["Sms:Mode"] = "Disabled" }
         );
         disabledSms.ValidateProductionSecrets().Should().BeSameAs(disabledSms);
 
-        var validTwilioSms = CreateProductionBuilder("unit-test-dedicated-otp-verifier-key-32-characters");
+        var validTwilioSms = CreateProductionBuilder(
+            "unit-test-dedicated-otp-verifier-key-32-characters"
+        );
         validTwilioSms.Configuration.AddInMemoryCollection(
             new Dictionary<string, string?>
             {
@@ -676,7 +695,9 @@ public sealed class SecretValidationExtensionsTests
     [Fact]
     public void ValidateProductionSecrets_RejectsDefaultOrMissingRabbitMqCredentials()
     {
-        var guestBuilder = CreateProductionBuilder("unit-test-dedicated-otp-verifier-key-32-characters");
+        var guestBuilder = CreateProductionBuilder(
+            "unit-test-dedicated-otp-verifier-key-32-characters"
+        );
         guestBuilder.Configuration.AddInMemoryCollection(
             new Dictionary<string, string?>
             {
@@ -690,7 +711,9 @@ public sealed class SecretValidationExtensionsTests
         guestEx.Message.Should().Contain("EventBus:RabbitMqUsername");
         guestEx.Message.Should().Contain("EventBus:RabbitMqPassword");
 
-        var missingBuilder = CreateProductionBuilder("unit-test-dedicated-otp-verifier-key-32-characters");
+        var missingBuilder = CreateProductionBuilder(
+            "unit-test-dedicated-otp-verifier-key-32-characters"
+        );
         missingBuilder.Configuration.AddInMemoryCollection(
             new Dictionary<string, string?> { ["EventBus:Provider"] = "RabbitMQ" }
         );
@@ -700,7 +723,9 @@ public sealed class SecretValidationExtensionsTests
             .Throw<InvalidOperationException>()
             .WithMessage("*EventBus:RabbitMqUsername*");
 
-        var validBuilder = CreateProductionBuilder("unit-test-dedicated-otp-verifier-key-32-characters");
+        var validBuilder = CreateProductionBuilder(
+            "unit-test-dedicated-otp-verifier-key-32-characters"
+        );
         validBuilder.Configuration.AddInMemoryCollection(
             new Dictionary<string, string?>
             {

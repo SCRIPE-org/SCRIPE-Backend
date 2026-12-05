@@ -59,7 +59,9 @@ public sealed class MfaRecoveryAndOriginPolicyTests
         enc.TryDecrypt("enc-target").Returns(targetId);
 
         var scope = Substitute.For<IDataScopeService>();
-        scope.GetAccessibleTenantIdsAsync("admins.update", Arg.Any<CancellationToken>()).Returns([tenantId]);
+        scope
+            .GetAccessibleTenantIdsAsync("admins.update", Arg.Any<CancellationToken>())
+            .Returns([tenantId]);
 
         var adminRepo = Substitute.For<IAdminRepository>();
         var passkeyRepo = Substitute.For<IAdminPasskeyRepository>();
@@ -111,7 +113,9 @@ public sealed class MfaRecoveryAndOriginPolicyTests
             IsProtected = true,
             IsTwoFactorEnabled = true,
         };
-        adminRepo.GetWithRolesAsync(targetId, Arg.Any<CancellationToken>()).Returns(protectedTarget);
+        adminRepo
+            .GetWithRolesAsync(targetId, Arg.Any<CancellationToken>())
+            .Returns(protectedTarget);
         var protectedRes = await handler.Handle(
             new ResetAdminMfaCommand("enc-target", "Test"),
             CancellationToken.None
@@ -129,7 +133,9 @@ public sealed class MfaRecoveryAndOriginPolicyTests
             IsProtected = false,
             IsTwoFactorEnabled = true,
         };
-        adminRepo.GetWithRolesAsync(targetId, Arg.Any<CancellationToken>()).Returns(privilegedTarget);
+        adminRepo
+            .GetWithRolesAsync(targetId, Arg.Any<CancellationToken>())
+            .Returns(privilegedTarget);
         secSvc
             .ExtractTokenData(privilegedTarget)
             .Returns(
@@ -229,18 +235,36 @@ public sealed class MfaRecoveryAndOriginPolicyTests
             IsAccountActivated = true,
             IsTwoFactorEnabled = false,
             RequireMfaReEnrollment = true,
-            Tenant = new TenantEntity { Id = tenantId, Code = "ACME", Name = "Acme", IsActive = true },
+            Tenant = new TenantEntity
+            {
+                Id = tenantId,
+                Code = "ACME",
+                Name = "Acme",
+                IsActive = true,
+            },
         };
 
         var adminRepo = Substitute.For<IAdminRepository>();
         adminRepo.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
-        adminRepo.GetByIdTrackedIgnoreFiltersAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
+        adminRepo
+            .GetByIdTrackedIgnoreFiltersAsync(adminId, Arg.Any<CancellationToken>())
+            .Returns(admin);
 
         var passkeyRepo = Substitute.For<IAdminPasskeyRepository>();
         passkeyRepo.GetByAdminIdAsync(adminId, Arg.Any<CancellationToken>()).Returns([]);
 
         var jwt = Substitute.For<IJwtService>();
-        jwt.GenerateAdminToken(default, default!, default, default, default, default, default, default, default)
+        jwt.GenerateAdminToken(
+                default,
+                default!,
+                default,
+                default,
+                default,
+                default,
+                default,
+                default,
+                default
+            )
             .ReturnsForAnyArgs("jwt-mfa-enroll");
         jwt.GenerateRefreshToken().Returns("rt-1");
         jwt.ExpiryMinutes.Returns(30);
@@ -273,7 +297,9 @@ public sealed class MfaRecoveryAndOriginPolicyTests
                 )
             );
         var mapper = Substitute.For<IMapper>();
-        mapper.Map<Identity.Application.DTOs.Admin.AdminResponse>(admin).Returns((Identity.Application.DTOs.Admin.AdminResponse)null!);
+        mapper
+            .Map<Identity.Application.DTOs.Admin.AdminResponse>(admin)
+            .Returns((Identity.Application.DTOs.Admin.AdminResponse)null!);
 
         var issuer = new SessionIssuerService(
             adminRepo,
@@ -316,7 +342,10 @@ public sealed class MfaRecoveryAndOriginPolicyTests
             l,
             currentUser: currentUser
         );
-        var confirmRes = await confirmHandler.Handle(new Confirm2FACommand(adminId, "123456"), CancellationToken.None);
+        var confirmRes = await confirmHandler.Handle(
+            new Confirm2FACommand(adminId, "123456"),
+            CancellationToken.None
+        );
         confirmRes.IsSuccess.Should().BeTrue();
         admin.RequireMfaReEnrollment.Should().BeFalse();
     }
@@ -342,7 +371,9 @@ public sealed class MfaRecoveryAndOriginPolicyTests
         var enc = Substitute.For<IIdEncryptionService>();
         enc.TryDecrypt("enc-user").Returns(userId);
         var scope = Substitute.For<IDataScopeService>();
-        scope.GetAccessibleTenantIdsAsync("users.unlock", Arg.Any<CancellationToken>()).Returns([tenantId]);
+        scope
+            .GetAccessibleTenantIdsAsync("users.unlock", Arg.Any<CancellationToken>())
+            .Returns([tenantId]);
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.Id.Returns(actorId);
         currentUser.IsImpersonating.Returns(false);
@@ -363,7 +394,10 @@ public sealed class MfaRecoveryAndOriginPolicyTests
             emailSender
         );
 
-        var res = await handler.Handle(new UnlockUserCommand("enc-user", "Identity verified via call"), CancellationToken.None);
+        var res = await handler.Handle(
+            new UnlockUserCommand("enc-user", "Identity verified via call"),
+            CancellationToken.None
+        );
 
         res.IsSuccess.Should().BeTrue();
         user.LockoutEnd.Should().BeNull();
@@ -390,7 +424,12 @@ public sealed class MfaRecoveryAndOriginPolicyTests
             );
         await emailSender
             .Received(1)
-            .SendEmailAsync("member1@acme.test", Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+            .SendEmailAsync(
+                "member1@acme.test",
+                Arg.Any<string>(),
+                Arg.Any<string>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -410,7 +449,12 @@ public sealed class MfaRecoveryAndOriginPolicyTests
                     Type = "custom",
                     IsVerified = true,
                     IsActive = true,
-                    Tenant = new TenantEntity { Id = tenantA, Code = "acme", IsActive = true },
+                    Tenant = new TenantEntity
+                    {
+                        Id = tenantA,
+                        Code = "acme",
+                        IsActive = true,
+                    },
                 }
             );
         var audit = Substitute.For<IAuditService>();
@@ -427,7 +471,13 @@ public sealed class MfaRecoveryAndOriginPolicyTests
         );
 
         // Central host allowed for platform admin
-        (await evaluator.ValidateAdminLoginOriginAsync("https://scripe.admin.scripe.org", null, null))
+        (
+            await evaluator.ValidateAdminLoginOriginAsync(
+                "https://scripe.admin.scripe.org",
+                null,
+                null
+            )
+        )
             .Should()
             .BeNull();
 
@@ -473,10 +523,24 @@ public sealed class MfaRecoveryAndOriginPolicyTests
         unknownOrigin.Should().NotBeNull();
 
         // Matching tenant subdomain and verified custom domain succeed
-        (await evaluator.ValidateRefreshOriginAsync("https://acme.admin.scripe.org", tenantA, "acme", true))
+        (
+            await evaluator.ValidateRefreshOriginAsync(
+                "https://acme.admin.scripe.org",
+                tenantA,
+                "acme",
+                true
+            )
+        )
             .Should()
             .BeNull();
-        (await evaluator.ValidateRefreshOriginAsync("https://portal.acme.com", tenantA, "acme", true))
+        (
+            await evaluator.ValidateRefreshOriginAsync(
+                "https://portal.acme.com",
+                tenantA,
+                "acme",
+                true
+            )
+        )
             .Should()
             .BeNull();
 
@@ -503,7 +567,12 @@ public sealed class MfaRecoveryAndOriginPolicyTests
             Type = "custom",
             IsVerified = true,
             IsActive = true,
-            Tenant = new TenantEntity { Id = tenantA, Code = "acme", IsActive = true },
+            Tenant = new TenantEntity
+            {
+                Id = tenantA,
+                Code = "acme",
+                IsActive = true,
+            },
         };
         domainRepo
             .GetActiveVerifiedByDomainAsync("auth.acmeclub.com", Arg.Any<CancellationToken>())
@@ -571,7 +640,12 @@ public sealed class MfaRecoveryAndOriginPolicyTests
             IsActive = true,
             VerificationToken = "tok-1",
             VerifiedAt = DateTime.UtcNow.AddDays(-5),
-            Tenant = new TenantEntity { Id = tenantId, Code = "acme", IsActive = true },
+            Tenant = new TenantEntity
+            {
+                Id = tenantId,
+                Code = "acme",
+                IsActive = true,
+            },
         };
         var domainRepo = Substitute.For<ITenantDomainRepository>();
         domainRepo
@@ -585,9 +659,7 @@ public sealed class MfaRecoveryAndOriginPolicyTests
                 Arg.Any<string>(),
                 Arg.Any<CancellationToken>()
             )
-            .Returns(
-                new DnsVerificationResult(false, false, false, null, "TXT missing")
-            );
+            .Returns(new DnsVerificationResult(false, false, false, null, "TXT missing"));
         var originEval = Substitute.For<IVerifiedOriginEvaluator>();
         var uow = Substitute.For<IUnitOfWork>();
         var audit = Substitute.For<IAuditService>();
@@ -614,7 +686,9 @@ public sealed class MfaRecoveryAndOriginPolicyTests
         await job.ExecuteAsync();
         domain.RevalidationFailureCount.Should().Be(3);
         domain.IsVerified.Should().BeFalse();
-        await originEval.Received(1).EvictDomainAsync("portal.acme.com", Arg.Any<CancellationToken>());
+        await originEval
+            .Received(1)
+            .EvictDomainAsync("portal.acme.com", Arg.Any<CancellationToken>());
         await audit
             .Received(1)
             .LogSecurityEventAsync(

@@ -35,10 +35,8 @@ public sealed partial class AdminPermissionCache : IAdminPermissionCache
     {
         if (boundaryUtc is DateTime b && b > DateTime.UtcNow)
         {
-            PendingDelegationBoundaries.AddOrUpdate(
-                adminId,
-                b,
-                (_, existing) => b < existing ? b : existing
+            PendingDelegationBoundaries.AddOrUpdate(adminId, b, (_, existing) =>
+                b < existing ? b : existing
             );
         }
     }

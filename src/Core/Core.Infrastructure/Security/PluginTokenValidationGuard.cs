@@ -42,15 +42,19 @@ public static class PluginTokenValidationGuard
             return true;
         }
 
-        if (
-            !requestPath.StartsWithSegments("/plugin-api", StringComparison.OrdinalIgnoreCase)
-        )
+        if (!requestPath.StartsWithSegments("/plugin-api", StringComparison.OrdinalIgnoreCase))
         {
             failureReason = "Plugin-scoped tokens are restricted to /plugin-api/* endpoints.";
             return false;
         }
 
-        if (string.Equals(principal!.FindFirst("admin")?.Value, "true", StringComparison.OrdinalIgnoreCase))
+        if (
+            string.Equals(
+                principal!.FindFirst("admin")?.Value,
+                "true",
+                StringComparison.OrdinalIgnoreCase
+            )
+        )
         {
             failureReason = "Plugin-scoped tokens cannot carry admin privilege.";
             return false;
@@ -59,8 +63,8 @@ public static class PluginTokenValidationGuard
         var subjectClaim = principal.FindFirst(ClaimTypes.NameIdentifier)?.Value;
         var installationClaim = principal.FindFirst("installation_id")?.Value;
         var pluginIdClaim = principal.FindFirst("plugin_id")?.Value;
-        var tenantClaim =
-            principal.FindFirst("tenantId")?.Value ?? principal.FindFirst("tenant_id")?.Value;
+        var tenantClaim = principal.FindFirst("tenantId")?.Value
+            ?? principal.FindFirst("tenant_id")?.Value;
 
         if (
             !Guid.TryParse(subjectClaim, out var subjectId)
@@ -74,7 +78,8 @@ public static class PluginTokenValidationGuard
             || tenantId == Guid.Empty
         )
         {
-            failureReason = "Plugin-scoped token is missing required installation or tenant claims.";
+            failureReason =
+                "Plugin-scoped token is missing required installation or tenant claims.";
             return false;
         }
 

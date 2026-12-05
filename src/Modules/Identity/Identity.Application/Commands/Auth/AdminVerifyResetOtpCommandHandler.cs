@@ -106,7 +106,9 @@ public sealed class AdminVerifyResetOtpCommandHandler
             authorizedAdmins = eligibleAdmins
                 .Where(a =>
                     allowedIds.Contains(a.TenantId ?? Guid.Empty)
-                    && (!resetToken.TargetAdminId.HasValue || a.Id == resetToken.TargetAdminId.Value)
+                    && (
+                        !resetToken.TargetAdminId.HasValue || a.Id == resetToken.TargetAdminId.Value
+                    )
                 )
                 .ToList();
             if (authorizedAdmins.Count == 0)

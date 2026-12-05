@@ -271,9 +271,7 @@ public sealed class CustomFieldValueReadAuthorizationTests
 
         intruder.ContextTenantId.Should().BeNull();
         // EffectiveTenantId is a default interface member, so it reads through ICurrentUser.
-        ((ICurrentUser)intruder)
-            .EffectiveTenantId.Should()
-            .Be(TenantB);
+        ((ICurrentUser)intruder).EffectiveTenantId.Should().Be(TenantB);
 
         var result = await BuildHandler(intruder)
             .Handle(

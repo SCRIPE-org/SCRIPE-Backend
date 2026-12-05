@@ -102,8 +102,7 @@ public sealed partial class AssignPermissionsToRoleCommandHandler
         }
 
         // 1. Get Role (Validation only) - tries scoped lookup first, falls back to ignoring filters for cross-tenant platform admin operations
-        var role =
-            await _roleRepository.GetByIdAsync(roleId.Value, ct)
+        var role = await _roleRepository.GetByIdAsync(roleId.Value, ct)
             ?? await _roleRepository.GetByIdIgnoringFiltersAsync(roleId.Value, ct);
         if (role == null)
         {
@@ -195,14 +194,15 @@ public sealed partial class AssignPermissionsToRoleCommandHandler
             .GroupBy(rp => rp.PermissionId)
             .ToDictionary(
                 g => g.Key,
-                g => (
-                    Scope: string.IsNullOrWhiteSpace(g.First().ScopeOverride)
-                        ? null
-                        : g.First().ScopeOverride!.Trim(),
-                    RestrictionsJson: RolePermissionAssignmentValidator.NormalizeSerializedRestrictions(
-                        g.First().RestrictedFieldsJson
+                g =>
+                    (
+                        Scope: string.IsNullOrWhiteSpace(g.First().ScopeOverride)
+                            ? null
+                            : g.First().ScopeOverride!.Trim(),
+                        RestrictionsJson: RolePermissionAssignmentValidator.NormalizeSerializedRestrictions(
+                            g.First().RestrictedFieldsJson
+                        )
                     )
-                )
             );
         var oldPermissionIds = existingSnapshotByPermId.Keys.ToList();
 

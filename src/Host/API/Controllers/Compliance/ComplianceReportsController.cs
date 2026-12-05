@@ -151,8 +151,7 @@ public class ComplianceReportsController(
                         "compliance.reports",
                         StringComparison.OrdinalIgnoreCase
                     )
-                )
-                && kv.Value is { Count: > 0 }
+                ) && kv.Value is { Count: > 0 }
             )
             {
                 return true;

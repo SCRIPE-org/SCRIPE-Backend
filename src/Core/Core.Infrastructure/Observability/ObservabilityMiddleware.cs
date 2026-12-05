@@ -15,8 +15,8 @@ namespace Core.Infrastructure.Observability;
 public class ObservabilityMiddleware
 {
     private readonly RequestDelegate _next;
-    private static readonly string s_moduleName =
-        Environment.GetEnvironmentVariable("MODULE_NAME") ?? "";
+    private static readonly string s_moduleName = Environment.GetEnvironmentVariable("MODULE_NAME")
+        ?? "";
     private static readonly string s_architectureMode = string.IsNullOrEmpty(s_moduleName)
         ? "Monolith"
         : "Microservice";
@@ -74,8 +74,7 @@ public class ObservabilityMiddleware
             // ── Post-auth tags (claims are now populated) ──
             if (activity != null)
             {
-                var userId =
-                    context.User?.FindFirst("sub")?.Value
+                var userId = context.User?.FindFirst("sub")?.Value
                     ?? context.User?.FindFirst("UserId")?.Value;
                 if (userId != null)
                 {

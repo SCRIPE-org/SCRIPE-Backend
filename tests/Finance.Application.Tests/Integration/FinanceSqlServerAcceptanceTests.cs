@@ -345,10 +345,8 @@ public sealed class FinanceSqlServerAcceptanceTests
                 .Handle(Command(payerId, intentKey, 75m), CancellationToken.None);
 
             var results = await Task.WhenAll(first, second);
-            Assert.All(
-                results,
-                result =>
-                    Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Message : null)
+            Assert.All(results, result =>
+                Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Message : null)
             );
             Assert.Single(results, result => result.Value.WasIdempotentReplay);
 
@@ -541,9 +539,8 @@ public sealed class FinanceSqlServerAcceptanceTests
                 40m
             );
             Assert.Equal(2, samePayloadResults.Count(result => result.IsSuccess));
-            Assert.Single(
-                samePayloadResults,
-                result => result.IsSuccess && result.Value.WasIdempotentReplay
+            Assert.Single(samePayloadResults, result =>
+                result.IsSuccess && result.Value.WasIdempotentReplay
             );
 
             var changedPayloadResults = await RaceAllocationRequestsAsync(
@@ -680,9 +677,8 @@ public sealed class FinanceSqlServerAcceptanceTests
                 40m
             );
             Assert.Equal(2, samePayloadResults.Count(result => result.IsSuccess));
-            Assert.Single(
-                samePayloadResults,
-                result => result.IsSuccess && result.Value.WasIdempotentReplay
+            Assert.Single(samePayloadResults, result =>
+                result.IsSuccess && result.Value.WasIdempotentReplay
             );
 
             var changedPayloadResults = await RaceRefundRequestsAsync(
@@ -945,16 +941,14 @@ public sealed class FinanceSqlServerAcceptanceTests
                             .OrderBy(entityType => entityType, StringComparer.Ordinal)
                             .ToArray()
                     );
-                    Assert.All(
-                        auditEvents,
-                        document =>
-                            Assert.Equal(
-                                tenantId.ToString("D"),
-                                document
-                                    .RootElement.GetProperty("auditLog")
-                                    .GetProperty("tenantId")
-                                    .GetString()
-                            )
+                    Assert.All(auditEvents, document =>
+                        Assert.Equal(
+                            tenantId.ToString("D"),
+                            document
+                                .RootElement.GetProperty("auditLog")
+                                .GetProperty("tenantId")
+                                .GetString()
+                        )
                     );
                 }
                 finally

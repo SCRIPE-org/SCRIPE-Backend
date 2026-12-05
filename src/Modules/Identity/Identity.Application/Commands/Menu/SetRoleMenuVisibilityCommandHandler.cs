@@ -45,8 +45,7 @@ public sealed class SetRoleMenuVisibilityCommandHandler
     {
         if (_roleRepository != null)
         {
-            var role =
-                await _roleRepository.GetByIdAsync(request.RoleId, ct)
+            var role = await _roleRepository.GetByIdAsync(request.RoleId, ct)
                 ?? await _roleRepository.GetByIdIgnoringFiltersAsync(request.RoleId, ct);
             if (role == null)
             {

@@ -91,8 +91,7 @@ public sealed class IdempotencyMiddleware
             return IdempotencyContext.Current?.IdempotencyKey;
         }
 
-        var ambient =
-            context.RequestServices?.GetService<IIdempotencyContext>()
+        var ambient = context.RequestServices?.GetService<IIdempotencyContext>()
             ?? IdempotencyContext.Current;
         if (!string.IsNullOrWhiteSpace(ambient?.IdempotencyKey))
         {

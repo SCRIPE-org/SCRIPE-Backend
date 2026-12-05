@@ -52,8 +52,7 @@ public class PaymobWebhooksController : ControllerBase
         var payload = await reader.ReadToEndAsync(HttpContext.RequestAborted);
 
         // Paymob sends HMAC in a query parameter or header
-        var hmac =
-            HttpContext.Request.Query["hmac"].FirstOrDefault()
+        var hmac = HttpContext.Request.Query["hmac"].FirstOrDefault()
             ?? HttpContext.Request.Headers["X-Paymob-HMAC"].FirstOrDefault();
 
         if (string.IsNullOrWhiteSpace(hmac))

@@ -37,15 +37,14 @@ public sealed partial class Fido2PasskeyService
             ct
         );
 
-        var allowDescriptors =
-            allowedCredentials
-                ?.Where(ac => ac.CredentialId.Length > 0)
-                .Select(ac => new PublicKeyCredentialDescriptor(
-                    PublicKeyCredentialType.PublicKey,
-                    ac.CredentialId,
-                    ParseTransports(WebAuthnChallengeHelper.ParseTransportsCsv(ac.Transports))
-                ))
-                .ToList()
+        var allowDescriptors = allowedCredentials
+            ?.Where(ac => ac.CredentialId.Length > 0)
+            .Select(ac => new PublicKeyCredentialDescriptor(
+                PublicKeyCredentialType.PublicKey,
+                ac.CredentialId,
+                ParseTransports(WebAuthnChallengeHelper.ParseTransportsCsv(ac.Transports))
+            ))
+            .ToList()
             ?? new List<PublicKeyCredentialDescriptor>();
 
         var ao = fido2.GetAssertionOptions(

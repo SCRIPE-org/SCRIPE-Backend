@@ -83,7 +83,10 @@ public sealed class GetCurrentPrincipalQueryHandler
         var patSuffix = _currentUser.IsPersonalAccessToken
             ? $":pat:{string.Join(',', _currentUser.Permissions.OrderBy(p => p, StringComparer.OrdinalIgnoreCase)).GetHashCode(StringComparison.Ordinal):X8}"
             : string.Empty;
-        var (globalVer, adminVer) = PrincipalResponseCacheHelper.GetStamp(_cache, _currentUser.Id.Value);
+        var (globalVer, adminVer) = PrincipalResponseCacheHelper.GetStamp(
+            _cache,
+            _currentUser.Id.Value
+        );
         var cacheKey =
             $"admin:principal:{_currentUser.Id}:{_currentUser.TenantId?.ToString() ?? "platform"}{contextModeSuffix}{patSuffix}:v{globalVer}:{adminVer}";
 
@@ -127,8 +130,7 @@ public sealed class GetCurrentPrincipalQueryHandler
         // the admin's home TenantId. During authorized child-tenant drill-down or standing
         // TenantMembership context (validated upstream by TenantContextMiddleware),
         // CurrentUser.TenantId returns ContextTenantId while ClaimTenantId stays on the home tenant.
-        var homeTenantId =
-            _currentUser.ClaimTenantId
+        var homeTenantId = _currentUser.ClaimTenantId
             ?? (_currentUser.ContextTenantId.HasValue ? null : _currentUser.TenantId);
         if (homeTenantId.HasValue && homeTenantId.Value != admin.TenantId)
         {
@@ -171,14 +173,13 @@ public sealed class GetCurrentPrincipalQueryHandler
         )
         {
             var allowPlatformOnly = !_currentUser.ClaimTenantId.HasValue && !isMembershipContext;
-            var enabledPermissions =
-                await _permissionCatalog.FilterFeatureEnabledPermissionsAsync(
-                    effectivePermissions,
-                    _featureChecker,
-                    featureTenantId,
-                    allowPlatformOnly: allowPlatformOnly,
-                    ct: ct
-                );
+            var enabledPermissions = await _permissionCatalog.FilterFeatureEnabledPermissionsAsync(
+                effectivePermissions,
+                _featureChecker,
+                featureTenantId,
+                allowPlatformOnly: allowPlatformOnly,
+                ct: ct
+            );
             effectivePermissions = effectivePermissions
                 .Where(enabledPermissions.Contains)
                 .Distinct(StringComparer.OrdinalIgnoreCase)
@@ -188,17 +189,16 @@ public sealed class GetCurrentPrincipalQueryHandler
         IReadOnlyDictionary<string, List<string>>? sourceRestrictedFields = isMembershipContext
             ? _currentUser.RestrictedFields
             : tokenData.RestrictedFields;
-        var effectiveRestrictedFields =
-            sourceRestrictedFields is not null
-                ? new Dictionary<string, List<string>>(
-                    sourceRestrictedFields.ToDictionary(
-                        kv => kv.Key,
-                        kv => kv.Value.ToList(),
-                        StringComparer.OrdinalIgnoreCase
-                    ),
+        var effectiveRestrictedFields = sourceRestrictedFields is not null
+            ? new Dictionary<string, List<string>>(
+                sourceRestrictedFields.ToDictionary(
+                    kv => kv.Key,
+                    kv => kv.Value.ToList(),
                     StringComparer.OrdinalIgnoreCase
-                )
-                : new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+                ),
+                StringComparer.OrdinalIgnoreCase
+            )
+            : new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
 
         var effectiveRoles = isMembershipContext
             ? _currentUser

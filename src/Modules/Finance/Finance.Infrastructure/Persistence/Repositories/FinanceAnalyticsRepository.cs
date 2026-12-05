@@ -277,8 +277,7 @@ public sealed class FinanceAnalyticsRepository : IFinanceAnalyticsRepository
             })
             .ToListAsync(ct);
 
-        var curr =
-            currencyCode
+        var curr = currencyCode
             ?? invData.FirstOrDefault()?.CurrencyCode
             ?? payData.FirstOrDefault()?.CurrencyCode
             ?? "EGP";
@@ -412,8 +411,7 @@ public sealed class FinanceAnalyticsRepository : IFinanceAnalyticsRepository
             .Distinct()
             .ToList();
 
-        var curr =
-            currencyCode
+        var curr = currencyCode
             ?? invData.FirstOrDefault()?.CurrencyCode
             ?? payData.FirstOrDefault()?.CurrencyCode
             ?? "EGP";

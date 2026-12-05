@@ -27,17 +27,61 @@ public sealed partial class AuditLogRepository : IAuditLogRepository
         CancellationToken cancellationToken = default
     )
     {
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 1, 10000);
+
         var query = BuildFilteredQuery(filter);
 
         var totalCount = await query.CountAsync(cancellationToken);
-        var items = await query
-            .OrderByDescending(a => a.Timestamp)
+        var items = await ApplySort(query, filter.SortBy, filter.SortDirection)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .AsNoTracking()
             .ToListAsync(cancellationToken);
 
         return new PagedResult<AuditLog>(items, totalCount, page, pageSize);
+    }
+
+    private static IOrderedQueryable<AuditLog> ApplySort(
+        IQueryable<AuditLog> query,
+        string? sortBy,
+        string? sortDirection
+    )
+    {
+        var descending = !string.Equals(
+            sortDirection?.Trim(),
+            "asc",
+            StringComparison.OrdinalIgnoreCase
+        );
+
+        return (sortBy?.Trim().ToLowerInvariant()) switch
+        {
+            "timestamp" => descending
+                ? query.OrderByDescending(a => a.Timestamp).ThenBy(a => a.Id)
+                : query.OrderBy(a => a.Timestamp).ThenBy(a => a.Id),
+            "username" => descending
+                ? query.OrderByDescending(a => a.Username).ThenBy(a => a.Id)
+                : query.OrderBy(a => a.Username).ThenBy(a => a.Id),
+            "eventtype" => descending
+                ? query.OrderByDescending(a => a.EventType).ThenBy(a => a.Id)
+                : query.OrderBy(a => a.EventType).ThenBy(a => a.Id),
+            "entityname" or "entitytype" => descending
+                ? query.OrderByDescending(a => a.EntityType).ThenBy(a => a.Id)
+                : query.OrderBy(a => a.EntityType).ThenBy(a => a.Id),
+            "issuccess" => descending
+                ? query.OrderByDescending(a => a.IsSuccess).ThenBy(a => a.Id)
+                : query.OrderBy(a => a.IsSuccess).ThenBy(a => a.Id),
+            "httpmethod" => descending
+                ? query.OrderByDescending(a => a.HttpMethod).ThenBy(a => a.Id)
+                : query.OrderBy(a => a.HttpMethod).ThenBy(a => a.Id),
+            "ipaddress" => descending
+                ? query.OrderByDescending(a => a.IpAddress).ThenBy(a => a.Id)
+                : query.OrderBy(a => a.IpAddress).ThenBy(a => a.Id),
+            "tenantid" => descending
+                ? query.OrderByDescending(a => a.TenantId).ThenBy(a => a.Id)
+                : query.OrderBy(a => a.TenantId).ThenBy(a => a.Id),
+            _ => query.OrderByDescending(a => a.Timestamp).ThenBy(a => a.Id),
+        };
     }
 
     public async Task<AuditLog?> GetByIdAsync(

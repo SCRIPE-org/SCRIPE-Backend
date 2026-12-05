@@ -207,8 +207,7 @@ public sealed partial class MoveOpportunityStageCommandHandler
             }
         }
 
-        var pipeline =
-            await _pipelineRepository.GetByIdWithStagesAsync(opportunity.PipelineId, ct)
+        var pipeline = await _pipelineRepository.GetByIdWithStagesAsync(opportunity.PipelineId, ct)
             ?? await _pipelineRepository.EnsureDefaultPipelineAsync(ct);
 
         var stages = pipeline.Stages.OrderBy(s => s.SortOrder).ToList();
@@ -287,8 +286,9 @@ public sealed partial class MoveOpportunityStageCommandHandler
         }
 
         var fromStageKey = opportunity.StageKey;
-        var fromStageLabelEn =
-            opportunity.StageLabelEnSnapshot ?? currentStage?.LabelEn ?? fromStageKey;
+        var fromStageLabelEn = opportunity.StageLabelEnSnapshot
+            ?? currentStage?.LabelEn
+            ?? fromStageKey;
         var fromStageLabelAr = opportunity.StageLabelArSnapshot ?? currentStage?.LabelAr;
         var utcNow = DateTime.UtcNow;
         var fromStatus = opportunity.Status;

@@ -459,7 +459,10 @@ public static class MessageTemplateSeeder
                     Tone.Brand,
                     rtl: true
                 )
-                + Muted("لم تطلب هذا الرمز؟ قد يحاول شخص ما الوصول إلى حسابك — قم بتأمينه فورًا.", rtl: true),
+                + Muted(
+                    "لم تطلب هذا الرمز؟ قد يحاول شخص ما الوصول إلى حسابك — قم بتأمينه فورًا.",
+                    rtl: true
+                ),
             "رمز التحقق لمرة واحدة بالداخل."
         );
 
@@ -488,7 +491,10 @@ public static class MessageTemplateSeeder
             "تقرير {{MonthName}} {{Year}} 📊",
             "إليك أداء منصتك هذا الشهر",
             P("مرحبًا " + Strong("{{Name}}") + "،", rtl: true)
-                + P("ملخص نشاطك الشهري لـ " + Strong("{{MonthName}} {{Year}}") + " جاهز:", rtl: true)
+                + P(
+                    "ملخص نشاطك الشهري لـ " + Strong("{{MonthName}} {{Year}}") + " جاهز:",
+                    rtl: true
+                )
                 + Metrics(
                     rtl: true,
                     ("{{TotalUsers}}", "إجمالي المستخدمين", Tone.Brand),

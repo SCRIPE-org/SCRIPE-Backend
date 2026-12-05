@@ -28,9 +28,8 @@ public sealed class BranchSearchCandidateTermsTests
         var persistedTerms = BranchSearchCandidateTerms.BuildIndexTerms(normalizedCandidate.Tokens);
         var queryTerms = BranchSearchCandidateTerms.BuildQueryTerms(normalizedQuery.Tokens);
 
-        Assert.Contains(
-            persistedTerms.Intersect(queryTerms, StringComparer.Ordinal),
-            term => term.Length == 2
+        Assert.Contains(persistedTerms.Intersect(queryTerms, StringComparer.Ordinal), term =>
+            term.Length == 2
         );
         Assert.Contains(BranchSearchCandidateTerms.CurrentIndexMarker, persistedTerms);
     }
@@ -60,17 +59,13 @@ public sealed class BranchSearchCandidateTermsTests
     {
         var profileTerms = BranchSearchCandidateTerms.BuildVersionedIndexTerms("कि");
 
-        Assert.Contains(
-            profileTerms,
-            profile =>
-                profile.ProfileVersion == MultilingualSearchNormalizer.CurrentProfileVersion
-                && profile.Terms.Contains("कि", StringComparer.Ordinal)
+        Assert.Contains(profileTerms, profile =>
+            profile.ProfileVersion == MultilingualSearchNormalizer.CurrentProfileVersion
+            && profile.Terms.Contains("कि", StringComparer.Ordinal)
         );
-        Assert.Contains(
-            profileTerms,
-            profile =>
-                profile.ProfileVersion == MultilingualSearchNormalizer.PreviousProfileVersion
-                && profile.Terms.Contains("क", StringComparer.Ordinal)
+        Assert.Contains(profileTerms, profile =>
+            profile.ProfileVersion == MultilingualSearchNormalizer.PreviousProfileVersion
+            && profile.Terms.Contains("क", StringComparer.Ordinal)
         );
     }
 }

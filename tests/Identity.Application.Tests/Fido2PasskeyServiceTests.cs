@@ -36,8 +36,7 @@ public sealed class Fido2PasskeyServiceTests
 
     private static Fido2PasskeyService CreateService(WebAuthnOptions? optionsOverride = null)
     {
-        var opts =
-            optionsOverride
+        var opts = optionsOverride
             ?? new WebAuthnOptions
             {
                 RpId = RpId,

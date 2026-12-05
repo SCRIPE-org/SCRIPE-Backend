@@ -105,8 +105,10 @@ public sealed class RemoveEditionFeatureCommandHandler
 
         if (_subscriptionRepo is not null && _publisher is not null)
         {
-            var updatedEdition =
-                await _editionRepo.GetWithFeaturesAsync(editionId, cancellationToken) ?? edition;
+            var updatedEdition = await _editionRepo.GetWithFeaturesAsync(
+                editionId,
+                cancellationToken
+            ) ?? edition;
             await EffectiveFeatureMapBuilder.SyncEditionTenantsAsync(
                 updatedEdition,
                 _subscriptionRepo,

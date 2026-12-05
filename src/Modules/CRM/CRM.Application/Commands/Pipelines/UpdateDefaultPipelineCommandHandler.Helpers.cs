@@ -24,9 +24,9 @@ public sealed partial class UpdateDefaultPipelineCommandHandler
                 {
                     try
                     {
-                        requiredExitFields =
-                            JsonSerializer.Deserialize<List<string>>(s.RequiredExitFieldsJson)
-                            ?? new List<string>();
+                        requiredExitFields = JsonSerializer.Deserialize<List<string>>(
+                            s.RequiredExitFieldsJson
+                        ) ?? new List<string>();
                     }
                     catch
                     {

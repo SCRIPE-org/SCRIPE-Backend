@@ -54,8 +54,7 @@ internal static class SudoCookieExtensions
 
     private static CookieOptions BuildSudoCookieOptions(HttpContext httpContext)
     {
-        var env =
-            (IHostEnvironment?)httpContext.RequestServices?.GetService<IWebHostEnvironment>()
+        var env = (IHostEnvironment?)httpContext.RequestServices?.GetService<IWebHostEnvironment>()
             ?? httpContext.RequestServices?.GetService<IHostEnvironment>();
         var isDevelopment = env?.IsDevelopment() ?? !httpContext.Request.IsHttps;
 

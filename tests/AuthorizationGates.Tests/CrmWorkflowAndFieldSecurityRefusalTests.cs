@@ -28,8 +28,10 @@ public sealed class CrmWorkflowAndFieldSecurityRefusalTests
     private readonly FakeIdEncryptionService _enc = new();
     private readonly ICRMUnitOfWork _unitOfWork = Substitute.For<ICRMUnitOfWork>();
     private readonly ICrmIdempotencyStore _idempotency = Substitute.For<ICrmIdempotencyStore>();
-    private readonly ICrmRecordVisibilityPolicy _visibility = Substitute.For<ICrmRecordVisibilityPolicy>();
-    private readonly IRestrictedFieldsResolver _restrictedFields = Substitute.For<IRestrictedFieldsResolver>();
+    private readonly ICrmRecordVisibilityPolicy _visibility =
+        Substitute.For<ICrmRecordVisibilityPolicy>();
+    private readonly IRestrictedFieldsResolver _restrictedFields =
+        Substitute.For<IRestrictedFieldsResolver>();
 
     private static FakeCurrentUser UnprivilegedCaller() =>
         FakeCurrentUser.Authenticated().WithId(CallerId).ForTenant(TenantId);
@@ -57,7 +59,12 @@ public sealed class CrmWorkflowAndFieldSecurityRefusalTests
         );
 
         var result = await handler.Handle(
-            new ConvertLeadToOpportunityCommand(RecordId.ToString(), "Deal", 10_000m, IdempotencyKey: Key),
+            new ConvertLeadToOpportunityCommand(
+                RecordId.ToString(),
+                "Deal",
+                10_000m,
+                IdempotencyKey: Key
+            ),
             CancellationToken.None
         );
 
@@ -138,7 +145,11 @@ public sealed class CrmWorkflowAndFieldSecurityRefusalTests
         );
 
         var result = await handler.Handle(
-            new MoveOpportunityStageCommand(RecordId.ToString(), "default.proposal", IdempotencyKey: Key),
+            new MoveOpportunityStageCommand(
+                RecordId.ToString(),
+                "default.proposal",
+                IdempotencyKey: Key
+            ),
             CancellationToken.None
         );
 
@@ -164,7 +175,11 @@ public sealed class CrmWorkflowAndFieldSecurityRefusalTests
         );
 
         var result = await handler.Handle(
-            new AssignOpportunityOwnerCommand(RecordId.ToString(), CallerId.ToString(), IdempotencyKey: Key),
+            new AssignOpportunityOwnerCommand(
+                RecordId.ToString(),
+                CallerId.ToString(),
+                IdempotencyKey: Key
+            ),
             CancellationToken.None
         );
 
@@ -190,7 +205,11 @@ public sealed class CrmWorkflowAndFieldSecurityRefusalTests
         );
 
         var result = await handler.Handle(
-            new CloseOpportunityCommand(RecordId.ToString(), OpportunityStatus.Won, IdempotencyKey: Key),
+            new CloseOpportunityCommand(
+                RecordId.ToString(),
+                OpportunityStatus.Won,
+                IdempotencyKey: Key
+            ),
             CancellationToken.None
         );
 
@@ -217,7 +236,11 @@ public sealed class CrmWorkflowAndFieldSecurityRefusalTests
         );
 
         var result = await handler.Handle(
-            new ReopenOpportunityCommand(RecordId.ToString(), "Reopened after review", IdempotencyKey: Key),
+            new ReopenOpportunityCommand(
+                RecordId.ToString(),
+                "Reopened after review",
+                IdempotencyKey: Key
+            ),
             CancellationToken.None
         );
 

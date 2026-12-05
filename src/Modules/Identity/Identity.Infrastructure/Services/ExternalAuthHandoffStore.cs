@@ -48,7 +48,11 @@ public sealed class ExternalAuthHandoffStore : IExternalAuthHandoffStore
             ReturnOrigin = ticket.ReturnOrigin,
             ReturnPath = ReturnPathSanitizer.Sanitize(
                 ticket.ReturnPath,
-                string.Equals(ticket.Purpose, ExternalAuthPurposes.Link, StringComparison.OrdinalIgnoreCase)
+                string.Equals(
+                    ticket.Purpose,
+                    ExternalAuthPurposes.Link,
+                    StringComparison.OrdinalIgnoreCase
+                )
                     ? "/account/security"
                     : "/"
             ),
@@ -93,7 +97,9 @@ public sealed class ExternalAuthHandoffStore : IExternalAuthHandoffStore
     )
     {
         if (string.IsNullOrWhiteSpace(code) || string.IsNullOrWhiteSpace(state))
-            return new ExternalAuthHandoffConsumeResult(ExternalAuthHandoffConsumeStatus.NotFoundOrExpired);
+            return new ExternalAuthHandoffConsumeResult(
+                ExternalAuthHandoffConsumeStatus.NotFoundOrExpired
+            );
 
         var hash = ExternalAuthTokenHash.Hash(code.Trim());
         var cacheKey = KeyPrefix + hash;
@@ -101,21 +107,30 @@ public sealed class ExternalAuthHandoffStore : IExternalAuthHandoffStore
 
         var ticket = await _cache.GetAsync<ExternalAuthHandoffTicket>(cacheKey, ct);
         if (ticket is null)
-            return new ExternalAuthHandoffConsumeResult(ExternalAuthHandoffConsumeStatus.NotFoundOrExpired);
+            return new ExternalAuthHandoffConsumeResult(
+                ExternalAuthHandoffConsumeStatus.NotFoundOrExpired
+            );
 
         if (!ExternalAuthTokenHash.FixedTimeEquals(ticket.State, state.Trim()))
         {
             await _cache.TryAddAsync(usedKey, new ConsumedMarker(), TicketTtl, ct);
             await _cache.RemoveAsync(cacheKey, ct);
-            return new ExternalAuthHandoffConsumeResult(ExternalAuthHandoffConsumeStatus.StateMismatch);
+            return new ExternalAuthHandoffConsumeResult(
+                ExternalAuthHandoffConsumeStatus.StateMismatch
+            );
         }
 
         var claimed = await _cache.TryAddAsync(usedKey, new ConsumedMarker(), TicketTtl, ct);
         await _cache.RemoveAsync(cacheKey, ct);
         if (!claimed)
-            return new ExternalAuthHandoffConsumeResult(ExternalAuthHandoffConsumeStatus.AlreadyRedeemed);
+            return new ExternalAuthHandoffConsumeResult(
+                ExternalAuthHandoffConsumeStatus.AlreadyRedeemed
+            );
 
-        return new ExternalAuthHandoffConsumeResult(ExternalAuthHandoffConsumeStatus.Succeeded, ticket);
+        return new ExternalAuthHandoffConsumeResult(
+            ExternalAuthHandoffConsumeStatus.Succeeded,
+            ticket
+        );
     }
 
     private sealed class ConsumedMarker

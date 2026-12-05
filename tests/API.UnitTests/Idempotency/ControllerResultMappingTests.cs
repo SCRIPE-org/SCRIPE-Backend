@@ -155,10 +155,10 @@ public sealed class ControllerResultMappingTests
         var (controller, httpContext, idempContext) = CreateController();
         var result = Result.Replay(new TestDto("rec_123", "Lead A"));
 
-        var actionResult = controller.ToIdempotentOkResult(
-            result,
-            dto => new { Transformed = dto.Name.ToUpperInvariant() }
-        );
+        var actionResult = controller.ToIdempotentOkResult(result, dto => new
+        {
+            Transformed = dto.Name.ToUpperInvariant(),
+        });
 
         var ok = actionResult.Should().BeOfTypeAndWhich<OkObjectResult>().Subject;
         ok.Value.Should().BeEquivalentTo(new { Transformed = "LEAD A" });

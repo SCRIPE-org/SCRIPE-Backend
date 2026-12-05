@@ -25,4 +25,9 @@ public enum OperationalScopeTargetKind
     /// Whole tenant context target.
     /// </summary>
     TenantContext = 3,
+
+    /// <summary>
+    /// Organization branch target within the tenant hierarchy.
+    /// </summary>
+    Branch = 4,
 }

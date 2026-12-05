@@ -43,8 +43,9 @@ public sealed class GetSubscriptionDashboardQueryHandler
         CancellationToken ct
     )
     {
-        Guid? resolvedTenantId =
-            _currentUser.ContextTenantId ?? _currentUser.EffectiveTenantId ?? _currentUser.TenantId;
+        Guid? resolvedTenantId = _currentUser.ContextTenantId
+            ?? _currentUser.EffectiveTenantId
+            ?? _currentUser.TenantId;
 
         if (
             !resolvedTenantId.HasValue

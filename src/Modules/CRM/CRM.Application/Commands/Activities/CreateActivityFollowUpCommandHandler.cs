@@ -240,8 +240,10 @@ public sealed partial class CreateActivityFollowUpCommandHandler
             : activity.AccountId.HasValue ? "crm.account"
             : "crm.opportunity";
 
-        var entityId =
-            activity.LeadId ?? activity.AccountId ?? activity.OpportunityId ?? activity.Id;
+        var entityId = activity.LeadId
+            ?? activity.AccountId
+            ?? activity.OpportunityId
+            ?? activity.Id;
         var expectedFollowUpSummary = $"Follow-up scheduled: {trimmedTitle}";
 
         var existingParentActivities = await _activityRepository.GetActivitiesByParentAsync(

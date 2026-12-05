@@ -59,6 +59,54 @@ public class CrmContactPartyRefRepository
             search,
             primaryAccountId,
             null,
+            null,
+            null,
+            ct
+        );
+
+    public Task<(IReadOnlyList<CrmContactPartyRef> Items, int TotalCount)> GetPagedAsync(
+        int page,
+        int pageSize,
+        Expression<Func<CrmContactPartyRef, bool>>? visibilityFilter,
+        string? search,
+        Guid? primaryAccountId,
+        string? sortBy,
+        string? sortDirection,
+        CancellationToken ct = default
+    ) =>
+        GetPagedMatchingPartyIdsAsync(
+            page,
+            pageSize,
+            visibilityFilter,
+            search,
+            primaryAccountId,
+            null,
+            sortBy,
+            sortDirection,
+            ct
+        );
+
+    public Task<(
+        IReadOnlyList<CrmContactPartyRef> Items,
+        int TotalCount
+    )> GetPagedMatchingPartyIdsAsync(
+        int page,
+        int pageSize,
+        Expression<Func<CrmContactPartyRef, bool>>? visibilityFilter,
+        string? search,
+        Guid? primaryAccountId,
+        IReadOnlyCollection<Guid>? matchedPersonPartyIds,
+        CancellationToken ct = default
+    ) =>
+        GetPagedMatchingPartyIdsAsync(
+            page,
+            pageSize,
+            visibilityFilter,
+            search,
+            primaryAccountId,
+            matchedPersonPartyIds,
+            null,
+            null,
             ct
         );
 
@@ -72,6 +120,8 @@ public class CrmContactPartyRefRepository
         string? search,
         Guid? primaryAccountId,
         IReadOnlyCollection<Guid>? matchedPersonPartyIds,
+        string? sortBy,
+        string? sortDirection,
         CancellationToken ct = default
     )
     {
@@ -110,11 +160,28 @@ public class CrmContactPartyRefRepository
 
         var totalCount = await query.CountAsync(ct);
 
-        var items = await query
-            .OrderByDescending(x => x.CreatedAt)
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
-            .ToListAsync(ct);
+        var descending = CrmSortDirectionHelper.IsDescending(sortDirection);
+        query = CrmSortDirectionHelper.NormalizeKey(sortBy) switch
+        {
+            "jobtitlesnapshot" => descending
+                ? query.OrderByDescending(x => x.JobTitleSnapshot).ThenBy(x => x.Id)
+                : query.OrderBy(x => x.JobTitleSnapshot).ThenBy(x => x.Id),
+            "departmentname" => descending
+                ? query.OrderByDescending(x => x.DepartmentName).ThenBy(x => x.Id)
+                : query.OrderBy(x => x.DepartmentName).ThenBy(x => x.Id),
+            "primaryaccountid" => descending
+                ? query.OrderByDescending(x => x.PrimaryAccountId).ThenBy(x => x.Id)
+                : query.OrderBy(x => x.PrimaryAccountId).ThenBy(x => x.Id),
+            "createdat" => descending
+                ? query.OrderByDescending(x => x.CreatedAt).ThenBy(x => x.Id)
+                : query.OrderBy(x => x.CreatedAt).ThenBy(x => x.Id),
+            "modifiedat" => descending
+                ? query.OrderByDescending(x => x.ModifiedAt).ThenBy(x => x.Id)
+                : query.OrderBy(x => x.ModifiedAt).ThenBy(x => x.Id),
+            _ => query.OrderByDescending(x => x.CreatedAt).ThenBy(x => x.Id),
+        };
+
+        var items = await query.Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(ct);
 
         return (items, totalCount);
     }

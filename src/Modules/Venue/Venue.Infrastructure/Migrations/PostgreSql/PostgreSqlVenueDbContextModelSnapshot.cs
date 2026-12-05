@@ -1953,6 +1953,10 @@ namespace Venue.Infrastructure.Migrations.PostgreSql
                                 .HasColumnType("bytea")
                                 .HasColumnName("row_version");
 
+                            b1.Property<Guid?>("SportId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("sport_id");
+
                             b1.HasKey("Id");
 
                             b1.HasIndex("FacilityResourceProfileId", "Code")

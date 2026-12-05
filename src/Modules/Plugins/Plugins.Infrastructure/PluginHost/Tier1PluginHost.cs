@@ -51,11 +51,10 @@ public sealed class Tier1PluginHost(
         // Resolve the latest version for this plugin (if any)
         Guid? latestVersionId = null;
         if (plugin.Versions?.Count > 0)
-            latestVersionId =
-                plugin
-                    .Versions.OrderByDescending(v => v.ReleasedAt)
-                    .FirstOrDefault(v => v.IsLatest)
-                    ?.Id
+            latestVersionId = plugin
+                .Versions.OrderByDescending(v => v.ReleasedAt)
+                .FirstOrDefault(v => v.IsLatest)
+                ?.Id
                 ?? plugin.Versions.OrderByDescending(v => v.ReleasedAt).First().Id;
 
         if (latestVersionId is null)

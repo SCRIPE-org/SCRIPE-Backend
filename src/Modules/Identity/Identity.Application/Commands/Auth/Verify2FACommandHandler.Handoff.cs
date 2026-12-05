@@ -154,7 +154,9 @@ public sealed partial class Verify2FACommandHandler
             }
         }
 
-        var expiresAt = _jwtService.GetAccessTokenExpiresAtUtc(new DateTimeOffset(now, TimeSpan.Zero));
+        var expiresAt = _jwtService.GetAccessTokenExpiresAtUtc(
+            new DateTimeOffset(now, TimeSpan.Zero)
+        );
         if (expiresAt == default)
         {
             var minutes = _jwtService.ExpiryMinutes > 0 ? _jwtService.ExpiryMinutes : 30;

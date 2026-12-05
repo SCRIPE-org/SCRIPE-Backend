@@ -106,7 +106,8 @@ public sealed class ScripeEmailTemplateServiceTests
         var magicData = new Dictionary<string, string>
         {
             ["UserName"] = "Nadia",
-            ["ResetUrl"] = "https://portal.scripe.org/reset-password#token=tok-123&email=nadia%40club.test",
+            ["ResetUrl"] =
+                "https://portal.scripe.org/reset-password#token=tok-123&email=nadia%40club.test",
             ["ExpiresInMinutes"] = "15",
             ["Language"] = "ar",
         };
@@ -121,7 +122,8 @@ public sealed class ScripeEmailTemplateServiceTests
         var magicLoginData = new Dictionary<string, string>
         {
             ["UserName"] = "Sam",
-            ["MagicLinkUrl"] = "https://portal.scripe.org/magic#token=login-1&email=sam%40club.test",
+            ["MagicLinkUrl"] =
+                "https://portal.scripe.org/magic#token=login-1&email=sam%40club.test",
             ["ExpiresInMinutes"] = "18<script>",
         };
         var (_, loginHtml, loginText) = _service.Render("MagicLinkLogin", magicLoginData);

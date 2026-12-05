@@ -277,7 +277,10 @@ public class EmailJobProcessor
             }
             else
             {
-                _logger.LogWarning("Attachment file not found or exceeded limit: {Url}", normalizedUrl);
+                _logger.LogWarning(
+                    "Attachment file not found or exceeded limit: {Url}",
+                    normalizedUrl
+                );
             }
         }
 

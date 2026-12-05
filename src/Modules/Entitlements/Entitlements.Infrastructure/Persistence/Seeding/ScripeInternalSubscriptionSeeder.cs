@@ -33,10 +33,9 @@ public static class ScripeInternalSubscriptionSeeder
     {
         using var scope = serviceProvider.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<EntitlementsDbContext>();
-        var logger =
-            scope
-                .ServiceProvider.GetService<ILoggerFactory>()
-                ?.CreateLogger("ScripeInternalSubscriptionSeeder")
+        var logger = scope
+            .ServiceProvider.GetService<ILoggerFactory>()
+            ?.CreateLogger("ScripeInternalSubscriptionSeeder")
             ?? NullLogger.Instance;
 
         var internalEdition = await db

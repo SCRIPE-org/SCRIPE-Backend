@@ -1,4 +1,12 @@
 using AstraFlow.Assertions;
+using AstraFlow.Mediator;
+using Core.Application.Abstractions;
+using Core.Application.Abstractions.Payment;
+using Core.Application.Events;
+using Core.Application.Localization;
+using Core.Application.Settings;
+using Core.Domain.Enums;
+using Core.Domain.Events;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.Commands.Editions.RemoveEditionFeature;
 using Entitlements.Application.Commands.Editions.SetEditionFeature;
@@ -18,14 +26,6 @@ using Entitlements.Domain.Interfaces;
 using Entitlements.Infrastructure.Persistence;
 using Entitlements.Infrastructure.Persistence.Repositories;
 using Entitlements.Infrastructure.Services;
-using Core.Application.Abstractions;
-using Core.Application.Abstractions.Payment;
-using Core.Application.Events;
-using Core.Application.Localization;
-using Core.Application.Settings;
-using Core.Domain.Enums;
-using Core.Domain.Events;
-using AstraFlow.Mediator;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection;
@@ -136,15 +136,34 @@ public sealed class EditionFeatureSyncAndSoftDeleteTests
                 overrideRepo,
                 publisher
             ).Handle(
-                new SetEditionFeatureCommand(enc.Encrypt(editionId), enc.Encrypt(featureId), "true"),
+                new SetEditionFeatureCommand(
+                    enc.Encrypt(editionId),
+                    enc.Encrypt(featureId),
+                    "true"
+                ),
                 CancellationToken.None
             );
             res.IsSuccess.Should().BeTrue();
         }
 
-        publishedEvents.Last().EffectiveFeatures.Should().ContainKey("Venue.Enabled").WhoseValue.Should().Be("true");
-        publishedEvents.Last().EffectiveFeatures.Should().ContainKey("CatalogPricing.Enabled").WhoseValue.Should().Be("true");
-        publishedEvents.Last().EffectiveFeatures.Should().ContainKey("Finance.Enabled").WhoseValue.Should().Be("true");
+        publishedEvents
+            .Last()
+            .EffectiveFeatures.Should()
+            .ContainKey("Venue.Enabled")
+            .WhoseValue.Should()
+            .Be("true");
+        publishedEvents
+            .Last()
+            .EffectiveFeatures.Should()
+            .ContainKey("CatalogPricing.Enabled")
+            .WhoseValue.Should()
+            .Be("true");
+        publishedEvents
+            .Last()
+            .EffectiveFeatures.Should()
+            .ContainKey("Finance.Enabled")
+            .WhoseValue.Should()
+            .Be("true");
 
         // 2. Soft-delete EditionFeature via RemoveEditionFeatureCommandHandler
         await using (var ctx2 = harness.CreateContext(Guid.Empty))
@@ -182,7 +201,11 @@ public sealed class EditionFeatureSyncAndSoftDeleteTests
                 overrideRepo,
                 publisher
             ).Handle(
-                new SetEditionFeatureCommand(enc.Encrypt(editionId), enc.Encrypt(featureId), "true"),
+                new SetEditionFeatureCommand(
+                    enc.Encrypt(editionId),
+                    enc.Encrypt(featureId),
+                    "true"
+                ),
                 CancellationToken.None
             );
             res.IsSuccess.Should().BeTrue();
@@ -245,13 +268,24 @@ public sealed class EditionFeatureSyncAndSoftDeleteTests
                 new FeatureRepository(ctx5),
                 overrideRepo
             ).Handle(
-                new PublishEditionVersionCommand(enc.Encrypt(editionId), enc.Encrypt(versionId), "Immediate", null, null),
+                new PublishEditionVersionCommand(
+                    enc.Encrypt(editionId),
+                    enc.Encrypt(versionId),
+                    "Immediate",
+                    null,
+                    null
+                ),
                 CancellationToken.None
             );
             pubRes.IsSuccess.Should().BeTrue();
         }
 
-        publishedEvents.Last().EffectiveFeatures.Should().ContainKey("Venue.Enabled").WhoseValue.Should().Be("true");
+        publishedEvents
+            .Last()
+            .EffectiveFeatures.Should()
+            .ContainKey("Venue.Enabled")
+            .WhoseValue.Should()
+            .Be("true");
 
         // 5. Soft-delete once more, then re-enable via DirectApplyEditionFeaturesCommandHandler
         await using (var ctx6 = harness.CreateContext(Guid.Empty))
@@ -306,10 +340,39 @@ public sealed class EditionFeatureSyncAndSoftDeleteTests
 
         var allFeatures = new List<Feature>
         {
-            new() { Id = venueFeatureId, Name = "Venue.Enabled", Module = "Venue", ValueType = FeatureValueType.Boolean, DefaultValue = "false" },
-            new() { Id = financeFeatureId, Name = "Finance.Enabled", Module = "Finance", ValueType = FeatureValueType.Boolean, DefaultValue = "false" },
-            new() { Id = catalogFeatureId, Name = "CatalogPricing.Enabled", Module = "CatalogPricing", ValueType = FeatureValueType.Boolean, DefaultValue = "false" },
-            new() { Id = marketingFeatureId, Name = "Marketing.Badge", Module = "Platform", ValueType = FeatureValueType.Boolean, DefaultValue = "false", IsMarketingOnly = true },
+            new()
+            {
+                Id = venueFeatureId,
+                Name = "Venue.Enabled",
+                Module = "Venue",
+                ValueType = FeatureValueType.Boolean,
+                DefaultValue = "false",
+            },
+            new()
+            {
+                Id = financeFeatureId,
+                Name = "Finance.Enabled",
+                Module = "Finance",
+                ValueType = FeatureValueType.Boolean,
+                DefaultValue = "false",
+            },
+            new()
+            {
+                Id = catalogFeatureId,
+                Name = "CatalogPricing.Enabled",
+                Module = "CatalogPricing",
+                ValueType = FeatureValueType.Boolean,
+                DefaultValue = "false",
+            },
+            new()
+            {
+                Id = marketingFeatureId,
+                Name = "Marketing.Badge",
+                Module = "Platform",
+                ValueType = FeatureValueType.Boolean,
+                DefaultValue = "false",
+                IsMarketingOnly = true,
+            },
         };
 
         var edition = new Edition
@@ -318,8 +381,22 @@ public sealed class EditionFeatureSyncAndSoftDeleteTests
             Name = "venue-plus",
             Features =
             [
-                new EditionFeature { Id = Guid.NewGuid(), FeatureId = venueFeatureId, Feature = allFeatures[0], Value = "true", IsActive = true },
-                new EditionFeature { Id = Guid.NewGuid(), FeatureId = marketingFeatureId, Feature = allFeatures[3], Value = "true", IsActive = true },
+                new EditionFeature
+                {
+                    Id = Guid.NewGuid(),
+                    FeatureId = venueFeatureId,
+                    Feature = allFeatures[0],
+                    Value = "true",
+                    IsActive = true,
+                },
+                new EditionFeature
+                {
+                    Id = Guid.NewGuid(),
+                    FeatureId = marketingFeatureId,
+                    Feature = allFeatures[3],
+                    Value = "true",
+                    IsActive = true,
+                },
             ],
         };
 
@@ -337,9 +414,25 @@ public sealed class EditionFeatureSyncAndSoftDeleteTests
         var overrides = new List<TenantFeatureOverride>
         {
             // Explicit false override must override Venue pack expansion for Finance.Enabled
-            new() { Id = Guid.NewGuid(), TenantId = tenantId, FeatureId = financeFeatureId, Feature = allFeatures[1], Value = "false", IsDeleted = false },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                FeatureId = financeFeatureId,
+                Feature = allFeatures[1],
+                Value = "false",
+                IsDeleted = false,
+            },
             // Even an override on IsMarketingOnly cannot enable it at runtime
-            new() { Id = Guid.NewGuid(), TenantId = tenantId, FeatureId = marketingFeatureId, Feature = allFeatures[3], Value = "true", IsDeleted = false },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                FeatureId = marketingFeatureId,
+                Feature = allFeatures[3],
+                Value = "true",
+                IsDeleted = false,
+            },
         };
 
         var subRepo = Substitute.For<ISubscriptionRepository>();
@@ -372,7 +465,15 @@ public sealed class EditionFeatureSyncAndSoftDeleteTests
             featureRepo
         );
 
-        foreach (var flag in new[] { "Venue.Enabled", "CatalogPricing.Enabled", "Finance.Enabled", "Marketing.Badge" })
+        foreach (
+            var flag in new[]
+            {
+                "Venue.Enabled",
+                "CatalogPricing.Enabled",
+                "Finance.Enabled",
+                "Marketing.Badge",
+            }
+        )
         {
             var runtimeEnabled = await checker.IsEnabledAsync(tenantId, flag);
             var syncEnabled =
@@ -397,14 +498,38 @@ public sealed class EditionFeatureSyncAndSoftDeleteTests
         var crmFeatureId = Guid.NewGuid();
         var hrmsFeatureId = Guid.NewGuid();
 
-        var crmFeature = new Feature { Id = crmFeatureId, Name = "CRM.Enabled", Module = "CRM", ValueType = FeatureValueType.Boolean, DefaultValue = "false" };
-        var hrmsFeature = new Feature { Id = hrmsFeatureId, Name = "HRMS.Enabled", Module = "Hrms", ValueType = FeatureValueType.Boolean, DefaultValue = "false" };
+        var crmFeature = new Feature
+        {
+            Id = crmFeatureId,
+            Name = "CRM.Enabled",
+            Module = "CRM",
+            ValueType = FeatureValueType.Boolean,
+            DefaultValue = "false",
+        };
+        var hrmsFeature = new Feature
+        {
+            Id = hrmsFeatureId,
+            Name = "HRMS.Enabled",
+            Module = "Hrms",
+            ValueType = FeatureValueType.Boolean,
+            DefaultValue = "false",
+        };
 
         var baseEdition = new Edition
         {
             Id = baseEditionId,
             Name = "base-pro",
-            Features = [new EditionFeature { Id = Guid.NewGuid(), FeatureId = crmFeatureId, Feature = crmFeature, Value = "true", IsActive = true }],
+            Features =
+            [
+                new EditionFeature
+                {
+                    Id = Guid.NewGuid(),
+                    FeatureId = crmFeatureId,
+                    Feature = crmFeature,
+                    Value = "true",
+                    IsActive = true,
+                },
+            ],
         };
         var baseSub = new TenantSubscription
         {
@@ -428,29 +553,43 @@ public sealed class EditionFeatureSyncAndSoftDeleteTests
 
         var subRepo = Substitute.For<ISubscriptionRepository>();
         var editionRepo = Substitute.For<IEditionRepository>();
-        editionRepo.GetWithFeaturesAsync(baseEditionId, Arg.Any<CancellationToken>()).Returns(baseEdition);
+        editionRepo
+            .GetWithFeaturesAsync(baseEditionId, Arg.Any<CancellationToken>())
+            .Returns(baseEdition);
 
         var overrideRepo = Substitute.For<IFeatureOverrideRepository>();
         overrideRepo.GetByTenantAsync(tenantId, Arg.Any<CancellationToken>()).Returns([]);
 
         var featureRepo = Substitute.For<IFeatureRepository>();
-        featureRepo.GetAllActiveAsync(Arg.Any<CancellationToken>()).Returns([crmFeature, hrmsFeature]);
+        featureRepo
+            .GetAllActiveAsync(Arg.Any<CancellationToken>())
+            .Returns([crmFeature, hrmsFeature]);
 
         var publishedChanged = new List<SubscriptionChangedEvent>();
         var publishedCanceled = new List<SubscriptionCanceledEvent>();
         var publisher = Substitute.For<IPublisher>();
         publisher
-            .Publish(Arg.Any<DomainEventNotification<SubscriptionChangedEvent>>(), Arg.Any<CancellationToken>())
+            .Publish(
+                Arg.Any<DomainEventNotification<SubscriptionChangedEvent>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(ci =>
             {
-                publishedChanged.Add(ci.Arg<DomainEventNotification<SubscriptionChangedEvent>>().Event);
+                publishedChanged.Add(
+                    ci.Arg<DomainEventNotification<SubscriptionChangedEvent>>().Event
+                );
                 return Task.CompletedTask;
             });
         publisher
-            .Publish(Arg.Any<DomainEventNotification<SubscriptionCanceledEvent>>(), Arg.Any<CancellationToken>())
+            .Publish(
+                Arg.Any<DomainEventNotification<SubscriptionCanceledEvent>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(ci =>
             {
-                publishedCanceled.Add(ci.Arg<DomainEventNotification<SubscriptionCanceledEvent>>().Event);
+                publishedCanceled.Add(
+                    ci.Arg<DomainEventNotification<SubscriptionCanceledEvent>>().Event
+                );
                 return Task.CompletedTask;
             });
 
@@ -475,7 +614,9 @@ public sealed class EditionFeatureSyncAndSoftDeleteTests
         ).Handle(new RevokeSubscriptionCommand(enc.Encrypt(addOnSub.Id)), CancellationToken.None);
 
         revokeRes.IsSuccess.Should().BeTrue();
-        await overrideRepo.DidNotReceive().SoftDeleteByTenantAsync(tenantId, Arg.Any<CancellationToken>());
+        await overrideRepo
+            .DidNotReceive()
+            .SoftDeleteByTenantAsync(tenantId, Arg.Any<CancellationToken>());
         publishedCanceled.Should().BeEmpty();
         publishedChanged.Last().EditionId.Should().Be(baseEditionId);
         publishedChanged.Last().EditionName.Should().Be("base-pro");
@@ -529,7 +670,10 @@ public sealed class EditionFeatureSyncAndSoftDeleteTests
             overrideRepo,
             editionRepo,
             featureRepo: featureRepo
-        ).Handle(new CancelSubscriptionCommand(enc.Encrypt(tenantId), "requested", UseFallback: false), CancellationToken.None);
+        ).Handle(
+            new CancelSubscriptionCommand(enc.Encrypt(tenantId), "requested", UseFallback: false),
+            CancellationToken.None
+        );
 
         cancelRes.IsSuccess.Should().BeTrue();
         publishedChanged.Last().SubscriptionStatus.Should().Be("Canceled");
@@ -544,21 +688,62 @@ public sealed class EditionFeatureSyncAndSoftDeleteTests
         var baseEditionId = Guid.NewGuid();
         var addOnEditionId = Guid.NewGuid();
 
-        var venueFeature = new Feature { Id = Guid.NewGuid(), Name = "Venue.Enabled", Module = "Venue", ValueType = FeatureValueType.Boolean, DefaultValue = "false" };
-        var crmFeature = new Feature { Id = Guid.NewGuid(), Name = "CRM.Enabled", Module = "CRM", ValueType = FeatureValueType.Boolean, DefaultValue = "false" };
-        var financeFeature = new Feature { Id = Guid.NewGuid(), Name = "Finance.Enabled", Module = "Finance", ValueType = FeatureValueType.Boolean, DefaultValue = "false" };
+        var venueFeature = new Feature
+        {
+            Id = Guid.NewGuid(),
+            Name = "Venue.Enabled",
+            Module = "Venue",
+            ValueType = FeatureValueType.Boolean,
+            DefaultValue = "false",
+        };
+        var crmFeature = new Feature
+        {
+            Id = Guid.NewGuid(),
+            Name = "CRM.Enabled",
+            Module = "CRM",
+            ValueType = FeatureValueType.Boolean,
+            DefaultValue = "false",
+        };
+        var financeFeature = new Feature
+        {
+            Id = Guid.NewGuid(),
+            Name = "Finance.Enabled",
+            Module = "Finance",
+            ValueType = FeatureValueType.Boolean,
+            DefaultValue = "false",
+        };
 
         var baseEdition = new Edition
         {
             Id = baseEditionId,
             Name = "starter",
-            Features = [new EditionFeature { Id = Guid.NewGuid(), FeatureId = crmFeature.Id, Feature = crmFeature, Value = "true", IsActive = true }],
+            Features =
+            [
+                new EditionFeature
+                {
+                    Id = Guid.NewGuid(),
+                    FeatureId = crmFeature.Id,
+                    Feature = crmFeature,
+                    Value = "true",
+                    IsActive = true,
+                },
+            ],
         };
         var addOnEdition = new Edition
         {
             Id = addOnEditionId,
             Name = "venue-addon",
-            Features = [new EditionFeature { Id = Guid.NewGuid(), FeatureId = venueFeature.Id, Feature = venueFeature, Value = "true", IsActive = true }],
+            Features =
+            [
+                new EditionFeature
+                {
+                    Id = Guid.NewGuid(),
+                    FeatureId = venueFeature.Id,
+                    Feature = venueFeature,
+                    Value = "true",
+                    IsActive = true,
+                },
+            ],
         };
 
         var baseSub = new TenantSubscription
@@ -582,24 +767,44 @@ public sealed class EditionFeatureSyncAndSoftDeleteTests
 
         var subRepo = Substitute.For<ISubscriptionRepository>();
         subRepo.GetActiveBaseAsync(tenantId, Arg.Any<CancellationToken>()).Returns(baseSub);
-        subRepo.GetActiveForTenantAsync(tenantId, Arg.Any<CancellationToken>()).Returns([baseSub, addOnSub]);
+        subRepo
+            .GetActiveForTenantAsync(tenantId, Arg.Any<CancellationToken>())
+            .Returns([baseSub, addOnSub]);
 
         var editionRepo = Substitute.For<IEditionRepository>();
-        editionRepo.GetWithFeaturesAsync(baseEditionId, Arg.Any<CancellationToken>()).Returns(baseEdition);
-        editionRepo.GetWithFeaturesAsync(addOnEditionId, Arg.Any<CancellationToken>()).Returns(addOnEdition);
+        editionRepo
+            .GetWithFeaturesAsync(baseEditionId, Arg.Any<CancellationToken>())
+            .Returns(baseEdition);
+        editionRepo
+            .GetWithFeaturesAsync(addOnEditionId, Arg.Any<CancellationToken>())
+            .Returns(addOnEdition);
 
         var overrideRepo = Substitute.For<IFeatureOverrideRepository>();
         overrideRepo
             .GetByTenantAsync(tenantId, Arg.Any<CancellationToken>())
-            .Returns([new TenantFeatureOverride { Id = Guid.NewGuid(), TenantId = tenantId, FeatureId = financeFeature.Id, Feature = financeFeature, Value = "false" }]);
+            .Returns([
+                new TenantFeatureOverride
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = tenantId,
+                    FeatureId = financeFeature.Id,
+                    Feature = financeFeature,
+                    Value = "false",
+                },
+            ]);
 
         var featureRepo = Substitute.For<IFeatureRepository>();
-        featureRepo.GetAllActiveAsync(Arg.Any<CancellationToken>()).Returns([venueFeature, crmFeature, financeFeature]);
+        featureRepo
+            .GetAllActiveAsync(Arg.Any<CancellationToken>())
+            .Returns([venueFeature, crmFeature, financeFeature]);
 
         SubscriptionChangedEvent? captured = null;
         var publisher = Substitute.For<IPublisher>();
         publisher
-            .Publish(Arg.Any<DomainEventNotification<SubscriptionChangedEvent>>(), Arg.Any<CancellationToken>())
+            .Publish(
+                Arg.Any<DomainEventNotification<SubscriptionChangedEvent>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(ci =>
             {
                 captured = ci.Arg<DomainEventNotification<SubscriptionChangedEvent>>().Event;

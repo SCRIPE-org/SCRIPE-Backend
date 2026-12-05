@@ -1,6 +1,8 @@
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Application.Scheduling;
+using Venue.Application.Contracts;
 using Venue.Application.DTOs;
 using Venue.Domain.Entities;
 
@@ -97,7 +99,8 @@ public static class FacilityResourceProfileValidation
     /// </summary>
     public static Result<List<FacilityResourceUsageType>> BuildUsageTypes(
         IReadOnlyList<UsageTypeInput>? inputs,
-        ILocalizer l
+        ILocalizer l,
+        IIdEncryptionService? idEncryption = null
     )
     {
         if (inputs == null || inputs.Count == 0)
@@ -148,9 +151,71 @@ public static class FacilityResourceProfileValidation
                 );
             }
 
-            result.Add(new FacilityResourceUsageType { Code = input.Code, Label = input.Label });
+            Guid? sportId = null;
+            if (!string.IsNullOrWhiteSpace(input.SportId))
+            {
+                var decrypted = idEncryption?.TryDecrypt(input.SportId);
+                if (decrypted is null || decrypted == Guid.Empty)
+                {
+                    return Error.Validation(ErrorCodes.InvalidId, l["usageType.invalidSportId"]);
+                }
+
+                sportId = decrypted.Value;
+            }
+
+            result.Add(
+                new FacilityResourceUsageType
+                {
+                    Code = input.Code,
+                    Label = input.Label,
+                    SportId = sportId,
+                }
+            );
         }
 
         return result;
+    }
+
+    /// <summary>
+    /// Validates any distinct canonical sport identifiers attached to usage types via <see cref="IVenueSportsContract"/>.
+    /// </summary>
+    public static async Task<Result> ValidateUsageTypeSportsAsync(
+        IEnumerable<FacilityResourceUsageType> usageTypes,
+        IVenueSportsContract? sportsContract,
+        ILocalizer l,
+        CancellationToken ct
+    )
+    {
+        var distinctSportIds = usageTypes
+            .Where(u => u.SportId.HasValue)
+            .Select(u => u.SportId!.Value)
+            .Distinct()
+            .ToList();
+
+        if (distinctSportIds.Count == 0)
+        {
+            return Result.Success();
+        }
+
+        if (sportsContract is null)
+        {
+            return Error.Validation(ErrorCodes.InvalidId, l["usageType.invalidSportId"]);
+        }
+
+        foreach (var sportId in distinctSportIds)
+        {
+            var validResult = await sportsContract.IsSportValidAsync(sportId, ct);
+            if (!validResult.IsSuccess)
+            {
+                return validResult.Error;
+            }
+
+            if (!validResult.Value)
+            {
+                return Error.Validation(ErrorCodes.InvalidId, l["usageType.invalidSportId"]);
+            }
+        }
+
+        return Result.Success();
     }
 }

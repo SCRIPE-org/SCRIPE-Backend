@@ -26,7 +26,9 @@ public sealed class PasskeyStorageAndSchemaTests
     {
         GetMaxLength(typeof(AdminPasskey), nameof(AdminPasskey.DeviceName)).Should().Be(200);
         GetMaxLength(typeof(AdminPasskey), nameof(AdminPasskey.RpId)).Should().Be(253);
-        GetMaxLength(typeof(AdminPasskey), nameof(AdminPasskey.RegistrationOrigin)).Should().Be(255);
+        GetMaxLength(typeof(AdminPasskey), nameof(AdminPasskey.RegistrationOrigin))
+            .Should()
+            .Be(255);
         GetMaxLength(typeof(WebAuthnChallenge), nameof(WebAuthnChallenge.RpId)).Should().Be(253);
         GetMaxLength(typeof(Admin), nameof(Admin.TwoFactorSecret)).Should().Be(512);
         GetMaxLength(typeof(User), nameof(User.TwoFactorSecret)).Should().Be(512);
@@ -36,19 +38,32 @@ public sealed class PasskeyStorageAndSchemaTests
     [InlineData("SqlServer")]
     [InlineData("PostgreSql")]
     [InlineData("Oracle")]
-    public void ProviderDbContextModels_ShouldConfigureExpectedColumnSizesAndCredentialIndexes(string provider)
+    public void ProviderDbContextModels_ShouldConfigureExpectedColumnSizesAndCredentialIndexes(
+        string provider
+    )
     {
         using IdentityDbContext db = CreateProviderDbContext(provider);
         var model = db.Model;
 
         var passkeyEntity = model.FindEntityType(typeof(AdminPasskey))!;
-        passkeyEntity.FindProperty(nameof(AdminPasskey.DeviceName))!.GetMaxLength().Should().Be(200);
+        passkeyEntity
+            .FindProperty(nameof(AdminPasskey.DeviceName))!
+            .GetMaxLength()
+            .Should()
+            .Be(200);
         passkeyEntity.FindProperty(nameof(AdminPasskey.RpId))!.GetMaxLength().Should().Be(253);
-        passkeyEntity.FindProperty(nameof(AdminPasskey.RegistrationOrigin))!.GetMaxLength().Should().Be(255);
+        passkeyEntity
+            .FindProperty(nameof(AdminPasskey.RegistrationOrigin))!
+            .GetMaxLength()
+            .Should()
+            .Be(255);
 
         var credentialIndex = passkeyEntity
             .GetIndexes()
-            .Single(ix => ix.Properties.Count == 1 && ix.Properties[0].Name == nameof(AdminPasskey.CredentialId));
+            .Single(ix =>
+                ix.Properties.Count == 1
+                && ix.Properties[0].Name == nameof(AdminPasskey.CredentialId)
+            );
 
         if (provider == "SqlServer")
         {
@@ -67,16 +82,42 @@ public sealed class PasskeyStorageAndSchemaTests
         }
 
         var challengeEntity = model.FindEntityType(typeof(WebAuthnChallenge))!;
-        challengeEntity.FindProperty(nameof(WebAuthnChallenge.RpId))!.GetMaxLength().Should().Be(253);
+        challengeEntity
+            .FindProperty(nameof(WebAuthnChallenge.RpId))!
+            .GetMaxLength()
+            .Should()
+            .Be(253);
 
-        model.FindEntityType(typeof(Admin))!.FindProperty(nameof(Admin.TwoFactorSecret))!.GetMaxLength().Should().Be(512);
-        model.FindEntityType(typeof(User))!.FindProperty(nameof(User.TwoFactorSecret))!.GetMaxLength().Should().Be(512);
+        model
+            .FindEntityType(typeof(Admin))!
+            .FindProperty(nameof(Admin.TwoFactorSecret))!
+            .GetMaxLength()
+            .Should()
+            .Be(512);
+        model
+            .FindEntityType(typeof(User))!
+            .FindProperty(nameof(User.TwoFactorSecret))!
+            .GetMaxLength()
+            .Should()
+            .Be(512);
     }
 
     [Theory]
-    [InlineData("SqlServer", "Microsoft.EntityFrameworkCore.SqlServer", "EXEC(N'UPDATE [identity].[AdminPasskeys] SET [RpId] = N''admin.scripe.org''")]
-    [InlineData("PostgreSql", "Npgsql.EntityFrameworkCore.PostgreSQL", "UPDATE \"identity\".\"admin_passkeys\"")]
-    [InlineData("Oracle", "Oracle.EntityFrameworkCore", "CREATE UNIQUE INDEX \"IDENTITY\".\"IX_ADMIN_PASSKEYS_ACTIVE_CREDENTIAL_ID\"")]
+    [InlineData(
+        "SqlServer",
+        "Microsoft.EntityFrameworkCore.SqlServer",
+        "EXEC(N'UPDATE [identity].[AdminPasskeys] SET [RpId] = N''admin.scripe.org''"
+    )]
+    [InlineData(
+        "PostgreSql",
+        "Npgsql.EntityFrameworkCore.PostgreSQL",
+        "UPDATE \"identity\".\"admin_passkeys\""
+    )]
+    [InlineData(
+        "Oracle",
+        "Oracle.EntityFrameworkCore",
+        "CREATE UNIQUE INDEX \"IDENTITY\".\"IX_ADMIN_PASSKEYS_ACTIVE_CREDENTIAL_ID\""
+    )]
     public void MultiDbMigrations_ShouldEmitBackfillSqlAndProviderSpecificUniqueConstraint(
         string provider,
         string activeProvider,
@@ -93,9 +134,16 @@ public sealed class PasskeyStorageAndSchemaTests
         var upBuilder = new MigrationBuilder(activeProvider);
         InvokeMigrationMethod(migration, "Up", upBuilder);
 
-        var sqlStatements = upBuilder.Operations.OfType<SqlOperation>().Select(op => op.Sql).ToList();
-        sqlStatements.Should().Contain(sql => sql.Contains(expectedUpSqlFragment, StringComparison.Ordinal));
-        sqlStatements.Should().Contain(sql => sql.Contains("admin.scripe.org", StringComparison.Ordinal));
+        var sqlStatements = upBuilder
+            .Operations.OfType<SqlOperation>()
+            .Select(op => op.Sql)
+            .ToList();
+        sqlStatements
+            .Should()
+            .Contain(sql => sql.Contains(expectedUpSqlFragment, StringComparison.Ordinal));
+        sqlStatements
+            .Should()
+            .Contain(sql => sql.Contains("admin.scripe.org", StringComparison.Ordinal));
 
         var touchedTables = upBuilder
             .Operations.OfType<AddColumnOperation>()
@@ -107,7 +155,9 @@ public sealed class PasskeyStorageAndSchemaTests
             .ToList();
 
         var expectedTables = new[] { "admin_passkeys", "web_authn_challenges", "admins", "users" }
-            .Select(t => provider == "SqlServer" ? t.Replace("_", string.Empty, StringComparison.Ordinal) : t)
+            .Select(t =>
+                provider == "SqlServer" ? t.Replace("_", string.Empty, StringComparison.Ordinal) : t
+            )
             .OrderBy(t => t, StringComparer.Ordinal)
             .ToList();
         touchedTables.Should().BeEquivalentTo(expectedTables);
@@ -120,7 +170,12 @@ public sealed class PasskeyStorageAndSchemaTests
                 .Operations.OfType<SqlOperation>()
                 .Select(op => op.Sql)
                 .Should()
-                .Contain(sql => sql.Contains("DROP INDEX \"IDENTITY\".\"IX_ADMIN_PASSKEYS_ACTIVE_CREDENTIAL_ID\"", StringComparison.Ordinal));
+                .Contain(sql =>
+                    sql.Contains(
+                        "DROP INDEX \"IDENTITY\".\"IX_ADMIN_PASSKEYS_ACTIVE_CREDENTIAL_ID\"",
+                        StringComparison.Ordinal
+                    )
+                );
         }
     }
 
@@ -133,25 +188,41 @@ public sealed class PasskeyStorageAndSchemaTests
         return provider switch
         {
             "SqlServer" => new SqlServerIdentityDbContext(
-                new DbContextOptionsBuilder<SqlServerIdentityDbContext>().UseSqlServer("Server=localhost;Database=scripe_test").Options,
+                new DbContextOptionsBuilder<SqlServerIdentityDbContext>()
+                    .UseSqlServer("Server=localhost;Database=scripe_test")
+                    .Options,
                 dbOptions
             ),
             "PostgreSql" => new PostgreSqlIdentityDbContext(
-                new DbContextOptionsBuilder<PostgreSqlIdentityDbContext>().UseNpgsql("Host=localhost;Database=scripe_test").Options,
+                new DbContextOptionsBuilder<PostgreSqlIdentityDbContext>()
+                    .UseNpgsql("Host=localhost;Database=scripe_test")
+                    .Options,
                 dbOptions
             ),
             _ => new OracleIdentityDbContext(
-                new DbContextOptionsBuilder<OracleIdentityDbContext>().UseOracle("Data Source=localhost:1521/XEPDB1").Options,
+                new DbContextOptionsBuilder<OracleIdentityDbContext>()
+                    .UseOracle("Data Source=localhost:1521/XEPDB1")
+                    .Options,
                 dbOptions
             ),
         };
     }
 
-    private static void InvokeMigrationMethod(Migration migration, string methodName, MigrationBuilder builder)
+    private static void InvokeMigrationMethod(
+        Migration migration,
+        string methodName,
+        MigrationBuilder builder
+    )
     {
         var method = migration
             .GetType()
-            .GetMethod(methodName, BindingFlags.Instance | BindingFlags.NonPublic, null, [typeof(MigrationBuilder)], null)!;
+            .GetMethod(
+                methodName,
+                BindingFlags.Instance | BindingFlags.NonPublic,
+                null,
+                [typeof(MigrationBuilder)],
+                null
+            )!;
         method.Invoke(migration, [builder]);
     }
 }

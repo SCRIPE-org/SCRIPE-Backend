@@ -29,8 +29,7 @@ public sealed class EfCoreDataExchangeTenantScopeTests
     ) : DbContext(options)
     {
         public DbSet<ReflectedTenantEntity> ReflectedItems => Set<ReflectedTenantEntity>();
-        public DbSet<TenantlessReferenceEntity> ReferenceItems =>
-            Set<TenantlessReferenceEntity>();
+        public DbSet<TenantlessReferenceEntity> ReferenceItems => Set<TenantlessReferenceEntity>();
     }
 
     private sealed class ReflectedTenantProvider(ExchangeScopeTestDbContext db)
@@ -40,10 +39,7 @@ public sealed class EfCoreDataExchangeTenantScopeTests
     {
         public override string EntityKey => "test.reflected-tenant";
 
-        public ValueTask<ReflectedTenantEntity?> ExposeFindAsync(
-            Guid id,
-            Guid tenantId
-        ) =>
+        public ValueTask<ReflectedTenantEntity?> ExposeFindAsync(Guid id, Guid tenantId) =>
             FindExistingEntityAsync(
                 new DataExchangeRowPayload(
                     "test.reflected-tenant",
@@ -145,8 +141,18 @@ public sealed class EfCoreDataExchangeTenantScopeTests
     {
         var tenantA = Guid.NewGuid();
         var tenantB = Guid.NewGuid();
-        var itemA = new ReflectedTenantEntity { Id = Guid.NewGuid(), TenantId = tenantA, Name = "Alpha" };
-        var itemB = new ReflectedTenantEntity { Id = Guid.NewGuid(), TenantId = tenantB, Name = "Beta" };
+        var itemA = new ReflectedTenantEntity
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantA,
+            Name = "Alpha",
+        };
+        var itemB = new ReflectedTenantEntity
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantB,
+            Name = "Beta",
+        };
 
         await using var db = CreateDb();
         db.ReflectedItems.AddRange(itemA, itemB);

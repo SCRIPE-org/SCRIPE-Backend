@@ -29,7 +29,11 @@ public static partial class ExternalProviderTenantPolicy
         IIdentityProviderRepository? idpRepository = null
     )
     {
-        if (providerTenantId.HasValue && targetTenantId.HasValue && providerTenantId.Value != targetTenantId.Value)
+        if (
+            providerTenantId.HasValue
+            && targetTenantId.HasValue
+            && providerTenantId.Value != targetTenantId.Value
+        )
             return (null, null);
 
         var scopedTenantId = providerTenantId ?? targetTenantId;
@@ -150,7 +154,10 @@ public static partial class ExternalProviderTenantPolicy
         {
             var byCode = await tenantRepository.GetByCodeAsync(requestedTenantCode.Trim(), ct);
             if (byCode is null)
-                return (Error.NotFound(ErrorCodes.NotFound, "Target workspace was not found."), null);
+                return (
+                    Error.NotFound(ErrorCodes.NotFound, "Target workspace was not found."),
+                    null
+                );
 
             targetTenant = await tenantRepository.GetByIdWithSettingsAsync(byCode.Id, ct) ?? byCode;
         }

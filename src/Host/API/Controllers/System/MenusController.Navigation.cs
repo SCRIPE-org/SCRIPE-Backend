@@ -87,16 +87,13 @@ public sealed partial class MenusController
     {
         var result = await _mediator.Send(new ToggleWorkspacePinCommand(key));
 
-        return this.ToIdempotentOkResult(
-            result,
-            value => new
-            {
-                statusCode = 200,
-                message = "Workspace pin toggled",
-                data = new { isPinned = value.IsPinned, pinSortOrder = value.PinSortOrder },
-                errors = (object?)null,
-            }
-        );
+        return this.ToIdempotentOkResult(result, value => new
+        {
+            statusCode = 200,
+            message = "Workspace pin toggled",
+            data = new { isPinned = value.IsPinned, pinSortOrder = value.PinSortOrder },
+            errors = (object?)null,
+        });
     }
 
     /// <summary>

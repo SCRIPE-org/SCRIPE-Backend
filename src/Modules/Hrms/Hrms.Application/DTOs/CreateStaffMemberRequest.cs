@@ -3,25 +3,50 @@ using System.ComponentModel.DataAnnotations;
 namespace Hrms.Application.DTOs;
 
 /// <summary>
-/// Create staffMember request DTO
+/// Create staffMember (Quick Add Employee) request DTO
 /// </summary>
 public sealed class CreateStaffMemberRequest
 {
-    public string? IdentityUserId { get; set; }
+    [MaxLength(300)]
+    public string? FullName { get; set; }
 
-    [Required]
     [MaxLength(200)]
-    public string FirstName { get; set; } = null!;
+    public string? FirstName { get; set; }
 
-    [Required]
     [MaxLength(200)]
-    public string LastName { get; set; } = null!;
+    public string? LastName { get; set; }
+
+    [MaxLength(50)]
+    public string? EmployeeCode { get; set; }
 
     [MaxLength(320)]
     public string? Email { get; set; }
 
+    [MaxLength(50)]
+    public string? Phone { get; set; }
+
     [MaxLength(200)]
     public string? JobTitle { get; set; }
 
-    public bool IsActive { get; set; }
+    public DateTime? HireDate { get; set; }
+
+    public string? HomeBranchId { get; set; }
+
+    public string? PrimaryDepartmentId { get; set; }
+
+    public List<string>? AdditionalDepartmentIds { get; set; }
+
+    public string? JobDefinitionId { get; set; }
+
+    public string? JobGradeId { get; set; }
+
+    public string? DirectManagerId { get; set; }
+
+    public string? IdentityUserId { get; set; }
+
+    public bool IsActive { get; set; } = true;
+
+    public DateTime? ProbationStartDate { get; set; }
+
+    public DateTime? ProbationEndDate { get; set; }
 }

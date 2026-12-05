@@ -27,10 +27,7 @@ public sealed partial class AdminResetPasswordWithOtpCommandHandler
                 )
             )
             {
-                return Error.Validation(
-                    ErrorCodes.OtpInvalidOrExpired,
-                    _l["otp.invalidOrExpired"]
-                );
+                return Error.Validation(ErrorCodes.OtpInvalidOrExpired, _l["otp.invalidOrExpired"]);
             }
 
             if (
@@ -38,12 +35,11 @@ public sealed partial class AdminResetPasswordWithOtpCommandHandler
                 && credential.TokenEntity.SourceCredentialId is Guid sourceId
             )
             {
-                var consumedMagicSource =
-                    await _passwordResetTokenRepository.TryConsumeAsync(
-                        sourceId,
-                        now,
-                        txCt
-                    );
+                var consumedMagicSource = await _passwordResetTokenRepository.TryConsumeAsync(
+                    sourceId,
+                    now,
+                    txCt
+                );
                 if (consumedMagicSource)
                 {
                     return Result.Success(PasswordMutationKind.PasswordResetMagicLink);
@@ -81,10 +77,7 @@ public sealed partial class AdminResetPasswordWithOtpCommandHandler
             )
         )
         {
-            return Error.Validation(
-                ErrorCodes.OtpInvalidOrExpired,
-                _l["otp.invalidOrExpired"]
-            );
+            return Error.Validation(ErrorCodes.OtpInvalidOrExpired, _l["otp.invalidOrExpired"]);
         }
 
         return Result.Success(mutationKind);

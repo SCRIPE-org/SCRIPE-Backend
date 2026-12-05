@@ -19,18 +19,31 @@ public sealed class UpdateStaffMemberCommandHandlerTests
     private readonly IHrmsUnitOfWork _unitOfWork = Substitute.For<IHrmsUnitOfWork>();
     private readonly IAdminReader _adminReader = Substitute.For<IAdminReader>();
     private readonly IUserReader _userReader = Substitute.For<IUserReader>();
+    private readonly IBranchReader _branchReader = Substitute.For<IBranchReader>();
+    private readonly IDepartmentReader _departmentReader = Substitute.For<IDepartmentReader>();
+    private readonly IJobDefinitionRepository _jobDefinitionRepository =
+        Substitute.For<IJobDefinitionRepository>();
+    private readonly IJobGradeRepository _jobGradeRepository =
+        Substitute.For<IJobGradeRepository>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
+    private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly UpdateStaffMemberCommandHandler _handler;
 
     public UpdateStaffMemberCommandHandlerTests()
     {
+        _currentUser.IsSuperAdmin.Returns(true);
         _handler = new UpdateStaffMemberCommandHandler(
             _repository,
             _idEncryption,
             _unitOfWork,
             _adminReader,
             _userReader,
-            _l
+            _branchReader,
+            _departmentReader,
+            _jobDefinitionRepository,
+            _jobGradeRepository,
+            _l,
+            _currentUser
         );
     }
 
@@ -59,8 +72,8 @@ public sealed class UpdateStaffMemberCommandHandlerTests
             "Layla",
             "Haddad",
             "layla.haddad@academy.eg",
-            "Head Coach",
-            true
+            JobTitle: "Head Coach",
+            IsActive: true
         );
 
         // Act
@@ -87,8 +100,8 @@ public sealed class UpdateStaffMemberCommandHandlerTests
             "Layla",
             "Haddad",
             "layla.haddad@academy.eg",
-            "Head Coach",
-            true
+            JobTitle: "Head Coach",
+            IsActive: true
         );
 
         // Act
@@ -116,8 +129,8 @@ public sealed class UpdateStaffMemberCommandHandlerTests
             "Layla",
             "Haddad",
             "layla.haddad@academy.eg",
-            "Head Coach",
-            true
+            JobTitle: "Head Coach",
+            IsActive: true
         );
 
         // Act
@@ -158,8 +171,8 @@ public sealed class UpdateStaffMemberCommandHandlerTests
             "Layla",
             "Haddad",
             "layla.haddad@academy.eg",
-            "Head Coach",
-            true
+            JobTitle: "Head Coach",
+            IsActive: true
         );
 
         // Act
@@ -204,8 +217,8 @@ public sealed class UpdateStaffMemberCommandHandlerTests
             "Layla",
             "Haddad",
             "layla.haddad@academy.eg",
-            "Head Coach",
-            true
+            JobTitle: "Head Coach",
+            IsActive: true
         );
 
         // Act
@@ -250,8 +263,8 @@ public sealed class UpdateStaffMemberCommandHandlerTests
             "Layla",
             "Haddad",
             "layla.haddad@academy.eg",
-            "Head Coach",
-            true
+            JobTitle: "Head Coach",
+            IsActive: true
         );
 
         // Act
@@ -289,8 +302,8 @@ public sealed class UpdateStaffMemberCommandHandlerTests
             "Layla",
             "Haddad",
             "layla.haddad@academy.eg",
-            "Head Coach",
-            true
+            JobTitle: "Head Coach",
+            IsActive: true
         );
 
         // Act
@@ -332,8 +345,8 @@ public sealed class UpdateStaffMemberCommandHandlerTests
             "Layla",
             "Haddad",
             "layla.haddad@academy.eg",
-            "Head Coach",
-            true
+            JobTitle: "Head Coach",
+            IsActive: true
         );
 
         // Act
@@ -345,5 +358,662 @@ public sealed class UpdateStaffMemberCommandHandlerTests
         await _adminReader.DidNotReceiveWithAnyArgs().GetByIdAsync(default, default, default);
         await _userReader.DidNotReceiveWithAnyArgs().GetByIdAsync(default, default, default);
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldUpdateFullName_AndSyncFirstNameFallback_WhenFullNameIsProvided()
+    {
+        // Arrange
+        var id = Guid.NewGuid();
+        var existing = new Entity
+        {
+            Id = id,
+            FirstName = "Legacy",
+            LastName = "User",
+            FullName = null,
+            Email = "legacy.user@academy.eg",
+            IsActive = true,
+        };
+
+        _idEncryption.TryDecrypt("enc-id").Returns(id);
+        _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
+
+        var command = new UpdateStaffMemberCommand(
+            Id: "enc-id",
+            IdentityUserId: null,
+            FirstName: null,
+            LastName: null,
+            Email: "legacy.user@academy.eg",
+            FullName: "أحمد محمد عبد الرحمن السيد",
+            JobTitle: "Head Coach",
+            IsActive: true
+        );
+
+        // Act
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        existing.FullName.Should().Be("أحمد محمد عبد الرحمن السيد");
+        existing.FirstName.Should().Be("أحمد محمد عبد الرحمن السيد");
+        existing.LastName.Should().Be(string.Empty);
+        existing.DisplayName.Should().Be("أحمد محمد عبد الرحمن السيد");
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldSupportUpdatingToMixedScriptFullName()
+    {
+        // Arrange
+        var id = Guid.NewGuid();
+        var existing = new Entity
+        {
+            Id = id,
+            FirstName = "Omar",
+            LastName = "Farouk",
+            FullName = null,
+            Email = "omar.farouk@academy.eg",
+            IsActive = true,
+        };
+
+        _idEncryption.TryDecrypt("enc-id").Returns(id);
+        _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
+
+        var command = new UpdateStaffMemberCommand(
+            Id: "enc-id",
+            IdentityUserId: null,
+            FirstName: null,
+            LastName: null,
+            Email: "omar.farouk@academy.eg",
+            FullName: "Omar فاروق Farouk",
+            JobTitle: "Coach",
+            IsActive: true
+        );
+
+        // Act
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        existing.FullName.Should().Be("Omar فاروق Farouk");
+        existing.DisplayName.Should().Be("Omar فاروق Farouk");
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnForbidden_WhenStaffMemberBelongsToDifferentTenant()
+    {
+        // Arrange
+        var id = Guid.NewGuid();
+        var callerTenantId = Guid.NewGuid();
+        var ownerTenantId = Guid.NewGuid();
+        var existing = new Entity
+        {
+            Id = id,
+            TenantId = ownerTenantId,
+            FirstName = "Layla",
+            LastName = "Haddad",
+            IsActive = true,
+        };
+
+        _currentUser.TenantId.Returns(callerTenantId);
+        _idEncryption.TryDecrypt("enc-id").Returns(id);
+        _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
+
+        var command = new UpdateStaffMemberCommand(
+            "enc-id",
+            null,
+            "Layla",
+            "Haddad",
+            "layla@academy.eg",
+            IsActive: true
+        );
+
+        // Act
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be(ErrorCodes.TenantAccessDenied);
+        result.Error.Type.Should().Be(ErrorType.Forbidden);
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnValidationFailed_WhenAssigningInactivePrimaryDepartment()
+    {
+        // Arrange
+        var id = Guid.NewGuid();
+        var tenantId = Guid.NewGuid();
+        var branchId = Guid.NewGuid();
+        var oldDeptId = Guid.NewGuid();
+        var inactiveDeptId = Guid.NewGuid();
+        var existing = new Entity
+        {
+            Id = id,
+            TenantId = tenantId,
+            FirstName = "Layla",
+            LastName = "Haddad",
+            HomeBranchId = branchId,
+            PrimaryDepartmentId = oldDeptId,
+            IsActive = true,
+        };
+
+        _currentUser.TenantId.Returns(tenantId);
+        _idEncryption.TryDecrypt("enc-id").Returns(id);
+        _idEncryption.TryDecrypt("enc-branch").Returns(branchId);
+        _idEncryption.TryDecrypt("enc-inactive-dept").Returns(inactiveDeptId);
+        _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
+        _branchReader
+            .GetByIdAsync(tenantId, branchId, Arg.Any<CancellationToken>())
+            .Returns(new BranchSummary(branchId, tenantId, "Main Branch", "MB", true));
+        _departmentReader
+            .GetByIdAsync(tenantId, inactiveDeptId, Arg.Any<CancellationToken>())
+            .Returns(
+                new DepartmentSummary(inactiveDeptId, tenantId, "Legacy Dept", branchId, false)
+            );
+
+        var command = new UpdateStaffMemberCommand(
+            "enc-id",
+            null,
+            "Layla",
+            "Haddad",
+            "layla@academy.eg",
+            HomeBranchId: "enc-branch",
+            PrimaryDepartmentId: "enc-inactive-dept",
+            IsActive: true
+        );
+
+        // Act
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be(ErrorCodes.ValidationFailed);
+        result.Error.Message.Should().Contain("inactive department");
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldAllowUnrelatedProfileEdit_WhenExistingBranchAndDepartmentAreInactive()
+    {
+        // Arrange
+        var id = Guid.NewGuid();
+        var tenantId = Guid.NewGuid();
+        var branchId = Guid.NewGuid();
+        var deptId = Guid.NewGuid();
+        var addDeptId = Guid.NewGuid();
+        var existing = new Entity
+        {
+            Id = id,
+            TenantId = tenantId,
+            FirstName = "Layla",
+            LastName = "Haddad",
+            Email = "old@academy.eg",
+            Phone = "+201000000000",
+            HomeBranchId = branchId,
+            PrimaryDepartmentId = deptId,
+            AdditionalDepartmentIds = [addDeptId],
+            IsActive = true,
+        };
+
+        _currentUser.TenantId.Returns(tenantId);
+        _idEncryption.TryDecrypt("enc-id").Returns(id);
+        _idEncryption.TryDecrypt("enc-branch").Returns(branchId);
+        _idEncryption.TryDecrypt("enc-dept").Returns(deptId);
+        _idEncryption.TryDecrypt("enc-add-dept").Returns(addDeptId);
+        _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
+        _branchReader
+            .GetByIdAsync(tenantId, branchId, Arg.Any<CancellationToken>())
+            .Returns(new BranchSummary(branchId, tenantId, "Deactivated Branch", "DB", false));
+        _departmentReader
+            .GetByIdAsync(tenantId, deptId, Arg.Any<CancellationToken>())
+            .Returns(new DepartmentSummary(deptId, tenantId, "Deactivated Dept", branchId, false));
+        _departmentReader
+            .GetByIdAsync(tenantId, addDeptId, Arg.Any<CancellationToken>())
+            .Returns(
+                new DepartmentSummary(addDeptId, tenantId, "Deactivated Add Dept", branchId, false)
+            );
+
+        var lifecycleRepo = Substitute.For<IEmploymentLifecycleChangeRepository>();
+        var handler = new UpdateStaffMemberCommandHandler(
+            _repository,
+            _idEncryption,
+            _unitOfWork,
+            _adminReader,
+            _userReader,
+            _branchReader,
+            _departmentReader,
+            _jobDefinitionRepository,
+            _jobGradeRepository,
+            _l,
+            _currentUser,
+            lifecycleRepo
+        );
+
+        var command = new UpdateStaffMemberCommand(
+            "enc-id",
+            null,
+            "Layla",
+            "Haddad",
+            "new@academy.eg",
+            Phone: "+201111111111",
+            HomeBranchId: "enc-branch",
+            PrimaryDepartmentId: "enc-dept",
+            AdditionalDepartmentIds: new List<string> { "enc-add-dept" },
+            IsActive: true
+        );
+
+        // Act
+        var result = await handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        existing.Email.Should().Be("new@academy.eg");
+        existing.Phone.Should().Be("+201111111111");
+        await lifecycleRepo
+            .DidNotReceive()
+            .AddAsync(Arg.Any<EmploymentLifecycleChange>(), Arg.Any<CancellationToken>());
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldRecordDepartmentChangeLifecycle_WhenPrimaryDepartmentChanges()
+    {
+        // Arrange
+        var id = Guid.NewGuid();
+        var tenantId = Guid.NewGuid();
+        var branchId = Guid.NewGuid();
+        var oldDeptId = Guid.NewGuid();
+        var newDeptId = Guid.NewGuid();
+        var existing = new Entity
+        {
+            Id = id,
+            TenantId = tenantId,
+            FirstName = "Layla",
+            LastName = "Haddad",
+            HomeBranchId = branchId,
+            PrimaryDepartmentId = oldDeptId,
+            IsActive = true,
+        };
+
+        _currentUser.TenantId.Returns(tenantId);
+        _idEncryption.TryDecrypt("enc-id").Returns(id);
+        _idEncryption.TryDecrypt("enc-branch").Returns(branchId);
+        _idEncryption.TryDecrypt("enc-new-dept").Returns(newDeptId);
+        _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
+
+        _branchReader
+            .GetByIdAsync(tenantId, branchId, Arg.Any<CancellationToken>())
+            .Returns(new BranchSummary(branchId, tenantId, "Main Campus", "MC", true));
+        _departmentReader
+            .GetByIdAsync(tenantId, oldDeptId, Arg.Any<CancellationToken>())
+            .Returns(
+                new DepartmentSummary(
+                    oldDeptId,
+                    tenantId,
+                    "Operations",
+                    branchId,
+                    true,
+                    "OPS",
+                    "Operations",
+                    "العمليات"
+                )
+            );
+        _departmentReader
+            .GetByIdAsync(tenantId, newDeptId, Arg.Any<CancellationToken>())
+            .Returns(
+                new DepartmentSummary(
+                    newDeptId,
+                    tenantId,
+                    "Engineering",
+                    branchId,
+                    true,
+                    "ENG",
+                    "Engineering",
+                    "الهندسة"
+                )
+            );
+
+        var lifecycleRepo = Substitute.For<IEmploymentLifecycleChangeRepository>();
+        EmploymentLifecycleChange? captured = null;
+        await lifecycleRepo.AddAsync(
+            Arg.Do<EmploymentLifecycleChange>(c => captured = c),
+            Arg.Any<CancellationToken>()
+        );
+
+        var handler = new UpdateStaffMemberCommandHandler(
+            _repository,
+            _idEncryption,
+            _unitOfWork,
+            _adminReader,
+            _userReader,
+            _branchReader,
+            _departmentReader,
+            _jobDefinitionRepository,
+            _jobGradeRepository,
+            _l,
+            _currentUser,
+            lifecycleRepo
+        );
+
+        var command = new UpdateStaffMemberCommand(
+            "enc-id",
+            null,
+            "Layla",
+            "Haddad",
+            "layla@academy.eg",
+            HomeBranchId: "enc-branch",
+            PrimaryDepartmentId: "enc-new-dept",
+            AdditionalDepartmentIds: new List<string> { "enc-new-dept" },
+            IsActive: true
+        );
+
+        // Act
+        var result = await handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        existing.PrimaryDepartmentId.Should().Be(newDeptId);
+        existing.AdditionalDepartmentIds.Should().BeEmpty();
+
+        captured.Should().NotBeNull();
+        captured!.ChangeType.Should().Be("DepartmentChange");
+        captured.Reason.Should().Be("Profile department assignment update");
+        captured.PreviousHomeBranchId.Should().Be(branchId);
+        captured.NewHomeBranchId.Should().Be(branchId);
+        captured.PreviousPrimaryDepartmentId.Should().Be(oldDeptId);
+        captured.NewPrimaryDepartmentId.Should().Be(newDeptId);
+        captured.PreviousSummary.Should().Be("Branch: Main Campus, Dept: Operations");
+        captured.NewSummary.Should().Be("Branch: Main Campus, Dept: Engineering");
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldRecordTransferLifecycle_WhenHomeBranchChanges()
+    {
+        // Arrange
+        var id = Guid.NewGuid();
+        var tenantId = Guid.NewGuid();
+        var oldBranchId = Guid.NewGuid();
+        var newBranchId = Guid.NewGuid();
+        var oldDeptId = Guid.NewGuid();
+        var newDeptId = Guid.NewGuid();
+        var existing = new Entity
+        {
+            Id = id,
+            TenantId = tenantId,
+            FirstName = "Layla",
+            LastName = "Haddad",
+            HomeBranchId = oldBranchId,
+            PrimaryDepartmentId = oldDeptId,
+            IsActive = true,
+        };
+
+        _currentUser.TenantId.Returns(tenantId);
+        _idEncryption.TryDecrypt("enc-id").Returns(id);
+        _idEncryption.TryDecrypt("enc-new-branch").Returns(newBranchId);
+        _idEncryption.TryDecrypt("enc-new-dept").Returns(newDeptId);
+        _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
+
+        _branchReader
+            .GetByIdAsync(tenantId, oldBranchId, Arg.Any<CancellationToken>())
+            .Returns(new BranchSummary(oldBranchId, tenantId, "Zamalek", "ZM", true));
+        _branchReader
+            .GetByIdAsync(tenantId, newBranchId, Arg.Any<CancellationToken>())
+            .Returns(new BranchSummary(newBranchId, tenantId, "New Cairo", "NC", true));
+        _departmentReader
+            .GetByIdAsync(tenantId, oldDeptId, Arg.Any<CancellationToken>())
+            .Returns(new DepartmentSummary(oldDeptId, tenantId, "Sales", oldBranchId, true));
+        _departmentReader
+            .GetByIdAsync(tenantId, newDeptId, Arg.Any<CancellationToken>())
+            .Returns(new DepartmentSummary(newDeptId, tenantId, "Growth", newBranchId, true));
+
+        var lifecycleRepo = Substitute.For<IEmploymentLifecycleChangeRepository>();
+        EmploymentLifecycleChange? captured = null;
+        await lifecycleRepo.AddAsync(
+            Arg.Do<EmploymentLifecycleChange>(c => captured = c),
+            Arg.Any<CancellationToken>()
+        );
+
+        var handler = new UpdateStaffMemberCommandHandler(
+            _repository,
+            _idEncryption,
+            _unitOfWork,
+            _adminReader,
+            _userReader,
+            _branchReader,
+            _departmentReader,
+            _jobDefinitionRepository,
+            _jobGradeRepository,
+            _l,
+            _currentUser,
+            lifecycleRepo
+        );
+
+        var command = new UpdateStaffMemberCommand(
+            "enc-id",
+            null,
+            "Layla",
+            "Haddad",
+            "layla@academy.eg",
+            HomeBranchId: "enc-new-branch",
+            PrimaryDepartmentId: "enc-new-dept",
+            IsActive: true
+        );
+
+        // Act
+        var result = await handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        captured.Should().NotBeNull();
+        captured!.ChangeType.Should().Be("Transfer");
+        captured.Reason.Should().Be("Profile branch & department update");
+        captured.PreviousSummary.Should().Be("Branch: Zamalek, Dept: Sales");
+        captured.NewSummary.Should().Be("Branch: New Cairo, Dept: Growth");
+    }
+
+    [Fact]
+    public async Task Handle_PartialUpdateWithOmittedFields_ShouldPreserveExistingRelationsAndFields()
+    {
+        var id = Guid.NewGuid();
+        var tenantId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
+        var branchId = Guid.NewGuid();
+        var primaryDeptId = Guid.NewGuid();
+        var extraDeptId = Guid.NewGuid();
+        var jobDefId = Guid.NewGuid();
+        var jobGradeId = Guid.NewGuid();
+        var managerId = Guid.NewGuid();
+
+        var existing = new Entity
+        {
+            Id = id,
+            TenantId = tenantId,
+            IdentityUserId = userId,
+            FullName = "Nadia Mansour",
+            FirstName = "Nadia",
+            LastName = "Mansour",
+            Email = "nadia@academy.eg",
+            Phone = "+201012345678",
+            JobTitle = "Senior Coach",
+            HomeBranchId = branchId,
+            PrimaryDepartmentId = primaryDeptId,
+            AdditionalDepartmentIds = [extraDeptId],
+            JobDefinitionId = jobDefId,
+            JobGradeId = jobGradeId,
+            DirectManagerId = managerId,
+            IsActive = true,
+            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc),
+        };
+
+        var lifecycleRepo = Substitute.For<IEmploymentLifecycleChangeRepository>();
+        var handler = new UpdateStaffMemberCommandHandler(
+            _repository,
+            _idEncryption,
+            _unitOfWork,
+            _adminReader,
+            _userReader,
+            _branchReader,
+            _departmentReader,
+            _jobDefinitionRepository,
+            _jobGradeRepository,
+            _l,
+            _currentUser,
+            lifecycleRepo
+        );
+
+        _currentUser.TenantId.Returns(tenantId);
+        _idEncryption.TryDecrypt("enc-id").Returns(id);
+        _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
+
+        // Partial update via JSON PUT payload changing ONLY Phone; all other fields omitted from JSON
+        var json = """{ "phone": "+201122334455" }""";
+        var dto =
+            System.Text.Json.JsonSerializer.Deserialize<Hrms.Application.DTOs.UpdateStaffMemberRequest>(
+                json,
+                new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true }
+            )!;
+
+        var command = new UpdateStaffMemberCommand(
+            Id: "enc-id",
+            IdentityUserId: dto.IdentityUserId,
+            FirstName: dto.FirstName,
+            LastName: dto.LastName,
+            Email: dto.Email,
+            Phone: dto.Phone,
+            JobTitle: dto.JobTitle,
+            EmployeeCode: dto.EmployeeCode,
+            HireDate: dto.HireDate,
+            HomeBranchId: dto.HomeBranchId,
+            PrimaryDepartmentId: dto.PrimaryDepartmentId,
+            AdditionalDepartmentIds: dto.AdditionalDepartmentIds,
+            JobDefinitionId: dto.JobDefinitionId,
+            JobGradeId: dto.JobGradeId,
+            DirectManagerId: dto.DirectManagerId,
+            IsActive: dto.IsActive,
+            FullName: dto.FullName,
+            Status: dto.Status,
+            ClearFields: dto.ClearFields,
+            ProvidedFields: dto.ProvidedFields
+        );
+
+        var result = await handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        existing.Phone.Should().Be("+201122334455");
+        existing.FullName.Should().Be("Nadia Mansour");
+        existing.Email.Should().Be("nadia@academy.eg");
+        existing.JobTitle.Should().Be("Senior Coach");
+        existing.IdentityUserId.Should().Be(userId);
+        existing.HomeBranchId.Should().Be(branchId);
+        existing.PrimaryDepartmentId.Should().Be(primaryDeptId);
+        existing.AdditionalDepartmentIds.Should().ContainSingle().Which.Should().Be(extraDeptId);
+        existing.JobDefinitionId.Should().Be(jobDefId);
+        existing.JobGradeId.Should().Be(jobGradeId);
+        existing.DirectManagerId.Should().Be(managerId);
+        await lifecycleRepo
+            .DidNotReceive()
+            .AddAsync(Arg.Any<EmploymentLifecycleChange>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_IntentionalClearViaEmptyStringOrClearFields_ShouldClearSpecifiedFieldsOnly()
+    {
+        var id = Guid.NewGuid();
+        var tenantId = Guid.NewGuid();
+        var branchId = Guid.NewGuid();
+        var deptId = Guid.NewGuid();
+        var gradeId = Guid.NewGuid();
+
+        var existing = new Entity
+        {
+            Id = id,
+            TenantId = tenantId,
+            FullName = "Tamer Hosny",
+            FirstName = "Tamer",
+            LastName = "Hosny",
+            Email = "tamer@academy.eg",
+            Phone = "+201012345678",
+            JobTitle = "Analyst",
+            HomeBranchId = branchId,
+            PrimaryDepartmentId = deptId,
+            JobGradeId = gradeId,
+            IsActive = true,
+        };
+
+        _currentUser.TenantId.Returns(tenantId);
+        _idEncryption.TryDecrypt("enc-id").Returns(id);
+        _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
+
+        var command = new UpdateStaffMemberCommand(
+            Id: "enc-id",
+            IdentityUserId: null,
+            FirstName: null,
+            LastName: null,
+            Email: "tamer@academy.eg",
+            Phone: "",
+            PrimaryDepartmentId: "",
+            ClearFields: [nameof(UpdateStaffMemberCommand.JobGradeId)],
+            ProvidedFields: new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            {
+                nameof(UpdateStaffMemberCommand.Email),
+                nameof(UpdateStaffMemberCommand.Phone),
+                nameof(UpdateStaffMemberCommand.PrimaryDepartmentId),
+            }
+        );
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        existing.Phone.Should().BeNull();
+        existing.PrimaryDepartmentId.Should().BeNull();
+        existing.JobGradeId.Should().BeNull();
+        existing.HomeBranchId.Should().Be(branchId);
+        existing.JobTitle.Should().Be("Analyst");
+        existing.Email.Should().Be("tamer@academy.eg");
+    }
+
+    [Fact]
+    public async Task Handle_StaleRowVersion_ShouldReturnConcurrencyConflict()
+    {
+        var id = Guid.NewGuid();
+        var tenantId = Guid.NewGuid();
+        var modifiedAt = new DateTime(2026, 6, 1, 12, 0, 0, DateTimeKind.Utc);
+        var existing = new Entity
+        {
+            Id = id,
+            TenantId = tenantId,
+            FirstName = "Salma",
+            LastName = "Nour",
+            Email = "salma@academy.eg",
+            ModifiedAt = modifiedAt,
+            IsActive = true,
+        };
+
+        _currentUser.TenantId.Returns(tenantId);
+        _idEncryption.TryDecrypt("enc-id").Returns(id);
+        _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
+
+        var staleBytes = BitConverter.GetBytes(modifiedAt.AddMinutes(-5).Ticks);
+        var command = new UpdateStaffMemberCommand(
+            Id: "enc-id",
+            IdentityUserId: null,
+            FirstName: null,
+            LastName: null,
+            Email: "salma@academy.eg",
+            FullName: "Salma Updated"
+        )
+        {
+            RowVersion = staleBytes,
+        };
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be(ErrorCodes.ConcurrencyConflict);
+        existing.FullName.Should().BeNull();
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 }

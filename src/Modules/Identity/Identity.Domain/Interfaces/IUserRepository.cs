@@ -118,6 +118,20 @@ public interface IUserRepository : IRepository<User, Guid>
     );
 
     /// <summary>
+    /// Get paginated, server-sorted list of users using allowlisted column keys.
+    /// </summary>
+    Task<(IReadOnlyList<User> Items, int TotalCount)> GetPagedAsync(
+        int page,
+        int pageSize,
+        string? search,
+        bool? isActive,
+        IReadOnlyList<Guid>? accessibleTenantIds,
+        string? sortBy,
+        string? sortDirection,
+        CancellationToken ct = default
+    ) => GetPagedAsync(page, pageSize, search, isActive, accessibleTenantIds, ct);
+
+    /// <summary>
     /// Lookup-only query using the exact tenant set resolved by the shared lookup registry,
     /// including hierarchy tenants beyond the ambient home-tenant filter. Applies optional normalized
     /// email aliases only within the search predicate; it does not persist or treat them as identity keys.

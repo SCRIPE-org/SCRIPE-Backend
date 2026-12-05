@@ -65,12 +65,7 @@ public sealed class DownloadServiceSecurityHardeningTests : IDisposable
             Options.Create(new BlobStorageSettings())
         );
 
-        return new DownloadService(
-            fileService,
-            env,
-            cache,
-            NullLogger<DownloadService>.Instance
-        );
+        return new DownloadService(fileService, env, cache, NullLogger<DownloadService>.Instance);
     }
 
     [Theory]
@@ -164,6 +159,9 @@ public sealed class DownloadServiceSecurityHardeningTests : IDisposable
         url1.Should().NotBeNullOrWhiteSpace();
         url2.Should().Be(url1);
         url3.Should().Be(url1);
-        store.Keys.Count(k => k.StartsWith("download:session:", StringComparison.Ordinal)).Should().Be(1);
+        store
+            .Keys.Count(k => k.StartsWith("download:session:", StringComparison.Ordinal))
+            .Should()
+            .Be(1);
     }
 }

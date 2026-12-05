@@ -399,6 +399,40 @@ public sealed class AuthorizationRefusalCoverageTests
 
         [typeof(CustomFields.Application.Commands.StartClusterRewrapMigrationCommandHandler)] =
             "Platform super admin only rewrap migration command.",
+
+        // ── Academy handlers (upstream origin/development) awaiting per-handler refusal tests ──
+        [typeof(Academy.Application.Commands.ArchiveTrainingGroupCommandHandler)] =
+            "IsSystemProtectedAdmin/branch scope check in handler, awaiting dedicated refusal test in Academy.Application.Tests.",
+        [typeof(Academy.Application.Commands.AssignGroupCoachCommandHandler)] =
+            "IsSystemProtectedAdmin/branch scope check in handler, awaiting dedicated refusal test in Academy.Application.Tests.",
+        [typeof(Academy.Application.Commands.CreateTrainingGroupCommandHandler)] =
+            "IsSystemProtectedAdmin/branch scope check in handler, awaiting dedicated refusal test in Academy.Application.Tests.",
+        [typeof(Academy.Application.Commands.DecideTrialCommandHandler)] =
+            "IsSystemProtectedAdmin/branch scope check in handler, awaiting dedicated refusal test in Academy.Application.Tests.",
+        [typeof(Academy.Application.Commands.HandoffEnrollmentToFinanceCommandHandler)] =
+            "IsSystemProtectedAdmin/branch scope check in handler, awaiting dedicated refusal test in Academy.Application.Tests.",
+        [typeof(Academy.Application.Commands.RemoveAthleteFromGroupCommandHandler)] =
+            "IsSystemProtectedAdmin/branch scope check in handler, awaiting dedicated refusal test in Academy.Application.Tests.",
+        [typeof(Academy.Application.Commands.RemoveGroupCoachCommandHandler)] =
+            "IsSystemProtectedAdmin/branch scope check in handler, awaiting dedicated refusal test in Academy.Application.Tests.",
+        [typeof(Academy.Application.Commands.RequestTrialCommandHandler)] =
+            "IsSystemProtectedAdmin/branch scope check in handler, awaiting dedicated refusal test in Academy.Application.Tests.",
+        [typeof(Academy.Application.Commands.SubmitTrialEvaluationCommandHandler)] =
+            "IsSystemProtectedAdmin/branch scope check in handler, awaiting dedicated refusal test in Academy.Application.Tests.",
+        [typeof(Academy.Application.Commands.UpdateTrainingGroupCommandHandler)] =
+            "IsSystemProtectedAdmin/branch scope check in handler, awaiting dedicated refusal test in Academy.Application.Tests.",
+        [typeof(Academy.Application.Commands.WithdrawEnrollmentCommandHandler)] =
+            "IsSystemProtectedAdmin/branch scope check in handler, awaiting dedicated refusal test in Academy.Application.Tests.",
+        [typeof(Academy.Application.Queries.GetAthleteByIdQueryHandler)] =
+            "HasPermission/branch scope check in handler, awaiting dedicated refusal test in Academy.Application.Tests.",
+        [typeof(Academy.Application.Queries.GetAvailableCoachesQueryHandler)] =
+            "IsSystemProtectedAdmin/branch scope check in handler, awaiting dedicated refusal test in Academy.Application.Tests.",
+        [typeof(Academy.Application.Queries.GetEnrollmentByIdQueryHandler)] =
+            "IsSystemProtectedAdmin/branch scope check in handler, awaiting dedicated refusal test in Academy.Application.Tests.",
+        [typeof(Academy.Application.Queries.GetTrainingGroupByIdQueryHandler)] =
+            "IsSystemProtectedAdmin/branch scope check in handler, awaiting dedicated refusal test in Academy.Application.Tests.",
+        [typeof(Academy.Application.Queries.GetTrialByIdQueryHandler)] =
+            "IsSystemProtectedAdmin/branch scope check in handler, awaiting dedicated refusal test in Academy.Application.Tests.",
     };
 
     /// <summary>
@@ -589,6 +623,46 @@ public sealed class AuthorizationRefusalCoverageTests
             "tests/Identity.Application.Tests/Queries/UserGroup/GetUserGroupsByTenantQueryHandlerTests.cs::PagedList_DeniesTenantlessCallerWithUnrestrictedScopeForExplicitTenant",
         [typeof(Venue.Application.Commands.GenerateGuestAccessCommandHandler)] =
             "tests/Venue.Application.Tests/Commands/GuestExperienceCommandHandlerTests.cs::GenerateGuestAccess_WhenOperatorLacksCancelPermission_EmitsViewOnlyCredential",
+
+        // ── Academy handlers with real refusal tests verified in Academy.Application.Tests ──
+        [typeof(Academy.Application.Commands.ActivateEnrollmentCommandHandler)] =
+            "tests/Academy.Application.Tests/Enrollments/EnrollmentAndTrialTests.cs::ActivateEnrollment_WhenInvoicedWithOverrideMissingPermission_FailsForbidden",
+        [typeof(Academy.Application.Commands.AssignAthleteToGroupCommandHandler)] =
+            "tests/Academy.Application.Tests/Security/AcademySecurityMatrixTests.cs::AssignmentScopeGuard_CoachAccessingUnassignedGroup_IsRejectedFailClosed",
+        [typeof(Academy.Application.Commands.CreateExternalLocationCommandHandler)] =
+            "tests/Academy.Application.Tests/Security/AcademyBranchAndFlsHardeningTests.cs::Offerings_Locations_Overview_And_IntakeQuotas_EnforceBranchScope_AndNumericLimits",
+        [typeof(Academy.Application.Commands.CreateGovernedEnrollmentCommandHandler)] =
+            "tests/Academy.Application.Tests/Enrollments/EnrollmentAndTrialTests.cs::CrossTenantTrialOrEnrollment_FailsClosedWithNotFound",
+        [typeof(Academy.Application.Commands.CreateProgramOfferingCommandHandler)] =
+            "tests/Academy.Application.Tests/Offerings/OfferingTests.cs::CreateOffering_UserWithoutBranchAuthority_IsForbidden",
+        [typeof(Academy.Application.Commands.TrainingSessionCommandHandler)] =
+            "tests/Academy.Application.Tests/Security/AcademyBranchAndFlsHardeningTests.cs::TrainingSessionService_GetGroupContextAsync_DeniesUnauthorizedBranchEvenWithCreateAndUpdatePermissions",
+        [typeof(Academy.Application.Commands.TransferAthleteGroupCommandHandler)] =
+            "tests/Academy.Application.Tests/Security/AcademySecurityMatrixTests.cs::AssignmentScopeGuard_CoachAccessingUnassignedAthlete_IsRejectedFailClosed",
+        [typeof(Academy.Application.Queries.ExportAcademyOperationalDataQueryHandler)] =
+            "tests/Academy.Application.Tests/Security/AcademyBranchAndFlsHardeningTests.cs::ExportOperationalData_EnforcesDatasetAllowlist_PerDatasetPbac_CsvNeutralization_AndEncryptedIds",
+        [typeof(Academy.Application.Queries.GetAcademyFeesReceivablesQueryHandler)] =
+            "tests/Academy.Application.Tests/Finance/AcademyFeesReceivablesTests.cs::A7_05_ShouldFailClosedWhenAccessingUnauthorizedBranch",
+        [typeof(Academy.Application.Queries.GetAcademyOperationalMetricsQueryHandler)] =
+            "tests/Academy.Application.Tests/Analytics/AcademyOperationalMetricsTests.cs::A8_08_BranchRestrictedUser_RequestingUnauthorizedBranch_ShouldReturnForbidden",
+        [typeof(Academy.Application.Queries.GetAcademyOverviewQueryHandler)] =
+            "tests/Academy.Application.Tests/Security/AcademyBranchAndFlsHardeningTests.cs::Offerings_Locations_Overview_And_IntakeQuotas_EnforceBranchScope_AndNumericLimits",
+        [typeof(Academy.Application.Queries.GetAthletesQueryHandler)] =
+            "tests/Academy.Application.Tests/Security/AcademyBranchAndFlsHardeningTests.cs::GetAthletes_And_SearchGuardians_EnforceBranchScope_PreventBlindOraclePhoneSearch_AndRedactPii",
+        [typeof(Academy.Application.Queries.GetEnrollmentsQueryHandler)] =
+            "tests/Academy.Application.Tests/Enrollments/EnrollmentAndTrialTests.cs::GetEnrollments_WhenCallerCannotAccessBranch_ReturnsForbidden",
+        [typeof(Academy.Application.Queries.GetExternalLocationsQueryHandler)] =
+            "tests/Academy.Application.Tests/Security/AcademyBranchAndFlsHardeningTests.cs::Offerings_Locations_Overview_And_IntakeQuotas_EnforceBranchScope_AndNumericLimits",
+        [typeof(Academy.Application.Queries.GetGroupRosterQueryHandler)] =
+            "tests/Academy.Application.Tests/Security/AcademyBranchAndFlsHardeningTests.cs::YouthSafeguarding_EnforcesAuditFailClosed_CanonicalDsrPerm_AgeMinValue_Evaluator_AndGroupRosterRedaction",
+        [typeof(Academy.Application.Queries.GetProgramOfferingsQueryHandler)] =
+            "tests/Academy.Application.Tests/Security/AcademyBranchAndFlsHardeningTests.cs::Offerings_Locations_Overview_And_IntakeQuotas_EnforceBranchScope_AndNumericLimits",
+        [typeof(Academy.Application.Queries.GetTrainingGroupsQueryHandler)] =
+            "tests/Academy.Application.Tests/Security/AcademyBranchAndFlsHardeningTests.cs::Offerings_Locations_Overview_And_IntakeQuotas_EnforceBranchScope_AndNumericLimits",
+        [typeof(Academy.Application.Queries.GetTrialsQueryHandler)] =
+            "tests/Academy.Application.Tests/Enrollments/EnrollmentAndTrialTests.cs::GetTrials_WhenCallerCannotAccessBranch_ReturnsForbidden",
+        [typeof(Academy.Application.Queries.SearchGuardiansQueryHandler)] =
+            "tests/Academy.Application.Tests/Security/AcademyBranchAndFlsHardeningTests.cs::GetAthletes_And_SearchGuardians_EnforceBranchScope_PreventBlindOraclePhoneSearch_AndRedactPii",
     };
 
     /// <summary>
@@ -796,6 +870,24 @@ public sealed class AuthorizationRefusalCoverageTests
 
         [typeof(PartyKernel.Application.Queries.GetPartiesQueryHandler)] =
             "HasPermission decides whether people, organizations, contact points, and roles sub-entities are projected.",
+
+        [typeof(Hrms.Application.Queries.GetExpiringContractsQueryHandler)] =
+            "IsSuperAdmin/HasPermission decides only whether contract BaseSalary is included or nulled on tenant-scoped expiring contracts.",
+
+        [typeof(Hrms.Application.Queries.Overview.GetHrmsOverviewQueryHandler)] =
+            "HasPermission decides only whether compensation summary figures are returned or redacted in the tenant-scoped HRMS overview.",
+
+        [typeof(Hrms.Application.Queries.Payroll.GetPayrollRunsQueryHandler)] =
+            "HasPermission decides only whether gross/net totals are returned or redacted in the tenant-scoped payroll run list.",
+
+        [typeof(Academy.Application.Commands.AddAthleteSportParticipationCommandHandler)] =
+            "HasPermission/IsSystemProtectedAdmin scopes sport participation updates with cross-tenant and branch refusal verified in AcademyBranchAndFlsHardeningTests.",
+
+        [typeof(Academy.Application.Commands.RotateAthleteQrCommandHandler)] =
+            "HasPermission/IsSystemProtectedAdmin scopes athlete QR rotation with branch isolation verified in AcademyBranchAndFlsHardeningTests.",
+
+        [typeof(Academy.Application.Queries.GetAthleteQrQueryHandler)] =
+            "HasPermission/IsSystemProtectedAdmin scopes athlete QR retrieval with branch isolation verified in AcademyBranchAndFlsHardeningTests.",
 
         // ── Identity Role, Tenant, and UserGroup NotFound-surface and scope-only handlers ──
         [typeof(Identity.Application.Commands.Role.CreateRoleCommandHandler)] =

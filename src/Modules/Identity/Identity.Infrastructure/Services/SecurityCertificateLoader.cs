@@ -50,8 +50,7 @@ public static class SecurityCertificateLoader
         if (string.IsNullOrWhiteSpace(base64))
             return null;
 
-        var password =
-            configuration[passwordKey]
+        var password = configuration[passwordKey]
             ?? (fallbackPasswordKey is null ? null : configuration[fallbackPasswordKey]);
 
         try

@@ -51,12 +51,15 @@ public sealed class GetComplianceDashboardQueryHandler(
             && !currentUser.IsMembershipContext
             && (currentUser.IsSystemProtectedAdmin || currentUser.IsSuperAdmin);
 
-        var callerTenantId =
-            currentUser.EffectiveTenantId
+        var callerTenantId = currentUser.EffectiveTenantId
             ?? currentUser.ClaimTenantId
             ?? currentUser.TenantId
             ?? Guid.Empty;
-        if (!isPlatformCaller && request.TenantId.HasValue && request.TenantId.Value != callerTenantId)
+        if (
+            !isPlatformCaller
+            && request.TenantId.HasValue
+            && request.TenantId.Value != callerTenantId
+        )
         {
             return Result.Failure<ComplianceDashboardResponse>(
                 Error.Forbidden(

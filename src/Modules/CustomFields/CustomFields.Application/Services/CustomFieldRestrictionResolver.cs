@@ -75,8 +75,8 @@ public sealed class CustomFieldRestrictionResolver : ICustomFieldRestrictionReso
         // observable. Whether the product should instead fail CLOSED on a cache outage
         // is a product-wide availability decision, not one a feature slice may take --
         // recorded in SCRIPE_FieldLevelSecurity_Write_Path_Finding.md.
-        var configured =
-            _currentUser.RestrictedFields ?? DataExchangeAmbientContext.Current?.RestrictedFields;
+        var configured = _currentUser.RestrictedFields
+            ?? DataExchangeAmbientContext.Current?.RestrictedFields;
         if (configured is null)
         {
             _logger.LogWarning(
@@ -118,8 +118,8 @@ public sealed class CustomFieldRestrictionResolver : ICustomFieldRestrictionReso
             return (false, Empty);
         }
 
-        var configured =
-            _currentUser.RestrictedFields ?? DataExchangeAmbientContext.Current?.RestrictedFields;
+        var configured = _currentUser.RestrictedFields
+            ?? DataExchangeAmbientContext.Current?.RestrictedFields;
         if (configured is not null)
         {
             if (

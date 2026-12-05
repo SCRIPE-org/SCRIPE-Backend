@@ -19,6 +19,8 @@ public sealed partial class OperationalScopeAccessResolver : IOperationalScopeAc
     private readonly IAdminRepository _admins;
     private readonly IOperationalScopeGrantRepository _grants;
     private readonly IAuditService _audit;
+    private readonly IStaffReader? _staffReader;
+    private readonly IEnumerable<IOperationalScopeTargetOwnershipVerifier>? _ownershipVerifiers;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="OperationalScopeAccessResolver"/> class.
@@ -28,7 +30,9 @@ public sealed partial class OperationalScopeAccessResolver : IOperationalScopeAc
         ITenantRepository tenants,
         IAdminRepository admins,
         IOperationalScopeGrantRepository grants,
-        IAuditService audit
+        IAuditService audit,
+        IStaffReader? staffReader = null,
+        IEnumerable<IOperationalScopeTargetOwnershipVerifier>? ownershipVerifiers = null
     )
     {
         _currentUser = currentUser;
@@ -36,6 +40,8 @@ public sealed partial class OperationalScopeAccessResolver : IOperationalScopeAc
         _admins = admins;
         _grants = grants;
         _audit = audit;
+        _staffReader = staffReader;
+        _ownershipVerifiers = ownershipVerifiers;
     }
 
     /// <inheritdoc />

@@ -45,11 +45,7 @@ public sealed class UpdateMessageTemplateFieldRestrictionTests
         _currentUser.TenantId.Returns((Guid?)null);
         _currentUser.IsSuperAdmin.Returns(true);
 
-        _handler = new UpdateMessageTemplateCommandHandler(
-            _repo,
-            _idEncryption,
-            _currentUser
-        );
+        _handler = new UpdateMessageTemplateCommandHandler(_repo, _idEncryption, _currentUser);
     }
 
     private static UpdateMessageTemplateCommand BuildCommand() =>

@@ -84,8 +84,8 @@ public sealed class VerifyEmailCommandHandler : IRequestHandler<VerifyEmailComma
             activeTenantId,
             ct
         );
-        var user =
-            trackedUser ?? await _userRepository.GetByEmailAsync(request.Email, activeTenantId, ct);
+        var user = trackedUser
+            ?? await _userRepository.GetByEmailAsync(request.Email, activeTenantId, ct);
 
         if (
             !await UserAmbientTenantResolver.IsEligibleForVerificationAsync(

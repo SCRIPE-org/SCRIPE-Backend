@@ -112,16 +112,47 @@ public sealed class GetLeadsQueryHandler
             !restrictedFields.Contains("phone", StringComparer.OrdinalIgnoreCase)
             && !restrictedFields.Contains("submissionPhone", StringComparer.OrdinalIgnoreCase);
 
-        var (items, totalCount) = await _leadRepository.GetPagedAsync(
-            page,
-            pageSize,
-            visibilityPredicate,
-            request.Search,
-            request.Status,
-            includeEmailInSearch,
-            includePhoneInSearch,
-            ct
+        var isEstimatedValueRestricted = restrictedFields.Contains(
+            "estimatedValue",
+            StringComparer.OrdinalIgnoreCase
         );
+        var effectiveSortBy =
+            isEstimatedValueRestricted
+            && string.Equals(
+                request.SortBy?.Trim(),
+                "estimatedValue",
+                StringComparison.OrdinalIgnoreCase
+            )
+                ? null
+                : request.SortBy;
+
+        var hasSortParams =
+            !string.IsNullOrWhiteSpace(effectiveSortBy)
+            || !string.IsNullOrWhiteSpace(request.SortDirection);
+
+        var (items, totalCount) = hasSortParams
+            ? await _leadRepository.GetPagedAsync(
+                page,
+                pageSize,
+                visibilityPredicate,
+                request.Search,
+                request.Status,
+                includeEmailInSearch,
+                includePhoneInSearch,
+                effectiveSortBy,
+                request.SortDirection,
+                ct
+            )
+            : await _leadRepository.GetPagedAsync(
+                page,
+                pageSize,
+                visibilityPredicate,
+                request.Search,
+                request.Status,
+                includeEmailInSearch,
+                includePhoneInSearch,
+                ct
+            );
 
         var displayNames =
             await CRM.Application.Common.CrmDisplayNameResolutionHelper.ResolveForLeadsAsync(

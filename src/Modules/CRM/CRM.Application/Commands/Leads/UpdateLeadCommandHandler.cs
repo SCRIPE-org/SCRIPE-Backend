@@ -138,8 +138,7 @@ public sealed partial class UpdateLeadCommandHandler
             }
         }
 
-        var lead =
-            await _leadRepository.GetByIdWithTrackingAsync(decryptedId.Value, ct)
+        var lead = await _leadRepository.GetByIdWithTrackingAsync(decryptedId.Value, ct)
             ?? await _leadRepository.GetByIdAsync(decryptedId.Value, ct);
         if (lead == null || lead.IsDeleted || lead.TenantId != tenantId.Value)
         {
@@ -162,8 +161,13 @@ public sealed partial class UpdateLeadCommandHandler
         }
 
         if (
-            await CrmWriteFlsGuard.EnsureAllowedAsync(_restrictedFieldsResolver, _currentUser, request, ct)
-            is { } flsErr
+            await CrmWriteFlsGuard.EnsureAllowedAsync(
+                _restrictedFieldsResolver,
+                _currentUser,
+                request,
+                ct
+            ) is
+            { } flsErr
         )
         {
             return flsErr;

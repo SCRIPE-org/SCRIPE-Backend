@@ -221,15 +221,12 @@ namespace OrganizationCore.Infrastructure.Migrations.Oracle
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey(
-                        "PK_BranchSearchTerms",
-                        x => new
-                        {
-                            x.BRANCH_ID,
-                            x.PROFILE_VERSION,
-                            x.TERM,
-                        }
-                    );
+                    table.PrimaryKey("PK_BranchSearchTerms", x => new
+                    {
+                        x.BRANCH_ID,
+                        x.PROFILE_VERSION,
+                        x.TERM,
+                    });
                     table.ForeignKey(
                         name: "FK_BranchSearchTerms_BRANCHES_BRANCH_ID",
                         column: x => x.BRANCH_ID,

@@ -22,8 +22,7 @@ public sealed class DownloadComplianceReportQueryHandler(
     IPermissionChecker? permissionChecker = null,
     IIdEncryptionService? idEncryption = null,
     IRestrictedFieldsResolver? restrictedFieldsResolver = null
-)
-    : IRequestHandler<DownloadComplianceReportQuery, Result<ReportFileDownload>>
+) : IRequestHandler<DownloadComplianceReportQuery, Result<ReportFileDownload>>
 {
     public async Task<Result<ReportFileDownload>> Handle(
         DownloadComplianceReportQuery request,
@@ -75,8 +74,7 @@ public sealed class DownloadComplianceReportQueryHandler(
             var reportTenantId = report.TenantId.Value;
             if (!isPlatformCaller)
             {
-                var callerTenantId =
-                    currentUser.EffectiveTenantId
+                var callerTenantId = currentUser.EffectiveTenantId
                     ?? currentUser.ClaimTenantId
                     ?? currentUser.TenantId
                     ?? Guid.Empty;

@@ -88,8 +88,7 @@ public sealed partial class AdminResetPasswordWithOtpCommandHandler
                 (
                     credentialResult.AllowedTenantIds is null
                     || credentialResult.AllowedTenantIds.Contains(a.TenantId ?? Guid.Empty)
-                )
-                && (!targetAdminId.HasValue || a.Id == targetAdminId.Value)
+                ) && (!targetAdminId.HasValue || a.Id == targetAdminId.Value)
             )
             .ToList();
 

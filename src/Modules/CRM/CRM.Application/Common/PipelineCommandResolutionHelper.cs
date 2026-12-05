@@ -46,9 +46,10 @@ internal static class PipelineCommandResolutionHelper
         var decryptedId = idEncryption.TryDecrypt(trimmed);
         if (decryptedId.HasValue && decryptedId.Value != Guid.Empty)
         {
-            var byDecrypted =
-                await pipelineRepository.GetByIdWithStagesTrackingAsync(decryptedId.Value, ct)
-                ?? await pipelineRepository.GetByIdWithStagesAsync(decryptedId.Value, ct);
+            var byDecrypted = await pipelineRepository.GetByIdWithStagesTrackingAsync(
+                decryptedId.Value,
+                ct
+            ) ?? await pipelineRepository.GetByIdWithStagesAsync(decryptedId.Value, ct);
             if (byDecrypted is not null)
                 return byDecrypted;
         }

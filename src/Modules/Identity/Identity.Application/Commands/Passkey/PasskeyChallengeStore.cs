@@ -112,9 +112,9 @@ internal static class PasskeyChallengeStore
         CancellationToken ct
     )
     {
-        var rawChallenge =
-            WebAuthnChallengeHelper.GetRawChallengeFromClientDataJson(clientDataJsonBase64)
-            ?? WebAuthnChallengeHelper.GetChallengeFromClientDataJson(clientDataJsonBase64);
+        var rawChallenge = WebAuthnChallengeHelper.GetRawChallengeFromClientDataJson(
+            clientDataJsonBase64
+        ) ?? WebAuthnChallengeHelper.GetChallengeFromClientDataJson(clientDataJsonBase64);
 
         if (string.IsNullOrWhiteSpace(rawChallenge))
             return null;

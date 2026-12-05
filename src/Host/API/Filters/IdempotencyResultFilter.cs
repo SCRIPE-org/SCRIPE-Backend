@@ -25,8 +25,8 @@ public sealed class IdempotencyResultFilter : IAlwaysRunResultFilter
     public void OnResultExecuting(ResultExecutingContext context)
     {
         var httpContext = context.HttpContext;
-        var idempotencyContext =
-            _idempotencyContext ?? httpContext.RequestServices?.GetService<IIdempotencyContext>();
+        var idempotencyContext = _idempotencyContext
+            ?? httpContext.RequestServices?.GetService<IIdempotencyContext>();
 
         var isReplay =
             idempotencyContext?.IsReplay == true

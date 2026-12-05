@@ -94,10 +94,11 @@ namespace Venue.Infrastructure.Migrations.Oracle
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey(
-                        "PK_I_N_B_O_X__M_E_S_S_A_G_E_S",
-                        x => new { x.E_V_E_N_T__I_D, x.H_A_N_D_L_E_R__N_A_M_E }
-                    );
+                    table.PrimaryKey("PK_I_N_B_O_X__M_E_S_S_A_G_E_S", x => new
+                    {
+                        x.E_V_E_N_T__I_D,
+                        x.H_A_N_D_L_E_R__N_A_M_E,
+                    });
                 }
             );
 
@@ -939,9 +940,8 @@ namespace Venue.Infrastructure.Migrations.Oracle
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey(
-                        "PK_G_U_E_S_T__R_E_S_E_R_V_A_T_I_O_N__A_C_C_E_S_S_E_S",
-                        x => x.I_D
+                    table.PrimaryKey("PK_G_U_E_S_T__R_E_S_E_R_V_A_T_I_O_N__A_C_C_E_S_S_E_S", x =>
+                        x.I_D
                     );
                     table.ForeignKey(
                         name: "FK_G_U_E_S_T__R_E_S_E_R_V_A_T_I_O_N__A_C_C_E_S_S_E_S_RESERVATIONS_R_E_S_E_R_V_A_T_I_O_N__I_D",

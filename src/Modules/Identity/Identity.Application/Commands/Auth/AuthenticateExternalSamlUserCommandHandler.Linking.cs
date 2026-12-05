@@ -70,14 +70,12 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
             );
         }
 
-        var targetTenantCode =
-            await ExternalProviderTenantPolicy.ResolveTenantCodeAsync(
-                admin.TenantId,
-                admin.Tenant,
-                _tenantRepository,
-                ct
-            )
-            ?? (admin.TenantId == request.TargetTenantId ? request.TargetTenantCode : null);
+        var targetTenantCode = await ExternalProviderTenantPolicy.ResolveTenantCodeAsync(
+            admin.TenantId,
+            admin.Tenant,
+            _tenantRepository,
+            ct
+        ) ?? (admin.TenantId == request.TargetTenantId ? request.TargetTenantCode : null);
 
         var linked = new SamlAuthResult(
             AccessToken: string.Empty,

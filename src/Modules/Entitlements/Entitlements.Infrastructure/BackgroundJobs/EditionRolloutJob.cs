@@ -71,10 +71,9 @@ public sealed class EditionRolloutJob : IAutoRegisteredJob
             {
                 try
                 {
-                    var snapshot =
-                        JsonSerializer.Deserialize<Dictionary<string, string>>(
-                            version.FeatureValuesJson
-                        ) ?? new Dictionary<string, string>();
+                    var snapshot = JsonSerializer.Deserialize<Dictionary<string, string>>(
+                        version.FeatureValuesJson
+                    ) ?? new Dictionary<string, string>();
 
                     foreach (var (featureIdStr, value) in snapshot)
                     {

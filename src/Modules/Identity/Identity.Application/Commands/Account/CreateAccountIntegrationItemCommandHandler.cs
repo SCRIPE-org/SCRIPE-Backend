@@ -153,8 +153,9 @@ public sealed class CreateAccountIntegrationItemCommandHandler
             if (maxLimit >= 0)
             {
                 var nowUtc = DateTime.UtcNow;
-                var existingPats =
-                    (await _sovereignRepository.GetPersonalAccessTokensAsync(adminId, ct)) ?? [];
+                var existingPats = (
+                    await _sovereignRepository.GetPersonalAccessTokensAsync(adminId, ct)
+                ) ?? [];
                 var activePatCount = existingPats.Count(patItem =>
                     !patItem.IsDeleted
                     && patItem.RevokedAtUtc is null

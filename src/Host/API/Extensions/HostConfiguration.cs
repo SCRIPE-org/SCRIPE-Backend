@@ -202,8 +202,7 @@ public static partial class HostConfiguration
         string Mode
     ) GetActiveDatabaseTarget(IConfiguration configuration)
     {
-        var connectionString =
-            configuration.GetSection("Database")["ConnectionString"]
+        var connectionString = configuration.GetSection("Database")["ConnectionString"]
             ?? configuration.GetConnectionString("DefaultConnection")
             ?? string.Empty;
 

@@ -44,7 +44,11 @@ public sealed class SudoPipelineAndLockoutIsolationTests
         var evaluator = Substitute.For<ISovereignAccountSecurityEvaluator>();
         var sudoService = Substitute.For<ISudoService>();
         evaluator
-            .EvaluateIpAllowlistAsync(Arg.Any<Guid>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
+            .EvaluateIpAllowlistAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<string?>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns((true, null));
 
         var behavior = new SovereignAccountSecurityBehavior<
@@ -56,7 +60,11 @@ public sealed class SudoPipelineAndLockoutIsolationTests
         var nextCalled = false;
         var unauthResult = await behavior.Handle(
             new ExternalModule.Billing.Commands.RotateMerchantWebhookSecretCommand(),
-            () => { nextCalled = true; return Task.FromResult(Result.Success()); },
+            () =>
+            {
+                nextCalled = true;
+                return Task.FromResult(Result.Success());
+            },
             CancellationToken.None
         );
         unauthResult.IsFailure.Should().BeTrue();
@@ -67,12 +75,28 @@ public sealed class SudoPipelineAndLockoutIsolationTests
         currentUser.Id.Returns(adminId);
         currentUser.IpAddress.Returns("127.0.0.1");
         sudoService
-            .ValidateCurrentSessionElevationAsync(adminId, Arg.Any<string?>(), Arg.Any<CancellationToken>())
-            .Returns(new SudoValidationOutcome(false, "Identity.SudoRequired", "Sudo required", null, null));
+            .ValidateCurrentSessionElevationAsync(
+                adminId,
+                Arg.Any<string?>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                new SudoValidationOutcome(
+                    false,
+                    "Identity.SudoRequired",
+                    "Sudo required",
+                    null,
+                    null
+                )
+            );
 
         var blockedResult = await behavior.Handle(
             new ExternalModule.Billing.Commands.RotateMerchantWebhookSecretCommand(),
-            () => { nextCalled = true; return Task.FromResult(Result.Success()); },
+            () =>
+            {
+                nextCalled = true;
+                return Task.FromResult(Result.Success());
+            },
             CancellationToken.None
         );
         blockedResult.IsFailure.Should().BeTrue();
@@ -81,12 +105,30 @@ public sealed class SudoPipelineAndLockoutIsolationTests
         nextCalled.Should().BeFalse();
 
         sudoService
-            .ValidateCurrentSessionElevationAsync(adminId, "valid-sudo-jwt", Arg.Any<CancellationToken>())
-            .Returns(new SudoValidationOutcome(true, null, null, "passkey", DateTime.UtcNow.AddMinutes(10)));
+            .ValidateCurrentSessionElevationAsync(
+                adminId,
+                "valid-sudo-jwt",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                new SudoValidationOutcome(
+                    true,
+                    null,
+                    null,
+                    "passkey",
+                    DateTime.UtcNow.AddMinutes(10)
+                )
+            );
 
         var allowedResult = await behavior.Handle(
-            new ExternalModule.Billing.Commands.RotateMerchantWebhookSecretCommand("valid-sudo-jwt"),
-            () => { nextCalled = true; return Task.FromResult(Result.Success()); },
+            new ExternalModule.Billing.Commands.RotateMerchantWebhookSecretCommand(
+                "valid-sudo-jwt"
+            ),
+            () =>
+            {
+                nextCalled = true;
+                return Task.FromResult(Result.Success());
+            },
             CancellationToken.None
         );
         allowedResult.IsSuccess.Should().BeTrue();
@@ -110,14 +152,20 @@ public sealed class SudoPipelineAndLockoutIsolationTests
         };
 
         var adminRepo = Substitute.For<IAdminRepository>();
-        adminRepo.GetByIdTrackedIgnoreFiltersAsync(adminId, Arg.Any<CancellationToken>()).Returns(platformAdmin);
+        adminRepo
+            .GetByIdTrackedIgnoreFiltersAsync(adminId, Arg.Any<CancellationToken>())
+            .Returns(platformAdmin);
         adminRepo.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(platformAdmin);
 
         var passkeyRepo = Substitute.For<IAdminPasskeyRepository>();
         var challengeRepo = Substitute.For<IWebAuthnChallengeRepository>();
         var policySvc = Substitute.For<ISecurityPolicyService>();
-        policySvc.GetEffectivePolicyAsync(null, Arg.Any<CancellationToken>()).Returns(CreatePolicy(null, 2, 30));
-        policySvc.GetEffectivePolicyAsync(drillDownTenantId, Arg.Any<CancellationToken>()).Returns(CreatePolicy(drillDownTenantId, 10, 5));
+        policySvc
+            .GetEffectivePolicyAsync(null, Arg.Any<CancellationToken>())
+            .Returns(CreatePolicy(null, 2, 30));
+        policySvc
+            .GetEffectivePolicyAsync(drillDownTenantId, Arg.Any<CancellationToken>())
+            .Returns(CreatePolicy(drillDownTenantId, 10, 5));
 
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.Id.Returns(adminId);
@@ -131,43 +179,88 @@ public sealed class SudoPipelineAndLockoutIsolationTests
         {
             HttpContext = new DefaultHttpContext
             {
-                User = new ClaimsPrincipal(new ClaimsIdentity([new Claim("jti", "sid-platform-drilldown")], "Test")),
+                User = new ClaimsPrincipal(
+                    new ClaimsIdentity([new Claim("jti", "sid-platform-drilldown")], "Test")
+                ),
             },
         };
 
         var sudoService = new SudoService(
-            new MemoryDistributedCache(Microsoft.Extensions.Options.Options.Create(new MemoryDistributedCacheOptions())),
-            adminRepo, passkeyRepo, challengeRepo, Substitute.For<ITenantRepository>(),
-            Substitute.For<IPasswordHasher>(), Substitute.For<ITfaService>(), Substitute.For<IWebAuthnService>(),
-            Substitute.For<IIdentityUnitOfWork>(), currentUser, Substitute.For<IAuditService>(),
-            Microsoft.Extensions.Options.Options.Create(new JwtOptions { Secret = "sudo-unit-test-signing-key-32-chars!" }),
-            NullLogger<SudoService>.Instance, accessor, null, policySvc
+            new MemoryDistributedCache(
+                Microsoft.Extensions.Options.Options.Create(new MemoryDistributedCacheOptions())
+            ),
+            adminRepo,
+            passkeyRepo,
+            challengeRepo,
+            Substitute.For<ITenantRepository>(),
+            Substitute.For<IPasswordHasher>(),
+            Substitute.For<ITfaService>(),
+            Substitute.For<IWebAuthnService>(),
+            Substitute.For<IIdentityUnitOfWork>(),
+            currentUser,
+            Substitute.For<IAuditService>(),
+            Microsoft.Extensions.Options.Options.Create(
+                new JwtOptions { Secret = "sudo-unit-test-signing-key-32-chars!" }
+            ),
+            NullLogger<SudoService>.Instance,
+            accessor,
+            null,
+            policySvc
         );
 
         var b64UrlChallenge = WebAuthnChallengeHelper.ToBase64Url(new byte[32]);
         var clientDataJson = WebAuthnChallengeHelper.ToBase64Url(
-            Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new { type = "webauthn.get", challenge = b64UrlChallenge, origin = "https://admin.scripe.org" }))
+            Encoding.UTF8.GetBytes(
+                JsonSerializer.Serialize(
+                    new
+                    {
+                        type = "webauthn.get",
+                        challenge = b64UrlChallenge,
+                        origin = "https://admin.scripe.org",
+                    }
+                )
+            )
         );
         challengeRepo
-            .ConsumeAtomicallyAsync(Arg.Any<string>(), "sudo", adminId, Arg.Any<string?>(), "tok-1", Arg.Any<CancellationToken>())
-            .Returns(new WebAuthnChallenge
-            {
-                Id = Guid.NewGuid(),
-                AdminId = adminId,
-                CeremonyType = "sudo",
-                Challenge = b64UrlChallenge,
-                ChallengeToken = "tok-1",
-                Origin = "https://admin.scripe.org",
-                OptionsJson = "{\"challenge\":\"abc\"}",
-                ExpiresAt = DateTime.UtcNow.AddMinutes(5),
-            });
+            .ConsumeAtomicallyAsync(
+                Arg.Any<string>(),
+                "sudo",
+                adminId,
+                Arg.Any<string?>(),
+                "tok-1",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                new WebAuthnChallenge
+                {
+                    Id = Guid.NewGuid(),
+                    AdminId = adminId,
+                    CeremonyType = "sudo",
+                    Challenge = b64UrlChallenge,
+                    ChallengeToken = "tok-1",
+                    Origin = "https://admin.scripe.org",
+                    OptionsJson = "{\"challenge\":\"abc\"}",
+                    ExpiresAt = DateTime.UtcNow.AddMinutes(5),
+                }
+            );
 
         var handler = new BiometricSudoVerifyHandler(
-            currentUser, passkeyRepo, challengeRepo, Substitute.For<IIdentityUnitOfWork>(),
-            Substitute.For<IWebAuthnService>(), sudoService, Substitute.For<IAuditService>(),
+            currentUser,
+            passkeyRepo,
+            challengeRepo,
+            Substitute.For<IIdentityUnitOfWork>(),
+            Substitute.For<IWebAuthnService>(),
+            sudoService,
+            Substitute.For<IAuditService>(),
             NullLogger<BiometricSudoVerifyHandler>.Instance
         );
-        var cmd = new BiometricSudoVerifyCommand("dW5rbm93bg", "AAAA", clientDataJson, "AAAA", ChallengeToken: "tok-1");
+        var cmd = new BiometricSudoVerifyCommand(
+            "dW5rbm93bg",
+            "AAAA",
+            clientDataJson,
+            "AAAA",
+            ChallengeToken: "tok-1"
+        );
 
         var attempt1 = await handler.Handle(cmd, CancellationToken.None);
         attempt1.IsFailure.Should().BeTrue();
@@ -178,10 +271,16 @@ public sealed class SudoPipelineAndLockoutIsolationTests
         attempt2.Error.Code.Should().Be("Identity.SudoBruteForceLocked");
 
         await policySvc.Received(2).GetEffectivePolicyAsync(null, Arg.Any<CancellationToken>());
-        await policySvc.DidNotReceive().GetEffectivePolicyAsync(drillDownTenantId, Arg.Any<CancellationToken>());
+        await policySvc
+            .DidNotReceive()
+            .GetEffectivePolicyAsync(drillDownTenantId, Arg.Any<CancellationToken>());
     }
 
-    private static EffectiveSecurityPolicyDto CreatePolicy(Guid? tenantId, int maxAttempts, int lockoutMinutes) =>
+    private static EffectiveSecurityPolicyDto CreatePolicy(
+        Guid? tenantId,
+        int maxAttempts,
+        int lockoutMinutes
+    ) =>
         new(
             tenantId,
             new PasswordPolicyDto(8, 128, false, false, false, false, null, 0, false),

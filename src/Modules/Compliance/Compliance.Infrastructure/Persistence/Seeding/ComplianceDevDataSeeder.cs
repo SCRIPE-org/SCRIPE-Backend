@@ -36,14 +36,14 @@ public class ComplianceDevDataSeeder : IModuleDevDataSeeder
             return;
         }
 
-        var youthDataPurpose =
-            purposes.FirstOrDefault(p => p.Key == "youth_data_processing") ?? purposes.First();
-        var coachEvalPurpose =
-            purposes.FirstOrDefault(p => p.Key == "coach_evaluation") ?? purposes.First();
-        var mediaCapturePurpose =
-            purposes.FirstOrDefault(p => p.Key == "media_capture") ?? purposes.First();
-        var emergencyPurpose =
-            purposes.FirstOrDefault(p => p.Key == "emergency_contact") ?? purposes.First();
+        var youthDataPurpose = purposes.FirstOrDefault(p => p.Key == "youth_data_processing")
+            ?? purposes.First();
+        var coachEvalPurpose = purposes.FirstOrDefault(p => p.Key == "coach_evaluation")
+            ?? purposes.First();
+        var mediaCapturePurpose = purposes.FirstOrDefault(p => p.Key == "media_capture")
+            ?? purposes.First();
+        var emergencyPurpose = purposes.FirstOrDefault(p => p.Key == "emergency_contact")
+            ?? purposes.First();
 
         var consentEntries = new[]
         {

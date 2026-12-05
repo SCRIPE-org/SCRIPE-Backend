@@ -94,8 +94,7 @@ public sealed class ApplyDashboardPresetCommandHandler
         else
         {
             // System admin — apply to system-level defaults
-            var sys =
-                await _customizationRepo.GetSystemSettingsAsync(ct)
+            var sys = await _customizationRepo.GetSystemSettingsAsync(ct)
                 ?? new SystemSettings { Id = Guid.NewGuid() };
             sys.DashboardThemeJson = preset.ThemeDataJson;
             await _customizationRepo.UpsertSystemSettingsAsync(sys, ct);

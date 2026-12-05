@@ -208,8 +208,7 @@ public sealed class AuditableEntityInterceptor : SaveChangesInterceptor
                 var outboxMessage = new OutboxMessage
                 {
                     Id = auditEvent.EventId,
-                    Type =
-                        typeof(EntityChangeAuditCommittedEvent).AssemblyQualifiedName
+                    Type = typeof(EntityChangeAuditCommittedEvent).AssemblyQualifiedName
                         ?? typeof(EntityChangeAuditCommittedEvent).FullName!,
                     Content = JsonSerializer.Serialize(auditEvent, OutboxJsonOptions),
                     OccurredOn = auditEvent.OccurredOn,

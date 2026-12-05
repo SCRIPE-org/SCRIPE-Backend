@@ -75,7 +75,11 @@ public sealed class RevokeRefreshTokenCommandHandlerTests
         await _accountRevocationCache.DidNotReceiveWithAnyArgs().MarkRevokedAsync(default, default);
         await _accountRevocationCache
             .Received(1)
-            .MarkJtiRevokedAsync("device-a-jti", TimeSpan.FromMinutes(30), Arg.Any<CancellationToken>());
+            .MarkJtiRevokedAsync(
+                "device-a-jti",
+                TimeSpan.FromMinutes(30),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -251,11 +255,7 @@ public sealed class RevokeRefreshTokenCommandHandlerTests
             .TryRevokeAsync(token.Id, "User logged out", null, Arg.Any<CancellationToken>())
             .Returns(true);
         _accountRevocationCache
-            .MarkJtiRevokedAsync(
-                "device-a-jti",
-                Arg.Any<TimeSpan>(),
-                Arg.Any<CancellationToken>()
-            )
+            .MarkJtiRevokedAsync("device-a-jti", Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>())
             .Returns(
                 Task.FromException(new InvalidOperationException("revocation store unavailable"))
             );

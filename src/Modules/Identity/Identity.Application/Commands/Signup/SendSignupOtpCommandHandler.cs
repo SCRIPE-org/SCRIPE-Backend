@@ -61,10 +61,7 @@ public sealed class SendSignupOtpCommandHandler
         {
             // Return identical response shape as a fresh OTP dispatch so callers cannot infer
             // whether an email address already has a pending signup or cooldown window.
-            _logger.LogWarning(
-                "Signup OTP rate limit hit for {MaskedEmail}",
-                maskedEmail
-            );
+            _logger.LogWarning("Signup OTP rate limit hit for {MaskedEmail}", maskedEmail);
             return new OtpSendResponse(true, null, null);
         }
 
@@ -78,10 +75,9 @@ public sealed class SendSignupOtpCommandHandler
             cancellationToken: ct
         );
 
-        var policy =
-            _securityPolicyService is not null
-                ? await _securityPolicyService.GetEffectivePolicyAsync(null, ct)
-                : null;
+        var policy = _securityPolicyService is not null
+            ? await _securityPolicyService.GetEffectivePolicyAsync(null, ct)
+            : null;
         var expiryMinutes = Math.Max(1, policy?.Verification.OtpExpirationMinutes ?? 10);
         var expiryText = expiryMinutes.ToString(CultureInfo.InvariantCulture);
 

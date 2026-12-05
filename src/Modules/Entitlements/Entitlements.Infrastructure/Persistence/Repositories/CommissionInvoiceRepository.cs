@@ -103,12 +103,11 @@ public sealed class CommissionInvoiceRepository : ICommissionInvoiceRepository
         var monthStart = new DateTime(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Utc);
 
         // Unbilled total (from ledger entries)
-        var unbilled =
-            await _db
-                .CommissionLedgerEntries.Where(e =>
-                    e.Status == CommissionLedgerStatus.Unbilled && !e.IsDeleted
-                )
-                .SumAsync(e => (decimal?)e.CommissionAmount, ct)
+        var unbilled = await _db
+            .CommissionLedgerEntries.Where(e =>
+                e.Status == CommissionLedgerStatus.Unbilled && !e.IsDeleted
+            )
+            .SumAsync(e => (decimal?)e.CommissionAmount, ct)
             ?? 0m;
 
         var pending = await _db
@@ -123,14 +122,11 @@ public sealed class CommissionInvoiceRepository : ICommissionInvoiceRepository
             )
             .ToListAsync(ct);
 
-        var collectedThisMonth =
-            await _db
-                .CommissionInvoices.Where(i =>
-                    i.Status == CommissionInvoiceStatus.Paid
-                    && i.PaidAt >= monthStart
-                    && !i.IsDeleted
-                )
-                .SumAsync(i => (decimal?)i.TotalCommission, ct)
+        var collectedThisMonth = await _db
+            .CommissionInvoices.Where(i =>
+                i.Status == CommissionInvoiceStatus.Paid && i.PaidAt >= monthStart && !i.IsDeleted
+            )
+            .SumAsync(i => (decimal?)i.TotalCommission, ct)
             ?? 0m;
 
         return new CommissionDashboardSummary(

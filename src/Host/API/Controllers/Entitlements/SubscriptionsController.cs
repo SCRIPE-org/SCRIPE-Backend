@@ -324,10 +324,12 @@ public class SubscriptionsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetTenantSubscriptions(
         string tenantId,
+        [FromQuery] string? sortBy = null,
+        [FromQuery] string? sortDirection = null,
         CancellationToken ct = default
     )
     {
-        var query = new GetTenantSubscriptionsQuery(tenantId);
+        var query = new GetTenantSubscriptionsQuery(tenantId, sortBy, sortDirection);
         var result = await _mediator.Send(query, ct);
 
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
@@ -350,9 +352,13 @@ public class SubscriptionsController : ControllerBase
     [HttpGet("subscriptions")]
     [PermissionRequired("subscriptions.view")]
     [ProducesResponseType(typeof(List<GlobalSubscriptionItem>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetAllSubscriptions(CancellationToken ct = default)
+    public async Task<IActionResult> GetAllSubscriptions(
+        [FromQuery] string? sortBy = null,
+        [FromQuery] string? sortDirection = null,
+        CancellationToken ct = default
+    )
     {
-        var query = new GetAllSubscriptionsQuery();
+        var query = new GetAllSubscriptionsQuery(sortBy, sortDirection);
         var result = await _mediator.Send(query, ct);
 
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);

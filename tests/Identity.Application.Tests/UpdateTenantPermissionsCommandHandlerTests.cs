@@ -148,7 +148,9 @@ public sealed class UpdateTenantPermissionsCommandHandlerTests
                 Arg.Any<Func<CancellationToken, Task>>(),
                 Arg.Any<CancellationToken>()
             )
-            .Returns(ci => ci.ArgAt<Func<CancellationToken, Task>>(0)(ci.ArgAt<CancellationToken>(1)));
+            .Returns(ci =>
+                ci.ArgAt<Func<CancellationToken, Task>>(0)(ci.ArgAt<CancellationToken>(1))
+            );
         _auditService
             .LogSecurityEventAsync(
                 Arg.Any<string>(),

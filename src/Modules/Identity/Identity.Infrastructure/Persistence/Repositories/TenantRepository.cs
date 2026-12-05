@@ -108,53 +108,6 @@ public partial class TenantRepository : Repository<Tenant, Guid>, ITenantReposit
     }
 
     /// <summary>
-    /// Retrieves a paginated list of tenants with optional parent, search, and accessibility filters.
-    /// </summary>
-    public async Task<(IReadOnlyList<Tenant> Items, int TotalCount)> GetPagedAsync(
-        int page,
-        int pageSize,
-        Guid? parentTenantId = null,
-        string? search = null,
-        IReadOnlyList<Guid>? accessibleTenantIds = null,
-        CancellationToken ct = default
-    )
-    {
-        var query = AsNoTrackingIgnoreFilters()
-            .Include(t => t.ParentTenant)
-            .Where(new NotDeletedSpec<Tenant>());
-
-        if (accessibleTenantIds != null)
-        {
-            if (accessibleTenantIds.Count == 0)
-            {
-                return (Array.Empty<Tenant>(), 0);
-            }
-
-            query = query.Where(new TenantAccessibleSpec(accessibleTenantIds));
-        }
-
-        if (parentTenantId.HasValue)
-        {
-            query = query.Where(new TenantByParentSpec(parentTenantId));
-        }
-
-        if (!string.IsNullOrEmpty(search))
-            query = query.Where(new TenantSearchSpec(search));
-
-        var totalCount = await query.CountAsync(ct);
-
-        var items = await query
-            .OrderBy(t => t.HierarchyLevel)
-            .ThenBy(t => t.Name)
-            .ThenBy(t => t.Id)
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
-            .ToListAsync(ct);
-
-        return (items, totalCount);
-    }
-
-    /// <summary>
     /// Searches active, non-suspended customer tenants for commercial onboarding and lookup consumers.
     /// </summary>
     public async Task<IReadOnlyList<Tenant>> SearchCustomerTenantsAsync(

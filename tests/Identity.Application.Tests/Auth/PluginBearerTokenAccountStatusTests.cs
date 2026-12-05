@@ -29,13 +29,24 @@ public sealed class PluginBearerTokenAccountStatusTests
         var pluginId = Guid.NewGuid();
 
         await using var db = CreateDb();
-        db.Tenants.Add(new Tenant { Id = tenantId, Name = "Active Club", Code = "active-club", IsActive = true });
+        db.Tenants.Add(
+            new Tenant
+            {
+                Id = tenantId,
+                Name = "Active Club",
+                Code = "active-club",
+                IsActive = true,
+            }
+        );
         await db.SaveChangesAsync();
 
         var principal = CreatePluginPrincipal(installationId, tenantId, pluginId);
         var context = CreateValidationContext(db, principal, "/plugin-api/v1/context/tenant");
 
-        PluginTokenValidationGuard.IsRequestAllowed(principal, context.HttpContext.Request.Path, out _).Should().BeTrue();
+        PluginTokenValidationGuard
+            .IsRequestAllowed(principal, context.HttpContext.Request.Path, out _)
+            .Should()
+            .BeTrue();
         await Identity.Infrastructure.DependencyInjection.ValidateAccountStatusAsync(context);
 
         context.Result.Should().BeNull();
@@ -90,10 +101,20 @@ public sealed class PluginBearerTokenAccountStatusTests
             CreatePluginPrincipal(Guid.NewGuid(), tenantId, Guid.NewGuid()),
             "/plugin-api/v1/context/tenant"
         );
-        await Identity.Infrastructure.DependencyInjection.ValidateAccountStatusAsync(missingTenantCtx);
+        await Identity.Infrastructure.DependencyInjection.ValidateAccountStatusAsync(
+            missingTenantCtx
+        );
         missingTenantCtx.Result.Should().NotBeNull();
 
-        db.Tenants.Add(new Tenant { Id = tenantId, Name = "Live Club", Code = "live-club", IsActive = true });
+        db.Tenants.Add(
+            new Tenant
+            {
+                Id = tenantId,
+                Name = "Live Club",
+                Code = "live-club",
+                IsActive = true,
+            }
+        );
         await db.SaveChangesAsync();
 
         var mismatchInstallationId = Guid.NewGuid();
@@ -112,7 +133,11 @@ public sealed class PluginBearerTokenAccountStatusTests
                 JwtBearerDefaults.AuthenticationScheme
             )
         );
-        var mismatchCtx = CreateValidationContext(db, conflictingClaimsPrincipal, "/plugin-api/v1/context/tenant");
+        var mismatchCtx = CreateValidationContext(
+            db,
+            conflictingClaimsPrincipal,
+            "/plugin-api/v1/context/tenant"
+        );
         await Identity.Infrastructure.DependencyInjection.ValidateAccountStatusAsync(mismatchCtx);
         mismatchCtx.Result.Should().NotBeNull();
         mismatchCtx.Result!.Failure!.Message.Should().Contain("conflicting");
@@ -122,7 +147,9 @@ public sealed class PluginBearerTokenAccountStatusTests
             CreatePluginPrincipal(Guid.NewGuid(), tenantId, Guid.NewGuid()),
             "/api/v1/identity/admins"
         );
-        await Identity.Infrastructure.DependencyInjection.ValidateAccountStatusAsync(nonPluginPathCtx);
+        await Identity.Infrastructure.DependencyInjection.ValidateAccountStatusAsync(
+            nonPluginPathCtx
+        );
         nonPluginPathCtx.Result.Should().NotBeNull();
     }
 
@@ -135,7 +162,11 @@ public sealed class PluginBearerTokenAccountStatusTests
         return new SqlServerIdentityDbContext(options, new DatabaseOptions(), backgroundUser);
     }
 
-    private static ClaimsPrincipal CreatePluginPrincipal(Guid installationId, Guid tenantId, Guid pluginId) =>
+    private static ClaimsPrincipal CreatePluginPrincipal(
+        Guid installationId,
+        Guid tenantId,
+        Guid pluginId
+    ) =>
         new(
             new ClaimsIdentity(
                 [

@@ -22,8 +22,8 @@ public sealed class GetCourtsQueryHandler : IRequestHandler<GetCourtsQuery, Resu
         Func<CancellationToken, Task<IReadOnlyList<Court>>>? courtSource = null
     )
     {
-        _courtSource =
-            courtSource ?? (_ => Task.FromResult<IReadOnlyList<Court>>(Array.Empty<Court>()));
+        _courtSource = courtSource
+            ?? (_ => Task.FromResult<IReadOnlyList<Court>>(Array.Empty<Court>()));
     }
 
     /// <summary>

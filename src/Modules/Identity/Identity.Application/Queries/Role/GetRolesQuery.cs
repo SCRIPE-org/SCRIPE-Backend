@@ -11,5 +11,7 @@ public sealed record GetRolesQuery(
     int PageSize = 20,
     string? Search = null,
     string? TenantId = null,
-    bool Strict = false
+    bool Strict = false,
+    string? SortBy = null,
+    string? SortDirection = null
 ) : IQuery<Result<PagedResult<RoleListItemResponse>>>;

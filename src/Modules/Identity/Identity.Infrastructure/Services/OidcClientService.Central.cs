@@ -37,11 +37,14 @@ public sealed partial class OidcClientService
         var redirectUri = idp.RedirectUri;
         if (string.IsNullOrWhiteSpace(redirectUri))
         {
-            var centralCallbackActive = _federationOptions?.Value.IsCentralOidcCallbackActive ?? false;
+            var centralCallbackActive = _federationOptions?.Value.IsCentralOidcCallbackActive
+                ?? false;
             var isCanonicalApiCallback =
-                centralCallbackActive
-                && IsTrustedCanonicalApiCallback(callbackUrl);
-            if (!isCanonicalApiCallback && !await _redirectUriValidator.IsAllowedAsync(callbackUrl, ct))
+                centralCallbackActive && IsTrustedCanonicalApiCallback(callbackUrl);
+            if (
+                !isCanonicalApiCallback
+                && !await _redirectUriValidator.IsAllowedAsync(callbackUrl, ct)
+            )
                 throw new InvalidOperationException("Redirect URI is not allowed");
 
             redirectUri = callbackUrl;
@@ -53,8 +56,7 @@ public sealed partial class OidcClientService
             context?.ReturnOrigin,
             ct
         );
-        var defaultPath =
-            purpose == ExternalAuthPurposes.Link ? "/account/security" : "/";
+        var defaultPath = purpose == ExternalAuthPurposes.Link ? "/account/security" : "/";
         var returnPath = ReturnPathSanitizer.Sanitize(context?.ReturnPath, defaultPath);
 
         Guid? targetTenantId = null;
@@ -165,8 +167,7 @@ public sealed partial class OidcClientService
         CancellationToken ct = default
     )
     {
-        var ticket =
-            await _stateStore.ConsumeAsync(state, ct)
+        var ticket = await _stateStore.ConsumeAsync(state, ct)
             ?? throw new InvalidOperationException("SSO state is invalid, expired or already used");
 
         if (

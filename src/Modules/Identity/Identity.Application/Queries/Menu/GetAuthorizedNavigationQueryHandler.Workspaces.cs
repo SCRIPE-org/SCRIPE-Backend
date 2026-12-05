@@ -23,12 +23,11 @@ public sealed partial class GetAuthorizedNavigationQueryHandler
         var hasTenantContext = effectiveTenantId.HasValue;
         var included = evaluation.Workspaces.Where(w => w.IsIncludedInRail).ToList();
 
-        var defaultWorkspace =
-            included.FirstOrDefault(w =>
-                !w.IsLocked
-                && w.Workspace.Type == WorkspaceType.Admin
-                && string.IsNullOrEmpty(w.Workspace.FeatureFlag)
-            ) ?? included.FirstOrDefault(w => !w.IsLocked);
+        var defaultWorkspace = included.FirstOrDefault(w =>
+            !w.IsLocked
+            && w.Workspace.Type == WorkspaceType.Admin
+            && string.IsNullOrEmpty(w.Workspace.FeatureFlag)
+        ) ?? included.FirstOrDefault(w => !w.IsLocked);
 
         var landingWorkspace = !string.IsNullOrWhiteSpace(landing?.WorkspaceKey)
             ? included.FirstOrDefault(w =>

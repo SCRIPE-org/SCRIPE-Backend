@@ -220,9 +220,10 @@ public static class DependencyInjection
                 "Testing",
                 StringComparison.OrdinalIgnoreCase
             );
-        var smsMode =
-            configuration["Sms:Mode"]
-            ?? configuration[$"{Communication.Infrastructure.Settings.SmsSettings.SectionName}:Mode"]
+        var smsMode = configuration["Sms:Mode"]
+            ?? configuration[
+                $"{Communication.Infrastructure.Settings.SmsSettings.SectionName}:Mode"
+            ]
             ?? (isDevelopment ? "Dev" : "Disabled");
         if (
             smsMode.Equals("Prod", StringComparison.OrdinalIgnoreCase)
@@ -234,7 +235,10 @@ public static class DependencyInjection
                 Communication.Infrastructure.Services.TwilioSmsSender
             >();
         }
-        else if (smsMode.Equals("Dev", StringComparison.OrdinalIgnoreCase) && (isDevelopment || isTesting))
+        else if (
+            smsMode.Equals("Dev", StringComparison.OrdinalIgnoreCase)
+            && (isDevelopment || isTesting)
+        )
         {
             services.AddScoped<
                 Core.Application.Abstractions.ISmsSender,

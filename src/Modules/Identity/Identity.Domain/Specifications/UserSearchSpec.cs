@@ -23,12 +23,11 @@ public sealed class UserSearchSpec : Specification<User>
     public UserSearchSpec(string search, IReadOnlyList<string>? emailSearchAliases = null)
     {
         _search = search.ToLowerInvariant();
-        var aliases =
-            emailSearchAliases
-                ?.Where(alias => !string.IsNullOrWhiteSpace(alias))
-                .Take(2)
-                .Select(alias => alias.ToLowerInvariant())
-                .ToArray()
+        var aliases = emailSearchAliases
+            ?.Where(alias => !string.IsNullOrWhiteSpace(alias))
+            .Take(2)
+            .Select(alias => alias.ToLowerInvariant())
+            .ToArray()
             ?? [];
         _emailSearchAlias1 = aliases.ElementAtOrDefault(0);
         _emailSearchAlias2 = aliases.ElementAtOrDefault(1);

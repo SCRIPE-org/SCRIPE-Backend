@@ -232,8 +232,8 @@ internal static class LeadStageDynamicInputApplier
         if (!string.IsNullOrWhiteSpace(request.DisqualificationReasonCode))
         {
             lead.DisqualificationReasonCode = request.DisqualificationReasonCode.Trim();
-            lead.DisqualificationReason =
-                request.Reason?.Trim() ?? request.DisqualificationReasonCode.Trim();
+            lead.DisqualificationReason = request.Reason?.Trim()
+                ?? request.DisqualificationReasonCode.Trim();
         }
     }
 }

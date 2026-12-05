@@ -186,7 +186,10 @@ public sealed partial class RolesController
             if (string.IsNullOrWhiteSpace(rawId))
             {
                 return this.ErrorResult(
-                    Error.Validation(ErrorCodes.InvalidId, "Invalid role ID in bulk delete request.")
+                    Error.Validation(
+                        ErrorCodes.InvalidId,
+                        "Invalid role ID in bulk delete request."
+                    )
                 );
             }
 
@@ -194,7 +197,10 @@ public sealed partial class RolesController
             if (!decrypted.HasValue || decrypted.Value == Guid.Empty)
             {
                 return this.ErrorResult(
-                    Error.Validation(ErrorCodes.InvalidId, "Invalid role ID in bulk delete request.")
+                    Error.Validation(
+                        ErrorCodes.InvalidId,
+                        "Invalid role ID in bulk delete request."
+                    )
                 );
             }
 

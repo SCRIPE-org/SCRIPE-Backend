@@ -91,14 +91,17 @@ public sealed class SwitchTenantContextCommandHandler
             var policy = await _securityPolicyService.GetEffectivePolicyAsync(targetTenantId, ct);
             if (policy.Mfa.Require2FA)
             {
-                var admin =
-                    await _adminRepository.GetByIdTrackedIgnoreFiltersAsync(_currentUser.Id.Value, ct)
+                var admin = await _adminRepository.GetByIdTrackedIgnoreFiltersAsync(
+                    _currentUser.Id.Value,
+                    ct
+                )
                     ?? await _adminRepository.GetWithRolesAsync(_currentUser.Id.Value, ct)
                     ?? await _adminRepository.GetByIdAsync(_currentUser.Id.Value, ct);
                 var hasPasskey =
                     _passkeyRepository is not null
-                    && (await _passkeyRepository.GetByAdminIdAsync(_currentUser.Id.Value, ct))
-                        .Any(p => !p.IsDeleted);
+                    && (await _passkeyRepository.GetByAdminIdAsync(_currentUser.Id.Value, ct)).Any(
+                        p => !p.IsDeleted
+                    );
                 if (admin is null || (!admin.IsTwoFactorEnabled && !hasPasskey))
                 {
                     return Error.Forbidden(

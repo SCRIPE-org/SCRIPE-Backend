@@ -126,7 +126,10 @@ public sealed partial class ProcessOidcCallbackCommandHandler
                 return Result.Failure<OidcAuthResult>(
                     scopeMismatch
                         ? Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"])
-                        : Error.Validation(ErrorCodes.ValidationFailed, _l["auth.accountDeactivated"])
+                        : Error.Validation(
+                            ErrorCodes.ValidationFailed,
+                            _l["auth.accountDeactivated"]
+                        )
                 );
             }
 

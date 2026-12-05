@@ -201,6 +201,40 @@ public sealed partial class GetAccountPlanQueryHandler
             );
         }
 
+        if (await IsModuleFeatureEnabledAsync(tenantId, isPlatformSovereign, "Academy.Enabled", ct))
+        {
+            var (maxAthletes, _) = await ResolveAsync("Academy.MaxAthletes", null);
+            var (maxPrograms, _) = await ResolveAsync("Academy.MaxPrograms", null);
+            var (maxTrainingGroups, _) = await ResolveAsync("Academy.MaxTrainingGroups", null);
+            quotas.Add(
+                CreateQuotaDto(
+                    "Academy.MaxAthletes",
+                    "Enrolled Academy Athletes",
+                    0,
+                    maxAthletes,
+                    "Athletes"
+                )
+            );
+            quotas.Add(
+                CreateQuotaDto(
+                    "Academy.MaxPrograms",
+                    "Published & Draft Programs",
+                    0,
+                    maxPrograms,
+                    "Programs"
+                )
+            );
+            quotas.Add(
+                CreateQuotaDto(
+                    "Academy.MaxTrainingGroups",
+                    "Active Training Groups",
+                    0,
+                    maxTrainingGroups,
+                    "Groups"
+                )
+            );
+        }
+
         return quotas;
     }
 }

@@ -66,14 +66,14 @@ public sealed partial class ProcessOidcCallbackCommandHandler
             );
 
         return OidcAuthResult.FromExternalLogin(
-                outcome.Value,
-                userInfo.ProviderName,
-                userInfo.Email
-            ) with
-            {
-                TargetTenantId = admin?.TenantId,
-                TargetTenantCode = targetTenantCode,
-            };
+            outcome.Value,
+            userInfo.ProviderName,
+            userInfo.Email
+        ) with
+        {
+            TargetTenantId = admin?.TenantId,
+            TargetTenantCode = targetTenantCode,
+        };
     }
 
     private async Task<Result<OidcAuthResult>> IssueUserTokensAsync(
@@ -185,7 +185,11 @@ public sealed partial class ProcessOidcCallbackCommandHandler
                 );
             }
 
-            await TryLogOidcUserAttemptAsync(user.Username, true, $"OIDC ({userInfo.ProviderName})");
+            await TryLogOidcUserAttemptAsync(
+                user.Username,
+                true,
+                $"OIDC ({userInfo.ProviderName})"
+            );
 
             return new OidcAuthResult(
                 RequiresWorkspaceSelection: false,

@@ -256,9 +256,10 @@ public sealed class WebhookDeliveryEngine : IWebhookDeliveryEngine
         try
         {
             var doc = JsonDocument.Parse(payloadJson);
-            var dict =
-                JsonSerializer.Deserialize<Dictionary<string, object>>(payloadJson, JsonOptions)
-                ?? new Dictionary<string, object>();
+            var dict = JsonSerializer.Deserialize<Dictionary<string, object>>(
+                payloadJson,
+                JsonOptions
+            ) ?? new Dictionary<string, object>();
             dict["payload_truncated"] = true;
             dict["original_size_bytes"] = Encoding.UTF8.GetByteCount(payloadJson);
             var truncated = JsonSerializer.Serialize(dict, JsonOptions);

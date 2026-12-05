@@ -21,6 +21,7 @@ public sealed record SyncAdminRolesCommand(
 
     /// <inheritdoc />
     public bool EnforceStrictStepUp => true;
+
     /// <summary>Gets the idempotency key for this request.</summary>
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 

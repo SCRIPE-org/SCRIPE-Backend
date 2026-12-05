@@ -106,9 +106,11 @@ public sealed partial class EmailsController
                 stream
             )
         );
-        return this.ToIdempotentOkResult(
-            result,
-            val => new AttachmentResult(val.FileName, val.Size, val.Url, val.ContentType)
-        );
+        return this.ToIdempotentOkResult(result, val => new AttachmentResult(
+            val.FileName,
+            val.Size,
+            val.Url,
+            val.ContentType
+        ));
     }
 }

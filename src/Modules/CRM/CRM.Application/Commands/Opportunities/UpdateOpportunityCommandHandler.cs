@@ -221,9 +221,7 @@ public sealed partial class UpdateOpportunityCommandHandler
             );
         }
 
-        var effectiveTitle = request.Title is not null
-            ? request.Title.Trim()
-            : opportunity.Title;
+        var effectiveTitle = request.Title is not null ? request.Title.Trim() : opportunity.Title;
         var effectiveEstimatedAmount = request.EstimatedAmount ?? opportunity.EstimatedAmount;
         var effectiveCurrencyCode = request.CurrencyCode is not null
             ? request.CurrencyCode.Trim().ToUpperInvariant()
@@ -233,8 +231,7 @@ public sealed partial class UpdateOpportunityCommandHandler
             : request.TargetCloseDate;
         var effectiveDealKind = request.DealKind ?? opportunity.DealKind;
 
-        var pipeline =
-            await _pipelineRepository.GetByIdWithStagesAsync(opportunity.PipelineId, ct)
+        var pipeline = await _pipelineRepository.GetByIdWithStagesAsync(opportunity.PipelineId, ct)
             ?? await _pipelineRepository.EnsureDefaultPipelineAsync(ct);
 
         var partyGateStage = pipeline

@@ -14,10 +14,7 @@ public sealed record ResetPasswordWithOtpCommand(
     string NewPassword,
     string? TenantId = null,
     string? TenantCode = null
-)
-    : ICommand,
-        IInvalidatesCache,
-        IIdempotentCommand
+) : ICommand, IInvalidatesCache, IIdempotentCommand
 {
     /// <summary>Gets or sets the optimistic concurrency token for the user record.</summary>
     public byte[]? RowVersion { get; set; }

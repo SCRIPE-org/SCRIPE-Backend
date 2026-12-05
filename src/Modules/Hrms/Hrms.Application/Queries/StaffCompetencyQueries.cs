@@ -15,15 +15,20 @@ public sealed record GetStaffCompetenciesQuery(
     string? Search = null,
     string? SortBy = null,
     string? SortDirection = null
-) : IQuery<Result<PagedResult<StaffCompetencyListResponse>>>;
+) : IQuery<Result<PagedResult<StaffCompetencyListResponse>>>, IRequireFeature
+{
+    public string RequiredFeatureName => "Hrms.Enabled";
+}
 
 /// <summary>
 /// Get staffCompetency by ID — cached for 10 minutes
 /// </summary>
 public sealed record GetStaffCompetencyByIdQuery(string Id)
     : IQuery<Result<StaffCompetencyResponse>>,
-        ICacheable
+        ICacheable,
+        IRequireFeature
 {
+    public string RequiredFeatureName => "Hrms.Enabled";
     public string CacheKey => $"StaffCompetencies:{Id}";
     public TimeSpan? Expiration => TimeSpan.FromMinutes(10);
 }

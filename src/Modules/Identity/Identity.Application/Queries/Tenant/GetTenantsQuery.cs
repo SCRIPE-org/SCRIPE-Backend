@@ -8,5 +8,7 @@ public sealed record GetTenantsQuery(
     int Page = 1,
     int PageSize = 20,
     string? Search = null,
-    string? ParentTenantId = null
+    string? ParentTenantId = null,
+    string? SortBy = null,
+    string? SortDirection = null
 ) : IQuery<Result<PagedResult<TenantListResponse>>>;

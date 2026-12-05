@@ -28,7 +28,9 @@ public sealed class RoleAssignmentAndCreationHardeningTests
 {
     private static readonly Guid TenantA = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
     private static readonly Guid PermViewCrmId = Guid.Parse("11111111-1111-1111-1111-111111111111");
-    private static readonly Guid PermEditLeadsId = Guid.Parse("22222222-2222-2222-2222-222222222222");
+    private static readonly Guid PermEditLeadsId = Guid.Parse(
+        "22222222-2222-2222-2222-222222222222"
+    );
     private static readonly Guid RoleId = Guid.Parse("33333333-3333-3333-3333-333333333333");
 
     private static ILocalizer CreateLocalizer()
@@ -170,8 +172,15 @@ public sealed class RoleAssignmentAndCreationHardeningTests
 
         result.IsFailure.Should().BeTrue();
         result.Error.Code.Should().Be(ErrorCodes.InvalidId);
-        await fx.RoleRepo.DidNotReceive().RemoveAllPermissionsDirectAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
-        await fx.RoleRepo.DidNotReceive().AddPermissionsDirectAsync(Arg.Any<IEnumerable<RolePermission>>(), Arg.Any<CancellationToken>());
+        await fx
+            .RoleRepo.DidNotReceive()
+            .RemoveAllPermissionsDirectAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await fx
+            .RoleRepo.DidNotReceive()
+            .AddPermissionsDirectAsync(
+                Arg.Any<IEnumerable<RolePermission>>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -189,8 +198,7 @@ public sealed class RoleAssignmentAndCreationHardeningTests
             .SystemProtectedAdmin()
             .WithPermissions("roles.manage_permissions", "crm.view");
         var fx = CreateAssignFixture(role, caller);
-        fx.PermRepo
-            .GetByIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
+        fx.PermRepo.GetByIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(Array.Empty<Permission>());
 
         var result = await fx.Handler.Handle(
@@ -203,7 +211,9 @@ public sealed class RoleAssignmentAndCreationHardeningTests
 
         result.IsFailure.Should().BeTrue();
         result.Error.Code.Should().Be(ErrorCodes.NotFound);
-        await fx.RoleRepo.DidNotReceive().RemoveAllPermissionsDirectAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await fx
+            .RoleRepo.DidNotReceive()
+            .RemoveAllPermissionsDirectAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -221,13 +231,11 @@ public sealed class RoleAssignmentAndCreationHardeningTests
             .SystemProtectedAdmin()
             .WithPermissions("roles.manage_permissions", "crm.view", "leads.edit");
         var fx = CreateAssignFixture(role, caller);
-        fx.PermRepo
-            .GetByIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
+        fx.PermRepo.GetByIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(new[] { CrmViewPermission(), LeadsEditPermission() });
 
         IReadOnlyList<RolePermission>? persisted = null;
-        fx.RoleRepo
-            .AddPermissionsDirectAsync(
+        fx.RoleRepo.AddPermissionsDirectAsync(
                 Arg.Do<IEnumerable<RolePermission>>(items => persisted = items.ToList()),
                 Arg.Any<CancellationToken>()
             )
@@ -238,7 +246,11 @@ public sealed class RoleAssignmentAndCreationHardeningTests
                 "enc-role",
                 new[]
                 {
-                    new PermissionAssignment("enc-crm-view", "  own_tenant ", ["  salary ", "SALARY", " ", ""]),
+                    new PermissionAssignment(
+                        "enc-crm-view",
+                        "  own_tenant ",
+                        ["  salary ", "SALARY", " ", ""]
+                    ),
                     new PermissionAssignment("enc-leads-edit", "   ", ["  ", ""]),
                 }
             ),
@@ -273,11 +285,9 @@ public sealed class RoleAssignmentAndCreationHardeningTests
             .SystemProtectedAdmin()
             .WithPermissions("roles.manage_permissions", "crm.view");
         var fx = CreateAssignFixture(role, caller);
-        fx.PermRepo
-            .GetByIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
+        fx.PermRepo.GetByIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(new[] { CrmViewPermission() });
-        fx.RoleRepo
-            .AddPermissionsDirectAsync(
+        fx.RoleRepo.AddPermissionsDirectAsync(
                 Arg.Any<IEnumerable<RolePermission>>(),
                 Arg.Any<CancellationToken>()
             )
@@ -293,17 +303,22 @@ public sealed class RoleAssignmentAndCreationHardeningTests
             );
 
         await act.Should().ThrowAsync<InvalidOperationException>();
-        await fx.UnitOfWork
-            .Received(1)
+        await fx
+            .UnitOfWork.Received(1)
             .ExecuteInTransactionAsync(
                 Arg.Any<Func<CancellationToken, Task<Result<bool>>>>(),
                 Arg.Any<CancellationToken>()
             );
-        await fx.RoleAudit
-            .DidNotReceive()
-            .LogPermissionsChangeAsync(Arg.Any<RolePermissionsAuditEvent>(), Arg.Any<CancellationToken>());
+        await fx
+            .RoleAudit.DidNotReceive()
+            .LogPermissionsChangeAsync(
+                Arg.Any<RolePermissionsAuditEvent>(),
+                Arg.Any<CancellationToken>()
+            );
         fx.PermCache.DidNotReceive().InvalidateByRole(Arg.Any<Guid>());
-        await fx.Cache.DidNotReceive().RemoveByPrefixAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await fx
+            .Cache.DidNotReceive()
+            .RemoveByPrefixAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -321,11 +336,9 @@ public sealed class RoleAssignmentAndCreationHardeningTests
             .SystemProtectedAdmin()
             .WithPermissions("roles.manage_permissions", "crm.view");
         var fx = CreateAssignFixture(role, caller);
-        fx.PermRepo
-            .GetByIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
+        fx.PermRepo.GetByIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(new[] { CrmViewPermission() });
-        fx.RolePermRepo
-            .GetByRoleIdAsync(RoleId, Arg.Any<CancellationToken>())
+        fx.RolePermRepo.GetByRoleIdAsync(RoleId, Arg.Any<CancellationToken>())
             .Returns(
                 new List<RolePermission>
                 {
@@ -342,8 +355,7 @@ public sealed class RoleAssignmentAndCreationHardeningTests
             );
 
         RolePermissionsAuditEvent? capturedAudit = null;
-        fx.RoleAudit
-            .LogPermissionsChangeAsync(
+        fx.RoleAudit.LogPermissionsChangeAsync(
                 Arg.Do<RolePermissionsAuditEvent>(e => capturedAudit = e),
                 Arg.Any<CancellationToken>()
             )
@@ -363,8 +375,8 @@ public sealed class RoleAssignmentAndCreationHardeningTests
         capturedAudit.RemovedPermissionIds.Should().BeEmpty();
         capturedAudit.ModifiedPermissionIds.Should().Equal(PermViewCrmId);
 
-        await fx.SecurityAudit
-            .Received(1)
+        await fx
+            .SecurityAudit.Received(1)
             .LogSecurityEventAsync(
                 "role.permissions_scope_or_fls_modified",
                 Arg.Is<string?>(s => s != null && s.Contains("ModifiedPermissions=1")),
@@ -395,7 +407,11 @@ public sealed class RoleAssignmentAndCreationHardeningTests
 
         var securityEvaluator = Substitute.For<ISovereignAccountSecurityEvaluator>();
         securityEvaluator
-            .EvaluateIpAllowlistAsync(Arg.Any<Guid>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
+            .EvaluateIpAllowlistAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<string?>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns((true, (string?)null));
         var behavior = new SovereignAccountSecurityBehavior<CreateRoleCommand, Result<string>>(
             caller,
@@ -412,7 +428,11 @@ public sealed class RoleAssignmentAndCreationHardeningTests
         behaviorResult.IsSuccess.Should().BeTrue();
         await sudoService
             .DidNotReceive()
-            .ValidateCurrentSessionElevationAsync(Arg.Any<Guid>(), Arg.Any<string?>(), Arg.Any<CancellationToken>());
+            .ValidateCurrentSessionElevationAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<string?>(),
+                Arg.Any<CancellationToken>()
+            );
 
         var fx = CreateRoleHandlerFixture(caller, sudoService: sudoService);
         var handlerResult = await fx.Handler.Handle(command, CancellationToken.None);
@@ -420,7 +440,11 @@ public sealed class RoleAssignmentAndCreationHardeningTests
         handlerResult.IsSuccess.Should().BeTrue();
         await sudoService
             .DidNotReceive()
-            .ValidateCurrentSessionElevationAsync(Arg.Any<Guid>(), Arg.Any<string?>(), Arg.Any<CancellationToken>());
+            .ValidateCurrentSessionElevationAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<string?>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -443,7 +467,11 @@ public sealed class RoleAssignmentAndCreationHardeningTests
 
         var sudoService = Substitute.For<ISudoService>();
         sudoService
-            .ValidateCurrentSessionElevationAsync(Arg.Any<Guid>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
+            .ValidateCurrentSessionElevationAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<string?>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(
                 new SudoValidationOutcome(
                     false,
@@ -464,8 +492,15 @@ public sealed class RoleAssignmentAndCreationHardeningTests
 
         result.IsFailure.Should().BeTrue();
         result.Error.Code.Should().Be("Identity.SudoRequired");
-        await fx.RoleRepo.DidNotReceive().AddAsync(Arg.Any<RoleEntity>(), Arg.Any<CancellationToken>());
-        await fx.RoleRepo.DidNotReceive().AddPermissionsDirectAsync(Arg.Any<IEnumerable<RolePermission>>(), Arg.Any<CancellationToken>());
+        await fx
+            .RoleRepo.DidNotReceive()
+            .AddAsync(Arg.Any<RoleEntity>(), Arg.Any<CancellationToken>());
+        await fx
+            .RoleRepo.DidNotReceive()
+            .AddPermissionsDirectAsync(
+                Arg.Any<IEnumerable<RolePermission>>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -473,7 +508,11 @@ public sealed class RoleAssignmentAndCreationHardeningTests
     {
         var sudoService = Substitute.For<ISudoService>();
         sudoService
-            .ValidateCurrentSessionElevationAsync(Arg.Any<Guid>(), "valid-sudo", Arg.Any<CancellationToken>())
+            .ValidateCurrentSessionElevationAsync(
+                Arg.Any<Guid>(),
+                "valid-sudo",
+                Arg.Any<CancellationToken>()
+            )
             .Returns(
                 new SudoValidationOutcome(true, null, null, "totp", DateTime.UtcNow.AddMinutes(10))
             );
@@ -482,16 +521,21 @@ public sealed class RoleAssignmentAndCreationHardeningTests
             .SystemProtectedAdmin()
             .ForTenant(TenantA)
             .WithPermissions("roles.create", "roles.manage_permissions", "crm.view", "leads.edit");
-        var fx = CreateRoleHandlerFixture(caller, sudoService: sudoService, workspaceRequiredPermission: "crm.view");
-        fx.PermRepo
-            .GetByIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
+        var fx = CreateRoleHandlerFixture(
+            caller,
+            sudoService: sudoService,
+            workspaceRequiredPermission: "crm.view"
+        );
+        fx.PermRepo.GetByIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(new[] { CrmViewPermission(), LeadsEditPermission() });
 
         RoleEntity? createdRole = null;
         IReadOnlyList<RolePermission>? createdRolePerms = null;
-        await fx.RoleRepo.AddAsync(Arg.Do<RoleEntity>(r => createdRole = r), Arg.Any<CancellationToken>());
-        fx.RoleRepo
-            .AddPermissionsDirectAsync(
+        await fx.RoleRepo.AddAsync(
+            Arg.Do<RoleEntity>(r => createdRole = r),
+            Arg.Any<CancellationToken>()
+        );
+        fx.RoleRepo.AddPermissionsDirectAsync(
                 Arg.Do<IEnumerable<RolePermission>>(items => createdRolePerms = items.ToList()),
                 Arg.Any<CancellationToken>()
             )
@@ -508,7 +552,10 @@ public sealed class RoleAssignmentAndCreationHardeningTests
             "workspace:crm",
             true,
             new[] { "enc-crm-view" },
-            new[] { new PermissionAssignment("enc-leads-edit", "own_tenant", ["  ssn ", "SSN", ""]) }
+            new[]
+            {
+                new PermissionAssignment("enc-leads-edit", "own_tenant", ["  ssn ", "SSN", ""]),
+            }
         )
         {
             StepUpToken = "valid-sudo",
@@ -522,14 +569,19 @@ public sealed class RoleAssignmentAndCreationHardeningTests
         createdRolePerms.Should().NotBeNull();
         createdRolePerms!.Should().HaveCount(2);
         createdRolePerms.Should().OnlyContain(rp => rp.RoleId == createdRole.Id);
-        createdRolePerms!.Single(rp => rp.PermissionId == PermEditLeadsId).RestrictedFieldsJson.Should().Be("[\"ssn\"]");
+        createdRolePerms!
+            .Single(rp => rp.PermissionId == PermEditLeadsId)
+            .RestrictedFieldsJson.Should()
+            .Be("[\"ssn\"]");
 
         fx.PermCache.Received(1).InvalidateByRole(createdRole.Id);
         await fx.Cache.Received(1).RemoveByPrefixAsync("Roles:", Arg.Any<CancellationToken>());
-        await fx.Cache.Received(1).RemoveByPrefixAsync("Permissions:", Arg.Any<CancellationToken>());
+        await fx
+            .Cache.Received(1)
+            .RemoveByPrefixAsync("Permissions:", Arg.Any<CancellationToken>());
         await fx.NavStamp.Received(1).BumpTenantAsync(TenantA, Arg.Any<CancellationToken>());
-        await fx.RoleAudit
-            .Received(1)
+        await fx
+            .RoleAudit.Received(1)
             .LogPermissionsChangeAsync(
                 Arg.Is<RolePermissionsAuditEvent>(e =>
                     e.RoleId == createdRole.Id && e.AddedPermissionIds.Count == 2
@@ -543,16 +595,21 @@ public sealed class RoleAssignmentAndCreationHardeningTests
     {
         var sudoService = Substitute.For<ISudoService>();
         sudoService
-            .ValidateCurrentSessionElevationAsync(Arg.Any<Guid>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
-            .Returns(new SudoValidationOutcome(true, null, null, "totp", DateTime.UtcNow.AddMinutes(10)));
+            .ValidateCurrentSessionElevationAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<string?>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                new SudoValidationOutcome(true, null, null, "totp", DateTime.UtcNow.AddMinutes(10))
+            );
 
         var caller = FakeCurrentUser
             .SystemProtectedAdmin()
             .ForTenant(TenantA)
             .WithPermissions("roles.create", "roles.manage_permissions", "crm.view");
         var fx = CreateRoleHandlerFixture(caller, sudoService: sudoService);
-        fx.PermRepo
-            .GetByIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
+        fx.PermRepo.GetByIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(new[] { CrmViewPermission(platformOnly: true) });
 
         var platformRes = await fx.Handler.Handle(
@@ -574,11 +631,9 @@ public sealed class RoleAssignmentAndCreationHardeningTests
         platformRes.IsFailure.Should().BeTrue();
         platformRes.Error.Code.Should().Be(ErrorCodes.PermissionEscalation);
 
-        fx.PermRepo
-            .GetByIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
+        fx.PermRepo.GetByIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(new[] { CrmViewPermission(platformOnly: false) });
-        fx.RequiredFields
-            .GetRequiredFieldKeysAsync("crm", Arg.Any<CancellationToken>())
+        fx.RequiredFields.GetRequiredFieldKeysAsync("crm", Arg.Any<CancellationToken>())
             .Returns(new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "leadName" });
 
         var r6Res = await fx.Handler.Handle(
@@ -600,7 +655,9 @@ public sealed class RoleAssignmentAndCreationHardeningTests
 
         r6Res.IsFailure.Should().BeTrue();
         r6Res.Error.Code.Should().Be(ErrorCodes.ValidationFailed);
-        await fx.RoleRepo.DidNotReceive().AddAsync(Arg.Any<RoleEntity>(), Arg.Any<CancellationToken>());
+        await fx
+            .RoleRepo.DidNotReceive()
+            .AddAsync(Arg.Any<RoleEntity>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -608,8 +665,14 @@ public sealed class RoleAssignmentAndCreationHardeningTests
     {
         var sudoService = Substitute.For<ISudoService>();
         sudoService
-            .ValidateCurrentSessionElevationAsync(Arg.Any<Guid>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
-            .Returns(new SudoValidationOutcome(true, null, null, "totp", DateTime.UtcNow.AddMinutes(10)));
+            .ValidateCurrentSessionElevationAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<string?>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                new SudoValidationOutcome(true, null, null, "totp", DateTime.UtcNow.AddMinutes(10))
+            );
 
         var caller = FakeCurrentUser
             .Authenticated()
@@ -643,7 +706,11 @@ public sealed class RoleAssignmentAndCreationHardeningTests
             .GetWithRolesAsync(caller.Id!.Value, Arg.Any<CancellationToken>())
             .Returns(delegatedAdmin);
 
-        var fx = CreateRoleHandlerFixture(caller, sudoService: sudoService, adminRepository: adminRepo);
+        var fx = CreateRoleHandlerFixture(
+            caller,
+            sudoService: sudoService,
+            adminRepository: adminRepo
+        );
 
         var command = new CreateRoleCommand(
             "Delegated Escalation",
@@ -668,9 +735,18 @@ public sealed class RoleAssignmentAndCreationHardeningTests
         await sudoService
             .DidNotReceiveWithAnyArgs()
             .ValidateCurrentSessionElevationAsync(default, default, default);
-        await fx.PermRepo.DidNotReceive().GetByIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>());
-        await fx.RoleRepo.DidNotReceive().AddAsync(Arg.Any<RoleEntity>(), Arg.Any<CancellationToken>());
-        await fx.RoleRepo.DidNotReceive().AddPermissionsDirectAsync(Arg.Any<IEnumerable<RolePermission>>(), Arg.Any<CancellationToken>());
+        await fx
+            .PermRepo.DidNotReceive()
+            .GetByIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>());
+        await fx
+            .RoleRepo.DidNotReceive()
+            .AddAsync(Arg.Any<RoleEntity>(), Arg.Any<CancellationToken>());
+        await fx
+            .RoleRepo.DidNotReceive()
+            .AddPermissionsDirectAsync(
+                Arg.Any<IEnumerable<RolePermission>>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -699,9 +775,18 @@ public sealed class RoleAssignmentAndCreationHardeningTests
 
         result.IsFailure.Should().BeTrue();
         result.Error.Code.Should().Be(ErrorCodes.InternalError);
-        await fx.PermRepo.DidNotReceive().GetByIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>());
-        await fx.RoleRepo.DidNotReceive().AddAsync(Arg.Any<RoleEntity>(), Arg.Any<CancellationToken>());
-        await fx.RoleRepo.DidNotReceive().AddPermissionsDirectAsync(Arg.Any<IEnumerable<RolePermission>>(), Arg.Any<CancellationToken>());
+        await fx
+            .PermRepo.DidNotReceive()
+            .GetByIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>());
+        await fx
+            .RoleRepo.DidNotReceive()
+            .AddAsync(Arg.Any<RoleEntity>(), Arg.Any<CancellationToken>());
+        await fx
+            .RoleRepo.DidNotReceive()
+            .AddPermissionsDirectAsync(
+                Arg.Any<IEnumerable<RolePermission>>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     private static (
@@ -745,7 +830,14 @@ public sealed class RoleAssignmentAndCreationHardeningTests
 
         tenantRepo
             .GetByIdAsync(TenantA, Arg.Any<CancellationToken>())
-            .Returns(new Tenant { Id = TenantA, Code = "TA", Name = "Tenant A" });
+            .Returns(
+                new Tenant
+                {
+                    Id = TenantA,
+                    Code = "TA",
+                    Name = "Tenant A",
+                }
+            );
         quota.CanCreateRoleAsync(TenantA, Arg.Any<CancellationToken>()).Returns(Result.Success());
         dataScope
             .GetAccessibleTenantIdsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())

@@ -41,8 +41,20 @@ public sealed class OperationalScopeAndMembershipHardeningTests
         await using var db = new SqlServerIdentityDbContext(options, new DatabaseOptions());
 
         db.Tenants.AddRange(
-            new Tenant { Id = homeTenantId, Name = "Home", Code = "HOME", IsActive = true },
-            new Tenant { Id = memberTenantId, Name = "Member", Code = "MEMB", IsActive = true }
+            new Tenant
+            {
+                Id = homeTenantId,
+                Name = "Home",
+                Code = "HOME",
+                IsActive = true,
+            },
+            new Tenant
+            {
+                Id = memberTenantId,
+                Name = "Member",
+                Code = "MEMB",
+                IsActive = true,
+            }
         );
         db.Admins.Add(
             new Admin
@@ -56,12 +68,36 @@ public sealed class OperationalScopeAndMembershipHardeningTests
             }
         );
         db.Permissions.AddRange(
-            new Permission { Id = permViewId, Resource = "employees", Action = "view", IsActive = true },
-            new Permission { Id = permDeleteId, Resource = "employees", Action = "delete", IsActive = true }
+            new Permission
+            {
+                Id = permViewId,
+                Resource = "employees",
+                Action = "view",
+                IsActive = true,
+            },
+            new Permission
+            {
+                Id = permDeleteId,
+                Resource = "employees",
+                Action = "delete",
+                IsActive = true,
+            }
         );
         db.TenantPermissions.AddRange(
-            new TenantPermission { Id = Guid.NewGuid(), TenantId = memberTenantId, PermissionId = permViewId, IsActive = true },
-            new TenantPermission { Id = Guid.NewGuid(), TenantId = memberTenantId, PermissionId = permDeleteId, IsActive = true }
+            new TenantPermission
+            {
+                Id = Guid.NewGuid(),
+                TenantId = memberTenantId,
+                PermissionId = permViewId,
+                IsActive = true,
+            },
+            new TenantPermission
+            {
+                Id = Guid.NewGuid(),
+                TenantId = memberTenantId,
+                PermissionId = permDeleteId,
+                IsActive = true,
+            }
         );
         db.Roles.AddRange(
             new Role
@@ -86,12 +122,34 @@ public sealed class OperationalScopeAndMembershipHardeningTests
             }
         );
         db.RolePermissions.AddRange(
-            new RolePermission { Id = Guid.NewGuid(), RoleId = tenantSuperRoleId, PermissionId = permDeleteId },
-            new RolePermission { Id = Guid.NewGuid(), RoleId = normalRoleId, PermissionId = permViewId }
+            new RolePermission
+            {
+                Id = Guid.NewGuid(),
+                RoleId = tenantSuperRoleId,
+                PermissionId = permDeleteId,
+            },
+            new RolePermission
+            {
+                Id = Guid.NewGuid(),
+                RoleId = normalRoleId,
+                PermissionId = permViewId,
+            }
         );
         db.AdminRoles.AddRange(
-            new AdminRole { Id = Guid.NewGuid(), AdminId = adminId, RoleId = tenantSuperRoleId, IsActive = true },
-            new AdminRole { Id = Guid.NewGuid(), AdminId = adminId, RoleId = normalRoleId, IsActive = true }
+            new AdminRole
+            {
+                Id = Guid.NewGuid(),
+                AdminId = adminId,
+                RoleId = tenantSuperRoleId,
+                IsActive = true,
+            },
+            new AdminRole
+            {
+                Id = Guid.NewGuid(),
+                AdminId = adminId,
+                RoleId = normalRoleId,
+                IsActive = true,
+            }
         );
         db.UserGroups.Add(
             new UserGroup
@@ -105,7 +163,12 @@ public sealed class OperationalScopeAndMembershipHardeningTests
             }
         );
         db.AdminUserGroups.Add(
-            new AdminUserGroup { Id = Guid.NewGuid(), AdminId = adminId, UserGroupId = homeGroupId }
+            new AdminUserGroup
+            {
+                Id = Guid.NewGuid(),
+                AdminId = adminId,
+                UserGroupId = homeGroupId,
+            }
         );
         db.UserGroupRestrictions.Add(
             new UserGroupRestriction
@@ -170,11 +233,14 @@ public sealed class OperationalScopeAndMembershipHardeningTests
         ids.TryDecrypt("foreign-site").Returns(foreignSiteId);
         ids.TryDecrypt("restricted-site").Returns(outOfScopeSiteId);
 
-        admins.GetByIdAsync(peerId, Arg.Any<CancellationToken>())
+        admins
+            .GetByIdAsync(peerId, Arg.Any<CancellationToken>())
             .Returns(new Admin { Id = peerId, TenantId = tenantId });
-        verifier.VerifyAsync(tenantId, "Site", foreignSiteId, Arg.Any<CancellationToken>())
+        verifier
+            .VerifyAsync(tenantId, "Site", foreignSiteId, Arg.Any<CancellationToken>())
             .Returns(new OperationalScopeTargetOwnershipResult(false));
-        verifier.VerifyAsync(tenantId, "Site", outOfScopeSiteId, Arg.Any<CancellationToken>())
+        verifier
+            .VerifyAsync(tenantId, "Site", outOfScopeSiteId, Arg.Any<CancellationToken>())
             .Returns(
                 new OperationalScopeTargetOwnershipResult(
                     true,
@@ -202,15 +268,33 @@ public sealed class OperationalScopeAndMembershipHardeningTests
         );
 
         var selfRes = await handler.Handle(
-            new GrantOperationalScopeCommand("self", OperationalScopeTargetKind.Site, "restricted-site", "self", null),
+            new GrantOperationalScopeCommand(
+                "self",
+                OperationalScopeTargetKind.Site,
+                "restricted-site",
+                "self",
+                null
+            ),
             CancellationToken.None
         );
         var foreignRes = await handler.Handle(
-            new GrantOperationalScopeCommand("peer", OperationalScopeTargetKind.Site, "foreign-site", "cross", null),
+            new GrantOperationalScopeCommand(
+                "peer",
+                OperationalScopeTargetKind.Site,
+                "foreign-site",
+                "cross",
+                null
+            ),
             CancellationToken.None
         );
         var ceilingRes = await handler.Handle(
-            new GrantOperationalScopeCommand("peer", OperationalScopeTargetKind.Site, "restricted-site", "escalate", null),
+            new GrantOperationalScopeCommand(
+                "peer",
+                OperationalScopeTargetKind.Site,
+                "restricted-site",
+                "escalate",
+                null
+            ),
             CancellationToken.None
         );
 
@@ -255,39 +339,93 @@ public sealed class OperationalScopeAndMembershipHardeningTests
         ids.TryDecrypt("grant").Returns(grantId);
         ids.Encrypt(Arg.Any<Guid>()).Returns("enc-grant");
 
-        admins.GetByIdIgnoreFiltersAsync(unprotectedSuperId, Arg.Any<CancellationToken>())
-            .Returns(new Admin { Id = unprotectedSuperId, IsActive = true, IsSuperAdmin = true, IsProtected = false, TenantId = null });
-        admins.GetWithRolesAsync(unprotectedSuperId, Arg.Any<CancellationToken>())
+        admins
+            .GetByIdIgnoreFiltersAsync(unprotectedSuperId, Arg.Any<CancellationToken>())
+            .Returns(
+                new Admin
+                {
+                    Id = unprotectedSuperId,
+                    IsActive = true,
+                    IsSuperAdmin = true,
+                    IsProtected = false,
+                    TenantId = null,
+                }
+            );
+        admins
+            .GetWithRolesAsync(unprotectedSuperId, Arg.Any<CancellationToken>())
             .Returns(new Admin { Id = unprotectedSuperId, AdminRoles = [] });
-        admins.GetByIdAsync(peerId, Arg.Any<CancellationToken>())
+        admins
+            .GetByIdAsync(peerId, Arg.Any<CancellationToken>())
             .Returns(new Admin { Id = peerId, TenantId = tenantId });
-        verifier.VerifyAsync(tenantId, "Site", siteId, Arg.Any<CancellationToken>())
-            .Returns(new OperationalScopeTargetOwnershipResult(true, new OperationalScopeTarget(siteId, Guid.Empty, Guid.Empty)));
-        grants.GetByIdAsync(grantId, Arg.Any<CancellationToken>())
-            .Returns(new OperationalScopeGrant { Id = grantId, AdminId = peerId, TenantId = tenantId, IsRevoked = false });
+        verifier
+            .VerifyAsync(tenantId, "Site", siteId, Arg.Any<CancellationToken>())
+            .Returns(
+                new OperationalScopeTargetOwnershipResult(
+                    true,
+                    new OperationalScopeTarget(siteId, Guid.Empty, Guid.Empty)
+                )
+            );
+        grants
+            .GetByIdAsync(grantId, Arg.Any<CancellationToken>())
+            .Returns(
+                new OperationalScopeGrant
+                {
+                    Id = grantId,
+                    AdminId = peerId,
+                    TenantId = tenantId,
+                    IsRevoked = false,
+                }
+            );
 
         var grantHandler = new GrantOperationalScopeCommandHandler(
-            grants, admins, memberships, uow, currentUser, ids, localizer,
-            targetVerifiers: [verifier], scopeCacheStamp: stamp
+            grants,
+            admins,
+            memberships,
+            uow,
+            currentUser,
+            ids,
+            localizer,
+            targetVerifiers: [verifier],
+            scopeCacheStamp: stamp
         );
         var revokeHandler = new RevokeOperationalScopeCommandHandler(
-            grants, uow, currentUser, ids, localizer, stamp
+            grants,
+            uow,
+            currentUser,
+            ids,
+            localizer,
+            stamp
         );
 
         var deniedCtx = await grantHandler.Handle(
-            new GrantOperationalScopeCommand("unprotected-super", OperationalScopeTargetKind.TenantContext, "tenant", "incident", DateTime.UtcNow.AddHours(1)),
+            new GrantOperationalScopeCommand(
+                "unprotected-super",
+                OperationalScopeTargetKind.TenantContext,
+                "tenant",
+                "incident",
+                DateTime.UtcNow.AddHours(1)
+            ),
             CancellationToken.None
         );
         deniedCtx.IsFailure.Should().BeTrue();
         deniedCtx.Error.Code.Should().Be(ErrorCodes.NotFound);
 
         var granted = await grantHandler.Handle(
-            new GrantOperationalScopeCommand("peer", OperationalScopeTargetKind.Site, "site", "shift", null),
+            new GrantOperationalScopeCommand(
+                "peer",
+                OperationalScopeTargetKind.Site,
+                "site",
+                "shift",
+                null
+            ),
             CancellationToken.None
         );
         granted.IsSuccess.Should().BeTrue();
 
-        var revoked = await revokeHandler.Handle(new RevokeOperationalScopeCommand("grant"), CancellationToken.None);
+        var revoked = await revokeHandler.Handle(
+            new RevokeOperationalScopeCommand("grant"),
+            CancellationToken.None
+        );
         revoked.IsSuccess.Should().BeTrue();
 
         await stamp.Received(2).BumpAsync(peerId, tenantId, Arg.Any<CancellationToken>());

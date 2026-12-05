@@ -1293,9 +1293,7 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
         permInternal.Error.Type.Should().Be(ErrorType.Forbidden);
 
         // Commercial tenant checks pass
-        (await guardian.ValidateTenantDeletion(commercialTenant.Id))
-            .IsSuccess.Should()
-            .BeTrue();
+        (await guardian.ValidateTenantDeletion(commercialTenant.Id)).IsSuccess.Should().BeTrue();
         (await guardian.ValidateTenantDeactivation(commercialTenant.Id, false))
             .IsSuccess.Should()
             .BeTrue();

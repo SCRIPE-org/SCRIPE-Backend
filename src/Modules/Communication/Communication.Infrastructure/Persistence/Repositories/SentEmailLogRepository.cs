@@ -239,16 +239,19 @@ public sealed class SentEmailLogRepository
 
         var result = new Dictionary<string, int>
         {
-            ["Sent"] =
-                statusCounts.FirstOrDefault(s => s.Status == EmailDeliveryStatus.Sent)?.Count ?? 0,
-            ["Failed"] =
-                statusCounts.FirstOrDefault(s => s.Status == EmailDeliveryStatus.Failed)?.Count
+            ["Sent"] = statusCounts.FirstOrDefault(s => s.Status == EmailDeliveryStatus.Sent)?.Count
                 ?? 0,
-            ["Pending"] =
-                statusCounts.FirstOrDefault(s => s.Status == EmailDeliveryStatus.Pending)?.Count
+            ["Failed"] = statusCounts
+                .FirstOrDefault(s => s.Status == EmailDeliveryStatus.Failed)
+                ?.Count
                 ?? 0,
-            ["Cancelled"] =
-                statusCounts.FirstOrDefault(s => s.Status == EmailDeliveryStatus.Cancelled)?.Count
+            ["Pending"] = statusCounts
+                .FirstOrDefault(s => s.Status == EmailDeliveryStatus.Pending)
+                ?.Count
+                ?? 0,
+            ["Cancelled"] = statusCounts
+                .FirstOrDefault(s => s.Status == EmailDeliveryStatus.Cancelled)
+                ?.Count
                 ?? 0,
         };
 

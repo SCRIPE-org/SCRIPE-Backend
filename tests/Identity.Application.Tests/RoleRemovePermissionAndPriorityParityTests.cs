@@ -65,10 +65,7 @@ public sealed class RoleRemovePermissionAndPriorityParityTests
             NameAr = "دور مخصص",
             Priority = 50,
             IsActive = true,
-            RolePermissions =
-            [
-                new RolePermission { RoleId = roleId, PermissionId = permissionId },
-            ],
+            RolePermissions = [new RolePermission { RoleId = roleId, PermissionId = permissionId }],
         };
 
         var roleRepo = Substitute.For<IRoleRepository>();

@@ -35,8 +35,8 @@ public sealed record ResourceGraph
     public ResourceGraph(Guid resourceId, IReadOnlyList<Guid> affectedResourceIds)
     {
         ResourceId = resourceId;
-        AffectedResourceIds =
-            affectedResourceIds ?? throw new ArgumentNullException(nameof(affectedResourceIds));
+        AffectedResourceIds = affectedResourceIds
+            ?? throw new ArgumentNullException(nameof(affectedResourceIds));
     }
 
     /// <summary>Builds the thin pass-through graph for a Slice B leaf resource — no real graph

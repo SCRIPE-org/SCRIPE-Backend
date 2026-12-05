@@ -86,11 +86,10 @@ public static class SeedingEnvironmentGuard
     )
     {
         var devRequested =
-            Array.Exists(
-                args,
-                arg =>
-                    arg.Equals("--seed-dev", StringComparison.OrdinalIgnoreCase)
-                    || arg.StartsWith("--seed-dev=", StringComparison.OrdinalIgnoreCase)
+            Array.Exists(args, arg =>
+                arg.Equals("--seed-dev", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--seed-dev=", StringComparison.OrdinalIgnoreCase)
+                || arg.Equals("--seed-uat-academy", StringComparison.OrdinalIgnoreCase)
             )
             || configuration?.GetValue<bool>("SeedDatabase:SeedDevData", false) == true
             || configuration?.GetValue<bool>("SeedDatabase:IncludeDevData", false) == true;
@@ -100,9 +99,8 @@ public static class SeedingEnvironmentGuard
             EnsureDevSeedingAllowed(hostEnvironment, configuration);
         }
 
-        var resetRequested = Array.Exists(
-            args,
-            arg => arg.Equals("--seed-reset", StringComparison.OrdinalIgnoreCase)
+        var resetRequested = Array.Exists(args, arg =>
+            arg.Equals("--seed-reset", StringComparison.OrdinalIgnoreCase)
         );
         if (resetRequested)
         {

@@ -91,15 +91,29 @@ public sealed class GetRolesQueryHandler
         }
 
         // For roles: include global roles (TenantId = null) + roles in accessible tenants
-        var (items, totalCount) = await _roleRepository.GetPagedAsync(
-            request.Page,
-            request.PageSize,
-            tenantId,
-            request.Search,
-            accessibleTenantIds,
-            request.Strict,
-            ct
-        );
+        var (items, totalCount) =
+            string.IsNullOrWhiteSpace(request.SortBy)
+            && string.IsNullOrWhiteSpace(request.SortDirection)
+                ? await _roleRepository.GetPagedAsync(
+                    request.Page,
+                    request.PageSize,
+                    tenantId,
+                    request.Search,
+                    accessibleTenantIds,
+                    request.Strict,
+                    ct
+                )
+                : await _roleRepository.GetPagedAsync(
+                    request.Page,
+                    request.PageSize,
+                    tenantId,
+                    request.Search,
+                    accessibleTenantIds,
+                    request.Strict,
+                    request.SortBy,
+                    request.SortDirection,
+                    ct
+                );
 
         var dtos = _mapper.Map<List<RoleListItemResponse>>(items);
         return new PagedResult<RoleListItemResponse>(

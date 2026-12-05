@@ -37,11 +37,7 @@ internal static class CentralFederationSecretValidator
         ValidateHostHardening(configuration, errors);
         ValidateSamlAuthority(configuration, errors);
         ValidateFederationFlagCoherence(configuration, errors);
-        ValidateSessionRelaySecret(
-            configuration,
-            errors,
-            isConfiguredInProductionAppSettings
-        );
+        ValidateSessionRelaySecret(configuration, errors, isConfiguredInProductionAppSettings);
     }
 
     private static void ValidateHostHardening(IConfiguration configuration, List<string> errors)
@@ -99,8 +95,9 @@ internal static class CentralFederationSecretValidator
         List<string> errors
     )
     {
-        var federation =
-            configuration.GetSection(CentralFederationOptions.SectionName).Get<CentralFederationOptions>()
+        var federation = configuration
+            .GetSection(CentralFederationOptions.SectionName)
+            .Get<CentralFederationOptions>()
             ?? new CentralFederationOptions();
 
         if (federation.EnableCentralNativeAndPasskeyMigration)
@@ -116,9 +113,13 @@ internal static class CentralFederationSecretValidator
         if (federation.EnableUnifiedHandoffTicket)
             activeSubFlags.Add(nameof(CentralFederationOptions.EnableUnifiedHandoffTicket));
         if (federation.EnableDynamicVerifiedDomainCorsAndCsrf)
-            activeSubFlags.Add(nameof(CentralFederationOptions.EnableDynamicVerifiedDomainCorsAndCsrf));
+            activeSubFlags.Add(
+                nameof(CentralFederationOptions.EnableDynamicVerifiedDomainCorsAndCsrf)
+            );
         if (federation.EnableCustomDomainFirstPartySessionRelay)
-            activeSubFlags.Add(nameof(CentralFederationOptions.EnableCustomDomainFirstPartySessionRelay));
+            activeSubFlags.Add(
+                nameof(CentralFederationOptions.EnableCustomDomainFirstPartySessionRelay)
+            );
         if (federation.DecoupleIdpInteractiveFrontendUrl)
             activeSubFlags.Add(nameof(CentralFederationOptions.DecoupleIdpInteractiveFrontendUrl));
 

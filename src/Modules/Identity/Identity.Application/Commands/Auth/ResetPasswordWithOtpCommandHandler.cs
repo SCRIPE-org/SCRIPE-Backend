@@ -148,7 +148,12 @@ public sealed class ResetPasswordWithOtpCommandHandler
 
         var otpId = peekResult.OtpId.Value;
         var auditDetail = JsonSerializer.Serialize(
-            new { UserId = user.Id, TenantId = user.TenantId, Method = "otp" }
+            new
+            {
+                UserId = user.Id,
+                TenantId = user.TenantId,
+                Method = "otp",
+            }
         );
         var displayName = user.FirstName ?? user.Username;
         var username = user.Username;

@@ -76,8 +76,7 @@ public static class AnalyticsExportRedactionHelper
         var hideMrrContraction = IsAny(restricted, "contraction", "mrrContraction");
         var hideMrrChurn = IsAny(restricted, "churn", "mrrChurn");
         var hideMrrReactivation = IsAny(restricted, "reactivation", "mrrReactivation");
-        var hideNetChange =
-            IsAny(restricted, "netChange") || hideMrrStart || hideMrrEnd;
+        var hideNetChange = IsAny(restricted, "netChange") || hideMrrStart || hideMrrEnd;
 
         var hideCohorts = IsAny(restricted, "cohortRows", "cohorts", "retention");
 
@@ -92,9 +91,12 @@ public static class AnalyticsExportRedactionHelper
         var hideAdminLogins = IsAny(restricted, "adminLoginCount");
 
         var hideForecast = IsAny(restricted, "forecastPoints", "forecast", "projected");
-        var hideProj3 = hideForecast || IsAny(restricted, "projectedMrr3Months", "currentMrr", "mrr");
-        var hideProj6 = hideForecast || IsAny(restricted, "projectedMrr6Months", "currentMrr", "mrr");
-        var hideProj12 = hideForecast || IsAny(restricted, "projectedMrr12Months", "currentMrr", "mrr");
+        var hideProj3 =
+            hideForecast || IsAny(restricted, "projectedMrr3Months", "currentMrr", "mrr");
+        var hideProj6 =
+            hideForecast || IsAny(restricted, "projectedMrr6Months", "currentMrr", "mrr");
+        var hideProj12 =
+            hideForecast || IsAny(restricted, "projectedMrr12Months", "currentMrr", "mrr");
 
         IReadOnlyList<MrrMovementPoint> movements = hideMrrMovements
             ? Array.Empty<MrrMovementPoint>()

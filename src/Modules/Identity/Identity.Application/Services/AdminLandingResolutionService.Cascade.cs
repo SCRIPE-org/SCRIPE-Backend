@@ -164,8 +164,7 @@ public sealed partial class AdminLandingResolutionService
                     || skippedRoleFallback
                     || defaultRoleFallback
                     || defaultWinner.WasEntryFallbackApplied;
-                var reason =
-                    prefFallbackReason
+                var reason = prefFallbackReason
                     ?? skippedRoleReason
                     ?? defaultRoleReason
                     ?? defaultWinner.EntryFallbackReason;

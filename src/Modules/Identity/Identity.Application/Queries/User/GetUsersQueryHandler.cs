@@ -51,14 +51,27 @@ public sealed class GetUsersQueryHandler
             ct
         );
 
-        var (items, totalCount) = await _userRepository.GetPagedAsync(
-            request.Page,
-            request.PageSize,
-            request.Search,
-            request.IsActive,
-            accessibleTenantIds,
-            ct
-        );
+        var (items, totalCount) =
+            string.IsNullOrWhiteSpace(request.SortBy)
+            && string.IsNullOrWhiteSpace(request.SortDirection)
+                ? await _userRepository.GetPagedAsync(
+                    request.Page,
+                    request.PageSize,
+                    request.Search,
+                    request.IsActive,
+                    accessibleTenantIds,
+                    ct
+                )
+                : await _userRepository.GetPagedAsync(
+                    request.Page,
+                    request.PageSize,
+                    request.Search,
+                    request.IsActive,
+                    accessibleTenantIds,
+                    request.SortBy,
+                    request.SortDirection,
+                    ct
+                );
 
         var dtos = _mapper.Map<List<UserListResponse>>(items);
         return new PagedResult<UserListResponse>(dtos, totalCount, request.Page, request.PageSize);

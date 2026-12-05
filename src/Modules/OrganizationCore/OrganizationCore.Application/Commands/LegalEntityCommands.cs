@@ -41,7 +41,7 @@ public sealed record UpdateLegalEntityCommand(
     public string[] CachePrefixesToInvalidate => ["LegalEntities:"];
 
     /// <summary>
-    /// FLS write-path enforcement resource key -- matches the "legalentities" key
+    /// FLS write-path enforcement resource key -- matches the "legal-entities" key
     /// <c>RestrictedFieldsAuthorizationFilter</c> derives from <c>LegalEntitiesController</c>.
     /// Guards <c>Name</c> and <c>RegistrationNumber</c>. <see cref="DefaultTimeZone"/> is
     /// locale/config, not a restrictable business field, so it is intentionally out of scope
@@ -52,7 +52,7 @@ public sealed record UpdateLegalEntityCommand(
     /// it -- the same patch-safety trade-off <c>UpdateAdminCommand</c> documents for its own
     /// restricted fields.
     /// </summary>
-    public string RestrictableResource => "legalentities";
+    public string RestrictableResource => "legal-entities";
 }
 
 /// <summary>

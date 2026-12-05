@@ -170,8 +170,7 @@ public sealed class CustomFieldBatchDataExchangeBridge : ICustomFieldBatchDataEx
         var missingOrInvalidEncryptionKey = false;
         if (hasAuthorizedConfidentialDefs)
         {
-            var tenantId =
-                _currentUser.EffectiveTenantId
+            var tenantId = _currentUser.EffectiveTenantId
                 ?? _currentUser.TenantId
                 ?? DataExchangeAmbientContext.Current?.ContextTenantId
                 ?? Guid.Empty;
@@ -437,8 +436,7 @@ public sealed class CustomFieldBatchDataExchangeBridge : ICustomFieldBatchDataEx
             .GroupBy(v => (v.OwnerEntityId, v.CustomFieldId))
             .ToDictionary(g => g.Key, g => g.OrderByDescending(v => v.TenantId.HasValue).First());
 
-        var tenantId =
-            _currentUser.EffectiveTenantId
+        var tenantId = _currentUser.EffectiveTenantId
             ?? _currentUser.TenantId
             ?? DataExchangeAmbientContext.Current?.ContextTenantId
             ?? Guid.Empty;

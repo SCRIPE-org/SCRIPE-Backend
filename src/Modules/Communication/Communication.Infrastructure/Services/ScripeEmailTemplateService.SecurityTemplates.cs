@@ -172,7 +172,10 @@ public sealed partial class ScripeEmailTemplateService
                     "تم تغيير كلمة المرور",
                     "تأكيد لسجلاتك الأمنية",
                     P($"مرحبًا {Strong(H(userName))}،", rtl: true)
-                        + P("يؤكد هذا البريد أنه تم تغيير كلمة مرور حسابك في SCRIPE للتو.", rtl: true)
+                        + P(
+                            "يؤكد هذا البريد أنه تم تغيير كلمة مرور حسابك في SCRIPE للتو.",
+                            rtl: true
+                        )
                         + Callout(
                             "إذا لم تكن أنت من قام بهذا التغيير، تواصل مع الدعم فورًا — قد يكون حسابك معرضًا للخطر.",
                             EmailTone.Danger,

@@ -59,11 +59,10 @@ public sealed class GetSchedulableResourcesQueryHandler
         CancellationToken ct
     )
     {
-        var publicProfileIds =
-            request
-                .FacilityResourceProfileIds?.Where(id => !string.IsNullOrWhiteSpace(id))
-                .Distinct(StringComparer.Ordinal)
-                .ToArray()
+        var publicProfileIds = request
+            .FacilityResourceProfileIds?.Where(id => !string.IsNullOrWhiteSpace(id))
+            .Distinct(StringComparer.Ordinal)
+            .ToArray()
             ?? [];
 
         if (publicProfileIds.Length > MaxFacilityResourceProfileFilters)
@@ -107,14 +106,27 @@ public sealed class GetSchedulableResourcesQueryHandler
         var page = Math.Max(1, request.Page);
         var pageSize = Math.Clamp(request.PageSize, 1, 100);
 
-        var (items, totalCount) = await _repository.GetPagedAsync(
-            page,
-            pageSize,
-            request.Search,
-            profileIds,
-            allowedIds,
-            ct
-        );
+        var (items, totalCount) =
+            string.IsNullOrWhiteSpace(request.SortBy)
+            && string.IsNullOrWhiteSpace(request.SortDirection)
+                ? await _repository.GetPagedAsync(
+                    page,
+                    pageSize,
+                    request.Search,
+                    profileIds,
+                    allowedIds,
+                    ct
+                )
+                : await _repository.GetPagedAsync(
+                    page,
+                    pageSize,
+                    request.Search,
+                    profileIds,
+                    allowedIds,
+                    request.SortBy,
+                    request.SortDirection,
+                    ct
+                );
 
         var dtos = items.Select(x => x.ToListResponse(_secureIds)).ToList();
         return new PagedResult<SchedulableResourceListResponse>(dtos, totalCount, page, pageSize);

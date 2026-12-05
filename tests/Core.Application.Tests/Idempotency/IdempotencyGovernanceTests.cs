@@ -467,6 +467,7 @@ public sealed class IdempotencyGovernanceTests
             typeof(Plugins.Application.Commands.Auth.ExchangePluginToken.ExchangePluginTokenCommand),
             typeof(Core.Application.Features.Webhooks.Commands.CreateWebhookSubscriptionCommand),
             typeof(Core.Application.Features.Webhooks.Commands.RotateWebhookSecretCommand),
+            typeof(Academy.Application.Commands.RotateAthleteQrCommand),
         };
 
         foreach (var type in secretCommandTypes)
@@ -528,6 +529,7 @@ public sealed class IdempotencyGovernanceTests
             "photourl",
             "sourcecode",
             "commercialtiercode",
+            "sportcode",
             "count",
             "linked",
         };
@@ -585,6 +587,31 @@ public sealed class IdempotencyGovernanceTests
             "ReplacePipelineStageCommand",
             "UpdateDefaultPipelineCommand",
             "UpdatePipelineCommand",
+            // Academy: Operational metadata (curriculum codes/URLs/IDs, not credentials)
+            "CreateProgramCommand",
+            "PublishProgramCommand",
+            "CreateTrainingGroupCommand",
+            "UpdateTrainingGroupCommand",
+            // HRMS: Operational codes, leave/compensation codes, and interview venue metadata (not credentials)
+            "SetOpeningBalanceCommand",
+            "CalculateAnnualEntitlementCommand",
+            "SubmitLeaveRequestCommand",
+            "ApproveLeaveRequestCommand",
+            "RejectLeaveRequestCommand",
+            "CancelLeaveRequestCommand",
+            "CreateLeaveTypeCommand",
+            "UpdateLeaveTypeCommand",
+            "RecordLeaveSettlementCommand",
+            "ChangeCandidateStatusCommand",
+            "ScheduleCandidateInterviewCommand",
+            "RescheduleCandidateInterviewCommand",
+            "CancelCandidateInterviewCommand",
+            "EvaluateCandidateInterviewCommand",
+            "ConvertCandidateToEmployeeCommand",
+            "CancelCompensationComponentCommand",
+            "CreateCompensationComponentCommand",
+            "ReviseCompensationComponentCommand",
+            "UpdateCompensationComponentCommand",
         };
 
         var violations = new List<string>();

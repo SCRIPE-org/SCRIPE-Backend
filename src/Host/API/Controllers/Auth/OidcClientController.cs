@@ -162,11 +162,7 @@ public sealed partial class OidcClientController : ControllerBase
         {
             return this.ToIdempotentOkResult(
                 result,
-                new
-                {
-                    authorizationUrl = result.Value.AuthorizationUrl,
-                    state = result.Value.State,
-                }
+                new { authorizationUrl = result.Value.AuthorizationUrl, state = result.Value.State }
             );
         }
 
@@ -196,14 +192,14 @@ public sealed partial class OidcClientController : ControllerBase
         CancellationToken ct
     )
     {
-        var callbackUrl =
-            request.RedirectUri ?? $"{Request.Scheme}://{Request.Host}/api/v1/auth/oidc/callback";
+        var callbackUrl = request.RedirectUri
+            ?? $"{Request.Scheme}://{Request.Host}/api/v1/auth/oidc/callback";
         var ip = HttpContext.Connection.RemoteIpAddress?.ToString();
         Guid? authenticatedCallerId = null;
         if (User?.Identity?.IsAuthenticated == true)
         {
-            var rawCallerId =
-                User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? User.FindFirst("sub")?.Value;
+            var rawCallerId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value
+                ?? User.FindFirst("sub")?.Value;
             if (Guid.TryParse(rawCallerId, out var parsedCallerId))
                 authenticatedCallerId = parsedCallerId;
         }

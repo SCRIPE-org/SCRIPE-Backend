@@ -109,9 +109,7 @@ public sealed class SignalRAndNotificationIsolationTests
         idEncryption.TryDecrypt(encryptedId).Returns(tenantId);
         idEncryption.TryDecrypt(tenantId.ToString()).Returns((Guid?)null);
 
-        var services = new ServiceCollection()
-            .AddSingleton(idEncryption)
-            .BuildServiceProvider();
+        var services = new ServiceCollection().AddSingleton(idEncryption).BuildServiceProvider();
         var httpContext = new DefaultHttpContext { RequestServices = services };
 
         var features = new FeatureCollection();
@@ -140,12 +138,7 @@ public sealed class SignalRAndNotificationIsolationTests
         callerContext.ConnectionId.Returns("conn-audit-1");
         callerContext.Features.Returns(features);
 
-        var hub = new AuditHub(
-            Substitute.For<ILogger<AuditHub>>(),
-            user,
-            dataScope,
-            registry
-        )
+        var hub = new AuditHub(Substitute.For<ILogger<AuditHub>>(), user, dataScope, registry)
         {
             Groups = groups,
             Context = callerContext,

@@ -182,8 +182,7 @@ public sealed partial class RefreshTokenCommandHandler
         CancellationToken ct
     )
     {
-        var user =
-            await _userRepository.GetByIdIgnoreFiltersAsync(userId, ct)
+        var user = await _userRepository.GetByIdIgnoreFiltersAsync(userId, ct)
             ?? await _userRepository.GetByIdAsync(userId, ct);
         if (user == null)
             return Error.Unauthorized(ErrorCodes.NotFound, _l.NotFound("user"));

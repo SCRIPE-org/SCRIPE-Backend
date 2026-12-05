@@ -158,7 +158,12 @@ public class PermissionRepository : Repository<Permission, Guid>, IPermissionRep
     {
         var moduleList = modules.ToList();
         if (moduleList.Count == 0)
-            return Array.Empty<(Guid Id, string Code, string? RequiredFeature, bool PlatformOnly)>();
+            return Array.Empty<(
+                Guid Id,
+                string Code,
+                string? RequiredFeature,
+                bool PlatformOnly
+            )>();
 
         var results = await AsNoTracking()
             .Where(p =>
@@ -173,9 +178,7 @@ public class PermissionRepository : Repository<Permission, Guid>, IPermissionRep
             })
             .ToListAsync(ct);
 
-        return results
-            .Select(r => (r.Id, r.Code, r.RequiredFeature, r.PlatformOnly))
-            .ToList();
+        return results.Select(r => (r.Id, r.Code, r.RequiredFeature, r.PlatformOnly)).ToList();
     }
 
     /// <inheritdoc />

@@ -27,8 +27,7 @@ public sealed partial class FileService
             return false;
         }
 
-        return Uri.TryCreate(path, UriKind.Absolute, out var uri)
-            && IsAllowedCloudStorageHost(uri);
+        return Uri.TryCreate(path, UriKind.Absolute, out var uri) && IsAllowedCloudStorageHost(uri);
     }
 
     private bool IsAllowedCloudStorageHost(Uri uri)
@@ -104,8 +103,7 @@ public sealed partial class FileService
         if (relativePath.StartsWith("/api/files/admin-images", StringComparison.OrdinalIgnoreCase))
         {
             relativePath =
-                "FileHost/profile-images"
-                + relativePath["/api/files/admin-images".Length..];
+                "FileHost/profile-images" + relativePath["/api/files/admin-images".Length..];
         }
         else if (
             relativePath.StartsWith("api/files/admin-images", StringComparison.OrdinalIgnoreCase)
@@ -202,7 +200,10 @@ public sealed partial class FileService
                 || fileUrl.Any(char.IsControl)
             )
             {
-                _logger.LogWarning("Path traversal attempt blocked in LoadFileAsync: {Url}", fileUrl);
+                _logger.LogWarning(
+                    "Path traversal attempt blocked in LoadFileAsync: {Url}",
+                    fileUrl
+                );
                 return null;
             }
 
@@ -262,10 +263,7 @@ public sealed partial class FileService
         }
     }
 
-    private static async Task<byte[]?> ReadBoundedStreamAsync(
-        Stream stream,
-        CancellationToken ct
-    )
+    private static async Task<byte[]?> ReadBoundedStreamAsync(Stream stream, CancellationToken ct)
     {
         if (stream.CanSeek && stream.Length > MaxLoadedFileBytes)
             return null;

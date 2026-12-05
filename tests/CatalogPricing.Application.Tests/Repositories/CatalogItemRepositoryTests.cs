@@ -78,8 +78,6 @@ public class CatalogItemRepositoryTests
 
         // Repository.Delete is a soft delete (BaseDbContext.HandleAuditableEntities downgrades the
         // EF Remove to Modified + IsDeleted=true) -- GetByIdAsync must not return it afterward.
-        (await repo.GetByIdAsync(item.Id))
-            .Should()
-            .BeNull();
+        (await repo.GetByIdAsync(item.Id)).Should().BeNull();
     }
 }

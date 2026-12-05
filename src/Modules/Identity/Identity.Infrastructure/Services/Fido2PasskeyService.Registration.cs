@@ -210,8 +210,8 @@ public sealed partial class Fido2PasskeyService
             {
                 AttestationObject = attestationBytes,
                 ClientDataJson = clientDataBytes,
-                Transports =
-                    ParseTransports(clientTransports) ?? Array.Empty<AuthenticatorTransport>(),
+                Transports = ParseTransports(clientTransports)
+                    ?? Array.Empty<AuthenticatorTransport>(),
             },
         };
 

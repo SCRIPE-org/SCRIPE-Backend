@@ -236,8 +236,8 @@ public sealed partial class DataExchangeOrchestrator
                     && sheetCtx.SeenNaturalKeys.Contains(compositeNatKey)
                 )
                 {
-                    var natColKey =
-                        sheetCtx.NaturalKeyColumn?.Key ?? sheetCtx.NaturalKeyColumns[0].Key;
+                    var natColKey = sheetCtx.NaturalKeyColumn?.Key
+                        ?? sheetCtx.NaturalKeyColumns[0].Key;
                     sheetCtx.SheetRejectedRows.Add(
                         new RejectedWorkbookRow(
                             row.RowNumber,

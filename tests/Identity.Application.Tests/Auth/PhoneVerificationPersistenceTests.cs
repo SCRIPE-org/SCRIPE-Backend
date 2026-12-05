@@ -24,7 +24,10 @@ namespace Identity.Application.Tests.Auth;
 /// </summary>
 public sealed class PhoneVerificationPersistenceTests
 {
-    private static SqlServerIdentityDbContext CreateDb(SqliteConnection conn, ICurrentUser currentUser)
+    private static SqlServerIdentityDbContext CreateDb(
+        SqliteConnection conn,
+        ICurrentUser currentUser
+    )
     {
         var options = new DbContextOptionsBuilder<SqlServerIdentityDbContext>()
             .UseSqlite(conn)
@@ -55,7 +58,15 @@ public sealed class PhoneVerificationPersistenceTests
         await using (var seedDb = CreateDb(conn, currentUser))
         {
             await seedDb.Database.EnsureCreatedAsync();
-            seedDb.Tenants.Add(new Tenant { Id = tenantId, Name = "Nile Club", Code = "nile", IsActive = true });
+            seedDb.Tenants.Add(
+                new Tenant
+                {
+                    Id = tenantId,
+                    Name = "Nile Club",
+                    Code = "nile",
+                    IsActive = true,
+                }
+            );
             seedDb.Users.Add(
                 new User
                 {
@@ -128,9 +139,18 @@ public sealed class PhoneVerificationPersistenceTests
             );
 
             // 1st + 2nd sends succeed (with leading/trailing whitespace normalized); 3rd hits MaxResendAttempts=2 cooldown
-            await sendHandler.Handle(new SendPhoneVerificationCommand($"  {phone}  "), CancellationToken.None);
-            await sendHandler.Handle(new SendPhoneVerificationCommand(phone), CancellationToken.None);
-            await sendHandler.Handle(new SendPhoneVerificationCommand(phone), CancellationToken.None);
+            await sendHandler.Handle(
+                new SendPhoneVerificationCommand($"  {phone}  "),
+                CancellationToken.None
+            );
+            await sendHandler.Handle(
+                new SendPhoneVerificationCommand(phone),
+                CancellationToken.None
+            );
+            await sendHandler.Handle(
+                new SendPhoneVerificationCommand(phone),
+                CancellationToken.None
+            );
         }
 
         smsMessages.Count.Should().Be(2);
@@ -142,7 +162,11 @@ public sealed class PhoneVerificationPersistenceTests
         {
             var otpRows = await verifyDb.OtpCodes.AsNoTracking().ToListAsync();
             otpRows.Count.Should().Be(2);
-            otpRows.Should().OnlyContain(o => o.Email == phone && o.Purpose == (int)OtpPurpose.PhoneVerification);
+            otpRows
+                .Should()
+                .OnlyContain(o =>
+                    o.Email == phone && o.Purpose == (int)OtpPurpose.PhoneVerification
+                );
 
             var otpService = new OtpService(
                 new OtpCodeRepository(verifyDb),
@@ -156,21 +180,33 @@ public sealed class PhoneVerificationPersistenceTests
                 localizer
             );
 
-            var staleRes = await verifyHandler.Handle(new VerifyPhoneCommand(phone, staleCode), CancellationToken.None);
+            var staleRes = await verifyHandler.Handle(
+                new VerifyPhoneCommand(phone, staleCode),
+                CancellationToken.None
+            );
             staleRes.IsFailure.Should().BeTrue();
             staleRes.Error.Code.Should().Be(ErrorCodes.OtpInvalidOrExpired);
 
-            var okRes = await verifyHandler.Handle(new VerifyPhoneCommand($" {phone} ", activeCode), CancellationToken.None);
+            var okRes = await verifyHandler.Handle(
+                new VerifyPhoneCommand($" {phone} ", activeCode),
+                CancellationToken.None
+            );
             okRes.IsSuccess.Should().BeTrue();
 
-            var replayRes = await verifyHandler.Handle(new VerifyPhoneCommand(phone, activeCode), CancellationToken.None);
+            var replayRes = await verifyHandler.Handle(
+                new VerifyPhoneCommand(phone, activeCode),
+                CancellationToken.None
+            );
             replayRes.IsFailure.Should().BeTrue();
             replayRes.Error.Code.Should().Be(ErrorCodes.OtpInvalidOrExpired);
         }
 
         await using (var checkDb = CreateDb(conn, currentUser))
         {
-            var persisted = await checkDb.Users.IgnoreQueryFilters().AsNoTracking().SingleAsync(u => u.Id == userId);
+            var persisted = await checkDb
+                .Users.IgnoreQueryFilters()
+                .AsNoTracking()
+                .SingleAsync(u => u.Id == userId);
             persisted.IsPhoneVerified.Should().BeTrue();
         }
     }

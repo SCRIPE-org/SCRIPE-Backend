@@ -80,8 +80,7 @@ public sealed class ResendEmailSenderTests
 
         var client = new HttpClient(handler) { BaseAddress = new Uri("https://api.resend.com") };
 
-        var emailSettings =
-            settings
+        var emailSettings = settings
             ?? new EmailSettings
             {
                 Provider = "Resend",

@@ -67,8 +67,12 @@ public sealed partial class PermissionCatalogTenantScopingTests
         var permRepo = Substitute.For<IPermissionRepository>();
         permRepo.GetAllAsync(Arg.Any<CancellationToken>()).Returns(allEntities);
         permRepo.GetByIdAsync(platformPermId, Arg.Any<CancellationToken>()).Returns(allEntities[0]);
-        permRepo.GetByIdAsync(disabledModulePermId, Arg.Any<CancellationToken>()).Returns(allEntities[1]);
-        permRepo.GetByIdAsync(enabledCrmPermId, Arg.Any<CancellationToken>()).Returns(allEntities[2]);
+        permRepo
+            .GetByIdAsync(disabledModulePermId, Arg.Any<CancellationToken>())
+            .Returns(allEntities[1]);
+        permRepo
+            .GetByIdAsync(enabledCrmPermId, Arg.Any<CancellationToken>())
+            .Returns(allEntities[2]);
 
         var idEncryption = Substitute.For<IIdEncryptionService>();
         idEncryption.Encrypt(Arg.Any<Guid>()).Returns(ci => $"enc:{ci.Arg<Guid>()}");
@@ -86,8 +90,29 @@ public sealed partial class PermissionCatalogTenantScopingTests
             new StubPermissionProvider(
                 "Catalog",
                 [
-                    new("editions", "view", "", "", "", "", "Platform Billing", "Entitlements", "Entitlements.Editions.Enabled", PlatformOnly: true),
-                    new("applistings", "view", "", "", "", "", "Marketplace", "Marketplace", "Marketplace.Enabled"),
+                    new(
+                        "editions",
+                        "view",
+                        "",
+                        "",
+                        "",
+                        "",
+                        "Platform Billing",
+                        "Entitlements",
+                        "Entitlements.Editions.Enabled",
+                        PlatformOnly: true
+                    ),
+                    new(
+                        "applistings",
+                        "view",
+                        "",
+                        "",
+                        "",
+                        "",
+                        "Marketplace",
+                        "Marketplace",
+                        "Marketplace.Enabled"
+                    ),
                     new("crm.leads", "view", "", "", "", "", "CRM", "CRM", "CRM.Enabled"),
                 ]
             ),
@@ -197,7 +222,14 @@ public sealed partial class PermissionCatalogTenantScopingTests
         var tenantRepo = Substitute.For<ITenantRepository>();
         tenantRepo
             .GetByIdAsync(targetTenantId, Arg.Any<CancellationToken>())
-            .Returns(new TenantEntity { Id = targetTenantId, Name = "Target Club", Code = "TARGET" });
+            .Returns(
+                new TenantEntity
+                {
+                    Id = targetTenantId,
+                    Name = "Target Club",
+                    Code = "TARGET",
+                }
+            );
         var tenantPermRepo = Substitute.For<ITenantPermissionRepository>();
         tenantPermRepo
             .GetPermissionIdsForTenantAsync(targetTenantId, Arg.Any<CancellationToken>())

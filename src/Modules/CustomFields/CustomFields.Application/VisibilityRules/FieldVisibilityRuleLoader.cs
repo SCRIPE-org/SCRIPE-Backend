@@ -35,8 +35,8 @@ public sealed class FieldVisibilityRuleLoader : IFieldVisibilityRuleLoader
             return None;
         }
 
-        var versions =
-            versionsByDefinitionId ?? await ResolvePublishedVersionsAsync(definitions, ct);
+        var versions = versionsByDefinitionId
+            ?? await ResolvePublishedVersionsAsync(definitions, ct);
         if (versions.Count == 0)
         {
             // No Published FieldVersion twin means no rules can exist: ruling R2a refuses rule creation

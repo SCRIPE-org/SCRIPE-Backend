@@ -45,8 +45,7 @@ public sealed partial class CsrfMiddleware
             context.Items.TryGetValue(
                 CookieAuthMiddleware.CookieConsumedContextKey,
                 out var consumed
-            )
-            && consumed is true
+            ) && consumed is true
         )
         {
             return true;
@@ -86,8 +85,7 @@ public sealed partial class CsrfMiddleware
                         GuestSessionCookieName,
                         StringComparison.OrdinalIgnoreCase
                     )
-                )
-                && !string.IsNullOrEmpty(cookie.Value)
+                ) && !string.IsNullOrEmpty(cookie.Value)
             )
             {
                 return true;

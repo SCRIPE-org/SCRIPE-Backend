@@ -93,8 +93,7 @@ internal static partial class DataExchangeMappingHelper
             {
                 foreach (var mapping in getMappings(item))
                 {
-                    var refToken =
-                        ExtractSheetReferenceToken(mapping.SourceColumnHeader)
+                    var refToken = ExtractSheetReferenceToken(mapping.SourceColumnHeader)
                         ?? ExtractSheetReferenceToken(mapping.ResolveByField);
 
                     if (refToken is null)

@@ -50,8 +50,8 @@ internal static partial class AccountScopePolicyHelper
                     platformOnlyCodes.Add(perm.PermissionCode);
             }
 
-            var explicitPlatformCodes =
-                (await permissionRepository.GetPlatformOnlyCodesAsync(ct)) ?? [];
+            var explicitPlatformCodes = (await permissionRepository.GetPlatformOnlyCodesAsync(ct))
+                ?? [];
             foreach (var code in explicitPlatformCodes)
             {
                 if (!string.IsNullOrWhiteSpace(code))
@@ -99,17 +99,29 @@ internal static partial class AccountScopePolicyHelper
 
             if (admin.GroupRestrictions is { Count: > 0 })
             {
-                var codeToResource = catalogMap.Count > 0
-                    ? catalogMap.ToDictionary(static kvp => kvp.Key, static kvp => kvp.Value.Resource, StringComparer.OrdinalIgnoreCase)
-                    : null;
-                var knownResources = catalogMap.Count > 0
-                    ? catalogMap.Values.Select(static p => p.Resource).ToHashSet(StringComparer.OrdinalIgnoreCase)
-                    : null;
+                var codeToResource =
+                    catalogMap.Count > 0
+                        ? catalogMap.ToDictionary(
+                            static kvp => kvp.Key,
+                            static kvp => kvp.Value.Resource,
+                            StringComparer.OrdinalIgnoreCase
+                        )
+                        : null;
+                var knownResources =
+                    catalogMap.Count > 0
+                        ? catalogMap
+                            .Values.Select(static p => p.Resource)
+                            .ToHashSet(StringComparer.OrdinalIgnoreCase)
+                        : null;
                 foreach (var (codeKey, fieldsJson) in admin.GroupRestrictions)
                 {
                     if (ParseStringListJson(fieldsJson).Count == 0)
                         continue;
-                    var res = PermissionResourceNormalizer.ExtractResource(codeKey, codeToResource, knownResources);
+                    var res = PermissionResourceNormalizer.ExtractResource(
+                        codeKey,
+                        codeToResource,
+                        knownResources
+                    );
                     if (!string.IsNullOrWhiteSpace(res))
                         restrictedResources.Add(res);
                 }
@@ -260,32 +272,4 @@ internal static partial class AccountScopePolicyHelper
             orderedCatalog
         );
     }
-
-    internal static Error Forbidden(ILocalizer l, string? code = null, string? key = null) =>
-        Error.Forbidden(code ?? ErrorCodes.Forbidden, l[key ?? "auth.forbidden"]);
-
-    internal static bool IsSystemProtectedAdmin(ICurrentUser user) =>
-        !user.IsMembershipContext && !user.IsPersonalAccessToken && user.IsSystemProtectedAdmin;
-
-    internal static bool HasPermission(ICurrentUser user, string permission) =>
-        user.HasPermission(permission);
-
-    internal static bool HasPermissionForTenant(
-        ICurrentUser user,
-        string permission,
-        Guid? tenantId
-    ) => user.HasPermissionForTenant(permission, tenantId);
-
-    internal static bool CanAccessTenant(ICurrentUser user, Guid tenantId) =>
-        user.CanAccessTenant(tenantId);
-
-    internal static int ScopeRank(string? scope) =>
-        scope?.Trim().ToLowerInvariant() switch
-        {
-            "own" => 0,
-            "own_tenant" => 1,
-            "hierarchy" or "context_tenant" => 2,
-            "all_tenants" or "all" or "global" => 3,
-            _ => 1,
-        };
 }

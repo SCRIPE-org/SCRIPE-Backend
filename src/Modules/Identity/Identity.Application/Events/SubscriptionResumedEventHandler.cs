@@ -165,6 +165,10 @@ public sealed class SubscriptionResumedEventHandler : IDomainEventHandler<Subscr
             ct
         );
         if (_verifiedOriginEvaluator is not null)
-            await _verifiedOriginEvaluator.EvictTenantHierarchyAsync(@event.TenantId, descendantIds, ct);
+            await _verifiedOriginEvaluator.EvictTenantHierarchyAsync(
+                @event.TenantId,
+                descendantIds,
+                ct
+            );
     }
 }

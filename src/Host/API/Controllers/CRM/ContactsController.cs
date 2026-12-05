@@ -45,6 +45,8 @@ public class ContactsController : ControllerBase
         [FromQuery] int pageSize = 20,
         [FromQuery] string? search = null,
         [FromQuery] string? accountId = null,
+        [FromQuery] string? sortBy = null,
+        [FromQuery] string? sortDirection = null,
         CancellationToken ct = default
     )
     {
@@ -53,7 +55,9 @@ public class ContactsController : ControllerBase
             Page: page,
             PageSize: pageSize,
             Search: search,
-            AccountId: accountId
+            AccountId: accountId,
+            SortBy: sortBy,
+            SortDirection: sortDirection
         );
         var result = await _mediator.Send(query, ct);
 

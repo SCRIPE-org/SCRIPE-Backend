@@ -260,9 +260,8 @@ public class FieldVersionPublishTests
 
         tenants
             .Should()
-            .BeEquivalentTo(
-                [TenantId, OtherTenantId, (Guid?)null],
-                options => options.IgnoringCollectionOrder()
+            .BeEquivalentTo([TenantId, OtherTenantId, (Guid?)null], options =>
+                options.IgnoringCollectionOrder()
             );
     }
 

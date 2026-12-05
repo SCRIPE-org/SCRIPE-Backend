@@ -49,6 +49,20 @@ public interface ICrmContactPartyRefRepository : IRepository<CrmContactPartyRef,
     );
 
     /// <summary>
+    /// Gets a paged list of contacts with allowlisted server-side sorting.
+    /// </summary>
+    Task<(IReadOnlyList<CrmContactPartyRef> Items, int TotalCount)> GetPagedAsync(
+        int page,
+        int pageSize,
+        Expression<Func<CrmContactPartyRef, bool>>? visibilityFilter,
+        string? search,
+        Guid? primaryAccountId,
+        string? sortBy,
+        string? sortDirection,
+        CancellationToken ct = default
+    ) => GetPagedAsync(page, pageSize, visibilityFilter, search, primaryAccountId, ct);
+
+    /// <summary>
     /// Gets a paged list of contacts matching resolved canonical PartyKernel Person IDs or CRM attributes.
     /// </summary>
     Task<(IReadOnlyList<CrmContactPartyRef> Items, int TotalCount)> GetPagedMatchingPartyIdsAsync(
@@ -60,6 +74,30 @@ public interface ICrmContactPartyRefRepository : IRepository<CrmContactPartyRef,
         IReadOnlyCollection<Guid>? matchedPersonPartyIds,
         CancellationToken ct = default
     ) => GetPagedAsync(page, pageSize, visibilityFilter, search, primaryAccountId, ct);
+
+    /// <summary>
+    /// Gets a paged list of contacts matching PartyKernel IDs with allowlisted server-side sorting.
+    /// </summary>
+    Task<(IReadOnlyList<CrmContactPartyRef> Items, int TotalCount)> GetPagedMatchingPartyIdsAsync(
+        int page,
+        int pageSize,
+        Expression<Func<CrmContactPartyRef, bool>>? visibilityFilter,
+        string? search,
+        Guid? primaryAccountId,
+        IReadOnlyCollection<Guid>? matchedPersonPartyIds,
+        string? sortBy,
+        string? sortDirection,
+        CancellationToken ct = default
+    ) =>
+        GetPagedMatchingPartyIdsAsync(
+            page,
+            pageSize,
+            visibilityFilter,
+            search,
+            primaryAccountId,
+            matchedPersonPartyIds,
+            ct
+        );
 
     Task<IReadOnlyDictionary<Guid, CrmContactPartyRef>> GetByIdsAsync(
         IReadOnlyCollection<Guid> ids,

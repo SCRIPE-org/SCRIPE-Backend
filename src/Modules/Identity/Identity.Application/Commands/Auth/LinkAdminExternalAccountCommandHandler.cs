@@ -35,8 +35,7 @@ public sealed class LinkAdminExternalAccountCommandHandler(
 
         if (adminRepo is not null)
         {
-            var admin =
-                await adminRepo.GetByIdAsync(request.AdminId, ct)
+            var admin = await adminRepo.GetByIdAsync(request.AdminId, ct)
                 ?? await adminRepo.GetByIdIgnoreFiltersAsync(request.AdminId, ct);
             if (idp.TenantId.HasValue)
             {

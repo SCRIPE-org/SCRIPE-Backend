@@ -137,13 +137,12 @@ internal static partial class MenuAccessEvaluationLoader
             && roleIdsForMenuVisibility.Count > 0
         )
         {
-            var roleMenuItems =
-                (
-                    await roleMenuItemRepository.GetByRoleIdsAsync(
-                        roleIdsForMenuVisibility.ToList(),
-                        ct
-                    )
-                ) ?? [];
+            var roleMenuItems = (
+                await roleMenuItemRepository.GetByRoleIdsAsync(
+                    roleIdsForMenuVisibility.ToList(),
+                    ct
+                )
+            ) ?? [];
             foreach (var rmi in roleMenuItems)
             {
                 if (!rmi.IsVisible)

@@ -21,8 +21,7 @@ public sealed partial class UniversalWorkflowEngine
             case "restrict.approval_required":
                 if (!EvaluateApprovalRequired(rule, context))
                 {
-                    var reqApprovers =
-                        GetParam(rule, "principals")
+                    var reqApprovers = GetParam(rule, "principals")
                         ?? GetParam(rule, "approverRole")
                         ?? "role:sales_manager";
                     return Blocked(
@@ -93,8 +92,8 @@ public sealed partial class UniversalWorkflowEngine
                 break;
 
             case "restrict.prior_status":
-                var reqStagesCsv =
-                    GetParam(rule, "requiredStageKeys") ?? GetParam(rule, "requiredStageKey");
+                var reqStagesCsv = GetParam(rule, "requiredStageKeys")
+                    ?? GetParam(rule, "requiredStageKey");
                 if (!string.IsNullOrWhiteSpace(reqStagesCsv))
                 {
                     var reqStages = reqStagesCsv.Split(
@@ -147,8 +146,7 @@ public sealed partial class UniversalWorkflowEngine
         WorkflowEvaluationContext context
     )
     {
-        var principalsCsv =
-            GetParam(rule, "principals")
+        var principalsCsv = GetParam(rule, "principals")
             ?? GetParam(rule, "approverRole")
             ?? GetParam(rule, "roles");
         var quorum = GetParam(rule, "quorum") ?? "any";
@@ -196,8 +194,8 @@ public sealed partial class UniversalWorkflowEngine
         var tier1MinStr = GetParam(rule, "tier1MinAmount") ?? "100000";
         var tier1Roles = GetParam(rule, "tier1Roles") ?? "role:sales_manager";
         var tier2MinStr = GetParam(rule, "tier2MinAmount") ?? "500000";
-        var tier2Roles =
-            GetParam(rule, "tier2Roles") ?? "role:commercial_director,role:finance_controller";
+        var tier2Roles = GetParam(rule, "tier2Roles")
+            ?? "role:commercial_director,role:finance_controller";
         var quorum = GetParam(rule, "quorum") ?? "all";
 
         _ = decimal.TryParse(

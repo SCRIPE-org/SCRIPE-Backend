@@ -45,8 +45,7 @@ public sealed partial class CachingBehavior<TRequest, TResponse>
     {
         try
         {
-            var handleMethod =
-                handlerInterfaceType.GetMethod("Handle")
+            var handleMethod = handlerInterfaceType.GetMethod("Handle")
                 ?? throw new InvalidOperationException(
                     $"Could not locate Handle method on '{handlerInterfaceType.FullName}'."
                 );

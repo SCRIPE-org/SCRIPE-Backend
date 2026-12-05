@@ -1,5 +1,5 @@
 using AstraFlow.Assertions;
-using Venue.Application.Validation;
+using Core.Application.Validation;
 
 namespace Venue.Application.Tests.Validation;
 

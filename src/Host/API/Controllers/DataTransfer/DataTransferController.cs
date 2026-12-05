@@ -20,7 +20,13 @@ namespace API.Controllers.DataTransfer;
 /// formula-safe exports, mapping presets, and job history dispatched via AstraFlow Mediator.
 /// </summary>
 [ApiController, ApiVersion("1.0"), Route("api/v{version:apiVersion}/data-transfer")]
-[BelongsToModule("DataTransfer"), API.Filters.Resource("datatransfer.jobs"), Authorize, AdminOnly, EnableRateLimiting("per-user")]
+[
+    BelongsToModule("DataTransfer"),
+    API.Filters.Resource("datatransfer.jobs"),
+    Authorize,
+    AdminOnly,
+    EnableRateLimiting("per-user")
+]
 public sealed class DataTransferController(ISender mediator) : ControllerBase
 {
     /// <summary>

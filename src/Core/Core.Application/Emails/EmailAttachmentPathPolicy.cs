@@ -80,7 +80,9 @@ public static class EmailAttachmentPathPolicy
                 return false;
             }
 
-            var segments = unescapedPath.Trim('/').Split('/', StringSplitOptions.RemoveEmptyEntries);
+            var segments = unescapedPath
+                .Trim('/')
+                .Split('/', StringSplitOptions.RemoveEmptyEntries);
             // Expect either [email-attachments, file] or [bucket, email-attachments, file]
             if (segments.Length is < 2 or > 3)
                 return false;

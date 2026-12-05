@@ -16,7 +16,10 @@ public static class PrincipalResponseCacheHelper
     /// <summary>
     /// Reads the current <c>(GlobalVersion, AdminVersion)</c> cache stamp for <paramref name="adminId"/>.
     /// </summary>
-    public static (long GlobalVersion, long AdminVersion) GetStamp(IMemoryCache? cache, Guid adminId)
+    public static (long GlobalVersion, long AdminVersion) GetStamp(
+        IMemoryCache? cache,
+        Guid adminId
+    )
     {
         if (cache is null)
         {

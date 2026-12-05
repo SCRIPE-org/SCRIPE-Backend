@@ -98,8 +98,17 @@ public sealed partial class ProcessOidcCallbackCommandHandler
             if (request.CentralStateOnly)
             {
                 userInfo = request.PresentedApiTxNonce is null
-                    ? await _oidcClientService.HandleCentralCallbackAsync(request.Code, request.State, ct)
-                    : await _oidcClientService.HandleCentralCallbackAsync(request.Code, request.State, request.PresentedApiTxNonce, ct);
+                    ? await _oidcClientService.HandleCentralCallbackAsync(
+                        request.Code,
+                        request.State,
+                        ct
+                    )
+                    : await _oidcClientService.HandleCentralCallbackAsync(
+                        request.Code,
+                        request.State,
+                        request.PresentedApiTxNonce,
+                        ct
+                    );
                 effectiveProviderId = _idEncryption.Encrypt(userInfo.IdentityProviderId);
             }
             else
@@ -150,7 +159,12 @@ public sealed partial class ProcessOidcCallbackCommandHandler
             var linkedLogins = await FindLinkedLoginsAsync(userInfo, ct);
             if (linkedLogins.Count > 0)
             {
-                result = await SignInExistingLoginsAsync(linkedLogins, userInfo, effectiveRequest, ct);
+                result = await SignInExistingLoginsAsync(
+                    linkedLogins,
+                    userInfo,
+                    effectiveRequest,
+                    ct
+                );
                 return await FinalizeCallbackResultAsync(result, userInfo, effectiveProviderId, ct);
             }
 
@@ -233,61 +247,5 @@ public sealed partial class ProcessOidcCallbackCommandHandler
                 Error.Validation(ErrorCodes.ValidationFailed, ex.Message)
             );
         }
-    }
-
-    private async Task<Result<OidcAuthResult>> FinalizeCallbackResultAsync(
-        Result<OidcAuthResult> result,
-        OidcUserInfo userInfo,
-        string encryptedProviderId,
-        CancellationToken ct
-    )
-    {
-        var attached = AttachTicketMetadata(result, userInfo, encryptedProviderId);
-        if (
-            attached.IsSuccess
-            && attached.Value.Requires2FA
-            && !string.IsNullOrWhiteSpace(attached.Value.TwoFactorPendingToken)
-            && (
-                !string.IsNullOrWhiteSpace(attached.Value.ReturnOrigin)
-                || !string.IsNullOrWhiteSpace(attached.Value.BrowserBindingHash)
-            )
-            && _twoFactorTickets is not null
-        )
-        {
-            await _twoFactorTickets.BindReturnContextAsync(
-                attached.Value.TwoFactorPendingToken,
-                attached.Value.ReturnOrigin,
-                ReturnPathSanitizer.Sanitize(attached.Value.ReturnPath, "/"),
-                attached.Value.BrowserBindingHash,
-                ct
-            );
-        }
-
-        return attached;
-    }
-
-    private static Result<OidcAuthResult> AttachTicketMetadata(
-        Result<OidcAuthResult> result,
-        OidcUserInfo userInfo,
-        string encryptedProviderId
-    )
-    {
-        if (result.IsFailure)
-            return result;
-
-        var val = result.Value;
-        var keepPrincipalTenant =
-            !val.RequiresWorkspaceSelection && !val.NoLinkedAccount && !val.Linked;
-        return val with
-        {
-            ProviderKey = val.ProviderKey ?? userInfo.Subject,
-            IdentityProviderId = val.IdentityProviderId ?? encryptedProviderId,
-            ReturnOrigin = val.ReturnOrigin ?? userInfo.ReturnOrigin,
-            ReturnPath = val.ReturnPath ?? userInfo.ReturnPath,
-            TargetTenantId = keepPrincipalTenant ? val.TargetTenantId : val.TargetTenantId ?? userInfo.TargetTenantId,
-            TargetTenantCode = keepPrincipalTenant ? val.TargetTenantCode : val.TargetTenantCode ?? userInfo.TargetTenantCode,
-            ExpectedLinkAdminId = val.ExpectedLinkAdminId ?? userInfo.LinkAdminId,
-            BrowserBindingHash = val.BrowserBindingHash ?? userInfo.BrowserBindingHash,
-        };
     }
 }

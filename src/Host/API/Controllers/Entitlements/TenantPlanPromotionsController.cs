@@ -49,8 +49,7 @@ public class TenantPlanPromotionsController : ControllerBase
 
     private string GetEncryptedTenantId()
     {
-        var tenantId =
-            _currentUser.EffectiveTenantId
+        var tenantId = _currentUser.EffectiveTenantId
             ?? throw new UnauthorizedAccessException("No tenant context available.");
         return _enc.Encrypt(tenantId);
     }

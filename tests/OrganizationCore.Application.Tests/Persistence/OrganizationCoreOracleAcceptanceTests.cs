@@ -20,12 +20,10 @@ public sealed partial class OrganizationCoreOracleAcceptanceTests
     {
         var connectionString = GetApprovedOracleConnection();
         var options = new DbContextOptionsBuilder<OracleOrganizationCoreDbContext>()
-            .UseOracle(
-                connectionString,
-                provider =>
-                    provider.MigrationsAssembly(
-                        typeof(OracleOrganizationCoreDbContext).Assembly.GetName().Name
-                    )
+            .UseOracle(connectionString, provider =>
+                provider.MigrationsAssembly(
+                    typeof(OracleOrganizationCoreDbContext).Assembly.GetName().Name
+                )
             )
             .Options;
         var databaseOptions = new DatabaseOptions

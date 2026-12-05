@@ -21,8 +21,8 @@ public sealed partial class MoveLeadStageCommandHandler
             ? await _pipelineRepository.GetByIdWithStagesAsync(lead.PipelineId.Value, ct)
             : null;
         pipeline ??= await _pipelineRepository.GetActivePipelineAsync("lead", ct);
-        var stages =
-            pipeline?.Stages.OrderBy(s => s.SortOrder).ToList() ?? new List<CrmPipelineStage>();
+        var stages = pipeline?.Stages.OrderBy(s => s.SortOrder).ToList()
+            ?? new List<CrmPipelineStage>();
 
         var currentStageKey = !string.IsNullOrWhiteSpace(lead.StageKey)
             ? lead.StageKey

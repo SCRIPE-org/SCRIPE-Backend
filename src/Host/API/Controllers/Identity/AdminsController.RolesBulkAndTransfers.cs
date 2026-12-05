@@ -100,7 +100,9 @@ public sealed partial class AdminsController
     public async Task<IActionResult> BulkActivate([FromBody] BulkIdsRequest ids)
     {
         if (!TryDecryptIds(ids, out var decryptedIds))
-            return this.ErrorResult(Error.Validation(ErrorCodes.InvalidId, "Invalid admin identifier."));
+            return this.ErrorResult(
+                Error.Validation(ErrorCodes.InvalidId, "Invalid admin identifier.")
+            );
         var command = new BulkUpdateAdminsStatusCommand(decryptedIds, true);
         var result = await _mediator.Send(command);
         return this.ToIdempotentOkResult(result);
@@ -115,7 +117,9 @@ public sealed partial class AdminsController
     public async Task<IActionResult> BulkDeactivate([FromBody] BulkIdsRequest ids)
     {
         if (!TryDecryptIds(ids, out var decryptedIds))
-            return this.ErrorResult(Error.Validation(ErrorCodes.InvalidId, "Invalid admin identifier."));
+            return this.ErrorResult(
+                Error.Validation(ErrorCodes.InvalidId, "Invalid admin identifier.")
+            );
         var command = new BulkUpdateAdminsStatusCommand(decryptedIds, false);
         var result = await _mediator.Send(command);
         return this.ToIdempotentOkResult(result);
@@ -130,7 +134,9 @@ public sealed partial class AdminsController
     public async Task<IActionResult> BulkDelete([FromBody] BulkIdsRequest ids)
     {
         if (!TryDecryptIds(ids, out var decryptedIds))
-            return this.ErrorResult(Error.Validation(ErrorCodes.InvalidId, "Invalid admin identifier."));
+            return this.ErrorResult(
+                Error.Validation(ErrorCodes.InvalidId, "Invalid admin identifier.")
+            );
         var command = new BulkDeleteAdminsCommand(Ids: decryptedIds);
         var result = await _mediator.Send(command);
         return this.ToIdempotentOkResult(result);

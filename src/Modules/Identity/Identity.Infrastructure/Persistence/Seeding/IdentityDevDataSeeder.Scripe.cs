@@ -71,12 +71,7 @@ public partial class IdentityDevDataSeeder
             ct
         );
 
-        await SeedScripeInternalWorkspaceEntryPoliciesAsync(
-            context,
-            rolesByCode,
-            logger,
-            ct
-        );
+        await SeedScripeInternalWorkspaceEntryPoliciesAsync(context, rolesByCode, logger, ct);
 
         var groupsByCode = await SeedScripeInternalUserGroupsAsync(
             context,

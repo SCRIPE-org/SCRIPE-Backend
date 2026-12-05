@@ -432,24 +432,21 @@ public static class DatabaseExtensions
         string? migrationAssembly
     )
     {
-        options.UseSqlServer(
-            dbOptions.ConnectionString,
-            sqlOptions =>
+        options.UseSqlServer(dbOptions.ConnectionString, sqlOptions =>
+        {
+            if (!string.IsNullOrEmpty(migrationAssembly))
             {
-                if (!string.IsNullOrEmpty(migrationAssembly))
-                {
-                    sqlOptions.MigrationsAssembly(migrationAssembly);
-                }
-
-                if (dbOptions.EnableRetryOnFailure)
-                {
-                    sqlOptions.EnableRetryOnFailure(dbOptions.MaxRetryCount);
-                }
-
-                sqlOptions.CommandTimeout(dbOptions.CommandTimeout);
-                sqlOptions.UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery);
+                sqlOptions.MigrationsAssembly(migrationAssembly);
             }
-        );
+
+            if (dbOptions.EnableRetryOnFailure)
+            {
+                sqlOptions.EnableRetryOnFailure(dbOptions.MaxRetryCount);
+            }
+
+            sqlOptions.CommandTimeout(dbOptions.CommandTimeout);
+            sqlOptions.UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery);
+        });
     }
 
     private static void ConfigureOracle(
@@ -459,27 +456,24 @@ public static class DatabaseExtensions
     )
     {
         // Oracle.EntityFrameworkCore package required
-        options.UseOracle(
-            dbOptions.ConnectionString,
-            oracleOptions =>
+        options.UseOracle(dbOptions.ConnectionString, oracleOptions =>
+        {
+            if (!string.IsNullOrEmpty(migrationAssembly))
             {
-                if (!string.IsNullOrEmpty(migrationAssembly))
-                {
-                    oracleOptions.MigrationsAssembly(migrationAssembly);
-                }
-
-                oracleOptions.CommandTimeout(dbOptions.CommandTimeout);
-
-                // CRITICAL: Oracle EF Core v23+ defaults to Oracle 23ai SQL syntax (native BOOLEAN)
-                // For Oracle pre-23ai databases (19c, XE, etc.), we MUST set SQL compatibility mode
-                // This tells the provider to generate 0/1 instead of TRUE/FALSE literals
-                // Without this, you get: ORA-00904: "FALSE": invalid identifier
-                oracleOptions.UseOracleSQLCompatibility(OracleSQLCompatibility.DatabaseVersion19);
-
-                // Prevent cartesian explosion when loading multiple collection navigations
-                oracleOptions.UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery);
+                oracleOptions.MigrationsAssembly(migrationAssembly);
             }
-        );
+
+            oracleOptions.CommandTimeout(dbOptions.CommandTimeout);
+
+            // CRITICAL: Oracle EF Core v23+ defaults to Oracle 23ai SQL syntax (native BOOLEAN)
+            // For Oracle pre-23ai databases (19c, XE, etc.), we MUST set SQL compatibility mode
+            // This tells the provider to generate 0/1 instead of TRUE/FALSE literals
+            // Without this, you get: ORA-00904: "FALSE": invalid identifier
+            oracleOptions.UseOracleSQLCompatibility(OracleSQLCompatibility.DatabaseVersion19);
+
+            // Prevent cartesian explosion when loading multiple collection navigations
+            oracleOptions.UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery);
+        });
     }
 
     private static void ConfigurePostgreSql(
@@ -489,24 +483,21 @@ public static class DatabaseExtensions
     )
     {
         // Npgsql.EntityFrameworkCore.PostgreSQL package required
-        options.UseNpgsql(
-            dbOptions.ConnectionString,
-            npgsqlOptions =>
+        options.UseNpgsql(dbOptions.ConnectionString, npgsqlOptions =>
+        {
+            if (!string.IsNullOrEmpty(migrationAssembly))
             {
-                if (!string.IsNullOrEmpty(migrationAssembly))
-                {
-                    npgsqlOptions.MigrationsAssembly(migrationAssembly);
-                }
-
-                if (dbOptions.EnableRetryOnFailure)
-                {
-                    npgsqlOptions.EnableRetryOnFailure(dbOptions.MaxRetryCount);
-                }
-
-                npgsqlOptions.CommandTimeout(dbOptions.CommandTimeout);
-                npgsqlOptions.UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery);
+                npgsqlOptions.MigrationsAssembly(migrationAssembly);
             }
-        );
+
+            if (dbOptions.EnableRetryOnFailure)
+            {
+                npgsqlOptions.EnableRetryOnFailure(dbOptions.MaxRetryCount);
+            }
+
+            npgsqlOptions.CommandTimeout(dbOptions.CommandTimeout);
+            npgsqlOptions.UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery);
+        });
     }
 }
 

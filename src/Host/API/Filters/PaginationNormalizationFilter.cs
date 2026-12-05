@@ -56,9 +56,7 @@ public sealed class PaginationNormalizationFilter : IActionFilter
         if (type.IsPrimitive || type == typeof(string) || type.IsEnum)
             return;
 
-        foreach (
-            var prop in type.GetProperties(BindingFlags.Public | BindingFlags.Instance)
-        )
+        foreach (var prop in type.GetProperties(BindingFlags.Public | BindingFlags.Instance))
         {
             if (
                 prop.PropertyType != typeof(int)
