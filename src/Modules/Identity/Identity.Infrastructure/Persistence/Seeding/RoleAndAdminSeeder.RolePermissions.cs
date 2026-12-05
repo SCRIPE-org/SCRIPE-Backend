@@ -46,18 +46,53 @@ public static partial class RoleAndAdminSeeder
             }
         }
 
-        // Get existing permission IDs for this role
-        var existingPermIds = await context
+        var activePermIds = allPermissions.Select(p => p.Id).ToHashSet();
+
+        // Load all RolePermissions (including soft-deleted for safe restoration / pruning)
+        var existingLinks = await context
             .Set<RolePermission>()
+            .IgnoreQueryFilters()
             .Where(rp => rp.RoleId == roleId)
-            .Select(rp => rp.PermissionId)
-            .ToHashSetAsync(ct);
+            .ToListAsync(ct);
+
+        var existingByPermId = new Dictionary<Guid, RolePermission>();
+        var staleLinks = new List<RolePermission>();
+        var restoredCount = 0;
+
+        foreach (var link in existingLinks)
+        {
+            if (!activePermIds.Contains(link.PermissionId))
+            {
+                if (!link.IsDeleted)
+                {
+                    staleLinks.Add(link);
+                }
+                continue;
+            }
+
+            if (existingByPermId.TryAdd(link.PermissionId, link))
+            {
+                if (link.IsDeleted || !link.IsActive)
+                {
+                    link.IsDeleted = false;
+                    link.DeletedAt = null;
+                    link.IsActive = true;
+                    link.ModifiedAt = DateTime.UtcNow;
+                    restoredCount++;
+                }
+            }
+        }
+
+        if (staleLinks.Count > 0)
+        {
+            context.Set<RolePermission>().RemoveRange(staleLinks);
+        }
 
         // Build list of new assignments
         var newAssignments = new List<RolePermission>();
         foreach (var perm in allPermissions)
         {
-            if (!existingPermIds.Contains(perm.Id))
+            if (!existingByPermId.ContainsKey(perm.Id))
             {
                 newAssignments.Add(
                     new RolePermission
@@ -77,12 +112,18 @@ public static partial class RoleAndAdminSeeder
         if (newAssignments.Count > 0)
         {
             await context.Set<RolePermission>().AddRangeAsync(newAssignments, ct);
+        }
+
+        if (newAssignments.Count > 0 || restoredCount > 0 || staleLinks.Count > 0)
+        {
             await context.SaveChangesAsync(ct);
             context.ChangeTracker.Clear();
 
             logger.LogInformation(
-                "Assigned {Count} new permission(s) to SYSTEM_SUPER_ADMIN role",
-                newAssignments.Count
+                "Synced SYSTEM_SUPER_ADMIN permissions: {Added} added, {Restored} restored, {Pruned} pruned",
+                newAssignments.Count,
+                restoredCount,
+                staleLinks.Count
             );
         }
 

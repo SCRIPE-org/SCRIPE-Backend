@@ -51,13 +51,11 @@ public static partial class RoleAndAdminSeeder
             .ToDictionaryAsync(t => t.Id, ct);
 
         var nonPlatformPermissions = allPermissions.Where(p => !p.PlatformOnly).ToList();
+        var nonPlatformIds = nonPlatformPermissions.Select(p => p.Id).ToHashSet();
         var scripeEligiblePermissions = allPermissions
             .Where(IsScripeInternalEligiblePermission)
             .ToList();
-        var scripeDisallowedIds = allPermissions
-            .Where(p => !IsScripeInternalEligiblePermission(p))
-            .Select(p => p.Id)
-            .ToHashSet();
+        var scripeEligibleIds = scripeEligiblePermissions.Select(p => p.Id).ToHashSet();
 
         foreach (var role in tenantSuperAdminRoles)
         {
@@ -81,24 +79,20 @@ public static partial class RoleAndAdminSeeder
             var targetPermissions = isInternalScripe
                 ? scripeEligiblePermissions
                 : nonPlatformPermissions;
+            var targetPermIds = isInternalScripe ? scripeEligibleIds : nonPlatformIds;
 
-            // 1. Ensure tenant has permissions in TenantPermission pool (and prune disabled/PlatformOnly on SCRIPE internal)
-            if (isInternalScripe && scripeDisallowedIds.Count > 0)
+            // 1. Ensure tenant has all active eligible permissions and prune retired/disallowed grants
+            var staleTenantPerms = await context
+                .Set<TenantPermission>()
+                .IgnoreQueryFilters()
+                .Where(tp => tp.TenantId == tenantId && !targetPermIds.Contains(tp.PermissionId))
+                .ToListAsync(ct);
+
+            if (staleTenantPerms.Count > 0)
             {
-                var staleTenantPerms = await context
-                    .Set<TenantPermission>()
-                    .IgnoreQueryFilters()
-                    .Where(tp =>
-                        tp.TenantId == tenantId && scripeDisallowedIds.Contains(tp.PermissionId)
-                    )
-                    .ToListAsync(ct);
-
-                if (staleTenantPerms.Count > 0)
-                {
-                    context.Set<TenantPermission>().RemoveRange(staleTenantPerms);
-                    await context.SaveChangesAsync(ct);
-                    context.ChangeTracker.Clear();
-                }
+                context.Set<TenantPermission>().RemoveRange(staleTenantPerms);
+                await context.SaveChangesAsync(ct);
+                context.ChangeTracker.Clear();
             }
 
             var existingTenantPermIds = await context
@@ -166,22 +160,17 @@ public static partial class RoleAndAdminSeeder
                 }
             }
 
-            if (isInternalScripe && scripeDisallowedIds.Count > 0)
-            {
-                var staleRolePerms = await context
-                    .Set<RolePermission>()
-                    .IgnoreQueryFilters()
-                    .Where(rp =>
-                        rp.RoleId == role.Id && scripeDisallowedIds.Contains(rp.PermissionId)
-                    )
-                    .ToListAsync(ct);
+            var staleRolePerms = await context
+                .Set<RolePermission>()
+                .IgnoreQueryFilters()
+                .Where(rp => rp.RoleId == role.Id && !targetPermIds.Contains(rp.PermissionId))
+                .ToListAsync(ct);
 
-                if (staleRolePerms.Count > 0)
-                {
-                    context.Set<RolePermission>().RemoveRange(staleRolePerms);
-                    await context.SaveChangesAsync(ct);
-                    context.ChangeTracker.Clear();
-                }
+            if (staleRolePerms.Count > 0)
+            {
+                context.Set<RolePermission>().RemoveRange(staleRolePerms);
+                await context.SaveChangesAsync(ct);
+                context.ChangeTracker.Clear();
             }
 
             var existingRolePermIds = await context

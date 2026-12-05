@@ -1,5 +1,6 @@
 using Core.Application.Abstractions.Seeding;
 using Identity.Domain.Entities;
+using Microsoft.Extensions.Logging;
 
 namespace Identity.Infrastructure.Persistence.Seeding;
 
@@ -14,93 +15,63 @@ public static partial class MenuItemSeeder
         Guid? parentId,
         Guid? workspaceId,
         Dictionary<string, MenuItem> existingBySlug,
+        HashSet<string> activeSlugs,
         SyncCounter counter,
+        ILogger logger,
         CancellationToken ct
     )
     {
+        var now = DateTime.UtcNow;
         foreach (var def in items)
         {
+            activeSlugs.Add(def.Slug);
             Guid itemId;
 
-            if (existingBySlug.TryGetValue(def.Slug.ToLowerInvariant(), out var existing))
+            if (
+                !existingBySlug.ContainsKey(def.Slug)
+                && def.RenamedFrom is { Count: > 0 }
+                && TryFindOldMenuItem(def.RenamedFrom, existingBySlug, out var renameSource)
+            )
             {
-                // Only update system-managed items (preserve admin customizations)
-                if (existing.IsSystem)
+                var oldSlug = renameSource!.Slug;
+                existingBySlug.Remove(oldSlug);
+                renameSource.Slug = def.Slug;
+                renameSource.ModifiedAt = now;
+                existingBySlug[def.Slug] = renameSource;
+                counter.Renamed++;
+                await MigrateRetiredLandingTargetsAsync(
+                    context,
+                    oldSlug,
+                    $"menu:{def.Slug}",
+                    logger,
+                    ct
+                );
+            }
+
+            if (existingBySlug.TryGetValue(def.Slug, out var existing))
+            {
+                if (existing.IsSystem && ReconcileExistingMenuItem(existing, def, parentId, workspaceId, now))
                 {
-                    var changed = false;
-
-                    if (existing.NameEn != def.NameEn)
-                    {
-                        existing.NameEn = def.NameEn;
-                        changed = true;
-                    }
-                    if (existing.NameAr != def.NameAr)
-                    {
-                        existing.NameAr = def.NameAr;
-                        changed = true;
-                    }
-                    if (existing.Icon != def.Icon)
-                    {
-                        existing.Icon = def.Icon;
-                        changed = true;
-                    }
-                    if (existing.Order != def.SortOrder)
-                    {
-                        existing.Order = def.SortOrder;
-                        changed = true;
-                    }
-                    if (existing.Href != def.Route)
-                    {
-                        existing.Href = def.Route;
-                        changed = true;
-                    }
-                    if (existing.Resource != def.Resource)
-                    {
-                        existing.Resource = def.Resource;
-                        changed = true;
-                    }
-                    if (existing.FeatureFlag != def.FeatureFlag)
-                    {
-                        existing.FeatureFlag = def.FeatureFlag;
-                        changed = true;
-                    }
-                    if (existing.RequiresTenantContext != def.RequiresTenantContext)
-                    {
-                        existing.RequiresTenantContext = def.RequiresTenantContext;
-                        changed = true;
-                    }
-                    if (existing.RequiresPlatformContext != def.RequiresPlatformContext)
-                    {
-                        existing.RequiresPlatformContext = def.RequiresPlatformContext;
-                        changed = true;
-                    }
-                    if (existing.ParentMenuItemId != parentId)
-                    {
-                        existing.ParentMenuItemId = parentId;
-                        changed = true;
-                    }
-                    // Assign workspace if not already set (migration path)
-                    if (workspaceId.HasValue && existing.WorkspaceId != workspaceId)
-                    {
-                        existing.WorkspaceId = workspaceId;
-                        changed = true;
-                    }
-                    // Restore if soft-deleted
-                    if (existing.IsDeleted)
-                    {
-                        existing.IsDeleted = false;
-                        existing.DeletedAt = null;
-                        changed = true;
-                    }
-
-                    if (changed)
-                        counter.Updated++;
+                    counter.Updated++;
                 }
+
+                if (def.RenamedFrom is { Count: > 0 })
+                {
+                    counter.Retired += await MergeAndRetireOldMenuItemsAsync(
+                        context,
+                        def.RenamedFrom,
+                        existing,
+                        existingBySlug,
+                        now,
+                        logger,
+                        ct
+                    );
+                }
+
                 itemId = existing.Id;
             }
             else
             {
-                // Insert new item
                 var newItem = new MenuItem
                 {
                     Id = Guid.NewGuid(),
@@ -118,15 +89,15 @@ public static partial class MenuItemSeeder
                     RequiresPlatformContext = def.RequiresPlatformContext,
                     IsActive = true,
                     IsSystem = true,
-                    CreatedAt = DateTime.UtcNow,
+                    IsDeleted = false,
+                    CreatedAt = now,
                 };
                 await context.MenuItems.AddAsync(newItem, ct);
-                existingBySlug[def.Slug.ToLowerInvariant()] = newItem;
+                existingBySlug[def.Slug] = newItem;
                 itemId = newItem.Id;
                 counter.Inserted++;
             }
 
-            // Recurse into children
             if (def.Children is { Count: > 0 })
             {
                 await SyncItemsAsync(
@@ -135,7 +106,9 @@ public static partial class MenuItemSeeder
                     parentId: itemId,
                     workspaceId: workspaceId,
                     existingBySlug,
+                    activeSlugs,
                     counter,
+                    logger,
                     ct
                 );
             }

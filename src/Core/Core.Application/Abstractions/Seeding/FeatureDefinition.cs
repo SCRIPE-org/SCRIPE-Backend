@@ -27,5 +27,6 @@ public sealed record FeatureDefinition(
     string DefaultValue = "true",
     string? Category = null,
     int SortOrder = 0,
-    bool IsMarketingOnly = false
+    bool IsMarketingOnly = false,
+    IReadOnlyList<string>? RenamedFrom = null
 );

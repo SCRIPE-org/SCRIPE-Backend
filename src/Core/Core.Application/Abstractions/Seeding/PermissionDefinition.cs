@@ -43,7 +43,8 @@ public sealed record PermissionDefinition(
     bool PlatformOnly = false,
     IReadOnlyList<string>? DefaultRoles = null,
     IReadOnlyList<string>? RequiredAnyFeatures = null,
-    bool IsGloballyAvailable = false
+    bool IsGloballyAvailable = false,
+    IReadOnlyList<string>? RenamedFrom = null
 )
 {
     /// <summary>Gets the canonical dot-separated permission code (<c>Resource.Action</c>).</summary>

@@ -6,45 +6,41 @@ using Microsoft.Extensions.Logging;
 namespace Identity.Infrastructure.Persistence.Seeding;
 
 /// <summary>
-/// Smart permission seeder — syncs permission definitions on every startup.
-///
-/// NEW (provider-based): Collects definitions from all IModulePermissionProvider
-/// registrations discovered via DI. Each module owns its own permissions.
-/// • New permissions → inserted + assigned to SYSTEM_SUPER_ADMIN
-/// • Changed metadata → updated (descriptions, names, category)
-/// • Natural key: Resource + Action (globally unique pair)
-///
+/// Self-healing permission seeder — syncs permission definitions from all registered
+/// <see cref="IModulePermissionProvider"/> instances:
+///   • New permissions → inserted + active
+///   • Existing permissions → metadata, category, feature gates, display order, and active state reconciled
+///   • <c>RenamedFrom</c> definitions → renamed in place or role/tenant grants migrated + old retired
+///   • Orphaned system permissions → logged, and soft-retired when <c>pruneOrphans</c> is enabled
 /// </summary>
-public static class PermissionSeeder
+public static partial class PermissionSeeder
 {
     /// <summary>
     /// Aggregates and synchronizes permission definitions from all registered module permission providers.
     /// </summary>
-    /// <param name="context">The Identity database context.</param>
-    /// <param name="providers">All registered module permission providers.</param>
-    /// <param name="logger">The logger instance.</param>
-    /// <param name="ct">A cancellation token.</param>
-    /// <returns>The synchronized list of persisted permissions.</returns>
     public static async Task<List<Permission>> SyncFromProvidersAsync(
         IdentityDbContext context,
         IEnumerable<IModulePermissionProvider> providers,
         ILogger logger,
-        CancellationToken ct
+        CancellationToken ct,
+        bool pruneOrphans = false
     )
     {
-        // Flatten all provider definitions into a unified list.
-        // Duplicate resource+action keys are rejected — each module must own unique resources.
         var definitions = providers
             .SelectMany(p =>
                 p.GetPermissions()
-                    .Select(d =>
-                        d with
-                        {
-                            Category = d.Category ?? string.Empty,
-                            RequiredModule = d.RequiredModule ?? p.ModuleName,
-                            RequiredFeature = d.RequiredFeature
-                                ?? d.GetEffectiveRequiredFeatures().FirstOrDefault(),
-                        }
+                    .Select(
+                        (d, idx) =>
+                            (
+                                Def: d with
+                                {
+                                    Category = d.Category ?? string.Empty,
+                                    RequiredModule = d.RequiredModule ?? p.ModuleName,
+                                    RequiredFeature = d.RequiredFeature
+                                        ?? d.GetEffectiveRequiredFeatures().FirstOrDefault(),
+                                },
+                                Order: idx
+                            )
                     )
             )
             .ToList();
@@ -55,86 +51,83 @@ public static class PermissionSeeder
             providers.Count()
         );
 
-        return await SyncDefinitionsAsync(context, definitions, logger, ct);
+        return await SyncDefinitionsAsync(context, definitions, logger, pruneOrphans, ct);
     }
 
-    // ── Shared sync engine ──────────────────────────────────────
     private static async Task<List<Permission>> SyncDefinitionsAsync(
         IdentityDbContext context,
-        List<PermissionDefinition> definitions,
+        List<(PermissionDefinition Def, int Order)> definitions,
         ILogger logger,
+        bool pruneOrphans,
         CancellationToken ct
     )
     {
-        var existingPermissions = await context.Permissions.ToListAsync(ct);
+        var existingPermissions = await context
+            .Permissions.IgnoreQueryFilters()
+            .ToListAsync(ct);
 
-        // Build lookup by natural key (resource.action)
-        var existingByKey = existingPermissions.ToDictionary(
-            p => $"{p.Resource}.{p.Action}",
-            StringComparer.OrdinalIgnoreCase
-        );
+        var existingByKey = new Dictionary<string, Permission>(StringComparer.OrdinalIgnoreCase);
+        foreach (var perm in existingPermissions)
+        {
+            existingByKey.TryAdd($"{perm.Resource}.{perm.Action}", perm);
+        }
 
-        var inserted = 0;
-        var updated = 0;
-        var allPermissions = new List<Permission>();
+        var counters = new PermissionSyncCounters();
+        var activePermissions = new List<Permission>();
+        var activeKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var now = DateTime.UtcNow;
 
-        foreach (var def in definitions)
+        foreach (var (def, order) in definitions)
         {
             var key = $"{def.Resource}.{def.Action}";
+            if (!activeKeys.Add(key))
+            {
+                continue;
+            }
+
+            // Declarative rename/conversion migration before insert
+            if (
+                !existingByKey.ContainsKey(key)
+                && def.RenamedFrom is { Count: > 0 }
+                && TryFindOldPermission(def.RenamedFrom, existingByKey, out var renameSource)
+            )
+            {
+                var oldKey = $"{renameSource!.Resource}.{renameSource.Action}";
+                existingByKey.Remove(oldKey);
+                renameSource.Resource = def.Resource;
+                renameSource.Action = def.Action;
+                existingByKey[key] = renameSource;
+                counters.Renamed++;
+                logger.LogInformation(
+                    "Permission sync: renamed system permission '{OldKey}' -> '{NewKey}' preserving role/tenant grants.",
+                    oldKey,
+                    key
+                );
+            }
 
             if (existingByKey.TryGetValue(key, out var existing))
             {
-                // ── EXISTS — update metadata if changed ──
-                var changed = false;
-
-                if (existing.DescriptionEn != def.DescriptionEn)
+                if (ReconcileExistingPermission(existing, def, order, now))
                 {
-                    existing.DescriptionEn = def.DescriptionEn;
-                    changed = true;
-                }
-                if (existing.DescriptionAr != def.DescriptionAr)
-                {
-                    existing.DescriptionAr = def.DescriptionAr;
-                    changed = true;
-                }
-                if (existing.NameEn != def.NameEn)
-                {
-                    existing.NameEn = def.NameEn;
-                    changed = true;
-                }
-                if (existing.NameAr != def.NameAr)
-                {
-                    existing.NameAr = def.NameAr;
-                    changed = true;
-                }
-                if (existing.Category != def.Category)
-                {
-                    existing.Category = def.Category;
-                    changed = true;
-                }
-                if (existing.RequiredModule != def.RequiredModule)
-                {
-                    existing.RequiredModule = def.RequiredModule;
-                    changed = true;
-                }
-                if (existing.RequiredFeature != def.RequiredFeature)
-                {
-                    existing.RequiredFeature = def.RequiredFeature;
-                    changed = true;
-                }
-                if (existing.PlatformOnly != def.PlatformOnly)
-                {
-                    existing.PlatformOnly = def.PlatformOnly;
-                    changed = true;
+                    counters.Updated++;
                 }
 
-                if (changed)
-                    updated++;
-                allPermissions.Add(existing);
+                if (def.RenamedFrom is { Count: > 0 })
+                {
+                    counters.Retired += await MergeAndRetireOldPermissionsAsync(
+                        context,
+                        def.RenamedFrom,
+                        existing,
+                        existingByKey,
+                        now,
+                        ct
+                    );
+                }
+
+                activePermissions.Add(existing);
             }
             else
             {
-                // ── MISSING — insert new permission ──
                 var perm = new Permission
                 {
                     Id = Guid.NewGuid(),
@@ -148,34 +141,67 @@ public static class PermissionSeeder
                     RequiredModule = def.RequiredModule,
                     RequiredFeature = def.RequiredFeature,
                     PlatformOnly = def.PlatformOnly,
+                    DisplayOrder = order,
                     DefaultScope = "own_tenant",
                     IsSystem = true,
                     IsActive = true,
+                    IsDeleted = false,
+                    CreatedAt = now,
                 };
                 await context.Permissions.AddAsync(perm, ct);
-                allPermissions.Add(perm);
-                inserted++;
+                existingByKey[key] = perm;
+                activePermissions.Add(perm);
+                counters.Inserted++;
             }
         }
 
-        if (inserted > 0 || updated > 0)
+        var orphans = existingPermissions
+            .Where(p => p.IsSystem && !p.IsDeleted && !activeKeys.Contains($"{p.Resource}.{p.Action}"))
+            .ToList();
+
+        if (orphans.Count > 0)
+        {
+            if (pruneOrphans)
+            {
+                foreach (var orphan in orphans)
+                {
+                    orphan.IsActive = false;
+                    orphan.IsDeleted = true;
+                    orphan.DeletedAt = now;
+                    orphan.ModifiedAt = now;
+                    counters.Retired++;
+                }
+            }
+            else
+            {
+                logger.LogWarning(
+                    "Permission sync: {Count} orphaned system permission(s) absent from providers: {Keys}",
+                    orphans.Count,
+                    string.Join(", ", orphans.Select(o => $"{o.Resource}.{o.Action}").Take(25))
+                );
+            }
+        }
+
+        if (counters.HasChanges)
         {
             await context.SaveChangesAsync(ct);
             logger.LogInformation(
-                "Permission sync complete: {Inserted} inserted, {Updated} updated, {Total} total",
-                inserted,
-                updated,
-                allPermissions.Count
+                "Permission sync complete: {Inserted} inserted, {Updated} updated, {Renamed} renamed, {Retired} retired, {Total} active",
+                counters.Inserted,
+                counters.Updated,
+                counters.Renamed,
+                counters.Retired,
+                activePermissions.Count
             );
         }
         else
         {
             logger.LogDebug(
                 "Permission sync: all {Total} permissions up-to-date",
-                allPermissions.Count
+                activePermissions.Count
             );
         }
 
-        return allPermissions;
+        return activePermissions;
     }
 }

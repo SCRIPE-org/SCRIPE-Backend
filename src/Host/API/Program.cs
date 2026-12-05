@@ -21,6 +21,7 @@ builder.ConfigureHostDefaults();
 builder.RegisterCoreServices();
 builder.RegisterModules();
 builder.RegisterAdditionalServices();
+builder.RegisterCatalogServices();
 
 var app = builder.Build();
 
@@ -29,7 +30,15 @@ if (await app.AbortIfUnsafeCliSeedingAsync(args))
 {
     return;
 }
+if (await app.ExecutePreDbCatalogModeAsync(args))
+{
+    return;
+}
 await app.InitializeDatabaseSchemasAsync();
+if (await app.ExecuteDbCatalogModeAsync(args))
+{
+    return;
+}
 if (await app.ExecuteCliSeedModeAsync(args))
 {
     return;
