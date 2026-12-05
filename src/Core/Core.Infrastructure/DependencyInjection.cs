@@ -74,8 +74,8 @@ public static class DependencyInjection
         configuration.GetSection(DatabaseOptions.SectionName).Bind(rootDbOptions);
         if (string.IsNullOrEmpty(rootDbOptions.ConnectionString))
         {
-            rootDbOptions.ConnectionString =
-                configuration.GetConnectionString("DefaultConnection") ?? "";
+            rootDbOptions.ConnectionString = configuration.GetConnectionString("DefaultConnection")
+                ?? "";
         }
         services.TryAddSingleton(rootDbOptions);
 
@@ -170,8 +170,8 @@ public static class DependencyInjection
         }
         else
         {
-            var identityUrl =
-                configuration["ServiceDiscovery:Services:Identity"] ?? "http://localhost:5001";
+            var identityUrl = configuration["ServiceDiscovery:Services:Identity"]
+                ?? "http://localhost:5001";
             var internalKey = InternalApiKeyProvider.Resolve(configuration);
 
             // Register the request signer as a transient so each HttpClient factory call gets its own instance
@@ -221,8 +221,8 @@ public static class DependencyInjection
         }
         else
         {
-            var entitlementsUrl =
-                configuration["ServiceDiscovery:Services:Entitlements"] ?? "http://localhost:5004";
+            var entitlementsUrl = configuration["ServiceDiscovery:Services:Entitlements"]
+                ?? "http://localhost:5004";
             var internalKey = InternalApiKeyProvider.Resolve(configuration);
 
             // Signer may already be registered from the Identity block above; AddTransient is idempotent
@@ -335,8 +335,8 @@ public static class DependencyInjection
             ];
             if (!string.IsNullOrEmpty(redisConnection))
             {
-                var instanceName =
-                    configuration[$"{CacheSettings.SectionName}:InstanceName"] ?? "app:";
+                var instanceName = configuration[$"{CacheSettings.SectionName}:InstanceName"]
+                    ?? "app:";
 
                 services.PostConfigure<CacheSettings>(opts => opts.InstanceName = instanceName);
 
@@ -413,8 +413,8 @@ public static class DependencyInjection
 
         // ── Event Bus (config-driven: InProcess | RabbitMQ) ──
         services.Configure<EventBusOptions>(configuration.GetSection(EventBusOptions.SectionName));
-        var eventBusProvider =
-            configuration[$"{EventBusOptions.SectionName}:Provider"] ?? "InProcess";
+        var eventBusProvider = configuration[$"{EventBusOptions.SectionName}:Provider"]
+            ?? "InProcess";
 
         services.AddSingleton<InProcessEventBus>(); // Always register (used as fallback)
         if (eventBusProvider.Equals("RabbitMQ", StringComparison.OrdinalIgnoreCase))
@@ -481,10 +481,9 @@ public static class DependencyInjection
                 x.UsingRabbitMq(
                     (context, cfg) =>
                     {
-                        var options =
-                            configuration
-                                .GetSection(EventBusOptions.SectionName)
-                                .Get<EventBusOptions>()
+                        var options = configuration
+                            .GetSection(EventBusOptions.SectionName)
+                            .Get<EventBusOptions>()
                             ?? new EventBusOptions();
                         if (!string.IsNullOrWhiteSpace(options.RabbitMqConnectionString))
                         {
@@ -519,15 +518,11 @@ public static class DependencyInjection
                                 )
                             )
                             {
-                                cfg.Host(
-                                    options.RabbitMqHost ?? "localhost",
-                                    "/",
-                                    h =>
-                                    {
-                                        h.Username(options.RabbitMqUsername);
-                                        h.Password(options.RabbitMqPassword);
-                                    }
-                                );
+                                cfg.Host(options.RabbitMqHost ?? "localhost", "/", h =>
+                                {
+                                    h.Username(options.RabbitMqUsername);
+                                    h.Password(options.RabbitMqPassword);
+                                });
                             }
                             else
                             {
@@ -582,8 +577,8 @@ public static class DependencyInjection
         services.AddScoped<IIdempotencyReceiptPurger, RegisteredModuleReceiptPurger>();
 
         // ── Distributed Locking (config-driven: InMemory | Redis) ──
-        var lockProvider =
-            configuration[$"{DistributedLockOptions.SectionName}:Provider"] ?? "InMemory";
+        var lockProvider = configuration[$"{DistributedLockOptions.SectionName}:Provider"]
+            ?? "InMemory";
 
         if (lockProvider.Equals("Redis", StringComparison.OrdinalIgnoreCase))
         {
@@ -648,29 +643,25 @@ public static class DependencyInjection
                 options.DefaultChallengeScheme = combinedScheme;
                 options.DefaultForbidScheme = combinedScheme;
             })
-            .AddPolicyScheme(
-                combinedScheme,
-                "JWT Bearer or Personal Access Token",
-                options =>
+            .AddPolicyScheme(combinedScheme, "JWT Bearer or Personal Access Token", options =>
+            {
+                options.ForwardDefaultSelector = context =>
                 {
-                    options.ForwardDefaultSelector = context =>
-                    {
-                        var auth = context.Request.Headers.Authorization.FirstOrDefault();
-                        if (
-                            !string.IsNullOrEmpty(auth)
-                            && auth.StartsWith(
-                                "Bearer " + PersonalAccessTokenDefaults.TokenPrefix,
-                                StringComparison.Ordinal
-                            )
+                    var auth = context.Request.Headers.Authorization.FirstOrDefault();
+                    if (
+                        !string.IsNullOrEmpty(auth)
+                        && auth.StartsWith(
+                            "Bearer " + PersonalAccessTokenDefaults.TokenPrefix,
+                            StringComparison.Ordinal
                         )
-                        {
-                            return PersonalAccessTokenDefaults.AuthenticationScheme;
-                        }
+                    )
+                    {
+                        return PersonalAccessTokenDefaults.AuthenticationScheme;
+                    }
 
-                        return JwtBearerDefaults.AuthenticationScheme;
-                    };
-                }
-            )
+                    return JwtBearerDefaults.AuthenticationScheme;
+                };
+            })
             .AddScheme<AuthenticationSchemeOptions, PersonalAccessTokenAuthenticationHandler>(
                 PersonalAccessTokenDefaults.AuthenticationScheme,
                 _ => { }
@@ -683,12 +674,10 @@ public static class DependencyInjection
                     ValidateAudience = true,
                     ValidateLifetime = true,
                     ValidateIssuerSigningKey = true,
-                    ValidIssuer =
-                        configuration["Jwt:Issuer"]
+                    ValidIssuer = configuration["Jwt:Issuer"]
                         ?? configuration["Branding:PlatformName"]
                         ?? "SCRIPE",
-                    ValidAudience =
-                        configuration["Jwt:Audience"]
+                    ValidAudience = configuration["Jwt:Audience"]
                         ?? configuration["Branding:PlatformName"]
                         ?? "SCRIPE",
                     IssuerSigningKey = key,
@@ -769,8 +758,9 @@ public static class DependencyInjection
                                     return;
                                 }
 
-                                var jtiClaim =
-                                    context.Principal?.FindFirst(JwtRegisteredClaimNames.Jti)?.Value
+                                var jtiClaim = context
+                                    .Principal?.FindFirst(JwtRegisteredClaimNames.Jti)
+                                    ?.Value
                                     ?? context.Principal?.FindFirst("jti")?.Value;
                                 if (
                                     !string.IsNullOrWhiteSpace(jtiClaim)

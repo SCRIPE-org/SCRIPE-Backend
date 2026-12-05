@@ -34,8 +34,7 @@ public static class GeoIpHelper
         // 0. Debug override — local dev / QA only; highest priority so QA can force a country.
         if (options.AllowDebugCountryOverride)
         {
-            var debugCountry =
-                request.Query["debugCountry"].FirstOrDefault()
+            var debugCountry = request.Query["debugCountry"].FirstOrDefault()
                 ?? request.Headers["X-Debug-Country"].FirstOrDefault();
             if (IsValidCountry(debugCountry))
                 return debugCountry!.ToUpperInvariant();

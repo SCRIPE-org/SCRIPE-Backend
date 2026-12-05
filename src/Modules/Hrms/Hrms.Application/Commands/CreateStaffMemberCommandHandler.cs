@@ -41,8 +41,7 @@ public sealed class CreateStaffMemberCommandHandler
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _currentUser = currentUser;
-        _creationService =
-            creationService
+        _creationService = creationService
             ?? new StaffMemberCreationService(
                 repository,
                 idEncryption,

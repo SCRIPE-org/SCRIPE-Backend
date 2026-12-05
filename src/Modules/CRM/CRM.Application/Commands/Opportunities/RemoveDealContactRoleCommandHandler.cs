@@ -71,8 +71,7 @@ public sealed class RemoveDealContactRoleCommandHandler
             return Error.NotFound("NotFound", "Contact role was not found.");
         }
 
-        var opportunity =
-            await _opportunityRepository.GetByIdWithTrackingAsync(oppId, ct)
+        var opportunity = await _opportunityRepository.GetByIdWithTrackingAsync(oppId, ct)
             ?? await _opportunityRepository.GetByIdAsync(oppId, ct);
         if (opportunity is null || opportunity.IsDeleted || opportunity.TenantId != tenantId.Value)
         {

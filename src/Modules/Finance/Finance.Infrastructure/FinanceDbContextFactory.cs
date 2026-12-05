@@ -16,8 +16,8 @@ public abstract class BaseFinanceDbContextFactory<TContext> : IDesignTimeDbConte
 
     public TContext CreateDbContext(string[] args)
     {
-        var environment =
-            Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") ?? "Development";
+        var environment = Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT")
+            ?? "Development";
         var isLocalOrDev =
             !environment.Equals("Production", StringComparison.OrdinalIgnoreCase)
             && !environment.Equals("Staging", StringComparison.OrdinalIgnoreCase);
@@ -67,8 +67,9 @@ public abstract class BaseFinanceDbContextFactory<TContext> : IDesignTimeDbConte
 
         if (string.IsNullOrEmpty(databaseOptions.ConnectionString))
         {
-            databaseOptions.ConnectionString =
-                configuration.GetConnectionString("DefaultConnection") ?? "";
+            databaseOptions.ConnectionString = configuration.GetConnectionString(
+                "DefaultConnection"
+            ) ?? "";
         }
 
         var connectionString = databaseOptions.GetConnectionString("Finance");
@@ -152,9 +153,8 @@ public class SqlServerFinanceDbContextFactory
         string connectionString
     )
     {
-        optionsBuilder.UseSqlServer(
-            connectionString,
-            o => o.MigrationsAssembly(typeof(SqlServerFinanceDbContext).Assembly.GetName().Name)
+        optionsBuilder.UseSqlServer(connectionString, o =>
+            o.MigrationsAssembly(typeof(SqlServerFinanceDbContext).Assembly.GetName().Name)
         );
     }
 }
@@ -171,14 +171,11 @@ public class OracleFinanceDbContextFactory : BaseFinanceDbContextFactory<OracleF
         string connectionString
     )
     {
-        optionsBuilder.UseOracle(
-            connectionString,
-            o =>
-            {
-                o.MigrationsAssembly(typeof(OracleFinanceDbContext).Assembly.GetName().Name);
-                o.UseOracleSQLCompatibility(OracleSQLCompatibility.DatabaseVersion19);
-            }
-        );
+        optionsBuilder.UseOracle(connectionString, o =>
+        {
+            o.MigrationsAssembly(typeof(OracleFinanceDbContext).Assembly.GetName().Name);
+            o.UseOracleSQLCompatibility(OracleSQLCompatibility.DatabaseVersion19);
+        });
     }
 }
 
@@ -195,9 +192,8 @@ public class PostgreSqlFinanceDbContextFactory
         string connectionString
     )
     {
-        optionsBuilder.UseNpgsql(
-            connectionString,
-            o => o.MigrationsAssembly(typeof(PostgreSqlFinanceDbContext).Assembly.GetName().Name)
+        optionsBuilder.UseNpgsql(connectionString, o =>
+            o.MigrationsAssembly(typeof(PostgreSqlFinanceDbContext).Assembly.GetName().Name)
         );
     }
 }

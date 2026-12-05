@@ -88,25 +88,18 @@ public sealed partial class CreateContactCommandHandler
                 contact.PersonPartyId,
                 ct
             );
-            email =
-                contactPoints
-                    .FirstOrDefault(cp =>
-                        cp.Kind.Equals("Email", StringComparison.OrdinalIgnoreCase)
-                    )
-                    ?.Value
+            email = contactPoints
+                .FirstOrDefault(cp => cp.Kind.Equals("Email", StringComparison.OrdinalIgnoreCase))
+                ?.Value
                 ?? email;
-            phone =
-                contactPoints
-                    .FirstOrDefault(cp =>
-                        cp.Kind.Equals("Phone", StringComparison.OrdinalIgnoreCase)
-                    )
-                    ?.Value
+            phone = contactPoints
+                .FirstOrDefault(cp => cp.Kind.Equals("Phone", StringComparison.OrdinalIgnoreCase))
+                ?.Value
                 ?? phone;
 
             if (contact.PrimaryAccountId.HasValue)
             {
-                var acc =
-                    linkedAccountRef
+                var acc = linkedAccountRef
                     ?? await _accountRepository.GetByIdAsync(contact.PrimaryAccountId.Value, ct);
                 if (acc != null)
                 {

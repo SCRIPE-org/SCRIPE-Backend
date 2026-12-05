@@ -51,23 +51,21 @@ public sealed partial class UniversalWorkflowEngine
                             continue;
                         }
 
-                        var cOp =
-                            (
-                                cond.TryGetProperty("operator", out var opProp)
-                                && opProp.ValueKind == JsonValueKind.String
-                                    ? opProp.GetString()
-                                    : "equals"
-                            ) ?? "equals";
-                        var cExp =
-                            (
-                                cond.TryGetProperty("value", out var vProp)
-                                    ? (
-                                        vProp.ValueKind == JsonValueKind.String
-                                            ? vProp.GetString()
-                                            : vProp.GetRawText()
-                                    )
-                                    : string.Empty
-                            ) ?? string.Empty;
+                        var cOp = (
+                            cond.TryGetProperty("operator", out var opProp)
+                            && opProp.ValueKind == JsonValueKind.String
+                                ? opProp.GetString()
+                                : "equals"
+                        ) ?? "equals";
+                        var cExp = (
+                            cond.TryGetProperty("value", out var vProp)
+                                ? (
+                                    vProp.ValueKind == JsonValueKind.String
+                                        ? vProp.GetString()
+                                        : vProp.GetRawText()
+                                )
+                                : string.Empty
+                        ) ?? string.Empty;
 
                         var actual = ResolveActualFieldValue(fk, context);
                         results.Add((EvaluateFieldCondition(actual, cOp, cExp), fk, cOp, cExp));

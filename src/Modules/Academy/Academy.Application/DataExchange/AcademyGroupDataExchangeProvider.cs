@@ -647,17 +647,19 @@ public sealed class AcademyGroupDataExchangeProvider(
             target.Status = status;
         }
 
-        target.ScheduleDaysOfWeek =
-            AcademyDataExchangeHelpers.GetValue(row.Values, "ScheduleDaysOfWeek")
-            ?? target.ScheduleDaysOfWeek;
-        target.ScheduleStartTime =
-            AcademyDataExchangeHelpers.GetValue(row.Values, "ScheduleStartTime")
-            ?? target.ScheduleStartTime;
-        target.ScheduleEndTime =
-            AcademyDataExchangeHelpers.GetValue(row.Values, "ScheduleEndTime")
+        target.ScheduleDaysOfWeek = AcademyDataExchangeHelpers.GetValue(
+            row.Values,
+            "ScheduleDaysOfWeek"
+        ) ?? target.ScheduleDaysOfWeek;
+        target.ScheduleStartTime = AcademyDataExchangeHelpers.GetValue(
+            row.Values,
+            "ScheduleStartTime"
+        ) ?? target.ScheduleStartTime;
+        target.ScheduleEndTime = AcademyDataExchangeHelpers.GetValue(row.Values, "ScheduleEndTime")
             ?? target.ScheduleEndTime;
-        target.ScheduleTimeZoneId =
-            AcademyDataExchangeHelpers.GetValue(row.Values, "ScheduleTimeZoneId")
-            ?? target.ScheduleTimeZoneId;
+        target.ScheduleTimeZoneId = AcademyDataExchangeHelpers.GetValue(
+            row.Values,
+            "ScheduleTimeZoneId"
+        ) ?? target.ScheduleTimeZoneId;
     }
 }

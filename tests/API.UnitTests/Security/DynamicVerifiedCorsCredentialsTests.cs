@@ -24,15 +24,12 @@ public sealed class DynamicVerifiedCorsCredentialsTests
     )
     {
         var corsOptions = new CorsOptions();
-        corsOptions.AddPolicy(
-            "TestPolicy",
-            builder =>
-            {
-                builder.WithOrigins("https://admin.scripe.org").AllowAnyHeader().AllowAnyMethod();
-                if (baseAllowsCredentials)
-                    builder.AllowCredentials();
-            }
-        );
+        corsOptions.AddPolicy("TestPolicy", builder =>
+        {
+            builder.WithOrigins("https://admin.scripe.org").AllowAnyHeader().AllowAnyMethod();
+            if (baseAllowsCredentials)
+                builder.AllowCredentials();
+        });
 
         var evaluator = Substitute.For<IVerifiedOriginEvaluator>();
         evaluator

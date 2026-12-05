@@ -78,9 +78,9 @@ public sealed partial class GetAccountIntegrationsQueryHandler
             : null;
         var tenantId = admin?.TenantId ?? _currentUser.TenantId;
 
-        var ssoLinks =
-            (await _sovereignRepository.GetIdentityProvidersWithLinksAsync(adminId, tenantId, ct))
-            ?? [];
+        var ssoLinks = (
+            await _sovereignRepository.GetIdentityProvidersWithLinksAsync(adminId, tenantId, ct)
+        ) ?? [];
         var pats = (await _sovereignRepository.GetPersonalAccessTokensAsync(adminId, ct)) ?? [];
 
         var (telemetry, patDailyCounts) = await BuildTelemetryAsync(adminId, pats, ct);

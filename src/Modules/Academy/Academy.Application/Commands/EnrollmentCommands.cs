@@ -454,8 +454,7 @@ public sealed class HandoffEnrollmentToFinanceCommandHandler
             return Result.Failure<EnrollmentDto>(Error.NotFound("Athlete not found."));
         }
 
-        var payerPartyId =
-            request.PayerPartyId
+        var payerPartyId = request.PayerPartyId
             ?? enrollment.PayerPartyId
             ?? athlete.GuardianPartyId
             ?? athlete.PartyId;

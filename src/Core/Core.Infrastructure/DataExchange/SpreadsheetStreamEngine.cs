@@ -76,8 +76,7 @@ public sealed class SpreadsheetStreamEngine : ISpreadsheetStreamEngine
         {
             stream.Position = 0;
             using var doc = SpreadsheetDocument.Open(stream, isEditable: false);
-            var workbookPart =
-                doc.WorkbookPart
+            var workbookPart = doc.WorkbookPart
                 ?? throw new SpreadsheetValidationException(
                     "Invalid workbook: missing WorkbookPart."
                 );
@@ -218,8 +217,7 @@ public sealed class SpreadsheetStreamEngine : ISpreadsheetStreamEngine
         {
             stream.Position = 0;
             using var doc = SpreadsheetDocument.Open(stream, isEditable: false);
-            var workbookPart =
-                doc.WorkbookPart
+            var workbookPart = doc.WorkbookPart
                 ?? throw new SpreadsheetValidationException(
                     "Invalid workbook: missing WorkbookPart."
                 );
@@ -802,10 +800,10 @@ public sealed class SpreadsheetStreamEngine : ISpreadsheetStreamEngine
         }
 
         return sheets.FirstOrDefault(s =>
-                s.Name?.Value is not null
-                && !s.Name.Value.StartsWith("_scripe_", StringComparison.OrdinalIgnoreCase)
-                && !s.Name.Value.Equals("Field Guide", StringComparison.OrdinalIgnoreCase)
-            ) ?? sheets[0];
+            s.Name?.Value is not null
+            && !s.Name.Value.StartsWith("_scripe_", StringComparison.OrdinalIgnoreCase)
+            && !s.Name.Value.Equals("Field Guide", StringComparison.OrdinalIgnoreCase)
+        ) ?? sheets[0];
     }
 
     private static IReadOnlyDictionary<string, string>? ReadTemplateSchemaFingerprints(

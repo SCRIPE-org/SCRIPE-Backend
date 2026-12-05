@@ -50,8 +50,8 @@ internal static partial class AccountScopePolicyHelper
                     platformOnlyCodes.Add(perm.PermissionCode);
             }
 
-            var explicitPlatformCodes =
-                (await permissionRepository.GetPlatformOnlyCodesAsync(ct)) ?? [];
+            var explicitPlatformCodes = (await permissionRepository.GetPlatformOnlyCodesAsync(ct))
+                ?? [];
             foreach (var code in explicitPlatformCodes)
             {
                 if (!string.IsNullOrWhiteSpace(code))

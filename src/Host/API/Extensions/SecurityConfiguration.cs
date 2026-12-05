@@ -60,8 +60,9 @@ public static partial class SecurityConfiguration
         IConfiguration configuration
     )
     {
-        var settings =
-            configuration.GetSection(SecuritySettings.SectionName).Get<SecuritySettings>()
+        var settings = configuration
+            .GetSection(SecuritySettings.SectionName)
+            .Get<SecuritySettings>()
             ?? new SecuritySettings();
 
         // HSTS: Enforce HTTPS
@@ -80,8 +81,8 @@ public static partial class SecurityConfiguration
                 async (context, next) =>
                 {
                     var config = context.RequestServices.GetRequiredService<IConfiguration>();
-                    var corsOrigins =
-                        config.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
+                    var corsOrigins = config.GetSection("Cors:AllowedOrigins").Get<string[]>()
+                        ?? [];
 
                     ApplyDefaultSecurityHeaders(context.Response.Headers, corsOrigins);
 

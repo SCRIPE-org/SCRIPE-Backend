@@ -17,8 +17,8 @@ public sealed class AthleteNumberGenerator : IAthleteNumberGenerator
 
     public AthleteNumberGenerator(ISequenceGenerator sequenceGenerator)
     {
-        _sequenceGenerator =
-            sequenceGenerator ?? throw new ArgumentNullException(nameof(sequenceGenerator));
+        _sequenceGenerator = sequenceGenerator
+            ?? throw new ArgumentNullException(nameof(sequenceGenerator));
     }
 
     public Task<string> NextAthleteNumberAsync(Guid tenantId, CancellationToken ct = default)

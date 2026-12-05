@@ -133,12 +133,8 @@ public sealed class CustomFieldScopeModelTests
             ),
             "Oracle" => new OracleCustomFieldsDbContext(
                 new DbContextOptionsBuilder<OracleCustomFieldsDbContext>()
-                    .UseOracle(
-                        "Data Source=localhost;User Id=dummy;Password=dummy",
-                        options =>
-                            options.UseOracleSQLCompatibility(
-                                OracleSQLCompatibility.DatabaseVersion19
-                            )
+                    .UseOracle("Data Source=localhost;User Id=dummy;Password=dummy", options =>
+                        options.UseOracleSQLCompatibility(OracleSQLCompatibility.DatabaseVersion19)
                     )
                     .Options,
                 databaseOptions

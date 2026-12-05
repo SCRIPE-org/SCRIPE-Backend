@@ -241,8 +241,9 @@ public sealed class StripeWebhookHelper : IStripeWebhookHelper
                 return;
 
             var adminName = contact.DisplayName;
-            var editionName =
-                subscription.Edition?.DisplayNameEn ?? subscription.Edition?.Name ?? "Your Plan";
+            var editionName = subscription.Edition?.DisplayNameEn
+                ?? subscription.Edition?.Name
+                ?? "Your Plan";
             var billingUrl = await _urlResolver.GetTenantUrlAsync(
                 subscription.TenantId,
                 tenantInfo.Code,

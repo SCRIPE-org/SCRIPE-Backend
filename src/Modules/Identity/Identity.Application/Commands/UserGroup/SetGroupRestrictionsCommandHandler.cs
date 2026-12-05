@@ -168,8 +168,7 @@ public sealed class SetGroupRestrictionsCommandHandler
                 codeToResource,
                 knownResources
             );
-            var requiredKeys =
-                await _requiredFields.GetRequiredFieldKeysAsync(resource, ct)
+            var requiredKeys = await _requiredFields.GetRequiredFieldKeysAsync(resource, ct)
                 ?? new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
             var conflicting = restrictedFields.Where(requiredKeys.Contains).ToList();

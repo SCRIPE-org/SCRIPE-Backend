@@ -170,8 +170,8 @@ public sealed partial class DownloadService : IDownloadService
                 Path.Combine(_environment.ContentRootPath, "FileHost")
             ) + Path.DirectorySeparatorChar
         );
-        var webRoot =
-            _environment.WebRootPath ?? Path.Combine(_environment.ContentRootPath, "wwwroot");
+        var webRoot = _environment.WebRootPath
+            ?? Path.Combine(_environment.ContentRootPath, "wwwroot");
         var uploadsRoot = Path.GetFullPath(
             Path.TrimEndingDirectorySeparator(Path.Combine(webRoot, "uploads"))
                 + Path.DirectorySeparatorChar

@@ -165,8 +165,7 @@ public sealed partial class GetAdminEffectiveLandingQueryHandler
         }
 
         var pref = await _sovereignRepository.GetPreferenceReadOnlyAsync(admin.Id, ct);
-        var resolver =
-            _landingResolutionService
+        var resolver = _landingResolutionService
             ?? new AdminLandingResolutionService(
                 NullLogger<AdminLandingResolutionService>.Instance
             );
@@ -191,8 +190,8 @@ public sealed partial class GetAdminEffectiveLandingQueryHandler
             accessibleTenantIds
         );
 
-        var diagnosticsService =
-            _workspaceEntryDiagnosticsService ?? new WorkspaceEntryDiagnosticsService();
+        var diagnosticsService = _workspaceEntryDiagnosticsService
+            ?? new WorkspaceEntryDiagnosticsService();
         var workspaceEntries = diagnosticsService.BuildDiagnostics(
             evaluation,
             effectiveTenantId,

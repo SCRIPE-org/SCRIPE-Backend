@@ -1247,9 +1247,8 @@ public sealed class EnterpriseSecurityAndQuotaTests
             Guid targetJobId = Guid.Empty;
 
             var innerLeadProvider = new CrmLeadDataExchangeProvider(crmDb);
-            var cancellingLeadProvider = new CancellingOnFirstChunkProvider(
-                innerLeadProvider,
-                () => cancelRegistry.RequestCancel(targetJobId)
+            var cancellingLeadProvider = new CancellingOnFirstChunkProvider(innerLeadProvider, () =>
+                cancelRegistry.RequestCancel(targetJobId)
             );
             var oppProvider = new CrmOpportunityDataExchangeProvider(
                 crmDb,

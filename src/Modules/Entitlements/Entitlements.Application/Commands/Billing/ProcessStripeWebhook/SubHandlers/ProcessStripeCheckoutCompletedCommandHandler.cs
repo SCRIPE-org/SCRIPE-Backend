@@ -244,8 +244,8 @@ public sealed class ProcessStripeCheckoutCompletedCommandHandler
             subscription.PromotionDiscount = discountAmount;
         }
 
-        var sessionMode =
-            verification.Metadata.GetValueOrDefault("stripe_session_mode") ?? "subscription";
+        var sessionMode = verification.Metadata.GetValueOrDefault("stripe_session_mode")
+            ?? "subscription";
         if (!string.Equals(sessionMode, "subscription", StringComparison.OrdinalIgnoreCase))
         {
             var stripeInvoiceId = verification.Metadata.GetValueOrDefault("stripe_invoice_id");
@@ -702,8 +702,8 @@ public sealed class ProcessStripeCheckoutCompletedCommandHandler
         subscription.IsActive = true;
         _subscriptionRepo.Update(subscription);
 
-        var sessionMode =
-            verification.Metadata.GetValueOrDefault("stripe_session_mode") ?? "subscription";
+        var sessionMode = verification.Metadata.GetValueOrDefault("stripe_session_mode")
+            ?? "subscription";
         if (!string.Equals(sessionMode, "subscription", StringComparison.OrdinalIgnoreCase))
         {
             var stripeInvoiceId = verification.Metadata.GetValueOrDefault("stripe_invoice_id");
@@ -837,8 +837,8 @@ public sealed class ProcessStripeCheckoutCompletedCommandHandler
         subscription.IsActive = true;
         _subscriptionRepo.Update(subscription);
 
-        var sessionMode =
-            verification.Metadata.GetValueOrDefault("stripe_session_mode") ?? "subscription";
+        var sessionMode = verification.Metadata.GetValueOrDefault("stripe_session_mode")
+            ?? "subscription";
         if (!string.Equals(sessionMode, "subscription", StringComparison.OrdinalIgnoreCase))
         {
             var stripeInvoiceId = verification.Metadata.GetValueOrDefault("stripe_invoice_id");

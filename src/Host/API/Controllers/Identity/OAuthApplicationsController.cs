@@ -106,11 +106,10 @@ public sealed class OAuthApplicationsController : ControllerBase
 
         var result = await _mediator.Send(command, ct);
 
-        return this.ToIdempotentCreatedAtActionResult(
-            result,
-            nameof(GetById),
-            value => new { id = value.Id }
-        );
+        return this.ToIdempotentCreatedAtActionResult(result, nameof(GetById), value => new
+        {
+            id = value.Id,
+        });
     }
 
     /// <summary>

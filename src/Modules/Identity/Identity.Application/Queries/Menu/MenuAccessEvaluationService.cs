@@ -64,8 +64,9 @@ public sealed class MenuAccessEvaluationService : IMenuAccessEvaluationService
         CancellationToken ct = default
     )
     {
-        var effectiveTenantId =
-            _currentUser.ContextTenantId ?? _currentUser.ClaimTenantId ?? _currentUser.TenantId;
+        var effectiveTenantId = _currentUser.ContextTenantId
+            ?? _currentUser.ClaimTenantId
+            ?? _currentUser.TenantId;
 
         return MenuAccessEvaluationLoader.LoadAndEvaluateAsync(
             adminId: _currentUser.Id,

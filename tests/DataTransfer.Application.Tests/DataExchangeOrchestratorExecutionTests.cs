@@ -593,8 +593,9 @@ public sealed class DataExchangeOrchestratorExecutionTests
         IEnumerable<string>? failExternalKeys = null
     ) : IEntityDataExchangeProvider
     {
-        private readonly HashSet<string> _failKeys =
-            failExternalKeys?.ToHashSet(StringComparer.OrdinalIgnoreCase) ?? [];
+        private readonly HashSet<string> _failKeys = failExternalKeys?.ToHashSet(
+            StringComparer.OrdinalIgnoreCase
+        ) ?? [];
 
         public string EntityKey => "test.department";
         public Dictionary<string, Guid> CreatedIdsByKey { get; } =
@@ -715,8 +716,9 @@ public sealed class DataExchangeOrchestratorExecutionTests
         List<string>? executionLog = null
     ) : IEntityDataExchangeProvider
     {
-        private readonly HashSet<string> _failKeys =
-            failExternalKeys?.ToHashSet(StringComparer.OrdinalIgnoreCase) ?? [];
+        private readonly HashSet<string> _failKeys = failExternalKeys?.ToHashSet(
+            StringComparer.OrdinalIgnoreCase
+        ) ?? [];
 
         public string EntityKey => "test.player";
         public int ExecuteChunkCallCount { get; private set; }

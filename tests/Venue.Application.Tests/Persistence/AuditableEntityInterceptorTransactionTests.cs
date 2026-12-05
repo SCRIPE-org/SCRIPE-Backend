@@ -168,9 +168,8 @@ public sealed class AuditableEntityInterceptorTransactionTests
             .Cast<EntityChangeAuditCommittedEvent>()
             .ToArray();
         Assert.Single(payloads, payload => payload.AuditLog.EntityId == committed.Id.ToString());
-        var retryEvent = Assert.Single(
-            payloads,
-            payload => payload.AuditLog.EntityId == retried.Id.ToString()
+        var retryEvent = Assert.Single(payloads, payload =>
+            payload.AuditLog.EntityId == retried.Id.ToString()
         );
         Assert.Equal(pendingEventId, retryEvent.EventId);
     }

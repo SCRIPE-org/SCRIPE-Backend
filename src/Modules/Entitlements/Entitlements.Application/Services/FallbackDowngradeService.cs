@@ -140,8 +140,8 @@ public sealed class FallbackDowngradeService : IFallbackDowngradeService
             TotalAmountUsd = fbPricing.TotalAmountUsd,
             ExchangeRateToUsd = fbPricing.ExchangeRateToUsd,
             // Downgrade tracking (?? preserves original plan through cascading downgrades)
-            DowngradedFromEditionId =
-                subscription.DowngradedFromEditionId ?? subscription.EditionId,
+            DowngradedFromEditionId = subscription.DowngradedFromEditionId
+                ?? subscription.EditionId,
             DowngradedFromType = subscription.DowngradedFromType ?? subscription.Type,
             DowngradedFromEndDate = subscription.DowngradedFromEndDate ?? subscription.EndDate,
             DowngradedAt = subscription.DowngradedAt ?? DateTime.UtcNow,

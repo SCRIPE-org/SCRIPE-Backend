@@ -148,30 +148,27 @@ public sealed partial class GetSalesActivitiesQueryHandler
             && !parentOpportunityId.HasValue
         )
         {
-            var leadGrants =
-                await _visibilityPolicy.ResolveActiveGrantsAsync(
-                    tenantId.Value,
-                    callerUserId.Value,
-                    DateTime.UtcNow,
-                    CrmGrantEntityType.Lead,
-                    ct
-                ) ?? activeGrants;
-            var accountGrants =
-                await _visibilityPolicy.ResolveActiveGrantsAsync(
-                    tenantId.Value,
-                    callerUserId.Value,
-                    DateTime.UtcNow,
-                    CrmGrantEntityType.Account,
-                    ct
-                ) ?? activeGrants;
-            var oppGrants =
-                await _visibilityPolicy.ResolveActiveGrantsAsync(
-                    tenantId.Value,
-                    callerUserId.Value,
-                    DateTime.UtcNow,
-                    CrmGrantEntityType.Opportunity,
-                    ct
-                ) ?? activeGrants;
+            var leadGrants = await _visibilityPolicy.ResolveActiveGrantsAsync(
+                tenantId.Value,
+                callerUserId.Value,
+                DateTime.UtcNow,
+                CrmGrantEntityType.Lead,
+                ct
+            ) ?? activeGrants;
+            var accountGrants = await _visibilityPolicy.ResolveActiveGrantsAsync(
+                tenantId.Value,
+                callerUserId.Value,
+                DateTime.UtcNow,
+                CrmGrantEntityType.Account,
+                ct
+            ) ?? activeGrants;
+            var oppGrants = await _visibilityPolicy.ResolveActiveGrantsAsync(
+                tenantId.Value,
+                callerUserId.Value,
+                DateTime.UtcNow,
+                CrmGrantEntityType.Opportunity,
+                ct
+            ) ?? activeGrants;
 
             var leadVisibility = _visibilityPolicy.BuildVisibilityPredicate<CrmLead>(
                 tenantId.Value,

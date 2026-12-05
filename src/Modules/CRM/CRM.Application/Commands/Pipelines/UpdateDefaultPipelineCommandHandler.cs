@@ -116,8 +116,7 @@ public sealed partial class UpdateDefaultPipelineCommandHandler
             }
         }
 
-        var pipeline =
-            await _pipelineRepository.GetDefaultPipelineWithTrackingAsync(ct)
+        var pipeline = await _pipelineRepository.GetDefaultPipelineWithTrackingAsync(ct)
             ?? await _pipelineRepository.GetDefaultPipelineAsync(ct)
             ?? await _pipelineRepository.EnsureDefaultPipelineAsync(ct);
 
@@ -149,14 +148,9 @@ public sealed partial class UpdateDefaultPipelineCommandHandler
             }
         }
 
-        var proposalItem =
-            request.Stages.FirstOrDefault(s =>
-                string.Equals(
-                    s.StageKey,
-                    DefaultStageKeys.Proposal,
-                    StringComparison.OrdinalIgnoreCase
-                )
-            )
+        var proposalItem = request.Stages.FirstOrDefault(s =>
+            string.Equals(s.StageKey, DefaultStageKeys.Proposal, StringComparison.OrdinalIgnoreCase)
+        )
             ?? request.Stages.FirstOrDefault(s =>
                 s.RequiredExitFields != null
                 && s.RequiredExitFields.Any(f =>

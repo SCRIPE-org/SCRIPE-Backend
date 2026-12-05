@@ -14,8 +14,9 @@ public sealed partial class UniversalWorkflowEngine
         out string requiredTokenDesc
     )
     {
-        var principalsCsv =
-            GetParam(rule, "principals") ?? GetParam(rule, "roles") ?? GetParam(rule, "role");
+        var principalsCsv = GetParam(rule, "principals")
+            ?? GetParam(rule, "roles")
+            ?? GetParam(rule, "role");
         var permissionsCsv = GetParam(rule, "permissions") ?? GetParam(rule, "permission");
         var quorum = GetParam(rule, "quorum") ?? "any";
 

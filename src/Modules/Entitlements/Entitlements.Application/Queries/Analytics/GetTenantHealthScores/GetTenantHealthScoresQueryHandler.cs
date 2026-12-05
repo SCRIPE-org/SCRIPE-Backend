@@ -80,8 +80,7 @@ public sealed class GetTenantHealthScoresQueryHandler
 
         // Batch resolve tenant names
         var tenantIds = items.Select(s => s.TenantId).Distinct();
-        var tenantInfoMap =
-            await _tenantInfo.GetByIdsAsync(tenantIds, ct)
+        var tenantInfoMap = await _tenantInfo.GetByIdsAsync(tenantIds, ct)
             ?? new Dictionary<Guid, TenantBasicInfo>();
 
         var responses = items

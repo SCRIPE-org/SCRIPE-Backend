@@ -13,17 +13,14 @@ public sealed class PartyControllerContractTests
         var action = typeof(PartiesController).GetMethod(nameof(PartiesController.CreatePerson))!;
 
         Assert.Equal("people", action.GetCustomAttribute<HttpPostAttribute>()?.Template);
-        Assert.Contains(
-            action.GetCustomAttributes<PermissionRequiredAttribute>(),
-            x => x.Permission == "parties.create"
+        Assert.Contains(action.GetCustomAttributes<PermissionRequiredAttribute>(), x =>
+            x.Permission == "parties.create"
         );
-        Assert.Contains(
-            action.GetCustomAttributes<PermissionRequiredAttribute>(),
-            x => x.Permission == "party-people.create"
+        Assert.Contains(action.GetCustomAttributes<PermissionRequiredAttribute>(), x =>
+            x.Permission == "party-people.create"
         );
-        Assert.DoesNotContain(
-            action.GetParameters(),
-            parameter => parameter.GetCustomAttribute<FromHeaderAttribute>() is not null
+        Assert.DoesNotContain(action.GetParameters(), parameter =>
+            parameter.GetCustomAttribute<FromHeaderAttribute>() is not null
         );
     }
 
@@ -33,9 +30,8 @@ public sealed class PartyControllerContractTests
         var action = typeof(PartiesController).GetMethod(nameof(PartiesController.Create))!;
 
         Assert.Null(action.GetCustomAttribute<HttpPostAttribute>()?.Template);
-        Assert.Contains(
-            action.GetCustomAttributes<PermissionRequiredAttribute>(),
-            x => x.Permission == "parties.create"
+        Assert.Contains(action.GetCustomAttributes<PermissionRequiredAttribute>(), x =>
+            x.Permission == "parties.create"
         );
     }
 }

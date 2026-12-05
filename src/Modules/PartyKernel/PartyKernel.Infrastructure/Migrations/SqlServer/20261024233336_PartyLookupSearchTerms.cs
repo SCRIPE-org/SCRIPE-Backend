@@ -33,16 +33,13 @@ namespace PartyKernel.Infrastructure.Migrations.SqlServer
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey(
-                        "PK_PartyLookupSearchTerms",
-                        x => new
-                        {
-                            x.PartyId,
-                            x.FieldKey,
-                            x.ProfileVersion,
-                            x.Term,
-                        }
-                    );
+                    table.PrimaryKey("PK_PartyLookupSearchTerms", x => new
+                    {
+                        x.PartyId,
+                        x.FieldKey,
+                        x.ProfileVersion,
+                        x.Term,
+                    });
                     table.ForeignKey(
                         name: "FK_PartyLookupSearchTerms_Parties_PartyId",
                         column: x => x.PartyId,

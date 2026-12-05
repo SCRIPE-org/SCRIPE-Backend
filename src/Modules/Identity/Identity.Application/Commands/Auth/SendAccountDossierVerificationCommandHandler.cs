@@ -75,8 +75,7 @@ public sealed class SendAccountDossierVerificationCommandHandler
             return Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"]);
         }
 
-        var admin =
-            await _adminRepository.GetByIdTrackedIgnoreFiltersAsync(request.AdminId, ct)
+        var admin = await _adminRepository.GetByIdTrackedIgnoreFiltersAsync(request.AdminId, ct)
             ?? await _adminRepository.GetByIdAsync(request.AdminId, ct);
         if (admin is null || admin.IsDeleted || !admin.IsActive)
         {

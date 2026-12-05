@@ -72,8 +72,7 @@ public class DynamicPermissionPolicyProvider : IAuthorizationPolicyProvider
                 {
                     // Global SuperAdmin must have null/empty tenant ID claim and must not
                     // execute under standing TenantMembership switching mode.
-                    var tenantClaim =
-                        ctx.User.FindFirst("tenantId")?.Value
+                    var tenantClaim = ctx.User.FindFirst("tenantId")?.Value
                         ?? ctx.User.FindFirst("tenant_id")?.Value;
                     if (!string.IsNullOrEmpty(tenantClaim))
                         return false;

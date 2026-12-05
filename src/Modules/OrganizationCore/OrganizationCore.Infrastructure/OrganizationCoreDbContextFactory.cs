@@ -17,8 +17,8 @@ public abstract class BaseOrganizationCoreDbContextFactory<TContext>
 
     public TContext CreateDbContext(string[] args)
     {
-        var environment =
-            Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") ?? "Development";
+        var environment = Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT")
+            ?? "Development";
         var isLocalOrDev =
             !environment.Equals("Production", StringComparison.OrdinalIgnoreCase)
             && !environment.Equals("Staging", StringComparison.OrdinalIgnoreCase);
@@ -68,8 +68,9 @@ public abstract class BaseOrganizationCoreDbContextFactory<TContext>
 
         if (string.IsNullOrEmpty(databaseOptions.ConnectionString))
         {
-            databaseOptions.ConnectionString =
-                configuration.GetConnectionString("DefaultConnection") ?? "";
+            databaseOptions.ConnectionString = configuration.GetConnectionString(
+                "DefaultConnection"
+            ) ?? "";
         }
 
         var connectionString = databaseOptions.GetConnectionString("OrganizationCore");
@@ -153,12 +154,8 @@ public class SqlServerOrganizationCoreDbContextFactory
         string connectionString
     )
     {
-        optionsBuilder.UseSqlServer(
-            connectionString,
-            o =>
-                o.MigrationsAssembly(
-                    typeof(SqlServerOrganizationCoreDbContext).Assembly.GetName().Name
-                )
+        optionsBuilder.UseSqlServer(connectionString, o =>
+            o.MigrationsAssembly(typeof(SqlServerOrganizationCoreDbContext).Assembly.GetName().Name)
         );
     }
 }
@@ -176,16 +173,11 @@ public class OracleOrganizationCoreDbContextFactory
         string connectionString
     )
     {
-        optionsBuilder.UseOracle(
-            connectionString,
-            o =>
-            {
-                o.MigrationsAssembly(
-                    typeof(OracleOrganizationCoreDbContext).Assembly.GetName().Name
-                );
-                o.UseOracleSQLCompatibility(OracleSQLCompatibility.DatabaseVersion19);
-            }
-        );
+        optionsBuilder.UseOracle(connectionString, o =>
+        {
+            o.MigrationsAssembly(typeof(OracleOrganizationCoreDbContext).Assembly.GetName().Name);
+            o.UseOracleSQLCompatibility(OracleSQLCompatibility.DatabaseVersion19);
+        });
     }
 }
 
@@ -202,12 +194,10 @@ public class PostgreSqlOrganizationCoreDbContextFactory
         string connectionString
     )
     {
-        optionsBuilder.UseNpgsql(
-            connectionString,
-            o =>
-                o.MigrationsAssembly(
-                    typeof(PostgreSqlOrganizationCoreDbContext).Assembly.GetName().Name
-                )
+        optionsBuilder.UseNpgsql(connectionString, o =>
+            o.MigrationsAssembly(
+                typeof(PostgreSqlOrganizationCoreDbContext).Assembly.GetName().Name
+            )
         );
     }
 }

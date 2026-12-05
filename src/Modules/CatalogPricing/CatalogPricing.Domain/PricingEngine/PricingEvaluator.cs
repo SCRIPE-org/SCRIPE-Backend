@@ -144,10 +144,8 @@ public static partial class PricingEvaluator
             );
         }
 
-        var ruleIneligibleEntries = MarkAllIneligible(
-            classifiedRules,
-            PricingTier.PricingRule,
-            r => r.PricingRuleId
+        var ruleIneligibleEntries = MarkAllIneligible(classifiedRules, PricingTier.PricingRule, r =>
+            r.PricingRuleId
         );
 
         var classifiedBooks = ClassifyPriceBooks(request, priceBooks);
@@ -180,10 +178,8 @@ public static partial class PricingEvaluator
         }
 
         // Nothing resolved at any tier: explicit unpriceable rejection, never zero.
-        var bookIneligibleEntries = MarkAllIneligible(
-            classifiedBooks,
-            PricingTier.PriceBook,
-            b => b.PriceBookId
+        var bookIneligibleEntries = MarkAllIneligible(classifiedBooks, PricingTier.PriceBook, b =>
+            b.PriceBookId
         );
         var discountSkippedEntries = discountRules
             .Select(d => new PricingTraceEntry(

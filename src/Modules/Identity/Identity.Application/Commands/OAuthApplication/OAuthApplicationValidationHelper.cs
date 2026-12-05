@@ -12,8 +12,7 @@ internal static class OAuthApplicationValidationHelper
 {
     internal static bool IsDevelopmentEnvironment(IConfiguration? configuration)
     {
-        var env =
-            configuration?["ASPNETCORE_ENVIRONMENT"]
+        var env = configuration?["ASPNETCORE_ENVIRONMENT"]
             ?? configuration?["DOTNET_ENVIRONMENT"]
             ?? Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT")
             ?? Environment.GetEnvironmentVariable("DOTNET_ENVIRONMENT");

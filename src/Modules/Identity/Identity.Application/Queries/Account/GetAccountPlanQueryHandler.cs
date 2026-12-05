@@ -75,8 +75,7 @@ public sealed partial class GetAccountPlanQueryHandler
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
 
         var mapped = _mapper.Map<AdminResponse>(admin);
-        var effectivePermissions =
-            mapped?.Permissions
+        var effectivePermissions = mapped?.Permissions
             ?? admin
                 .AdminRoles.Where(ar =>
                     ar.IsActive && !ar.IsDeleted && ar.Role is not null && !ar.Role.IsDeleted
@@ -89,9 +88,11 @@ public sealed partial class GetAccountPlanQueryHandler
                 .ToArray();
         var secProfile = await _sovereignRepository.GetSecurityProfileReadOnlyAsync(adminId, ct);
 
-        var usage =
-            await _sovereignRepository.GetResourceUsageCountsAsync(adminId, admin.TenantId, ct)
-            ?? new TenantResourceUsageCounts(0, 0, 0, 0);
+        var usage = await _sovereignRepository.GetResourceUsageCountsAsync(
+            adminId,
+            admin.TenantId,
+            ct
+        ) ?? new TenantResourceUsageCounts(0, 0, 0, 0);
 
         var isPlatformSovereign = admin.TenantId is null || admin.TenantId == Guid.Empty;
         AccountPrincipalContextDto? principalContext = null;
@@ -156,8 +157,8 @@ public sealed partial class GetAccountPlanQueryHandler
             )
             {
                 supportPin = rawPin;
-                supportPinExpiresAtUtc =
-                    secProfile?.SupportPinExpiresAtUtc ?? DateTime.UtcNow.AddMinutes(15);
+                supportPinExpiresAtUtc = secProfile?.SupportPinExpiresAtUtc
+                    ?? DateTime.UtcNow.AddMinutes(15);
             }
             else
             {

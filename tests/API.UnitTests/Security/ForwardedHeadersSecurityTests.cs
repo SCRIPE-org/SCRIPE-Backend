@@ -296,9 +296,7 @@ public sealed class ForwardedHeadersSecurityTests
         // In ASP.NET Core, if both KnownProxies and KnownIPNetworks are empty,
         // it fails open and trusts ALL proxies.
         // Our security guard MUST ensure KnownProxies is not empty by inserting IPAddress.None.
-        (options.KnownProxies.Count + options.KnownIPNetworks.Count)
-            .Should()
-            .BeGreaterThan(0);
+        (options.KnownProxies.Count + options.KnownIPNetworks.Count).Should().BeGreaterThan(0);
         options.KnownProxies.Should().Contain(IPAddress.None);
     }
 

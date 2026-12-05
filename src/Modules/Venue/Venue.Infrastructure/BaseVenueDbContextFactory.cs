@@ -22,8 +22,8 @@ public abstract class BaseVenueDbContextFactory<TContext> : IDesignTimeDbContext
     /// <returns>An initialized <typeparamref name="TContext"/> instance.</returns>
     public TContext CreateDbContext(string[] args)
     {
-        var environment =
-            Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") ?? "Development";
+        var environment = Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT")
+            ?? "Development";
         var isLocalOrDev =
             !environment.Equals("Production", StringComparison.OrdinalIgnoreCase)
             && !environment.Equals("Staging", StringComparison.OrdinalIgnoreCase);
@@ -73,8 +73,9 @@ public abstract class BaseVenueDbContextFactory<TContext> : IDesignTimeDbContext
 
         if (string.IsNullOrEmpty(databaseOptions.ConnectionString))
         {
-            databaseOptions.ConnectionString =
-                configuration.GetConnectionString("DefaultConnection") ?? "";
+            databaseOptions.ConnectionString = configuration.GetConnectionString(
+                "DefaultConnection"
+            ) ?? "";
         }
 
         var connectionString = databaseOptions.GetConnectionString("Venue");
@@ -97,8 +98,7 @@ public abstract class BaseVenueDbContextFactory<TContext> : IDesignTimeDbContext
         {
             Provider = ProviderName,
             ConnectionString = connectionString,
-            Schema =
-                databaseOptions.GetSchema("Venue")
+            Schema = databaseOptions.GetSchema("Venue")
                 ?? databaseOptions.GetSchema("FacilityOperations"),
             EnableRetryOnFailure = databaseOptions.EnableRetryOnFailure,
             MaxRetryCount = databaseOptions.MaxRetryCount,

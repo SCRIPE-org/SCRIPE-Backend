@@ -146,8 +146,7 @@ public partial class AdminRepository
         foreach (var roleData in activeRoles)
         {
             var ar = roleData.AdminRole;
-            var rolePerms =
-                rolePermsByRoleId?[roleData.Role!.Id]
+            var rolePerms = rolePermsByRoleId?[roleData.Role!.Id]
                 ?? Enumerable.Empty<(RolePermission, Permission)>();
             ar.Role = ResolveRole(rolesById, roleData.Role!, rolePerms, permissionsById);
             ar.Tenant = ResolveTenant(tenantsById, roleData.Tenant);
@@ -162,8 +161,7 @@ public partial class AdminRepository
 
             directRoleIds.Add(groupRole.Id);
 
-            var rolePerms =
-                rolePermsByRoleId?[groupRole.Id]
+            var rolePerms = rolePermsByRoleId?[groupRole.Id]
                 ?? Enumerable.Empty<(RolePermission, Permission)>();
             var syntheticAr = new AdminRole
             {

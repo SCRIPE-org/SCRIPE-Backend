@@ -53,8 +53,9 @@ public sealed class GetEmployeePayrollBreakdownQueryHandler
             return Error.NotFound("ResultNotFound", "Employee payroll result not found.");
         }
 
-        var entityTenantId =
-            result.TenantId ?? result.PayrollRun?.TenantId ?? result.StaffMember?.TenantId;
+        var entityTenantId = result.TenantId
+            ?? result.PayrollRun?.TenantId
+            ?? result.StaffMember?.TenantId;
         if (_currentUser.TenantId.HasValue)
         {
             if (entityTenantId != _currentUser.TenantId)

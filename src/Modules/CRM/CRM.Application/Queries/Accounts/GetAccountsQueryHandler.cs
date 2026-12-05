@@ -100,14 +100,13 @@ public sealed class GetAccountsQueryHandler
         var page = Math.Max(1, request.Page);
         var pageSize = Math.Clamp(request.PageSize, 1, 100);
 
-        var contactGrants =
-            await _visibilityPolicy.ResolveActiveGrantsAsync(
-                tenantId.Value,
-                callerUserId.Value,
-                DateTime.UtcNow,
-                CrmGrantEntityType.Contact,
-                ct
-            ) ?? activeGrants;
+        var contactGrants = await _visibilityPolicy.ResolveActiveGrantsAsync(
+            tenantId.Value,
+            callerUserId.Value,
+            DateTime.UtcNow,
+            CrmGrantEntityType.Contact,
+            ct
+        ) ?? activeGrants;
         var contactVisibilityPred = _visibilityPolicy.BuildVisibilityPredicate<CrmContactPartyRef>(
             tenantId.Value,
             callerUserId.Value,
@@ -115,14 +114,13 @@ public sealed class GetAccountsQueryHandler
             contactGrants
         );
 
-        var oppGrants =
-            await _visibilityPolicy.ResolveActiveGrantsAsync(
-                tenantId.Value,
-                callerUserId.Value,
-                DateTime.UtcNow,
-                CrmGrantEntityType.Opportunity,
-                ct
-            ) ?? activeGrants;
+        var oppGrants = await _visibilityPolicy.ResolveActiveGrantsAsync(
+            tenantId.Value,
+            callerUserId.Value,
+            DateTime.UtcNow,
+            CrmGrantEntityType.Opportunity,
+            ct
+        ) ?? activeGrants;
         var oppVisibilityPred = _visibilityPolicy.BuildVisibilityPredicate<CrmOpportunity>(
             tenantId.Value,
             callerUserId.Value,
@@ -209,8 +207,8 @@ public sealed class GetAccountsQueryHandler
                 );
         }
 
-        IReadOnlyDictionary<Guid, CrmPartyMaskedSummaryDto> partySummaries =
-            preResolvedSummaries ?? new Dictionary<Guid, CrmPartyMaskedSummaryDto>();
+        IReadOnlyDictionary<Guid, CrmPartyMaskedSummaryDto> partySummaries = preResolvedSummaries
+            ?? new Dictionary<Guid, CrmPartyMaskedSummaryDto>();
         if (preResolvedSummaries == null)
         {
             var partyIds = items
@@ -234,10 +232,10 @@ public sealed class GetAccountsQueryHandler
 
         var accountIds = items.Select(a => a.Id).Where(id => id != Guid.Empty).Distinct().ToList();
 
-        IReadOnlyDictionary<Guid, int> contactCountsByAccount =
-            preComputedContactCounts ?? new Dictionary<Guid, int>();
-        IReadOnlyDictionary<Guid, int> oppCountsByAccount =
-            preComputedOppCounts ?? new Dictionary<Guid, int>();
+        IReadOnlyDictionary<Guid, int> contactCountsByAccount = preComputedContactCounts
+            ?? new Dictionary<Guid, int>();
+        IReadOnlyDictionary<Guid, int> oppCountsByAccount = preComputedOppCounts
+            ?? new Dictionary<Guid, int>();
         if (accountIds.Count > 0)
         {
             if (preComputedContactCounts == null)

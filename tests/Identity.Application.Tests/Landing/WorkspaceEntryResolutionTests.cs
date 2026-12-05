@@ -133,10 +133,7 @@ public sealed class WorkspaceEntryResolutionTests
         r1.EnforcingRoleName.Should().Be("Sales Locked");
 
         // Tier 2 beats Tier 3 & Tier 4 when no Tier 1 enforced policy exists
-        var t2Eval = t1Eval with
-        {
-            RoleWorkspaceEntryPolicies = [defaultPolicy],
-        };
+        var t2Eval = t1Eval with { RoleWorkspaceEntryPolicies = [defaultPolicy] };
         var r2 = AdminLandingResolutionService.ComputeWorkspaceEntry(
             crmEval1,
             t2Eval,
@@ -171,10 +168,7 @@ public sealed class WorkspaceEntryResolutionTests
         r3.EffectiveHomeMenuSlug.Should().Be("crm-pipelines");
 
         // Tier 4 beats Tier 5 when WorkspaceHome is authorized & visible
-        var t4Eval = t3Eval with
-        {
-            RoleWorkspaceEntryPolicies = [],
-        };
+        var t4Eval = t3Eval with { RoleWorkspaceEntryPolicies = [] };
         var r4 = AdminLandingResolutionService.ComputeWorkspaceEntry(
             crmEval1,
             t4Eval,

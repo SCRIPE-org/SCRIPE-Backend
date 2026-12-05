@@ -916,14 +916,14 @@ public sealed class AcademyAthleteDataExchangeProvider(
         Guid? branchId
     )
     {
-        target.FirstNameEn =
-            AcademyDataExchangeHelpers.GetValue(row.Values, "FirstNameEn") ?? target.FirstNameEn;
-        target.LastNameEn =
-            AcademyDataExchangeHelpers.GetValue(row.Values, "LastNameEn") ?? target.LastNameEn;
-        target.FirstNameAr =
-            AcademyDataExchangeHelpers.GetValue(row.Values, "FirstNameAr") ?? target.FirstNameAr;
-        target.LastNameAr =
-            AcademyDataExchangeHelpers.GetValue(row.Values, "LastNameAr") ?? target.LastNameAr;
+        target.FirstNameEn = AcademyDataExchangeHelpers.GetValue(row.Values, "FirstNameEn")
+            ?? target.FirstNameEn;
+        target.LastNameEn = AcademyDataExchangeHelpers.GetValue(row.Values, "LastNameEn")
+            ?? target.LastNameEn;
+        target.FirstNameAr = AcademyDataExchangeHelpers.GetValue(row.Values, "FirstNameAr")
+            ?? target.FirstNameAr;
+        target.LastNameAr = AcademyDataExchangeHelpers.GetValue(row.Values, "LastNameAr")
+            ?? target.LastNameAr;
         target.DateOfBirth = dob;
         target.IsMinor = isMinor;
         target.PrimaryBranchId = branchId;

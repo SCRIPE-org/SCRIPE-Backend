@@ -165,21 +165,19 @@ public sealed class GetAppListingByIdQueryHandler(
             )
             : null;
 
-        var screenshots =
-            listing
-                .Screenshots?.Select(s => new AppScreenshotResponse(
-                    idEncryption.Encrypt(s.Id),
-                    s.ImageUrl,
-                    s.Caption,
-                    s.SortOrder
-                ))
-                .ToList()
+        var screenshots = listing
+            .Screenshots?.Select(s => new AppScreenshotResponse(
+                idEncryption.Encrypt(s.Id),
+                s.ImageUrl,
+                s.Caption,
+                s.SortOrder
+            ))
+            .ToList()
             ?? [];
-        var categoryNames =
-            listing
-                .CategoryMappings?.Select(cm => cm.AppCategory?.NameEn ?? "")
-                .Where(n => !string.IsNullOrEmpty(n))
-                .ToList()
+        var categoryNames = listing
+            .CategoryMappings?.Select(cm => cm.AppCategory?.NameEn ?? "")
+            .Where(n => !string.IsNullOrEmpty(n))
+            .ToList()
             ?? [];
 
         return Result.Success(
@@ -505,8 +503,9 @@ public sealed class GetAppPurchasesQueryHandler(
         CancellationToken ct
     )
     {
-        Guid? callerTenantId =
-            currentUser.ContextTenantId ?? currentUser.EffectiveTenantId ?? currentUser.TenantId;
+        Guid? callerTenantId = currentUser.ContextTenantId
+            ?? currentUser.EffectiveTenantId
+            ?? currentUser.TenantId;
 
         Guid? scopedTenantId;
         if (callerTenantId.HasValue)

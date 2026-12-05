@@ -170,10 +170,7 @@ public sealed class AuthenticateExternalSamlUserCommandHandlerTests
         GivenSessionSuccess(admin.Id);
 
         // Even if assertion email does not match any admin, (IdentityProviderId, ProviderKey) wins first.
-        var command = LoginCommand(mfaSatisfied: true) with
-        {
-            Email = "changed@corp.example",
-        };
+        var command = LoginCommand(mfaSatisfied: true) with { Email = "changed@corp.example" };
         var result = await _handler.Handle(command, CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();

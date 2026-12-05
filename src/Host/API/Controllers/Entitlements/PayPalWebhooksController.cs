@@ -55,14 +55,17 @@ public class PayPalWebhooksController : ControllerBase
         // Collect PayPal signature headers into a JSON object for the gateway
         var headers = new Dictionary<string, string>
         {
-            ["transmission_id"] =
-                HttpContext.Request.Headers["PAYPAL-TRANSMISSION-ID"].FirstOrDefault() ?? "",
-            ["transmission_time"] =
-                HttpContext.Request.Headers["PAYPAL-TRANSMISSION-TIME"].FirstOrDefault() ?? "",
+            ["transmission_id"] = HttpContext
+                .Request.Headers["PAYPAL-TRANSMISSION-ID"]
+                .FirstOrDefault() ?? "",
+            ["transmission_time"] = HttpContext
+                .Request.Headers["PAYPAL-TRANSMISSION-TIME"]
+                .FirstOrDefault() ?? "",
             ["cert_url"] = HttpContext.Request.Headers["PAYPAL-CERT-URL"].FirstOrDefault() ?? "",
             ["auth_algo"] = HttpContext.Request.Headers["PAYPAL-AUTH-ALGO"].FirstOrDefault() ?? "",
-            ["transmission_sig"] =
-                HttpContext.Request.Headers["PAYPAL-TRANSMISSION-SIG"].FirstOrDefault() ?? "",
+            ["transmission_sig"] = HttpContext
+                .Request.Headers["PAYPAL-TRANSMISSION-SIG"]
+                .FirstOrDefault() ?? "",
         };
 
         var isMissingSignature = false;

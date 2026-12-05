@@ -94,8 +94,7 @@ public sealed partial class OidcServerController : ControllerBase
     [IgnoreAntiforgeryToken] // We use our own custom cryptographically secure consent_ticket to prevent CSRF
     public async Task<IActionResult> Authorize()
     {
-        var request =
-            HttpContext.GetOpenIddictServerRequest()
+        var request = HttpContext.GetOpenIddictServerRequest()
             ?? throw new InvalidOperationException(
                 "The OpenID Connect request cannot be retrieved."
             );
@@ -135,8 +134,7 @@ public sealed partial class OidcServerController : ControllerBase
         // Step 2: User IS authenticated — look up the OAuth app
         var principal = sessionPrincipal!;
         var clientId = request.ClientId;
-        var userId =
-            principal.FindFirst(ClaimTypes.NameIdentifier)?.Value
+        var userId = principal.FindFirst(ClaimTypes.NameIdentifier)?.Value
             ?? principal.FindFirst("sub")?.Value
             ?? "";
 

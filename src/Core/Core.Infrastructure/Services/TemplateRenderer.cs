@@ -60,14 +60,11 @@ public sealed class TemplateRenderer : ITemplateRenderer
     {
         var cacheKey = BuildCacheKey(key, language, tenantId);
 
-        var template = await _cache.GetOrCreateAsync(
-            cacheKey,
-            async entry =>
-            {
-                entry.AbsoluteExpirationRelativeToNow = CacheDuration;
-                return await _templateRepository.GetByKeyAsync(key, language, tenantId, ct);
-            }
-        );
+        var template = await _cache.GetOrCreateAsync(cacheKey, async entry =>
+        {
+            entry.AbsoluteExpirationRelativeToNow = CacheDuration;
+            return await _templateRepository.GetByKeyAsync(key, language, tenantId, ct);
+        });
 
         if (template == null || !template.IsActive)
         {

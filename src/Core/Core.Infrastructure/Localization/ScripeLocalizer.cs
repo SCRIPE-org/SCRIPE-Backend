@@ -122,9 +122,8 @@ public sealed class ScripeLocalizer : ILocalizer
                     )
                         continue;
 
-                    var localizer = _moduleLocalizers.GetOrAdd(
-                        assemblyName,
-                        name => _factory.CreateModuleLocalizer(name)
+                    var localizer = _moduleLocalizers.GetOrAdd(assemblyName, name =>
+                        _factory.CreateModuleLocalizer(name)
                     );
 
                     if (
@@ -176,9 +175,8 @@ public sealed class ScripeLocalizer : ILocalizer
                     )
                         continue;
 
-                    var localizer = _moduleLocalizers.GetOrAdd(
-                        assemblyName,
-                        name => _factory.CreateModuleLocalizer(name)
+                    var localizer = _moduleLocalizers.GetOrAdd(assemblyName, name =>
+                        _factory.CreateModuleLocalizer(name)
                     );
 
                     if (

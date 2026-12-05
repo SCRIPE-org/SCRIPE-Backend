@@ -253,8 +253,8 @@ public sealed class ProcessInvoicePaidCommandHandler
     public async Task<Result> Handle(ProcessInvoicePaidCommand request, CancellationToken ct)
     {
         var verification = request.Verification;
-        var stripeInvoiceId =
-            verification.Metadata.GetValueOrDefault("stripe_invoice_id") ?? verification.EventId;
+        var stripeInvoiceId = verification.Metadata.GetValueOrDefault("stripe_invoice_id")
+            ?? verification.EventId;
 
         var existing = await _invoiceRepo.GetByStripeInvoiceIdAsync(stripeInvoiceId, ct);
         if (existing != null)
@@ -437,8 +437,8 @@ public sealed class ProcessPaymentFailedCommandHandler
             ct
         );
 
-        var failureReason =
-            verification.Metadata.GetValueOrDefault("failure_reason") ?? "Payment failed";
+        var failureReason = verification.Metadata.GetValueOrDefault("failure_reason")
+            ?? "Payment failed";
         await _helper.CreateTransactionAsync(
             invoice,
             subscription.TenantId,
@@ -810,8 +810,9 @@ public sealed class ProcessTrialWillEndCommandHandler
             if (tenantInfo == null || contact == null || string.IsNullOrWhiteSpace(contact.Email))
                 return Result.Success();
 
-            var editionName =
-                subscription.Edition?.DisplayNameEn ?? subscription.Edition?.Name ?? "Your Plan";
+            var editionName = subscription.Edition?.DisplayNameEn
+                ?? subscription.Edition?.Name
+                ?? "Your Plan";
             var chargeDate = subscription.TrialEndsAt ?? DateTime.UtcNow.AddDays(3);
             var cycleLabel = subscription.Type == SubscriptionType.Yearly ? "year" : "month";
             var price = $"{subscription.TotalAmount:N2} {subscription.Currency}";
@@ -1097,8 +1098,8 @@ public sealed class ProcessPaymentIntentSucceededCommandHandler
         )
             parsedPiCurrency = parsedPi;
 
-        var paymentIntentId =
-            verification.Metadata.GetValueOrDefault("stripe_payment_intent_id") ?? "";
+        var paymentIntentId = verification.Metadata.GetValueOrDefault("stripe_payment_intent_id")
+            ?? "";
 
         var gatewayTransactionId = StripeWebhookTransactionIds.Resolve(
             verification,

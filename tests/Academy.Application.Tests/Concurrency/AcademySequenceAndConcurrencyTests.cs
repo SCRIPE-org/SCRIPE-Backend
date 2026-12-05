@@ -1262,9 +1262,8 @@ public sealed class AcademySequenceAndConcurrencyTests
         services.AddScoped(_ =>
         {
             var opts = new DbContextOptionsBuilder<OracleCoreDbContext>()
-                .UseOracle(
-                    connectionString,
-                    o => o.UseOracleSQLCompatibility(OracleSQLCompatibility.DatabaseVersion19)
+                .UseOracle(connectionString, o =>
+                    o.UseOracleSQLCompatibility(OracleSQLCompatibility.DatabaseVersion19)
                 )
                 .Options;
             return new OracleCoreDbContext(

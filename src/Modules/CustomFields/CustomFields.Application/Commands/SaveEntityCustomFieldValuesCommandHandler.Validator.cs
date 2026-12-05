@@ -185,8 +185,7 @@ public sealed partial class SaveEntityCustomFieldValuesCommandHandler
 
             if (sensitiveDefinitions.Count > 0 && _tenantKeys != null)
             {
-                var targetTenantId =
-                    tenantId
+                var targetTenantId = tenantId
                     ?? sensitiveDefinitions.FirstOrDefault(d => d.TenantId.HasValue)?.TenantId;
                 if (targetTenantId.HasValue)
                 {

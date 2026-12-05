@@ -149,8 +149,7 @@ public class PermissionAuthorizationHandler : AuthorizationHandler<PermissionReq
         // Re-checking here closes that gap categorically instead of depending on every tenant
         // having already been resynced — and blocks standing TenantMembership callers as well.
         var claimTenantId = ResolveClaimTenantId(context.User);
-        var isPlatformOnly =
-            _permissionCatalog?.IsPlatformOnly(requirement.Permission)
+        var isPlatformOnly = _permissionCatalog?.IsPlatformOnly(requirement.Permission)
             ?? (await _permissionCache.GetPlatformOnlyPermissionCodesAsync())?.Contains(
                 requirement.Permission
             ) == true;

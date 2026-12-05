@@ -42,8 +42,7 @@ public static class PermissionSeeder
                         {
                             Category = d.Category ?? string.Empty,
                             RequiredModule = d.RequiredModule ?? p.ModuleName,
-                            RequiredFeature =
-                                d.RequiredFeature
+                            RequiredFeature = d.RequiredFeature
                                 ?? d.GetEffectiveRequiredFeatures().FirstOrDefault(),
                         }
                     )

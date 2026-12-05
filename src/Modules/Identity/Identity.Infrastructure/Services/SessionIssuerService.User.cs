@@ -43,8 +43,8 @@ public sealed partial class SessionIssuerService
         var issuedAtOffset = request.IssuedAtUtc ?? DateTimeOffset.UtcNow;
         var now = issuedAtOffset.UtcDateTime;
 
-        var effectiveStaySignedIn =
-            request.ReplaceRefreshToken?.StaySignedIn ?? request.StaySignedIn;
+        var effectiveStaySignedIn = request.ReplaceRefreshToken?.StaySignedIn
+            ?? request.StaySignedIn;
         var refreshWindowResult = ResolveRefreshWindow(
             policy.Session,
             effectiveStaySignedIn,

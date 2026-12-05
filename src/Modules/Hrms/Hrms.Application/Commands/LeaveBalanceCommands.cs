@@ -315,8 +315,8 @@ public sealed class CalculateAnnualEntitlementCommandHandler
         var priorService = command.Request.PriorServiceYears ?? balance.PriorServiceYears;
         var disability = command.Request.HasVerifiedDisability ?? balance.HasVerifiedDisability;
         var hazardous = command.Request.IsHazardousLocation ?? balance.IsHazardousLocation;
-        var companyOverride =
-            command.Request.CompanyPolicyDaysOverride ?? balance.CompanyPolicyDaysOverride;
+        var companyOverride = command.Request.CompanyPolicyDaysOverride
+            ?? balance.CompanyPolicyDaysOverride;
 
         var calcInput = new AnnualLeaveCalculationInput(
             HireDate: hireDateOnly,

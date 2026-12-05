@@ -16,8 +16,8 @@ public abstract class BaseAcademyDbContextFactory<TContext> : IDesignTimeDbConte
 
     public TContext CreateDbContext(string[] args)
     {
-        var environment =
-            Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") ?? "Development";
+        var environment = Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT")
+            ?? "Development";
         var isLocalOrDev =
             !environment.Equals("Production", StringComparison.OrdinalIgnoreCase)
             && !environment.Equals("Staging", StringComparison.OrdinalIgnoreCase);
@@ -67,8 +67,9 @@ public abstract class BaseAcademyDbContextFactory<TContext> : IDesignTimeDbConte
 
         if (string.IsNullOrEmpty(databaseOptions.ConnectionString))
         {
-            databaseOptions.ConnectionString =
-                configuration.GetConnectionString("DefaultConnection") ?? "";
+            databaseOptions.ConnectionString = configuration.GetConnectionString(
+                "DefaultConnection"
+            ) ?? "";
         }
 
         var connectionString = databaseOptions.GetConnectionString("Academy");
@@ -148,9 +149,8 @@ public class SqlServerAcademyDbContextFactory
         string connectionString
     )
     {
-        optionsBuilder.UseSqlServer(
-            connectionString,
-            o => o.MigrationsAssembly(typeof(SqlServerAcademyDbContext).Assembly.GetName().Name)
+        optionsBuilder.UseSqlServer(connectionString, o =>
+            o.MigrationsAssembly(typeof(SqlServerAcademyDbContext).Assembly.GetName().Name)
         );
     }
 }
@@ -164,14 +164,11 @@ public class OracleAcademyDbContextFactory : BaseAcademyDbContextFactory<OracleA
         string connectionString
     )
     {
-        optionsBuilder.UseOracle(
-            connectionString,
-            o =>
-            {
-                o.MigrationsAssembly(typeof(OracleAcademyDbContext).Assembly.GetName().Name);
-                o.UseOracleSQLCompatibility(OracleSQLCompatibility.DatabaseVersion19);
-            }
-        );
+        optionsBuilder.UseOracle(connectionString, o =>
+        {
+            o.MigrationsAssembly(typeof(OracleAcademyDbContext).Assembly.GetName().Name);
+            o.UseOracleSQLCompatibility(OracleSQLCompatibility.DatabaseVersion19);
+        });
     }
 }
 
@@ -185,9 +182,8 @@ public class PostgreSqlAcademyDbContextFactory
         string connectionString
     )
     {
-        optionsBuilder.UseNpgsql(
-            connectionString,
-            o => o.MigrationsAssembly(typeof(PostgreSqlAcademyDbContext).Assembly.GetName().Name)
+        optionsBuilder.UseNpgsql(connectionString, o =>
+            o.MigrationsAssembly(typeof(PostgreSqlAcademyDbContext).Assembly.GetName().Name)
         );
     }
 }

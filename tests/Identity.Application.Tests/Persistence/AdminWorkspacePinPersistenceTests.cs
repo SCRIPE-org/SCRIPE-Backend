@@ -119,9 +119,7 @@ public sealed class AdminWorkspacePinPersistenceTests
             activePins.Should().ContainSingle().Which.WorkspaceId.Should().Be(adminWs.Id);
 
             // Max active SortOrder is 0 (adminWs), ignoring deleted crmWs (SortOrder 10) -> next is 10
-            (await repo.GetNextSortOrderAsync(adminId, tenantId))
-                .Should()
-                .Be(10);
+            (await repo.GetNextSortOrderAsync(adminId, tenantId)).Should().Be(10);
             (await repo.HasAnyPinsAsync(adminId, tenantId)).Should().BeTrue();
 
             var workspacesResult = await CreateWorkspacesQueryHandler(verifyDb, currentUser)
@@ -167,14 +165,10 @@ public sealed class AdminWorkspacePinPersistenceTests
             (await repo.GetAsync(adminId, tenantId, crmWs.Id)).Should().BeNull();
 
             // HasAnyPinsAsync must STILL return true so BootstrapAdminPinsCommandHandler respects unpin history
-            (await repo.HasAnyPinsAsync(adminId, tenantId))
-                .Should()
-                .BeTrue();
+            (await repo.HasAnyPinsAsync(adminId, tenantId)).Should().BeTrue();
 
             // GetNextSortOrderAsync ignores all deleted pins -> starts cleanly back at 0
-            (await repo.GetNextSortOrderAsync(adminId, tenantId))
-                .Should()
-                .Be(0);
+            (await repo.GetNextSortOrderAsync(adminId, tenantId)).Should().Be(0);
 
             var bootstrapHandler = new BootstrapAdminPinsCommandHandler(
                 currentUser,

@@ -37,8 +37,7 @@ public sealed class ImageService : IImageService
         _logger = logger;
         _fileService = fileService;
 
-        var profileSettings =
-            configuration.GetSection("ProfileImageSettings").Get<FileSettings>()
+        var profileSettings = configuration.GetSection("ProfileImageSettings").Get<FileSettings>()
             ?? configuration.GetSection("AdminImageSettings").Get<FileSettings>()
             ?? new FileSettings
             {

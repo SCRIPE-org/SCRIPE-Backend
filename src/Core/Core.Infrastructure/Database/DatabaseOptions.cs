@@ -91,8 +91,7 @@ public class DatabaseOptions
             if (!EnableSensitiveDataLogging)
                 return false;
 
-            var env =
-                Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT")
+            var env = Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT")
                 ?? Environment.GetEnvironmentVariable("DOTNET_ENVIRONMENT")
                 ?? "Production";
 

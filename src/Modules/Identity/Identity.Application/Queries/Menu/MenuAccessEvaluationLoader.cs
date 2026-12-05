@@ -37,12 +37,11 @@ internal static partial class MenuAccessEvaluationLoader
     {
         var adminPermissions = (permissions ?? []).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-        var platformOnlyPermissions =
-            (
-                permissionCache is not null
-                    ? await permissionCache.GetPlatformOnlyPermissionCodesAsync(ct)
-                    : null
-            ) ?? new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var platformOnlyPermissions = (
+            permissionCache is not null
+                ? await permissionCache.GetPlatformOnlyPermissionCodesAsync(ct)
+                : null
+        ) ?? new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         var enabledWorkspaces = (await workspaceRepository.GetAllEnabledAsync(ct)) ?? [];
         var activeMenuItems = (await menuItemRepository.GetAllActiveAsync(ct)) ?? [];
@@ -67,14 +66,13 @@ internal static partial class MenuAccessEvaluationLoader
         var overridesByMenuItemId = new Dictionary<Guid, TenantMenuOverride>();
         if (adminId.HasValue && overrideRepository is not null)
         {
-            var overrides =
-                (
-                    await overrideRepository.GetResolvedOverridesAsync(
-                        adminId.Value,
-                        effectiveTenantId,
-                        ct
-                    )
-                ) ?? [];
+            var overrides = (
+                await overrideRepository.GetResolvedOverridesAsync(
+                    adminId.Value,
+                    effectiveTenantId,
+                    ct
+                )
+            ) ?? [];
             foreach (var ov in overrides)
             {
                 if (!overridesByMenuItemId.ContainsKey(ov.MenuItemId))

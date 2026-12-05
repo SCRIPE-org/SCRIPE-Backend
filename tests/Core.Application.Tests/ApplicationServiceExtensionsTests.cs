@@ -152,9 +152,8 @@ public sealed class ApplicationServiceExtensionsTests
         Assert.Equal(typeof(GetUnreadCountQueryHandler), coreRegistration.ImplementationType);
 
         var publishHandlerType = typeof(IRequestHandler<PublishMessageTemplateCommand, Result>);
-        var publishRegistration = Assert.Single(
-            services,
-            descriptor => descriptor.ServiceType == publishHandlerType
+        var publishRegistration = Assert.Single(services, descriptor =>
+            descriptor.ServiceType == publishHandlerType
         );
         Assert.Equal(
             typeof(PublishMessageTemplateCommandHandler),
@@ -162,25 +161,21 @@ public sealed class ApplicationServiceExtensionsTests
         );
 
         var archiveHandlerType = typeof(IRequestHandler<ArchiveMessageTemplateCommand, Result>);
-        var archiveRegistration = Assert.Single(
-            services,
-            descriptor => descriptor.ServiceType == archiveHandlerType
+        var archiveRegistration = Assert.Single(services, descriptor =>
+            descriptor.ServiceType == archiveHandlerType
         );
         Assert.Equal(
             typeof(ArchiveMessageTemplateCommandHandler),
             archiveRegistration.ImplementationType
         );
 
-        Assert.DoesNotContain(
-            services,
-            descriptor =>
-                descriptor.ImplementationType?.Assembly
-                == typeof(Venue.Application.Queries.GetVenueOverviewQueryHandler).Assembly
+        Assert.DoesNotContain(services, descriptor =>
+            descriptor.ImplementationType?.Assembly
+            == typeof(Venue.Application.Queries.GetVenueOverviewQueryHandler).Assembly
         );
 
-        Assert.Contains(
-            services,
-            descriptor => descriptor.ServiceType == typeof(IGeneratedMapperMetadataProvider)
+        Assert.Contains(services, descriptor =>
+            descriptor.ServiceType == typeof(IGeneratedMapperMetadataProvider)
         );
 
         using var provider = services.BuildServiceProvider();

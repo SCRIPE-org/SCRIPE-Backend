@@ -91,8 +91,7 @@ public sealed class GetCurrentTenantBrandingQueryHandler
         if (tenant == null)
             return Error.NotFound(ErrorCodes.NotFound, "Tenant not found");
 
-        var settings =
-            tenant.Settings
+        var settings = tenant.Settings
             ?? await _securityPolicyService.GetEffectiveTenantSettingsAsync(tenantId.Value, ct);
         var passwordPolicy = await _securityPolicyService.GetPasswordPolicyAsync(
             tenantId.Value,

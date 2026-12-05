@@ -41,8 +41,8 @@ public sealed class SessionLifecycleNotificationService : ISessionLifecycleNotif
         _adminReader = adminReader;
         _logger = logger;
         _idEncryption = idEncryption ?? throw new ArgumentNullException(nameof(idEncryption));
-        _tenantInfoResolver =
-            tenantInfoResolver ?? throw new ArgumentNullException(nameof(tenantInfoResolver));
+        _tenantInfoResolver = tenantInfoResolver
+            ?? throw new ArgumentNullException(nameof(tenantInfoResolver));
     }
 
     public async Task<int> ProcessDueRemindersAsync(

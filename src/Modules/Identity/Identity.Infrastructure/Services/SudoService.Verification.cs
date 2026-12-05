@@ -37,8 +37,7 @@ public sealed partial class SudoService
             );
         }
 
-        var admin =
-            await _adminRepository.GetWithRolesAsync(adminId, ct)
+        var admin = await _adminRepository.GetWithRolesAsync(adminId, ct)
             ?? throw new InvalidOperationException($"Administrator '{adminId}' not found.");
         var policyEval = await EvaluateFactorPolicyAsync(admin, ct);
 

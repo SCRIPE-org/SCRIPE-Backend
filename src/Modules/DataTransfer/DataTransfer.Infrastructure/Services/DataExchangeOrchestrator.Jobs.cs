@@ -442,8 +442,7 @@ public sealed partial class DataExchangeOrchestrator
             creatorSnapshot is null
             || creatorSnapshot.CanViewSensitiveCustomFields
             || creatorSnapshot.IsSystemProtectedAdmin;
-        var effectiveCreatorSnapshot =
-            creatorSnapshot
+        var effectiveCreatorSnapshot = creatorSnapshot
             ?? new DataTransferActorSnapshot(
                 UserId: Guid.Empty,
                 Username: "unknown",

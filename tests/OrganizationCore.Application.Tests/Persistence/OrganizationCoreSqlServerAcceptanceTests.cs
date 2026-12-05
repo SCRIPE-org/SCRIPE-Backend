@@ -55,12 +55,10 @@ public sealed class OrganizationCoreSqlServerAcceptanceTests
             EnableRetryOnFailure = false,
         };
         var options = new DbContextOptionsBuilder<SqlServerOrganizationCoreDbContext>()
-            .UseSqlServer(
-                connectionString,
-                provider =>
-                    provider.MigrationsAssembly(
-                        typeof(SqlServerOrganizationCoreDbContext).Assembly.GetName().Name
-                    )
+            .UseSqlServer(connectionString, provider =>
+                provider.MigrationsAssembly(
+                    typeof(SqlServerOrganizationCoreDbContext).Assembly.GetName().Name
+                )
             )
             .AddInterceptors(auditInterceptor, transactionInterceptor, failureInterceptor)
             .Options;
@@ -152,9 +150,8 @@ public sealed class OrganizationCoreSqlServerAcceptanceTests
                     ),
                 })
                 .ToArray();
-            var matching = Assert.Single(
-                auditMessages,
-                item => item.Event?.AuditLog.EntityId == legalEntityId.ToString("D")
+            var matching = Assert.Single(auditMessages, item =>
+                item.Event?.AuditLog.EntityId == legalEntityId.ToString("D")
             );
 
             Assert.Equal(matching.Event!.EventId, matching.Message.Id);
@@ -208,12 +205,10 @@ public sealed class OrganizationCoreSqlServerAcceptanceTests
     {
         var connectionString = GetApprovedLocalDbConnection();
         var options = new DbContextOptionsBuilder<SqlServerOrganizationCoreDbContext>()
-            .UseSqlServer(
-                connectionString,
-                provider =>
-                    provider.MigrationsAssembly(
-                        typeof(SqlServerOrganizationCoreDbContext).Assembly.GetName().Name
-                    )
+            .UseSqlServer(connectionString, provider =>
+                provider.MigrationsAssembly(
+                    typeof(SqlServerOrganizationCoreDbContext).Assembly.GetName().Name
+                )
             )
             .Options;
         var databaseOptions = new DatabaseOptions
@@ -369,12 +364,10 @@ public sealed class OrganizationCoreSqlServerAcceptanceTests
     {
         var connectionString = GetApprovedLocalDbConnection();
         var options = new DbContextOptionsBuilder<SqlServerOrganizationCoreDbContext>()
-            .UseSqlServer(
-                connectionString,
-                provider =>
-                    provider.MigrationsAssembly(
-                        typeof(SqlServerOrganizationCoreDbContext).Assembly.GetName().Name
-                    )
+            .UseSqlServer(connectionString, provider =>
+                provider.MigrationsAssembly(
+                    typeof(SqlServerOrganizationCoreDbContext).Assembly.GetName().Name
+                )
             )
             .Options;
         var databaseOptions = new DatabaseOptions
@@ -495,12 +488,10 @@ public sealed class OrganizationCoreSqlServerAcceptanceTests
     {
         var connectionString = GetApprovedLocalDbConnection();
         var options = new DbContextOptionsBuilder<SqlServerOrganizationCoreDbContext>()
-            .UseSqlServer(
-                connectionString,
-                provider =>
-                    provider.MigrationsAssembly(
-                        typeof(SqlServerOrganizationCoreDbContext).Assembly.GetName().Name
-                    )
+            .UseSqlServer(connectionString, provider =>
+                provider.MigrationsAssembly(
+                    typeof(SqlServerOrganizationCoreDbContext).Assembly.GetName().Name
+                )
             )
             .Options;
         var databaseOptions = new DatabaseOptions

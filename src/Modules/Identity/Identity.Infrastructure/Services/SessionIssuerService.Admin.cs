@@ -43,8 +43,7 @@ public sealed partial class SessionIssuerService
             );
         }
 
-        var adminWithRoles =
-            request.PreloadedAdminWithRoles
+        var adminWithRoles = request.PreloadedAdminWithRoles
             ?? await _adminRepository.GetWithRolesAsync(admin.Id, ct);
         if (adminWithRoles is null)
         {
@@ -52,8 +51,7 @@ public sealed partial class SessionIssuerService
         }
 
         var tokenData = _adminSecurityService.ExtractTokenData(adminWithRoles);
-        var policyTenantId =
-            request.PolicyTenantIdOverride
+        var policyTenantId = request.PolicyTenantIdOverride
             ?? admin.TenantId
             ?? adminWithRoles.AdminRoles.FirstOrDefault(ar => ar.TenantId.HasValue)?.TenantId;
 

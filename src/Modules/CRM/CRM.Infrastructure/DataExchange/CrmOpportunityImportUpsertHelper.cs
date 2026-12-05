@@ -32,8 +32,8 @@ internal static partial class CrmOpportunityImportUpsertHelper
         DateTime utcNow
     )
     {
-        var requestedStageKey =
-            CrmDataExchangeHelpers.GetValue(row.Values, "StageKey") ?? "default.discovery";
+        var requestedStageKey = CrmDataExchangeHelpers.GetValue(row.Values, "StageKey")
+            ?? "default.discovery";
         var targetPipeline = defaultPipeline;
         var stage = defaultPipeline.Stages.FirstOrDefault(s =>
             string.Equals(s.StageKey, requestedStageKey, StringComparison.OrdinalIgnoreCase)
@@ -150,8 +150,8 @@ internal static partial class CrmOpportunityImportUpsertHelper
             LossReasonCode = CrmDataExchangeHelpers.GetValue(row.Values, "LossReasonCode"),
             PrimaryContactRole = CrmDataExchangeHelpers.GetValue(row.Values, "PrimaryContactRole"),
             SolutionFitConfirmed = parsedSolutionFit ?? false,
-            DirectCreateSource =
-                CrmDataExchangeHelpers.GetValue(row.Values, "DirectCreateSource") ?? "DataExchange",
+            DirectCreateSource = CrmDataExchangeHelpers.GetValue(row.Values, "DirectCreateSource")
+                ?? "DataExchange",
             DirectCreateRationale = CrmDataExchangeHelpers.GetValue(row.Values, "Rationale"),
             CreatedBy = context.ActorUserId,
             RowVersion = Guid.NewGuid().ToByteArray(),

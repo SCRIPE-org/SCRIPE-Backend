@@ -84,17 +84,16 @@ public sealed class GetAccountActivityQueryHandler
         }
         else
         {
-            items =
-                (
-                    await _auditLogRepository.GetSecurityEventsForUserAsync(
-                        adminId,
-                        page: page,
-                        pageSize: pageSize,
-                        search: request.Search,
-                        category: request.Category,
-                        ct: ct
-                    )
-                ) ?? [];
+            items = (
+                await _auditLogRepository.GetSecurityEventsForUserAsync(
+                    adminId,
+                    page: page,
+                    pageSize: pageSize,
+                    search: request.Search,
+                    category: request.Category,
+                    ct: ct
+                )
+            ) ?? [];
             totalCount = items.Count;
         }
 

@@ -180,11 +180,10 @@ public sealed partial class SudoService
             return false;
         }
 
-        var rawChallenge =
-            WebAuthnChallengeHelper.GetRawChallengeFromClientDataJson(
-                assertion.ClientDataJsonBase64,
-                _logger
-            )
+        var rawChallenge = WebAuthnChallengeHelper.GetRawChallengeFromClientDataJson(
+            assertion.ClientDataJsonBase64,
+            _logger
+        )
             ?? WebAuthnChallengeHelper.GetChallengeFromClientDataJson(
                 assertion.ClientDataJsonBase64,
                 _logger

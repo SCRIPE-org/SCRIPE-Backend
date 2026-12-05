@@ -564,8 +564,7 @@ public sealed class PartyContactPointDataExchangeProvider(PartyKernelDbContext d
                     );
                     continue;
                 }
-                normalizedValue =
-                    PartyDataExchangeHelpers.NormalizeContactValue(cpType, rawValue)
+                normalizedValue = PartyDataExchangeHelpers.NormalizeContactValue(cpType, rawValue)
                     ?? string.Empty;
             }
 
@@ -598,8 +597,7 @@ public sealed class PartyContactPointDataExchangeProvider(PartyKernelDbContext d
                     ? StringComparison.OrdinalIgnoreCase
                     : StringComparison.Ordinal;
 
-            var existing =
-                existingByKey
+            var existing = existingByKey
                 ?? existingContacts.FirstOrDefault(c =>
                     c.PartyId == targetPartyId.Value
                     && c.Type == cpType

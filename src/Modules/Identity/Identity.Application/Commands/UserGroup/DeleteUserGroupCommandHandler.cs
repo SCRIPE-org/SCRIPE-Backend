@@ -104,8 +104,8 @@ public sealed class DeleteUserGroupCommandHandler : IRequestHandler<DeleteUserGr
             return AccountScopePolicyHelper.Forbidden(_l);
         }
 
-        var affectedAdminIds =
-            details?.AdminUserGroups.Select(m => m.AdminId).Distinct().ToList() ?? [];
+        var affectedAdminIds = details?.AdminUserGroups.Select(m => m.AdminId).Distinct().ToList()
+            ?? [];
 
         if (
             request.CascadeAdmins

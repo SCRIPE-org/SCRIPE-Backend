@@ -254,9 +254,8 @@ public sealed class DistributedRateLimitingAndHostPipelineTests
         await using var trustedApp = trustedBuilder.Build();
         trustedApp.UseForwardedHeadersConfiguration();
         trustedApp.UseSecurityConfiguration(trustedBuilder.Configuration);
-        trustedApp.MapGet(
-            "/probe",
-            (HttpContext ctx) => Results.Ok(new { https = ctx.Request.IsHttps })
+        trustedApp.MapGet("/probe", (HttpContext ctx) =>
+            Results.Ok(new { https = ctx.Request.IsHttps })
         );
         await trustedApp.StartAsync();
 
@@ -304,9 +303,8 @@ public sealed class DistributedRateLimitingAndHostPipelineTests
         await using var untrustedApp = untrustedBuilder.Build();
         untrustedApp.UseForwardedHeadersConfiguration();
         untrustedApp.UseSecurityConfiguration(untrustedBuilder.Configuration);
-        untrustedApp.MapGet(
-            "/probe",
-            (HttpContext ctx) => Results.Ok(new { https = ctx.Request.IsHttps })
+        untrustedApp.MapGet("/probe", (HttpContext ctx) =>
+            Results.Ok(new { https = ctx.Request.IsHttps })
         );
         await untrustedApp.StartAsync();
 
@@ -350,16 +348,13 @@ public sealed class DistributedRateLimitingAndHostPipelineTests
             branch => branch.UseResponseCaching()
         );
         app.UseMiddleware<CacheHeadersMiddleware>();
-        app.MapGet(
-            "/api/v1/public/catalog",
-            (HttpContext ctx) =>
-            {
-                var count = Interlocked.Increment(ref hitCount);
-                var actor = ctx.Request.Headers.Authorization.FirstOrDefault() ?? "anon";
-                ctx.Response.Headers.CacheControl = "public, max-age=60";
-                return Results.Ok(new { count, actor });
-            }
-        );
+        app.MapGet("/api/v1/public/catalog", (HttpContext ctx) =>
+        {
+            var count = Interlocked.Increment(ref hitCount);
+            var actor = ctx.Request.Headers.Authorization.FirstOrDefault() ?? "anon";
+            ctx.Response.Headers.CacheControl = "public, max-age=60";
+            return Results.Ok(new { count, actor });
+        });
 
         await app.StartAsync();
         try
@@ -649,9 +644,7 @@ public sealed class DistributedRateLimitingAndHostPipelineTests
             readyBody.Should().NotContain("internal-host");
 
             // Unauthenticated /health and /health/deep fail closed 401
-            (await http.GetAsync("/health"))
-                .StatusCode.Should()
-                .Be(HttpStatusCode.Unauthorized);
+            (await http.GetAsync("/health")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
             (await http.GetAsync("/health/deep"))
                 .StatusCode.Should()
                 .Be(HttpStatusCode.Unauthorized);

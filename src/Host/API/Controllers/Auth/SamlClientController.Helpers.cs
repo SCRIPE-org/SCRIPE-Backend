@@ -197,8 +197,7 @@ public sealed partial class SamlClientController
             ct
         );
 
-        var authBase =
-            _tenancySettings?.Value.GetEffectiveAuthBaseUrl()
+        var authBase = _tenancySettings?.Value.GetEffectiveAuthBaseUrl()
             ?? _urlResolver.GetPlatformUrl(string.Empty).TrimEnd('/');
         var targetBase = needsContinuation ? authBase : origin.TrimEnd('/');
         var targetPath = needsContinuation ? CentralContinuePath : CentralCallbackPath;
@@ -239,8 +238,7 @@ public sealed partial class SamlClientController
 
     private static string? ExtractDisplayName(ClaimsPrincipal principal)
     {
-        var name =
-            principal.FindFirst(ClaimTypes.Name)?.Value
+        var name = principal.FindFirst(ClaimTypes.Name)?.Value
             ?? principal.FindFirst("displayName")?.Value
             ?? principal.FindFirst("name")?.Value;
         if (!string.IsNullOrWhiteSpace(name))

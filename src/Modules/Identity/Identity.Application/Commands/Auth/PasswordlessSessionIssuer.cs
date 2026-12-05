@@ -121,8 +121,8 @@ internal sealed class PasswordlessSessionIssuer
             return TokenResponse.TwoFactorChallenge(ticket, staySignedIn);
         }
 
-        var adminWithRoles =
-            preloadedAdminWithRoles ?? await _adminRepository.GetWithRolesAsync(admin.Id, ct);
+        var adminWithRoles = preloadedAdminWithRoles
+            ?? await _adminRepository.GetWithRolesAsync(admin.Id, ct);
         if (adminWithRoles is null)
             return Error.Unauthorized(ErrorCodes.NotFound, _l.NotFound("admin"));
 

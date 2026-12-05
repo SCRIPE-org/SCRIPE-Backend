@@ -99,8 +99,7 @@ public class OutboxTableInitializer : IHostedService
     )
     {
         var providerName = dbContext.Database.ProviderName ?? string.Empty;
-        var schema =
-            dbContext.Model.FindEntityType(typeof(OutboxMessage))?.GetSchema()
+        var schema = dbContext.Model.FindEntityType(typeof(OutboxMessage))?.GetSchema()
             ?? dbContext.Model.GetDefaultSchema();
 
         if (providerName.Contains("SqlServer", StringComparison.OrdinalIgnoreCase))

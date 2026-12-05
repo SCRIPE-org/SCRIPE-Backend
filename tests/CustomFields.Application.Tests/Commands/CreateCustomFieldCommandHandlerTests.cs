@@ -687,10 +687,7 @@ public sealed class CreateCustomFieldCommandHandlerTests
         // This guard must never itself become a reason a legitimate create cannot
         // proceed -- an unresolvable resource fails open on the CHECK, not on the
         // create.
-        var command = ValidCommand() with
-        {
-            IsRequired = true,
-        };
+        var command = ValidCommand() with { IsRequired = true };
         _entityTypes.IsRegistered("party.person").Returns(true);
         _entityTypes.Get("party.person").Returns((EntityTypeItem?)null);
         _repository

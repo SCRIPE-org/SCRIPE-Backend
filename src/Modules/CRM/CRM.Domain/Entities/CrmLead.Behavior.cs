@@ -172,8 +172,9 @@ public partial class CrmLead
         {
             Status = LeadStatus.Disqualified;
             QualificationDecision = Enums.QualificationDecision.Disqualified;
-            DisqualificationReason =
-                disqualificationReason ?? disqualificationReasonCode ?? "Reverted and disqualified";
+            DisqualificationReason = disqualificationReason
+                ?? disqualificationReasonCode
+                ?? "Reverted and disqualified";
             DisqualificationReasonCode = disqualificationReasonCode;
             DisqualifiedAtUtc = DateTime.UtcNow;
             if (!string.IsNullOrWhiteSpace(notes))

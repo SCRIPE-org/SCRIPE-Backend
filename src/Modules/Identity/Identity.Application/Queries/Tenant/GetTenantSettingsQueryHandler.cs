@@ -92,14 +92,12 @@ public sealed class GetTenantSettingsQueryHandler
         }
 
         // Return inherited settings + reconciled policy (or defaults if none exist)
-        var settings =
-            tenant.Settings
+        var settings = tenant.Settings
             ?? await _securityPolicyService.GetEffectiveTenantSettingsAsync(tenantId, ct);
         var effectivePolicy = await _securityPolicyService.GetEffectivePolicyAsync(tenantId, ct);
         return new TenantSettingsResponse
         {
-            VenueOperatorScopeMode =
-                settings?.VenueOperatorScopeMode
+            VenueOperatorScopeMode = settings?.VenueOperatorScopeMode
                 ?? Identity.Domain.Enums.VenueOperatorScopeMode.TenantWide,
             MaxAdmins = settings?.MaxAdmins ?? -1,
             MaxRoles = settings?.MaxRoles ?? -1,
@@ -139,8 +137,7 @@ public sealed class GetTenantSettingsQueryHandler
             PrivacyPolicyUrl = settings?.PrivacyPolicyUrl,
             SettingsVersion = settings?.SettingsVersion ?? 0,
             IsSafeMode = settings?.IsSafeMode ?? false,
-            AuthenticationMode =
-                settings?.AuthenticationMode
+            AuthenticationMode = settings?.AuthenticationMode
                 ?? Identity.Domain.Enums.TenantAuthenticationMode.Hybrid,
             AllowOwnerBreakGlassLocalLogin = settings?.AllowOwnerBreakGlassLocalLogin ?? true,
         };

@@ -42,11 +42,10 @@ public sealed partial class ReopenOpportunityCommandHandler
             && !opportunity.PartyId.HasValue
         )
         {
-            restoredStage =
-                stages
-                    .Where(s => s.SortOrder < proposalStage.SortOrder)
-                    .OrderByDescending(s => s.SortOrder)
-                    .FirstOrDefault()
+            restoredStage = stages
+                .Where(s => s.SortOrder < proposalStage.SortOrder)
+                .OrderByDescending(s => s.SortOrder)
+                .FirstOrDefault()
                 ?? stages.First();
         }
 

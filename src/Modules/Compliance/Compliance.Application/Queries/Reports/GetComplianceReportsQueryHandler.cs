@@ -56,8 +56,7 @@ public sealed class GetComplianceReportsQueryHandler(
         }
         else
         {
-            var callerTenantId =
-                currentUser.EffectiveTenantId
+            var callerTenantId = currentUser.EffectiveTenantId
                 ?? currentUser.ClaimTenantId
                 ?? currentUser.TenantId
                 ?? Guid.Empty;

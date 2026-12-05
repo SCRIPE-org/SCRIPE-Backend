@@ -91,8 +91,9 @@ public sealed class FinalizePayrollRunCommandHandler
         // Seal run immutably
         run.Status = PayrollRunStatus.Finalized;
         run.FinalizedAtUtc = DateTimeOffset.UtcNow;
-        run.FinalizedBy =
-            _currentUser.Username ?? _currentUser.Id?.ToString() ?? "Authorized Operator";
+        run.FinalizedBy = _currentUser.Username
+            ?? _currentUser.Id?.ToString()
+            ?? "Authorized Operator";
 
         if (!string.IsNullOrWhiteSpace(command.Request.Notes))
         {

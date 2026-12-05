@@ -120,24 +120,23 @@ public static partial class CrmLeadDtoMapper
             lead.RowVersion != null ? Convert.ToBase64String(lead.RowVersion) : string.Empty;
 
         var fullName = $"{lead.FirstName} {lead.LastName}".Trim();
-        var accountDisplayName =
-            displayNames?.AccountDisplayName
+        var accountDisplayName = displayNames?.AccountDisplayName
             ?? (
                 !string.IsNullOrWhiteSpace(lead.CompanyName) ? lead.CompanyName.Trim()
                 : !string.IsNullOrWhiteSpace(lead.SubmissionCompanyName)
                     ? lead.SubmissionCompanyName.Trim()
                 : null
             );
-        var primaryContactName =
-            displayNames?.PrimaryContactName
+        var primaryContactName = displayNames?.PrimaryContactName
             ?? (
                 !string.IsNullOrWhiteSpace(fullName) ? fullName
                 : !string.IsNullOrWhiteSpace(lead.SubmissionContactName)
                     ? lead.SubmissionContactName.Trim()
                 : null
             );
-        var partyDisplayName =
-            displayNames?.PartyDisplayName ?? accountDisplayName ?? primaryContactName;
+        var partyDisplayName = displayNames?.PartyDisplayName
+            ?? accountDisplayName
+            ?? primaryContactName;
         var ownerDisplayName = displayNames?.OwnerDisplayName;
 
         var dto = new CrmLeadDtoModel

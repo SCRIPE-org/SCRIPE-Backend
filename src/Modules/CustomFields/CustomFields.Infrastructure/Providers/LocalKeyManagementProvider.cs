@@ -34,8 +34,8 @@ public class LocalKeyManagementProvider : IKeyManagementProvider
         _logger = logger;
 
         _activeKeyId = _configuration.GetValue<int?>("CustomFields:ActiveKeyId") ?? 1;
-        _minDecryptionVersion =
-            _configuration.GetValue<int?>("CustomFields:MinDecryptionVersion") ?? 1;
+        _minDecryptionVersion = _configuration.GetValue<int?>("CustomFields:MinDecryptionVersion")
+            ?? 1;
 
         LoadKeyring();
     }

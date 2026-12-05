@@ -118,13 +118,14 @@ public sealed partial class OidcClientService
             );
         }
 
-        var claims =
-            await FetchUserInfoClaimsAsync(endpoints.UserInfoEndpoint, tokens.AccessToken, ct)
-            ?? throw new InvalidOperationException("User information endpoint returned no profile");
+        var claims = await FetchUserInfoClaimsAsync(
+            endpoints.UserInfoEndpoint,
+            tokens.AccessToken,
+            ct
+        ) ?? throw new InvalidOperationException("User information endpoint returned no profile");
 
         // Pure OAuth2 has no "sub": default to the provider's stable numeric/opaque id (GitHub "id").
-        var subject =
-            GetClaimValue(claims, claimMapping, "sub")
+        var subject = GetClaimValue(claims, claimMapping, "sub")
             ?? claims.First("id")
             ?? claims.First("user_id")
             ?? throw new InvalidOperationException(

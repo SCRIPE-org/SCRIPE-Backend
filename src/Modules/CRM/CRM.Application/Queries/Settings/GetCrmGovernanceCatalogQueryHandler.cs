@@ -30,8 +30,9 @@ public sealed class GetCrmGovernanceCatalogQueryHandler
         CancellationToken ct
     )
     {
-        Guid? resolvedTenantId =
-            _currentUser.ContextTenantId ?? _currentUser.EffectiveTenantId ?? _currentUser.TenantId;
+        Guid? resolvedTenantId = _currentUser.ContextTenantId
+            ?? _currentUser.EffectiveTenantId
+            ?? _currentUser.TenantId;
 
         if (!resolvedTenantId.HasValue || resolvedTenantId.Value == Guid.Empty)
         {

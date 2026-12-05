@@ -514,8 +514,7 @@ public sealed class DirectSignupCheckoutRecoveryService(
         subscription.IsActive = true;
         subscriptionRepo.Update(subscription);
 
-        var sessionMode =
-            GetMetadataValue(metadata, "gateway_session_mode", "stripe_session_mode")
+        var sessionMode = GetMetadataValue(metadata, "gateway_session_mode", "stripe_session_mode")
             ?? "subscription";
         if (!string.Equals(sessionMode, "subscription", StringComparison.OrdinalIgnoreCase))
         {

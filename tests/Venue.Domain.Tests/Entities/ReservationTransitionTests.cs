@@ -85,9 +85,7 @@ public sealed class ReservationTransitionTests
     public void NewReservation_StartsInDraft()
     {
         // T01. CreateBookingDraftCommandHandler relies on this default rather than assigning it.
-        new Reservation()
-            .Status.Should()
-            .Be(ReservationStatus.Draft);
+        new Reservation().Status.Should().Be(ReservationStatus.Draft);
     }
 
     [Fact]

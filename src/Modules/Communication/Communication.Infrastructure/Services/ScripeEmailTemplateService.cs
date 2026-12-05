@@ -23,26 +23,21 @@ public sealed partial class ScripeEmailTemplateService : IScripeEmailTemplateSer
         var withoutComments = CommentRx().Replace(withoutPreheader, string.Empty);
 
         var withLinks = AnchorHrefRx()
-            .Replace(
-                withoutComments,
-                match =>
+            .Replace(withoutComments, match =>
+            {
+                var href = WebUtility.HtmlDecode(match.Groups["href"].Value).Trim();
+                var label = TagRx().Replace(match.Groups["label"].Value, string.Empty).Trim();
+                var decodedLabel = WebUtility.HtmlDecode(label);
+                if (
+                    string.IsNullOrWhiteSpace(href)
+                    || href == "#"
+                    || decodedLabel.Contains(href, StringComparison.OrdinalIgnoreCase)
+                )
                 {
-                    var href = WebUtility.HtmlDecode(match.Groups["href"].Value).Trim();
-                    var label = TagRx().Replace(match.Groups["label"].Value, string.Empty).Trim();
-                    var decodedLabel = WebUtility.HtmlDecode(label);
-                    if (
-                        string.IsNullOrWhiteSpace(href)
-                        || href == "#"
-                        || decodedLabel.Contains(href, StringComparison.OrdinalIgnoreCase)
-                    )
-                    {
-                        return decodedLabel;
-                    }
-                    return string.IsNullOrWhiteSpace(decodedLabel)
-                        ? href
-                        : $"{decodedLabel} ({href})";
+                    return decodedLabel;
                 }
-            );
+                return string.IsNullOrWhiteSpace(decodedLabel) ? href : $"{decodedLabel} ({href})";
+            });
 
         var withCellGaps = CellBoundaryRx().Replace(withLinks, ": ");
         var withBreaks = BlockBreakRx().Replace(withCellGaps, "\n");

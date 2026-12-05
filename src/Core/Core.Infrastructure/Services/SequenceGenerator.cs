@@ -971,8 +971,7 @@ public sealed partial class SequenceGenerator : ISequenceGenerator
 
     private static SequenceTableMetadata ResolveTableMetadata(CoreDbContext db)
     {
-        var entityType =
-            db.Model.FindEntityType(typeof(CoreSequenceCounter))
+        var entityType = db.Model.FindEntityType(typeof(CoreSequenceCounter))
             ?? throw new InvalidOperationException(
                 "CoreSequenceCounter entity type is not mapped in CoreDbContext."
             );
@@ -1071,51 +1070,38 @@ public sealed partial class SequenceGenerator : ISequenceGenerator
             );
 
         formatted = SeqTokenRegex()
-            .Replace(
-                formatted,
-                match =>
-                {
-                    var widthGroup = match.Groups[1].Value;
-                    var width = string.IsNullOrEmpty(widthGroup)
-                        ? 4
-                        : int.Parse(widthGroup, CultureInfo.InvariantCulture);
-                    return nextVal.ToString($"D{width}", CultureInfo.InvariantCulture);
-                }
-            );
+            .Replace(formatted, match =>
+            {
+                var widthGroup = match.Groups[1].Value;
+                var width = string.IsNullOrEmpty(widthGroup)
+                    ? 4
+                    : int.Parse(widthGroup, CultureInfo.InvariantCulture);
+                return nextVal.ToString($"D{width}", CultureInfo.InvariantCulture);
+            });
 
         formatted = RandTokenRegex()
-            .Replace(
-                formatted,
-                match =>
+            .Replace(formatted, match =>
+            {
+                var widthGroup = match.Groups[1].Value;
+                var len = string.IsNullOrEmpty(widthGroup)
+                    ? 4
+                    : Math.Clamp(int.Parse(widthGroup, CultureInfo.InvariantCulture), 1, 32);
+                const string chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+                return string.Create(len, chars, static (span, alphabet) =>
                 {
-                    var widthGroup = match.Groups[1].Value;
-                    var len = string.IsNullOrEmpty(widthGroup)
-                        ? 4
-                        : Math.Clamp(int.Parse(widthGroup, CultureInfo.InvariantCulture), 1, 32);
-                    const string chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-                    return string.Create(
-                        len,
-                        chars,
-                        static (span, alphabet) =>
-                        {
-                            for (var i = 0; i < span.Length; i++)
-                            {
-                                span[i] = alphabet[Random.Shared.Next(alphabet.Length)];
-                            }
-                        }
-                    );
-                }
-            );
+                    for (var i = 0; i < span.Length; i++)
+                    {
+                        span[i] = alphabet[Random.Shared.Next(alphabet.Length)];
+                    }
+                });
+            });
 
         formatted = ZeroPadTokenRegex()
-            .Replace(
-                formatted,
-                match =>
-                {
-                    var width = match.Groups[1].Value.Length;
-                    return nextVal.ToString($"D{width}", CultureInfo.InvariantCulture);
-                }
-            );
+            .Replace(formatted, match =>
+            {
+                var width = match.Groups[1].Value.Length;
+                return nextVal.ToString($"D{width}", CultureInfo.InvariantCulture);
+            });
 
         return formatted;
     }

@@ -28,8 +28,7 @@ public sealed partial class GetEntityCustomFieldValuesQueryHandler
             var k => k ?? string.Empty,
         };
 
-        var entityType =
-            _entityTypes.Get(request.EntityTypeKey ?? string.Empty)
+        var entityType = _entityTypes.Get(request.EntityTypeKey ?? string.Empty)
             ?? _entityTypes.Get(normalizedKey);
         if (entityType is null)
         {

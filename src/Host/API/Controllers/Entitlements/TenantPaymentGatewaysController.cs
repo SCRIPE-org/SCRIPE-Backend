@@ -58,8 +58,7 @@ public class TenantPaymentGatewaysController : ControllerBase
     [PermissionRequired("tenant_payment_gateways.view")]
     public async Task<IActionResult> GetCurrentTenantGateways(CancellationToken ct)
     {
-        var tenantId =
-            _currentUser.TenantId
+        var tenantId = _currentUser.TenantId
             ?? throw new UnauthorizedAccessException("User is not associated with a tenant.");
         var result = await _mediator.Send(new GetTenantGatewaysQuery(tenantId), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
@@ -76,8 +75,7 @@ public class TenantPaymentGatewaysController : ControllerBase
         CancellationToken ct
     )
     {
-        var tenantId =
-            _currentUser.TenantId
+        var tenantId = _currentUser.TenantId
             ?? throw new UnauthorizedAccessException("User is not associated with a tenant.");
         var command = new ConfigureTenantGatewayCommand(
             tenantId,
@@ -107,8 +105,7 @@ public class TenantPaymentGatewaysController : ControllerBase
         CancellationToken ct
     )
     {
-        var tenantId =
-            _currentUser.TenantId
+        var tenantId = _currentUser.TenantId
             ?? throw new UnauthorizedAccessException("User is not associated with a tenant.");
         var command = new VerifyTenantGatewayCommand(tenantId, gatewayType);
 
@@ -129,8 +126,7 @@ public class TenantPaymentGatewaysController : ControllerBase
         CancellationToken ct
     )
     {
-        var tenantId =
-            _currentUser.TenantId
+        var tenantId = _currentUser.TenantId
             ?? throw new UnauthorizedAccessException("User is not associated with a tenant.");
         var command = new RemoveTenantGatewayCommand(tenantId, gatewayType);
 

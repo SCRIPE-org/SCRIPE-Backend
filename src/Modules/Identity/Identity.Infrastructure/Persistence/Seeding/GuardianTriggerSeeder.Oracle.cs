@@ -20,8 +20,9 @@ public static partial class GuardianTriggerSeeder
     {
         try
         {
-            var rawSchema =
-                context.Model.FindEntityType(typeof(Identity.Domain.Entities.Admin))?.GetSchema()
+            var rawSchema = context
+                .Model.FindEntityType(typeof(Identity.Domain.Entities.Admin))
+                ?.GetSchema()
                 ?? "IDENTITY";
             var schema = SqlIdentifier.Require(rawSchema.ToUpperInvariant());
 

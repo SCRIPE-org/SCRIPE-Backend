@@ -80,8 +80,10 @@ public sealed class CorsProductionConfigurationTests
                 .AddJsonFile(basePath, optional: false, reloadOnChange: false)
                 .AddJsonFile(prodPath, optional: false, reloadOnChange: false)
                 .Build();
-            var prodOrigins =
-                prodConfig.GetSection(CorsSettings.SectionName).Get<CorsSettings>()?.AllowedOrigins
+            var prodOrigins = prodConfig
+                .GetSection(CorsSettings.SectionName)
+                .Get<CorsSettings>()
+                ?.AllowedOrigins
                 ?? [];
 
             prodOrigins.Should().HaveCount(6);
@@ -96,8 +98,10 @@ public sealed class CorsProductionConfigurationTests
                 .AddJsonFile(basePath, optional: false, reloadOnChange: false)
                 .AddJsonFile(devPath, optional: false, reloadOnChange: false)
                 .Build();
-            var devOrigins =
-                devConfig.GetSection(CorsSettings.SectionName).Get<CorsSettings>()?.AllowedOrigins
+            var devOrigins = devConfig
+                .GetSection(CorsSettings.SectionName)
+                .Get<CorsSettings>()
+                ?.AllowedOrigins
                 ?? [];
 
             CorsOriginValidator
@@ -139,8 +143,7 @@ public sealed class CorsProductionConfigurationTests
             .AddJsonFile(prodPath, optional: false, reloadOnChange: false)
             .Build();
 
-        var prodCors =
-            prodConfig.GetSection(CorsSettings.SectionName).Get<CorsSettings>()
+        var prodCors = prodConfig.GetSection(CorsSettings.SectionName).Get<CorsSettings>()
             ?? new CorsSettings();
 
         prodCors.AllowedOrigins.Should().NotBeNullOrEmpty();
@@ -187,8 +190,7 @@ public sealed class CorsProductionConfigurationTests
                 .AddJsonFile(devPath, optional: false, reloadOnChange: false)
                 .Build();
 
-            var devCors =
-                devConfig.GetSection(CorsSettings.SectionName).Get<CorsSettings>()
+            var devCors = devConfig.GetSection(CorsSettings.SectionName).Get<CorsSettings>()
                 ?? new CorsSettings();
 
             CorsOriginValidator

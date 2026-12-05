@@ -340,8 +340,9 @@ public static class MiddlewarePipeline
 
         // OpenTelemetry: Prometheus scrape endpoint (Grafana/Prometheus pulls metrics from here)
         // Only map when metrics are enabled — MeterProvider is not registered otherwise
-        var observabilityOptions =
-            configuration.GetSection(ObservabilityOptions.SectionName).Get<ObservabilityOptions>()
+        var observabilityOptions = configuration
+            .GetSection(ObservabilityOptions.SectionName)
+            .Get<ObservabilityOptions>()
             ?? new ObservabilityOptions();
         if (observabilityOptions.EnableMetrics)
         {

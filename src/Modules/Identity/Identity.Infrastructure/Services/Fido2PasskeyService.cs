@@ -76,8 +76,7 @@ public sealed partial class Fido2PasskeyService : IWebAuthnService
                 );
         }
 
-        var env =
-            Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT")
+        var env = Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT")
             ?? Environment.GetEnvironmentVariable("DOTNET_ENVIRONMENT");
         return string.Equals(env, Environments.Development, StringComparison.OrdinalIgnoreCase)
             || string.Equals(env, "Testing", StringComparison.OrdinalIgnoreCase);

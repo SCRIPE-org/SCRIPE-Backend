@@ -56,8 +56,7 @@ public class TenantStripeConnectController : ControllerBase
     /// <summary>Resolve the tenant ID from JWT context, encrypt it for handler consumption.</summary>
     private string GetEncryptedTenantId()
     {
-        var tenantId =
-            _currentUser.EffectiveTenantId
+        var tenantId = _currentUser.EffectiveTenantId
             ?? throw new UnauthorizedAccessException("No tenant context available.");
         return _enc.Encrypt(tenantId);
     }

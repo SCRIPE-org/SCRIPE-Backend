@@ -205,8 +205,7 @@ public sealed partial class CsrfMiddleware
             return;
         }
 
-        var sessionJti =
-            context.User.FindFirst(JwtRegisteredClaimNames.Jti)?.Value
+        var sessionJti = context.User.FindFirst(JwtRegisteredClaimNames.Jti)?.Value
             ?? context.User.FindFirst("jti")?.Value
             ?? string.Empty;
 

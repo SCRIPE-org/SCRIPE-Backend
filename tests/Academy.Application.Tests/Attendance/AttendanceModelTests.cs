@@ -13,13 +13,11 @@ public sealed class AttendanceModelTests
         var model = db.Model.FindEntityType("Academy.Domain.Entities.SessionAttendance");
 
         Assert.NotNull(model);
-        Assert.Contains(
-            model.GetIndexes(),
-            index =>
-                index.IsUnique
-                && index
-                    .Properties.Select(property => property.Name)
-                    .SequenceEqual(new[] { "TenantId", "SessionId", "AthleteId" })
+        Assert.Contains(model.GetIndexes(), index =>
+            index.IsUnique
+            && index
+                .Properties.Select(property => property.Name)
+                .SequenceEqual(new[] { "TenantId", "SessionId", "AthleteId" })
         );
         Assert.True(model.FindProperty("RowVersion")?.IsConcurrencyToken);
     }

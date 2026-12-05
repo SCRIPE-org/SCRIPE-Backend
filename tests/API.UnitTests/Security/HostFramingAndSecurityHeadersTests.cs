@@ -153,20 +153,16 @@ public sealed class HostFramingAndSecurityHeadersTests
         await using var app = builder.Build();
         app.UseSecurityConfiguration(builder.Configuration);
         app.MapGet("/ok", () => Results.Ok(new { status = "ok" }));
-        app.MapPost(
-            "/echo",
-            async (HttpRequest req) =>
-            {
-                using var sr = new StreamReader(req.Body, Encoding.UTF8);
-                var body = await sr.ReadToEndAsync();
-                return Results.Ok(
-                    new { body, hasContentLength = req.Headers.ContainsKey("Content-Length") }
-                );
-            }
-        );
-        app.MapGet(
-            "/api/v1/auth/saml/sso",
-            () => Results.Content("<html><body><form></form></body></html>", "text/html")
+        app.MapPost("/echo", async (HttpRequest req) =>
+        {
+            using var sr = new StreamReader(req.Body, Encoding.UTF8);
+            var body = await sr.ReadToEndAsync();
+            return Results.Ok(
+                new { body, hasContentLength = req.Headers.ContainsKey("Content-Length") }
+            );
+        });
+        app.MapGet("/api/v1/auth/saml/sso", () =>
+            Results.Content("<html><body><form></form></body></html>", "text/html")
         );
 
         await app.StartAsync();

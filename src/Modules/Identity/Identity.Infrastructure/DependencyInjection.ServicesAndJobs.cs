@@ -104,14 +104,11 @@ public static partial class DependencyInjection
         services.AddScoped<IWebhookDeliveryEngine, WebhookDeliveryEngine>();
         services.AddScoped<IWebhookService, WebhookService>();
         services
-            .AddHttpClient(
-                "WebhookDelivery",
-                client =>
-                {
-                    client.Timeout = TimeSpan.FromSeconds(30);
-                    client.DefaultRequestHeaders.Add("Accept", "application/json");
-                }
-            )
+            .AddHttpClient("WebhookDelivery", client =>
+            {
+                client.Timeout = TimeSpan.FromSeconds(30);
+                client.DefaultRequestHeaders.Add("Accept", "application/json");
+            })
             .ConfigurePrimaryHttpMessageHandler(() =>
                 SsrfSafeHttpClientHandlerFactory.Create(
                     pooledConnectionLifetime: TimeSpan.FromMinutes(5),

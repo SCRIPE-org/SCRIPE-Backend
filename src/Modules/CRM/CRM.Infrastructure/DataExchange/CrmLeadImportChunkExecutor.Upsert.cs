@@ -22,15 +22,13 @@ internal static partial class CrmLeadImportChunkExecutor
         DateTime utcNow
     )
     {
-        var effectiveStatus =
-            parsedStatus
+        var effectiveStatus = parsedStatus
             ?? (
                 parsedDecision == QualificationDecision.Qualified ? LeadStatus.Qualified
                 : parsedDecision == QualificationDecision.Disqualified ? LeadStatus.Disqualified
                 : LeadStatus.New
             );
-        var effectiveDecision =
-            parsedDecision
+        var effectiveDecision = parsedDecision
             ?? (
                 effectiveStatus == LeadStatus.Qualified ? QualificationDecision.Qualified
                 : effectiveStatus == LeadStatus.Disqualified ? QualificationDecision.Disqualified

@@ -464,21 +464,17 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
         // Feature-to-count mapping
         var checks = new (string FeatureCode, Func<Task<int>> GetCount)[]
         {
-            (
-                "Identity.Admins.MaxPerTenant",
-                () => resourceCountProvider.GetAdminCountAsync(tenantId, ct)
+            ("Identity.Admins.MaxPerTenant", () =>
+                resourceCountProvider.GetAdminCountAsync(tenantId, ct)
             ),
-            (
-                "Identity.Roles.MaxPerTenant",
-                () => resourceCountProvider.GetRoleCountAsync(tenantId, ct)
+            ("Identity.Roles.MaxPerTenant", () =>
+                resourceCountProvider.GetRoleCountAsync(tenantId, ct)
             ),
-            (
-                "Identity.SubTenants.MaxPerTenant",
-                () => resourceCountProvider.GetSubTenantCountAsync(tenantId, ct)
+            ("Identity.SubTenants.MaxPerTenant", () =>
+                resourceCountProvider.GetSubTenantCountAsync(tenantId, ct)
             ),
-            (
-                "Identity.UserGroups.MaxPerTenant",
-                () => resourceCountProvider.GetUserGroupCountAsync(tenantId, ct)
+            ("Identity.UserGroups.MaxPerTenant", () =>
+                resourceCountProvider.GetUserGroupCountAsync(tenantId, ct)
             ),
         };
 

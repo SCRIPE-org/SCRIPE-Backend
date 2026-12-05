@@ -447,8 +447,12 @@ public class StripePaymentGateway : IPaymentGateway
                 // Stripe v51+: SubscriptionId moved to Parent.SubscriptionDetails.Subscription
                 if (invoice.Parent?.Type == "subscription_details")
                 {
-                    metadata["stripe_subscription_id"] =
-                        invoice.Parent.SubscriptionDetails?.Subscription?.Id ?? string.Empty;
+                    metadata["stripe_subscription_id"] = invoice
+                        .Parent
+                        .SubscriptionDetails
+                        ?.Subscription
+                        ?.Id
+                        ?? string.Empty;
                 }
             }
             else if (stripeEvent.Data.Object is Subscription subscription)

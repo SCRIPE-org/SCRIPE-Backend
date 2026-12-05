@@ -59,8 +59,7 @@ public sealed class ExchangePluginTokenCommandHandler
         if (apiKey.ExpiresAt.HasValue && apiKey.ExpiresAt < DateTime.UtcNow)
             return Error.Unauthorized("Plugin API key has expired.");
 
-        var installation =
-            apiKey.PluginInstallation
+        var installation = apiKey.PluginInstallation
             ?? (
                 _installationRepository is not null
                     ? await _installationRepository.GetByIdAsync(apiKey.PluginInstallationId, ct)

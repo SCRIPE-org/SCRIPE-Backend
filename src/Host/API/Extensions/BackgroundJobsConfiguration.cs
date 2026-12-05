@@ -25,10 +25,9 @@ public static class BackgroundJobsConfiguration
         IConfiguration configuration
     )
     {
-        var settings =
-            configuration
-                .GetSection(BackgroundJobsSettings.SectionName)
-                .Get<BackgroundJobsSettings>()
+        var settings = configuration
+            .GetSection(BackgroundJobsSettings.SectionName)
+            .Get<BackgroundJobsSettings>()
             ?? new BackgroundJobsSettings();
 
         services.AddSingleton(settings);
@@ -63,10 +62,9 @@ public static class BackgroundJobsConfiguration
         IConfiguration configuration
     )
     {
-        var settings =
-            configuration
-                .GetSection(BackgroundJobsSettings.SectionName)
-                .Get<BackgroundJobsSettings>()
+        var settings = configuration
+            .GetSection(BackgroundJobsSettings.SectionName)
+            .Get<BackgroundJobsSettings>()
             ?? new BackgroundJobsSettings();
 
         if (!settings.Enabled)
@@ -94,10 +92,9 @@ public static class BackgroundJobsConfiguration
         IConfiguration configuration
     )
     {
-        var settings =
-            configuration
-                .GetSection(BackgroundJobsSettings.SectionName)
-                .Get<BackgroundJobsSettings>()
+        var settings = configuration
+            .GetSection(BackgroundJobsSettings.SectionName)
+            .Get<BackgroundJobsSettings>()
             ?? new BackgroundJobsSettings();
 
         if (!settings.Enabled)

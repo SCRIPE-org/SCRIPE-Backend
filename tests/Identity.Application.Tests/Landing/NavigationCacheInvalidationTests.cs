@@ -785,10 +785,8 @@ public sealed class NavigationCacheInvalidationTests
         )
         {
             LongBumps.Add(key);
-            var updated = _longs.AddOrUpdate(
-                key,
-                value,
-                (_, existing) => Math.Max(existing, value)
+            var updated = _longs.AddOrUpdate(key, value, (_, existing) =>
+                Math.Max(existing, value)
             );
             return Task.FromResult(updated);
         }

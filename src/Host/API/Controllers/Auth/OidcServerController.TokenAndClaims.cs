@@ -28,8 +28,7 @@ public sealed partial class OidcServerController
     [AllowAnonymous]
     public async Task<IActionResult> Exchange()
     {
-        var request =
-            HttpContext.GetOpenIddictServerRequest()
+        var request = HttpContext.GetOpenIddictServerRequest()
             ?? throw new InvalidOperationException(
                 "The OpenID Connect request cannot be retrieved."
             );
@@ -41,8 +40,7 @@ public sealed partial class OidcServerController
 
         if (result.Succeeded && result.Principal != null)
         {
-            var subjectValue =
-                result.Principal.GetClaim(OpenIddictConstants.Claims.Subject)
+            var subjectValue = result.Principal.GetClaim(OpenIddictConstants.Claims.Subject)
                 ?? result.Principal.FindFirst(ClaimTypes.NameIdentifier)?.Value;
 
             if (!Guid.TryParse(subjectValue, out var subjectId))
@@ -165,11 +163,9 @@ public sealed partial class OidcServerController
     {
         var claims = new List<Claim>();
 
-        var userId =
-            sourcePrincipal.FindFirst(ClaimTypes.NameIdentifier)?.Value
+        var userId = sourcePrincipal.FindFirst(ClaimTypes.NameIdentifier)?.Value
             ?? sourcePrincipal.FindFirst("sub")?.Value;
-        var username =
-            sourcePrincipal.FindFirst(ClaimTypes.Name)?.Value
+        var username = sourcePrincipal.FindFirst(ClaimTypes.Name)?.Value
             ?? sourcePrincipal.FindFirst("username")?.Value;
         var isAdmin = sourcePrincipal.FindFirst("admin")?.Value;
         var tenantId = sourcePrincipal.FindFirst("tenantId")?.Value;

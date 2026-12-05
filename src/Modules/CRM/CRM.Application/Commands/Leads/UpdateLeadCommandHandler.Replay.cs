@@ -17,9 +17,10 @@ public sealed partial class UpdateLeadCommandHandler
         CancellationToken ct
     )
     {
-        var opportunity =
-            await _opportunityRepository!.GetByIdWithTrackingAsync(convertedOpportunityId, ct)
-            ?? await _opportunityRepository.GetByIdAsync(convertedOpportunityId, ct);
+        var opportunity = await _opportunityRepository!.GetByIdWithTrackingAsync(
+            convertedOpportunityId,
+            ct
+        ) ?? await _opportunityRepository.GetByIdAsync(convertedOpportunityId, ct);
         if (opportunity == null || opportunity.IsDeleted)
         {
             return null;
@@ -120,8 +121,7 @@ public sealed partial class UpdateLeadCommandHandler
 
         if (isRevertingConverted)
         {
-            var revertTarget =
-                request.TargetStatus
+            var revertTarget = request.TargetStatus
                 ?? (request.MarkWorking ? LeadStatus.Working : LeadStatus.Qualified);
             lead.RevertConversion(revertTarget, callerUserId, request.Notes?.Trim());
         }

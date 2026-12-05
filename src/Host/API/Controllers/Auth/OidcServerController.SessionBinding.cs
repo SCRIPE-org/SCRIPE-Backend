@@ -21,8 +21,7 @@ public sealed partial class OidcServerController
             return false;
         }
 
-        var userIdRaw =
-            sessionPrincipal.FindFirst(ClaimTypes.NameIdentifier)?.Value
+        var userIdRaw = sessionPrincipal.FindFirst(ClaimTypes.NameIdentifier)?.Value
             ?? sessionPrincipal.FindFirst("sub")?.Value;
         if (!Guid.TryParse(userIdRaw, out var sessionUserId))
         {

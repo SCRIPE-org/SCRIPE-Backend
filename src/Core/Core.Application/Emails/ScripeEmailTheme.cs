@@ -356,8 +356,7 @@ public static partial class ScripeEmailTheme
         // touches it; the adaptive path declares both, light-first (the true inline baseline).
         var scheme = canvas == EmailCanvas.Light ? "light" : "light dark";
         var year = DateTime.UtcNow.Year;
-        var note =
-            footerNote
+        var note = footerNote
             ?? (
                 rtl
                     ? "هذه رسالة آلية — يرجى عدم الرد عليها مباشرة."

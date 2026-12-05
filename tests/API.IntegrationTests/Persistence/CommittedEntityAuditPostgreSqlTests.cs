@@ -157,13 +157,11 @@ public sealed class CommittedEntityAuditPostgreSqlTests : BaseIntegrationTest
             .ToListAsync();
 
         Assert.Equal(messageIds.Length, processedMessages.Count);
-        Assert.All(
-            processedMessages,
-            message =>
-                Assert.True(
-                    message.ProcessedOn is not null,
-                    $"Outbox delivery failed: retry count {message.RetryCount}; error type {GetErrorType(message.Error)}."
-                )
+        Assert.All(processedMessages, message =>
+            Assert.True(
+                message.ProcessedOn is not null,
+                $"Outbox delivery failed: retry count {message.RetryCount}; error type {GetErrorType(message.Error)}."
+            )
         );
         Assert.All(processedMessages, message => Assert.Equal(0, message.RetryCount));
         Assert.Single(persisted);
@@ -286,14 +284,8 @@ public sealed class CommittedEntityAuditPostgreSqlTests : BaseIntegrationTest
                     NullLogger<Core.Infrastructure.Locking.InMemoryDistributedLock>.Instance
                 )
             );
-            processorServices.AddScoped(
-                contextType,
-                _ =>
-                    createVenueContext(
-                        tenantId,
-                        actorId,
-                        [auditInterceptor, transactionInterceptor]
-                    )
+            processorServices.AddScoped(contextType, _ =>
+                createVenueContext(tenantId, actorId, [auditInterceptor, transactionInterceptor])
             );
             processorServices.AddScoped<IDomainEventPublisher>(_ => failOnceAfterCommitPublisher);
             await using var processorProvider = processorServices.BuildServiceProvider();
@@ -318,9 +310,8 @@ public sealed class CommittedEntityAuditPostgreSqlTests : BaseIntegrationTest
                 Assert.DoesNotContain(sensitiveSentinel, message.Error, StringComparison.Ordinal);
             }
 
-            Assert.DoesNotContain(
-                processorLogger.Entries,
-                entry => entry.Contains(sensitiveSentinel, StringComparison.Ordinal)
+            Assert.DoesNotContain(processorLogger.Entries, entry =>
+                entry.Contains(sensitiveSentinel, StringComparison.Ordinal)
             );
             Assert.All(processorLogger.Exceptions, exception => Assert.Null(exception));
 
@@ -633,12 +624,10 @@ public sealed class CommittedAuditConcurrencyPostgreSqlTests
         workerUser.TenantId.Returns((Guid?)null);
         workerUser.ContextTenantId.Returns((Guid?)null);
         var options = new DbContextOptionsBuilder<PostgreSqlIdentityDbContext>()
-            .UseNpgsql(
-                connectionString!,
-                postgres =>
-                    postgres.MigrationsAssembly(
-                        typeof(PostgreSqlIdentityDbContext).Assembly.GetName().Name
-                    )
+            .UseNpgsql(connectionString!, postgres =>
+                postgres.MigrationsAssembly(
+                    typeof(PostgreSqlIdentityDbContext).Assembly.GetName().Name
+                )
             )
             .Options;
         var databaseOptions = new DatabaseOptions
@@ -722,12 +711,10 @@ public sealed class CommittedAuditConcurrencyPostgreSqlTests
         var timestamp = DateTime.UtcNow;
         var readBarrier = new AuditLookupReadBarrier();
         var options = new DbContextOptionsBuilder<PostgreSqlIdentityDbContext>()
-            .UseNpgsql(
-                connectionString!,
-                postgres =>
-                    postgres.MigrationsAssembly(
-                        typeof(PostgreSqlIdentityDbContext).Assembly.GetName().Name
-                    )
+            .UseNpgsql(connectionString!, postgres =>
+                postgres.MigrationsAssembly(
+                    typeof(PostgreSqlIdentityDbContext).Assembly.GetName().Name
+                )
             )
             .AddInterceptors(readBarrier)
             .Options;
@@ -891,12 +878,10 @@ public sealed class IdentityPostgreSqlOutboxMigrationTests
             SearchPath = "identity,public",
         }.ConnectionString;
         var options = new DbContextOptionsBuilder<PostgreSqlIdentityDbContext>()
-            .UseNpgsql(
-                moduleConnectionString,
-                provider =>
-                    provider.MigrationsAssembly(
-                        typeof(PostgreSqlIdentityDbContext).Assembly.GetName().Name
-                    )
+            .UseNpgsql(moduleConnectionString, provider =>
+                provider.MigrationsAssembly(
+                    typeof(PostgreSqlIdentityDbContext).Assembly.GetName().Name
+                )
             )
             .Options;
 

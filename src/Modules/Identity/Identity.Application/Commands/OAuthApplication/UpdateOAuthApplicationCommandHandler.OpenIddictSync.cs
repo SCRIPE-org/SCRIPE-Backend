@@ -28,8 +28,7 @@ public sealed partial class UpdateOAuthApplicationCommandHandler
 
             // customApp is the tenant-verified entity already loaded earlier in this method,
             // so we read its real current grant types instead of guessing.
-            var grantTypesStr =
-                request.AllowedGrantTypes
+            var grantTypesStr = request.AllowedGrantTypes
                 ?? (
                     !string.IsNullOrWhiteSpace(customApp.AllowedGrantTypes)
                         ? customApp.AllowedGrantTypes

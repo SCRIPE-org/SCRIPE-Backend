@@ -195,8 +195,7 @@ public sealed partial class ReopenOpportunityCommandHandler
             );
         }
 
-        var pipeline =
-            await _pipelineRepository.GetByIdWithStagesAsync(opportunity.PipelineId, ct)
+        var pipeline = await _pipelineRepository.GetByIdWithStagesAsync(opportunity.PipelineId, ct)
             ?? await _pipelineRepository.EnsureDefaultPipelineAsync(ct);
 
         var stages = pipeline.Stages.OrderBy(s => s.SortOrder).ToList();

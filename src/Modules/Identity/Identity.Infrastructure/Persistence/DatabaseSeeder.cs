@@ -67,9 +67,8 @@ public partial class DatabaseSeeder : IHostedService
             args
         );
 
-        var isCliSeedMode = Array.Exists(
-            args,
-            arg => arg.StartsWith("--seed", StringComparison.OrdinalIgnoreCase)
+        var isCliSeedMode = Array.Exists(args, arg =>
+            arg.StartsWith("--seed", StringComparison.OrdinalIgnoreCase)
         );
 
         var isSeedingEnabled =

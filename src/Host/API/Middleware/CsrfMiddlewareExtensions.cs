@@ -23,8 +23,7 @@ public static class CsrfMiddlewareExtensions
     {
         var config = app.ApplicationServices.GetRequiredService<IConfiguration>();
 
-        var csrfConfig =
-            config.GetSection(CsrfConfiguration.SectionName).Get<CsrfConfiguration>()
+        var csrfConfig = config.GetSection(CsrfConfiguration.SectionName).Get<CsrfConfiguration>()
             ?? new CsrfConfiguration();
 
         var corsSettings = config.GetSection("Cors").Get<CorsSettings>();

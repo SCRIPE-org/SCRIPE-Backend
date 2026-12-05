@@ -73,8 +73,9 @@ public sealed partial class AdminLandingResolutionService
 
         // Tiers 4 & 5: Workspace HomeRoute / PlatformHomeRoute -> First Authorized Visible Leaf
         var combinedFallback = enforcedInvalid || prefFallback || defaultInvalid;
-        var combinedFailureReason =
-            enforcedFailureReason ?? prefFailureReason ?? defaultFailureReason;
+        var combinedFailureReason = enforcedFailureReason
+            ?? prefFailureReason
+            ?? defaultFailureReason;
         var combinedAttempted = enforcedAttempted ?? prefAttempted ?? defaultAttempted;
 
         var orderedVisible = MenuAccessEvaluator.OrderItemsInCanonicalTreeOrder(

@@ -18,18 +18,15 @@ internal static partial class MessageTemplateBodySanitizer
 
         var tokens = new List<string>();
         var protectedHtml = ScribanUrlAttributeRegex()
-            .Replace(
-                body,
-                match =>
-                {
-                    var attr = match.Groups["attr"].Value;
-                    var quote = match.Groups["quote"].Value;
-                    var expr = match.Groups["expr"].Value;
-                    var index = tokens.Count;
-                    tokens.Add(expr);
-                    return $"{attr}={quote}{PlaceholderHostPrefix}{index}{quote}";
-                }
-            );
+            .Replace(body, match =>
+            {
+                var attr = match.Groups["attr"].Value;
+                var quote = match.Groups["quote"].Value;
+                var expr = match.Groups["expr"].Value;
+                var index = tokens.Count;
+                tokens.Add(expr);
+                return $"{attr}={quote}{PlaceholderHostPrefix}{index}{quote}";
+            });
 
         var sanitized = HtmlAllowlistSanitizer.SanitizeEmail(protectedHtml);
 

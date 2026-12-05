@@ -296,9 +296,7 @@ public sealed class NotificationServiceDurabilityTests
         var verifyDb = verifyScope.ServiceProvider.GetRequiredService<IdentityDbContext>();
 
         // In-app notification created exactly once; email retried and marked dispatched cleanly.
-        (await verifyDb.UserNotifications.IgnoreQueryFilters().CountAsync())
-            .Should()
-            .Be(1);
+        (await verifyDb.UserNotifications.IgnoreQueryFilters().CountAsync()).Should().Be(1);
         await clientProxy.Received(1).ReceiveNotification(Arg.Any<NotificationPushDto>());
         await emailQueue
             .Received(2)

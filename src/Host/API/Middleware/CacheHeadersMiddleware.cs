@@ -135,9 +135,8 @@ public sealed partial class CacheHeadersMiddleware
         || AdminChangePasswordPathRegex().IsMatch(path);
 
     private static bool IsPrivateMediaOrDownloadPath(string path) =>
-        Array.Exists(
-            PrivateMediaPrefixes,
-            prefix => path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
+        Array.Exists(PrivateMediaPrefixes, prefix =>
+            path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
         ) || DownloadsApiRegex().IsMatch(path);
 
     private static bool IsApiOrPrivateMediaPath(string path) =>

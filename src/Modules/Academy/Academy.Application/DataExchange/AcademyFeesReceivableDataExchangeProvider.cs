@@ -414,8 +414,8 @@ public sealed class AcademyFeesReceivableDataExchangeProvider(
 
             var totalInvoiced = financeDetails?.TotalAmount ?? enrollment.PriceAmount;
             var paidAmount = financeDetails?.PaidAmount ?? 0m;
-            var outstanding =
-                financeDetails?.OutstandingAmount ?? Math.Max(0m, totalInvoiced - paidAmount);
+            var outstanding = financeDetails?.OutstandingAmount
+                ?? Math.Max(0m, totalInvoiced - paidAmount);
 
             var dict = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
             AcademyDataExchangeHelpers.TryAddEncryptedIdColumn(

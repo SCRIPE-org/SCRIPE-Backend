@@ -12,12 +12,11 @@ public sealed class MediaStorageUsageReader(MediaDbContext context) : IMediaStor
 {
     public async Task<long> GetUsedStorageBytesAsync(Guid tenantId, CancellationToken ct = default)
     {
-        var persistedBytes =
-            await context
-                .MediaFiles.IgnoreQueryFilters()
-                .AsNoTracking()
-                .Where(file => file.TenantId == tenantId && !file.IsDeleted)
-                .SumAsync(file => (long?)file.Size, ct)
+        var persistedBytes = await context
+            .MediaFiles.IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(file => file.TenantId == tenantId && !file.IsDeleted)
+            .SumAsync(file => (long?)file.Size, ct)
             ?? 0L;
 
         return persistedBytes + GetActiveStagingBytes(tenantId);

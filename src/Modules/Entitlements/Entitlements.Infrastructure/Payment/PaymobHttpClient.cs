@@ -77,9 +77,9 @@ public class PaymobHttpClient
 
         // Merge auth_token into the body
         var bodyJson = JsonSerializer.SerializeToElement(body, JsonOptions);
-        var dict =
-            JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(bodyJson.GetRawText())
-            ?? new();
+        var dict = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(
+            bodyJson.GetRawText()
+        ) ?? new();
         dict["auth_token"] = JsonSerializer.SerializeToElement(token);
 
         var content = new StringContent(

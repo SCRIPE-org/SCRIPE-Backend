@@ -66,8 +66,7 @@ public sealed class EncryptedGuidModelBinder : IModelBinder
             return Task.CompletedTask;
         }
 
-        var effectiveOptions =
-            _options?.Value
+        var effectiveOptions = _options?.Value
             ?? bindingContext
                 .HttpContext.RequestServices?.GetService<IOptions<IdEncryptionOptions>>()
                 ?.Value;

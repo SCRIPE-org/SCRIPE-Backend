@@ -18,9 +18,7 @@ public class OptionSetEntityShapeTests
         // The safe default for a row a migration backfills. A set wrongly marked system-managed
         // becomes uneditable with no route back through the API; one wrongly left editable is merely
         // as editable as every set that exists today.
-        new OptionSet()
-            .IsSystemManaged.Should()
-            .BeFalse();
+        new OptionSet().IsSystemManaged.Should().BeFalse();
     }
 
     [Fact]
@@ -43,9 +41,7 @@ public class OptionSetEntityShapeTests
     public void An_option_set_version_starts_as_a_draft()
     {
         // A version that defaulted to Published would be bindable before anyone reviewed its items.
-        new OptionSetVersion()
-            .Status.Should()
-            .Be(FieldVersionStatus.Draft);
+        new OptionSetVersion().Status.Should().Be(FieldVersionStatus.Draft);
     }
 
     [Fact]
@@ -76,9 +72,7 @@ public class OptionSetEntityShapeTests
     {
         // A stamp left at Guid.Empty until first save makes the first optimistic-concurrency check
         // vacuous, since two concurrent creates would both present Guid.Empty.
-        new OptionSet()
-            .ConcurrencyStamp.Should()
-            .NotBe(Guid.Empty);
+        new OptionSet().ConcurrencyStamp.Should().NotBe(Guid.Empty);
         new OptionSetVersion().ConcurrencyStamp.Should().NotBe(Guid.Empty);
         new OptionSetItem().ConcurrencyStamp.Should().NotBe(Guid.Empty);
     }

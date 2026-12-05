@@ -37,8 +37,9 @@ public sealed class GetDsrByIdQueryHandler(
 
         if (request.TenantId.HasValue)
         {
-            var callerTenantId =
-                currentUser.EffectiveTenantId ?? currentUser.ClaimTenantId ?? currentUser.TenantId;
+            var callerTenantId = currentUser.EffectiveTenantId
+                ?? currentUser.ClaimTenantId
+                ?? currentUser.TenantId;
             if (
                 !isPlatformCaller
                 && (!callerTenantId.HasValue || callerTenantId.Value != request.TenantId.Value)

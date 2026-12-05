@@ -383,8 +383,7 @@ public sealed class GetCandidateByIdQueryHandler
             );
         }
 
-        var candidate =
-            await _candidateRepository.GetDetailedByIdAsync(id.Value, ct)
+        var candidate = await _candidateRepository.GetDetailedByIdAsync(id.Value, ct)
             ?? await _candidateRepository.GetByIdAsync(id.Value, ct);
         if (candidate == null || candidate.IsDeleted)
         {

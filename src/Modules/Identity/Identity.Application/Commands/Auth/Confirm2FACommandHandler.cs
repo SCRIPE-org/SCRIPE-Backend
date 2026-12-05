@@ -95,8 +95,7 @@ public sealed class Confirm2FACommandHandler : IRequestHandler<Confirm2FACommand
             ct
         );
 
-        var admin =
-            await _adminRepository.GetByIdTrackedIgnoreFiltersAsync(request.AdminId, ct)
+        var admin = await _adminRepository.GetByIdTrackedIgnoreFiltersAsync(request.AdminId, ct)
             ?? await _adminRepository.GetByIdAsync(request.AdminId, ct);
         if (admin == null)
         {

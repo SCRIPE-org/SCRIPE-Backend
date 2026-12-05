@@ -26,13 +26,10 @@ public static partial class DependencyInjection
         });
 
         services
-            .AddHttpClient(
-                IdpConnectionProbe.ClientName,
-                client =>
-                {
-                    client.Timeout = TimeSpan.FromSeconds(10);
-                }
-            )
+            .AddHttpClient(IdpConnectionProbe.ClientName, client =>
+            {
+                client.Timeout = TimeSpan.FromSeconds(10);
+            })
             .ConfigurePrimaryHttpMessageHandler(CreateSsrfSafeHandler);
 
         services.AddScoped<IIdpConnectionProbe, IdpConnectionProbe>();
@@ -44,8 +41,8 @@ public static partial class DependencyInjection
     /// </summary>
     internal static SocketsHttpHandler CreateSsrfSafeHandler(IServiceProvider sp)
     {
-        var allowPrivate =
-            sp.GetService<IdpConnectionProbeOptions>()?.AllowPrivateNetworks ?? false;
+        var allowPrivate = sp.GetService<IdpConnectionProbeOptions>()?.AllowPrivateNetworks
+            ?? false;
         return SsrfSafeHttpClientHandlerFactory.Create(allowPrivateNetworks: allowPrivate);
     }
 }

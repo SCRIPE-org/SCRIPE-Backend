@@ -179,8 +179,7 @@ public static class EntitlementsTenantAccessGuard
                     : Error.Forbidden(ErrorCodes.Forbidden, "A valid tenant context is required.");
             }
 
-            var callerTenant =
-                currentUser?.EffectiveTenantId
+            var callerTenant = currentUser?.EffectiveTenantId
                 ?? currentUser?.ClaimTenantId
                 ?? permissionChecker?.GetCurrentTenantId();
             if (callerTenant.HasValue)

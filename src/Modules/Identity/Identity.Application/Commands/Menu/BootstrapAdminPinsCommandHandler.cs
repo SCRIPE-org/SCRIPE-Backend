@@ -171,8 +171,7 @@ public sealed class BootstrapAdminPinsCommandHandler
             await _pinRepository.AddAsync(newPin, ct);
             await _unitOfWork.SaveChangesAsync(ct);
 
-            var stampService =
-                _navCacheStampService
+            var stampService = _navCacheStampService
                 ?? (
                     _cacheService is not null
                         ? new NavigationCacheStampService(_cacheService)

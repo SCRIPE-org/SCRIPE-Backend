@@ -17,8 +17,7 @@ public partial class DsrExecutionJob
         foreach (var provider in dataProviders)
         {
             bool isNew = existingExecutions.All(e => e.ModuleName != provider.ModuleName);
-            var exec =
-                existingExecutions.FirstOrDefault(e => e.ModuleName == provider.ModuleName)
+            var exec = existingExecutions.FirstOrDefault(e => e.ModuleName == provider.ModuleName)
                 ?? new DsrModuleExecution
                 {
                     Id = Guid.NewGuid(),
@@ -86,8 +85,7 @@ public partial class DsrExecutionJob
         foreach (var anonymizer in dataAnonymizers)
         {
             bool isNew = existingExecutions.All(e => e.ModuleName != anonymizer.ModuleName);
-            var exec =
-                existingExecutions.FirstOrDefault(e => e.ModuleName == anonymizer.ModuleName)
+            var exec = existingExecutions.FirstOrDefault(e => e.ModuleName == anonymizer.ModuleName)
                 ?? new DsrModuleExecution
                 {
                     Id = Guid.NewGuid(),

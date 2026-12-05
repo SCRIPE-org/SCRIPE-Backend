@@ -60,8 +60,7 @@ public sealed class GetEmploymentRecordByIdQueryHandler
         var response = entity.ToResponse(_ids);
         if (_staffMemberRepository != null && !string.IsNullOrWhiteSpace(entity.StaffMemberId))
         {
-            var sid =
-                _idEncryption.TryDecrypt(entity.StaffMemberId)
+            var sid = _idEncryption.TryDecrypt(entity.StaffMemberId)
                 ?? (Guid.TryParse(entity.StaffMemberId, out var parsed) ? parsed : (Guid?)null);
             if (sid.HasValue && sid.Value != Guid.Empty)
             {

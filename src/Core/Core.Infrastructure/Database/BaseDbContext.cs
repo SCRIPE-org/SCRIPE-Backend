@@ -339,8 +339,7 @@ public abstract class BaseDbContext : DbContext
                     new OutboxMessage
                     {
                         Id = domainEvent.EventId,
-                        Type =
-                            domainEvent.GetType().AssemblyQualifiedName
+                        Type = domainEvent.GetType().AssemblyQualifiedName
                             ?? domainEvent.GetType().FullName!,
                         Content = JsonSerializer.Serialize(
                             domainEvent,
@@ -507,8 +506,7 @@ public abstract class BaseDbContext : DbContext
         );
 
         // Check if entity has an explicit global availability flag (e.g. CustomField.IsGloballyAvailable)
-        var globalProp =
-            typeof(TEntity).GetProperty("IsGloballyAvailable")
+        var globalProp = typeof(TEntity).GetProperty("IsGloballyAvailable")
             ?? typeof(TEntity).GetProperty("IsGlobal");
 
         var nullGuid = Expression.Constant(null, typeof(Guid?));

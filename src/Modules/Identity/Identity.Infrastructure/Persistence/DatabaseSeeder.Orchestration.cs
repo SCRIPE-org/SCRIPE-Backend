@@ -112,11 +112,9 @@ public partial class DatabaseSeeder
 
     private bool IsDevSeedRequested(string[] args)
     {
-        var isDevSeedCli = Array.Exists(
-            args,
-            arg =>
-                arg.Equals("--seed-dev", StringComparison.OrdinalIgnoreCase)
-                || arg.StartsWith("--seed-dev=", StringComparison.OrdinalIgnoreCase)
+        var isDevSeedCli = Array.Exists(args, arg =>
+            arg.Equals("--seed-dev", StringComparison.OrdinalIgnoreCase)
+            || arg.StartsWith("--seed-dev=", StringComparison.OrdinalIgnoreCase)
         );
 
         var isDevSeedConfig =
@@ -128,9 +126,8 @@ public partial class DatabaseSeeder
 
     private string? ResolveTargetModule(string[] args)
     {
-        var devModuleArg = Array.Find(
-            args,
-            arg => arg.StartsWith("--seed-dev=", StringComparison.OrdinalIgnoreCase)
+        var devModuleArg = Array.Find(args, arg =>
+            arg.StartsWith("--seed-dev=", StringComparison.OrdinalIgnoreCase)
         );
         if (!string.IsNullOrWhiteSpace(devModuleArg))
         {
@@ -141,9 +138,8 @@ public partial class DatabaseSeeder
             }
         }
 
-        var moduleArg = Array.Find(
-            args,
-            arg => arg.StartsWith("--seed-module=", StringComparison.OrdinalIgnoreCase)
+        var moduleArg = Array.Find(args, arg =>
+            arg.StartsWith("--seed-module=", StringComparison.OrdinalIgnoreCase)
         );
         if (!string.IsNullOrWhiteSpace(moduleArg))
         {

@@ -26,8 +26,9 @@ public sealed class LiveFullHappyPathGateTests
 
         // Safety fence: Never read the primary application connection string (Database:ConnectionString)
         // Live integration tests must only execute against an explicitly designated test database
-        _connectionString =
-            Environment.GetEnvironmentVariable("SCRIPE_TEST_DATABASE_CONNECTION_STRING")
+        _connectionString = Environment.GetEnvironmentVariable(
+            "SCRIPE_TEST_DATABASE_CONNECTION_STRING"
+        )
             ?? config.GetSection("Database:TestConnectionString").Value
             ?? string.Empty;
     }

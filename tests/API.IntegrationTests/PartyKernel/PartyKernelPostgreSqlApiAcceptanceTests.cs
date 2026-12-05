@@ -334,10 +334,8 @@ public sealed class PartyKernelPostgreSqlApiAcceptanceTests
                 var bodies = await Task.WhenAll(
                     responses.Select(response => response.Content.ReadAsStringAsync())
                 );
-                Assert.All(
-                    responses.Zip(bodies),
-                    pair =>
-                        Assert.True(pair.First.StatusCode == HttpStatusCode.Created, pair.Second)
+                Assert.All(responses.Zip(bodies), pair =>
+                    Assert.True(pair.First.StatusCode == HttpStatusCode.Created, pair.Second)
                 );
                 var ids = bodies
                     .Select(body =>
@@ -433,9 +431,8 @@ public sealed class PartyKernelPostgreSqlApiAcceptanceTests
                     responses.Select(response => response.Content.ReadAsStringAsync())
                 );
                 Assert.Single(responses, response => response.StatusCode == HttpStatusCode.Created);
-                var quotaResponse = Assert.Single(
-                    responses,
-                    response => response.StatusCode == HttpStatusCode.UnprocessableEntity
+                var quotaResponse = Assert.Single(responses, response =>
+                    response.StatusCode == HttpStatusCode.UnprocessableEntity
                 );
                 var quotaBody = bodies[Array.IndexOf(responses, quotaResponse)];
                 using var quotaJson = System.Text.Json.JsonDocument.Parse(quotaBody);
@@ -1550,17 +1547,14 @@ public sealed class PartyKernelPostgreSqlApiAcceptanceTests
                         planLines.Add(planReader.GetString(0));
                 }
 
-                Assert.Contains(
-                    planLines,
-                    line => line.Contains("actual time=", StringComparison.OrdinalIgnoreCase)
+                Assert.Contains(planLines, line =>
+                    line.Contains("actual time=", StringComparison.OrdinalIgnoreCase)
                 );
-                Assert.Contains(
-                    planLines,
-                    line => line.Contains("Buffers:", StringComparison.OrdinalIgnoreCase)
+                Assert.Contains(planLines, line =>
+                    line.Contains("Buffers:", StringComparison.OrdinalIgnoreCase)
                 );
-                Assert.Contains(
-                    planLines,
-                    line => line.Contains("Execution Time:", StringComparison.OrdinalIgnoreCase)
+                Assert.Contains(planLines, line =>
+                    line.Contains("Execution Time:", StringComparison.OrdinalIgnoreCase)
                 );
                 _output.WriteLine(string.Join(Environment.NewLine, planLines));
             }
@@ -1916,12 +1910,10 @@ public sealed class PartyKernelPostgreSqlApiAcceptanceTests
                 services.RemoveAll<DbContextOptions<PostgreSqlPartyKernelDbContext>>();
                 services.AddDbContext<PostgreSqlPartyKernelDbContext>(options =>
                     options
-                        .UseNpgsql(
-                            _connectionString,
-                            provider =>
-                                provider.MigrationsAssembly(
-                                    typeof(PostgreSqlPartyKernelDbContext).Assembly.GetName().Name
-                                )
+                        .UseNpgsql(_connectionString, provider =>
+                            provider.MigrationsAssembly(
+                                typeof(PostgreSqlPartyKernelDbContext).Assembly.GetName().Name
+                            )
                         )
                         .LogTo(Console.Error.WriteLine, Microsoft.Extensions.Logging.LogLevel.Error)
                         .EnableDetailedErrors()

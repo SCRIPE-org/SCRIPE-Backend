@@ -224,15 +224,12 @@ namespace OrganizationCore.Infrastructure.Migrations.SqlServer
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey(
-                        "PK_BranchSearchTerms",
-                        x => new
-                        {
-                            x.BranchId,
-                            x.ProfileVersion,
-                            x.Term,
-                        }
-                    );
+                    table.PrimaryKey("PK_BranchSearchTerms", x => new
+                    {
+                        x.BranchId,
+                        x.ProfileVersion,
+                        x.Term,
+                    });
                     table.ForeignKey(
                         name: "FK_BranchSearchTerms_Branches_BranchId",
                         column: x => x.BranchId,

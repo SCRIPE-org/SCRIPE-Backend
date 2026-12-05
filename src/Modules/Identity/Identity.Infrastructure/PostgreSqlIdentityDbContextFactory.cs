@@ -19,9 +19,8 @@ public class PostgreSqlIdentityDbContextFactory
         string connectionString
     )
     {
-        optionsBuilder.UseNpgsql(
-            connectionString,
-            o => o.MigrationsAssembly(typeof(PostgreSqlIdentityDbContext).Assembly.GetName().Name)
+        optionsBuilder.UseNpgsql(connectionString, o =>
+            o.MigrationsAssembly(typeof(PostgreSqlIdentityDbContext).Assembly.GetName().Name)
         );
     }
 }

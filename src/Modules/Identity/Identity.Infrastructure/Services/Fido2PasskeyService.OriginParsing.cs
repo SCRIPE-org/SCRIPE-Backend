@@ -288,8 +288,7 @@ public sealed partial class Fido2PasskeyService
 
     private static bool IsDevelopmentEnvironment()
     {
-        var env =
-            Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT")
+        var env = Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT")
             ?? Environment.GetEnvironmentVariable("DOTNET_ENVIRONMENT");
         return string.Equals(env, Environments.Development, StringComparison.OrdinalIgnoreCase);
     }

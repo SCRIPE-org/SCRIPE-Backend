@@ -130,8 +130,7 @@ public sealed class GetCurrentPrincipalQueryHandler
         // the admin's home TenantId. During authorized child-tenant drill-down or standing
         // TenantMembership context (validated upstream by TenantContextMiddleware),
         // CurrentUser.TenantId returns ContextTenantId while ClaimTenantId stays on the home tenant.
-        var homeTenantId =
-            _currentUser.ClaimTenantId
+        var homeTenantId = _currentUser.ClaimTenantId
             ?? (_currentUser.ContextTenantId.HasValue ? null : _currentUser.TenantId);
         if (homeTenantId.HasValue && homeTenantId.Value != admin.TenantId)
         {

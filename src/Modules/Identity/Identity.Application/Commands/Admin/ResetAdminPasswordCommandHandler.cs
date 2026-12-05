@@ -191,8 +191,8 @@ public sealed partial class ResetAdminPasswordCommandHandler
             );
         }
 
-        var policyTenantId =
-            admin.TenantId ?? admin.AdminRoles.FirstOrDefault(ar => ar.TenantId.HasValue)?.TenantId;
+        var policyTenantId = admin.TenantId
+            ?? admin.AdminRoles.FirstOrDefault(ar => ar.TenantId.HasValue)?.TenantId;
 
         var tenantSettings = await _securityPolicyService.GetEffectiveTenantSettingsAsync(
             policyTenantId,

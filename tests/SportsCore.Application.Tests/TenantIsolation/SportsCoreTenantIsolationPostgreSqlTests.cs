@@ -211,12 +211,10 @@ public sealed class SportsCoreTenantIsolationPostgreSqlTests
     )
     {
         var options = new DbContextOptionsBuilder<PostgreSqlSportsCoreDbContext>()
-            .UseNpgsql(
-                connectionString,
-                provider =>
-                    provider.MigrationsAssembly(
-                        typeof(PostgreSqlSportsCoreDbContext).Assembly.GetName().Name
-                    )
+            .UseNpgsql(connectionString, provider =>
+                provider.MigrationsAssembly(
+                    typeof(PostgreSqlSportsCoreDbContext).Assembly.GetName().Name
+                )
             )
             .Options;
         var databaseOptions = new DatabaseOptions

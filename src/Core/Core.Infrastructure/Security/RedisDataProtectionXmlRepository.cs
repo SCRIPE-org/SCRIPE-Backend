@@ -24,8 +24,8 @@ public sealed class RedisDataProtectionXmlRepository : IXmlRepository
         ILogger<RedisDataProtectionXmlRepository>? logger = null
     )
     {
-        _connectionMultiplexer =
-            connectionMultiplexer ?? throw new ArgumentNullException(nameof(connectionMultiplexer));
+        _connectionMultiplexer = connectionMultiplexer
+            ?? throw new ArgumentNullException(nameof(connectionMultiplexer));
         if (string.IsNullOrWhiteSpace(redisKey))
             throw new ArgumentException(
                 "Redis Data Protection key must not be empty.",

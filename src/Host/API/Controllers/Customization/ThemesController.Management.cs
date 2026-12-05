@@ -63,11 +63,10 @@ public sealed partial class ThemesController
 
         var result = await _mediator.Send(command);
 
-        return this.ToIdempotentCreatedAtActionResult(
-            result,
-            nameof(GetThemeBySlug),
-            value => new { slug = value.Slug }
-        );
+        return this.ToIdempotentCreatedAtActionResult(result, nameof(GetThemeBySlug), value => new
+        {
+            slug = value.Slug,
+        });
     }
 
     /// <summary>
@@ -182,11 +181,10 @@ public sealed partial class ThemesController
         var command = new DuplicateThemeCommand(slug, request.NewSlug, request.NewName);
         var result = await _mediator.Send(command);
 
-        return this.ToIdempotentCreatedAtActionResult(
-            result,
-            nameof(GetThemeBySlug),
-            value => new { slug = value.Slug }
-        );
+        return this.ToIdempotentCreatedAtActionResult(result, nameof(GetThemeBySlug), value => new
+        {
+            slug = value.Slug,
+        });
     }
 
     /// <summary>

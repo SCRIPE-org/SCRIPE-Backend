@@ -36,8 +36,7 @@ public sealed partial class UniversalWorkflowEngine : IWorkflowEngine
         var isBackward = fromStage is not null && toStage.SortOrder < fromStage.SortOrder;
 
         // 0. Explicit Transition Selection (by TransitionId or Name if provided by caller)
-        var explicitTransitionId =
-            context.TransitionId
+        var explicitTransitionId = context.TransitionId
             ?? (
                 context.RecordFields != null
                 && context.RecordFields.TryGetValue("transitionId", out var tid1)

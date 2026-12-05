@@ -51,8 +51,7 @@ public sealed partial class SudoService
         Guid? ownerTenantId = null;
         if (_securityPolicyService is not null)
         {
-            var admin =
-                await _adminRepository.GetByIdTrackedIgnoreFiltersAsync(adminId, ct)
+            var admin = await _adminRepository.GetByIdTrackedIgnoreFiltersAsync(adminId, ct)
                 ?? await _adminRepository.GetWithRolesAsync(adminId, ct);
             ownerTenantId = admin?.TenantId;
         }

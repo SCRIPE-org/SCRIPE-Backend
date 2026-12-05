@@ -97,9 +97,8 @@ public class PlatformOptionSetSeederTests
         items
             .Select(i => i.Key)
             .Should()
-            .BeEquivalentTo(
-                Iso3166.All.Select(c => c.Alpha2),
-                options => options.IgnoringCollectionOrder()
+            .BeEquivalentTo(Iso3166.All.Select(c => c.Alpha2), options =>
+                options.IgnoringCollectionOrder()
             );
         items.Should().OnlyContain(i => i.Status == FieldOptionStatus.Active);
         items.Should().OnlyContain(i => i.TenantId == null);
@@ -122,9 +121,8 @@ public class PlatformOptionSetSeederTests
         currencies
             .Select(i => i.Key)
             .Should()
-            .BeEquivalentTo(
-                Iso4217.All.Select(c => c.Code),
-                options => options.IgnoringCollectionOrder()
+            .BeEquivalentTo(Iso4217.All.Select(c => c.Code), options =>
+                options.IgnoringCollectionOrder()
             );
 
         var languages = await ItemsOfAsync(context, PlatformOptionSetCatalog.LanguagesStableKey);
@@ -132,9 +130,8 @@ public class PlatformOptionSetSeederTests
         languages
             .Select(i => i.Key)
             .Should()
-            .BeEquivalentTo(
-                Bcp47.AllLanguages.Select(l => l.Subtag),
-                options => options.IgnoringCollectionOrder()
+            .BeEquivalentTo(Bcp47.AllLanguages.Select(l => l.Subtag), options =>
+                options.IgnoringCollectionOrder()
             );
     }
 
@@ -460,9 +457,7 @@ public class PlatformOptionSetSeederTests
         // Three versions total -- one per set, the country set's being the pre-existing one. Topped
         // up in place, so anything already bound to it follows the correction instead of staying
         // pinned to a superseded list.
-        (await context.OptionSetVersions.CountAsync())
-            .Should()
-            .Be(3);
+        (await context.OptionSetVersions.CountAsync()).Should().Be(3);
 
         var items = await ItemsOfAsync(context, PlatformOptionSetCatalog.CountriesStableKey);
         items.Should().HaveCount(Iso3166.All.Count);

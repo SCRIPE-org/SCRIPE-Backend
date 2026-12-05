@@ -59,11 +59,10 @@ public sealed class AdminSecurityService : IAdminSecurityService
         // If tenant has no permissions (empty or null), effective permissions evaluate to empty (fail closed).
         if (tenantId.HasValue && !isSystemProtectedAdmin)
         {
-            var allowedPermissionIds =
-                admin
-                    .Tenant?.TenantPermissions?.Where(tp => !tp.IsDeleted && tp.IsActive)
-                    .Select(tp => tp.PermissionId)
-                    .ToHashSet()
+            var allowedPermissionIds = admin
+                .Tenant?.TenantPermissions?.Where(tp => !tp.IsDeleted && tp.IsActive)
+                .Select(tp => tp.PermissionId)
+                .ToHashSet()
                 ?? [];
 
             entitledGrants = entitledGrants

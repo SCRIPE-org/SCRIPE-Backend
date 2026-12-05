@@ -116,8 +116,8 @@ public sealed class SmtpEmailSender : IEmailSender
             Timeout = 10000,
         };
 
-        var (rawFromEmail, rawFromName) =
-            _fromOverride ?? (_settings.FromEmail, _settings.FromName);
+        var (rawFromEmail, rawFromName) = _fromOverride
+            ?? (_settings.FromEmail, _settings.FromName);
         var fromEmail = EmailHeaderSanitizer.SanitizeAddress(rawFromEmail);
         var fromName = EmailSecurityPolicies.SanitizeDisplayName(rawFromName);
         var safeSubject = EmailHeaderSanitizer.Sanitize(subject);

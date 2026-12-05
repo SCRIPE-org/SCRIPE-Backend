@@ -90,10 +90,7 @@ public sealed class GuestBookingsController : ControllerBase
         );
 
         // Web session secrecy: credential is held exclusively in HttpOnly cookie, never in browser JS
-        var safeResponse = result.Value with
-        {
-            GuestSessionToken = string.Empty,
-        };
+        var safeResponse = result.Value with { GuestSessionToken = string.Empty };
         return this.ToIdempotentOkResult(result, safeResponse);
     }
 

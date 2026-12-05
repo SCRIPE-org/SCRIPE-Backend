@@ -110,8 +110,8 @@ public static partial class EffectiveFeatureMapBuilder
 
         var editions = new List<Edition>(orderedSubs.Count);
         Edition? baseEdition = null;
-        var baseSub =
-            orderedSubs.FirstOrDefault(s => s.Type != SubscriptionType.AddOn) ?? orderedSubs[0];
+        var baseSub = orderedSubs.FirstOrDefault(s => s.Type != SubscriptionType.AddOn)
+            ?? orderedSubs[0];
 
         foreach (var sub in orderedSubs)
         {

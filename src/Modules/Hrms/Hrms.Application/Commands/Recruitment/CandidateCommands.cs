@@ -665,8 +665,8 @@ public sealed class ChangeCandidateStatusCommandHandler
 
         await _unitOfWork.SaveChangesAsync(ct);
 
-        var detailed =
-            await _candidateRepository.GetDetailedByIdAsync(candidate.Id, ct) ?? candidate;
+        var detailed = await _candidateRepository.GetDetailedByIdAsync(candidate.Id, ct)
+            ?? candidate;
         return await CandidateProjectionHelper.BuildDetailResponseAsync(
             detailed,
             _idEncryption,

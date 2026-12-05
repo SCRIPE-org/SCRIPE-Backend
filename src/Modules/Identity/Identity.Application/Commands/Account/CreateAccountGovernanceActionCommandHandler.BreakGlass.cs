@@ -59,8 +59,9 @@ public sealed partial class CreateAccountGovernanceActionCommandHandler
         }
 
         var now = DateTime.UtcNow;
-        var existingDelegations =
-            (await _sovereignRepository.GetDelegationsAsync(caller.Id, caller.TenantId, ct)) ?? [];
+        var existingDelegations = (
+            await _sovereignRepository.GetDelegationsAsync(caller.Id, caller.TenantId, ct)
+        ) ?? [];
 
         if (
             existingDelegations.Any(d =>

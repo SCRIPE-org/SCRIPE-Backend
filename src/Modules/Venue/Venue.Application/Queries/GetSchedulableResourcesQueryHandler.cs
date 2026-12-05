@@ -59,11 +59,10 @@ public sealed class GetSchedulableResourcesQueryHandler
         CancellationToken ct
     )
     {
-        var publicProfileIds =
-            request
-                .FacilityResourceProfileIds?.Where(id => !string.IsNullOrWhiteSpace(id))
-                .Distinct(StringComparer.Ordinal)
-                .ToArray()
+        var publicProfileIds = request
+            .FacilityResourceProfileIds?.Where(id => !string.IsNullOrWhiteSpace(id))
+            .Distinct(StringComparer.Ordinal)
+            .ToArray()
             ?? [];
 
         if (publicProfileIds.Length > MaxFacilityResourceProfileFilters)

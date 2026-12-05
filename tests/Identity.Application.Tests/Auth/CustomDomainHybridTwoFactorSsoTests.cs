@@ -544,9 +544,7 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
         verifyResult.Value.RefreshToken.Should().BeEmpty();
 
         // Pending 2FA ticket must be atomically consumed (replay rejected)
-        (await pendingTickets.PeekAsync(pendingToken))
-            .Should()
-            .BeNull();
+        (await pendingTickets.PeekAsync(pendingToken)).Should().BeNull();
 
         // Custom domain `/api/auth/session/establish` redeems the single-use SHA-256 handoff ticket
         var redeemHandler = new RedeemExternalAuthHandoffCommandHandler(
@@ -701,9 +699,7 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
         crossSubdomainResult.Error.Code.Should().Be("CROSS_TENANT_ORIGIN_FORBIDDEN");
 
         // Pending ticket MUST remain unconsumed and no session was minted on rejected origins
-        (await pendingTickets.PeekAsync(pendingToken))
-            .Should()
-            .NotBeNull();
+        (await pendingTickets.PeekAsync(pendingToken)).Should().NotBeNull();
         await sessionIssuer
             .DidNotReceive()
             .IssueAdminSessionAsync(

@@ -185,16 +185,15 @@ public sealed class CustomFieldScopeWireTests
             0
         );
 
-    private static string CreateJson(string scope) =>
-        $$"""
-            {
-              "entityTypeKey": "party.person",
-              "key": "shirt_size",
-              "labelEn": "Shirt size",
-              "valueType": 0,
-              "isRequired": false,
-              "sortOrder": 0,
-              "scope": "{{scope}}"
-            }
-            """;
+    private static string CreateJson(string scope) => $$"""
+        {
+          "entityTypeKey": "party.person",
+          "key": "shirt_size",
+          "labelEn": "Shirt size",
+          "valueType": 0,
+          "isRequired": false,
+          "sortOrder": 0,
+          "scope": "{{scope}}"
+        }
+        """;
 }

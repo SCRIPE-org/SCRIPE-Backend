@@ -31,8 +31,8 @@ public sealed partial class SessionRelayAuthenticator
                     );
             }
 
-            var dist =
-                _distributedCache ?? context.RequestServices?.GetService<IDistributedCache>();
+            var dist = _distributedCache
+                ?? context.RequestServices?.GetService<IDistributedCache>();
             if (dist is null)
             {
                 return SessionRelayValidationOutcome.Fail(

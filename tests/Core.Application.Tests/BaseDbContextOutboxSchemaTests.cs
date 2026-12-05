@@ -35,15 +35,13 @@ public sealed class BaseDbContextOutboxSchemaTests
 
         // Verify indexes are schema-scoped
         var outboxIndexes = outboxEntity.GetIndexes().ToList();
-        Assert.Contains(
-            outboxIndexes,
-            idx => idx.GetDatabaseName() == "IX_testdefaultmodule_OutboxMessages_ProcessedOn"
+        Assert.Contains(outboxIndexes, idx =>
+            idx.GetDatabaseName() == "IX_testdefaultmodule_OutboxMessages_ProcessedOn"
         );
 
         var inboxIndexes = inboxEntity.GetIndexes().ToList();
-        Assert.Contains(
-            inboxIndexes,
-            idx => idx.GetDatabaseName() == "IX_testdefaultmodule_InboxMessages_ProcessedOn"
+        Assert.Contains(inboxIndexes, idx =>
+            idx.GetDatabaseName() == "IX_testdefaultmodule_InboxMessages_ProcessedOn"
         );
     }
 

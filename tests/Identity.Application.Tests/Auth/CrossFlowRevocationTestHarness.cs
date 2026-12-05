@@ -78,8 +78,7 @@ internal sealed class CrossFlowRevocationTestHarness : IAccountRevocationCache
         IDistributedCache? sharedCache = null
     )
     {
-        var cache =
-            sharedCache
+        var cache = sharedCache
             ?? new MemoryDistributedCache(
                 Microsoft.Extensions.Options.Options.Create(new MemoryDistributedCacheOptions())
             );

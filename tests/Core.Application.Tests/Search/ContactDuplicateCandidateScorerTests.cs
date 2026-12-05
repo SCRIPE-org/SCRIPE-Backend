@@ -218,9 +218,8 @@ public sealed class ContactDuplicateCandidateScorerTests
         );
 
         Assert.Equal([0], matches.Select(match => match.CandidateIndex));
-        Assert.All(
-            matches,
-            match => Assert.Equal(ContactDuplicateMatchKind.ExactContact, match.Kind)
+        Assert.All(matches, match =>
+            Assert.Equal(ContactDuplicateMatchKind.ExactContact, match.Kind)
         );
     }
 

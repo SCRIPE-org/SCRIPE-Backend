@@ -35,8 +35,7 @@ public sealed partial class RedeemExternalAuthHandoffCommandHandler
 
         if (_adminRepository is not null)
         {
-            var admin =
-                await _adminRepository.GetWithRolesAsync(callerId, ct)
+            var admin = await _adminRepository.GetWithRolesAsync(callerId, ct)
                 ?? await _adminRepository.GetByIdIgnoreFiltersAsync(callerId, ct);
             if (admin is null)
                 return Result.Failure<ExternalAuthHandoffResultDto>(
@@ -185,8 +184,7 @@ public sealed partial class RedeemExternalAuthHandoffCommandHandler
         );
         if (!isUser && _adminRepository is not null)
         {
-            var admin =
-                await _adminRepository.GetWithRolesAsync(principalId.Value, ct)
+            var admin = await _adminRepository.GetWithRolesAsync(principalId.Value, ct)
                 ?? await _adminRepository.GetByIdIgnoreFiltersAsync(principalId.Value, ct);
             if (admin is not null)
             {
@@ -203,8 +201,7 @@ public sealed partial class RedeemExternalAuthHandoffCommandHandler
         }
         else if (isUser && _userRepository is not null)
         {
-            var user =
-                await _userRepository.GetByIdTrackedWithTenantAsync(principalId.Value, ct)
+            var user = await _userRepository.GetByIdTrackedWithTenantAsync(principalId.Value, ct)
                 ?? await _userRepository.GetByIdIgnoreFiltersAsync(principalId.Value, ct)
                 ?? await _userRepository.GetByIdAsync(principalId.Value, ct);
             if (user is not null)

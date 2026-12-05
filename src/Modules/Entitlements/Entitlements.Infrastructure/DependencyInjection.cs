@@ -345,8 +345,8 @@ public static class DependencyInjection
 
         // L-05: Validate StripeSettings URLs at startup — warn if localhost in non-Development
         var stripeSection = configuration.GetSection(StripeSettings.SectionName);
-        var environment =
-            Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") ?? "Production";
+        var environment = Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT")
+            ?? "Production";
         if (!environment.Equals("Development", StringComparison.OrdinalIgnoreCase))
         {
             var urlFields = new[] { "SuccessUrl", "CancelUrl", "PortalReturnUrl" };

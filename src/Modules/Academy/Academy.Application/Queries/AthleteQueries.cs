@@ -138,8 +138,9 @@ public sealed class GetAthletesQueryHandler
                 .ToList();
         }
 
-        var isAssignmentRestricted =
-            _assignmentScopeGuard?.IsAssignmentRestricted("academy-athletes.view") ?? false;
+        var isAssignmentRestricted = _assignmentScopeGuard?.IsAssignmentRestricted(
+            "academy-athletes.view"
+        ) ?? false;
         if (
             isAssignmentRestricted
             && _assignmentScopeGuard != null
@@ -925,8 +926,9 @@ public sealed class SearchGuardiansQueryHandler
                 .ToList();
         }
 
-        var isAssignmentRestricted =
-            _assignmentScopeGuard?.IsAssignmentRestricted("academy-athletes.view") ?? false;
+        var isAssignmentRestricted = _assignmentScopeGuard?.IsAssignmentRestricted(
+            "academy-athletes.view"
+        ) ?? false;
         if (
             isAssignmentRestricted
             && _assignmentScopeGuard != null

@@ -257,15 +257,12 @@ namespace OrganizationCore.Infrastructure.Migrations.PostgreSql
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey(
-                        "PK_BranchSearchTerms",
-                        x => new
-                        {
-                            x.branch_id,
-                            x.profile_version,
-                            x.term,
-                        }
-                    );
+                    table.PrimaryKey("PK_BranchSearchTerms", x => new
+                    {
+                        x.branch_id,
+                        x.profile_version,
+                        x.term,
+                    });
                     table.ForeignKey(
                         name: "FK_BranchSearchTerms_branches_branch_id",
                         column: x => x.branch_id,

@@ -293,8 +293,9 @@ public sealed class GetTrialsQueryHandler
                     ).ToHashSet();
         }
 
-        var isAssignmentRestricted =
-            _assignmentScopeGuard?.IsAssignmentRestricted("academy-trials.view") ?? false;
+        var isAssignmentRestricted = _assignmentScopeGuard?.IsAssignmentRestricted(
+            "academy-trials.view"
+        ) ?? false;
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
         var list = new List<TrialDto>();
 

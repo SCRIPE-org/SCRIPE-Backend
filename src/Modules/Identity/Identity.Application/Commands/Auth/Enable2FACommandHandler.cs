@@ -72,8 +72,7 @@ public sealed class Enable2FACommandHandler
             return Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"]);
         }
 
-        var admin =
-            await _adminRepository.GetByIdTrackedIgnoreFiltersAsync(request.AdminId, ct)
+        var admin = await _adminRepository.GetByIdTrackedIgnoreFiltersAsync(request.AdminId, ct)
             ?? await _adminRepository.GetByIdAsync(request.AdminId, ct);
         if (admin == null || admin.IsDeleted)
         {

@@ -18,9 +18,8 @@ public class PostgreSqlCRMDbContextFactory : BaseCRMDbContextFactory<PostgreSqlC
         string connectionString
     )
     {
-        optionsBuilder.UseNpgsql(
-            connectionString,
-            o => o.MigrationsAssembly(typeof(PostgreSqlCRMDbContext).Assembly.GetName().Name)
+        optionsBuilder.UseNpgsql(connectionString, o =>
+            o.MigrationsAssembly(typeof(PostgreSqlCRMDbContext).Assembly.GetName().Name)
         );
     }
 }

@@ -357,17 +357,16 @@ public sealed class CustomFieldScopeHttpPipelineTests
 
     private static StringContent Json(string json) => new(json, Encoding.UTF8, "application/json");
 
-    private static string CreateJson(string key, string? scopeOrLegacy) =>
-        $$"""
-            {
-              "entityTypeKey":"party.person",
-              "key":"{{key}}",
-              "labelEn":"HTTP scope probe",
-              "valueType":"Text",
-              "isRequired":false,
-              "sortOrder":0{{(scopeOrLegacy is null ? string.Empty : $",{scopeOrLegacy}")}}
-            }
-            """;
+    private static string CreateJson(string key, string? scopeOrLegacy) => $$"""
+        {
+          "entityTypeKey":"party.person",
+          "key":"{{key}}",
+          "labelEn":"HTTP scope probe",
+          "valueType":"Text",
+          "isRequired":false,
+          "sortOrder":0{{(scopeOrLegacy is null ? string.Empty : $",{scopeOrLegacy}")}}
+        }
+        """;
 
     private static async Task AssertError(
         HttpResponseMessage response,

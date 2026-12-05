@@ -153,22 +153,21 @@ public sealed partial class AdminDataExchangeProvider
                     context.CancellationToken
                 );
 
-            var activeAssignments =
-                callerAdmin
-                    ?.AdminRoles.Where(ar =>
-                        ar.IsActive
-                        && !ar.IsDeleted
-                        && ar.Role is not null
-                        && !ar.Role.IsDeleted
-                        && ar.Role.IsActive
-                        && (!ar.ExpiresAt.HasValue || ar.ExpiresAt > now)
-                        && (
-                            !ar.TenantId.HasValue
-                            || ar.TenantId == context.TenantId
-                            || ar.InheritToChildren
-                        )
+            var activeAssignments = callerAdmin
+                ?.AdminRoles.Where(ar =>
+                    ar.IsActive
+                    && !ar.IsDeleted
+                    && ar.Role is not null
+                    && !ar.Role.IsDeleted
+                    && ar.Role.IsActive
+                    && (!ar.ExpiresAt.HasValue || ar.ExpiresAt > now)
+                    && (
+                        !ar.TenantId.HasValue
+                        || ar.TenantId == context.TenantId
+                        || ar.InheritToChildren
                     )
-                    .ToList()
+                )
+                .ToList()
                 ?? [];
 
             assignerBestPriority = activeAssignments

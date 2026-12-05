@@ -163,8 +163,8 @@ public sealed partial class UserAuthController : ControllerBase
 
         if (HttpContext is not null && Response is not null)
         {
-            var requestedLogoutScope =
-                request?.LogoutScope ?? Request?.Query["logoutScope"].FirstOrDefault();
+            var requestedLogoutScope = request?.LogoutScope
+                ?? Request?.Query["logoutScope"].FirstOrDefault();
             var clearOidcSession = AuthLogoutScopeHelper.ShouldClearOidcSession(
                 requestedLogoutScope,
                 _federationOptions
@@ -180,8 +180,8 @@ public sealed partial class UserAuthController : ControllerBase
                 Microsoft.Extensions.Hosting.Environments.Development,
                 StringComparison.OrdinalIgnoreCase
             );
-            var refreshCookieName =
-                _brandingOptions?.Value?.RefreshTokenCookie ?? "scr_refresh_token";
+            var refreshCookieName = _brandingOptions?.Value?.RefreshTokenCookie
+                ?? "scr_refresh_token";
             var oidcCookieName = _brandingOptions?.Value?.OidcSessionCookie ?? "scr.oidc.session";
             Core.Infrastructure.Security.AuthCookiePolicy.ClearSessionCookies(
                 Response,

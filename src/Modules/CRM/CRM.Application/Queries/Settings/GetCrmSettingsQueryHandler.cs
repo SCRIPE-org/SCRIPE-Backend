@@ -122,8 +122,8 @@ public sealed class GetCrmSettingsQueryHandler
                     }
                 }
 
-                lastUpdated =
-                    await currencyExchangeService.GetLastUpdateTimeAsync() ?? DateTime.UtcNow;
+                lastUpdated = await currencyExchangeService.GetLastUpdateTimeAsync()
+                    ?? DateTime.UtcNow;
             }
             catch
             {
@@ -137,10 +137,10 @@ public sealed class GetCrmSettingsQueryHandler
                 ? userPrefs.OverrideCurrencyCode.Trim().ToUpperInvariant()
                 : tenantSettings.BaseCurrencyCode.Trim().ToUpperInvariant();
 
-        var effectiveAutoConvert =
-            userPrefs.AutoConvertAmountsOverride ?? tenantSettings.AutoConvertAmountsToBase;
-        var effectiveDualBadges =
-            userPrefs.ShowDualCurrencyBadgesOverride ?? tenantSettings.ShowDualCurrencyBadges;
+        var effectiveAutoConvert = userPrefs.AutoConvertAmountsOverride
+            ?? tenantSettings.AutoConvertAmountsToBase;
+        var effectiveDualBadges = userPrefs.ShowDualCurrencyBadgesOverride
+            ?? tenantSettings.ShowDualCurrencyBadges;
 
         var tenantDto = new CrmTenantSettingsDto(
             TenantId: tenantSettings.TenantId ?? Guid.Empty,

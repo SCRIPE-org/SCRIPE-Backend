@@ -63,8 +63,8 @@ public static class PluginTokenValidationGuard
         var subjectClaim = principal.FindFirst(ClaimTypes.NameIdentifier)?.Value;
         var installationClaim = principal.FindFirst("installation_id")?.Value;
         var pluginIdClaim = principal.FindFirst("plugin_id")?.Value;
-        var tenantClaim =
-            principal.FindFirst("tenantId")?.Value ?? principal.FindFirst("tenant_id")?.Value;
+        var tenantClaim = principal.FindFirst("tenantId")?.Value
+            ?? principal.FindFirst("tenant_id")?.Value;
 
         if (
             !Guid.TryParse(subjectClaim, out var subjectId)

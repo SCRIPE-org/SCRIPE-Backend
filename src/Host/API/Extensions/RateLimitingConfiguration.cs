@@ -23,8 +23,9 @@ public static partial class RateLimitingConfiguration
         IConfiguration configuration
     )
     {
-        var settings =
-            configuration.GetSection(RateLimitingSettings.SectionName).Get<RateLimitingSettings>()
+        var settings = configuration
+            .GetSection(RateLimitingSettings.SectionName)
+            .Get<RateLimitingSettings>()
             ?? new RateLimitingSettings();
 
         if (!settings.Enabled)
@@ -96,125 +97,101 @@ public static partial class RateLimitingConfiguration
             );
         });
 
-        options.AddPolicy(
-            "Global",
-            context =>
-            {
-                var clientIp = ResolveClientIp(context);
-                return CreateDistributedPartition(
-                    store,
-                    $"global-policy:{clientIp}",
-                    globalPermitLimit,
-                    TimeSpan.FromMinutes(1),
-                    slidingWindow: false
-                );
-            }
-        );
+        options.AddPolicy("Global", context =>
+        {
+            var clientIp = ResolveClientIp(context);
+            return CreateDistributedPartition(
+                store,
+                $"global-policy:{clientIp}",
+                globalPermitLimit,
+                TimeSpan.FromMinutes(1),
+                slidingWindow: false
+            );
+        });
 
-        options.AddPolicy(
-            "PerIp",
-            context =>
-            {
-                var clientIp = ResolveClientIp(context);
-                return CreateDistributedPartition(
-                    store,
-                    $"per-ip:{clientIp}",
-                    settings.PerIpLimit,
-                    TimeSpan.FromMinutes(1),
-                    slidingWindow: false
-                );
-            }
-        );
+        options.AddPolicy("PerIp", context =>
+        {
+            var clientIp = ResolveClientIp(context);
+            return CreateDistributedPartition(
+                store,
+                $"per-ip:{clientIp}",
+                settings.PerIpLimit,
+                TimeSpan.FromMinutes(1),
+                slidingWindow: false
+            );
+        });
 
-        options.AddPolicy(
-            "Login",
-            context =>
-            {
-                var clientIp = ResolveClientIp(context);
-                return CreateDistributedPartition(
-                    store,
-                    $"login:{clientIp}",
-                    settings.LoginLimit,
-                    TimeSpan.FromMinutes(5),
-                    slidingWindow: false
-                );
-            }
-        );
+        options.AddPolicy("Login", context =>
+        {
+            var clientIp = ResolveClientIp(context);
+            return CreateDistributedPartition(
+                store,
+                $"login:{clientIp}",
+                settings.LoginLimit,
+                TimeSpan.FromMinutes(5),
+                slidingWindow: false
+            );
+        });
 
-        options.AddPolicy(
-            "read-api",
-            context =>
-            {
-                var userId = GetPartitionKey(context);
-                return CreateDistributedPartition(
-                    store,
-                    $"read:{userId}",
-                    settings.ReadLimit,
-                    TimeSpan.FromMinutes(1),
-                    slidingWindow: true
-                );
-            }
-        );
+        options.AddPolicy("read-api", context =>
+        {
+            var userId = GetPartitionKey(context);
+            return CreateDistributedPartition(
+                store,
+                $"read:{userId}",
+                settings.ReadLimit,
+                TimeSpan.FromMinutes(1),
+                slidingWindow: true
+            );
+        });
 
-        options.AddPolicy(
-            "mutation-api",
-            context =>
-            {
-                var userId = GetPartitionKey(context);
-                return CreateDistributedPartition(
-                    store,
-                    $"mutation:{userId}",
-                    settings.MutationLimit,
-                    TimeSpan.FromMinutes(1),
-                    slidingWindow: true
-                );
-            }
-        );
+        options.AddPolicy("mutation-api", context =>
+        {
+            var userId = GetPartitionKey(context);
+            return CreateDistributedPartition(
+                store,
+                $"mutation:{userId}",
+                settings.MutationLimit,
+                TimeSpan.FromMinutes(1),
+                slidingWindow: true
+            );
+        });
 
-        options.AddPolicy(
-            "per-user",
-            context =>
-            {
-                var userId = GetPartitionKey(context);
-                return CreateDistributedPartition(
-                    store,
-                    $"user:{userId}",
-                    settings.PerUserLimit,
-                    TimeSpan.FromMinutes(1),
-                    slidingWindow: true
-                );
-            }
-        );
+        options.AddPolicy("per-user", context =>
+        {
+            var userId = GetPartitionKey(context);
+            return CreateDistributedPartition(
+                store,
+                $"user:{userId}",
+                settings.PerUserLimit,
+                TimeSpan.FromMinutes(1),
+                slidingWindow: true
+            );
+        });
 
-        options.AddPolicy(
-            "export-heavy",
-            context =>
-            {
-                var userId = GetPartitionKey(context);
-                return CreateDistributedPartition(
-                    store,
-                    $"export:{userId}",
-                    settings.ExportHeavyLimit,
-                    TimeSpan.FromMinutes(1),
-                    slidingWindow: false
-                );
-            }
-        );
+        options.AddPolicy("export-heavy", context =>
+        {
+            var userId = GetPartitionKey(context);
+            return CreateDistributedPartition(
+                store,
+                $"export:{userId}",
+                settings.ExportHeavyLimit,
+                TimeSpan.FromMinutes(1),
+                slidingWindow: false
+            );
+        });
 
-        options.AddPolicy(
-            "webhook",
-            context =>
-            {
-                var clientIp = ResolveClientIp(context);
-                return CreateDistributedPartition(
-                    store,
-                    $"webhook:{clientIp}",
-                    settings.WebhookLimit,
-                    TimeSpan.FromMinutes(1),
-                    slidingWindow: true
-                );
-            }
-        );
+        options.AddPolicy("webhook", context =>
+        {
+            var clientIp = ResolveClientIp(context);
+            return CreateDistributedPartition(
+                store,
+                $"webhook:{clientIp}",
+                settings.WebhookLimit,
+                TimeSpan.FromMinutes(1),
+                slidingWindow: true
+            );
+        });
 
         RegisterAuthRateLimitPolicies(options, settings, store);
 
@@ -232,8 +209,7 @@ public static partial class RateLimitingConfiguration
 
             var localizer =
                 context.HttpContext.RequestServices.GetService<Core.Application.Localization.ILocalizer>();
-            var errorMessage =
-                localizer?["system.rateLimitExceeded"]
+            var errorMessage = localizer?["system.rateLimitExceeded"]
                 ?? "Too many requests. Please try again later.";
 
             await context.HttpContext.Response.WriteAsync(
@@ -250,10 +226,13 @@ public static partial class RateLimitingConfiguration
         TimeSpan window,
         bool slidingWindow
     ) =>
-        new(
-            partitionKey,
-            key => new DistributedStoreRateLimiter(store, key, permitLimit, window, slidingWindow)
-        );
+        new(partitionKey, key => new DistributedStoreRateLimiter(
+            store,
+            key,
+            permitLimit,
+            window,
+            slidingWindow
+        ));
 
     /// <summary>
     /// Enables rate limiting middleware in the application pipeline when <see cref="RateLimitingSettings.Enabled"/> is true.
@@ -263,8 +242,9 @@ public static partial class RateLimitingConfiguration
         IConfiguration configuration
     )
     {
-        var settings =
-            configuration.GetSection(RateLimitingSettings.SectionName).Get<RateLimitingSettings>()
+        var settings = configuration
+            .GetSection(RateLimitingSettings.SectionName)
+            .Get<RateLimitingSettings>()
             ?? new RateLimitingSettings();
 
         if (settings.Enabled)

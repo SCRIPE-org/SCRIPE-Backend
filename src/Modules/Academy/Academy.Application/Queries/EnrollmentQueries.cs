@@ -141,11 +141,10 @@ public sealed class GetEnrollmentsQueryHandler
                     ).ToHashSet();
         }
 
-        var isAssignmentRestricted =
-            _assignmentScopeGuard?.IsAssignmentRestricted(
-                "academy-enrollments.view",
-                expansionPermission: null
-            ) ?? false;
+        var isAssignmentRestricted = _assignmentScopeGuard?.IsAssignmentRestricted(
+            "academy-enrollments.view",
+            expansionPermission: null
+        ) ?? false;
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
         var list = new List<EnrollmentDto>();
 

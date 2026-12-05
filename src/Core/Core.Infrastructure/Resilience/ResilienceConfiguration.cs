@@ -124,14 +124,11 @@ public static class ResilienceExtensions
         var options = new ResilienceOptions();
         configuration.GetSection(ResilienceOptions.SectionName).Bind(options);
 
-        var builder = services.AddHttpClient(
-            clientName,
-            client =>
-            {
-                client.Timeout = System.Threading.Timeout.InfiniteTimeSpan; // Let Polly handle timeout
-                configureClient?.Invoke(client);
-            }
-        );
+        var builder = services.AddHttpClient(clientName, client =>
+        {
+            client.Timeout = System.Threading.Timeout.InfiniteTimeSpan; // Let Polly handle timeout
+            configureClient?.Invoke(client);
+        });
 
         // Add retry policy
         builder

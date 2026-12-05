@@ -84,8 +84,7 @@ public static partial class EffectiveFeatureMapBuilder
                 if (ef.Feature is { IsMarketingOnly: true } loadedFeature)
                     marketingDefaults.TryAdd(name, loadedFeature.DefaultValue);
 
-                var valueType =
-                    ef.Feature?.ValueType
+                var valueType = ef.Feature?.ValueType
                     ?? typeByName.GetValueOrDefault(name, FeatureValueType.Text);
                 typeByName[name] = valueType;
 

@@ -65,9 +65,8 @@ public class FieldVisibilityRuleRepositoryTests
         result
             .Select(r => r.Id)
             .Should()
-            .BeEquivalentTo(
-                [globalRule.Id, ownRule.Id],
-                options => options.IgnoringCollectionOrder()
+            .BeEquivalentTo([globalRule.Id, ownRule.Id], options =>
+                options.IgnoringCollectionOrder()
             );
         result.Should().NotContain(r => r.Id == foreignRule.Id);
     }

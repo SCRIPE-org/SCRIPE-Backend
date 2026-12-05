@@ -204,14 +204,13 @@ public sealed class GetContactByIdQueryHandler
             StringComparer.OrdinalIgnoreCase
         );
 
-        var oppGrants =
-            await _visibilityPolicy.ResolveActiveGrantsAsync(
-                tenantId.Value,
-                callerUserId.Value,
-                DateTime.UtcNow,
-                CrmGrantEntityType.Opportunity,
-                ct
-            ) ?? activeGrants;
+        var oppGrants = await _visibilityPolicy.ResolveActiveGrantsAsync(
+            tenantId.Value,
+            callerUserId.Value,
+            DateTime.UtcNow,
+            CrmGrantEntityType.Opportunity,
+            ct
+        ) ?? activeGrants;
         var oppVisibilityPred = _visibilityPolicy.BuildVisibilityPredicate<CrmOpportunity>(
             tenantId.Value,
             callerUserId.Value,

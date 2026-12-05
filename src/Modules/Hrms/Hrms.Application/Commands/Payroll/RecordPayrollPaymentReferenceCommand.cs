@@ -91,8 +91,9 @@ public sealed class RecordPayrollPaymentReferenceCommandHandler
         run.PaymentReference = command.Request.ReferenceNumber.Trim();
         run.PaymentMethod = command.Request.PaymentMethod.Trim();
         run.PaymentReportedAtUtc = DateTimeOffset.UtcNow;
-        run.PaymentReportedBy =
-            _currentUser.Username ?? _currentUser.Id?.ToString() ?? "Authorized Operator";
+        run.PaymentReportedBy = _currentUser.Username
+            ?? _currentUser.Id?.ToString()
+            ?? "Authorized Operator";
 
         if (!string.IsNullOrWhiteSpace(command.Request.Notes))
         {

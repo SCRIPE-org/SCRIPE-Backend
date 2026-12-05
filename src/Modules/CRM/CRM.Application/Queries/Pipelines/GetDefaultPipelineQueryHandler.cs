@@ -55,20 +55,14 @@ public sealed class GetDefaultPipelineQueryHandler
             );
         }
 
-        var pipeline =
-            await _pipelineRepository.GetDefaultPipelineAsync(ct)
+        var pipeline = await _pipelineRepository.GetDefaultPipelineAsync(ct)
             ?? await _pipelineRepository.GetActivePipelineAsync("deal", ct)
             ?? BuildTransientDefaultPipeline(tenantId.Value);
 
         var stages = pipeline.Stages.OrderBy(s => s.SortOrder).ToList();
-        var proposalStage =
-            stages.FirstOrDefault(s =>
-                string.Equals(
-                    s.StageKey,
-                    DefaultStageKeys.Proposal,
-                    StringComparison.OrdinalIgnoreCase
-                )
-            )
+        var proposalStage = stages.FirstOrDefault(s =>
+            string.Equals(s.StageKey, DefaultStageKeys.Proposal, StringComparison.OrdinalIgnoreCase)
+        )
             ?? stages.FirstOrDefault(s =>
                 !string.IsNullOrWhiteSpace(s.RequiredExitFieldsJson)
                 && s.RequiredExitFieldsJson.Contains(
@@ -86,9 +80,9 @@ public sealed class GetDefaultPipelineQueryHandler
                 {
                     try
                     {
-                        requiredExitFields =
-                            JsonSerializer.Deserialize<List<string>>(s.RequiredExitFieldsJson)
-                            ?? new List<string>();
+                        requiredExitFields = JsonSerializer.Deserialize<List<string>>(
+                            s.RequiredExitFieldsJson
+                        ) ?? new List<string>();
                     }
                     catch
                     {

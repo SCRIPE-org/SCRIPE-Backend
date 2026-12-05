@@ -37,8 +37,8 @@ public sealed partial class OidcClientService
         var redirectUri = idp.RedirectUri;
         if (string.IsNullOrWhiteSpace(redirectUri))
         {
-            var centralCallbackActive =
-                _federationOptions?.Value.IsCentralOidcCallbackActive ?? false;
+            var centralCallbackActive = _federationOptions?.Value.IsCentralOidcCallbackActive
+                ?? false;
             var isCanonicalApiCallback =
                 centralCallbackActive && IsTrustedCanonicalApiCallback(callbackUrl);
             if (
@@ -167,8 +167,7 @@ public sealed partial class OidcClientService
         CancellationToken ct = default
     )
     {
-        var ticket =
-            await _stateStore.ConsumeAsync(state, ct)
+        var ticket = await _stateStore.ConsumeAsync(state, ct)
             ?? throw new InvalidOperationException("SSO state is invalid, expired or already used");
 
         if (

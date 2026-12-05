@@ -124,22 +124,21 @@ public static partial class WorkflowPipelineMapper
                     }
                 }
 
-                var matchingJson =
-                    jsonTransitions.FirstOrDefault(jt =>
-                        !matchedJsonIds.Contains(jt.Id)
-                        && (
-                            string.Equals(
-                                jt.Id,
-                                relTr.Id.ToString(),
-                                StringComparison.OrdinalIgnoreCase
-                            )
-                            || string.Equals(
-                                jt.NameEn,
-                                relTr.NameEn,
-                                StringComparison.OrdinalIgnoreCase
-                            )
+                var matchingJson = jsonTransitions.FirstOrDefault(jt =>
+                    !matchedJsonIds.Contains(jt.Id)
+                    && (
+                        string.Equals(
+                            jt.Id,
+                            relTr.Id.ToString(),
+                            StringComparison.OrdinalIgnoreCase
+                        )
+                        || string.Equals(
+                            jt.NameEn,
+                            relTr.NameEn,
+                            StringComparison.OrdinalIgnoreCase
                         )
                     )
+                )
                     ?? jsonTransitions.FirstOrDefault(jt =>
                         !matchedJsonIds.Contains(jt.Id)
                         && string.Equals(

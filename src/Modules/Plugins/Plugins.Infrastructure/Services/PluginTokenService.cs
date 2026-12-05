@@ -51,8 +51,7 @@ public sealed class PluginTokenService : IPluginTokenService
     /// </exception>
     public PluginTokenService(IConfiguration configuration)
     {
-        var secret =
-            configuration["Jwt:Secret"]
+        var secret = configuration["Jwt:Secret"]
             ?? throw new InvalidOperationException(
                 "Jwt:Secret is not configured in appsettings.json."
             );

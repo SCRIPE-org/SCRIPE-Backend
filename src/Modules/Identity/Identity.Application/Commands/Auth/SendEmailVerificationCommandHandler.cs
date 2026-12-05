@@ -76,9 +76,11 @@ public sealed class SendEmailVerificationCommandHandler
             return new OtpSendResponse(true, null, null);
         }
 
-        var user =
-            await _userRepository.GetByEmailForVerificationAsync(request.Email, activeTenantId, ct)
-            ?? await _userRepository.GetByEmailAsync(request.Email, activeTenantId, ct);
+        var user = await _userRepository.GetByEmailForVerificationAsync(
+            request.Email,
+            activeTenantId,
+            ct
+        ) ?? await _userRepository.GetByEmailAsync(request.Email, activeTenantId, ct);
 
         if (
             !await UserAmbientTenantResolver.IsEligibleForVerificationAsync(

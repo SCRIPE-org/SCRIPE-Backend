@@ -106,13 +106,11 @@ public sealed class ReplayProtectionMiddlewareAtomicNonceTests
 
         Assert.Equal(StatusCodes.Status409Conflict, replay.Response.StatusCode);
         Assert.NotEmpty(logger.Messages);
-        Assert.DoesNotContain(
-            logger.Messages,
-            message => message.Contains(nonce, StringComparison.Ordinal)
+        Assert.DoesNotContain(logger.Messages, message =>
+            message.Contains(nonce, StringComparison.Ordinal)
         );
-        Assert.DoesNotContain(
-            logger.Messages,
-            message => message.Contains(sensitivePathSegment, StringComparison.Ordinal)
+        Assert.DoesNotContain(logger.Messages, message =>
+            message.Contains(sensitivePathSegment, StringComparison.Ordinal)
         );
     }
 

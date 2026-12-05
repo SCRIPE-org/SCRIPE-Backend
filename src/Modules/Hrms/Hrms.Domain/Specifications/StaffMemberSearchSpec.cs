@@ -42,12 +42,11 @@ public sealed class StaffMemberSearchSpec : Specification<StaffMember>
     )
     {
         _search = (search ?? string.Empty).ToLowerInvariant();
-        var aliases =
-            emailSearchAliases
-                ?.Where(alias => !string.IsNullOrWhiteSpace(alias))
-                .Take(2)
-                .Select(alias => alias.ToLowerInvariant())
-                .ToArray()
+        var aliases = emailSearchAliases
+            ?.Where(alias => !string.IsNullOrWhiteSpace(alias))
+            .Take(2)
+            .Select(alias => alias.ToLowerInvariant())
+            .ToArray()
             ?? [];
         _emailAlias1 = aliases.ElementAtOrDefault(0);
         _emailAlias2 = aliases.ElementAtOrDefault(1);

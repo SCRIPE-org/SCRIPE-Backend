@@ -124,8 +124,7 @@ public sealed class GetAccountSecurityQueryHandler
         {
             try
             {
-                cidrs =
-                    JsonSerializer.Deserialize<List<string>>(secProfile.AllowedCidrsJson)
+                cidrs = JsonSerializer.Deserialize<List<string>>(secProfile.AllowedCidrsJson)
                     ?? ["0.0.0.0/0"];
             }
             catch (JsonException) { }

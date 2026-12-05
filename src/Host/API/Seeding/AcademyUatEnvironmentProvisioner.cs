@@ -1127,10 +1127,9 @@ public static class AcademyUatEnvironmentProvisioner
 
             // Ensure active subscription
             var allEditions = await context.Editions.IgnoreQueryFilters().ToListAsync(ct);
-            var edition =
-                allEditions.FirstOrDefault(e =>
-                    e.Name.Contains("enterprise", StringComparison.OrdinalIgnoreCase)
-                )
+            var edition = allEditions.FirstOrDefault(e =>
+                e.Name.Contains("enterprise", StringComparison.OrdinalIgnoreCase)
+            )
                 ?? allEditions.FirstOrDefault(e =>
                     e.Name.Contains("pro", StringComparison.OrdinalIgnoreCase)
                 )

@@ -47,8 +47,7 @@ public sealed class GetDsrListQueryHandler(
             && !currentUser.IsMembershipContext
             && (currentUser.IsSystemProtectedAdmin || currentUser.IsSuperAdmin);
 
-        var callerTenantId =
-            currentUser.EffectiveTenantId
+        var callerTenantId = currentUser.EffectiveTenantId
             ?? currentUser.ClaimTenantId
             ?? currentUser.TenantId
             ?? Guid.Empty;

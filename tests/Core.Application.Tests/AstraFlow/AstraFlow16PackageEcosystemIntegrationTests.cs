@@ -545,8 +545,7 @@ public sealed class AstraFlow16PackageEcosystemIntegrationTests
     [Fact]
     public void AstraFlowAnalyzers_ExportsFullRuleCatalogForPinnedPackageVersion()
     {
-        var nugetRoot =
-            Environment.GetEnvironmentVariable("NUGET_PACKAGES")
+        var nugetRoot = Environment.GetEnvironmentVariable("NUGET_PACKAGES")
             ?? Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
                 ".nuget",

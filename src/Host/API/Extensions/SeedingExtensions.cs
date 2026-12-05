@@ -23,9 +23,8 @@ public static class SeedingExtensions
         string[] args
     )
     {
-        var isCliSeedMode = Array.Exists(
-            args,
-            arg => arg.StartsWith("--seed", StringComparison.OrdinalIgnoreCase)
+        var isCliSeedMode = Array.Exists(args, arg =>
+            arg.StartsWith("--seed", StringComparison.OrdinalIgnoreCase)
         );
 
         try
@@ -61,9 +60,8 @@ public static class SeedingExtensions
     /// </summary>
     public static async Task<bool> ExecuteCliSeedModeAsync(this WebApplication app, string[] args)
     {
-        var isUatSeedMode = Array.Exists(
-            args,
-            arg => string.Equals(arg, "--seed-uat-academy", StringComparison.OrdinalIgnoreCase)
+        var isUatSeedMode = Array.Exists(args, arg =>
+            string.Equals(arg, "--seed-uat-academy", StringComparison.OrdinalIgnoreCase)
         );
 
         if (isUatSeedMode)
@@ -100,9 +98,8 @@ public static class SeedingExtensions
             }
         }
 
-        var isCliSeedMode = Array.Exists(
-            args,
-            arg => arg.StartsWith("--seed", StringComparison.OrdinalIgnoreCase)
+        var isCliSeedMode = Array.Exists(args, arg =>
+            arg.StartsWith("--seed", StringComparison.OrdinalIgnoreCase)
         );
 
         if (!isCliSeedMode)

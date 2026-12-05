@@ -124,8 +124,7 @@ public static class InternalApiKeyProvider
 
     private static bool IsDevelopment()
     {
-        var env =
-            Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT")
+        var env = Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT")
             ?? Environment.GetEnvironmentVariable("DOTNET_ENVIRONMENT")
             ?? "Production";
         return env.Equals("Development", StringComparison.OrdinalIgnoreCase);

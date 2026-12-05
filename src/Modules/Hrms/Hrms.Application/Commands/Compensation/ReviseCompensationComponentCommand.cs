@@ -225,8 +225,8 @@ public sealed class ReviseCompensationComponentCommandHandler
                     EffectiveFrom = req.EffectiveFrom,
                     EffectiveTo = req.EffectiveTo,
                     IsTaxable = req.IsTaxable ?? existing.IsTaxable,
-                    IsSubjectToSocialInsurance =
-                        req.IsSubjectToSocialInsurance ?? existing.IsSubjectToSocialInsurance,
+                    IsSubjectToSocialInsurance = req.IsSubjectToSocialInsurance
+                        ?? existing.IsSubjectToSocialInsurance,
                     Status = CompensationComponentStatus.Active,
                 };
 

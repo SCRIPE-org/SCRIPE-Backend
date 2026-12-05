@@ -176,8 +176,7 @@ public static partial class ExternalProviderTenantPolicy
         if (!tenantId.HasValue || tenantRepository is null)
             return null;
 
-        var fetched =
-            await tenantRepository.GetByIdWithSettingsAsync(tenantId.Value, ct)
+        var fetched = await tenantRepository.GetByIdWithSettingsAsync(tenantId.Value, ct)
             ?? await tenantRepository.GetByIdAsync(tenantId.Value, ct);
         return fetched?.Code;
     }

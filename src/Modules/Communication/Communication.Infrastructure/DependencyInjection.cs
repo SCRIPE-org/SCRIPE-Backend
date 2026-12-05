@@ -220,8 +220,7 @@ public static class DependencyInjection
                 "Testing",
                 StringComparison.OrdinalIgnoreCase
             );
-        var smsMode =
-            configuration["Sms:Mode"]
+        var smsMode = configuration["Sms:Mode"]
             ?? configuration[
                 $"{Communication.Infrastructure.Settings.SmsSettings.SectionName}:Mode"
             ]

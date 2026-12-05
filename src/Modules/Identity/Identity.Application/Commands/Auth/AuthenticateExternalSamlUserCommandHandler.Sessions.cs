@@ -23,8 +23,8 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
         Identity.Domain.Entities.Admin? preloadedAdmin = null
     )
     {
-        var resolvedAdmin =
-            preloadedAdmin ?? await _adminRepository.GetByIdIgnoreFiltersAsync(adminId, ct);
+        var resolvedAdmin = preloadedAdmin
+            ?? await _adminRepository.GetByIdIgnoreFiltersAsync(adminId, ct);
 
         // A tenant-registered IdP must never sign in an account belonging to another tenant.
         if (provider.TenantId.HasValue && !needsLink)

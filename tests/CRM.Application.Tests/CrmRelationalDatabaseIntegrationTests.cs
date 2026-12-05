@@ -33,8 +33,7 @@ public class CrmRelationalDatabaseIntegrationTests
         if (!string.IsNullOrWhiteSpace(_resolvedConnectionString))
             return _resolvedConnectionString;
 
-        var envConn =
-            Environment.GetEnvironmentVariable("SCRIPE_CRM_POSTGRESQL_TEST")
+        var envConn = Environment.GetEnvironmentVariable("SCRIPE_CRM_POSTGRESQL_TEST")
             ?? Environment.GetEnvironmentVariable("SCRIPE_TEST_DATABASE_CONNECTION_STRING")
             ?? Environment.GetEnvironmentVariable("Database__ConnectionString");
 
@@ -109,9 +108,8 @@ public class CrmRelationalDatabaseIntegrationTests
             var connStr = ResolveConnectionString();
             EnsureDatabaseExists(connStr);
             var optionsBuilder = new DbContextOptionsBuilder<PostgreSqlCRMDbContext>();
-            optionsBuilder.UseNpgsql(
-                connStr,
-                o => o.MigrationsAssembly(typeof(PostgreSqlCRMDbContext).Assembly.GetName().Name)
+            optionsBuilder.UseNpgsql(connStr, o =>
+                o.MigrationsAssembly(typeof(PostgreSqlCRMDbContext).Assembly.GetName().Name)
             );
             var dbOptions = new DatabaseOptions
             {
@@ -150,9 +148,8 @@ public class CrmRelationalDatabaseIntegrationTests
     {
         var connStr = ResolveConnectionString();
         var optionsBuilder = new DbContextOptionsBuilder<PostgreSqlCRMDbContext>();
-        optionsBuilder.UseNpgsql(
-            connStr,
-            o => o.MigrationsAssembly(typeof(PostgreSqlCRMDbContext).Assembly.GetName().Name)
+        optionsBuilder.UseNpgsql(connStr, o =>
+            o.MigrationsAssembly(typeof(PostgreSqlCRMDbContext).Assembly.GetName().Name)
         );
 
         var dbOptions = new DatabaseOptions

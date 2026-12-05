@@ -79,8 +79,9 @@ internal static class RolePriorityPolicyHelper
         CancellationToken ct
     )
     {
-        var targetTenantId =
-            currentUser.EffectiveTenantId ?? currentUser.ContextTenantId ?? currentUser.TenantId;
+        var targetTenantId = currentUser.EffectiveTenantId
+            ?? currentUser.ContextTenantId
+            ?? currentUser.TenantId;
         if (
             !targetTenantId.HasValue
             || targetTenantId.Value == Guid.Empty

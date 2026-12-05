@@ -168,8 +168,8 @@ public static class RoleAssignabilityGuard
             var membershipPermissions = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var scopedRole in scopedRoles)
             {
-                var hydrated =
-                    await roleRepository.GetWithPermissionsAsync(scopedRole.Id, ct) ?? scopedRole;
+                var hydrated = await roleRepository.GetWithPermissionsAsync(scopedRole.Id, ct)
+                    ?? scopedRole;
                 foreach (var rp in hydrated.RolePermissions)
                 {
                     if (
@@ -250,12 +250,11 @@ public static class RoleAssignabilityGuard
             }
 
             var roleWithPermissions = await roleRepository.GetWithPermissionsAsync(role.Id, ct);
-            var rolePermissions =
-                roleWithPermissions
-                    ?.RolePermissions.Where(rp =>
-                        !rp.IsDeleted && rp.Permission is { IsDeleted: false }
-                    )
-                    .Select(rp => rp.Permission!.PermissionCode)
+            var rolePermissions = roleWithPermissions
+                ?.RolePermissions.Where(rp =>
+                    !rp.IsDeleted && rp.Permission is { IsDeleted: false }
+                )
+                .Select(rp => rp.Permission!.PermissionCode)
                 ?? [];
 
             foreach (var permission in rolePermissions)

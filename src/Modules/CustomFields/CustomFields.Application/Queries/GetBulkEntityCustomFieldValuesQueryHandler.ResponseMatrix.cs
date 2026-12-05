@@ -42,8 +42,7 @@ public sealed partial class GetBulkEntityCustomFieldValuesQueryHandler
 
             if (useCutover)
             {
-                var fieldMap =
-                    entityValuesByOwner.GetValueOrDefault(ownerId)
+                var fieldMap = entityValuesByOwner.GetValueOrDefault(ownerId)
                     ?? new Dictionary<Guid, EntityFieldValue>();
                 foreach (var definition in definitions)
                 {
@@ -55,8 +54,7 @@ public sealed partial class GetBulkEntityCustomFieldValuesQueryHandler
             }
             else
             {
-                var fieldMap =
-                    valuesByOwner.GetValueOrDefault(ownerId)
+                var fieldMap = valuesByOwner.GetValueOrDefault(ownerId)
                     ?? new Dictionary<Guid, CustomFieldValue>();
                 foreach (var definition in definitions)
                 {

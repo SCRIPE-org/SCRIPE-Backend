@@ -28,8 +28,7 @@ internal static partial class RolePermissionAssignmentValidator
 
         foreach (var resource in resourcesWithRestrictions)
         {
-            var requiredKeys =
-                await requiredFields.GetRequiredFieldKeysAsync(resource, ct)
+            var requiredKeys = await requiredFields.GetRequiredFieldKeysAsync(resource, ct)
                 ?? new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
             foreach (var (permissionId, _, restrictions) in validAssignments)

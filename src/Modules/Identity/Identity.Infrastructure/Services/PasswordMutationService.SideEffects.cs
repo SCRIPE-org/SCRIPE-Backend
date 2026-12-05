@@ -135,8 +135,7 @@ public sealed partial class PasswordMutationService
             _ => AuditEventTypes.PasswordChanged,
         };
 
-        var detail =
-            auditDetailJson
+        var detail = auditDetailJson
             ?? JsonSerializer.Serialize(
                 new
                 {

@@ -47,17 +47,14 @@ public class PayrollStatutoryTests
         Assert.Equal(8_302.50m, result.NetPayable);
 
         Assert.False(result.RequiresReview);
-        Assert.Contains(
-            result.StatutoryLines,
-            l => l.LineType == PayrollLineType.EmployeeSocialInsurance
+        Assert.Contains(result.StatutoryLines, l =>
+            l.LineType == PayrollLineType.EmployeeSocialInsurance
         );
-        Assert.Contains(
-            result.StatutoryLines,
-            l => l.LineType == PayrollLineType.EmployerSocialInsurance
+        Assert.Contains(result.StatutoryLines, l =>
+            l.LineType == PayrollLineType.EmployerSocialInsurance
         );
-        Assert.Contains(
-            result.StatutoryLines,
-            l => l.LineType == PayrollLineType.IncomeTaxWithholding
+        Assert.Contains(result.StatutoryLines, l =>
+            l.LineType == PayrollLineType.IncomeTaxWithholding
         );
         Assert.Contains(result.StatutoryLines, l => l.LineType == PayrollLineType.MartyrsFund);
     }
@@ -211,9 +208,8 @@ public class PayrollStatutoryTests
         );
 
         Assert.Equal(500m, result.TotalAuthorizedDeductions);
-        Assert.Contains(
-            result.StatutoryLines,
-            l => l.LineType == PayrollLineType.AuthorizedDeduction && l.Amount == 500m
+        Assert.Contains(result.StatutoryLines, l =>
+            l.LineType == PayrollLineType.AuthorizedDeduction && l.Amount == 500m
         );
         Assert.DoesNotContain(result.StatutoryLines, l => l.Amount == 1000m);
     }

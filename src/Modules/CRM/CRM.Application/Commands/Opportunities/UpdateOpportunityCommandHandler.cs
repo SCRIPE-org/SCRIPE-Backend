@@ -231,8 +231,7 @@ public sealed partial class UpdateOpportunityCommandHandler
             : request.TargetCloseDate;
         var effectiveDealKind = request.DealKind ?? opportunity.DealKind;
 
-        var pipeline =
-            await _pipelineRepository.GetByIdWithStagesAsync(opportunity.PipelineId, ct)
+        var pipeline = await _pipelineRepository.GetByIdWithStagesAsync(opportunity.PipelineId, ct)
             ?? await _pipelineRepository.EnsureDefaultPipelineAsync(ct);
 
         var partyGateStage = pipeline

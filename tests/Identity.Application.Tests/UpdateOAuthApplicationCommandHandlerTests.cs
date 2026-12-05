@@ -138,11 +138,7 @@ public sealed class UpdateOAuthApplicationCommandHandlerTests
         );
 
         // AllowedGrantTypes is deliberately left null -- only scopes are being changed.
-        var command = BuildCommand() with
-        {
-            AllowedGrantTypes = null,
-            AllowedScopes = "openid",
-        };
+        var command = BuildCommand() with { AllowedGrantTypes = null, AllowedScopes = "openid" };
 
         var result = await _handler.Handle(command, CancellationToken.None);
 

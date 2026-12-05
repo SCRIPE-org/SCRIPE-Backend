@@ -125,8 +125,7 @@ public sealed class RemoveRoleFromAdminCommandHandler
             return AccountScopePolicyHelper.Forbidden(_l);
 
         // Last SuperAdmin protection & caller privilege validation
-        var role =
-            await _roleRepository.GetByIdAsync(roleId.Value, ct)
+        var role = await _roleRepository.GetByIdAsync(roleId.Value, ct)
             ?? await _roleRepository.GetByIdIgnoringFiltersAsync(roleId.Value, ct);
         if (role != null)
         {

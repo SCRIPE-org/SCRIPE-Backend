@@ -40,8 +40,7 @@ public partial class IdentityDevDataSeeder
         {
             if (!rolesByCode.TryGetValue(spec.Code, out var role))
             {
-                var roleId =
-                    spec.DeterministicRoleId
+                var roleId = spec.DeterministicRoleId
                     ?? DevSeedConstants.CreateDeterministicGuid(
                         scripeTenantId,
                         $"ScripeRole:{spec.Code}",

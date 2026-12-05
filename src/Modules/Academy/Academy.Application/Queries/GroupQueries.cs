@@ -115,8 +115,9 @@ public sealed class GetTrainingGroupsQueryHandler
                     ).ToHashSet();
         }
 
-        var isAssignmentRestricted =
-            _assignmentScopeGuard?.IsAssignmentRestricted("academy-groups.view") ?? false;
+        var isAssignmentRestricted = _assignmentScopeGuard?.IsAssignmentRestricted(
+            "academy-groups.view"
+        ) ?? false;
         HashSet<Guid>? assignedGroupSet = null;
         if (isAssignmentRestricted && _assignmentScopeGuard != null)
         {

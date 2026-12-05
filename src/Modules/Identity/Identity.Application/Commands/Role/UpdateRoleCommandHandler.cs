@@ -65,8 +65,7 @@ public sealed class UpdateRoleCommandHandler : IRequestHandler<UpdateRoleCommand
         }
         var id = idDecrypted.Value;
 
-        var role =
-            await _roleRepository.GetWithPermissionsAsync(id, ct)
+        var role = await _roleRepository.GetWithPermissionsAsync(id, ct)
             ?? await _roleRepository.GetByIdAsync(id, ct)
             ?? await _roleRepository.GetByIdIgnoringFiltersAsync(id, ct);
         if (role == null)

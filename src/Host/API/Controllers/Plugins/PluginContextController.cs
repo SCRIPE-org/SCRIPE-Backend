@@ -78,8 +78,9 @@ public class PluginContextController(ICurrentUser currentUser, IFeatureChecker f
         CancellationToken ct
     )
     {
-        Guid? tenantId =
-            currentUser.ContextTenantId ?? currentUser.EffectiveTenantId ?? currentUser.TenantId;
+        Guid? tenantId = currentUser.ContextTenantId
+            ?? currentUser.EffectiveTenantId
+            ?? currentUser.TenantId;
         if (tenantId is null || tenantId == Guid.Empty)
         {
             return (

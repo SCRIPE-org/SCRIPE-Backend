@@ -231,9 +231,7 @@ public sealed class RateLimitingAndHostSecretHardeningTests
         (await globalLimiter.AcquireAsync(callerA)).IsAcquired.Should().BeFalse();
 
         // Caller B has an independent global partition
-        (await globalLimiter.AcquireAsync(callerB))
-            .IsAcquired.Should()
-            .BeTrue();
+        (await globalLimiter.AcquireAsync(callerB)).IsAcquired.Should().BeTrue();
     }
 
     [Theory]

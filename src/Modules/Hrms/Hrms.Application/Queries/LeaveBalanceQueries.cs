@@ -464,14 +464,17 @@ public sealed class CalculateAnnualEntitlementPreviewQueryHandler
             ct
         );
 
-        var priorService =
-            query.Request.PriorServiceYears ?? existingBalance?.PriorServiceYears ?? 0;
-        var disability =
-            query.Request.HasVerifiedDisability ?? existingBalance?.HasVerifiedDisability ?? false;
-        var hazardous =
-            query.Request.IsHazardousLocation ?? existingBalance?.IsHazardousLocation ?? false;
-        var companyOverride =
-            query.Request.CompanyPolicyDaysOverride ?? existingBalance?.CompanyPolicyDaysOverride;
+        var priorService = query.Request.PriorServiceYears
+            ?? existingBalance?.PriorServiceYears
+            ?? 0;
+        var disability = query.Request.HasVerifiedDisability
+            ?? existingBalance?.HasVerifiedDisability
+            ?? false;
+        var hazardous = query.Request.IsHazardousLocation
+            ?? existingBalance?.IsHazardousLocation
+            ?? false;
+        var companyOverride = query.Request.CompanyPolicyDaysOverride
+            ?? existingBalance?.CompanyPolicyDaysOverride;
 
         var calcInput = new AnnualLeaveCalculationInput(
             HireDate: hireDateOnly,

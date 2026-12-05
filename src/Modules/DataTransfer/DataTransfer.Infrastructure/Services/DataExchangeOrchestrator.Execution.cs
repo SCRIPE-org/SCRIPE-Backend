@@ -611,11 +611,10 @@ public sealed partial class DataExchangeOrchestrator
             }
             else
             {
-                sheets =
-                    JsonSerializer.Deserialize<List<DataExchangeSheetMappingInputDto>>(
-                        job.SheetMappingsJson,
-                        JsonOpts
-                    ) ?? [];
+                sheets = JsonSerializer.Deserialize<List<DataExchangeSheetMappingInputDto>>(
+                    job.SheetMappingsJson,
+                    JsonOpts
+                ) ?? [];
             }
         }
 

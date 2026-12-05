@@ -90,9 +90,7 @@ public sealed class VerifiedOriginEvaluatorAndEvictionTests
         var evaluator = CreateEvaluator(domainRepo);
 
         // First call queries repository and caches true
-        (await evaluator.IsVerifiedOriginAsync("https://portal.club.com"))
-            .Should()
-            .BeTrue();
+        (await evaluator.IsVerifiedOriginAsync("https://portal.club.com")).Should().BeTrue();
         (await evaluator.IsVerifiedOriginAsync("https://portal.club.com")).Should().BeTrue();
         await domainRepo
             .Received(1)

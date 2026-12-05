@@ -251,9 +251,8 @@ public class LeadsController : ControllerBase
             ExpectedRowVersion: request.ExpectedRowVersion
         );
         var result = await _mediator.Send(command, ct);
-        return this.ToIdempotentCreatedResult(
-            result,
-            dto => dto.Lead.IsReplay || dto.Opportunity.IsReplay
+        return this.ToIdempotentCreatedResult(result, dto =>
+            dto.Lead.IsReplay || dto.Opportunity.IsReplay
         );
     }
 

@@ -176,9 +176,9 @@ public sealed class PublishEditionVersionCommandHandler
 
     private void ApplyVersionToEdition(Edition edition, EditionVersion version)
     {
-        var snapshot =
-            JsonSerializer.Deserialize<Dictionary<string, string>>(version.FeatureValuesJson)
-            ?? new Dictionary<string, string>();
+        var snapshot = JsonSerializer.Deserialize<Dictionary<string, string>>(
+            version.FeatureValuesJson
+        ) ?? new Dictionary<string, string>();
 
         foreach (var (featureIdStr, value) in snapshot)
         {

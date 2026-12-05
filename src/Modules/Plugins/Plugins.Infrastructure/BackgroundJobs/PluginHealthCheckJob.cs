@@ -41,8 +41,8 @@ public class PluginHealthCheckJob(
     public string JobId => "plugins-health-check";
     public string CronExpression => "*/5 * * * *";
 
-    private readonly PluginHealthCheckOptions _options =
-        options?.Value ?? new PluginHealthCheckOptions();
+    private readonly PluginHealthCheckOptions _options = options?.Value
+        ?? new PluginHealthCheckOptions();
 
     public async Task ExecuteAsync(CancellationToken ct)
     {
@@ -287,8 +287,8 @@ public class PluginHealthCheckJob(
         var installation = result.Installation;
         var wasHealthy = installation.HealthCheckPassing;
         var previousFails = installation.ConsecutiveHealthCheckFails;
-        var pluginKey =
-            installation.PluginDefinition?.Key ?? installation.PluginDefinitionId.ToString();
+        var pluginKey = installation.PluginDefinition?.Key
+            ?? installation.PluginDefinitionId.ToString();
 
         installation.HealthCheckPassing = result.IsSuccess;
         installation.LastHealthCheckAt = utcNow;

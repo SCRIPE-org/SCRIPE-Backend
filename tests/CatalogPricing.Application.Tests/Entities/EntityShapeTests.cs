@@ -82,9 +82,7 @@ public class EntityShapeTests
     {
         // Architecture Map §4.3: PriceBookVersion is "immutable once published". A freshly
         // constructed version must never default to Published.
-        new PriceBookVersion()
-            .Status.Should()
-            .Be(PriceBookVersionStatus.Draft);
+        new PriceBookVersion().Status.Should().Be(PriceBookVersionStatus.Draft);
     }
 
     [Fact]
@@ -114,9 +112,7 @@ public class EntityShapeTests
     {
         // A quote must never be born already Converted — D-22: "a quote does not itself reserve...
         // is not a guarantee of entitlement capacity".
-        new PriceQuote()
-            .Status.Should()
-            .Be(PriceQuoteStatus.Active);
+        new PriceQuote().Status.Should().Be(PriceQuoteStatus.Active);
     }
 
     [Fact]

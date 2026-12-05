@@ -69,8 +69,7 @@ public sealed class ResetBrandingToDefaultCommandHandler
 
     private async Task<Result> HandleSystemReset(ResetType type, CancellationToken ct)
     {
-        var sys =
-            await _customizationRepo.GetSystemSettingsAsync(ct)
+        var sys = await _customizationRepo.GetSystemSettingsAsync(ct)
             ?? new Identity.Domain.Entities.SystemSettings { Id = Guid.NewGuid() };
 
         switch (type)

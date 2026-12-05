@@ -135,8 +135,7 @@ public sealed partial class ChangeAdminPasswordCommandHandler
         if (scopeError is not null)
             return scopeError;
 
-        var policyTenantId =
-            adminWithRoles.TenantId
+        var policyTenantId = adminWithRoles.TenantId
             ?? adminWithRoles.AdminRoles.FirstOrDefault(ar => ar.TenantId.HasValue)?.TenantId;
 
         await using var attemptLock = await TwoFactorAttemptLockHelper.AcquireAsync(
@@ -146,8 +145,8 @@ public sealed partial class ChangeAdminPasswordCommandHandler
             ct
         );
 
-        var targetAdmin =
-            await _adminRepository.GetByIdTrackedIgnoreFiltersAsync(id, ct) ?? adminWithRoles;
+        var targetAdmin = await _adminRepository.GetByIdTrackedIgnoreFiltersAsync(id, ct)
+            ?? adminWithRoles;
         if (!ReferenceEquals(targetAdmin, adminWithRoles))
         {
             targetAdmin.Tenant ??= adminWithRoles.Tenant;

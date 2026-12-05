@@ -42,9 +42,8 @@ public class WebhookSubscriptionConfiguration : IEntityTypeConfiguration<Webhook
                 c =>
                     c == null
                         ? 0
-                        : c.Aggregate(
-                            0,
-                            (a, v) => HashCode.Combine(a, v != null ? v.GetHashCode() : 0)
+                        : c.Aggregate(0, (a, v) =>
+                            HashCode.Combine(a, v != null ? v.GetHashCode() : 0)
                         ),
                 c => c == null ? Array.Empty<string>() : c.ToArray()
             );

@@ -46,8 +46,8 @@ public static partial class CrmAccountMaps
             Id = idEncryption.Encrypt(account.Id),
             PartyId = idEncryption.Encrypt(account.PartyId),
             PartyTypeSnapshot = account.PartyTypeSnapshot.ToString(),
-            PartyLegalNameEn =
-                partySummary?.LegalNameEn ?? $"Account #{account.Id.ToString()[..8]}",
+            PartyLegalNameEn = partySummary?.LegalNameEn
+                ?? $"Account #{account.Id.ToString()[..8]}",
             PartyLegalNameAr = partySummary?.LegalNameAr,
             CommercialTierCode = account.CommercialTierCode,
             PreferredCurrencyCode = account.PreferredCurrencyCode ?? "SAR",

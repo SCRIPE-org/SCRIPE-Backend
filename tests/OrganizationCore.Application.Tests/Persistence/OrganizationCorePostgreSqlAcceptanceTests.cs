@@ -66,12 +66,10 @@ public sealed class OrganizationCorePostgreSqlAcceptanceTests
             EnableRetryOnFailure = false,
         };
         var options = new DbContextOptionsBuilder<PostgreSqlOrganizationCoreDbContext>()
-            .UseNpgsql(
-                connectionString,
-                provider =>
-                    provider.MigrationsAssembly(
-                        typeof(PostgreSqlOrganizationCoreDbContext).Assembly.GetName().Name
-                    )
+            .UseNpgsql(connectionString, provider =>
+                provider.MigrationsAssembly(
+                    typeof(PostgreSqlOrganizationCoreDbContext).Assembly.GetName().Name
+                )
             )
             .AddInterceptors(auditInterceptor, transactionInterceptor, failureInterceptor)
             .Options;
@@ -230,12 +228,10 @@ public sealed class OrganizationCorePostgreSqlAcceptanceTests
             EnableRetryOnFailure = false,
         };
         var options = new DbContextOptionsBuilder<PostgreSqlOrganizationCoreDbContext>()
-            .UseNpgsql(
-                connectionString,
-                provider =>
-                    provider.MigrationsAssembly(
-                        typeof(PostgreSqlOrganizationCoreDbContext).Assembly.GetName().Name
-                    )
+            .UseNpgsql(connectionString, provider =>
+                provider.MigrationsAssembly(
+                    typeof(PostgreSqlOrganizationCoreDbContext).Assembly.GetName().Name
+                )
             )
             .Options;
 
@@ -479,12 +475,10 @@ public sealed class OrganizationCorePostgreSqlAcceptanceTests
             EnableRetryOnFailure = false,
         };
         var options = new DbContextOptionsBuilder<PostgreSqlOrganizationCoreDbContext>()
-            .UseNpgsql(
-                connectionString,
-                provider =>
-                    provider.MigrationsAssembly(
-                        typeof(PostgreSqlOrganizationCoreDbContext).Assembly.GetName().Name
-                    )
+            .UseNpgsql(connectionString, provider =>
+                provider.MigrationsAssembly(
+                    typeof(PostgreSqlOrganizationCoreDbContext).Assembly.GetName().Name
+                )
             )
             .Options;
 
@@ -601,12 +595,10 @@ public sealed class OrganizationCorePostgreSqlAcceptanceTests
             EnableRetryOnFailure = false,
         };
         var options = new DbContextOptionsBuilder<PostgreSqlOrganizationCoreDbContext>()
-            .UseNpgsql(
-                connectionString,
-                provider =>
-                    provider.MigrationsAssembly(
-                        typeof(PostgreSqlOrganizationCoreDbContext).Assembly.GetName().Name
-                    )
+            .UseNpgsql(connectionString, provider =>
+                provider.MigrationsAssembly(
+                    typeof(PostgreSqlOrganizationCoreDbContext).Assembly.GetName().Name
+                )
             )
             .Options;
 
@@ -681,12 +673,10 @@ public sealed class OrganizationCorePostgreSqlAcceptanceTests
             EnableRetryOnFailure = false,
         };
         var options = new DbContextOptionsBuilder<PostgreSqlOrganizationCoreDbContext>()
-            .UseNpgsql(
-                connectionString,
-                provider =>
-                    provider.MigrationsAssembly(
-                        typeof(PostgreSqlOrganizationCoreDbContext).Assembly.GetName().Name
-                    )
+            .UseNpgsql(connectionString, provider =>
+                provider.MigrationsAssembly(
+                    typeof(PostgreSqlOrganizationCoreDbContext).Assembly.GetName().Name
+                )
             )
             .Options;
 
@@ -760,12 +750,10 @@ public sealed class OrganizationCorePostgreSqlAcceptanceTests
             EnableRetryOnFailure = false,
         };
         var options = new DbContextOptionsBuilder<PostgreSqlOrganizationCoreDbContext>()
-            .UseNpgsql(
-                connectionString,
-                provider =>
-                    provider.MigrationsAssembly(
-                        typeof(PostgreSqlOrganizationCoreDbContext).Assembly.GetName().Name
-                    )
+            .UseNpgsql(connectionString, provider =>
+                provider.MigrationsAssembly(
+                    typeof(PostgreSqlOrganizationCoreDbContext).Assembly.GetName().Name
+                )
             )
             .Options;
         var tenantId = Guid.NewGuid();
@@ -1143,9 +1131,8 @@ public sealed class OrganizationCorePostgreSqlAcceptanceTests
         );
         Assert.True(hierarchyTeamSearch.IsSuccess);
         Assert.Equal(1, hierarchyTeamSearch.Value.TotalCount);
-        Assert.Collection(
-            hierarchyTeamSearch.Value.Items,
-            item => Assert.Equal(childTenantTeam.Id, item.Id)
+        Assert.Collection(hierarchyTeamSearch.Value.Items, item =>
+            Assert.Equal(childTenantTeam.Id, item.Id)
         );
         var childTeamResolve = await teamRegistry.ResolveAsync(
             OrganizationTeamLookupProvider.TeamKey,
@@ -1227,12 +1214,10 @@ public sealed class OrganizationCorePostgreSqlAcceptanceTests
             EnableRetryOnFailure = false,
         };
         var options = new DbContextOptionsBuilder<PostgreSqlOrganizationCoreDbContext>()
-            .UseNpgsql(
-                connectionString,
-                provider =>
-                    provider.MigrationsAssembly(
-                        typeof(PostgreSqlOrganizationCoreDbContext).Assembly.GetName().Name
-                    )
+            .UseNpgsql(connectionString, provider =>
+                provider.MigrationsAssembly(
+                    typeof(PostgreSqlOrganizationCoreDbContext).Assembly.GetName().Name
+                )
             )
             .Options;
 
@@ -1357,12 +1342,10 @@ public sealed class OrganizationCorePostgreSqlAcceptanceTests
         };
         var interceptor = new CapturingCandidateQueryInterceptor();
         var options = new DbContextOptionsBuilder<PostgreSqlOrganizationCoreDbContext>()
-            .UseNpgsql(
-                connectionString,
-                provider =>
-                    provider.MigrationsAssembly(
-                        typeof(PostgreSqlOrganizationCoreDbContext).Assembly.GetName().Name
-                    )
+            .UseNpgsql(connectionString, provider =>
+                provider.MigrationsAssembly(
+                    typeof(PostgreSqlOrganizationCoreDbContext).Assembly.GetName().Name
+                )
             )
             .AddInterceptors(interceptor)
             .Options;
@@ -1504,11 +1487,9 @@ public sealed class OrganizationCorePostgreSqlAcceptanceTests
             fallbackPlan.Contains(pendingIndexName, StringComparison.Ordinal),
             $"The legacy fallback did not seek unindexed tenant candidates through its index:{Environment.NewLine}{fallbackPlan}"
         );
-        Assert.Contains(
-            fallbackPlanLines,
-            line =>
-                line.Contains("Index Cond:", StringComparison.Ordinal)
-                && line.Contains("candidate_index_version", StringComparison.Ordinal)
+        Assert.Contains(fallbackPlanLines, line =>
+            line.Contains("Index Cond:", StringComparison.Ordinal)
+            && line.Contains("candidate_index_version", StringComparison.Ordinal)
         );
         _output.WriteLine("legacy_fallback_plan_start");
         foreach (var line in fallbackPlanLines)

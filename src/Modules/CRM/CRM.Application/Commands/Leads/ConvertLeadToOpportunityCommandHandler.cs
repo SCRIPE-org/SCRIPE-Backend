@@ -218,8 +218,9 @@ public sealed partial class ConvertLeadToOpportunityCommandHandler
 
         await AutoProvisionPartiesForLeadAsync(lead, ct);
 
-        var effectivePartyId =
-            lead.VerifiedPartyId ?? lead.OrganizationPartyId ?? lead.PersonPartyId;
+        var effectivePartyId = lead.VerifiedPartyId
+            ?? lead.OrganizationPartyId
+            ?? lead.PersonPartyId;
         var gateError = ValidateConversionStageGates(pipeline, stage, effectivePartyId, request);
         if (gateError is not null)
         {

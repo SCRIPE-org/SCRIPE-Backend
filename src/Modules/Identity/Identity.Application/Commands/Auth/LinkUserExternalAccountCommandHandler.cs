@@ -35,8 +35,7 @@ public sealed class LinkUserExternalAccountCommandHandler(
 
         if (userRepo is not null)
         {
-            var user =
-                await userRepo.GetByIdTrackedWithTenantAsync(request.UserId, ct)
+            var user = await userRepo.GetByIdTrackedWithTenantAsync(request.UserId, ct)
                 ?? await userRepo.GetByIdAsync(request.UserId, ct);
             if (idp.TenantId.HasValue)
             {

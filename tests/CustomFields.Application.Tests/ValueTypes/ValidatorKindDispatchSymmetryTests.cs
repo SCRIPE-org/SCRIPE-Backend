@@ -45,21 +45,19 @@ namespace CustomFields.Application.Tests.ValueTypes;
 /// </summary>
 public sealed class ValidatorKindDispatchSymmetryTests
 {
-    private static readonly MethodInfo MaxLengthForMethod =
-        typeof(TextValueTypeHandler).GetMethod(
-            "MaxLengthFor",
-            BindingFlags.NonPublic | BindingFlags.Static
-        )
+    private static readonly MethodInfo MaxLengthForMethod = typeof(TextValueTypeHandler).GetMethod(
+        "MaxLengthFor",
+        BindingFlags.NonPublic | BindingFlags.Static
+    )
         ?? throw new InvalidOperationException(
             "TextValueTypeHandler.MaxLengthFor was not found by reflection -- has it been renamed or removed? "
                 + "This symmetry test cannot do its job without it."
         );
 
-    private static readonly MethodInfo RunValidatorMethod =
-        typeof(TextValueTypeHandler).GetMethod(
-            "RunValidator",
-            BindingFlags.NonPublic | BindingFlags.Instance
-        )
+    private static readonly MethodInfo RunValidatorMethod = typeof(TextValueTypeHandler).GetMethod(
+        "RunValidator",
+        BindingFlags.NonPublic | BindingFlags.Instance
+    )
         ?? throw new InvalidOperationException(
             "TextValueTypeHandler.RunValidator was not found by reflection -- has it been renamed or removed? "
                 + "This symmetry test cannot do its job without it."

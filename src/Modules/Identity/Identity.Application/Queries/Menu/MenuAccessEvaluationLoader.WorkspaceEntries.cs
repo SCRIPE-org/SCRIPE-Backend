@@ -25,21 +25,21 @@ internal static partial class MenuAccessEvaluationLoader
         IReadOnlyList<RoleWorkspaceEntryPolicy> rolePolicies = [];
         if (rolePolicyRepository is not null && scopedRoles.Count > 0)
         {
-            rolePolicies =
-                await rolePolicyRepository.GetByRoleIdsAsync(scopedRoles.Select(r => r.Id), ct)
-                ?? [];
+            rolePolicies = await rolePolicyRepository.GetByRoleIdsAsync(
+                scopedRoles.Select(r => r.Id),
+                ct
+            ) ?? [];
         }
 
         IReadOnlyList<AdminWorkspaceEntryPreference> adminPreferences = [];
         if (adminId.HasValue && adminPreferenceRepository is not null)
         {
             var contextKey = AdminWorkspaceEntryPreference.NormalizeContextKey(effectiveTenantId);
-            adminPreferences =
-                await adminPreferenceRepository.GetByAdminAndContextAsync(
-                    adminId.Value,
-                    contextKey,
-                    ct
-                ) ?? [];
+            adminPreferences = await adminPreferenceRepository.GetByAdminAndContextAsync(
+                adminId.Value,
+                contextKey,
+                ct
+            ) ?? [];
         }
 
         return (rolePolicies, adminPreferences);

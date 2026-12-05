@@ -128,8 +128,7 @@ public class PayPalPaymentGateway : IPaymentGateway
         var result = await _client.PostAsync<JsonElement>("/v2/checkout/orders", orderBody, ct);
 
         var orderId = result.GetProperty("id").GetString() ?? string.Empty;
-        var approvalLink =
-            GetLinkFromResponse(result, "payer-action")
+        var approvalLink = GetLinkFromResponse(result, "payer-action")
             ?? GetLinkFromResponse(result, "approve")
             ?? string.Empty;
 
@@ -294,8 +293,8 @@ public class PayPalPaymentGateway : IPaymentGateway
 
                 // Custom ID (our subscription ID)
                 if (resource.TryGetProperty("custom_id", out var customId))
-                    metadata[$"{_settings.MetadataPrefix}_user_sub_id"] =
-                        customId.GetString() ?? string.Empty;
+                    metadata[$"{_settings.MetadataPrefix}_user_sub_id"] = customId.GetString()
+                        ?? string.Empty;
 
                 // Plan ID
                 if (resource.TryGetProperty("plan_id", out var planId))
@@ -590,8 +589,7 @@ public class PayPalPaymentGateway : IPaymentGateway
         var result = await _client.PostAsync<JsonElement>("/v2/checkout/orders", orderBody, ct);
 
         var orderId = result.GetProperty("id").GetString() ?? string.Empty;
-        var approvalLink =
-            GetLinkFromResponse(result, "payer-action")
+        var approvalLink = GetLinkFromResponse(result, "payer-action")
             ?? GetLinkFromResponse(result, "approve")
             ?? string.Empty;
 

@@ -54,12 +54,8 @@ public sealed class HrmsPostgreSqlAuditAcceptanceTests
             EnableRetryOnFailure = false,
         };
         var options = new DbContextOptionsBuilder<PostgreSqlHrmsDbContext>()
-            .UseNpgsql(
-                connectionString,
-                provider =>
-                    provider.MigrationsAssembly(
-                        typeof(PostgreSqlHrmsDbContext).Assembly.GetName().Name
-                    )
+            .UseNpgsql(connectionString, provider =>
+                provider.MigrationsAssembly(typeof(PostgreSqlHrmsDbContext).Assembly.GetName().Name)
             )
             .AddInterceptors(auditInterceptor, transactionInterceptor, failureInterceptor)
             .Options;

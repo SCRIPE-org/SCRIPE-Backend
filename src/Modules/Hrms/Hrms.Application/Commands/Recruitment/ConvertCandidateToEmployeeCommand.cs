@@ -139,8 +139,7 @@ public sealed class ConvertCandidateToEmployeeCommandHandler
 
         // Read-only detail lookup avoids tracking Candidate so the atomic ExecuteUpdateAsync
         // in TryMarkConvertedAsync cannot be overwritten by EF change tracking.
-        var candidate =
-            await _candidateRepository.GetDetailedByIdAsync(candidateId.Value, ct)
+        var candidate = await _candidateRepository.GetDetailedByIdAsync(candidateId.Value, ct)
             ?? await _candidateRepository.GetByIdAsync(candidateId.Value, ct);
         if (candidate == null || candidate.IsDeleted)
         {

@@ -143,9 +143,8 @@ public sealed class SubscriptionExportSanitizationTests
         var text = Encoding.UTF8.GetString(bytes, 3, bytes.Length - 3);
         var lines = text.Split(["\r\n", "\n", "\r"], StringSplitOptions.RemoveEmptyEntries);
 
-        var headerLineIndex = Array.FindIndex(
-            lines,
-            l => l.StartsWith("#,Tenant,", StringComparison.Ordinal)
+        var headerLineIndex = Array.FindIndex(lines, l =>
+            l.StartsWith("#,Tenant,", StringComparison.Ordinal)
         );
         headerLineIndex.Should().BeGreaterThan(0);
 

@@ -112,9 +112,10 @@ public sealed partial class ForceChangePasswordCommandHandler
             );
         }
 
-        var admin =
-            await _adminRepository.GetByIdTrackedIgnoreFiltersAsync(_currentUser.Id.Value, ct)
-            ?? await _adminRepository.GetByIdAsync(_currentUser.Id.Value, ct);
+        var admin = await _adminRepository.GetByIdTrackedIgnoreFiltersAsync(
+            _currentUser.Id.Value,
+            ct
+        ) ?? await _adminRepository.GetByIdAsync(_currentUser.Id.Value, ct);
         if (admin is null || admin.IsDeleted)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
@@ -204,8 +205,7 @@ public sealed partial class ForceChangePasswordCommandHandler
             return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l[locKey]);
         }
 
-        var policyTenantId =
-            admin.TenantId
+        var policyTenantId = admin.TenantId
             ?? adminWithRoles.AdminRoles.FirstOrDefault(ar => ar.TenantId.HasValue)?.TenantId;
 
         if (_passwordMutationService is null)

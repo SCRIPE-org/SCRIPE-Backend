@@ -111,8 +111,7 @@ internal static class CreateLeadPartyResolutionHelper
             FirstName = firstName,
             LastName = lastName,
             CompanyName = request.CompanyName?.Trim() ?? request.SubmissionCompanyName?.Trim(),
-            Email =
-                request.Email?.Trim().ToLowerInvariant()
+            Email = request.Email?.Trim().ToLowerInvariant()
                 ?? request.SubmissionEmail?.Trim().ToLowerInvariant(),
             Phone = request.Phone?.Trim() ?? request.SubmissionPhone?.Trim(),
             Source = request.Source?.Trim() ?? request.SourceCode?.Trim(),
@@ -122,15 +121,13 @@ internal static class CreateLeadPartyResolutionHelper
                 : request.Currency.Trim().ToUpperInvariant(),
             Notes = request.Notes?.Trim(),
             Status = LeadStatus.New,
-            SubmissionCompanyName =
-                request.SubmissionCompanyName?.Trim() ?? request.CompanyName?.Trim(),
-            SubmissionContactName =
-                request.SubmissionContactName?.Trim()
+            SubmissionCompanyName = request.SubmissionCompanyName?.Trim()
+                ?? request.CompanyName?.Trim(),
+            SubmissionContactName = request.SubmissionContactName?.Trim()
                 ?? (
                     !string.IsNullOrWhiteSpace(firstName) ? $"{firstName} {lastName}".Trim() : null
                 ),
-            SubmissionEmail =
-                request.SubmissionEmail?.Trim().ToLowerInvariant()
+            SubmissionEmail = request.SubmissionEmail?.Trim().ToLowerInvariant()
                 ?? request.Email?.Trim().ToLowerInvariant(),
             SubmissionPhone = request.SubmissionPhone?.Trim() ?? request.Phone?.Trim(),
             SubmissionMessage = request.SubmissionMessage?.Trim(),

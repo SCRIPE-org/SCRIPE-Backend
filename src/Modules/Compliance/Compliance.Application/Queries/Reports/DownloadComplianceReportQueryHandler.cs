@@ -74,8 +74,7 @@ public sealed class DownloadComplianceReportQueryHandler(
             var reportTenantId = report.TenantId.Value;
             if (!isPlatformCaller)
             {
-                var callerTenantId =
-                    currentUser.EffectiveTenantId
+                var callerTenantId = currentUser.EffectiveTenantId
                     ?? currentUser.ClaimTenantId
                     ?? currentUser.TenantId
                     ?? Guid.Empty;

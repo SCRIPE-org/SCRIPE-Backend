@@ -606,8 +606,7 @@ public class CurrentUserService : ICurrentUser
 
     private bool IsDescendantTarget(Guid effectiveTenantId, Guid targetTenantId)
     {
-        var hierarchyService =
-            _tenantHierarchyService
+        var hierarchyService = _tenantHierarchyService
             ?? _serviceProvider?.GetService(typeof(ITenantHierarchyService))
                 as ITenantHierarchyService
             ?? _httpContextAccessor.HttpContext?.RequestServices?.GetService(

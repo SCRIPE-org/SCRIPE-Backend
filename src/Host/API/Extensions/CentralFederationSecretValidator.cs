@@ -95,10 +95,9 @@ internal static class CentralFederationSecretValidator
         List<string> errors
     )
     {
-        var federation =
-            configuration
-                .GetSection(CentralFederationOptions.SectionName)
-                .Get<CentralFederationOptions>()
+        var federation = configuration
+            .GetSection(CentralFederationOptions.SectionName)
+            .Get<CentralFederationOptions>()
             ?? new CentralFederationOptions();
 
         if (federation.EnableCentralNativeAndPasskeyMigration)

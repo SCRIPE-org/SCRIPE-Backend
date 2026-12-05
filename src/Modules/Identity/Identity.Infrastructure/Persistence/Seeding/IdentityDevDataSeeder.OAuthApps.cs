@@ -126,8 +126,7 @@ public partial class IdentityDevDataSeeder
 
             if (applicationManager is not null)
             {
-                var targetOpenIddictApp =
-                    openIddictApp
+                var targetOpenIddictApp = openIddictApp
                     ?? await applicationManager.CreateAsync(
                         BuildOpenIddictDescriptor(
                             app,

@@ -93,8 +93,7 @@ public sealed partial class OidcClientService : IOidcClientService
         CancellationToken ct = default
     )
     {
-        var ticket =
-            await _stateStore.ConsumeAsync(state, ct)
+        var ticket = await _stateStore.ConsumeAsync(state, ct)
             ?? throw new InvalidOperationException("SSO state is invalid, expired or already used");
 
         if (!string.IsNullOrEmpty(ticket.ApiTxNonceHash))
@@ -139,8 +138,7 @@ public sealed partial class OidcClientService : IOidcClientService
         CancellationToken ct
     )
     {
-        var idp =
-            await _idpRepository.GetByIdAsync(identityProviderId, ct)
+        var idp = await _idpRepository.GetByIdAsync(identityProviderId, ct)
             ?? throw new InvalidOperationException(
                 $"Identity provider {identityProviderId} not found"
             );

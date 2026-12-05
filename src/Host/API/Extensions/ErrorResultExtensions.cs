@@ -39,8 +39,7 @@ public static class ErrorResultExtensions
     {
         if (httpContext is not null)
         {
-            var ambientContext =
-                httpContext.RequestServices?.GetService<IIdempotencyContext>()
+            var ambientContext = httpContext.RequestServices?.GetService<IIdempotencyContext>()
                 ?? IdempotencyContext.Current;
             if (!string.IsNullOrWhiteSpace(ambientContext?.IdempotencyKey))
             {

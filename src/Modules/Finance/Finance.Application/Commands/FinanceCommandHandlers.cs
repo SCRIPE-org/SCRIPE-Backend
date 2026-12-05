@@ -171,8 +171,7 @@ public sealed class IssueCustomerInvoiceCommandHandler
             request.IdempotencyKey,
             120
         );
-        var effectiveSourceReference =
-            normalizedIdempotencyKey
+        var effectiveSourceReference = normalizedIdempotencyKey
             ?? FinanceHandlerSupport.NormalizeOptional(request.SourceReference, 200);
 
         if (normalizedIdempotencyKey is not null)

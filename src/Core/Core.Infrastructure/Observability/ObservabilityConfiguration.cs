@@ -25,8 +25,9 @@ public static class ObservabilityConfiguration
         IConfiguration configuration
     )
     {
-        var options =
-            configuration.GetSection(ObservabilityOptions.SectionName).Get<ObservabilityOptions>()
+        var options = configuration
+            .GetSection(ObservabilityOptions.SectionName)
+            .Get<ObservabilityOptions>()
             ?? new ObservabilityOptions();
 
         services.Configure<ObservabilityOptions>(
@@ -42,13 +43,11 @@ public static class ObservabilityConfiguration
                 : $"{options.ServiceName}.{moduleName}"; // Microservice: "ServiceName.Identity"
 
         // ── Resolve Instance ID (for distinguishing replicas) ──
-        var instanceId =
-            options.ServiceInstanceId
+        var instanceId = options.ServiceInstanceId
             ?? $"{System.Environment.MachineName}-{System.Environment.ProcessId}";
 
         // ── Resolve Environment ──
-        var environment =
-            options.Environment
+        var environment = options.Environment
             ?? System.Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT")
             ?? "Production";
 

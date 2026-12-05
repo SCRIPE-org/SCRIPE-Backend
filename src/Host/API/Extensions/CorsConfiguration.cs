@@ -40,72 +40,66 @@ public static class CorsConfiguration
         IConfiguration configuration
     )
     {
-        var corsSettings =
-            configuration.GetSection(CorsSettings.SectionName).Get<CorsSettings>()
+        var corsSettings = configuration.GetSection(CorsSettings.SectionName).Get<CorsSettings>()
             ?? new CorsSettings();
 
         services.AddCors(options =>
         {
             // Development policy: allow configured origins plus http(s)://localhost:3000 and http(s)://*.localhost:3000
             // for local multi-tenant subdomain routing.
-            options.AddPolicy(
-                "Development",
-                builder =>
+            options.AddPolicy("Development", builder =>
+                builder
+                    .SetIsOriginAllowed(origin =>
+                        API.Security.CorsOriginValidator.IsDevelopmentOriginAllowed(
+                            origin,
+                            corsSettings.AllowedOrigins
+                        )
+                    )
+                    .AllowAnyMethod()
+                    .AllowAnyHeader()
+                    .AllowCredentials()
+                    // P1.11: Expose X-CSRF-Token so cross-origin SPAs can read the signed CSRF token
+                    .WithExposedHeaders("X-SignalR-User-Agent", "X-CSRF-Token", "Deprecation")
+                    // P1.10: Cache preflight for 1 hour — halves latency for cross-origin requests
+                    .SetPreflightMaxAge(TimeSpan.FromHours(1))
+            );
+
+            // Production policy: Restricted origins from configuration with wildcard subdomain support
+            options.AddPolicy("Production", builder =>
+            {
+                if (corsSettings.AllowedOrigins?.Length > 0)
+                {
                     builder
+                        // S0.14+: hardened, lookalike-safe matcher — https-only, label-boundary
+                        // wildcard subdomains, no embedded credentials. Rejects e.g.
+                        // https://admin.scripe.org.evil.com and https://evil-admin.scripe.org.
+                        // See API.Security.CorsOriginValidator (unit-tested).
                         .SetIsOriginAllowed(origin =>
-                            API.Security.CorsOriginValidator.IsDevelopmentOriginAllowed(
+                            API.Security.CorsOriginValidator.IsAllowed(
                                 origin,
                                 corsSettings.AllowedOrigins
                             )
                         )
                         .AllowAnyMethod()
                         .AllowAnyHeader()
-                        .AllowCredentials()
-                        // P1.11: Expose X-CSRF-Token so cross-origin SPAs can read the signed CSRF token
-                        .WithExposedHeaders("X-SignalR-User-Agent", "X-CSRF-Token", "Deprecation")
-                        // P1.10: Cache preflight for 1 hour — halves latency for cross-origin requests
-                        .SetPreflightMaxAge(TimeSpan.FromHours(1))
-            );
+                        // P1.10: Cache preflight for 1 hour
+                        .SetPreflightMaxAge(TimeSpan.FromHours(1));
 
-            // Production policy: Restricted origins from configuration with wildcard subdomain support
-            options.AddPolicy(
-                "Production",
-                builder =>
-                {
-                    if (corsSettings.AllowedOrigins?.Length > 0)
+                    if (corsSettings.AllowCredentials)
                     {
                         builder
-                            // S0.14+: hardened, lookalike-safe matcher — https-only, label-boundary
-                            // wildcard subdomains, no embedded credentials. Rejects e.g.
-                            // https://admin.scripe.org.evil.com and https://evil-admin.scripe.org.
-                            // See API.Security.CorsOriginValidator (unit-tested).
-                            .SetIsOriginAllowed(origin =>
-                                API.Security.CorsOriginValidator.IsAllowed(
-                                    origin,
-                                    corsSettings.AllowedOrigins
-                                )
-                            )
-                            .AllowAnyMethod()
-                            .AllowAnyHeader()
-                            // P1.10: Cache preflight for 1 hour
-                            .SetPreflightMaxAge(TimeSpan.FromHours(1));
-
-                        if (corsSettings.AllowCredentials)
-                        {
-                            builder
-                                .AllowCredentials()
-                                // P1.11: Expose X-CSRF-Token so cross-origin SPAs can read the signed CSRF token
-                                .WithExposedHeaders("X-CSRF-Token", "Deprecation");
-                        }
-                    }
-                    else
-                    {
-                        // S0.14: Restrictive default — block all origins
-                        // The actual fail-closed validation happens in UseCorsConfiguration
-                        builder.SetIsOriginAllowed(_ => false).AllowAnyMethod().AllowAnyHeader();
+                            .AllowCredentials()
+                            // P1.11: Expose X-CSRF-Token so cross-origin SPAs can read the signed CSRF token
+                            .WithExposedHeaders("X-CSRF-Token", "Deprecation");
                     }
                 }
-            );
+                else
+                {
+                    // S0.14: Restrictive default — block all origins
+                    // The actual fail-closed validation happens in UseCorsConfiguration
+                    builder.SetIsOriginAllowed(_ => false).AllowAnyMethod().AllowAnyHeader();
+                }
+            });
 
             // S0.14: AllowAll policy REMOVED — was a security risk.
             // Use "Development" or "Production" policies instead.

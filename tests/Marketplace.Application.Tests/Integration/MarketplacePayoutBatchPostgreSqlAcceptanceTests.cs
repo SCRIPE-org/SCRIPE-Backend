@@ -157,34 +157,29 @@ public sealed class MarketplacePayoutBatchPostgreSqlAcceptanceTests
 
                 Assert.Equal(4, payouts.Count); // Three new currency-specific payouts plus the pre-existing EUR payout.
 
-                var firstDeveloperUsd = Assert.Single(
-                    payouts,
-                    p => p.DeveloperProfileId == firstDeveloperId && p.Currency == "USD"
+                var firstDeveloperUsd = Assert.Single(payouts, p =>
+                    p.DeveloperProfileId == firstDeveloperId && p.Currency == "USD"
                 );
                 Assert.Equal(125m, firstDeveloperUsd.GrossAmount);
                 Assert.Equal(25m, firstDeveloperUsd.CommissionAmount);
                 Assert.Equal(100m, firstDeveloperUsd.Amount);
 
-                var firstDeveloperEur = Assert.Single(
-                    payouts,
-                    p => p.DeveloperProfileId == firstDeveloperId && p.Currency == "EUR"
+                var firstDeveloperEur = Assert.Single(payouts, p =>
+                    p.DeveloperProfileId == firstDeveloperId && p.Currency == "EUR"
                 );
                 Assert.Equal(40m, firstDeveloperEur.GrossAmount);
                 Assert.Equal(32m, firstDeveloperEur.Amount);
 
-                var secondDeveloperUsd = Assert.Single(
-                    payouts,
-                    p => p.DeveloperProfileId == secondDeveloperId && p.Currency == "USD"
+                var secondDeveloperUsd = Assert.Single(payouts, p =>
+                    p.DeveloperProfileId == secondDeveloperId && p.Currency == "USD"
                 );
                 Assert.Equal(60m, secondDeveloperUsd.GrossAmount);
                 Assert.Equal(48m, secondDeveloperUsd.Amount);
 
-                Assert.Single(
-                    payouts,
-                    p =>
-                        p.DeveloperProfileId == secondDeveloperId
-                        && p.Currency == "EUR"
-                        && p.Amount == 4m
+                Assert.Single(payouts, p =>
+                    p.DeveloperProfileId == secondDeveloperId
+                    && p.Currency == "EUR"
+                    && p.Amount == 4m
                 );
             }
 
@@ -312,12 +307,10 @@ public sealed class MarketplacePayoutBatchPostgreSqlAcceptanceTests
     private static PostgreSqlMarketplaceDbContext CreateContext(string connectionString)
     {
         var options = new DbContextOptionsBuilder<PostgreSqlMarketplaceDbContext>()
-            .UseNpgsql(
-                connectionString,
-                provider =>
-                    provider.MigrationsAssembly(
-                        typeof(PostgreSqlMarketplaceDbContext).Assembly.GetName().Name
-                    )
+            .UseNpgsql(connectionString, provider =>
+                provider.MigrationsAssembly(
+                    typeof(PostgreSqlMarketplaceDbContext).Assembly.GetName().Name
+                )
             )
             .Options;
 
