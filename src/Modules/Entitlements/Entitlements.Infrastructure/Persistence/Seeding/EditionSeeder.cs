@@ -39,7 +39,14 @@ namespace Entitlements.Infrastructure.Persistence.Seeding;
 /// </summary>
 public static class EditionSeeder
 {
-    public static async Task SeedAsync(IServiceProvider serviceProvider)
+    public static Task SeedAsync(IServiceProvider serviceProvider) =>
+        SeedAsync(serviceProvider, pruneOrphans: false, CancellationToken.None);
+
+    public static async Task SeedAsync(
+        IServiceProvider serviceProvider,
+        bool pruneOrphans,
+        CancellationToken ct = default
+    )
     {
         using var scope = serviceProvider.CreateScope();
         var editionRepo = scope.ServiceProvider.GetRequiredService<IEditionRepository>();
@@ -88,7 +95,8 @@ public static class EditionSeeder
             isSelfService: true,
             isContactSalesOnly: false,
             recommendationLabels: null,
-            features: GetSportsStarterFeatureValues(featureByName)
+            features: GetSportsStarterFeatureValues(featureByName),
+            pruneOrphans: pruneOrphans
         );
         if (c0)
             created++;
@@ -112,7 +120,8 @@ public static class EditionSeeder
             isSelfService: true,
             isContactSalesOnly: false,
             recommendationLabels: "[\"Most Popular\"]",
-            features: GetSportsProFeatureValues(featureByName)
+            features: GetSportsProFeatureValues(featureByName),
+            pruneOrphans: pruneOrphans
         );
         if (c1)
             created++;
@@ -136,7 +145,8 @@ public static class EditionSeeder
             isSelfService: true,
             isContactSalesOnly: false,
             recommendationLabels: "[\"Best Value\"]",
-            features: GetSportsUltraFeatureValues(featureByName)
+            features: GetSportsUltraFeatureValues(featureByName),
+            pruneOrphans: pruneOrphans
         );
         if (c2)
             created++;
@@ -160,7 +170,8 @@ public static class EditionSeeder
             isSelfService: false,
             isContactSalesOnly: true,
             recommendationLabels: null,
-            features: GetSportsEnterpriseFeatureValues(featureByName)
+            features: GetSportsEnterpriseFeatureValues(featureByName),
+            pruneOrphans: pruneOrphans
         );
         if (c3)
             created++;
@@ -187,7 +198,8 @@ public static class EditionSeeder
             features: GetInternalSovereignFeatureValues(featureByName),
             isRetired: false,
             maxActiveSubscriptions: 1,
-            scope: EditionScope.Internal
+            scope: EditionScope.Internal,
+            pruneOrphans: pruneOrphans
         );
         if (cInternal)
             created++;
@@ -430,7 +442,8 @@ public static class EditionSeeder
         List<EditionFeature> features,
         bool isRetired = false,
         int maxActiveSubscriptions = -1,
-        EditionScope scope = EditionScope.Commercial
+        EditionScope scope = EditionScope.Commercial,
+        bool pruneOrphans = false
     )
     {
         // Use tracked FindAsync by exact name so EF Core tracks the returned instance,
@@ -505,6 +518,19 @@ public static class EditionSeeder
                         feature.IsHighlight,
                         feature.HighlightOrder
                     );
+                }
+            }
+
+            if (pruneOrphans)
+            {
+                var desiredIds = features.Select(f => f.FeatureId).ToHashSet();
+                var now = DateTime.UtcNow;
+                foreach (var orphanEf in tracked.Features.Where(ef => !ef.IsDeleted && !desiredIds.Contains(ef.FeatureId)))
+                {
+                    orphanEf.IsActive = false;
+                    orphanEf.IsDeleted = true;
+                    orphanEf.DeletedAt = now;
+                    orphanEf.ModifiedAt = now;
                 }
             }
 
@@ -1627,6 +1653,7 @@ public static class EditionSeeder
             ["Venue.OnlinePayments.Enabled"] = "true",
             ["Venue.SplitBilling.Enabled"] = "true",
             ["Venue.CustomForms.Enabled"] = "true",
+            ["Venue.GuestExperience.Enabled"] = "true",
             ["Venue.MaxFacilities"] = "-1",
             ["Venue.MaxBookableResources"] = "-1",
             ["Venue.MaxReservationsPerMonth"] = "-1",
@@ -2176,4 +2203,24 @@ public static class EditionSeeder
             FeatureValueType.Numeric => "0",
             _ => "",
         };
+
+    /// <summary>Declarative blueprint of a system edition used for catalog discovery and diffing.</summary>
+    public sealed record SystemEditionSpec(
+        string Name,
+        string DisplayNameEn,
+        string DisplayNameAr,
+        int TierLevel,
+        EditionScope Scope,
+        Func<Dictionary<string, Feature>, List<EditionFeature>> BuildFeatureValues
+    );
+
+    /// <summary>Returns the canonical 5 system editions declared by the platform.</summary>
+    public static IReadOnlyList<SystemEditionSpec> GetSystemEditionSpecs() =>
+        [
+            new("sports-starter", "Club Starter", "نادي أساسي", 0, EditionScope.Commercial, GetSportsStarterFeatureValues),
+            new("sports-pro", "Club Pro", "نادي متقدم", 1, EditionScope.Commercial, GetSportsProFeatureValues),
+            new("sports-ultra", "Arena Ultra", "أرينا الترا", 2, EditionScope.Commercial, GetSportsUltraFeatureValues),
+            new("sports-enterprise", "Enterprise Stadium", "ستاديوم المؤسسات", 3, EditionScope.Commercial, GetSportsEnterpriseFeatureValues),
+            new(InternalTenantConstants.ScripeInternalEditionName, "SCRIPE Internal", "اشتراك سكرايب الداخلي", 99, EditionScope.Internal, GetInternalSovereignFeatureValues),
+        ];
 }

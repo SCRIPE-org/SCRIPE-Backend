@@ -93,5 +93,9 @@ public sealed record WorkspaceDefinition(
     /// for any menu item inside it (Gate 5 — zero-config).
     /// Format: "workspaces.{key}.access" (e.g., "workspaces.crm.access").
     /// </summary>
-    string? RequiredPermission = null
+    string? RequiredPermission = null,
+    /// <summary>
+    /// Optional legacy workspace keys migrated to this workspace key on catalog sync.
+    /// </summary>
+    IReadOnlyList<string>? RenamedFrom = null
 );

@@ -35,5 +35,6 @@ public sealed record MenuItemDefinition(
     string? FeatureFlag = null,
     bool RequiresPlatformContext = false,
     bool RequiresTenantContext = false,
-    IReadOnlyList<MenuItemDefinition>? Children = null
+    IReadOnlyList<MenuItemDefinition>? Children = null,
+    IReadOnlyList<string>? RenamedFrom = null
 );

@@ -33,12 +33,14 @@ public static partial class MenuItemSeeder
     /// <param name="providers">All registered module menu providers.</param>
     /// <param name="logger">The logger instance.</param>
     /// <param name="ct">A cancellation token.</param>
+    /// <param name="pruneOrphans">When true, soft-retires orphaned system menu items absent from providers.</param>
     /// <returns>A task representing the asynchronous menu synchronization operation.</returns>
     public static async Task SyncFromProvidersAsync(
         IdentityDbContext context,
         IEnumerable<IModuleMenuProvider> providers,
         ILogger logger,
-        CancellationToken ct
+        CancellationToken ct,
+        bool pruneOrphans = false
     )
     {
         // Build a workspace key → DB Id map for FK resolution
@@ -48,11 +50,15 @@ public static partial class MenuItemSeeder
             .ToDictionaryAsync(w => w.Key.ToLowerInvariant(), w => w.Id, ct);
 
         // Build slug → existing MenuItem map (incl. soft-deleted for upsert safety)
-        var existingBySlug = await context
-            .MenuItems.IgnoreQueryFilters()
-            .ToDictionaryAsync(m => m.Slug.ToLowerInvariant(), ct);
+        var existingMenuItems = await context.MenuItems.IgnoreQueryFilters().ToListAsync(ct);
+        var existingBySlug = new Dictionary<string, MenuItem>(StringComparer.OrdinalIgnoreCase);
+        foreach (var item in existingMenuItems)
+        {
+            existingBySlug.TryAdd(item.Slug, item);
+        }
 
         var counter = new SyncCounter();
+        var activeSlugs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         foreach (var provider in providers)
         {
@@ -69,18 +75,31 @@ public static partial class MenuItemSeeder
                 parentId: null,
                 workspaceId: workspaceId == Guid.Empty ? null : workspaceId,
                 existingBySlug,
+                activeSlugs,
                 counter,
+                logger,
                 ct
             );
         }
 
-        if (counter.Inserted > 0 || counter.Updated > 0)
+        counter.Retired += await ReconcileOrphanMenuItemsAsync(
+            context,
+            existingMenuItems,
+            activeSlugs,
+            pruneOrphans,
+            logger,
+            ct
+        );
+
+        if (counter.Inserted > 0 || counter.Updated > 0 || counter.Renamed > 0 || counter.Retired > 0)
         {
             await context.SaveChangesAsync(ct);
             logger.LogInformation(
-                "Menu sync complete: {Inserted} inserted, {Updated} updated",
+                "Menu sync complete: {Inserted} inserted, {Updated} updated, {Renamed} renamed, {Retired} retired",
                 counter.Inserted,
-                counter.Updated
+                counter.Updated,
+                counter.Renamed,
+                counter.Retired
             );
         }
         else
@@ -163,5 +182,7 @@ public static partial class MenuItemSeeder
     {
         public int Inserted;
         public int Updated;
+        public int Renamed;
+        public int Retired;
     }
 }

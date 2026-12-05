@@ -21,7 +21,7 @@ namespace Identity.Infrastructure.Persistence.Seeding;
 /// Venue for "venue") regardless of DI registration order; all providers contribute
 /// menu items to the same workspace.
 /// </summary>
-public static class WorkspaceSeeder
+public static partial class WorkspaceSeeder
 {
     private static readonly Dictionary<string, string> PrimaryWorkspaceOwners = new(
         StringComparer.OrdinalIgnoreCase
@@ -86,12 +86,14 @@ public static class WorkspaceSeeder
     /// <param name="providers">All registered module menu providers.</param>
     /// <param name="logger">The logger instance.</param>
     /// <param name="ct">A cancellation token.</param>
+    /// <param name="pruneOrphans">When true, soft-retires orphaned system workspaces absent from providers.</param>
     /// <returns>A task representing the asynchronous synchronization operation.</returns>
     public static async Task SyncAsync(
         IdentityDbContext context,
         IEnumerable<IModuleMenuProvider> providers,
         ILogger logger,
-        CancellationToken ct
+        CancellationToken ct,
+        bool pruneOrphans = false
     )
     {
         // Collect unique workspace definitions deterministically by primary owner.
@@ -106,153 +108,90 @@ public static class WorkspaceSeeder
         // Load existing workspaces (including soft-deleted for upsert safety)
         var existingWorkspaces = await context.Workspaces.IgnoreQueryFilters().ToListAsync(ct);
 
-        var existingByKey = existingWorkspaces.ToDictionary(
-            w => w.Key,
-            StringComparer.OrdinalIgnoreCase
-        );
+        var existingByKey = new Dictionary<string, Workspace>(StringComparer.OrdinalIgnoreCase);
+        foreach (var ws in existingWorkspaces)
+        {
+            existingByKey.TryAdd(ws.Key, ws);
+        }
 
         var inserted = 0;
         var updated = 0;
+        var renamed = 0;
+        var retired = 0;
+        var now = DateTime.UtcNow;
 
         foreach (var def in definitions)
         {
+            if (
+                !existingByKey.ContainsKey(def.Key)
+                && def.RenamedFrom is { Count: > 0 }
+                && TryFindOldWorkspace(def.RenamedFrom, existingByKey, out var renameSource)
+            )
+            {
+                var oldKey = renameSource!.Key;
+                existingByKey.Remove(oldKey);
+                renameSource.Key = def.Key;
+                renameSource.ModifiedAt = now;
+                existingByKey[def.Key] = renameSource;
+                renamed++;
+                logger.LogInformation(
+                    "WorkspaceSeeder: renamed system workspace '{OldKey}' -> '{NewKey}' preserving menu links.",
+                    oldKey,
+                    def.Key
+                );
+            }
+
             if (existingByKey.TryGetValue(def.Key, out var existing))
             {
-                // Only update system-managed workspaces (preserve admin customizations)
-                if (!existing.IsSystem)
-                    continue;
-
-                var changed = false;
-
-                if (existing.NameEn != def.NameEn)
+                if (existing.IsSystem && ReconcileExistingWorkspace(existing, def, now))
                 {
-                    existing.NameEn = def.NameEn;
-                    changed = true;
-                }
-                if (existing.NameAr != def.NameAr)
-                {
-                    existing.NameAr = def.NameAr;
-                    changed = true;
-                }
-                if (existing.Icon != def.Icon)
-                {
-                    existing.Icon = def.Icon;
-                    changed = true;
-                }
-                if (existing.SortOrder != def.SortOrder)
-                {
-                    existing.SortOrder = def.SortOrder;
-                    changed = true;
-                }
-
-                // Only update colors if explicitly declared by the provider (non-null overrides defaults)
-                if (def.ColorHue.HasValue && existing.ColorHue != def.ColorHue)
-                {
-                    existing.ColorHue = def.ColorHue;
-                    changed = true;
-                }
-                if (def.ColorChroma.HasValue && existing.ColorChroma != def.ColorChroma)
-                {
-                    existing.ColorChroma = def.ColorChroma;
-                    changed = true;
-                }
-
-                // Sync workspace type classification (admin vs module)
-                var targetType =
-                    def.Type == Core.Application.Abstractions.Seeding.WorkspaceType.Module
-                        ? Identity.Domain.Entities.WorkspaceType.Module
-                        : Identity.Domain.Entities.WorkspaceType.Admin;
-                if (existing.Type != targetType)
-                {
-                    existing.Type = targetType;
-                    changed = true;
-                }
-
-                if (existing.FeatureFlag != def.FeatureFlag)
-                {
-                    existing.FeatureFlag = def.FeatureFlag;
-                    changed = true;
-                }
-
-                if (existing.HomeRoute != def.HomeRoute)
-                {
-                    existing.HomeRoute = def.HomeRoute;
-                    changed = true;
-                }
-
-                if (existing.PlatformHomeRoute != def.PlatformHomeRoute)
-                {
-                    existing.PlatformHomeRoute = def.PlatformHomeRoute;
-                    changed = true;
-                }
-
-                // Sync RequiredPermission (Gate 4 — explicit workspace access permission)
-                if (existing.RequiredPermission != def.RequiredPermission)
-                {
-                    existing.RequiredPermission = def.RequiredPermission;
-                    changed = true;
-                }
-
-                // Sync context scope (Both / PlatformOnly / TenantOnly)
-                var targetContextScope = (Identity.Domain.Entities.WorkspaceContextScope)
-                    (int)def.ContextScope;
-                if (existing.ContextScope != targetContextScope)
-                {
-                    existing.ContextScope = targetContextScope;
-                    changed = true;
-                }
-
-                // Restore soft-deleted system workspaces
-                if (existing.IsDeleted)
-                {
-                    existing.IsDeleted = false;
-                    existing.DeletedAt = null;
-                    changed = true;
-                }
-
-                if (changed)
                     updated++;
+                }
             }
             else
             {
-                // New workspace declared by a provider
-                var workspace = new Workspace
-                {
-                    Id = Guid.NewGuid(),
-                    Key = def.Key,
-                    NameEn = def.NameEn,
-                    NameAr = def.NameAr,
-                    Icon = def.Icon,
-                    SortOrder = def.SortOrder,
-                    Type =
-                        def.Type == Core.Application.Abstractions.Seeding.WorkspaceType.Module
-                            ? Identity.Domain.Entities.WorkspaceType.Module
-                            : Identity.Domain.Entities.WorkspaceType.Admin,
-                    IsSystem = true,
-                    IsEnabled = true,
-                    ColorHue = def.ColorHue,
-                    ColorChroma = def.ColorChroma,
-                    FeatureFlag = def.FeatureFlag,
-                    HomeRoute = def.HomeRoute,
-                    PlatformHomeRoute = def.PlatformHomeRoute,
-                    ContextScope = (Identity.Domain.Entities.WorkspaceContextScope)
-                        (int)def.ContextScope,
-                    RequiredPermission = def.RequiredPermission,
-                    CreatedAt = DateTime.UtcNow,
-                };
-
+                var workspace = CreateWorkspace(def, now);
                 await context.Workspaces.AddAsync(workspace, ct);
+                existingByKey[workspace.Key] = workspace;
                 inserted++;
+            }
+
+            if (
+                def.RenamedFrom is { Count: > 0 }
+                && existingByKey.TryGetValue(def.Key, out var activeWorkspace)
+            )
+            {
+                retired += await MergeAndRetireOldWorkspacesAsync(
+                    context,
+                    def.RenamedFrom,
+                    activeWorkspace,
+                    existingByKey,
+                    now,
+                    ct
+                );
             }
         }
 
-        if (inserted > 0 || updated > 0)
+        var activeKeys = definitions.Select(d => d.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        retired += await ReconcileOrphanWorkspacesAsync(
+            context,
+            existingWorkspaces,
+            activeKeys,
+            pruneOrphans,
+            now,
+            logger,
+            ct
+        );
+
+        if (inserted > 0 || updated > 0 || renamed > 0 || retired > 0)
         {
             await context.SaveChangesAsync(ct);
             logger.LogInformation(
-                "Workspace sync complete: {Inserted} inserted, {Updated} updated, {Total} total",
+                "Workspace sync complete: {Inserted} inserted, {Updated} updated, {Renamed} renamed, {Retired} retired, {Total} total",
                 inserted,
                 updated,
+                renamed,
+                retired,
                 definitions.Count
             );
         }
