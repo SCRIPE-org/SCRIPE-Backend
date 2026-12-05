@@ -1,3 +1,8 @@
 # Gitleaks ignore list for verified non-secret false positives in PR commits
 # Comment line describing Leaves/IdempotencyKey seeding counts in HrmsDevDataSeeder.OperationalModules.cs:528
 6b4898588d3d8e340a8b1102d85b21c370aecee1:src/Modules/Hrms/Hrms.Infrastructure/Persistence/Seeding/HrmsDevDataSeeder.OperationalModules.cs:generic-api-key:528
+
+# Synthetic test-fixture keys in historical commits (88e5ef23b, 65a54e7aa)
+88e5ef23b30b47fcceb5e791a80166c06a7d1b84:tests/Identity.Application.Tests/Auth/TotpReplayWindowAndLockingTests.cs:generic-api-key:54
+88e5ef23b30b47fcceb5e791a80166c06a7d1b84:tests/Identity.Application.Tests/Auth/PasswordRecoveryCommandHandlerTests.cs:generic-api-key:482
+65a54e7aa186287f1e83fd162718b094e87966a6:tests/PartyKernel.Application.Tests/CrossModule/PartyKernelContractIntegrityTests.cs:generic-api-key:94
