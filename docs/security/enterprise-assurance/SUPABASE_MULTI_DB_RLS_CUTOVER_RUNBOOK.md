@@ -489,7 +489,7 @@ scripe db rls apply --all -e production --mode enforce --confirm
 ### Pre-Flight Prerequisites (Before Phase 1)
 - [ ] Capture a verified Supabase backup / restore point (`scripe db backup --all -e production` or Supabase Dashboard snapshot).
 - [ ] Confirm CI gates pass on the release commit: `scripe build backend` (`0` errors), `scripe arch-check --target backend` (`0` criticals across `BE-043`, `BE-044`, `BE-045`), `scripe db diff --all-providers` (`0` drift), and `Category=RlsVerification` PostgreSQL integration suite (`100%` pass).
-- [ ] Confirm any pending Tier C denormalization migrations (`Integrations`, `Entitlements`, `Compliance`, `Identity`) have been applied via `scripe db update --all -e production` over `:5432` (`postgres`) before applying RLS policies.
+- [ ] Confirm any pending Tier C denormalization migrations (`Integrations`, `Entitlements`, `Compliance`, `Identity` — generated cleanly via `scripe db add-migration` with zero raw SQL) have been applied via `scripe db update --all -e production` over `:5432` (`postgres`), and run `scripe db seed -e production` (executing the EF Core LINQ Tier C backfill seeders and orphan guards) before applying RLS policies.
 
 ---
 
