@@ -1,4 +1,6 @@
+using Core.Domain.RowLevelSecurity;
 using Core.Infrastructure.Persistence;
+using Core.Infrastructure.RowLevelSecurity;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 using Microsoft.EntityFrameworkCore;
@@ -25,11 +27,14 @@ public class AdminPasskeyRepository : Repository<AdminPasskey, Guid>, IAdminPass
         if (string.IsNullOrWhiteSpace(credentialId))
             return null;
 
+        using var _ = BeginPreAuth(nameof(GetByCredentialIdAsync));
+
         var (b64Url, standardPadded, standardUnpadded, b64UrlPadded, raw) = NormalizeCredentialId(
             credentialId
         );
 
         return await AsQueryable()
+            .IgnoreQueryFilters()
             .FirstOrDefaultAsync(
                 p =>
                     !p.IsDeleted
@@ -51,6 +56,7 @@ public class AdminPasskeyRepository : Repository<AdminPasskey, Guid>, IAdminPass
     )
     {
         return await AsQueryable()
+            .IgnoreQueryFilters()
             .Where(p => p.AdminId == adminId && !p.IsDeleted)
             .OrderByDescending(p => p.CreatedAt)
             .ToListAsync(ct);
@@ -65,11 +71,14 @@ public class AdminPasskeyRepository : Repository<AdminPasskey, Guid>, IAdminPass
         if (string.IsNullOrWhiteSpace(credentialId))
             return false;
 
+        using var _ = BeginPreAuth(nameof(CredentialExistsAsync));
+
         var (b64Url, standardPadded, standardUnpadded, b64UrlPadded, raw) = NormalizeCredentialId(
             credentialId
         );
 
         return await AsNoTracking()
+            .IgnoreQueryFilters()
             .AnyAsync(
                 p =>
                     !p.IsDeleted
@@ -114,10 +123,24 @@ public class AdminPasskeyRepository : Repository<AdminPasskey, Guid>, IAdminPass
         CancellationToken ct = default
     )
     {
-        return await AsQueryable().Where(p => p.AdminId == adminId && !p.IsDeleted).ToListAsync(ct);
+        using var _ = BeginPreAuth(nameof(GetByAdminUserHandleAsync));
+        return await AsQueryable()
+            .IgnoreQueryFilters()
+            .Where(p => p.AdminId == adminId && !p.IsDeleted)
+            .ToListAsync(ct);
     }
 
     /// <inheritdoc />
-    public Task<int> CountByAdminIdAsync(Guid adminId, CancellationToken ct = default) =>
-        AsNoTracking().CountAsync(p => p.AdminId == adminId && !p.IsDeleted, ct);
+    public async Task<int> CountByAdminIdAsync(Guid adminId, CancellationToken ct = default)
+    {
+        return await AsNoTracking()
+            .IgnoreQueryFilters()
+            .CountAsync(p => p.AdminId == adminId && !p.IsDeleted, ct);
+    }
+
+    private static IDisposable BeginPreAuth(string operation) =>
+        RlsElevationScope.BeginAmbient(
+            RlsElevationReason.PreAuthLookup,
+            $"AdminPasskeyRepository.{operation}"
+        );
 }

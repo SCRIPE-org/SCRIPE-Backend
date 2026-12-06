@@ -16,6 +16,7 @@ public partial class AdminRepository
         CancellationToken ct = default
     )
     {
+        using var _ = BeginPreAuthLookup("AdminRepository.TryIncrementSetupTokenFailedAttempts");
         var now = DateTime.UtcNow;
         if (IsInMemoryProvider())
         {
@@ -72,6 +73,7 @@ public partial class AdminRepository
         CancellationToken ct = default
     )
     {
+        using var _ = BeginPreAuthLookup("AdminRepository.TryConsumeSetupToken");
         if (IsInMemoryProvider())
         {
             var admin = await Context

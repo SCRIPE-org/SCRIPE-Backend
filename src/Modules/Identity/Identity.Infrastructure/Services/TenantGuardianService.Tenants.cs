@@ -1,6 +1,8 @@
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Entities;
+using Core.Domain.RowLevelSecurity;
+using Core.Infrastructure.RowLevelSecurity;
 using Identity.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 
@@ -78,8 +80,17 @@ public partial class TenantGuardianService
         );
     }
 
+    private IDisposable BeginGuardianReadScope(string operation) =>
+        _rlsElevation?.Begin(RlsElevationReason.IdentityResolution, operation)
+        ?? RlsElevationScope.BeginAmbient(RlsElevationReason.IdentityResolution, operation);
+
+    private IDisposable BeginGuardianWriteScope(string operation) =>
+        _rlsElevation?.Begin(RlsElevationReason.PlatformCrossTenant, operation)
+        ?? RlsElevationScope.BeginAmbient(RlsElevationReason.PlatformCrossTenant, operation);
+
     private async Task<bool> IsInternalTenantAsync(Guid tenantId, CancellationToken ct)
     {
+        using var rlsScope = BeginGuardianReadScope("TenantGuardianService.IsInternalTenant");
         return await _db
             .Tenants.AsNoTracking()
             .IgnoreQueryFilters()

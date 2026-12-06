@@ -15,6 +15,7 @@ public partial class UserRepository
         CancellationToken ct = default
     )
     {
+        using var _ = BeginPreAuthLookup("UserRepository.GetByEmailForVerification");
         var normalized = email.Trim().ToLowerInvariant();
         var query = AsQueryable()
             .IgnoreQueryFilters()
@@ -48,6 +49,7 @@ public partial class UserRepository
         CancellationToken ct = default
     )
     {
+        using var _ = BeginPreAuthLookup("UserRepository.GetByPhoneForVerification");
         var normalized = phoneNumber.Trim();
         var query = AsQueryable()
             .IgnoreQueryFilters()

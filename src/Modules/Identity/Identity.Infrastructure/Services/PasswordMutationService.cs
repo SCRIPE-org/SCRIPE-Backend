@@ -1,6 +1,8 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Core.Domain.RowLevelSecurity;
+using Core.Infrastructure.RowLevelSecurity;
 using Identity.Application.Abstractions;
 using Identity.Domain.Entities;
 using Identity.Domain.Enums;
@@ -217,6 +219,9 @@ public sealed partial class PasswordMutationService : IPasswordMutationService
             );
         }
 
+        using var rlsScope = BeginPreAuthScopeIfUnauthenticated(
+            "PasswordMutationService.MutateAdminPasswordAsync"
+        );
         if (options.RevokeAllSessions)
         {
             await _refreshTokenRepository.RevokeAllForAdminAsync(

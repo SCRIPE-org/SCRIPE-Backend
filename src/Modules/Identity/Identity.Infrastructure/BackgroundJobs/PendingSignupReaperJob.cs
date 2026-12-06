@@ -1,5 +1,8 @@
+using Core.Application.RowLevelSecurity;
 using Core.Domain.Abstractions;
+using Core.Domain.RowLevelSecurity;
 using Core.Infrastructure.BackgroundJobs;
+using Core.Infrastructure.RowLevelSecurity;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Configuration;
@@ -31,7 +34,8 @@ public class PendingSignupReaperJob(
     ITenantRepository tenantRepository,
     IUnitOfWork unitOfWork,
     IConfiguration configuration,
-    ILogger<PendingSignupReaperJob> logger
+    ILogger<PendingSignupReaperJob> logger,
+    IRlsElevationScope? rlsElevation = null
 ) : IAutoRegisteredJob
 {
     /// <inheritdoc />
@@ -43,6 +47,15 @@ public class PendingSignupReaperJob(
     /// <inheritdoc />
     public async Task ExecuteAsync(CancellationToken ct = default)
     {
+        using var rlsScope =
+            rlsElevation?.Begin(
+                RlsElevationReason.BackgroundJob,
+                "PendingSignupReaperJob.Execute"
+            )
+            ?? RlsElevationScope.BeginAmbient(
+                RlsElevationReason.BackgroundJob,
+                "PendingSignupReaperJob.Execute"
+            );
         var pendingTtlHours = configuration.GetValue<int>("Signup:PendingTtlHours", 24);
         var orphanTtlHours = configuration.GetValue<int>("Signup:OrphanTtlHours", 1);
 

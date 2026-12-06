@@ -1,4 +1,6 @@
 using System.Security.Claims;
+using Core.Domain.RowLevelSecurity;
+using Core.Infrastructure.RowLevelSecurity;
 using Core.Infrastructure.Security;
 using Identity.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -38,6 +40,10 @@ public static partial class DependencyInjection
             using var scope = context.HttpContext.RequestServices.CreateScope();
             var dbContext = scope.ServiceProvider.GetRequiredService<IdentityDbContext>();
             var ct = context.HttpContext.RequestAborted;
+            using var _ = RlsElevationScope.BeginAmbient(
+                RlsElevationReason.PreAuthLookup,
+                "JwtTokenValidation.ValidateAccountStatus"
+            );
 
             if (PluginTokenValidationGuard.IsPluginToken(context.Principal))
             {

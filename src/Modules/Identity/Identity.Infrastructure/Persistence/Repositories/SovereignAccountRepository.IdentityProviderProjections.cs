@@ -17,6 +17,7 @@ public sealed partial class SovereignAccountRepository
         CancellationToken ct = default
     )
     {
+        using var _ = BeginSovereignScope(nameof(GetIdentityProvidersWithLinksAsync));
         // Honour the tenant's identityProviderMode: "custom" hides inherited global providers.
         var customMode =
             tenantId.HasValue

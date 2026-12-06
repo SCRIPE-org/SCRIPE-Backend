@@ -1,4 +1,6 @@
+using Core.Domain.RowLevelSecurity;
 using Core.Infrastructure.Persistence;
+using Core.Infrastructure.RowLevelSecurity;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 using Identity.Domain.Specifications;
@@ -31,6 +33,7 @@ public partial class ExternalLoginRepository
         CancellationToken ct = default
     )
     {
+        using var _ = BeginPreAuth(nameof(GetByProviderAsync));
         return await AsNoTracking()
             .Include(e => e.Admin)
             .Include(e => e.User)
@@ -99,4 +102,10 @@ public partial class ExternalLoginRepository
     {
         return await AsNoTracking().Where(new ExternalLoginByUserSpec(userId)).CountAsync(ct);
     }
+
+    private static IDisposable BeginPreAuth(string operation) =>
+        RlsElevationScope.BeginAmbient(
+            RlsElevationReason.PreAuthLookup,
+            $"ExternalLoginRepository.{operation}"
+        );
 }

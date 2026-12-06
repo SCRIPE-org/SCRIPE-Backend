@@ -1,4 +1,6 @@
+using Core.Domain.RowLevelSecurity;
 using Core.Infrastructure.Persistence;
+using Core.Infrastructure.RowLevelSecurity;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 using Microsoft.EntityFrameworkCore;
@@ -25,6 +27,7 @@ public class WebAuthnChallengeRepository
         CancellationToken ct = default
     )
     {
+        using var _ = BeginPreAuth(nameof(GetValidChallengeAsync));
         return await AsQueryable()
             .Where(c =>
                 c.AdminId == adminId
@@ -43,6 +46,7 @@ public class WebAuthnChallengeRepository
         CancellationToken ct = default
     )
     {
+        using var _ = BeginPreAuth(nameof(GetByChallengeAsync));
         return await AsQueryable()
             .Where(c =>
                 c.Challenge == challengeBase64
@@ -57,6 +61,7 @@ public class WebAuthnChallengeRepository
     /// <inheritdoc />
     public async Task MarkAsUsedAsync(Guid challengeId, CancellationToken ct = default)
     {
+        using var _ = BeginPreAuth(nameof(MarkAsUsedAsync));
         var challenge = await GetByIdAsync(challengeId, ct);
         if (challenge != null)
         {
@@ -67,6 +72,10 @@ public class WebAuthnChallengeRepository
     /// <inheritdoc />
     public async Task<int> DeleteExpiredAsync(CancellationToken ct = default)
     {
+        using var _ = RlsElevationScope.BeginAmbient(
+            RlsElevationReason.BackgroundJob,
+            "WebAuthnChallengeRepository.DeleteExpiredAsync"
+        );
         var expired = await AsQueryable()
             .Where(c => c.ExpiresAt < DateTime.UtcNow || c.IsUsed)
             .ToListAsync(ct);
@@ -87,6 +96,7 @@ public class WebAuthnChallengeRepository
         CancellationToken ct = default
     )
     {
+        using var _ = BeginPreAuth(nameof(ConsumeAtomicallyAsync));
         var now = DateTime.UtcNow;
         var normalizedOrigin = string.IsNullOrWhiteSpace(origin)
             ? null
@@ -188,4 +198,10 @@ public class WebAuthnChallengeRepository
 
         return query.OrderByDescending(c => c.CreatedAt);
     }
+
+    private static IDisposable BeginPreAuth(string operation) =>
+        RlsElevationScope.BeginAmbient(
+            RlsElevationReason.PreAuthLookup,
+            $"WebAuthnChallengeRepository.{operation}"
+        );
 }
