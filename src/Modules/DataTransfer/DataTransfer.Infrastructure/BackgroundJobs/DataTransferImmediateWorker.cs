@@ -1,5 +1,8 @@
 using System.Collections.Concurrent;
 using System.Threading.Channels;
+using Core.Application.RowLevelSecurity;
+using Core.Domain.RowLevelSecurity;
+using Core.Infrastructure.RowLevelSecurity;
 using DataTransfer.Application.Abstractions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -93,6 +96,15 @@ public sealed class DataTransferImmediateWorker(
             try
             {
                 using var scope = serviceProvider.CreateScope();
+                using var rlsScope =
+                    scope.ServiceProvider.GetService<IRlsElevationScope>()?.Begin(
+                        RlsElevationReason.BackgroundJob,
+                        "DataTransferImmediateWorker.ExecuteAsync"
+                    )
+                    ?? RlsElevationScope.BeginAmbient(
+                        RlsElevationReason.BackgroundJob,
+                        "DataTransferImmediateWorker.ExecuteAsync"
+                    );
                 var orchestrator =
                     scope.ServiceProvider.GetRequiredService<IDataExchangeOrchestrator>();
                 await orchestrator.ProcessSingleJobAsync(jobId, stoppingToken);

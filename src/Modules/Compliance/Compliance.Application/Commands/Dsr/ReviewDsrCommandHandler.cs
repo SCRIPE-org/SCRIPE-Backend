@@ -4,6 +4,8 @@ using Compliance.Domain.Enums;
 using Compliance.Domain.Interfaces;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.RowLevelSecurity;
+using Core.Domain.RowLevelSecurity;
 
 namespace Compliance.Application.Commands.Dsr;
 
@@ -14,16 +16,17 @@ namespace Compliance.Application.Commands.Dsr;
 public sealed class ReviewDsrCommandHandler(
     IDataSubjectRequestRepository dsrRepo,
     IComplianceUnitOfWork uow,
-    ICurrentUser currentUser
+    ICurrentUser currentUser,
+    IRlsElevationScope? rlsElevation = null
 ) : IRequestHandler<ReviewDsrCommand, Result>
 {
     public async Task<Result> Handle(ReviewDsrCommand request, CancellationToken ct)
     {
-        // SECURITY: GetWithHistoryForUpdateAsync deliberately bypasses the tenant filter
-        // (IgnoreQueryFilters) so the DSR background jobs (which run with no HttpContext/tenant
-        // context) can reach every tenant's rows. This handler runs on an authenticated HTTP
-        // request path instead, so it must re-check ownership itself — the repository method
-        // gives it no such guarantee.
+        // Elevate ONLY for verified platform administrators; tenant-scoped callers execute
+        // under standard fail-closed RLS in addition to ComplianceTenantScopeHelper.CanAccessDsr.
+        using var rlsScope = ComplianceTenantScopeHelper.IsPlatformCaller(currentUser)
+            ? rlsElevation?.Begin(RlsElevationReason.ComplianceDsr, "ReviewDsr.PlatformCaller")
+            : null;
         var dsr = await dsrRepo.GetWithHistoryForUpdateAsync(request.DsrId, ct);
         if (dsr is null || !ComplianceTenantScopeHelper.CanAccessDsr(currentUser, dsr.TenantId))
             return Result.Failure(Error.NotFound("DSR not found"));

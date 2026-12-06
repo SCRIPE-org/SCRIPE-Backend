@@ -1,8 +1,11 @@
 // FILE-EXCEPTION: file length
 using Core.Application.Abstractions;
+using Core.Application.RowLevelSecurity;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Core.Domain.Enums;
+using Core.Domain.RowLevelSecurity;
+using Core.Infrastructure.RowLevelSecurity;
 using Integrations.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -15,15 +18,25 @@ public sealed class WebhookRepository : IWebhookRepository
 {
     private readonly IntegrationsDbContext _db;
     private readonly ITenantHierarchyService _tenantHierarchyService;
+    private readonly IRlsElevationScope? _rlsElevation;
+    private readonly ICurrentUser? _currentUser;
 
     public WebhookRepository(
         IntegrationsDbContext db,
-        ITenantHierarchyService tenantHierarchyService
+        ITenantHierarchyService tenantHierarchyService,
+        IRlsElevationScope? rlsElevation = null,
+        ICurrentUser? currentUser = null
     )
     {
         _db = db;
         _tenantHierarchyService = tenantHierarchyService;
+        _rlsElevation = rlsElevation;
+        _currentUser = currentUser;
     }
+
+    private IDisposable BeginElevation(RlsElevationReason reason, string operation) =>
+        _rlsElevation?.Begin(reason, operation)
+        ?? RlsElevationScope.BeginAmbient(reason, operation);
 
     public async Task<WebhookSubscription?> GetByIdAsync(Guid id, CancellationToken ct) =>
         await _db.WebhookSubscriptions.FirstOrDefaultAsync(s => s.Id == id && !s.IsDeleted, ct);
@@ -31,20 +44,31 @@ public sealed class WebhookRepository : IWebhookRepository
     public async Task<WebhookSubscription?> GetByIdIgnoreFiltersAsync(
         Guid id,
         CancellationToken ct = default
-    ) =>
-        await _db
+    )
+    {
+        using var rlsScope = BeginElevation(
+            RlsElevationReason.BackgroundJob,
+            "WebhookRepository.GetByIdIgnoreFilters"
+        );
+        return await _db
             .WebhookSubscriptions.IgnoreQueryFilters()
             .FirstOrDefaultAsync(s => s.Id == id && !s.IsDeleted, ct);
+    }
 
     public async Task<List<WebhookSubscription>> GetActiveByEventAsync(
         string eventType,
         CancellationToken ct
     )
     {
+        using var rlsScope = BeginElevation(
+            RlsElevationReason.BackgroundJob,
+            "WebhookRepository.GetActiveByEvent"
+        );
         // Client-side evaluation for Events JSON array filter
         // since EF can't translate JSON array contains natively.
         var allActive = await _db
-            .WebhookSubscriptions.AsNoTracking()
+            .WebhookSubscriptions.IgnoreQueryFilters()
+            .AsNoTracking()
             .Where(s => s.IsActive && !s.IsDeleted)
             .ToListAsync(ct);
 
@@ -239,6 +263,10 @@ public sealed class WebhookRepository : IWebhookRepository
         // subscription lookup in this same job (see WebhookRetryJob.cs). This job re-derives
         // and re-checks the subscription itself (via GetByIdIgnoreFiltersAsync) before acting,
         // so bypassing here is safe.
+        using var rlsScope = BeginElevation(
+            RlsElevationReason.BackgroundJob,
+            "WebhookRepository.GetDueRetries"
+        );
         return await _db
             .WebhookDeliveryLogs.IgnoreQueryFilters()
             .Where(l =>
@@ -367,6 +395,22 @@ public sealed class WebhookRepository : IWebhookRepository
         CancellationToken ct
     )
     {
+        var isAuthorizedPlatformGlobal =
+            !scopeTenantId.HasValue
+            && (
+                _currentUser is null
+                || (
+                    _currentUser.IsSystemProtectedAdmin
+                    && !_currentUser.ClaimTenantId.HasValue
+                    && !_currentUser.EffectiveTenantId.HasValue
+                )
+            );
+        using var rlsScope = isAuthorizedPlatformGlobal
+            ? BeginElevation(
+                RlsElevationReason.PlatformCrossTenant,
+                "WebhookRepository.GetHealthSummary"
+            )
+            : null;
         var subsQuery = _db.WebhookSubscriptions.AsNoTracking().Where(s => !s.IsDeleted);
 
         if (scopeTenantId.HasValue)
@@ -458,6 +502,10 @@ public sealed class WebhookRepository : IWebhookRepository
         // ever touch global-scope subscriptions' logs. This job's whole purpose is a
         // system-wide sweep across every tenant, so bypassing here is correct, not just safe.
         // NEVER delete Retrying or DeadLettered — only Delivered and Pending (completed)
+        using var rlsScope = BeginElevation(
+            RlsElevationReason.BackgroundJob,
+            "WebhookRepository.CleanupOldLogs"
+        );
         return await _db
             .WebhookDeliveryLogs.IgnoreQueryFilters()
             .Where(l =>

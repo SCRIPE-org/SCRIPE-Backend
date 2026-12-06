@@ -3,6 +3,8 @@ using Compliance.Domain.Enums;
 using Compliance.Domain.Interfaces;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.RowLevelSecurity;
+using Core.Domain.RowLevelSecurity;
 
 namespace Compliance.Application.Commands.Dsr;
 
@@ -13,16 +15,20 @@ namespace Compliance.Application.Commands.Dsr;
 public sealed class ConfirmErasureCommandHandler(
     IDataSubjectRequestRepository dsrRepo,
     IComplianceUnitOfWork uow,
-    ICurrentUser currentUser
+    ICurrentUser currentUser,
+    IRlsElevationScope? rlsElevation = null
 ) : IRequestHandler<ConfirmErasureCommand, Result>
 {
     public async Task<Result> Handle(ConfirmErasureCommand request, CancellationToken ct)
     {
-        // SECURITY: see ReviewDsrCommandHandler — GetWithHistoryForUpdateAsync bypasses the
-        // tenant filter for the background-job callers it's primarily built for; an
-        // HTTP-request-path handler like this one must re-check ownership itself. This gate
-        // also chains into real cross-tenant data anonymization via DsrExecutionJob once
-        // ErasureConfirmed is set, so this check matters beyond just this one row.
+        // Elevate ONLY for verified platform administrators; tenant-scoped callers execute
+        // under standard fail-closed RLS in addition to ComplianceTenantScopeHelper.CanAccessDsr.
+        using var rlsScope = ComplianceTenantScopeHelper.IsPlatformCaller(currentUser)
+            ? rlsElevation?.Begin(
+                RlsElevationReason.ComplianceDsr,
+                "ConfirmErasure.PlatformCaller"
+            )
+            : null;
         var dsr = await dsrRepo.GetWithHistoryForUpdateAsync(request.DsrId, ct);
         if (dsr is null || !ComplianceTenantScopeHelper.CanAccessDsr(currentUser, dsr.TenantId))
             return Result.Failure(Error.NotFound("DSR not found"));

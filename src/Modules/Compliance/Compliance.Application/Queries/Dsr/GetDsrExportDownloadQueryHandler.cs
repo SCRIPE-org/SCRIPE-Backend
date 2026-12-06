@@ -1,8 +1,11 @@
 using System.Text;
+using Compliance.Application.Common;
 using Compliance.Application.DTOs;
 using Compliance.Domain.Interfaces;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.RowLevelSecurity;
+using Core.Domain.RowLevelSecurity;
 
 namespace Compliance.Application.Queries.Dsr;
 
@@ -13,7 +16,8 @@ namespace Compliance.Application.Queries.Dsr;
 /// </summary>
 public sealed class GetDsrExportDownloadQueryHandler(
     IDataSubjectRequestRepository dsrRepo,
-    ICurrentUser currentUser
+    ICurrentUser currentUser,
+    IRlsElevationScope? rlsElevation = null
 ) : IRequestHandler<GetDsrExportDownloadQuery, Result<ReportFileDownload>>
 {
     public async Task<Result<ReportFileDownload>> Handle(
@@ -21,18 +25,17 @@ public sealed class GetDsrExportDownloadQueryHandler(
         CancellationToken ct
     )
     {
+        var isPlatformCaller = ComplianceTenantScopeHelper.IsPlatformCaller(currentUser);
+        using var rlsScope = isPlatformCaller
+            ? rlsElevation?.Begin(
+                RlsElevationReason.ComplianceDsr,
+                "GetDsrExportDownload.PlatformCaller"
+            )
+            : null;
+
         var dsr = await dsrRepo.GetByIdAsync(request.DsrId, ct);
         if (dsr is null)
             return Result.Failure<ReportFileDownload>(Error.NotFound("DSR not found"));
-
-        // request.TenantId collapses to null both for a true super admin AND for an ordinary
-        // null-tenant admin (see ComplianceDsrController's `IsSuperAdmin ? null : TenantId`), so
-        // the null branch has to re-check the caller directly rather than trust that collapse.
-        var isPlatformCaller =
-            !currentUser.ClaimTenantId.HasValue
-            && !currentUser.EffectiveTenantId.HasValue
-            && !currentUser.IsMembershipContext
-            && (currentUser.IsSystemProtectedAdmin || currentUser.IsSuperAdmin);
 
         if (request.TenantId.HasValue)
         {
