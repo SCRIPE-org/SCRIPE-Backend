@@ -4,9 +4,11 @@ using Core.Application.Abstractions.Payment;
 using Core.Application.Common;
 using Core.Application.Helpers;
 using Core.Application.Localization;
+using Core.Application.RowLevelSecurity;
 using Core.Application.Settings;
 using Core.Domain.Abstractions;
 using Core.Domain.Enums;
+using Core.Domain.RowLevelSecurity;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.Commands.Subscriptions.AssignEdition;
 using Entitlements.Application.Constants;
@@ -19,21 +21,9 @@ using Microsoft.Extensions.Options;
 namespace Entitlements.Application.Commands.Subscriptions.AssignEditionSelfService;
 
 /// <summary>
-/// Phase 2 of the self-service signup saga.
-///
-/// FREE → delegates to <see cref="AssignEditionCommandHandler"/> directly (bypasses the
-/// AstraFlow pipeline so IRequireFeature is skipped — the tenant has no subscription yet).
-///
-/// TRIAL/CHECKOUT → the webhook-activated path:
-///   1. Subscription created with Status=PendingPayment, IsActive=false (NOTHING active yet).
-///   2. Stripe Checkout Session: mode=subscription, the pre-synced StripePriceId,
-///      allow_promotion_codes=true (promo codes are entered ONLY on Stripe's page — R5),
-///      subscription_data.trial_period_days for trials (card collected, $0 first invoice),
-///      success_url={FE}/signup/finalize?session_id={CHECKOUT_SESSION_ID}.
-///   3. CheckoutSessionId stored on the subscription — the R9 correlation key the webhook
-///      matches; the signupRef is NEVER sent to Stripe.
-///   4. Gateway failure → compensation: the just-created subscription is soft-deleted and
-///      the command fails, so the Host can compensate the Phase-1 tenant (R2).
+/// Phase 2 of the self-service signup saga: FREE delegates to <see cref="AssignEditionCommandHandler"/>;
+/// TRIAL/CHECKOUT creates a PendingPayment subscription and Stripe/Paymob hosted checkout session
+/// (with soft-delete compensation on gateway failure).
 /// </summary>
 public sealed class AssignEditionSelfServiceCommandHandler(
     AssignEditionCommandHandler coreHandler,
@@ -47,7 +37,9 @@ public sealed class AssignEditionSelfServiceCommandHandler(
     IOptions<SignupSettings> signupSettings,
     IOptions<BrandingSettings> branding,
     ILogger<AssignEditionSelfServiceCommandHandler> logger,
-    ITenantInfoResolver? tenantInfoResolver = null
+    ITenantInfoResolver? tenantInfoResolver = null,
+    ICurrentUser? currentUser = null,
+    IRlsElevationScope? rlsElevation = null
 ) : IRequestHandler<AssignEditionSelfServiceCommand, Result<SelfServiceAssignResult>>
 {
     public async Task<Result<SelfServiceAssignResult>> Handle(
@@ -55,6 +47,12 @@ public sealed class AssignEditionSelfServiceCommandHandler(
         CancellationToken ct
     )
     {
+        using var rlsScope = currentUser?.IsAuthenticated == true
+            ? null
+            : rlsElevation?.Begin(
+                RlsElevationReason.PreAuthLookup,
+                "AssignEditionSelfServiceCommandHandler.Handle"
+            );
         var mode = (request.CheckoutMode ?? "free").ToLowerInvariant();
 
         if (mode == "contact-sales")

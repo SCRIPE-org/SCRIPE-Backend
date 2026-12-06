@@ -4,7 +4,9 @@ using System.Threading.Tasks;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Payment;
 using Core.Application.Common;
+using Core.Application.RowLevelSecurity;
 using Core.Domain.Enums;
+using Core.Domain.RowLevelSecurity;
 using Entitlements.Application.Abstractions;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
@@ -24,13 +26,15 @@ public sealed class ProcessStripeWebhookCommandHandler
     private readonly IEntitlementsUnitOfWork _unitOfWork;
     private readonly IStripeWebhookEventProcessor _processor;
     private readonly ILogger<ProcessStripeWebhookCommandHandler> _logger;
+    private readonly IRlsElevationScope? _rlsElevation;
 
     public ProcessStripeWebhookCommandHandler(
         IPaymentGatewayResolver paymentGatewayResolver,
         IStripeEventLogRepository stripeEventLogRepo,
         IEntitlementsUnitOfWork unitOfWork,
         IStripeWebhookEventProcessor processor,
-        ILogger<ProcessStripeWebhookCommandHandler> logger
+        ILogger<ProcessStripeWebhookCommandHandler> logger,
+        IRlsElevationScope? rlsElevation = null
     )
     {
         _paymentGatewayResolver = paymentGatewayResolver;
@@ -38,6 +42,7 @@ public sealed class ProcessStripeWebhookCommandHandler
         _unitOfWork = unitOfWork;
         _processor = processor;
         _logger = logger;
+        _rlsElevation = rlsElevation;
     }
 
     public async Task<Result> Handle(ProcessStripeWebhookCommand request, CancellationToken ct)
@@ -56,6 +61,11 @@ public sealed class ProcessStripeWebhookCommandHandler
                 Error.Validation("Webhook.InvalidSignature", "Invalid webhook signature")
             );
         }
+
+        using var _ = _rlsElevation?.Begin(
+            RlsElevationReason.WebhookIngress,
+            "ProcessStripeWebhookCommandHandler.Handle"
+        );
 
         var eventRegistration = await TryRegisterStripeEventAsync(verification, ct);
         if (eventRegistration.Status == StripeEventRegistrationStatus.DuplicateTerminal)

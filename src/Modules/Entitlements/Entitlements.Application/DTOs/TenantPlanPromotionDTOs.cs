@@ -97,4 +97,9 @@ public sealed record UpdateTenantPlanPromotionRequest(
 /// <summary>
 /// Represents the ValidatePromotionCodeRequest type.
 /// </summary>
-public sealed record ValidatePromotionCodeRequest(string Code, string? TenantPlanId = null);
+public sealed record ValidatePromotionCodeRequest(
+    string Code,
+    string? TenantPlanId = null,
+    string? TenantId = null,
+    string? TenantCode = null
+);

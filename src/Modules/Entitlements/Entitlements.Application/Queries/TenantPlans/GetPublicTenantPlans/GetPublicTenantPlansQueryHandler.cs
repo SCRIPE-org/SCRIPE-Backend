@@ -2,6 +2,8 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Core.Application.RowLevelSecurity;
+using Core.Domain.RowLevelSecurity;
 using Entitlements.Application.DTOs;
 using Entitlements.Application.Queries.TenantPlans.GetPublicTenantPlans;
 using Entitlements.Domain.Interfaces;
@@ -22,16 +24,19 @@ public sealed class GetPublicTenantPlansQueryHandler
     private readonly ITenantPlanRepository _plans;
     private readonly ITenantInfoResolver _tenantInfo;
     private readonly IIdEncryptionService _enc;
+    private readonly IRlsElevationScope? _rlsElevation;
 
     public GetPublicTenantPlansQueryHandler(
         ITenantPlanRepository plans,
         ITenantInfoResolver tenantInfo,
-        IIdEncryptionService enc
+        IIdEncryptionService enc,
+        IRlsElevationScope? rlsElevation = null
     )
     {
         _plans = plans;
         _tenantInfo = tenantInfo;
         _enc = enc;
+        _rlsElevation = rlsElevation;
     }
 
     public async Task<Result<PublicTenantPlansPageResponse>> Handle(
@@ -39,6 +44,11 @@ public sealed class GetPublicTenantPlansQueryHandler
         CancellationToken ct
     )
     {
+        using var rlsScope = _rlsElevation?.Begin(
+            RlsElevationReason.PreAuthLookup,
+            "GetPublicTenantPlansQueryHandler.Handle"
+        );
+
         // 1. Resolve tenant by public code
         var tenantInfo = await _tenantInfo.GetByCodeAsync(request.TenantCode, ct);
         if (tenantInfo == null)

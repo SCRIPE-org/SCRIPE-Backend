@@ -1,6 +1,9 @@
 using System.Text.Json;
 using AstraFlow.Mediator;
+using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.RowLevelSecurity;
+using Core.Domain.RowLevelSecurity;
 using Entitlements.Application.Abstractions;
 using Entitlements.Domain.Interfaces;
 
@@ -15,14 +18,20 @@ public sealed class SubmitOnboardingAnswerCommandHandler
 {
     private readonly ISignupSessionAnswerRepository _answerRepository;
     private readonly IEntitlementsUnitOfWork _unitOfWork;
+    private readonly ICurrentUser? _currentUser;
+    private readonly IRlsElevationScope? _rlsElevation;
 
     public SubmitOnboardingAnswerCommandHandler(
         ISignupSessionAnswerRepository answerRepository,
-        IEntitlementsUnitOfWork unitOfWork
+        IEntitlementsUnitOfWork unitOfWork,
+        ICurrentUser? currentUser = null,
+        IRlsElevationScope? rlsElevation = null
     )
     {
         _answerRepository = answerRepository;
         _unitOfWork = unitOfWork;
+        _currentUser = currentUser;
+        _rlsElevation = rlsElevation;
     }
 
     public async Task<Result> Handle(SubmitOnboardingAnswerCommand request, CancellationToken ct)
@@ -36,6 +45,15 @@ public sealed class SubmitOnboardingAnswerCommandHandler
         {
             return Error.Validation("invalid_value_json", "ValueJson must be valid JSON.");
         }
+
+        // SignupSessionAnswer is PlatformOnly under DB-RLS; elevate strictly for anonymous
+        // pre-signup onboarding questionnaire submissions.
+        using var rlsScope = _currentUser?.IsAuthenticated == true
+            ? null
+            : _rlsElevation?.Begin(
+                RlsElevationReason.PreAuthLookup,
+                "SubmitOnboardingAnswerCommandHandler.Handle"
+            );
 
         await _answerRepository.UpsertAnswerAsync(
             request.SessionRef,
