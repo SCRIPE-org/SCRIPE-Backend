@@ -12,7 +12,8 @@
 # App config comes from appsettings.json (baked into the image).
 # Only Docker-networking overrides are set here:
 #   - Redis/RabbitMQ use container hostnames instead of localhost
-#   - Database connections use host.docker.internal to reach host DBs
+#   - Database connections use host.docker.internal to reach host DBs via least-privilege
+#     runtime principal ${SCRIPE_DB_APP_USER:-scripe_app} (never hardcoded sysadmin/sa logins; BE-045 / RlsRuntimeRoleVerifier parity)
 #   - OTLP sends telemetry to the Aspire Dashboard container
 # ==============================================================================
 
@@ -151,7 +152,7 @@ services:
       - MODULE_NAME=Compliance
       - Cache__RedisConnectionString=redis:6379
       - EventBus__RabbitMqHost=rabbitmq
-      - Database__Modules__Compliance__ConnectionString=Server=host.docker.internal\SEIF;Database=Compliance;User Id=sa;Password=${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env};TrustServerCertificate=True;
+      - Database__Modules__Compliance__ConnectionString=Server=host.docker.internal\SEIF;Database=Compliance;User Id=${SCRIPE_DB_APP_USER:-scripe_app};Password=${SCRIPE_DB_APP_PASSWORD:?SCRIPE_DB_APP_PASSWORD required};TrustServerCertificate=True;
     depends_on:
       redis:
         condition: service_started
@@ -173,7 +174,7 @@ services:
       - MODULE_NAME=Plugins
       - Cache__RedisConnectionString=redis:6379
       - EventBus__RabbitMqHost=rabbitmq
-      - Database__Modules__Plugins__ConnectionString=Server=host.docker.internal\SEIF;Database=SCRIPE_PLUGINS;User Id=sa;Password=${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env};TrustServerCertificate=True;
+      - Database__Modules__Plugins__ConnectionString=Server=host.docker.internal\SEIF;Database=SCRIPE_PLUGINS;User Id=${SCRIPE_DB_APP_USER:-scripe_app};Password=${SCRIPE_DB_APP_PASSWORD:?SCRIPE_DB_APP_PASSWORD required};TrustServerCertificate=True;
       # Observability: send telemetry to Aspire Dashboard
       - Observability__OtlpEndpoint=http://aspire-dashboard:18889
     depends_on:
@@ -198,7 +199,7 @@ services:
       - MODULE_NAME=Marketplace
       - Cache__RedisConnectionString=redis:6379
       - EventBus__RabbitMqHost=rabbitmq
-      - Database__Modules__Marketplace__ConnectionString=Server=host.docker.internal\SEIF;Database=Marketplace;User Id=sa;Password=${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env};TrustServerCertificate=True;
+      - Database__Modules__Marketplace__ConnectionString=Server=host.docker.internal\SEIF;Database=Marketplace;User Id=${SCRIPE_DB_APP_USER:-scripe_app};Password=${SCRIPE_DB_APP_PASSWORD:?SCRIPE_DB_APP_PASSWORD required};TrustServerCertificate=True;
       # Observability: send telemetry to Aspire Dashboard
       - Observability__OtlpEndpoint=http://aspire-dashboard:18889
     depends_on:
@@ -224,7 +225,7 @@ services:
       - MODULE_NAME=Communication
       - Cache__RedisConnectionString=redis:6379
       - EventBus__RabbitMqHost=rabbitmq
-      - Database__Modules__Communication__ConnectionString=Server=host.docker.internal\SEIF;Database=Communication;User Id=sa;Password=${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env};TrustServerCertificate=True;
+      - Database__Modules__Communication__ConnectionString=Server=host.docker.internal\SEIF;Database=Communication;User Id=${SCRIPE_DB_APP_USER:-scripe_app};Password=${SCRIPE_DB_APP_PASSWORD:?SCRIPE_DB_APP_PASSWORD required};TrustServerCertificate=True;
     depends_on:
       redis:
         condition: service_started
@@ -246,7 +247,7 @@ services:
       - MODULE_NAME=Integrations
       - Cache__RedisConnectionString=redis:6379
       - EventBus__RabbitMqHost=rabbitmq
-      - Database__Modules__Integrations__ConnectionString=Server=host.docker.internal\SEIF;Database=Integrations;User Id=sa;Password=${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env};TrustServerCertificate=True;
+      - Database__Modules__Integrations__ConnectionString=Server=host.docker.internal\SEIF;Database=Integrations;User Id=${SCRIPE_DB_APP_USER:-scripe_app};Password=${SCRIPE_DB_APP_PASSWORD:?SCRIPE_DB_APP_PASSWORD required};TrustServerCertificate=True;
     depends_on:
       redis:
         condition: service_started
@@ -268,7 +269,7 @@ services:
       - MODULE_NAME=Media
       - Cache__RedisConnectionString=redis:6379
       - EventBus__RabbitMqHost=rabbitmq
-      - Database__Modules__Media__ConnectionString=Server=host.docker.internal\SEIF;Database=Media;User Id=sa;Password=${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env};TrustServerCertificate=True;
+      - Database__Modules__Media__ConnectionString=Server=host.docker.internal\SEIF;Database=Media;User Id=${SCRIPE_DB_APP_USER:-scripe_app};Password=${SCRIPE_DB_APP_PASSWORD:?SCRIPE_DB_APP_PASSWORD required};TrustServerCertificate=True;
     depends_on:
       redis:
         condition: service_started
@@ -290,7 +291,7 @@ services:
       - MODULE_NAME=OrganizationCore
       - Cache__RedisConnectionString=redis:6379
       - EventBus__RabbitMqHost=rabbitmq
-      - Database__Modules__OrganizationCore__ConnectionString=Server=host.docker.internal\SEIF;Database=OrganizationCore;User Id=sa;Password=${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env};TrustServerCertificate=True;
+      - Database__Modules__OrganizationCore__ConnectionString=Server=host.docker.internal\SEIF;Database=OrganizationCore;User Id=${SCRIPE_DB_APP_USER:-scripe_app};Password=${SCRIPE_DB_APP_PASSWORD:?SCRIPE_DB_APP_PASSWORD required};TrustServerCertificate=True;
     depends_on:
       redis:
         condition: service_started
@@ -312,7 +313,7 @@ services:
       - MODULE_NAME=PartyKernel
       - Cache__RedisConnectionString=redis:6379
       - EventBus__RabbitMqHost=rabbitmq
-      - Database__Modules__PartyKernel__ConnectionString=Server=host.docker.internal\SEIF;Database=PartyKernel;User Id=sa;Password=${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env};TrustServerCertificate=True;
+      - Database__Modules__PartyKernel__ConnectionString=Server=host.docker.internal\SEIF;Database=PartyKernel;User Id=${SCRIPE_DB_APP_USER:-scripe_app};Password=${SCRIPE_DB_APP_PASSWORD:?SCRIPE_DB_APP_PASSWORD required};TrustServerCertificate=True;
     depends_on:
       redis:
         condition: service_started
@@ -334,7 +335,7 @@ services:
       - MODULE_NAME=Hrms
       - Cache__RedisConnectionString=redis:6379
       - EventBus__RabbitMqHost=rabbitmq
-      - Database__Modules__Hrms__ConnectionString=Server=host.docker.internal\SEIF;Database=Hrms;User Id=sa;Password=${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env};TrustServerCertificate=True;
+      - Database__Modules__Hrms__ConnectionString=Server=host.docker.internal\SEIF;Database=Hrms;User Id=${SCRIPE_DB_APP_USER:-scripe_app};Password=${SCRIPE_DB_APP_PASSWORD:?SCRIPE_DB_APP_PASSWORD required};TrustServerCertificate=True;
     depends_on:
       redis:
         condition: service_started
@@ -356,7 +357,7 @@ services:
       - MODULE_NAME=CustomFields
       - Cache__RedisConnectionString=redis:6379
       - EventBus__RabbitMqHost=rabbitmq
-      - Database__Modules__CustomFields__ConnectionString=Server=host.docker.internal\SEIF;Database=CustomFields;User Id=sa;Password=${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env};TrustServerCertificate=True;
+      - Database__Modules__CustomFields__ConnectionString=Server=host.docker.internal\SEIF;Database=CustomFields;User Id=${SCRIPE_DB_APP_USER:-scripe_app};Password=${SCRIPE_DB_APP_PASSWORD:?SCRIPE_DB_APP_PASSWORD required};TrustServerCertificate=True;
     depends_on:
       redis:
         condition: service_started
@@ -378,7 +379,7 @@ services:
       - MODULE_NAME=WorkManagement
       - Cache__RedisConnectionString=redis:6379
       - EventBus__RabbitMqHost=rabbitmq
-      - Database__Modules__WorkManagement__ConnectionString=Server=host.docker.internal\SEIF;Database=WorkManagement;User Id=sa;Password=${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env};TrustServerCertificate=True;
+      - Database__Modules__WorkManagement__ConnectionString=Server=host.docker.internal\SEIF;Database=WorkManagement;User Id=${SCRIPE_DB_APP_USER:-scripe_app};Password=${SCRIPE_DB_APP_PASSWORD:?SCRIPE_DB_APP_PASSWORD required};TrustServerCertificate=True;
     depends_on:
       redis:
         condition: service_started
@@ -400,7 +401,7 @@ services:
       - MODULE_NAME=Analytics
       - Cache__RedisConnectionString=redis:6379
       - EventBus__RabbitMqHost=rabbitmq
-      - Database__Modules__Analytics__ConnectionString=Server=host.docker.internal\SEIF;Database=Analytics;User Id=sa;Password=${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env};TrustServerCertificate=True;
+      - Database__Modules__Analytics__ConnectionString=Server=host.docker.internal\SEIF;Database=Analytics;User Id=${SCRIPE_DB_APP_USER:-scripe_app};Password=${SCRIPE_DB_APP_PASSWORD:?SCRIPE_DB_APP_PASSWORD required};TrustServerCertificate=True;
     depends_on:
       redis:
         condition: service_started
@@ -422,7 +423,7 @@ services:
       - MODULE_NAME=FacilityOperations
       - Cache__RedisConnectionString=redis:6379
       - EventBus__RabbitMqHost=rabbitmq
-      - Database__Modules__FacilityOperations__ConnectionString=Server=host.docker.internal\SEIF;Database=FacilityOperations;User Id=sa;Password=${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env};TrustServerCertificate=True;
+      - Database__Modules__FacilityOperations__ConnectionString=Server=host.docker.internal\SEIF;Database=FacilityOperations;User Id=${SCRIPE_DB_APP_USER:-scripe_app};Password=${SCRIPE_DB_APP_PASSWORD:?SCRIPE_DB_APP_PASSWORD required};TrustServerCertificate=True;
     depends_on:
       redis:
         condition: service_started
@@ -444,7 +445,7 @@ services:
       - MODULE_NAME=ResourceSchedulingBooking
       - Cache__RedisConnectionString=redis:6379
       - EventBus__RabbitMqHost=rabbitmq
-      - Database__Modules__ResourceSchedulingBooking__ConnectionString=Server=host.docker.internal\SEIF;Database=ResourceSchedulingBooking;User Id=sa;Password=${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env};TrustServerCertificate=True;
+      - Database__Modules__ResourceSchedulingBooking__ConnectionString=Server=host.docker.internal\SEIF;Database=ResourceSchedulingBooking;User Id=${SCRIPE_DB_APP_USER:-scripe_app};Password=${SCRIPE_DB_APP_PASSWORD:?SCRIPE_DB_APP_PASSWORD required};TrustServerCertificate=True;
     depends_on:
       redis:
         condition: service_started
@@ -466,7 +467,7 @@ services:
       - MODULE_NAME=CatalogPricing
       - Cache__RedisConnectionString=redis:6379
       - EventBus__RabbitMqHost=rabbitmq
-      - Database__Modules__CatalogPricing__ConnectionString=Server=host.docker.internal\SEIF;Database=CatalogPricing;User Id=sa;Password=${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env};TrustServerCertificate=True;
+      - Database__Modules__CatalogPricing__ConnectionString=Server=host.docker.internal\SEIF;Database=CatalogPricing;User Id=${SCRIPE_DB_APP_USER:-scripe_app};Password=${SCRIPE_DB_APP_PASSWORD:?SCRIPE_DB_APP_PASSWORD required};TrustServerCertificate=True;
     depends_on:
       redis:
         condition: service_started
@@ -488,7 +489,7 @@ services:
       - MODULE_NAME=Finance
       - Cache__RedisConnectionString=redis:6379
       - EventBus__RabbitMqHost=rabbitmq
-      - Database__Modules__Finance__ConnectionString=Server=host.docker.internal\SEIF;Database=Finance;User Id=sa;Password=${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env};TrustServerCertificate=True;
+      - Database__Modules__Finance__ConnectionString=Server=host.docker.internal\SEIF;Database=Finance;User Id=${SCRIPE_DB_APP_USER:-scripe_app};Password=${SCRIPE_DB_APP_PASSWORD:?SCRIPE_DB_APP_PASSWORD required};TrustServerCertificate=True;
     depends_on:
       redis:
         condition: service_started
@@ -510,7 +511,7 @@ services:
       - MODULE_NAME=CRM
       - Cache__RedisConnectionString=redis:6379
       - EventBus__RabbitMqHost=rabbitmq
-      - Database__Modules__CRM__ConnectionString=Server=host.docker.internal\SEIF;Database=CRM;User Id=sa;Password=${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env};TrustServerCertificate=True;
+      - Database__Modules__CRM__ConnectionString=Server=host.docker.internal\SEIF;Database=CRM;User Id=${SCRIPE_DB_APP_USER:-scripe_app};Password=${SCRIPE_DB_APP_PASSWORD:?SCRIPE_DB_APP_PASSWORD required};TrustServerCertificate=True;
     depends_on:
       redis:
         condition: service_started
@@ -532,7 +533,7 @@ services:
       - MODULE_NAME=DataTransfer
       - Cache__RedisConnectionString=redis:6379
       - EventBus__RabbitMqHost=rabbitmq
-      - Database__Modules__DataTransfer__ConnectionString=Server=host.docker.internal\SEIF;Database=DataTransfer;User Id=sa;Password=${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env};TrustServerCertificate=True;
+      - Database__Modules__DataTransfer__ConnectionString=Server=host.docker.internal\SEIF;Database=DataTransfer;User Id=${SCRIPE_DB_APP_USER:-scripe_app};Password=${SCRIPE_DB_APP_PASSWORD:?SCRIPE_DB_APP_PASSWORD required};TrustServerCertificate=True;
     depends_on:
       redis:
         condition: service_started
@@ -554,8 +555,8 @@ services:
       - MODULE_NAME=Academy
       - Cache__RedisConnectionString=redis:6379
       - EventBus__RabbitMqHost=rabbitmq
-      - Database__Modules__Academy__ConnectionString=Server=host.docker.internal\SEIF;Database=Academy;User Id=sa;Password=${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env};TrustServerCertificate=True;
-      - Database__Modules__SportsCore__ConnectionString=Server=host.docker.internal\SEIF;Database=SportsCore;User Id=sa;Password=${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env};TrustServerCertificate=True;
+      - Database__Modules__Academy__ConnectionString=Server=host.docker.internal\SEIF;Database=Academy;User Id=${SCRIPE_DB_APP_USER:-scripe_app};Password=${SCRIPE_DB_APP_PASSWORD:?SCRIPE_DB_APP_PASSWORD required};TrustServerCertificate=True;
+      - Database__Modules__SportsCore__ConnectionString=Server=host.docker.internal\SEIF;Database=SportsCore;User Id=${SCRIPE_DB_APP_USER:-scripe_app};Password=${SCRIPE_DB_APP_PASSWORD:?SCRIPE_DB_APP_PASSWORD required};TrustServerCertificate=True;
     depends_on:
       redis:
         condition: service_started

@@ -34,7 +34,8 @@ services:
     environment:
       - ASPNETCORE_ENVIRONMENT=Production
       - Architecture__Mode=Monolith
-      - Database__ConnectionString=Server=database;Database=SCRIPE;User Id=sa;Password=${DB_PASSWORD:?Set DB_PASSWORD in .env};TrustServerCertificate=true
+      # Least-privilege runtime DB principal (never sa/sysadmin/db_owner; BE-045 / RlsRuntimeRoleVerifier parity)
+      - Database__ConnectionString=Server=database;Database=SCRIPE;User Id=${SCRIPE_DB_APP_USER:-scripe_app};Password=${SCRIPE_DB_APP_PASSWORD:?SCRIPE_DB_APP_PASSWORD required};TrustServerCertificate=true
       - Database__Provider=SqlServer
       - Cache__Mode=Redis
       - Cache__RedisConnectionString=redis:6379
@@ -59,7 +60,7 @@ services:
     networks:
       - scripe-network
 
-  # ── Database (SQL Server) ──
+  # ── Database (SQL Server Engine — SA_PASSWORD is for engine bootstrap/migrations only; runtime API uses SCRIPE_DB_APP_USER) ──
   database:
     image: mcr.microsoft.com/mssql/server:2022-latest
     environment:
