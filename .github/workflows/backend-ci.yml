@@ -379,13 +379,13 @@ jobs:
               END IF;
           END
           $$;
-          DROP DATABASE IF EXISTS scripe_rls_verify_pg;
-          CREATE DATABASE scripe_rls_verify_pg OWNER scripe_migrator;
-          GRANT CONNECT ON DATABASE scripe_rls_verify_pg TO scripe_app;
+          DROP DATABASE IF EXISTS scripe_rls_verify_pg_test;
+          CREATE DATABASE scripe_rls_verify_pg_test OWNER scripe_migrator;
+          GRANT CONNECT ON DATABASE scripe_rls_verify_pg_test TO scripe_app;
           SQL
 
           # Fail-fast verification that scripe_app is strictly non-superuser and NOBYPASSRLS
-          ROLE_CHECK=$(PGPASSWORD=ci_app_pwd psql -h 127.0.0.1 -U scripe_app -d scripe_rls_verify_pg -tAc "SELECT rolsuper::text || ',' || rolbypassrls::text FROM pg_roles WHERE rolname = current_user;")
+          ROLE_CHECK=$(PGPASSWORD=ci_app_pwd psql -h 127.0.0.1 -U scripe_app -d scripe_rls_verify_pg_test -tAc "SELECT rolsuper::text || ',' || rolbypassrls::text FROM pg_roles WHERE rolname = current_user;")
           if [[ "$ROLE_CHECK" != "false,false" ]]; then
             echo "::error::scripe_app role posture check failed (expected false,false; got '$ROLE_CHECK')"
             exit 1
@@ -395,13 +395,13 @@ jobs:
       - name: Run Zero-Mock PostgreSQL DB-RLS Adversarial Verification Suite (Zero Skips Enforced)
         shell: bash
         env:
-          SCRIPE_RLS_MIGRATOR_POSTGRESQL_TEST: "Host=127.0.0.1;Port=5432;Database=scripe_rls_verify_pg;Username=scripe_migrator;Password=ci_migrator_pwd"
-          SCRIPE_RLS_APP_POSTGRESQL_TEST: "Host=127.0.0.1;Port=5432;Database=scripe_rls_verify_pg;Username=scripe_app;Password=ci_app_pwd"
+          SCRIPE_RLS_MIGRATOR_POSTGRESQL_TEST: "Host=127.0.0.1;Port=5432;Database=scripe_rls_verify_pg_test;Username=scripe_migrator;Password=ci_migrator_pwd"
+          SCRIPE_RLS_APP_POSTGRESQL_TEST: "Host=127.0.0.1;Port=5432;Database=scripe_rls_verify_pg_test;Username=scripe_app;Password=ci_app_pwd"
         run: |
           rm -rf ./TestResults
           dotnet test tests/API.IntegrationTests/API.IntegrationTests.csproj \
             --configuration Release \
-            --filter "Category=RlsVerification&FullyQualifiedName!~RlsSqlServerAcceptanceTests" \
+            --filter "Category=RlsVerification&FullyQualifiedName!~SqlServer" \
             --logger "trx;LogFileName=rls-verification.trx" \
             --results-directory ./TestResults \
             --verbosity normal
@@ -442,8 +442,8 @@ jobs:
           ASPNETCORE_ENVIRONMENT: Development
           Database__Mode: Single
           Database__Provider: PostgreSql
-          Database__ConnectionString: "Host=127.0.0.1;Port=5432;Database=scripe_rls_verify_pg;Username=scripe_app;Password=ci_app_pwd"
-          Database__MigrationConnectionString: "Host=127.0.0.1;Port=5432;Database=scripe_rls_verify_pg;Username=scripe_migrator;Password=ci_migrator_pwd"
+          Database__ConnectionString: "Host=127.0.0.1;Port=5432;Database=scripe_rls_verify_pg_test;Username=scripe_app;Password=ci_app_pwd"
+          Database__MigrationConnectionString: "Host=127.0.0.1;Port=5432;Database=scripe_rls_verify_pg_test;Username=scripe_migrator;Password=ci_migrator_pwd"
           Database__RowLevelSecurity__Enabled: "true"
           Database__RowLevelSecurity__EnforcementMode: "Enforce"
           Database__RowLevelSecurity__VerifyRuntimeRoleOnStartup: "true"
@@ -452,31 +452,31 @@ jobs:
           SeedDatabase__Enabled: "false"
         run: |
           dotnet build API.csproj --configuration Release --nologo
-          # 1. Dry-run full 22-DbContext EF model resolution & DDL compilation
-          dotnet run --no-build --no-launch-profile --configuration Release -- --rls-apply --all --mode=enforce --dry-run --env=Development
-          # 2. Live idempotent --rls-apply + --rls-verify probe on migrated verification modules
-          for mod in Core Identity Entitlements CRM Integrations Compliance CustomFields Venue PartyKernel Communication; do
-            echo "=== Host CLI RLS apply + verify: $mod ==="
-            dotnet run --no-build --no-launch-profile --configuration Release -- --rls-apply --module="$mod" --mode=enforce --env=Development
-            dotnet run --no-build --no-launch-profile --configuration Release -- --rls-verify --module="$mod" --env=Development --json > "rls-verify-${mod}.json"
-            python3 - "rls-verify-${mod}.json" "$mod" <<'PY'
+          dotnet run --no-build --no-launch-profile --configuration Release -- --rls-apply --all --mode=enforce --env=Development
+          dotnet run --no-build --no-launch-profile --configuration Release -- --rls-verify --all --env=Development --json > rls-verify-all.json
+          python3 - rls-verify-all.json <<'PY'
           import json, sys
 
-          path, mod = sys.argv[1], sys.argv[2]
-          raw = open(path, encoding="utf-8").read().strip()
+          raw = open(sys.argv[1], encoding="utf-8").read().strip()
           start = raw.rfind("\n{")
           candidate = raw[start + 1:] if start != -1 else raw[raw.find("{"):]
           data = json.loads(candidate)
           if not data.get("ok"):
-              print(f"::error::Host CLI --rls-verify failed for {mod}: {json.dumps(data)}")
+              print(f"::error::Host CLI --rls-verify --all failed: {json.dumps(data)}")
+              sys.exit(1)
+          modules = data.get("modules") or []
+          if len(modules) != 22:
+              print(f"::error::Expected 22 modules in --rls-verify --all, got {len(modules)}")
+              sys.exit(1)
+          if float(data.get("coveragePercent", 0)) < 100.0:
+              print(f"::error::Expected 100% RLS coverage, got {data.get('coveragePercent')}")
               sys.exit(1)
           role = data.get("role") or {}
           if role.get("isSuperuser") is not False or role.get("canBypassRls") is not False:
-              print(f"::error::Host CLI --rls-verify role posture unsafe for {mod}: {role}")
+              print(f"::error::Host CLI --rls-verify role posture unsafe: {role}")
               sys.exit(1)
           if data.get("canaryIsolationPassed") is not True:
-              print(f"::error::Host CLI --rls-verify canary failed for {mod}: {data}")
+              print(f"::error::Host CLI --rls-verify canary failed: {data}")
               sys.exit(1)
-          print(f"Verified {mod}: ok=True, coverage={data.get('coveragePercent')}%, canary=True, role={role.get('roleName')}")
+          print(f"Verified all {len(modules)} modules: ok=True, coverage={data.get('coveragePercent')}%, canary=True, role={role.get('roleName')}")
           PY
-          done
