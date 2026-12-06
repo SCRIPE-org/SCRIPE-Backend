@@ -25,29 +25,6 @@ namespace Compliance.Infrastructure.Migrations.PostgreSql
                 type: "uuid",
                 nullable: true);
 
-            // Idempotent Tier C RLS backfill from parent data_subject_requests prior to index creation.
-            migrationBuilder.Sql(
-                """
-                UPDATE compliance.dsr_status_histories c
-                SET tenant_id = p.tenant_id
-                FROM compliance.data_subject_requests p
-                WHERE c.data_subject_request_id = p.id
-                  AND c.tenant_id IS NULL
-                  AND p.tenant_id IS NOT NULL;
-                """
-            );
-
-            migrationBuilder.Sql(
-                """
-                UPDATE compliance.dsr_module_executions c
-                SET tenant_id = p.tenant_id
-                FROM compliance.data_subject_requests p
-                WHERE c.data_subject_request_id = p.id
-                  AND c.tenant_id IS NULL
-                  AND p.tenant_id IS NOT NULL;
-                """
-            );
-
             migrationBuilder.CreateIndex(
                 name: "IX_dsr_status_hist_tenant_id",
                 schema: "compliance",

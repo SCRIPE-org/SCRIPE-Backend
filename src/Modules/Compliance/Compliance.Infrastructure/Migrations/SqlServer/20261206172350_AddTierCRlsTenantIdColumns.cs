@@ -25,27 +25,6 @@ namespace Compliance.Infrastructure.Migrations.SqlServer
                 type: "uniqueidentifier",
                 nullable: true);
 
-            // Idempotent Tier C RLS backfill from parent DataSubjectRequests prior to index creation.
-            migrationBuilder.Sql(
-                """
-                UPDATE c
-                SET c.[TenantId] = p.[TenantId]
-                FROM [compliance].[DsrStatusHistories] c
-                INNER JOIN [compliance].[DataSubjectRequests] p ON c.[DataSubjectRequestId] = p.[Id]
-                WHERE c.[TenantId] IS NULL AND p.[TenantId] IS NOT NULL;
-                """
-            );
-
-            migrationBuilder.Sql(
-                """
-                UPDATE c
-                SET c.[TenantId] = p.[TenantId]
-                FROM [compliance].[DsrModuleExecutions] c
-                INNER JOIN [compliance].[DataSubjectRequests] p ON c.[DataSubjectRequestId] = p.[Id]
-                WHERE c.[TenantId] IS NULL AND p.[TenantId] IS NOT NULL;
-                """
-            );
-
             migrationBuilder.CreateIndex(
                 name: "IX_dsr_status_hist_tenant_id",
                 schema: "compliance",

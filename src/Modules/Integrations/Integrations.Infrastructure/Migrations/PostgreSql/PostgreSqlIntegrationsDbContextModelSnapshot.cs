@@ -18,7 +18,7 @@ namespace Integrations.Infrastructure.Migrations.PostgreSql
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("integrations")
-                .HasAnnotation("ProductVersion", "10.0.15")
+                .HasAnnotation("ProductVersion", "10.0.14")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -181,10 +181,6 @@ namespace Integrations.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("uuid")
                         .HasColumnName("subscription_id");
 
-                    b.Property<Guid?>("TenantId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("tenant_id");
-
                     b.HasKey("Id");
 
                     b.HasIndex("CreatedAt");
@@ -194,9 +190,6 @@ namespace Integrations.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("EventTenantId");
 
                     b.HasIndex("SubscriptionId");
-
-                    b.HasIndex("TenantId")
-                        .HasDatabaseName("IX_wh_dlv_logs_tenant_id");
 
                     b.HasIndex("Status", "NextRetryAt");
 
@@ -594,10 +587,6 @@ namespace Integrations.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("bigint")
                         .HasColumnName("success_hits");
 
-                    b.Property<Guid>("TenantId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("tenant_id");
-
                     b.Property<long>("TotalHits")
                         .HasColumnType("bigint")
                         .HasColumnName("total_hits");
@@ -605,9 +594,6 @@ namespace Integrations.Infrastructure.Migrations.PostgreSql
                     b.HasKey("Id");
 
                     b.HasIndex("Date");
-
-                    b.HasIndex("TenantId")
-                        .HasDatabaseName("IX_ak_daily_stats_tenant_id");
 
                     b.HasIndex("ApiKeyId", "Date")
                         .IsUnique();
@@ -675,14 +661,7 @@ namespace Integrations.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("character varying(2000)")
                         .HasColumnName("previous_scopes");
 
-                    b.Property<Guid>("TenantId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("tenant_id");
-
                     b.HasKey("Id");
-
-                    b.HasIndex("TenantId")
-                        .HasDatabaseName("IX_ak_scope_chg_tenant_id");
 
                     b.HasIndex("ApiKeyId", "ChangedAt");
 
@@ -750,16 +729,9 @@ namespace Integrations.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("integer")
                         .HasColumnName("status_code");
 
-                    b.Property<Guid>("TenantId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("tenant_id");
-
                     b.HasKey("Id");
 
                     b.HasIndex("RequestedAt");
-
-                    b.HasIndex("TenantId")
-                        .HasDatabaseName("IX_ak_usage_logs_tenant_id");
 
                     b.HasIndex("ApiKeyId", "RequestedAt");
 

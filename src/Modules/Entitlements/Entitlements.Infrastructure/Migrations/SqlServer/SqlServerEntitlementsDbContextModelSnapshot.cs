@@ -18,7 +18,7 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("entitlements")
-                .HasAnnotation("ProductVersion", "10.0.15")
+                .HasAnnotation("ProductVersion", "10.0.14")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -2125,10 +2125,6 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                         .HasColumnType("int")
                         .HasColumnName("Quantity");
 
-                    b.Property<Guid>("TenantId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("TenantId");
-
                     b.Property<decimal>("Total")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
@@ -2144,9 +2140,6 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                     b.HasIndex("InvoiceId");
 
                     b.HasIndex("IsDeleted");
-
-                    b.HasIndex("TenantId")
-                        .HasDatabaseName("IX_inv_line_items_tenant_id");
 
                     b.ToTable("InvoiceLineItems", "entitlements");
                 });

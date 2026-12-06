@@ -12,7 +12,7 @@ using Oracle.EntityFrameworkCore.Metadata;
 namespace Compliance.Infrastructure.Migrations.Oracle
 {
     [DbContext(typeof(OracleComplianceDbContext))]
-    [Migration("20261205170856_AddTierCRlsTenantIdColumns")]
+    [Migration("20261206172355_AddTierCRlsTenantIdColumns")]
     partial class AddTierCRlsTenantIdColumns
     {
         /// <inheritdoc />

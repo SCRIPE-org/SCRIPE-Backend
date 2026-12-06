@@ -18,7 +18,7 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("entitlements")
-                .HasAnnotation("ProductVersion", "10.0.15")
+                .HasAnnotation("ProductVersion", "10.0.14")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -2124,10 +2124,6 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("integer")
                         .HasColumnName("quantity");
 
-                    b.Property<Guid>("TenantId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("tenant_id");
-
                     b.Property<decimal>("Total")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
@@ -2143,9 +2139,6 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("InvoiceId");
 
                     b.HasIndex("IsDeleted");
-
-                    b.HasIndex("TenantId")
-                        .HasDatabaseName("IX_inv_line_items_tenant_id");
 
                     b.ToTable("invoice_line_items", "entitlements");
                 });

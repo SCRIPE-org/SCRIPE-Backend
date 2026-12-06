@@ -18,7 +18,7 @@ namespace Integrations.Infrastructure.Migrations.Oracle
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("INTEGRATIONS")
-                .HasAnnotation("ProductVersion", "10.0.15")
+                .HasAnnotation("ProductVersion", "10.0.14")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             OracleModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -181,10 +181,6 @@ namespace Integrations.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("SUBSCRIPTION_ID");
 
-                    b.Property<Guid?>("TenantId")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("TENANT_ID");
-
                     b.HasKey("Id");
 
                     b.HasIndex("CreatedAt");
@@ -194,9 +190,6 @@ namespace Integrations.Infrastructure.Migrations.Oracle
                     b.HasIndex("EventTenantId");
 
                     b.HasIndex("SubscriptionId");
-
-                    b.HasIndex("TenantId")
-                        .HasDatabaseName("IX_wh_dlv_logs_tenant_id");
 
                     b.HasIndex("Status", "NextRetryAt");
 
@@ -594,10 +587,6 @@ namespace Integrations.Infrastructure.Migrations.Oracle
                         .HasColumnType("NUMBER(19)")
                         .HasColumnName("SUCCESS_HITS");
 
-                    b.Property<Guid>("TenantId")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("TENANT_ID");
-
                     b.Property<long>("TotalHits")
                         .HasColumnType("NUMBER(19)")
                         .HasColumnName("TOTAL_HITS");
@@ -605,9 +594,6 @@ namespace Integrations.Infrastructure.Migrations.Oracle
                     b.HasKey("Id");
 
                     b.HasIndex("Date");
-
-                    b.HasIndex("TenantId")
-                        .HasDatabaseName("IX_ak_daily_stats_tenant_id");
 
                     b.HasIndex("ApiKeyId", "Date")
                         .IsUnique();
@@ -675,14 +661,7 @@ namespace Integrations.Infrastructure.Migrations.Oracle
                         .HasColumnType("VARCHAR2(2000)")
                         .HasColumnName("PREVIOUS_SCOPES");
 
-                    b.Property<Guid>("TenantId")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("TENANT_ID");
-
                     b.HasKey("Id");
-
-                    b.HasIndex("TenantId")
-                        .HasDatabaseName("IX_ak_scope_chg_tenant_id");
 
                     b.HasIndex("ApiKeyId", "ChangedAt");
 
@@ -750,16 +729,9 @@ namespace Integrations.Infrastructure.Migrations.Oracle
                         .HasColumnType("NUMBER(10)")
                         .HasColumnName("STATUS_CODE");
 
-                    b.Property<Guid>("TenantId")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("TENANT_ID");
-
                     b.HasKey("Id");
 
                     b.HasIndex("RequestedAt");
-
-                    b.HasIndex("TenantId")
-                        .HasDatabaseName("IX_ak_usage_logs_tenant_id");
 
                     b.HasIndex("ApiKeyId", "RequestedAt");
 

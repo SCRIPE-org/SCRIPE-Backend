@@ -12,7 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Compliance.Infrastructure.Migrations.PostgreSql
 {
     [DbContext(typeof(PostgreSqlComplianceDbContext))]
-    [Migration("20261205170859_AddTierCRlsTenantIdColumns")]
+    [Migration("20261206172400_AddTierCRlsTenantIdColumns")]
     partial class AddTierCRlsTenantIdColumns
     {
         /// <inheritdoc />
