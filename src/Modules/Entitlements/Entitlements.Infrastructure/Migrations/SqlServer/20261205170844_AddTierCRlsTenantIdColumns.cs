@@ -17,7 +17,8 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                 table: "InvoiceLineItems",
                 type: "uniqueidentifier",
                 nullable: false,
-                defaultValue: new Guid("00000000-0000-0000-0000-000000000000"));
+                defaultValue: new Guid("00000000-0000-0000-0000-000000000000")
+            );
 
             // Idempotent Tier C RLS backfill from parent Invoices prior to index creation.
             migrationBuilder.Sql(
@@ -49,7 +50,11 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                 INNER JOIN sys.schemas s ON s.schema_id = t.schema_id
                 WHERE s.name = N'entitlements' AND t.name = N'InvoiceLineItems' AND col.name = N'TenantId';
                 IF @df IS NOT NULL
-                    EXEC(N'ALTER TABLE [entitlements].[InvoiceLineItems] DROP CONSTRAINT ' + QUOTENAME(@df) + N';');
+                BEGIN
+                    DECLARE @dropSql nvarchar(max) =
+                        N'ALTER TABLE [entitlements].[InvoiceLineItems] DROP CONSTRAINT ' + QUOTENAME(@df) + N';';
+                    EXEC sp_executesql @dropSql;
+                END
                 """
             );
 
@@ -57,7 +62,8 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                 name: "IX_inv_line_items_tenant_id",
                 schema: "entitlements",
                 table: "InvoiceLineItems",
-                column: "TenantId");
+                column: "TenantId"
+            );
         }
 
         /// <inheritdoc />
@@ -66,12 +72,14 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
             migrationBuilder.DropIndex(
                 name: "IX_inv_line_items_tenant_id",
                 schema: "entitlements",
-                table: "InvoiceLineItems");
+                table: "InvoiceLineItems"
+            );
 
             migrationBuilder.DropColumn(
                 name: "TenantId",
                 schema: "entitlements",
-                table: "InvoiceLineItems");
+                table: "InvoiceLineItems"
+            );
         }
     }
 }
