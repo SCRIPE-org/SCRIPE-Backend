@@ -13,6 +13,7 @@ using API.Extensions;
 //   PostBuildInitialization.cs    — Webhook catalogs, Module registry
 //   MiddlewarePipeline.cs         — All Use/Map calls in critical order
 //   SeedingExtensions.cs          — CLI database seeding execution (§3.12)
+//   RlsHostCliExtensions.cs       — CLI Multi-DB RLS status/apply/verify/dev-role
 // ═══════════════════════════════════════════════════════════════════════════════
 
 var builder = WebApplication.CreateBuilder(args);
@@ -31,6 +32,10 @@ if (await app.AbortIfUnsafeCliSeedingAsync(args))
     return;
 }
 if (await app.ExecutePreDbCatalogModeAsync(args))
+{
+    return;
+}
+if (await app.ExecuteCliRlsModeAsync(args))
 {
     return;
 }
