@@ -18,7 +18,7 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("identity")
-                .HasAnnotation("ProductVersion", "10.0.14")
+                .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -1042,6 +1042,10 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("bigint")
                         .HasColumnName("signature_counter");
 
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
                     b.Property<string>("Transports")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)")
@@ -1059,6 +1063,9 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("CredentialId")
                         .IsUnique()
                         .HasFilter("\"is_deleted\" = false");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("IX_admin_passkeys_tenant_id");
 
                     b.ToTable("admin_passkeys", "identity");
                 });
@@ -1849,6 +1856,10 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("revoked_at");
 
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
                     b.Property<Guid?>("UserId")
                         .HasColumnType("uuid")
                         .HasColumnName("user_id");
@@ -1858,11 +1869,20 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("AdminId");
 
                     b.HasIndex("DeviceIdentifier")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasDatabaseName("IX_dev_regs_platform_device")
+                        .HasFilter("\"tenant_id\" IS NULL");
 
                     b.HasIndex("IsDeleted");
 
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("IX_dev_regs_tenant_id");
+
                     b.HasIndex("UserId");
+
+                    b.HasIndex("TenantId", "DeviceIdentifier")
+                        .IsUnique()
+                        .HasDatabaseName("IX_dev_regs_tenant_device");
 
                     b.ToTable("device_registrations", "identity");
                 });
@@ -2962,6 +2982,10 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("integer")
                         .HasColumnName("purpose");
 
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
                     b.Property<Guid?>("UserId")
                         .HasColumnType("uuid")
                         .HasColumnName("user_id");
@@ -2971,6 +2995,9 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("AdminId");
 
                     b.HasIndex("ExpiresAt");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("IX_otp_codes_tenant_id");
 
                     b.HasIndex("UserId");
 
@@ -3616,6 +3643,10 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("boolean")
                         .HasColumnName("stay_signed_in");
 
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
                     b.Property<string>("Token")
                         .IsRequired()
                         .HasMaxLength(500)
@@ -3631,6 +3662,9 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("AdminId");
 
                     b.HasIndex("ExpiresAt");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("IX_refresh_tokens_tenant_id");
 
                     b.HasIndex("Token")
                         .IsUnique();
@@ -4091,6 +4125,10 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("character varying(50)")
                         .HasColumnName("scope");
 
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
                     b.HasKey("Id");
 
                     b.HasIndex("AdminId");
@@ -4100,6 +4138,9 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("IsDeleted");
 
                     b.HasIndex("PermissionId");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("IX_scope_grants_tenant_id");
 
                     b.HasIndex("AdminId", "PermissionId", "IsRevoked");
 

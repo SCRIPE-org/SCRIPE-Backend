@@ -23,9 +23,9 @@ public class DeviceRegistrationConfiguration : IEntityTypeConfiguration<DeviceRe
             .HasIndex(d => new { d.TenantId, d.DeviceIdentifier })
             .IsUnique()
             .HasDatabaseName("IX_dev_regs_tenant_device");
-        // Platform-scoped (TenantId IS NULL) device uniqueness is configured per-provider in
+        // Platform-scoped (TenantId IS NULL) device uniqueness is configured via EF Core in
         // IdentityDbContext.ApplyProviderSpecificIndexFilters (filtered unique index on SQL Server
-        // & PostgreSQL; function-based unique index in Oracle migrations).
+        // & PostgreSQL; Oracle relies on IX_dev_regs_tenant_device plus application uniqueness checks).
         builder.HasIndex(d => d.TenantId).HasDatabaseName("IX_dev_regs_tenant_id");
         builder.HasIndex(d => d.AdminId);
         builder.HasIndex(d => d.UserId);
