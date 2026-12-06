@@ -1,6 +1,8 @@
 ﻿using System.Diagnostics;
 using System.Security.Claims;
 using Core.Application.Abstractions;
+using Core.Application.RowLevelSecurity;
+using Core.Domain.RowLevelSecurity;
 using Integrations.Domain.Entities;
 using Integrations.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -35,10 +37,21 @@ public class ApiKeyUsageMiddleware(RequestDelegate next, IServiceProvider servic
         var hashedBytes = sha256.ComputeHash(System.Text.Encoding.UTF8.GetBytes(apiKeyHeader));
         var keyHash = Convert.ToBase64String(hashedBytes);
 
-        var apiKey = await db.Set<ApiKey>()
-            .IgnoreQueryFilters()
-            .AsNoTracking()
-            .FirstOrDefaultAsync(k => k.KeyHash == keyHash && !k.IsDeleted);
+        var rlsElevation = context.RequestServices?.GetService<IRlsElevationScope>();
+
+        ApiKey? apiKey;
+        using (
+            rlsElevation?.Begin(
+                RlsElevationReason.PreAuthLookup,
+                "ApiKeyUsageMiddleware.ResolveApiKeyByHash"
+            )
+        )
+        {
+            apiKey = await db.Set<ApiKey>()
+                .IgnoreQueryFilters()
+                .AsNoTracking()
+                .FirstOrDefaultAsync(k => k.KeyHash == keyHash && !k.IsDeleted);
+        }
 
         if (apiKey == null || !apiKey.IsCurrentlyActive)
         {
@@ -136,13 +149,23 @@ public class ApiKeyUsageMiddleware(RequestDelegate next, IServiceProvider servic
                         DateTimeKind.Utc
                     );
                     var monthEnd = monthStart.AddMonths(1);
-                    return await db.Set<ApiKeyUsageLog>()
-                        .Where(l =>
-                            l.ApiKeyId == apiKey.Id
-                            && l.RequestedAt >= monthStart
-                            && l.RequestedAt < monthEnd
+                    using (
+                        rlsElevation?.Begin(
+                            RlsElevationReason.PreAuthLookup,
+                            "ApiKeyUsageMiddleware.CountMonthlyUsage"
                         )
-                        .CountAsync(context.RequestAborted);
+                    )
+                    {
+                        return await db.Set<ApiKeyUsageLog>()
+                            .IgnoreQueryFilters()
+                            .Where(l =>
+                                l.ApiKeyId == apiKey.Id
+                                && l.TenantId == apiKey.TenantId
+                                && l.RequestedAt >= monthStart
+                                && l.RequestedAt < monthEnd
+                            )
+                            .CountAsync(context.RequestAborted);
+                    }
                 },
                 TimeSpan.FromDays(32),
                 context.RequestAborted
@@ -232,6 +255,11 @@ public class ApiKeyUsageMiddleware(RequestDelegate next, IServiceProvider servic
             {
                 using var scope = serviceProvider.CreateScope();
                 var scopedDb = scope.ServiceProvider.GetRequiredService<IntegrationsDbContext>();
+                var scopedElevation = scope.ServiceProvider.GetService<IRlsElevationScope>();
+                using var _ = scopedElevation?.Begin(
+                    RlsElevationReason.BackgroundJob,
+                    "ApiKeyUsageMiddleware.RecordUsage"
+                );
 
                 // Update Redis total hit counters (initializing from DB baseline on cache miss)
                 await IncrementAsync(cache, $"hits:apikey:{apiKey.Id}:total", apiKey.TotalHits);
@@ -256,7 +284,12 @@ public class ApiKeyUsageMiddleware(RequestDelegate next, IServiceProvider servic
                         {
                             return await scopedDb
                                 .Set<ApiKeyUsageLog>()
-                                .Where(l => l.ApiKeyId == apiKey.Id && l.StatusCode == 429)
+                                .IgnoreQueryFilters()
+                                .Where(l =>
+                                    l.ApiKeyId == apiKey.Id
+                                    && l.TenantId == apiKey.TenantId
+                                    && l.StatusCode == 429
+                                )
                                 .CountAsync();
                         });
                     }
@@ -270,6 +303,7 @@ public class ApiKeyUsageMiddleware(RequestDelegate next, IServiceProvider servic
                         {
                             Id = Guid.NewGuid(),
                             ApiKeyId = apiKey.Id,
+                            TenantId = apiKey.TenantId,
                             Endpoint = requestPath,
                             Method = requestMethod,
                             StatusCode = responseStatusCode,
@@ -456,9 +490,19 @@ public class ApiKeyUsageMiddleware(RequestDelegate next, IServiceProvider servic
         {
             using var scope = serviceProvider.CreateScope();
             var scopedDb = scope.ServiceProvider.GetRequiredService<IntegrationsDbContext>();
+            var scopedElevation = scope.ServiceProvider.GetService<IRlsElevationScope>();
+            using var _ = scopedElevation?.Begin(
+                RlsElevationReason.PreAuthLookup,
+                "ApiKeyUsageMiddleware.CountBlockedUsage"
+            );
             return await scopedDb
                 .Set<ApiKeyUsageLog>()
-                .Where(l => l.ApiKeyId == apiKey.Id && l.StatusCode == 429)
+                .IgnoreQueryFilters()
+                .Where(l =>
+                    l.ApiKeyId == apiKey.Id
+                    && l.TenantId == apiKey.TenantId
+                    && l.StatusCode == 429
+                )
                 .CountAsync();
         });
 
@@ -477,6 +521,11 @@ public class ApiKeyUsageMiddleware(RequestDelegate next, IServiceProvider servic
             {
                 using var scope = serviceProvider.CreateScope();
                 var scopedDb = scope.ServiceProvider.GetRequiredService<IntegrationsDbContext>();
+                var scopedElevation = scope.ServiceProvider.GetService<IRlsElevationScope>();
+                using var _ = scopedElevation?.Begin(
+                    RlsElevationReason.BackgroundJob,
+                    "ApiKeyUsageMiddleware.RecordBlockedUsage"
+                );
 
                 scopedDb
                     .Set<ApiKeyUsageLog>()
@@ -485,6 +534,7 @@ public class ApiKeyUsageMiddleware(RequestDelegate next, IServiceProvider servic
                         {
                             Id = Guid.NewGuid(),
                             ApiKeyId = apiKey.Id,
+                            TenantId = apiKey.TenantId,
                             Endpoint = requestPath,
                             Method = requestMethod,
                             StatusCode = statusCode,

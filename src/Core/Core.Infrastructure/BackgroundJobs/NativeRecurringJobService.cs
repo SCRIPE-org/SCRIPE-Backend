@@ -1,7 +1,9 @@
 using System.Linq;
 using System.Reflection;
 using Core.Application.Abstractions;
+using Core.Domain.RowLevelSecurity;
 using Core.Infrastructure.BackgroundJobs;
+using Core.Infrastructure.RowLevelSecurity;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -154,6 +156,10 @@ public sealed partial class NativeRecurringJobService : BackgroundService
                 );
                 if (lockHandle != null)
                 {
+                    using var _ = RlsElevationScope.BeginAmbient(
+                        RlsElevationReason.BackgroundJob,
+                        $"NativeRecurringJobService:{job.JobId}"
+                    );
                     await job.ExecuteAsync(ct);
                     _lastRunOccurrences[job.JobId] = dueOccurrence.Value;
                     LogCompletedJob(_logger, job.JobId);

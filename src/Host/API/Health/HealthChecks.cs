@@ -1,5 +1,7 @@
 using AstraFlow.Diagnostics;
 using Core.Application.Abstractions;
+using Core.Domain.RowLevelSecurity;
+using Core.Infrastructure.RowLevelSecurity;
 using Core.Infrastructure.Settings;
 using Core.Infrastructure.Storage;
 using Entitlements.Domain.Interfaces;
@@ -84,6 +86,11 @@ public class StripeWebhookOperationalHealthCheck : IHealthCheck
 
         try
         {
+            using var _ = RlsElevationScope.BeginAmbient(
+                RlsElevationReason.HealthCheck,
+                "StripeWebhookOperationalHealthCheck"
+            );
+
             var now = DateTime.UtcNow;
             var staleCutoff = now.Subtract(StaleProcessingAge);
             var retryCutoff = now.Subtract(RecoveryRetryAge);
@@ -488,6 +495,10 @@ public class StartupHealthCheck : IHealthCheck
             }
 
             // Verify seed data exists (at minimum, the system roles should exist)
+            using var _ = RlsElevationScope.BeginAmbient(
+                RlsElevationReason.HealthCheck,
+                "StartupHealthCheck.RolesExist"
+            );
             var hasSeedData = await _context.Roles.AnyAsync(cancellationToken);
             if (!hasSeedData)
             {

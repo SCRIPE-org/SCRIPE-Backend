@@ -1,4 +1,5 @@
 using Core.Application.Abstractions;
+using Core.Application.RowLevelSecurity;
 using Core.Domain.Abstractions;
 using Microsoft.EntityFrameworkCore;
 
@@ -11,11 +12,35 @@ namespace Core.Infrastructure.Extensions;
 public static class TenantHierarchyQueryExtensions
 {
     /// <summary>
+    /// Opens an explicit <see cref="RlsHierarchyScope"/> when hierarchical tenant access is active
+    /// so database Row-Level Security stamps <c>app.allowed_tenant_ids</c> for PostgreSQL, SQL Server,
+    /// and Oracle connections during the query lifetime.
+    /// </summary>
+    public static IDisposable? BeginTenantHierarchyScope(
+        ICurrentUser currentUser,
+        IReadOnlyList<Guid>? accessibleTenantIds
+    )
+    {
+        if (
+            !currentUser.IncludeChildTenants
+            || string.IsNullOrEmpty(currentUser.TenantHierarchyPath)
+            || accessibleTenantIds is not { Count: > 0 }
+        )
+        {
+            return null;
+        }
+
+        return RlsHierarchyScope.Begin(accessibleTenantIds);
+    }
+
+    /// <summary>
     /// Applies hierarchical tenant filtering to a query.
     /// If IncludeChildTenants is true and user has hierarchy path, includes child tenant data.
     /// Otherwise, only includes current tenant + global data.
     ///
-    /// IMPORTANT: Call this on queries where you need hierarchy access.
+    /// IMPORTANT: Callers executing this query MUST wrap query execution in
+    /// <c>using var _ = TenantHierarchyQueryExtensions.BeginTenantHierarchyScope(currentUser, accessibleTenantIds);</c>
+    /// so <c>app.allowed_tenant_ids</c> is stamped for the read and popped deterministically on disposal.
     /// Pass the list of accessible tenant IDs from IDataScopeService.GetAccessibleTenantIdsAsync().
     /// </summary>
     public static IQueryable<TEntity> WithTenantHierarchy<TEntity>(
