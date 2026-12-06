@@ -40,17 +40,15 @@ public sealed class RlsDbConnectionInterceptor : DbConnectionInterceptor
         ILogger<RlsDbConnectionInterceptor> logger
     )
     {
-        _contextAccessor = contextAccessor ?? throw new ArgumentNullException(nameof(contextAccessor));
+        _contextAccessor = contextAccessor
+            ?? throw new ArgumentNullException(nameof(contextAccessor));
         _tracker = tracker ?? throw new ArgumentNullException(nameof(tracker));
         _options = options ?? throw new ArgumentNullException(nameof(options));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
     }
 
     /// <inheritdoc />
-    public override void ConnectionOpened(
-        DbConnection connection,
-        ConnectionEndEventData eventData
-    )
+    public override void ConnectionOpened(DbConnection connection, ConnectionEndEventData eventData)
     {
         if (_options.Value.IsActive && !RlsProviderSqlAdapter.IsReentrancyActive)
         {
@@ -207,7 +205,7 @@ public sealed class RlsDbConnectionInterceptor : DbConnectionInterceptor
         var ambient = System.Transactions.Transaction.Current;
         if (
             ambient is not null
-            && ambient.TransactionInformation.Status != System.Transactions.TransactionStatus.Active
+            && ambient.TransactionInformation.Status == System.Transactions.TransactionStatus.Active
         )
         {
             return true;
@@ -215,25 +213,21 @@ public sealed class RlsDbConnectionInterceptor : DbConnectionInterceptor
 
         try
         {
-            var innerProp = InnerConnectionPropCache.GetOrAdd(
-                connection.GetType(),
-                static t =>
-                    t.GetProperty(
-                        "InnerConnection",
-                        BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public
-                    )
+            var innerProp = InnerConnectionPropCache.GetOrAdd(connection.GetType(), static t =>
+                t.GetProperty(
+                    "InnerConnection",
+                    BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public
+                )
             );
 
             var inner = innerProp?.GetValue(connection);
             if (inner is not null)
             {
-                var hasLocalTxProp = HasLocalTxPropCache.GetOrAdd(
-                    inner.GetType(),
-                    static t =>
-                        t.GetProperty(
-                            "HasLocalTransaction",
-                            BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public
-                        )
+                var hasLocalTxProp = HasLocalTxPropCache.GetOrAdd(inner.GetType(), static t =>
+                    t.GetProperty(
+                        "HasLocalTransaction",
+                        BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public
+                    )
                 );
 
                 if (hasLocalTxProp?.GetValue(inner) is true)

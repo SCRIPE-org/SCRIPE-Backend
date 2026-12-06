@@ -109,7 +109,7 @@ public class DataSubjectRequestRepository(ComplianceDbContext context)
     ) =>
         await AsNoTracking()
             .Include(d => d.StatusHistory.OrderByDescending(h => h.OccurredAt))
-            .FirstOrDefaultAsync(d => d.Id == id, ct);
+            .FirstOrDefaultAsync(d => d.Id == id && !d.IsDeleted, ct);
 
     /// <summary>
     /// Retrieves a tracked Data Subject Request with full status history for mutation and transition updates.
@@ -126,7 +126,7 @@ public class DataSubjectRequestRepository(ComplianceDbContext context)
             .Set<DataSubjectRequest>()
             .IgnoreQueryFilters()
             .Include(d => d.StatusHistory.OrderByDescending(h => h.OccurredAt))
-            .FirstOrDefaultAsync(d => d.Id == id, ct);
+            .FirstOrDefaultAsync(d => d.Id == id && !d.IsDeleted, ct);
 }
 
 /// <summary>

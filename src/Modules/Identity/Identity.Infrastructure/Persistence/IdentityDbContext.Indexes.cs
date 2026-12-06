@@ -259,8 +259,8 @@ public abstract partial class IdentityDbContext
         else if (Provider == DatabaseProvider.Oracle)
         {
             // Oracle does not support EF Core HasFilter SQL on unique indexes; active-only uniqueness is
-            // enforced via function-based unique index IX_ADMIN_PASSKEYS_ACTIVE_CREDENTIAL_ID and
-            // platform-admin (TENANT_ID IS NULL) device uniqueness via IX_DEV_REGS_PLAT_DEV_U in Oracle migrations.
+            // enforced via function-based unique index IX_ADMIN_PASSKEYS_ACTIVE_CREDENTIAL_ID, and
+            // DeviceRegistration uniqueness uses composite IX_dev_regs_tenant_device plus application checks.
             modelBuilder.Entity<AdminPasskey>().HasIndex(p => p.CredentialId);
         }
     }
