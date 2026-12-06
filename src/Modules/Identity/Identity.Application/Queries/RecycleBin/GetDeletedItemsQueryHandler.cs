@@ -2,6 +2,8 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Core.Application.RowLevelSecurity;
+using Core.Domain.RowLevelSecurity;
 using Identity.Application.DTOs.RecycleBin;
 using Identity.Application.Services;
 using Identity.Domain.Interfaces;
@@ -21,6 +23,7 @@ public sealed class GetDeletedItemsQueryHandler
     private readonly ICurrentUser _currentUser;
     private readonly int _retentionDays;
     private readonly IDataScopeService? _dataScopeService;
+    private readonly IRlsElevationScope? _rlsElevation;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="GetDeletedItemsQueryHandler"/>.
@@ -30,18 +33,21 @@ public sealed class GetDeletedItemsQueryHandler
     /// <param name="currentUser">Accessor for the currently authenticated principal.</param>
     /// <param name="configuration">Application configuration provider for retention policy settings.</param>
     /// <param name="dataScopeService">Optional data-scope service for multi-tenant recycle-bin scoping.</param>
+    /// <param name="rlsElevation">Optional RLS elevation scope for verified platform super-admin global recycle-bin queries.</param>
     public GetDeletedItemsQueryHandler(
         IRecycleBinRepository recycleBinRepository,
         IIdEncryptionService idEncryption,
         ICurrentUser currentUser,
         IConfiguration configuration,
-        IDataScopeService? dataScopeService = null
+        IDataScopeService? dataScopeService = null,
+        IRlsElevationScope? rlsElevation = null
     )
     {
         _recycleBinRepository = recycleBinRepository;
         _idEncryption = idEncryption;
         _currentUser = currentUser;
         _dataScopeService = dataScopeService;
+        _rlsElevation = rlsElevation;
         _retentionDays = configuration.GetValue(
             "BackgroundJobs:SoftDeleteCleanup:RetentionDays",
             30
@@ -86,7 +92,15 @@ public sealed class GetDeletedItemsQueryHandler
             callerTenantId = accessibleTenantIds[0];
         }
 
-        // Fetch all deleted items sequentially (DbContext is not thread-safe)
+        // Fetch all deleted items sequentially (DbContext is not thread-safe).
+        // Elevate ONLY for verified platform super-admins operating without a tenant filter.
+        using var rlsScope =
+            !callerTenantId.HasValue && isProtected
+                ? _rlsElevation?.Begin(
+                    RlsElevationReason.PlatformCrossTenant,
+                    "GetDeletedItems.PlatformScope"
+                )
+                : null;
         var deletedTenants =
             callerTenantId.HasValue || !isProtected
                 ? []

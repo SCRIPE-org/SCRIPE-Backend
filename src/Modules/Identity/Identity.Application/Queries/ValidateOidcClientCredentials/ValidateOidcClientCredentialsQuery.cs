@@ -1,4 +1,5 @@
 using Core.Application.Common;
+using Identity.Application.Abstractions;
 
 namespace Identity.Application.Queries.ValidateOidcClientCredentials;
 
@@ -7,4 +8,5 @@ namespace Identity.Application.Queries.ValidateOidcClientCredentials;
 /// is active and not soft-deleted before issuing a <c>client_credentials</c> token.
 /// </summary>
 public sealed record ValidateOidcClientCredentialsQuery(string ClientId)
-    : IQuery<Result<OidcClientCredentialsValidationDto>>;
+    : IQuery<Result<OidcClientCredentialsValidationDto>>,
+        IPreAuthRlsRequest;

@@ -1,6 +1,8 @@
 using AstraFlow.Mediator;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Core.Application.RowLevelSecurity;
+using Core.Domain.RowLevelSecurity;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Queries.GetOidcProfileClaims;
@@ -16,6 +18,7 @@ public sealed class GetOidcProfileClaimsQueryHandler
     private readonly IAdminRepository _adminRepository;
     private readonly ILocalizer _l;
     private readonly ITenantRepository? _tenantRepository;
+    private readonly IRlsElevationScope? _rlsElevation;
 
     /// <summary>
     /// Initializes a new instance of <see cref="GetOidcProfileClaimsQueryHandler"/>.
@@ -23,17 +26,21 @@ public sealed class GetOidcProfileClaimsQueryHandler
     /// <param name="userRepository">Repository for retrieving user account details.</param>
     /// <param name="adminRepository">Repository for querying administrator accounts and workspace memberships.</param>
     /// <param name="localizer">Service for resolving localized messages.</param>
+    /// <param name="tenantRepository">Optional repository for tenant active-state verification.</param>
+    /// <param name="rlsElevation">Optional RLS elevation scope for OIDC/SAML subject claim lookup.</param>
     public GetOidcProfileClaimsQueryHandler(
         IUserRepository userRepository,
         IAdminRepository adminRepository,
         ILocalizer localizer,
-        ITenantRepository? tenantRepository = null
+        ITenantRepository? tenantRepository = null,
+        IRlsElevationScope? rlsElevation = null
     )
     {
         _userRepository = userRepository;
         _adminRepository = adminRepository;
         _l = localizer;
         _tenantRepository = tenantRepository;
+        _rlsElevation = rlsElevation;
     }
 
     /// <summary>
@@ -47,6 +54,10 @@ public sealed class GetOidcProfileClaimsQueryHandler
         CancellationToken cancellationToken
     )
     {
+        using var rlsScope = _rlsElevation?.Begin(
+            RlsElevationReason.IdentityResolution,
+            "GetOidcProfileClaimsQueryHandler.Handle"
+        );
         string? email = null;
         string? firstName = null;
         string? lastName = null;

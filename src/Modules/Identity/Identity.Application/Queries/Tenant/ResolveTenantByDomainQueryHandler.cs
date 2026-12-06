@@ -2,6 +2,8 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Core.Application.RowLevelSecurity;
+using Core.Domain.RowLevelSecurity;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Tenant;
 using Identity.Domain.Interfaces;
@@ -26,6 +28,7 @@ public sealed partial class ResolveTenantByDomainQueryHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILocalizer _l;
     private readonly IHostEnvironment? _hostEnvironment;
+    private readonly IRlsElevationScope? _rlsElevation;
 
     /// <summary>
     /// Initializes a new instance of <see cref="ResolveTenantByDomainQueryHandler"/>.
@@ -37,7 +40,8 @@ public sealed partial class ResolveTenantByDomainQueryHandler
         ISecurityPolicyService securityPolicyService,
         IIdEncryptionService idEncryption,
         ILocalizer localizer,
-        IHostEnvironment? hostEnvironment = null
+        IHostEnvironment? hostEnvironment = null,
+        IRlsElevationScope? rlsElevation = null
     )
     {
         _tenantRepository = tenantRepository;
@@ -47,6 +51,7 @@ public sealed partial class ResolveTenantByDomainQueryHandler
         _idEncryption = idEncryption;
         _l = localizer;
         _hostEnvironment = hostEnvironment;
+        _rlsElevation = rlsElevation;
     }
 
     /// <summary>
@@ -61,6 +66,10 @@ public sealed partial class ResolveTenantByDomainQueryHandler
     )
     {
         Identity.Domain.Entities.Tenant? tenant = null;
+        using var rlsScope = _rlsElevation?.Begin(
+            RlsElevationReason.PreAuthLookup,
+            "ResolveTenantByDomainQueryHandler.ResolvePublicBranding"
+        );
 
         var hasExplicitLookup =
             !string.IsNullOrWhiteSpace(request.DomainName)
