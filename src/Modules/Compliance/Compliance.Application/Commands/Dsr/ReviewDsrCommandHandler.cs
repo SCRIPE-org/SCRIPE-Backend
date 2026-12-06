@@ -52,6 +52,7 @@ public sealed class ReviewDsrCommandHandler(
         {
             Id = Guid.NewGuid(),
             DataSubjectRequestId = dsr.Id,
+            TenantId = dsr.TenantId,
             FromStatus = previousStatus,
             ToStatus = newStatus,
             ChangedByAdminId = request.ReviewingAdminId,

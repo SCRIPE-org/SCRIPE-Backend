@@ -119,6 +119,7 @@ public sealed class SubmitDsrCommandHandler(
         {
             Id = Guid.NewGuid(),
             DataSubjectRequestId = dsr.Id,
+            TenantId = dsr.TenantId,
             FromStatus = DsrStatus.Pending,
             ToStatus = DsrStatus.Pending,
             Notes = "DSR submitted",

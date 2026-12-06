@@ -2,7 +2,9 @@ using Compliance.Domain.Entities;
 using Compliance.Domain.Enums;
 using Compliance.Domain.Interfaces;
 using Core.Application.Abstractions.Compliance;
+using Core.Domain.RowLevelSecurity;
 using Core.Infrastructure.BackgroundJobs;
+using Core.Infrastructure.RowLevelSecurity;
 using Microsoft.Extensions.Logging;
 using CoreSubjectType = Core.Application.Abstractions.Compliance.SubjectType;
 
@@ -34,6 +36,11 @@ public partial class DsrExecutionJob(
     /// <inheritdoc />
     public async Task ExecuteAsync(CancellationToken ct = default)
     {
+        using var _ = RlsElevationScope.BeginAmbient(
+            RlsElevationReason.ComplianceDsr,
+            "DsrExecutionJob.Execute",
+            logger
+        );
         var dsrs = await dsrRepo.GetApprovedForExecutionAsync(batchSize: 50, ct);
 
         foreach (var dsr in dsrs)
@@ -74,6 +81,7 @@ public partial class DsrExecutionJob(
                         {
                             Id = Guid.NewGuid(),
                             DataSubjectRequestId = dsr.Id,
+                            TenantId = dsr.TenantId,
                             FromStatus = prevStatus,
                             ToStatus = DsrStatus.Rejected,
                             Notes = guardFailure,
@@ -107,6 +115,7 @@ public partial class DsrExecutionJob(
                     {
                         Id = Guid.NewGuid(),
                         DataSubjectRequestId = dsr.Id,
+                        TenantId = dsr.TenantId,
                         FromStatus = DsrStatus.Processing,
                         ToStatus = dsr.Status,
                         Notes = allCompleted

@@ -41,6 +41,7 @@ public sealed class CancelDsrCommandHandler(
         {
             Id = Guid.NewGuid(),
             DataSubjectRequestId = dsr.Id,
+            TenantId = dsr.TenantId,
             FromStatus = dsr.Status,
             ToStatus = DsrStatus.Cancelled,
             ChangedByAdminId = request.CancelledByAdminId,

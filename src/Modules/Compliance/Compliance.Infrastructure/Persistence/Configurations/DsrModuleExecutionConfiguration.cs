@@ -15,6 +15,7 @@ public class DsrModuleExecutionConfiguration : IEntityTypeConfiguration<DsrModul
         builder.Property(x => x.ErrorMessage).HasMaxLength(1000);
 
         builder.HasIndex(x => new { x.DataSubjectRequestId, x.ModuleName }).IsUnique();
+        builder.HasIndex(x => x.TenantId).HasDatabaseName("IX_dsr_mod_exec_tenant_id");
 
         builder
             .HasOne(x => x.DataSubjectRequest)
