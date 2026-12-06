@@ -14,7 +14,8 @@ namespace CRM.Infrastructure.DataExchange;
 public sealed partial class CrmLeadDataExchangeProvider(
     CRMDbContext db,
     ICurrentUser? currentUser = null,
-    ICrmRecordVisibilityPolicy? visibilityPolicy = null
+    ICrmRecordVisibilityPolicy? visibilityPolicy = null,
+    IRestrictedFieldsResolver? restrictedFieldsResolver = null
 ) : IEntityDataExchangeProvider
 {
     public string EntityKey => "crm.lead";

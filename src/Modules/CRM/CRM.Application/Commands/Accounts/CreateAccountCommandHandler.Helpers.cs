@@ -96,6 +96,11 @@ public sealed partial class CreateAccountCommandHandler
                 }
             }
 
+            var accountRestrictedFields =
+                _restrictedFieldsResolver is not null && !_currentUser.IsSystemProtectedAdmin
+                    ? await _restrictedFieldsResolver.GetRestrictedFieldsAsync("crm.accounts", ct)
+                    : null;
+
             await _idempotencyStore!.UpdateReplayAsync(receipt.Id, DateTime.UtcNow, ct);
             var summary = await ResolvePartySummaryAsync(
                 existingAccount.PartyId,
@@ -109,7 +114,8 @@ public sealed partial class CreateAccountCommandHandler
                 summary,
                 0,
                 0,
-                isReplay: true
+                isReplay: true,
+                restrictedFields: accountRestrictedFields
             );
         }
 
@@ -118,8 +124,19 @@ public sealed partial class CreateAccountCommandHandler
         );
         if (snapshot is not null)
         {
+            var accountRestrictedFields =
+                _restrictedFieldsResolver is not null && !_currentUser.IsSystemProtectedAdmin
+                    ? await _restrictedFieldsResolver.GetRestrictedFieldsAsync("crm.accounts", ct)
+                    : null;
             await _idempotencyStore!.UpdateReplayAsync(receipt.Id, DateTime.UtcNow, ct);
-            return snapshot with { IsReplay = true };
+            var masked = receipt.TargetEntityId.HasValue
+                ? CrmAccountFlsHelper.ApplyDtoMask(
+                    snapshot,
+                    receipt.TargetEntityId.Value,
+                    accountRestrictedFields
+                )
+                : snapshot;
+            return masked with { IsReplay = true };
         }
 
         return Error.NotFound("CRM_ACCOUNT_NOT_FOUND", "Account not found.");

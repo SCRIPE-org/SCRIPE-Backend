@@ -16,6 +16,7 @@ using CRM.Domain.Entities;
 using CRM.Domain.Interfaces;
 using CRM.Infrastructure.DataExchange;
 using CRM.Infrastructure.Persistence;
+using CRM.Infrastructure.Services;
 using CustomFields.Application.Abstractions;
 using CustomFields.Application.Services;
 using CustomFields.Application.ValueTypes;
@@ -461,7 +462,12 @@ public sealed class EnterpriseSecurityAndQuotaTests
 
         await using var dtDb = CreateDataTransferDb(tenantId, currentUser);
         await using var crmDb = CreateCrmDb(tenantId, currentUser);
-        var leadProvider = new CrmLeadDataExchangeProvider(crmDb);
+        var leadProvider = new CrmLeadDataExchangeProvider(
+            crmDb,
+            currentUser,
+            new CrmRecordVisibilityPolicy(crmDb),
+            CreateEmptyFls()
+        );
 
         var (orchestrator, _, _) = BuildOrchestrator(
             tenantId: tenantId,
@@ -598,11 +604,22 @@ public sealed class EnterpriseSecurityAndQuotaTests
             Substitute.For<ITenantUrlResolver>(),
             NullLogger<UserDataExchangeProvider>.Instance
         );
-        var leadProvider = new CrmLeadDataExchangeProvider(crmDb);
+        var emptyFls = CreateEmptyFls();
+        var visibilityPolicy = new CrmRecordVisibilityPolicy(crmDb);
+        var leadProvider = new CrmLeadDataExchangeProvider(
+            crmDb,
+            currentUser,
+            visibilityPolicy,
+            emptyFls
+        );
         var oppProvider = new CrmOpportunityDataExchangeProvider(
             crmDb,
             Substitute.For<ICrmPipelineRepository>(),
-            Substitute.For<ICrmPartyReadService>()
+            Substitute.For<ICrmPartyReadService>(),
+            null,
+            currentUser,
+            visibilityPolicy,
+            emptyFls
         );
         var personProvider = new PartyPersonDataExchangeProvider(partyDb);
         var orgProvider = new PartyOrganizationDataExchangeProvider(partyDb);
@@ -954,11 +971,22 @@ public sealed class EnterpriseSecurityAndQuotaTests
         await using var crmDb = CreateCrmDb(tenantId, currentUser);
         SeedDefaultPipeline(crmDb, tenantId, out var pipelineRepo);
 
-        var leadProvider = new CrmLeadDataExchangeProvider(crmDb);
+        var emptyFls = CreateEmptyFls();
+        var visibilityPolicy = new CrmRecordVisibilityPolicy(crmDb);
+        var leadProvider = new CrmLeadDataExchangeProvider(
+            crmDb,
+            currentUser,
+            visibilityPolicy,
+            emptyFls
+        );
         var oppProvider = new CrmOpportunityDataExchangeProvider(
             crmDb,
             pipelineRepo,
-            Substitute.For<ICrmPartyReadService>()
+            Substitute.For<ICrmPartyReadService>(),
+            null,
+            currentUser,
+            visibilityPolicy,
+            emptyFls
         );
 
         var (orchestrator, featureChecker, _) = BuildOrchestrator(
@@ -1145,11 +1173,22 @@ public sealed class EnterpriseSecurityAndQuotaTests
         await using (var crmDb = CreateCrmDb(tenantId, currentUser))
         {
             SeedDefaultPipeline(crmDb, tenantId, out var pipelineRepo);
-            var leadProvider = new CrmLeadDataExchangeProvider(crmDb);
+            var emptyFls = CreateEmptyFls();
+            var visibilityPolicy = new CrmRecordVisibilityPolicy(crmDb);
+            var leadProvider = new CrmLeadDataExchangeProvider(
+                crmDb,
+                currentUser,
+                visibilityPolicy,
+                emptyFls
+            );
             var oppProvider = new CrmOpportunityDataExchangeProvider(
                 crmDb,
                 pipelineRepo,
-                Substitute.For<ICrmPartyReadService>()
+                Substitute.For<ICrmPartyReadService>(),
+                null,
+                currentUser,
+                visibilityPolicy,
+                emptyFls
             );
 
             var (orchestrator, featureChecker, blobStorage) = BuildOrchestrator(
@@ -1246,14 +1285,25 @@ public sealed class EnterpriseSecurityAndQuotaTests
             var cancelRegistry = new TestCancellationRegistry();
             Guid targetJobId = Guid.Empty;
 
-            var innerLeadProvider = new CrmLeadDataExchangeProvider(crmDb);
+            var emptyFls = CreateEmptyFls();
+            var visibilityPolicy = new CrmRecordVisibilityPolicy(crmDb);
+            var innerLeadProvider = new CrmLeadDataExchangeProvider(
+                crmDb,
+                currentUser,
+                visibilityPolicy,
+                emptyFls
+            );
             var cancellingLeadProvider = new CancellingOnFirstChunkProvider(innerLeadProvider, () =>
                 cancelRegistry.RequestCancel(targetJobId)
             );
             var oppProvider = new CrmOpportunityDataExchangeProvider(
                 crmDb,
                 pipelineRepo,
-                Substitute.For<ICrmPartyReadService>()
+                Substitute.For<ICrmPartyReadService>(),
+                null,
+                currentUser,
+                visibilityPolicy,
+                emptyFls
             );
 
             var (orchestrator, featureChecker, _) = BuildOrchestrator(
@@ -1928,6 +1978,14 @@ public sealed class EnterpriseSecurityAndQuotaTests
         pipelineRepo = sub;
     }
 
+    private static IRestrictedFieldsResolver CreateEmptyFls()
+    {
+        var fls = Substitute.For<IRestrictedFieldsResolver>();
+        fls.GetRestrictedFieldsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(_ => Task.FromResult(new HashSet<string>(StringComparer.OrdinalIgnoreCase)));
+        return fls;
+    }
+
     private static (
         DataExchangeOrchestrator Orchestrator,
         IFeatureChecker FeatureChecker,
@@ -1977,15 +2035,7 @@ public sealed class EnterpriseSecurityAndQuotaTests
                 ));
         }
 
-        var flsResolver = restrictedFieldsResolver ?? Substitute.For<IRestrictedFieldsResolver>();
-        if (restrictedFieldsResolver is null)
-        {
-            flsResolver
-                .GetRestrictedFieldsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
-                .Returns(_ =>
-                    Task.FromResult(new HashSet<string>(StringComparer.OrdinalIgnoreCase))
-                );
-        }
+        var flsResolver = restrictedFieldsResolver ?? CreateEmptyFls();
 
         var entityTypeRegistry = Substitute.For<IEntityTypeRegistry>();
         entityTypeRegistry.IsRegistered(Arg.Any<string>()).Returns(false);

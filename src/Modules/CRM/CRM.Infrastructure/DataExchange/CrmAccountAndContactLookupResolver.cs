@@ -1,6 +1,8 @@
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Crm;
 using Core.Application.DataExchange;
+using CRM.Application.Abstractions;
+using CRM.Domain.Enums;
 using CRM.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -15,21 +17,33 @@ internal static class CrmAccountAndContactLookupResolver
         CRMDbContext db,
         ICrmPartyReadService partyReadService,
         IRestrictedFieldsResolver restrictedFields,
+        ICurrentUser? currentUser,
+        ICrmRecordVisibilityPolicy? visibilityPolicy,
         IReadOnlyList<string> cleanKeys,
-        IReadOnlyList<Guid>? tenantIds,
+        EntityLookupScope scope,
         Dictionary<string, EntityLookupRow> result,
         CancellationToken ct
     )
     {
-        var fls = await restrictedFields.GetRestrictedFieldsAsync("crm.accounts", ct);
+        var fls = CrmExportVisibilityHelper.ExpandRestrictedFields(
+            await restrictedFields.GetRestrictedFieldsAsync("crm.accounts", ct),
+            CrmDataExchangeSecurityHelper.AccountAliases
+        );
         var canSearchName =
             !fls.Contains("OrganizationNameEn") && !fls.Contains("OrganizationNameAr");
         if (!canSearchName)
             return;
 
-        var q = db.AccountPartyRefs.AsNoTracking().Where(x => !x.IsDeleted && x.TenantId != null);
-        if (tenantIds is not null)
-            q = q.Where(x => tenantIds.Contains(x.TenantId!.Value));
+        var q = await CrmDataExchangeSecurityHelper.TryApplyLookupVisibilityAsync(
+            db.AccountPartyRefs.AsNoTracking().Where(x => !x.IsDeleted && x.TenantId != null),
+            scope,
+            CrmGrantEntityType.Account,
+            currentUser,
+            visibilityPolicy,
+            ct
+        );
+        if (q is null)
+            return;
 
         var resolvedParties = await partyReadService.ResolvePartyIdsBatchAsync(
             "Organization",
@@ -112,21 +126,33 @@ internal static class CrmAccountAndContactLookupResolver
         CRMDbContext db,
         ICrmPartyReadService partyReadService,
         IRestrictedFieldsResolver restrictedFields,
+        ICurrentUser? currentUser,
+        ICrmRecordVisibilityPolicy? visibilityPolicy,
         IReadOnlyList<string> cleanKeys,
-        IReadOnlyList<Guid>? tenantIds,
+        EntityLookupScope scope,
         Dictionary<string, EntityLookupRow> result,
         CancellationToken ct
     )
     {
-        var fls = await restrictedFields.GetRestrictedFieldsAsync("crm.contacts", ct);
+        var fls = CrmExportVisibilityHelper.ExpandRestrictedFields(
+            await restrictedFields.GetRestrictedFieldsAsync("crm.contacts", ct),
+            CrmDataExchangeSecurityHelper.ContactAliases
+        );
         var canSearchEmail = !fls.Contains("Email");
         var canSearchName = !fls.Contains("FullNameEn") && !fls.Contains("FullNameAr");
         if (!canSearchEmail && !canSearchName)
             return;
 
-        var q = db.ContactPartyRefs.AsNoTracking().Where(x => !x.IsDeleted && x.TenantId != null);
-        if (tenantIds is not null)
-            q = q.Where(x => tenantIds.Contains(x.TenantId!.Value));
+        var q = await CrmDataExchangeSecurityHelper.TryApplyLookupVisibilityAsync(
+            db.ContactPartyRefs.AsNoTracking().Where(x => !x.IsDeleted && x.TenantId != null),
+            scope,
+            CrmGrantEntityType.Contact,
+            currentUser,
+            visibilityPolicy,
+            ct
+        );
+        if (q is null)
+            return;
 
         var resolvedParties = await partyReadService.ResolvePartyIdsBatchAsync(
             "Person",
@@ -192,7 +218,7 @@ internal static class CrmAccountAndContactLookupResolver
             var row = new EntityLookupRow(
                 new EntityLookupItem(
                     contact.Id,
-                    summary.LegalNameEn,
+                    (canSearchName ? summary.LegalNameEn : email) ?? contact.Id.ToString(),
                     email ?? (fls.Contains("JobTitleSnapshot") ? null : contact.JobTitleSnapshot),
                     summary.IsActive
                 ),

@@ -1803,6 +1803,7 @@ public class LeadQualificationAndConversionTests
     public async Task RevertConvertedLead_WhenLinkedDealIsInInitialStageAndUnprogressed_ShouldSoftDeleteDealAndRevertLeadToQualified()
     {
         // Arrange
+        _currentUser.HasPermission("crm.opportunities.reopen").Returns(true);
         var leadId = Guid.NewGuid();
         var oppId = Guid.NewGuid();
         var rowVersion = Guid.NewGuid().ToByteArray();
@@ -1889,6 +1890,7 @@ public class LeadQualificationAndConversionTests
     public async Task RevertConvertedLead_WhenLinkedDealHasProgressedInPipeline_ShouldBlockRollbackWithConflict()
     {
         // Arrange
+        _currentUser.HasPermission("crm.opportunities.reopen").Returns(true);
         var leadId = Guid.NewGuid();
         var oppId = Guid.NewGuid();
         var rowVersion = Guid.NewGuid().ToByteArray();
@@ -2037,6 +2039,7 @@ public class LeadQualificationAndConversionTests
     [Fact]
     public async Task RevertConvertedLead_AfterLinkedDealWasProgressedAndRolledBackToInitialDiscoveryStage_ShouldAllowRevertAndSoftDeleteDeal()
     {
+        _currentUser.HasPermission("crm.opportunities.reopen").Returns(true);
         var leadId = Guid.NewGuid();
         var oppId = Guid.NewGuid();
         var rowVersion = Guid.NewGuid().ToByteArray();

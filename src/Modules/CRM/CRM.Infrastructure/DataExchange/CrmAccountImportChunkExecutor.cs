@@ -1,5 +1,8 @@
+using Core.Application.Abstractions;
 using Core.Application.Abstractions.Crm;
 using Core.Application.DataExchange;
+using CRM.Application.Abstractions;
+using CRM.Application.Authorization;
 using CRM.Domain.Entities;
 using CRM.Domain.Enums;
 using CRM.Infrastructure.Persistence;
@@ -18,9 +21,34 @@ internal static class CrmAccountImportChunkExecutor
         ICrmPartyWriteFacade? partyWriteFacade,
         string entityKey,
         IReadOnlyList<DataExchangeRowPayload> rows,
-        DataExchangeExecutionContext context
+        DataExchangeExecutionContext context,
+        ICurrentUser? currentUser = null,
+        ICrmRecordVisibilityPolicy? visibilityPolicy = null,
+        IRestrictedFieldsResolver? restrictedFieldsResolver = null
     )
     {
+        if (
+            !CrmDataExchangeSecurityHelper.TryValidateImportContext(
+                context,
+                currentUser,
+                visibilityPolicy,
+                restrictedFieldsResolver,
+                out var enforceVisibility,
+                out var callerUserId
+            )
+        )
+            return CrmDataExchangeSecurityHelper.CreateChunkForbiddenResult(rows);
+
+        var expandedRestricted =
+            await CrmDataExchangeSecurityHelper.ResolveExpandedRestrictedFieldsAsync(
+                restrictedFieldsResolver,
+                currentUser,
+                "crm.accounts",
+                CrmDataExchangeSecurityHelper.AccountAliases,
+                context.CancellationToken
+            );
+        var grantCache = new Dictionary<CrmGrantEntityType, CrmActiveGrants>();
+
         var outcomes = new List<DataExchangeRowOutcome>(rows.Count);
         if (partyWriteFacade is null)
         {
@@ -40,11 +68,20 @@ internal static class CrmAccountImportChunkExecutor
             return new DataExchangeChunkResult(outcomes, 0);
         }
 
+        var eligibleRows = CrmDataExchangeSecurityHelper.FilterEligibleRowsByWriteFls(
+            rows,
+            context,
+            expandedRestricted,
+            CrmDataExchangeSecurityHelper.AccountWriteFieldRules,
+            "crm.accounts",
+            outcomes
+        );
+
         var (existingByAccountId, existingByPartyId, preValidated, failedRows, batchItems) =
             await CrmAccountImportPreValidator.PrepareChunkAsync(
                 db,
                 partyReadService,
-                rows,
+                eligibleRows,
                 context,
                 entityKey,
                 outcomes
@@ -81,7 +118,7 @@ internal static class CrmAccountImportChunkExecutor
         var partyUpdates = new List<BatchPartyUpdateRequestItem>();
         var contactUpserts = new List<BatchPartyContactPointRequestItem>();
 
-        foreach (var row in rows)
+        foreach (var row in eligibleRows)
         {
             if (
                 failedRows.Contains(row.RowNumber)
@@ -200,6 +237,28 @@ internal static class CrmAccountImportChunkExecutor
 
             if (existing is not null)
             {
+                if (
+                    await CrmDataExchangeSecurityHelper.CheckExistingUpdateAllowedAsync(
+                        existing,
+                        row,
+                        context,
+                        enforceVisibility,
+                        callerUserId,
+                        visibilityPolicy,
+                        CrmGrantEntityType.Account,
+                        grantCache,
+                        expandedRestricted,
+                        CrmDataExchangeSecurityHelper.AccountWriteFieldRules,
+                        "crm.accounts",
+                        "OrganizationNameEn",
+                        "Target commercial account is outside caller visibility scope."
+                    ) is
+                    { } denyOutcome
+                )
+                {
+                    outcomes.Add(denyOutcome);
+                    continue;
+                }
                 if (
                     CrmDataExchangeHelpers.HasMappedField(context, "CommercialTierCode")
                     && valid.CanonicalTier is not null
