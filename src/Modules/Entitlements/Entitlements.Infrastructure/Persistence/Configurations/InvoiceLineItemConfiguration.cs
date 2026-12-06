@@ -18,6 +18,7 @@ public class InvoiceLineItemConfiguration : IEntityTypeConfiguration<InvoiceLine
         builder.Property(li => li.Total).HasPrecision(18, 2).HasColumnType("decimal(18,2)");
 
         builder.HasIndex(li => li.InvoiceId);
+        builder.HasIndex(li => li.TenantId).HasDatabaseName("IX_inv_line_items_tenant_id");
         builder.HasIndex(li => li.IsDeleted);
     }
 }
