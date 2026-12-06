@@ -1,4 +1,6 @@
 using Core.Application.Abstractions;
+using Core.Application.RowLevelSecurity;
+using Core.Domain.RowLevelSecurity;
 using Core.Domain.Specifications;
 using Core.Infrastructure.Persistence;
 using Entitlements.Domain.Entities;
@@ -16,20 +18,32 @@ public class PlatformCommissionRepository
         IPlatformCommissionRepository
 {
     private readonly ITenantInfoResolver? _tenantInfoResolver;
+    private readonly IRlsElevationScope? _rlsElevation;
 
     /// <summary>
     /// Initializes a new instance of <see cref="PlatformCommissionRepository"/>.
     /// </summary>
     /// <param name="context">Entitlements database context.</param>
     /// <param name="tenantInfoResolver">Optional cross-module resolver used to exclude internal tenants from commission totals and payouts.</param>
+    /// <param name="rlsElevation">Optional RLS elevation scope used to lift ambient EF query filters strictly under authorized cross-tenant scopes.</param>
     public PlatformCommissionRepository(
         EntitlementsDbContext context,
-        ITenantInfoResolver? tenantInfoResolver = null
+        ITenantInfoResolver? tenantInfoResolver = null,
+        IRlsElevationScope? rlsElevation = null
     )
         : base(context)
     {
         _tenantInfoResolver = tenantInfoResolver;
+        _rlsElevation = rlsElevation;
     }
+
+    private IQueryable<PlatformCommission> QueryNoTracking() =>
+        _rlsElevation?.CurrentReason
+            is RlsElevationReason.PlatformCrossTenant
+                or RlsElevationReason.WebhookIngress
+                or RlsElevationReason.BackgroundJob
+            ? AsNoTrackingIgnoreFilters()
+            : AsNoTracking();
 
     private async Task<List<Guid>> GetInternalIdsListAsync(CancellationToken ct)
     {
@@ -45,7 +59,7 @@ public class PlatformCommissionRepository
         CancellationToken ct = default
     )
     {
-        return await AsNoTracking()
+        return await QueryNoTracking()
             .FirstOrDefaultAsync(
                 c => c.StripePaymentIntentId == paymentIntentId && !c.IsDeleted,
                 ct
@@ -65,7 +79,7 @@ public class PlatformCommissionRepository
         CancellationToken ct = default
     )
     {
-        var query = AsNoTracking().Where(c => c.TenantId == tenantId && !c.IsDeleted);
+        var query = QueryNoTracking().Where(c => c.TenantId == tenantId && !c.IsDeleted);
         query = ApplyFilters(query, status, fromDate, toDate);
 
         var totalCount = await query.CountAsync(ct);
@@ -88,7 +102,7 @@ public class PlatformCommissionRepository
     )
     {
         var internalIds = await GetInternalIdsListAsync(ct);
-        var query = AsNoTracking().Where(c => !c.IsDeleted);
+        var query = QueryNoTracking().Where(c => !c.IsDeleted);
         if (internalIds.Count > 0)
             query = query.Where(c => !internalIds.Contains(c.TenantId));
         query = ApplyFilters(query, status, fromDate, toDate);
@@ -109,7 +123,7 @@ public class PlatformCommissionRepository
         int TotalCount
     )> GetTenantStatsAsync(Guid tenantId, CancellationToken ct = default)
     {
-        var query = AsNoTracking().Where(c => c.TenantId == tenantId && !c.IsDeleted);
+        var query = QueryNoTracking().Where(c => c.TenantId == tenantId && !c.IsDeleted);
 
         var totalCommission = await query
             .Where(c =>
@@ -136,7 +150,7 @@ public class PlatformCommissionRepository
     )> GetPlatformStatsAsync(CancellationToken ct = default)
     {
         var internalIds = await GetInternalIdsListAsync(ct);
-        var query = AsNoTracking().Where(c => !c.IsDeleted);
+        var query = QueryNoTracking().Where(c => !c.IsDeleted);
         if (internalIds.Count > 0)
             query = query.Where(c => !internalIds.Contains(c.TenantId));
 
@@ -167,7 +181,7 @@ public class PlatformCommissionRepository
     > GetDailyTrendsAsync(int days, Guid? tenantId = null, CancellationToken ct = default)
     {
         var since = DateTime.UtcNow.AddDays(-days);
-        var query = AsNoTracking().Where(c => !c.IsDeleted && c.CreatedAt >= since);
+        var query = QueryNoTracking().Where(c => !c.IsDeleted && c.CreatedAt >= since);
 
         if (tenantId.HasValue)
         {
@@ -199,7 +213,7 @@ public class PlatformCommissionRepository
     > GetTopTenantsAsync(int top, DateTime? fromDate = null, CancellationToken ct = default)
     {
         var internalIds = await GetInternalIdsListAsync(ct);
-        var query = AsNoTracking().Where(c => !c.IsDeleted);
+        var query = QueryNoTracking().Where(c => !c.IsDeleted);
         if (internalIds.Count > 0)
             query = query.Where(c => !internalIds.Contains(c.TenantId));
 

@@ -1,4 +1,6 @@
+using Core.Application.RowLevelSecurity;
 using Core.Domain.Enums;
+using Core.Domain.RowLevelSecurity;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using Microsoft.EntityFrameworkCore;
@@ -11,8 +13,16 @@ namespace Entitlements.Infrastructure.Persistence.Repositories;
 public sealed class CommissionLedgerRepository : ICommissionLedgerRepository
 {
     private readonly EntitlementsDbContext _db;
+    private readonly IRlsElevationScope? _rlsElevation;
 
-    public CommissionLedgerRepository(EntitlementsDbContext db) => _db = db;
+    public CommissionLedgerRepository(
+        EntitlementsDbContext db,
+        IRlsElevationScope? rlsElevation = null
+    )
+    {
+        _db = db;
+        _rlsElevation = rlsElevation;
+    }
 
     public Task<CommissionLedgerEntry?> GetByIdAsync(Guid id, CancellationToken ct = default) =>
         _db.CommissionLedgerEntries.FirstOrDefaultAsync(e => e.Id == id && !e.IsDeleted, ct);
@@ -120,6 +130,10 @@ public sealed class CommissionLedgerRepository : ICommissionLedgerRepository
     )
     {
         var ids = entryIds.ToHashSet();
+        using var _ = _rlsElevation?.Begin(
+            RlsElevationReason.BackgroundJob,
+            "CommissionLedgerRepository.MarkAsInvoicedAsync"
+        );
         return await _db
             .CommissionLedgerEntries.IgnoreQueryFilters()
             .Where(e =>
@@ -136,6 +150,10 @@ public sealed class CommissionLedgerRepository : ICommissionLedgerRepository
     public async Task MarkAsPaidAsync(IEnumerable<Guid> entryIds, CancellationToken ct = default)
     {
         var ids = entryIds.ToHashSet();
+        using var _ = _rlsElevation?.Begin(
+            RlsElevationReason.BackgroundJob,
+            "CommissionLedgerRepository.MarkAsPaidAsync"
+        );
         var entries = await _db
             .CommissionLedgerEntries.IgnoreQueryFilters()
             .Where(e => ids.Contains(e.Id) && !e.IsDeleted)

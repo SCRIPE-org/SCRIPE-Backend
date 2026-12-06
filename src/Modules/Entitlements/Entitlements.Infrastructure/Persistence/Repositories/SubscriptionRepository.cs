@@ -1,6 +1,8 @@
 // FILE-EXCEPTION: file length
 
 using Core.Application.Abstractions;
+using Core.Application.RowLevelSecurity;
+using Core.Domain.RowLevelSecurity;
 using Core.Infrastructure.Persistence;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Enums;
@@ -16,19 +18,38 @@ namespace Entitlements.Infrastructure.Persistence.Repositories;
 public class SubscriptionRepository : Repository<TenantSubscription, Guid>, ISubscriptionRepository
 {
     private readonly ITenantInfoResolver? _tenantInfoResolver;
+    private readonly IRlsElevationScope? _rlsElevation;
 
     /// <summary>
     /// Initializes a new instance of <see cref="SubscriptionRepository"/>.
     /// </summary>
     /// <param name="context">Entitlements database context.</param>
     /// <param name="tenantInfoResolver">Optional cross-module resolver used to exclude internal tenants from commercial subscription metrics.</param>
+    /// <param name="rlsElevation">Optional RLS elevation scope used to lift ambient EF tenant filters strictly under authorized cross-tenant scopes.</param>
     public SubscriptionRepository(
         EntitlementsDbContext context,
-        ITenantInfoResolver? tenantInfoResolver = null
+        ITenantInfoResolver? tenantInfoResolver = null,
+        IRlsElevationScope? rlsElevation = null
     )
         : base(context)
     {
         _tenantInfoResolver = tenantInfoResolver;
+        _rlsElevation = rlsElevation;
+    }
+
+    public override async Task<TenantSubscription?> GetByIdAsync(
+        Guid id,
+        CancellationToken ct = default
+    )
+    {
+        var isElevated = _rlsElevation?.CurrentReason
+            is RlsElevationReason.PlatformCrossTenant
+                or RlsElevationReason.WebhookIngress
+                or RlsElevationReason.BackgroundJob
+                or RlsElevationReason.PreAuthLookup;
+
+        var query = isElevated ? DbSet.IgnoreQueryFilters() : DbSet;
+        return await query.Where(s => !s.IsDeleted).FirstOrDefaultAsync(s => s.Id == id, ct);
     }
 
     private async Task<List<Guid>> GetInternalIdsListAsync(CancellationToken ct)

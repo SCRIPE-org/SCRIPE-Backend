@@ -1,3 +1,5 @@
+using Core.Application.RowLevelSecurity;
+using Core.Domain.RowLevelSecurity;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using Microsoft.EntityFrameworkCore;
@@ -10,12 +12,34 @@ namespace Entitlements.Infrastructure.Persistence.Repositories;
 public sealed class CommissionInvoiceRepository : ICommissionInvoiceRepository
 {
     private readonly EntitlementsDbContext _db;
+    private readonly IRlsElevationScope? _rlsElevation;
 
-    public CommissionInvoiceRepository(EntitlementsDbContext db) => _db = db;
+    public CommissionInvoiceRepository(
+        EntitlementsDbContext db,
+        IRlsElevationScope? rlsElevation = null
+    )
+    {
+        _db = db;
+        _rlsElevation = rlsElevation;
+    }
+
+    private bool IsElevatedForCrossTenant =>
+        _rlsElevation?.CurrentReason
+            is RlsElevationReason.PlatformCrossTenant
+                or RlsElevationReason.WebhookIngress
+                or RlsElevationReason.BackgroundJob;
+
+    private IQueryable<CommissionInvoice> InvoicesQuery() =>
+        IsElevatedForCrossTenant ? _db.CommissionInvoices.IgnoreQueryFilters() : _db.CommissionInvoices;
+
+    private IQueryable<CommissionLedgerEntry> LedgerEntriesQuery() =>
+        IsElevatedForCrossTenant
+            ? _db.CommissionLedgerEntries.IgnoreQueryFilters()
+            : _db.CommissionLedgerEntries;
 
     public Task<CommissionInvoice?> GetByIdAsync(Guid id, CancellationToken ct = default) =>
-        _db
-            .CommissionInvoices.Include(i => i.LedgerEntries)
+        InvoicesQuery()
+            .Include(i => i.LedgerEntries)
             .FirstOrDefaultAsync(i => i.Id == id && !i.IsDeleted, ct);
 
     /// <inheritdoc />
@@ -35,8 +59,8 @@ public sealed class CommissionInvoiceRepository : ICommissionInvoiceRepository
         CancellationToken ct = default
     )
     {
-        var query = _db
-            .CommissionInvoices.AsNoTracking()
+        var query = InvoicesQuery()
+            .AsNoTracking()
             .Where(i => i.TenantId == tenantId && !i.IsDeleted);
         if (status.HasValue)
             query = query.Where(i => i.Status == status.Value);
@@ -60,7 +84,7 @@ public sealed class CommissionInvoiceRepository : ICommissionInvoiceRepository
         CancellationToken ct = default
     )
     {
-        var query = _db.CommissionInvoices.AsNoTracking().Where(i => !i.IsDeleted);
+        var query = InvoicesQuery().AsNoTracking().Where(i => !i.IsDeleted);
         if (tenantId.HasValue)
             query = query.Where(i => i.TenantId == tenantId.Value);
         if (status.HasValue)
@@ -103,27 +127,21 @@ public sealed class CommissionInvoiceRepository : ICommissionInvoiceRepository
         var monthStart = new DateTime(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Utc);
 
         // Unbilled total (from ledger entries)
-        var unbilled = await _db
-            .CommissionLedgerEntries.Where(e =>
-                e.Status == CommissionLedgerStatus.Unbilled && !e.IsDeleted
-            )
+        var unbilled = await LedgerEntriesQuery()
+            .Where(e => e.Status == CommissionLedgerStatus.Unbilled && !e.IsDeleted)
             .SumAsync(e => (decimal?)e.CommissionAmount, ct)
             ?? 0m;
 
-        var pending = await _db
-            .CommissionInvoices.Where(i =>
-                i.Status == CommissionInvoiceStatus.Pending && !i.IsDeleted
-            )
+        var pending = await InvoicesQuery()
+            .Where(i => i.Status == CommissionInvoiceStatus.Pending && !i.IsDeleted)
             .ToListAsync(ct);
 
-        var overdue = await _db
-            .CommissionInvoices.Where(i =>
-                i.Status == CommissionInvoiceStatus.Overdue && !i.IsDeleted
-            )
+        var overdue = await InvoicesQuery()
+            .Where(i => i.Status == CommissionInvoiceStatus.Overdue && !i.IsDeleted)
             .ToListAsync(ct);
 
-        var collectedThisMonth = await _db
-            .CommissionInvoices.Where(i =>
+        var collectedThisMonth = await InvoicesQuery()
+            .Where(i =>
                 i.Status == CommissionInvoiceStatus.Paid && i.PaidAt >= monthStart && !i.IsDeleted
             )
             .SumAsync(i => (decimal?)i.TotalCommission, ct)
