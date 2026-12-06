@@ -249,22 +249,8 @@ public class TenantContextMiddleware
             );
         }
 
-        // Tenantless non-protected admin: requires an explicit persisted ScopeGrant("tenants.drill_down", all_tenants)
-        // or a live tenant-bound OperationalScopeGrant(TenantContext) for the exact target tenant.
-        var scopeGrantResolver = services?.GetService<IScopeGrantResolver>();
-        if (scopeGrantResolver is not null)
-        {
-            var activeGrant = await scopeGrantResolver.GetActiveGrantAsync(
-                currentUser.Id.Value,
-                DrillDownPermission,
-                context.RequestAborted
-            );
-            if (activeGrant is not null && IsAllTenantsScope(activeGrant.Scope))
-            {
-                return true;
-            }
-        }
-
+        // Tenantless non-protected admin: requires an explicit per-target OperationalScopeGrant(TenantContext).
+        // Wildcard ScopeGrant("tenants.drill_down", all_tenants) must never authorize arbitrary tenant drill-down.
         var grantRepo = services?.GetService<IOperationalScopeGrantRepository>();
         return grantRepo is not null
             && await grantRepo.HasActiveTenantContextGrantAsync(
@@ -273,9 +259,6 @@ public class TenantContextMiddleware
                 context.RequestAborted
             );
     }
-
-    private static bool IsAllTenantsScope(string? scope) =>
-        scope?.Trim().ToLowerInvariant() is "all" or "global" or DataScope.AllTenants;
 
     private static async Task WriteForbiddenAsync(HttpContext context, string error, string message)
     {

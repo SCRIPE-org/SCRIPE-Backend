@@ -195,6 +195,8 @@ public sealed class RuntimeSecurityMiddlewareTests
         var ambientNullUser = Substitute.For<ICurrentUser>();
         ambientNullUser.TenantId.Returns((Guid?)null);
 
+        var creatorId = Guid.NewGuid();
+        ambientNullUser.Id.Returns((Guid?)creatorId);
         await using var db = new SqlServerIntegrationsDbContext(
             dbOptions,
             new DatabaseOptions(),
@@ -205,6 +207,7 @@ public sealed class RuntimeSecurityMiddlewareTests
             {
                 Id = Guid.NewGuid(),
                 TenantId = tenantId,
+                CreatedBy = creatorId,
                 Name = "Tenant Key",
                 KeyHash = keyHash,
                 Prefix = "scr_live",
@@ -216,6 +219,38 @@ public sealed class RuntimeSecurityMiddlewareTests
         var services = new ServiceCollection().BuildServiceProvider();
         var cache = Substitute.For<ICacheService>();
         var permCache = Substitute.For<IAdminPermissionCache>();
+        permCache
+            .GetPermissionsAsync(creatorId, Arg.Any<CancellationToken>())
+            .Returns(
+                new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+                {
+                    "analytics.read",
+                    "venue.view",
+                    "billing.manage",
+                }
+            );
+        permCache
+            .GetRolesAsync(creatorId, Arg.Any<CancellationToken>())
+            .Returns(["TENANT_ANALYST"]);
+        permCache
+            .GetRestrictedFieldsAsync(creatorId, Arg.Any<CancellationToken>())
+            .Returns(
+                new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase)
+                {
+                    ["venue"] = ["internalMargin"],
+                }
+            );
+        permCache
+            .GetPermissionScopesAsync(creatorId, Arg.Any<CancellationToken>())
+            .Returns(
+                new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+                {
+                    ["venue.view"] = "own_tenant",
+                }
+            );
+        permCache
+            .GetPlatformOnlyPermissionCodesAsync(Arg.Any<CancellationToken>())
+            .Returns(new HashSet<string>(StringComparer.OrdinalIgnoreCase));
         var csrf = new CsrfMiddleware(
             _ => Task.CompletedTask,
             NullLogger<CsrfMiddleware>.Instance,
@@ -238,12 +273,16 @@ public sealed class RuntimeSecurityMiddlewareTests
             .Received(1)
             .PrimeCache(
                 Arg.Any<Guid>(),
-                Arg.Any<IReadOnlyList<string>>(),
+                Arg.Is<IReadOnlyList<string>>(r => r.Count == 1 && r[0] == "TENANT_ANALYST"),
                 Arg.Is<IReadOnlyList<string>>(s =>
                     s.Count == 2 && s[0] == "analytics.read" && s[1] == "venue.view"
                 ),
-                Arg.Any<IReadOnlyDictionary<string, List<string>>?>(),
-                Arg.Any<IReadOnlyDictionary<string, string>?>(),
+                Arg.Is<IReadOnlyDictionary<string, List<string>>?>(rf =>
+                    rf != null && rf.ContainsKey("venue") && rf["venue"].Contains("internalMargin")
+                ),
+                Arg.Is<IReadOnlyDictionary<string, string>?>(ps =>
+                    ps != null && ps.ContainsKey("venue.view") && ps["venue.view"] == "own_tenant"
+                ),
                 false
             );
     }
