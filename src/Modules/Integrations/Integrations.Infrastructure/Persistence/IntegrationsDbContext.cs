@@ -48,20 +48,8 @@ public abstract class IntegrationsDbContext : BaseDbContext
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(IntegrationsDbContext).Assembly);
         ApplyTenantFilters(modelBuilder);
 
-        // WebhookDeliveryLog carries no literal "TenantId" property of its own — it has
-        // EventTenantId instead (the SUBJECT tenant an event is about, not the owning tenant),
-        // so the generic reflection-based ApplyTenantFilters sweep above does not pick it up.
-        // Add an explicit exact-match ambient filter through the owning subscription:
-        // - Tenant contexts (CurrentTenantId != null) ONLY see logs for subscriptions owned
-        //   by CurrentTenantId — never platform-global (Subscription.TenantId == null) logs.
-        // - Platform contexts (CurrentTenantId == null) ONLY see platform-global logs unless
-        //   the caller explicitly opts into cross-tenant visibility via .IgnoreQueryFilters()
-        //   (e.g., WebhookRetryJob, WebhookLogCleanupJob, GetHealthSummaryAsync).
-        modelBuilder
-            .Entity<Core.Domain.Entities.WebhookDeliveryLog>()
-            .HasQueryFilter(log =>
-                (CurrentTenantId == null && log.Subscription.TenantId == null)
-                || (CurrentTenantId != null && log.Subscription.TenantId == CurrentTenantId)
-            );
+        // WebhookDeliveryLog now carries a denormalized nullable TenantId mirroring
+        // WebhookSubscription.TenantId, so ApplyTenantFilters(modelBuilder) above directly
+        // installs the exact-match ambient tenant filter without requiring a Subscription join.
     }
 }

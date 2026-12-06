@@ -18,6 +18,7 @@ public class ApiKeyScopeChangeLogConfiguration : IEntityTypeConfiguration<ApiKey
         builder.Property(x => x.ChangedByUserId).HasMaxLength(100).IsRequired();
         builder.Property(x => x.ChangedByUserName).HasMaxLength(100);
 
+        builder.HasIndex(x => x.TenantId).HasDatabaseName("IX_ak_scope_chg_tenant_id");
         builder.HasIndex(x => new { x.ApiKeyId, x.ChangedAt });
 
         builder
