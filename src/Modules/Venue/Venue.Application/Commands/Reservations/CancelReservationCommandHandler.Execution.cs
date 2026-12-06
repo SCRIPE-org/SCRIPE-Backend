@@ -28,92 +28,97 @@ public sealed partial class CancelReservationCommandHandler
     )
     {
         var correlationId = Guid.NewGuid();
-        await _unitOfWork.BeginTransactionAsync(ct);
-        try
-        {
-            if (
-                activeHold is not null
-                && await _holds.TryReleaseAsync(tenantId, activeHold.Id, ct) == 0
-            )
+        var txResult = await _unitOfWork.ExecuteInTransactionAsync<
+            Result<ReservationLifecycleActionResult>
+        >(
+            async token =>
             {
-                await _unitOfWork.RollbackTransactionAsync(ct);
-                return Error.Conflict(
-                    ErrorCodes.ConcurrencyConflict,
-                    _l["booking.changeOperationConcurrent"]
-                );
-            }
-
-            if (
-                await _reservationRepository.TryTransitionStatusAsync(
-                    reservation.Id,
-                    source,
-                    ReservationStatus.Cancelled,
-                    ct
-                ) == 0
-            )
-            {
-                await _unitOfWork.RollbackTransactionAsync(ct);
-                return Error.Conflict(
-                    ErrorCodes.ConcurrencyConflict,
-                    _l["booking.changeOperationConcurrent"]
-                );
-            }
-
-            reservation.TransitionTo(ReservationStatus.Cancelled);
-            if (source is ReservationStatus.Held or ReservationStatus.Confirmed)
-            {
-                var release = await ReleaseCapacityAsync(
-                    tenantId,
-                    reservation,
-                    CapacityLedgerEntryReason.ReservationCancelled,
-                    "Cancel",
-                    correlationId,
-                    ct
-                );
-                if (!release.IsSuccess)
+                if (
+                    activeHold is not null
+                    && await _holds.TryReleaseAsync(tenantId, activeHold.Id, token) == 0
+                )
                 {
-                    await _unitOfWork.RollbackTransactionAsync(ct);
-                    return Result.Failure<ReservationLifecycleActionResult>(release.Error);
+                    return Error.Conflict(
+                        ErrorCodes.ConcurrencyConflict,
+                        _l["booking.changeOperationConcurrent"]
+                    );
                 }
-            }
 
-            await _historyRepository.AddAsync(
-                new BookingStatusHistory
+                if (
+                    await _reservationRepository.TryTransitionStatusAsync(
+                        reservation.Id,
+                        source,
+                        ReservationStatus.Cancelled,
+                        token
+                    ) == 0
+                )
                 {
-                    Id = Guid.NewGuid(),
-                    TenantId = tenantId,
-                    ReservationId = reservation.Id,
-                    FromStatus = source,
-                    ToStatus = ReservationStatus.Cancelled,
-                    TransitionCode = "T13",
-                    ActorId = _currentUser.Id,
-                    ActorType = "Staff",
-                    Reason = reason,
-                    CorrelationId = correlationId,
-                },
-                ct
-            );
+                    return Error.Conflict(
+                        ErrorCodes.ConcurrencyConflict,
+                        _l["booking.changeOperationConcurrent"]
+                    );
+                }
 
-            var result = new ReservationLifecycleActionResult(
-                _idEncryption.Encrypt(reservation.Id),
-                ReservationStatus.Cancelled.ToString()
-            );
-            var receipt = new CancellationIdempotencyReceipt(
-                IdempotencyFingerprintVersion,
-                requestFingerprint,
-                result
-            );
-            await _idempotencyRepository.AddAsync(
-                BookingIdempotencyRecordMapper.ToRecord(
-                    tenantId,
-                    OperationName,
-                    idempotencyKey,
-                    Result.Success(receipt)
-                ),
-                ct
-            );
-            await _unitOfWork.CommitTransactionAsync(ct);
+                reservation.TransitionTo(ReservationStatus.Cancelled);
+                if (source is ReservationStatus.Held or ReservationStatus.Confirmed)
+                {
+                    var release = await ReleaseCapacityAsync(
+                        tenantId,
+                        reservation,
+                        CapacityLedgerEntryReason.ReservationCancelled,
+                        "Cancel",
+                        correlationId,
+                        token
+                    );
+                    if (!release.IsSuccess)
+                    {
+                        return Result.Failure<ReservationLifecycleActionResult>(release.Error);
+                    }
+                }
 
+                await _historyRepository.AddAsync(
+                    new BookingStatusHistory
+                    {
+                        Id = Guid.NewGuid(),
+                        TenantId = tenantId,
+                        ReservationId = reservation.Id,
+                        FromStatus = source,
+                        ToStatus = ReservationStatus.Cancelled,
+                        TransitionCode = "T13",
+                        ActorId = _currentUser.Id,
+                        ActorType = "Staff",
+                        Reason = reason,
+                        CorrelationId = correlationId,
+                    },
+                    token
+                );
+
+                var result = new ReservationLifecycleActionResult(
+                    _idEncryption.Encrypt(reservation.Id),
+                    ReservationStatus.Cancelled.ToString()
+                );
+                var receipt = new CancellationIdempotencyReceipt(
+                    IdempotencyFingerprintVersion,
+                    requestFingerprint,
+                    result
+                );
+                await _idempotencyRepository.AddAsync(
+                    BookingIdempotencyRecordMapper.ToRecord(
+                        tenantId,
+                        OperationName,
+                        idempotencyKey,
+                        Result.Success(receipt)
+                    ),
+                    token
+                );
+
+                return Result.Success(result);
+            },
+            ct
+        );
+
+        if (txResult.IsSuccess)
+        {
             if (activeHold is not null)
             {
                 try
@@ -142,13 +147,9 @@ public sealed partial class CancelReservationCommandHandler
                 _currentUser.Id,
                 correlationId
             );
-            return Result.Success(result);
         }
-        catch
-        {
-            await _unitOfWork.RollbackTransactionAsync(ct);
-            throw;
-        }
+
+        return txResult;
     }
 
     private Result<ReservationLifecycleActionResult> ReplayCancellation(

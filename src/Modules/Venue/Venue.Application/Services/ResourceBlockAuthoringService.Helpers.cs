@@ -73,38 +73,41 @@ public sealed partial class ResourceBlockAuthoringService
         if (!scopeResult.IsSuccess)
             return scopeResult.Error;
 
-        await _unitOfWork.BeginTransactionAsync(ct);
-        try
+        TEntity? deletedEntity = null;
+        var txResult = await _unitOfWork.ExecuteInTransactionAsync<Result>(
+            async token =>
+            {
+                deletedEntity = null;
+                if (await advance(original.Id, expectedVersion, token) == 0)
+                {
+                    return Error.Conflict(
+                        ErrorCodes.ConcurrencyConflict,
+                        _l["availability.blockStale"]
+                    );
+                }
+                var entity = await forUpdate(original.Id, token);
+                if (entity is null)
+                {
+                    return NotFound(kind);
+                }
+                delete(entity);
+                deletedEntity = entity;
+                return Result.Success();
+            },
+            ct
+        );
+
+        if (txResult.IsSuccess && deletedEntity is not null)
         {
-            if (await advance(original.Id, expectedVersion, ct) == 0)
-            {
-                await _unitOfWork.RollbackTransactionAsync(ct);
-                return Error.Conflict(
-                    ErrorCodes.ConcurrencyConflict,
-                    _l["availability.blockStale"]
-                );
-            }
-            var entity = await forUpdate(original.Id, ct);
-            if (entity is null)
-            {
-                await _unitOfWork.RollbackTransactionAsync(ct);
-                return NotFound(kind);
-            }
-            delete(entity);
-            await _unitOfWork.CommitTransactionAsync(ct);
             _logger.LogInformation(
                 "Venue resource block deleted. Kind={Kind} BlockId={BlockId} ResourceId={ResourceId}",
                 kind,
-                entity.Id,
-                resourceId(entity)
+                deletedEntity.Id,
+                resourceId(deletedEntity)
             );
-            return Result.Success();
         }
-        catch
-        {
-            await _unitOfWork.RollbackTransactionAsync(ct);
-            throw;
-        }
+
+        return txResult;
     }
 
     private async Task<Result> AdvanceAndUpdateAsync<TEntity>(
@@ -117,33 +120,36 @@ public sealed partial class ResourceBlockAuthoringService
     )
         where TEntity : AuditableEntity<Guid>
     {
-        await _unitOfWork.BeginTransactionAsync(ct);
-        try
-        {
-            if (await advance() == 0)
+        TEntity? updatedEntity = null;
+        var txResult = await _unitOfWork.ExecuteInTransactionAsync<Result>(
+            async _ =>
             {
-                await _unitOfWork.RollbackTransactionAsync(ct);
-                return Error.Conflict(
-                    ErrorCodes.ConcurrencyConflict,
-                    _l["availability.blockStale"]
-                );
-            }
-            var entity = await forUpdate();
-            if (entity is null)
-            {
-                await _unitOfWork.RollbackTransactionAsync(ct);
-                return NotFound(kind);
-            }
-            apply(entity);
-            await _unitOfWork.CommitTransactionAsync(ct);
-            log(entity);
-            return Result.Success();
-        }
-        catch
+                updatedEntity = null;
+                if (await advance() == 0)
+                {
+                    return Error.Conflict(
+                        ErrorCodes.ConcurrencyConflict,
+                        _l["availability.blockStale"]
+                    );
+                }
+                var entity = await forUpdate();
+                if (entity is null)
+                {
+                    return NotFound(kind);
+                }
+                apply(entity);
+                updatedEntity = entity;
+                return Result.Success();
+            },
+            ct
+        );
+
+        if (txResult.IsSuccess && updatedEntity is not null)
         {
-            await _unitOfWork.RollbackTransactionAsync(ct);
-            throw;
+            log(updatedEntity);
         }
+
+        return txResult;
     }
 
     private async Task<Result<BlockInput>> ResolveCreateInputAsync(

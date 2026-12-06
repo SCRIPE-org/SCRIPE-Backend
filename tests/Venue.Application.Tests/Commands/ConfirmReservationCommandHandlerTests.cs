@@ -65,6 +65,7 @@ public sealed class ConfirmReservationCommandHandlerTests
 
     public ConfirmReservationCommandHandlerTests()
     {
+        _unitOfWork.ConfigureExecuteInTransaction<Result<ConfirmReservationResult>>();
         _currentUser.EffectiveTenantId.Returns(_tenantId);
         _currentUser.Id.Returns(Guid.NewGuid());
         _currentUser.HasPermission(ConfirmPermission).Returns(true);

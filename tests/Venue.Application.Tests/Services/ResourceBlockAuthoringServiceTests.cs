@@ -27,6 +27,7 @@ public sealed class ResourceBlockAuthoringServiceTests
 
     private ResourceBlockAuthoringService Create(VenueOperationalScopeGuard? scope = null)
     {
+        _unitOfWork.ConfigureExecuteInTransaction<Result>();
         _currentUser.EffectiveTenantId.Returns(_tenantId);
         _ids.TryDecrypt("resource-id").Returns(_resourceId);
         _ids.Encrypt(Arg.Any<Guid>()).Returns("block-id");

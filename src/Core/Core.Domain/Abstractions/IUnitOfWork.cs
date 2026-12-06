@@ -52,4 +52,24 @@ public interface IUnitOfWork : IDisposable, IAsyncDisposable
         Func<CancellationToken, Task<T>> operation,
         CancellationToken ct = default
     );
+
+    /// <summary>
+    /// Execute an operation inside a database transaction with a specific <see cref="IsolationLevel"/>,
+    /// compatible with retrying execution strategies (<c>EnableRetryOnFailure</c>).
+    /// </summary>
+    Task ExecuteInTransactionAsync(
+        Func<CancellationToken, Task> operation,
+        IsolationLevel isolationLevel,
+        CancellationToken ct = default
+    ) => ExecuteInTransactionAsync(operation, ct);
+
+    /// <summary>
+    /// Execute an operation inside a database transaction with a specific <see cref="IsolationLevel"/>
+    /// that returns a result, compatible with retrying execution strategies (<c>EnableRetryOnFailure</c>).
+    /// </summary>
+    Task<T> ExecuteInTransactionAsync<T>(
+        Func<CancellationToken, Task<T>> operation,
+        IsolationLevel isolationLevel,
+        CancellationToken ct = default
+    ) => ExecuteInTransactionAsync(operation, ct);
 }

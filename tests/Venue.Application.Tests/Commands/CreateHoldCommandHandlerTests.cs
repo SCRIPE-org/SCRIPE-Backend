@@ -69,6 +69,7 @@ public sealed class CreateHoldCommandHandlerTests
 
     public CreateHoldCommandHandlerTests()
     {
+        _unitOfWork.ConfigureExecuteInTransaction<Result<CreateHoldResult>>();
         _currentUser.EffectiveTenantId.Returns(_tenantId);
         _currentUser.Id.Returns(Guid.NewGuid());
         _currentUser.HasPermission("booking-holds.create").Returns(true);
