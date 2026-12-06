@@ -41,6 +41,8 @@ public class EntitlementsStartupSeeder : IModuleSeeder
                     ct
                 );
             }
+
+            await EntitlementsTenantBackfillSeeder.EnsureAsync(context, _logger, ct);
         }
 
         _logger.LogInformation("Entitlements module startup: Seeding features...");

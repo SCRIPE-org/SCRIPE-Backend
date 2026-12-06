@@ -189,6 +189,8 @@ public partial class DatabaseSeeder : IHostedService
             await GuardianTriggerSeeder.EnsureAsync(context, _logger, cancellationToken);
         }
 
+        await IdentityTenantBackfillSeeder.EnsureAsync(context, _logger, cancellationToken);
+
         _logger.LogInformation(
             "Starting Identity core database seeding... ({PermissionProviders} permission providers, {MenuProviders} menu providers)",
             permissionProviders.Count,

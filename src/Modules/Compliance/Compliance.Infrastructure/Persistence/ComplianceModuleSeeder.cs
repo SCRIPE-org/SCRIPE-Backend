@@ -42,6 +42,8 @@ public class ComplianceStartupSeeder(ILogger<ComplianceStartupSeeder> logger) : 
 
     private async Task SeedFoundationalDataAsync(ComplianceDbContext context, CancellationToken ct)
     {
+        await ComplianceTenantBackfillSeeder.EnsureAsync(context, logger, ct);
+
         // 1. Seed Regulations
         await RegulationProfileSeeder.EnsureAsync(context, logger, ct);
 

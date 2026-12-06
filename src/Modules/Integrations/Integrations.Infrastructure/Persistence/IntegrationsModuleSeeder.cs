@@ -1,5 +1,6 @@
 using Core.Infrastructure.Architecture;
 using Core.Infrastructure.Database;
+using Integrations.Infrastructure.Persistence.Seeding;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -38,6 +39,8 @@ public class IntegrationsModuleSeeder : IModuleSeeder
                 ct
             );
         }
+
+        await IntegrationsTenantBackfillSeeder.EnsureAsync(context, logger, ct);
 
         // Add custom seeding logic here:
         // await MyEntitySeeder.SeedIfEmptyAsync(context, logger, ct);
