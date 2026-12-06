@@ -92,7 +92,12 @@ public sealed class BackfillFieldDefinitionsCommandHandler
         // authority in the handler too -- same idiom CreateCustomFieldCommandHandler
         // uses for its IsGlobal flag (CreateCustomFieldCommandHandler.cs:65-68),
         // never trusting an attribute alone for something this consequential.
-        if (!_currentUser.IsSuperAdmin)
+        if (
+            !(
+                _currentUser.IsSystemProtectedAdmin
+                || (_currentUser.IsSuperAdmin && _currentUser.ClaimTenantId is null)
+            )
+        )
         {
             return Error.Forbidden(
                 ErrorCodes.Forbidden,

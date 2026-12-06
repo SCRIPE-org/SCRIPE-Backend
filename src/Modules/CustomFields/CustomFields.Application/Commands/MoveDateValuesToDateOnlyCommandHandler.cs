@@ -139,7 +139,12 @@ public sealed partial class MoveDateValuesToDateOnlyCommandHandler
         // but a dangerous one-shot data operation re-checks server-side
         // authority in the handler too -- same idiom every prior one-shot ops
         // command in this module uses.
-        if (!_currentUser.IsSuperAdmin)
+        if (
+            !(
+                _currentUser.IsSystemProtectedAdmin
+                || (_currentUser.IsSuperAdmin && _currentUser.ClaimTenantId is null)
+            )
+        )
         {
             return Error.Forbidden(
                 ErrorCodes.Forbidden,
