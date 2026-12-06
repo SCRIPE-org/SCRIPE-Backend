@@ -2,7 +2,9 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Core.Application.RowLevelSecurity;
 using Core.Domain.Abstractions;
+using Core.Domain.RowLevelSecurity;
 using Identity.Application.Services;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
@@ -22,6 +24,7 @@ public sealed class ResendAccountSetupEmailCommandHandler
     private readonly ITenantHierarchyService _tenantHierarchyService;
     private readonly IAccountSetupService _accountSetupService;
     private readonly ILogger<ResendAccountSetupEmailCommandHandler> _logger;
+    private readonly IRlsElevationScope? _rlsElevation;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="ResendAccountSetupEmailCommandHandler"/> class.
@@ -32,7 +35,8 @@ public sealed class ResendAccountSetupEmailCommandHandler
         ICurrentUser currentUser,
         ITenantHierarchyService tenantHierarchyService,
         IAccountSetupService accountSetupService,
-        ILogger<ResendAccountSetupEmailCommandHandler> logger
+        ILogger<ResendAccountSetupEmailCommandHandler> logger,
+        IRlsElevationScope? rlsElevation = null
     )
     {
         _adminRepository = adminRepository;
@@ -41,6 +45,7 @@ public sealed class ResendAccountSetupEmailCommandHandler
         _tenantHierarchyService = tenantHierarchyService;
         _accountSetupService = accountSetupService;
         _logger = logger;
+        _rlsElevation = rlsElevation;
     }
 
     /// <summary>
@@ -65,8 +70,17 @@ public sealed class ResendAccountSetupEmailCommandHandler
         }
         var adminId = decryptedAdminId.Value;
 
-        // === 2. LOAD ADMIN WITH TENANT (bypassing ambient tenant filters for platform/parent admins) ===
-        var admin = await _adminRepository.GetByIdForAccountSetupAsync(adminId, ct);
+        // === 2. LOAD ADMIN WITH TENANT (scoped lookup so hierarchy check can validate target tenant) ===
+        Identity.Domain.Entities.Admin? admin;
+        using (
+            var lookupScope = _rlsElevation?.Begin(
+                RlsElevationReason.IdentityResolution,
+                "ResendAccountSetupEmailCommandHandler.LoadTargetAdmin"
+            )
+        )
+        {
+            admin = await _adminRepository.GetByIdForAccountSetupAsync(adminId, ct);
+        }
         if (admin == null)
         {
             return Result.Failure(Error.NotFound(ErrorCodes.NotFound, "Admin not found"));
@@ -112,6 +126,16 @@ public sealed class ResendAccountSetupEmailCommandHandler
         }
 
         // === 4. DELEGATE RESEND (enforcing cooldown, rate limits, and secure email dispatch) ===
+        // After hierarchy/platform authorization above, elevate cross-tenant setup token persistence
+        // so parent-tenant admins resending for descendant-tenant admins pass RLS WITH CHECK.
+        var needsCrossTenantWrite =
+            !_currentUser.TenantId.HasValue || admin.TenantId != _currentUser.EffectiveTenantId;
+        using var writeScope = needsCrossTenantWrite
+            ? _rlsElevation?.Begin(
+                RlsElevationReason.PlatformCrossTenant,
+                "ResendAccountSetupEmailCommandHandler.AuthorizedResend"
+            )
+            : null;
         var resendResult = await _accountSetupService.ResendSetupEmailAsync(admin, ct);
 
         if (!resendResult.Success || !resendResult.EmailSent)

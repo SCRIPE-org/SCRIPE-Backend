@@ -1,3 +1,4 @@
+using Identity.Application.Abstractions;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using Core.Application.Idempotency;
@@ -15,7 +16,8 @@ public sealed record RollPersonalAccessTokenCommand(string EncryptedPatId)
         IIdempotentCommand,
         IContainsSecretsInResponse,
         IInvalidatesCache,
-        ISovereignSudoProtectedCommand
+        ISovereignSudoProtectedCommand,
+    ISovereignSelfAccountRequest
 {
     /// <summary>Gets the idempotency key for this request.</summary>
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();

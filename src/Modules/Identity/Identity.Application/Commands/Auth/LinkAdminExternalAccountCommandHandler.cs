@@ -1,5 +1,7 @@
 using AstraFlow.Mediator;
 using Core.Application.Common;
+using Core.Application.RowLevelSecurity;
+using Core.Domain.RowLevelSecurity;
 using Identity.Application.Abstractions;
 using Identity.Application.Services;
 using Identity.Domain.Entities;
@@ -15,7 +17,8 @@ public sealed class LinkAdminExternalAccountCommandHandler(
     IIdentityProviderRepository idpRepo,
     IIdentityUnitOfWork unitOfWork,
     IAdminRepository? adminRepo = null,
-    ITenantRepository? tenantRepository = null
+    ITenantRepository? tenantRepository = null,
+    IRlsElevationScope? rlsElevation = null
 ) : IRequestHandler<LinkAdminExternalAccountCommand, Result<LinkedExternalLoginDto>>
 {
     /// <summary>
@@ -26,7 +29,19 @@ public sealed class LinkAdminExternalAccountCommandHandler(
         CancellationToken ct
     )
     {
-        var idp = await idpRepo.GetByIdAsync(request.IdentityProviderId, ct);
+        // IdentityProvider is HybridStrict; elevate only the read-only provider lookup so
+        // tenant admins can link inherited platform-global providers (TenantId == null).
+        // Tenant ownership and ExternalProviderTenantPolicy checks immediately follow.
+        Identity.Domain.Entities.IdentityProvider? idp;
+        using (
+            rlsElevation?.Begin(
+                RlsElevationReason.IdentityResolution,
+                "LinkAdminExternalAccount.LookupProvider"
+            )
+        )
+        {
+            idp = await idpRepo.GetByIdAsync(request.IdentityProviderId, ct);
+        }
         if (idp is null)
             return Error.Validation("Identity provider not found");
 

@@ -2,8 +2,10 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Core.Application.RowLevelSecurity;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
+using Core.Domain.RowLevelSecurity;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands;
 using Identity.Domain.Entities;
@@ -28,6 +30,7 @@ public sealed partial class TransferAdminCommandHandler
     private readonly ITenantGuardianService _guardianService;
     private readonly IAdminPermissionCache _permissionCache;
     private readonly ILocalizer _l;
+    private readonly IRlsElevationScope? _rlsElevation;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="TransferAdminCommandHandler"/> class.
@@ -43,7 +46,8 @@ public sealed partial class TransferAdminCommandHandler
         IDataScopeService dataScopeService,
         ITenantGuardianService guardianService,
         IAdminPermissionCache permissionCache,
-        ILocalizer localizer
+        ILocalizer localizer,
+        IRlsElevationScope? rlsElevation = null
     )
     {
         _adminRepository = adminRepository;
@@ -57,6 +61,7 @@ public sealed partial class TransferAdminCommandHandler
         _guardianService = guardianService;
         _permissionCache = permissionCache;
         _l = localizer;
+        _rlsElevation = rlsElevation;
     }
 
     /// <summary>
@@ -77,7 +82,16 @@ public sealed partial class TransferAdminCommandHandler
 
         // Use GetByIdIgnoreFiltersAsync to avoid loading roles (cleaner for delete)
         // AND to ignore global query filters (CRITICAL for Super Admin updates)
-        var admin = await _adminRepository.GetByIdIgnoreFiltersAsync(decryptedAdminId, ct);
+        Identity.Domain.Entities.Admin? admin;
+        using (
+            _rlsElevation?.Begin(
+                RlsElevationReason.PlatformCrossTenant,
+                "TransferAdminCommandHandler.LoadSourceAdmin"
+            )
+        )
+        {
+            admin = await _adminRepository.GetByIdIgnoreFiltersAsync(decryptedAdminId, ct);
+        }
 
         if (admin == null)
         {
@@ -128,6 +142,11 @@ public sealed partial class TransferAdminCommandHandler
             txResult = await _unitOfWork.ExecuteInTransactionAsync<Result>(
                 async (cancellationToken) =>
                 {
+                    using var _ = _rlsElevation?.Begin(
+                        RlsElevationReason.PlatformCrossTenant,
+                        "TransferAdminCommandHandler.ExecuteTransfer"
+                    );
+
                     // 4. Perform Transfer
 
                     // Step 1: Hard delete all existing roles and prior-tenant group memberships (direct DB operations)
@@ -181,10 +200,19 @@ public sealed partial class TransferAdminCommandHandler
         catch (Exception ex) when (ex.GetType().Name == "DbUpdateConcurrencyException")
         {
             // Reload entity
-            var currentAdmin = await _adminRepository.GetByIdIgnoreFiltersAsync(
-                decryptedAdminId,
-                ct
-            );
+            Identity.Domain.Entities.Admin? currentAdmin;
+            using (
+                _rlsElevation?.Begin(
+                    RlsElevationReason.PlatformCrossTenant,
+                    "TransferAdminCommandHandler.ReloadOnConcurrencyConflict"
+                )
+            )
+            {
+                currentAdmin = await _adminRepository.GetByIdIgnoreFiltersAsync(
+                    decryptedAdminId,
+                    ct
+                );
+            }
             if (currentAdmin == null)
             {
                 return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
@@ -204,10 +232,18 @@ public sealed partial class TransferAdminCommandHandler
             return txResult;
 
         // Post-commit: Recalculate cached flags for both source and target tenants
-        await _guardianService.RecalculateLastSuperAdminFlags(oldTenantId, ct);
-        if (targetTenant != null)
+        using (
+            _rlsElevation?.Begin(
+                RlsElevationReason.PlatformCrossTenant,
+                "TransferAdminCommandHandler.RecalculateGuardianFlags"
+            )
+        )
         {
-            await _guardianService.RecalculateLastSuperAdminFlags(targetTenant.Id, ct);
+            await _guardianService.RecalculateLastSuperAdminFlags(oldTenantId, ct);
+            if (targetTenant != null)
+            {
+                await _guardianService.RecalculateLastSuperAdminFlags(targetTenant.Id, ct);
+            }
         }
 
         // Post-commit: Audit Log

@@ -241,6 +241,7 @@ public sealed partial class ImpersonateAdminCommandHandler
             {
                 Id = Guid.NewGuid(),
                 AdminId = admin.Id,
+                TenantId = admin.TenantId,
                 ImpersonatorAdminId = effectiveImpersonatorId,
                 Token = refreshTokenValue,
                 CreatedAt = now,

@@ -1,4 +1,5 @@
-﻿using Core.Application.Abstractions;
+using Identity.Application.Abstractions;
+using Core.Application.Abstractions;
 using Core.Application.Caching;
 using Core.Application.Common;
 using Core.Application.Idempotency;
@@ -16,7 +17,8 @@ public sealed record UpdateAccountSecurityCommand(UpdateAccountSecurityRequest P
     : ICommand<AccountSecurityDto>,
         IIdempotentCommand,
         IInvalidatesCache,
-        ISovereignSudoProtectedCommand
+        ISovereignSudoProtectedCommand,
+    ISovereignSelfAccountRequest
 {
     /// <summary>Gets the idempotency key for this request.</summary>
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();

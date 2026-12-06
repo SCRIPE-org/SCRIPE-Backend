@@ -1,3 +1,4 @@
+using Core.Domain.RowLevelSecurity;
 using Identity.Domain.Entities;
 using Microsoft.Extensions.Logging;
 
@@ -8,6 +9,12 @@ namespace Identity.Application.Events;
 /// </summary>
 public sealed partial class SubscriptionChangedEventHandler
 {
+    private IDisposable? BeginSubscriptionSyncScope() =>
+        _rlsElevation?.Begin(
+            RlsElevationReason.PlatformCrossTenant,
+            "SubscriptionChangedEventHandler.Handle"
+        );
+
     /// <summary>
     /// Auto-syncs the tenant's super admin role to have ALL tenant permissions.
     /// Pattern: find role -> unlock -> nuke old perms -> add all new -> lock.

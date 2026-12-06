@@ -3,6 +3,8 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Core.Application.RowLevelSecurity;
+using Core.Domain.RowLevelSecurity;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Configuration;
@@ -23,6 +25,7 @@ public sealed partial class UpdateOAuthApplicationCommandHandler
     private readonly IOAuthApplicationRepository _repository;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly bool _allowHttpRedirectUris;
+    private readonly IRlsElevationScope? _rlsElevation;
 
     /// <summary>
     /// Initializes a new instance of <see cref="UpdateOAuthApplicationCommandHandler"/>.
@@ -33,7 +36,8 @@ public sealed partial class UpdateOAuthApplicationCommandHandler
         ILocalizer localizer,
         IOAuthApplicationRepository repository,
         IIdentityUnitOfWork unitOfWork,
-        IConfiguration? configuration = null
+        IConfiguration? configuration = null,
+        IRlsElevationScope? rlsElevation = null
     )
     {
         _applicationManager = applicationManager;
@@ -44,6 +48,7 @@ public sealed partial class UpdateOAuthApplicationCommandHandler
         _allowHttpRedirectUris = OAuthApplicationValidationHelper.IsDevelopmentEnvironment(
             configuration
         );
+        _rlsElevation = rlsElevation;
     }
 
     /// <summary>
@@ -103,20 +108,25 @@ public sealed partial class UpdateOAuthApplicationCommandHandler
             );
         }
 
-        // Find the application in OpenIddict
-        var application = await _applicationManager.FindByIdAsync(id.ToString(), ct);
-        if (application == null)
-            return Result.Failure(Error.NotFound("NotFound", _l.NotFound("oauthApplication")));
+        // OpenIddict's EF Core application store is classified as PlatformOnly. Elevate ONLY the
+        // OpenIddict store lookup/update strictly AFTER tenant ownership on customApp is verified.
+        using (
+            _rlsElevation?.Begin(
+                RlsElevationReason.PlatformCrossTenant,
+                "UpdateOAuthApplication.OpenIddictStore"
+            )
+        )
+        {
+            var application = await _applicationManager.FindByIdAsync(id.ToString(), ct);
+            if (application == null)
+                return Result.Failure(Error.NotFound("NotFound", _l.NotFound("oauthApplication")));
 
-        // Get the existing descriptor
-        var descriptor = new OpenIddictApplicationDescriptor();
-        await _applicationManager.PopulateAsync(descriptor, application, ct);
+            var descriptor = new OpenIddictApplicationDescriptor();
+            await _applicationManager.PopulateAsync(descriptor, application, ct);
 
-        // Update descriptor and permissions via partial helper
-        ApplyDescriptorUpdates(descriptor, request, customApp);
-
-        // Let OpenIddict update the application
-        await _applicationManager.UpdateAsync(application, descriptor, ct);
+            ApplyDescriptorUpdates(descriptor, request, customApp);
+            await _applicationManager.UpdateAsync(application, descriptor, ct);
+        }
 
         // Sync with domain entity (already loaded and tenant-verified above)
         if (request.DisplayName != null)

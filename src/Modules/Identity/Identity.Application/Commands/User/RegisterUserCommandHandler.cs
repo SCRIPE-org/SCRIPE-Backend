@@ -187,6 +187,7 @@ public sealed class RegisterUserCommandHandler
             {
                 Id = Guid.NewGuid(),
                 UserId = user.Id,
+                TenantId = user.TenantId,
                 Token = refreshTokenValue,
                 CreatedAt = now,
                 ExpiresAt = now.AddHours(24),

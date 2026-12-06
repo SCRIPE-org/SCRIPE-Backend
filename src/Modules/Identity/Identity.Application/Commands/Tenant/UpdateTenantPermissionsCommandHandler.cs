@@ -2,6 +2,7 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Core.Application.RowLevelSecurity;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Application.Services;
@@ -30,6 +31,7 @@ public sealed partial class UpdateTenantPermissionsCommandHandler
     private readonly IPublisher _publisher;
     private readonly ILocalizer _l;
     private readonly ITenantGuardianService? _guardianService;
+    private readonly IRlsElevationScope? _rlsElevation;
 
     /// <summary>
     /// Initializes a new instance of <see cref="UpdateTenantPermissionsCommandHandler"/>.
@@ -47,7 +49,8 @@ public sealed partial class UpdateTenantPermissionsCommandHandler
         IAdminPermissionCache permissionCache,
         IPublisher publisher,
         ILocalizer localizer,
-        ITenantGuardianService? guardianService = null
+        ITenantGuardianService? guardianService = null,
+        IRlsElevationScope? rlsElevation = null
     )
     {
         _tenantRepository = tenantRepository;
@@ -63,6 +66,7 @@ public sealed partial class UpdateTenantPermissionsCommandHandler
         _publisher = publisher;
         _l = localizer;
         _guardianService = guardianService;
+        _rlsElevation = rlsElevation;
     }
 
     /// <summary>

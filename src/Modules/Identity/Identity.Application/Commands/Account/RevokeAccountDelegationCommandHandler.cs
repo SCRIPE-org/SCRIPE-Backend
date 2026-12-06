@@ -55,9 +55,12 @@ public sealed class RevokeAccountDelegationCommandHandler
         if (_idEncryption.TryDecrypt(request.EncryptedDelegationId) is not Guid delegationId)
             return Error.Validation(ErrorCodes.ValidationFailed, "Invalid delegation ID.");
 
+        var callerTenantId =
+            _currentUser.ClaimTenantId
+            ?? (_currentUser.ContextTenantId.HasValue ? null : _currentUser.TenantId);
         var delegations = await _sovereignRepository.GetDelegationsAsync(
             adminId,
-            _currentUser.TenantId,
+            callerTenantId,
             ct
         );
         var delegateAdminId = delegations

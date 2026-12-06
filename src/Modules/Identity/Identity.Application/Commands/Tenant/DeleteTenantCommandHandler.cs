@@ -2,8 +2,10 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Core.Application.RowLevelSecurity;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
+using Core.Domain.RowLevelSecurity;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
 
@@ -33,6 +35,7 @@ public sealed class DeleteTenantCommandHandler : IRequestHandler<DeleteTenantCom
     private readonly ITenantGuardianService? _guardianService;
     private readonly IStaticNavigationCatalogInvalidator? _catalogInvalidator;
     private readonly IVerifiedOriginEvaluator? _verifiedOriginEvaluator;
+    private readonly IRlsElevationScope? _rlsElevation;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="DeleteTenantCommandHandler"/> class.
@@ -55,7 +58,8 @@ public sealed class DeleteTenantCommandHandler : IRequestHandler<DeleteTenantCom
         ILocalizer localizer,
         ITenantGuardianService? guardianService = null,
         IStaticNavigationCatalogInvalidator? catalogInvalidator = null,
-        IVerifiedOriginEvaluator? verifiedOriginEvaluator = null
+        IVerifiedOriginEvaluator? verifiedOriginEvaluator = null,
+        IRlsElevationScope? rlsElevation = null
     )
     {
         _tenantRepository = tenantRepository;
@@ -76,6 +80,7 @@ public sealed class DeleteTenantCommandHandler : IRequestHandler<DeleteTenantCom
         _guardianService = guardianService;
         _catalogInvalidator = catalogInvalidator;
         _verifiedOriginEvaluator = verifiedOriginEvaluator;
+        _rlsElevation = rlsElevation;
     }
 
     /// <summary>
@@ -208,28 +213,14 @@ public sealed class DeleteTenantCommandHandler : IRequestHandler<DeleteTenantCom
             }
         }
 
-        // Soft delete all users in the target tenant(s)
-        var usersDeleted = await _userRepository.BulkSoftDeleteByTenantIdsAsync(
-            targetTenantIds,
-            deletedBy,
-            ct
+        using var rlsScope = _rlsElevation?.Begin(
+            RlsElevationReason.PlatformCrossTenant,
+            "DeleteTenant.AuthorizedCascadeDelete"
         );
+        var usersDeleted = await _userRepository.BulkSoftDeleteByTenantIdsAsync(targetTenantIds, deletedBy, ct);
+        var adminsDeleted = await _adminRepository.BulkSoftDeleteByTenantIdsAsync(targetTenantIds, deletedBy, ct);
+        var rolesDeleted = await _roleRepository.BulkSoftDeleteByTenantIdsAsync(targetTenantIds, deletedBy, ct);
 
-        // Soft delete all admins in the target tenant(s)
-        var adminsDeleted = await _adminRepository.BulkSoftDeleteByTenantIdsAsync(
-            targetTenantIds,
-            deletedBy,
-            ct
-        );
-
-        // Soft delete all roles in the target tenant(s)
-        var rolesDeleted = await _roleRepository.BulkSoftDeleteByTenantIdsAsync(
-            targetTenantIds,
-            deletedBy,
-            ct
-        );
-
-        // Log audit entry
         var auditDetails =
             targetTenantIds.Count > 1
                 ? $"Cascade deleted tenant '{tenant.Name}' hierarchy: {targetTenantIds.Count - 1} child tenants, {usersDeleted} users, {adminsDeleted} admins, {rolesDeleted} roles"
@@ -247,16 +238,12 @@ public sealed class DeleteTenantCommandHandler : IRequestHandler<DeleteTenantCom
             ct
         );
 
-        // GAP-M6 FIX: Clean up junction records that lack FK cascade delete.
-        // Without this: TenantPermission rows become orphaned (unique constraint issues),
-        // and TenantDomain rows keep domains "claimed" so new tenants can't use them.
         foreach (var tenantId in targetTenantIds)
         {
             await _tenantPermissionRepository.RemoveAllDirectAsync(tenantId, ct);
             await _tenantDomainRepository.SoftDeleteAllForTenantAsync(tenantId, ct);
         }
 
-        // Finally delete the target tenant
         _tenantRepository.Delete(tenant);
         await _unitOfWork.SaveChangesAsync(ct);
 
