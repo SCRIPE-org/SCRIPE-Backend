@@ -15,6 +15,7 @@ using Core.Application.Abstractions.Seeding;
 using Core.Domain.Enums;
 using Core.Domain.ReferenceData;
 using Core.Infrastructure.Architecture;
+using Core.Infrastructure.Database;
 using Core.Infrastructure.Persistence;
 using Entitlements.Application.Abstractions;
 using Entitlements.Domain.Entities;
@@ -180,11 +181,19 @@ public static class AcademyUatEnvironmentProvisioner
         using (var migrationScope = serviceProvider.CreateScope())
         {
             var coreCtx = migrationScope.ServiceProvider.GetRequiredService<CoreDbContext>();
-            await coreCtx.Database.MigrateAsync(ct);
+            await MigratorDbContextFactory.EnsureSchemaAndMigrateAsync(
+                migrationScope.ServiceProvider,
+                coreCtx,
+                ct
+            );
 
             var idMigrationCtx =
                 migrationScope.ServiceProvider.GetRequiredService<IdentityDbContext>();
-            await idMigrationCtx.Database.MigrateAsync(ct);
+            await MigratorDbContextFactory.EnsureSchemaAndMigrateAsync(
+                migrationScope.ServiceProvider,
+                idMigrationCtx,
+                ct
+            );
         }
 
         if (!force)
@@ -406,7 +415,11 @@ public static class AcademyUatEnvironmentProvisioner
         var coreContext = scope.ServiceProvider.GetService<CoreDbContext>();
         if (coreContext != null)
         {
-            await coreContext.Database.MigrateAsync(ct);
+            await MigratorDbContextFactory.EnsureSchemaAndMigrateAsync(
+                scope.ServiceProvider,
+                coreContext,
+                ct
+            );
             logger.LogInformation("  [Core] CoreDbContext migrations verified ✅");
         }
     }
@@ -422,7 +435,11 @@ public static class AcademyUatEnvironmentProvisioner
         var context = scope.ServiceProvider.GetRequiredService<IdentityDbContext>();
         try
         {
-            await context.Database.MigrateAsync(ct);
+            await MigratorDbContextFactory.EnsureSchemaAndMigrateAsync(
+                scope.ServiceProvider,
+                context,
+                ct
+            );
         }
         catch (Exception ex)
         {
@@ -1115,7 +1132,11 @@ public static class AcademyUatEnvironmentProvisioner
 
             try
             {
-                await context.Database.MigrateAsync(ct);
+                await MigratorDbContextFactory.EnsureSchemaAndMigrateAsync(
+                    scope.ServiceProvider,
+                    context,
+                    ct
+                );
             }
             catch (Exception ex)
             {
@@ -1280,7 +1301,11 @@ public static class AcademyUatEnvironmentProvisioner
 
         try
         {
-            await context.Database.MigrateAsync(ct);
+            await MigratorDbContextFactory.EnsureSchemaAndMigrateAsync(
+                scope.ServiceProvider,
+                context,
+                ct
+            );
         }
         catch (Exception ex)
         {
@@ -1378,7 +1403,11 @@ public static class AcademyUatEnvironmentProvisioner
 
         try
         {
-            await context.Database.MigrateAsync(ct);
+            await MigratorDbContextFactory.EnsureSchemaAndMigrateAsync(
+                scope.ServiceProvider,
+                context,
+                ct
+            );
         }
         catch (Exception ex)
         {
@@ -1552,7 +1581,11 @@ public static class AcademyUatEnvironmentProvisioner
 
         try
         {
-            await context.Database.MigrateAsync(ct);
+            await MigratorDbContextFactory.EnsureSchemaAndMigrateAsync(
+                scope.ServiceProvider,
+                context,
+                ct
+            );
         }
         catch (Exception ex)
         {
@@ -1785,7 +1818,11 @@ public static class AcademyUatEnvironmentProvisioner
 
         try
         {
-            await context.Database.MigrateAsync(ct);
+            await MigratorDbContextFactory.EnsureSchemaAndMigrateAsync(
+                scope.ServiceProvider,
+                context,
+                ct
+            );
         }
         catch (Exception ex)
         {
@@ -1951,7 +1988,11 @@ public static class AcademyUatEnvironmentProvisioner
 
         try
         {
-            await context.Database.MigrateAsync(ct);
+            await MigratorDbContextFactory.EnsureSchemaAndMigrateAsync(
+                scope.ServiceProvider,
+                context,
+                ct
+            );
         }
         catch (Exception ex)
         {
@@ -2577,7 +2618,11 @@ public static class AcademyUatEnvironmentProvisioner
 
         try
         {
-            await context.Database.MigrateAsync(ct);
+            await MigratorDbContextFactory.EnsureSchemaAndMigrateAsync(
+                scope.ServiceProvider,
+                context,
+                ct
+            );
         }
         catch (Exception ex)
         {

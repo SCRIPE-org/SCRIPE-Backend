@@ -1,4 +1,5 @@
 using Core.Infrastructure.Architecture;
+using Core.Infrastructure.Database;
 using Entitlements.Infrastructure.Persistence;
 using Entitlements.Infrastructure.Persistence.Seeding;
 using Microsoft.EntityFrameworkCore;
@@ -34,7 +35,11 @@ public class EntitlementsStartupSeeder : IModuleSeeder
             if (context.Database.IsRelational())
             {
                 _logger.LogInformation("Applying pending Entitlements migrations...");
-                await context.Database.MigrateAsync(ct);
+                await MigratorDbContextFactory.EnsureSchemaAndMigrateAsync(
+                    scope.ServiceProvider,
+                    context,
+                    ct
+                );
             }
         }
 
