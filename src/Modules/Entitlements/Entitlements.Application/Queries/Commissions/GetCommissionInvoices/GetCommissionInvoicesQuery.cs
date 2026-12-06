@@ -5,6 +5,7 @@ using Entitlements.Application.DTOs;
 using Entitlements.Application.Queries.Commissions.GetCommissionInvoices;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
+using Entitlements.Application.Abstractions;
 
 namespace Entitlements.Application.Queries.Commissions.GetCommissionInvoices;
 
@@ -19,4 +20,8 @@ public sealed record GetCommissionInvoicesQuery(
     string? Status,
     DateTime? FromDate,
     DateTime? ToDate
-) : IQuery<Result<PagedResult<CommissionInvoiceResponse>>>;
+) : IQuery<Result<PagedResult<CommissionInvoiceResponse>>>,
+        IPlatformEntitlementsRlsRequest
+{
+    string IPlatformEntitlementsRlsRequest.RequiredPlatformPermission => "commissions.view";
+}

@@ -6,6 +6,7 @@ using Core.Application.Idempotency;
 using Core.Domain.Enums;
 using Entitlements.Application.Commands.Subscriptions.ChangeEdition;
 using Entitlements.Domain.Entities;
+using Entitlements.Application.Abstractions;
 
 namespace Entitlements.Application.Commands.Subscriptions.ChangeEdition;
 
@@ -27,8 +28,12 @@ public sealed record ChangeEditionCommand(
     /// Default false — paid editions require checkout completion.
     /// </summary>
     bool SkipPayment = false
-) : ICommand, IInvalidatesCache, IWebhookEmitterDynamic, IIdempotentCommand
+) : ICommand, IInvalidatesCache, IWebhookEmitterDynamic, IIdempotentCommand,
+        IPlatformEntitlementsRlsRequest
 {
+    string IPlatformEntitlementsRlsRequest.RequiredPlatformPermission => "subscriptions.assign";
+    bool IPlatformEntitlementsRlsRequest.AllowDuringDrillDown => true;
+
     public byte[]? RowVersion { get; set; }
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string[] CachePrefixesToInvalidate => ["Subscriptions:", "Features:"];

@@ -2,6 +2,7 @@
 using Core.Application.Common;
 using Entitlements.Application.Queries.Commissions.GetAllCommissions;
 using Entitlements.Application.Queries.Connect;
+using Entitlements.Application.Abstractions;
 
 namespace Entitlements.Application.Queries.Commissions.GetAllCommissions;
 
@@ -15,4 +16,8 @@ public sealed record GetAllCommissionsQuery(
     string? Status = null,
     DateTime? FromDate = null,
     DateTime? ToDate = null
-) : IQuery<Result<PagedResult<CommissionResponse>>>;
+) : IQuery<Result<PagedResult<CommissionResponse>>>,
+        IPlatformEntitlementsRlsRequest
+{
+    string IPlatformEntitlementsRlsRequest.RequiredPlatformPermission => "commissions.view";
+}

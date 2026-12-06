@@ -3,6 +3,7 @@ using Core.Application.Common;
 using Core.Application.Idempotency;
 using Entitlements.Application.Commands.Billing.CreateBillingPortal;
 using Entitlements.Application.DTOs;
+using Entitlements.Application.Abstractions;
 
 namespace Entitlements.Application.Commands.Billing.CreateBillingPortal;
 
@@ -13,7 +14,11 @@ namespace Entitlements.Application.Commands.Billing.CreateBillingPortal;
 public sealed record CreateBillingPortalCommand(string TenantId, string ReturnUrl)
     : ICommand<BillingPortalResponse>,
         IIdempotentCommand,
-        IContainsSecretsInResponse
+        IContainsSecretsInResponse,
+        IPlatformEntitlementsRlsRequest
 {
+    string IPlatformEntitlementsRlsRequest.RequiredPlatformPermission => "billing.manage";
+    bool IPlatformEntitlementsRlsRequest.AllowDuringDrillDown => true;
+
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 }

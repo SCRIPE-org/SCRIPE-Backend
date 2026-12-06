@@ -18,7 +18,11 @@ namespace Entitlements.Application.Commands.Commissions.WaiveCommissionInvoice;
 /// </summary>
 public sealed record WaiveCommissionInvoiceCommand(string InvoiceId, string Reason)
     : ICommand,
-        IIdempotentCommand
+        IIdempotentCommand,
+        IPlatformEntitlementsRlsRequest
 {
+    string IPlatformEntitlementsRlsRequest.RequiredPlatformPermission => "commissions.waive";
+    bool IPlatformEntitlementsRlsRequest.AllowDuringDrillDown => true;
+
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 }

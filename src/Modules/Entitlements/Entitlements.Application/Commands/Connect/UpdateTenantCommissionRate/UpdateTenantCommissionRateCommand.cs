@@ -4,6 +4,7 @@ using Core.Application.Caching;
 using Core.Application.Common;
 using Core.Application.Idempotency;
 using Entitlements.Application.Commands.Connect.UpdateTenantCommissionRate;
+using Entitlements.Application.Abstractions;
 
 namespace Entitlements.Application.Commands.Connect.UpdateTenantCommissionRate;
 
@@ -26,8 +27,12 @@ public sealed record UpdateTenantCommissionRateCommand(string TenantId, decimal?
     : ICommand,
         IInvalidatesCache,
         IBlanketRestrictedWrite,
-        IIdempotentCommand
+        IIdempotentCommand,
+        IPlatformEntitlementsRlsRequest
 {
+    string IPlatformEntitlementsRlsRequest.RequiredPlatformPermission => "stripe_connect.update";
+    bool IPlatformEntitlementsRlsRequest.AllowDuringDrillDown => true;
+
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public byte[]? RowVersion { get; set; }
 

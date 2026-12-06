@@ -2,6 +2,7 @@ using AstraFlow.Mediator;
 using Core.Application.Common;
 using Entitlements.Application.DTOs;
 using Entitlements.Application.Queries.Billing.GetBillingDashboard;
+using Entitlements.Application.Abstractions;
 
 namespace Entitlements.Application.Queries.Billing.GetBillingDashboard;
 
@@ -10,4 +11,8 @@ namespace Entitlements.Application.Queries.Billing.GetBillingDashboard;
 /// Optional currency filter to view dashboard in a specific currency.
 /// </summary>
 public sealed record GetBillingDashboardQuery(string? Currency)
-    : IQuery<Result<BillingDashboardResponse>>;
+    : IQuery<Result<BillingDashboardResponse>>,
+        IPlatformEntitlementsRlsRequest
+{
+    string IPlatformEntitlementsRlsRequest.RequiredPlatformPermission => "billing.manage";
+}

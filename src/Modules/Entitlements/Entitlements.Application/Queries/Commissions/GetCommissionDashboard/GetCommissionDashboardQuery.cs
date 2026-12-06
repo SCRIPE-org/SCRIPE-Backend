@@ -2,6 +2,7 @@
 using Core.Application.Common;
 using Entitlements.Application.Queries.Commissions.GetCommissionDashboard;
 using Entitlements.Application.Queries.Connect;
+using Entitlements.Application.Abstractions;
 
 namespace Entitlements.Application.Queries.Commissions.GetCommissionDashboard;
 
@@ -9,4 +10,8 @@ namespace Entitlements.Application.Queries.Commissions.GetCommissionDashboard;
 /// <summary>
 /// Represents the GetCommissionDashboardQuery type.
 /// </summary>
-public sealed record GetCommissionDashboardQuery() : IQuery<Result<CommissionDashboardResponse>>;
+public sealed record GetCommissionDashboardQuery() : IQuery<Result<CommissionDashboardResponse>>,
+        IPlatformEntitlementsRlsRequest
+{
+    string IPlatformEntitlementsRlsRequest.RequiredPlatformPermission => "commissions.view";
+}

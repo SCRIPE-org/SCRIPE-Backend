@@ -5,6 +5,7 @@ using Core.Application.Common;
 using Core.Application.Idempotency;
 using Entitlements.Application.Commands.Editions.DeleteEdition;
 using Entitlements.Application.DTOs;
+using Entitlements.Application.Abstractions;
 
 namespace Entitlements.Application.Commands.Editions.DeleteEdition;
 
@@ -16,8 +17,11 @@ public sealed record DeleteEditionCommand(string Id)
     : ICommand,
         IInvalidatesCache,
         IWebhookEmitter,
-        IIdempotentCommand
+        IIdempotentCommand,
+        IPlatformEntitlementsRlsRequest
 {
+    string IPlatformEntitlementsRlsRequest.RequiredPlatformPermission => "editions.delete";
+
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string[] CachePrefixesToInvalidate => ["Editions:"];
     public string WebhookEventType => "edition.deleted";
