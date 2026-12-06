@@ -3,6 +3,7 @@ using CatalogPricing.Infrastructure.Persistence;
 using Communication.Infrastructure.Persistence;
 using Compliance.Infrastructure.Persistence;
 using Core.Infrastructure.Database;
+using Core.Infrastructure.RowLevelSecurity;
 using CustomFields.Infrastructure.Persistence;
 using Entitlements.Infrastructure.Persistence;
 using Finance.Infrastructure.Persistence;
@@ -32,10 +33,13 @@ namespace API.IntegrationTests;
 public class TestWebApplicationFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
     public const string ConnectionVariable = "SCRIPE_API_TEST_POSTGRESQL";
+    public const string MigrationConnectionVariable = "SCRIPE_API_TEST_MIGRATION_POSTGRESQL";
     private const string ApprovedDatabasePrefix = "SCRIPE_SHARED_SF_API_";
     private readonly string? _externalConnectionString = Environment.GetEnvironmentVariable(
         ConnectionVariable
     );
+    private readonly string? _externalMigrationConnectionString =
+        Environment.GetEnvironmentVariable(MigrationConnectionVariable);
     private readonly PostgreSqlContainer? _dbContainer = CreateContainer();
 
     public TestWebApplicationFactory()
@@ -55,6 +59,14 @@ public class TestWebApplicationFactory : WebApplicationFactory<Program>, IAsyncL
     public string ConnectionString =>
         _externalConnectionString ?? _dbContainer!.GetConnectionString();
 
+    public string MigrationConnectionString =>
+        !string.IsNullOrWhiteSpace(_externalMigrationConnectionString)
+            ? _externalMigrationConnectionString!
+            : ConnectionString;
+
+    public bool UsesDualRoleRls =>
+        !string.IsNullOrWhiteSpace(_externalMigrationConnectionString);
+
     public async Task InitializeAsync()
     {
         if (_externalConnectionString is null)
@@ -63,7 +75,14 @@ public class TestWebApplicationFactory : WebApplicationFactory<Program>, IAsyncL
             return;
         }
 
-        ValidateExternalConnection(_externalConnectionString);
+        ValidateExternalConnection(_externalConnectionString, ConnectionVariable);
+        if (!string.IsNullOrWhiteSpace(_externalMigrationConnectionString))
+        {
+            ValidateExternalConnection(
+                _externalMigrationConnectionString!,
+                MigrationConnectionVariable
+            );
+        }
     }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -159,6 +178,7 @@ public class TestWebApplicationFactory : WebApplicationFactory<Program>, IAsyncL
             }
 
             var connStr = ConnectionString;
+            var migrationConnStr = MigrationConnectionString;
 
             // Override the DatabaseOptions registration (both keyed and non-keyed)
             var optionsDescriptors = services
@@ -175,6 +195,7 @@ public class TestWebApplicationFactory : WebApplicationFactory<Program>, IAsyncL
                 Mode = "Single",
                 Provider = "PostgreSql",
                 ConnectionString = connStr,
+                MigrationConnectionString = migrationConnStr,
                 EnableRetryOnFailure = false,
             };
             services.AddSingleton(testDbOptions);
@@ -204,71 +225,92 @@ public class TestWebApplicationFactory : WebApplicationFactory<Program>, IAsyncL
                 services.AddKeyedSingleton<DatabaseOptions>(module, testDbOptions);
             }
 
-            services.AddDbContext<PostgreSqlIdentityDbContext>(opt =>
-                opt.UseNpgsql(ModuleConnectionString(connStr, "Identity"))
+            static void ConfigureRuntimeContext(
+                IServiceProvider sp,
+                DbContextOptionsBuilder opt,
+                string connectionString,
+                string moduleName
+            )
+            {
+                opt.UseNpgsql(ModuleConnectionString(connectionString, moduleName));
+                var rlsConn = sp.GetService<RlsDbConnectionInterceptor>();
+                var rlsTx = sp.GetService<RlsDbTransactionInterceptor>();
+                var rlsCmd = sp.GetService<RlsDbCommandInterceptor>();
+                var writeGuard = sp.GetService<TenantWriteGuardInterceptor>();
+                var interceptors = new object?[] { rlsConn, rlsTx, rlsCmd, writeGuard }
+                    .OfType<Microsoft.EntityFrameworkCore.Diagnostics.IInterceptor>()
+                    .ToArray();
+                if (interceptors.Length > 0)
+                {
+                    opt.AddInterceptors(interceptors);
+                }
+            }
+
+            services.AddDbContext<PostgreSqlIdentityDbContext>((sp, opt) =>
+                ConfigureRuntimeContext(sp, opt, connStr, "Identity")
             );
             services.AddScoped<IdentityDbContext>(sp =>
                 sp.GetRequiredService<PostgreSqlIdentityDbContext>()
             );
 
-            services.AddDbContext<PostgreSqlEntitlementsDbContext>(opt =>
-                opt.UseNpgsql(ModuleConnectionString(connStr, "Entitlements"))
+            services.AddDbContext<PostgreSqlEntitlementsDbContext>((sp, opt) =>
+                ConfigureRuntimeContext(sp, opt, connStr, "Entitlements")
             );
             services.AddScoped<EntitlementsDbContext>(sp =>
                 sp.GetRequiredService<PostgreSqlEntitlementsDbContext>()
             );
 
-            services.AddDbContext<PostgreSqlComplianceDbContext>(opt =>
-                opt.UseNpgsql(ModuleConnectionString(connStr, "Compliance"))
+            services.AddDbContext<PostgreSqlComplianceDbContext>((sp, opt) =>
+                ConfigureRuntimeContext(sp, opt, connStr, "Compliance")
             );
             services.AddScoped<ComplianceDbContext>(sp =>
                 sp.GetRequiredService<PostgreSqlComplianceDbContext>()
             );
 
-            services.AddDbContext<PostgreSqlMarketplaceDbContext>(opt =>
-                opt.UseNpgsql(ModuleConnectionString(connStr, "Marketplace"))
+            services.AddDbContext<PostgreSqlMarketplaceDbContext>((sp, opt) =>
+                ConfigureRuntimeContext(sp, opt, connStr, "Marketplace")
             );
             services.AddScoped<MarketplaceDbContext>(sp =>
                 sp.GetRequiredService<PostgreSqlMarketplaceDbContext>()
             );
 
-            services.AddDbContext<PostgreSqlPluginsDbContext>(opt =>
-                opt.UseNpgsql(ModuleConnectionString(connStr, "Plugins"))
+            services.AddDbContext<PostgreSqlPluginsDbContext>((sp, opt) =>
+                ConfigureRuntimeContext(sp, opt, connStr, "Plugins")
             );
             services.AddScoped<PluginsDbContext>(sp =>
                 sp.GetRequiredService<PostgreSqlPluginsDbContext>()
             );
 
-            services.AddDbContext<PostgreSqlCustomFieldsDbContext>(opt =>
-                opt.UseNpgsql(ModuleConnectionString(connStr, "CustomFields"))
+            services.AddDbContext<PostgreSqlCustomFieldsDbContext>((sp, opt) =>
+                ConfigureRuntimeContext(sp, opt, connStr, "CustomFields")
             );
             services.AddScoped<CustomFieldsDbContext>(sp =>
                 sp.GetRequiredService<PostgreSqlCustomFieldsDbContext>()
             );
 
-            services.AddDbContext<PostgreSqlHrmsDbContext>(opt =>
-                opt.UseNpgsql(ModuleConnectionString(connStr, "Hrms"))
+            services.AddDbContext<PostgreSqlHrmsDbContext>((sp, opt) =>
+                ConfigureRuntimeContext(sp, opt, connStr, "Hrms")
             );
             services.AddScoped<HrmsDbContext>(sp =>
                 sp.GetRequiredService<PostgreSqlHrmsDbContext>()
             );
 
-            services.AddDbContext<PostgreSqlWorkManagementDbContext>(opt =>
-                opt.UseNpgsql(ModuleConnectionString(connStr, "WorkManagement"))
+            services.AddDbContext<PostgreSqlWorkManagementDbContext>((sp, opt) =>
+                ConfigureRuntimeContext(sp, opt, connStr, "WorkManagement")
             );
             services.AddScoped<WorkManagementDbContext>(sp =>
                 sp.GetRequiredService<PostgreSqlWorkManagementDbContext>()
             );
 
-            services.AddDbContext<PostgreSqlCommunicationDbContext>(opt =>
-                opt.UseNpgsql(ModuleConnectionString(connStr, "Communication"))
+            services.AddDbContext<PostgreSqlCommunicationDbContext>((sp, opt) =>
+                ConfigureRuntimeContext(sp, opt, connStr, "Communication")
             );
             services.AddScoped<CommunicationDbContext>(sp =>
                 sp.GetRequiredService<PostgreSqlCommunicationDbContext>()
             );
 
-            services.AddDbContext<PostgreSqlIntegrationsDbContext>(opt =>
-                opt.UseNpgsql(ModuleConnectionString(connStr, "Integrations"))
+            services.AddDbContext<PostgreSqlIntegrationsDbContext>((sp, opt) =>
+                ConfigureRuntimeContext(sp, opt, connStr, "Integrations")
             );
             services.AddScoped<IntegrationsDbContext>(sp =>
                 sp.GetRequiredService<PostgreSqlIntegrationsDbContext>()
@@ -277,96 +319,156 @@ public class TestWebApplicationFactory : WebApplicationFactory<Program>, IAsyncL
             // These contexts are composed into API DI and lookup providers enumerate all registered
             // providers. Bind them to the same approved scratch database so provider construction is
             // valid, but do not migrate or seed them in this lookup test.
-            services.AddDbContext<PostgreSqlMediaDbContext>(opt =>
-                opt.UseNpgsql(ModuleConnectionString(connStr, "Media"))
+            services.AddDbContext<PostgreSqlMediaDbContext>((sp, opt) =>
+                ConfigureRuntimeContext(sp, opt, connStr, "Media")
             );
             services.AddScoped<MediaDbContext>(sp =>
                 sp.GetRequiredService<PostgreSqlMediaDbContext>()
             );
 
-            services.AddDbContext<PostgreSqlPartyKernelDbContext>(opt =>
-                opt.UseNpgsql(ModuleConnectionString(connStr, "PartyKernel"))
+            services.AddDbContext<PostgreSqlPartyKernelDbContext>((sp, opt) =>
+                ConfigureRuntimeContext(sp, opt, connStr, "PartyKernel")
             );
             services.AddScoped<PartyKernelDbContext>(sp =>
                 sp.GetRequiredService<PostgreSqlPartyKernelDbContext>()
             );
 
-            services.AddDbContext<PostgreSqlAnalyticsDbContext>(opt =>
-                opt.UseNpgsql(ModuleConnectionString(connStr, "Analytics"))
+            services.AddDbContext<PostgreSqlAnalyticsDbContext>((sp, opt) =>
+                ConfigureRuntimeContext(sp, opt, connStr, "Analytics")
             );
             services.AddScoped<AnalyticsDbContext>(sp =>
                 sp.GetRequiredService<PostgreSqlAnalyticsDbContext>()
             );
 
-            services.AddDbContext<PostgreSqlVenueDbContext>(opt =>
-                opt.UseNpgsql(ModuleConnectionString(connStr, "Venue"))
+            services.AddDbContext<PostgreSqlVenueDbContext>((sp, opt) =>
+                ConfigureRuntimeContext(sp, opt, connStr, "Venue")
             );
             services.AddScoped<VenueDbContext>(sp =>
                 sp.GetRequiredService<PostgreSqlVenueDbContext>()
             );
 
-            services.AddDbContext<PostgreSqlCatalogPricingDbContext>(opt =>
-                opt.UseNpgsql(ModuleConnectionString(connStr, "CatalogPricing"))
+            services.AddDbContext<PostgreSqlCatalogPricingDbContext>((sp, opt) =>
+                ConfigureRuntimeContext(sp, opt, connStr, "CatalogPricing")
             );
             services.AddScoped<CatalogPricingDbContext>(sp =>
                 sp.GetRequiredService<PostgreSqlCatalogPricingDbContext>()
             );
 
-            services.AddDbContext<PostgreSqlFinanceDbContext>(opt =>
-                opt.UseNpgsql(ModuleConnectionString(connStr, "Finance"))
+            services.AddDbContext<PostgreSqlFinanceDbContext>((sp, opt) =>
+                ConfigureRuntimeContext(sp, opt, connStr, "Finance")
             );
             services.AddScoped<FinanceDbContext>(sp =>
                 sp.GetRequiredService<PostgreSqlFinanceDbContext>()
             );
 
-            services.AddDbContext<PostgreSqlOrganizationCoreDbContext>(opt =>
-                opt.UseNpgsql(ModuleConnectionString(connStr, "OrganizationCore"))
+            services.AddDbContext<PostgreSqlOrganizationCoreDbContext>((sp, opt) =>
+                ConfigureRuntimeContext(sp, opt, connStr, "OrganizationCore")
             );
             services.AddScoped<OrganizationCoreDbContext>(sp =>
                 sp.GetRequiredService<PostgreSqlOrganizationCoreDbContext>()
             );
 
-            // Ensure database is created and seeded
-            var sp = services.BuildServiceProvider();
-            using var scope = sp.CreateScope();
+            // Ensure database is created and migrated using the privileged MigrationConnectionString
+            // when dual-role RLS mode is active so runtime scripe_app never requires DDL privileges.
+            if (UsesDualRoleRls)
+            {
+                var migrationOptions = new DatabaseOptions
+                {
+                    Mode = "Single",
+                    Provider = "PostgreSql",
+                    ConnectionString = migrationConnStr,
+                    MigrationConnectionString = migrationConnStr,
+                    EnableRetryOnFailure = false,
+                };
 
-            var dbIdentity = scope.ServiceProvider.GetRequiredService<IdentityDbContext>();
-            dbIdentity.EnsureSchemaCreatedAsync().GetAwaiter().GetResult();
-            dbIdentity.Database.Migrate();
+                MigrateContext(
+                    new PostgreSqlIdentityDbContext(
+                        new DbContextOptionsBuilder<PostgreSqlIdentityDbContext>()
+                            .UseNpgsql(ModuleConnectionString(migrationConnStr, "Identity"))
+                            .Options,
+                        migrationOptions
+                    )
+                );
+                MigrateContext(
+                    new PostgreSqlEntitlementsDbContext(
+                        new DbContextOptionsBuilder<PostgreSqlEntitlementsDbContext>()
+                            .UseNpgsql(ModuleConnectionString(migrationConnStr, "Entitlements"))
+                            .Options,
+                        migrationOptions
+                    )
+                );
+                MigrateContext(
+                    new PostgreSqlComplianceDbContext(
+                        new DbContextOptionsBuilder<PostgreSqlComplianceDbContext>()
+                            .UseNpgsql(ModuleConnectionString(migrationConnStr, "Compliance"))
+                            .Options,
+                        migrationOptions
+                    )
+                );
+                MigrateContext(
+                    new PostgreSqlMarketplaceDbContext(
+                        new DbContextOptionsBuilder<PostgreSqlMarketplaceDbContext>()
+                            .UseNpgsql(ModuleConnectionString(migrationConnStr, "Marketplace"))
+                            .Options,
+                        migrationOptions
+                    )
+                );
+                MigrateContext(
+                    new PostgreSqlPluginsDbContext(
+                        new DbContextOptionsBuilder<PostgreSqlPluginsDbContext>()
+                            .UseNpgsql(ModuleConnectionString(migrationConnStr, "Plugins"))
+                            .Options,
+                        migrationOptions
+                    )
+                );
+                MigrateContext(
+                    new PostgreSqlCustomFieldsDbContext(
+                        new DbContextOptionsBuilder<PostgreSqlCustomFieldsDbContext>()
+                            .UseNpgsql(ModuleConnectionString(migrationConnStr, "CustomFields"))
+                            .Options,
+                        migrationOptions
+                    )
+                );
+                MigrateContext(
+                    new PostgreSqlHrmsDbContext(
+                        new DbContextOptionsBuilder<PostgreSqlHrmsDbContext>()
+                            .UseNpgsql(ModuleConnectionString(migrationConnStr, "Hrms"))
+                            .Options,
+                        migrationOptions
+                    )
+                );
+                MigrateContext(
+                    new PostgreSqlWorkManagementDbContext(
+                        new DbContextOptionsBuilder<PostgreSqlWorkManagementDbContext>()
+                            .UseNpgsql(ModuleConnectionString(migrationConnStr, "WorkManagement"))
+                            .Options,
+                        migrationOptions
+                    )
+                );
+                MigrateContext(
+                    new PostgreSqlOrganizationCoreDbContext(
+                        new DbContextOptionsBuilder<PostgreSqlOrganizationCoreDbContext>()
+                            .UseNpgsql(ModuleConnectionString(migrationConnStr, "OrganizationCore"))
+                            .Options,
+                        migrationOptions
+                    )
+                );
+            }
+            else
+            {
+                var sp = services.BuildServiceProvider();
+                using var scope = sp.CreateScope();
 
-            var dbEntitlements = scope.ServiceProvider.GetRequiredService<EntitlementsDbContext>();
-            dbEntitlements.EnsureSchemaCreatedAsync().GetAwaiter().GetResult();
-            dbEntitlements.Database.Migrate();
-
-            var dbCompliance = scope.ServiceProvider.GetRequiredService<ComplianceDbContext>();
-            dbCompliance.EnsureSchemaCreatedAsync().GetAwaiter().GetResult();
-            dbCompliance.Database.Migrate();
-
-            var dbMarketplace = scope.ServiceProvider.GetRequiredService<MarketplaceDbContext>();
-            dbMarketplace.EnsureSchemaCreatedAsync().GetAwaiter().GetResult();
-            dbMarketplace.Database.Migrate();
-
-            var dbPlugins = scope.ServiceProvider.GetRequiredService<PluginsDbContext>();
-            dbPlugins.EnsureSchemaCreatedAsync().GetAwaiter().GetResult();
-            dbPlugins.Database.Migrate();
-
-            var dbCustomFields = scope.ServiceProvider.GetRequiredService<CustomFieldsDbContext>();
-            dbCustomFields.EnsureSchemaCreatedAsync().GetAwaiter().GetResult();
-            dbCustomFields.Database.Migrate();
-
-            var dbHrms = scope.ServiceProvider.GetRequiredService<HrmsDbContext>();
-            dbHrms.EnsureSchemaCreatedAsync().GetAwaiter().GetResult();
-            dbHrms.Database.Migrate();
-
-            var dbWorkManagement =
-                scope.ServiceProvider.GetRequiredService<WorkManagementDbContext>();
-            dbWorkManagement.EnsureSchemaCreatedAsync().GetAwaiter().GetResult();
-            dbWorkManagement.Database.Migrate();
-
-            var dbOrganizationCore =
-                scope.ServiceProvider.GetRequiredService<OrganizationCoreDbContext>();
-            dbOrganizationCore.EnsureSchemaCreatedAsync().GetAwaiter().GetResult();
-            dbOrganizationCore.Database.Migrate();
+                MigrateContext(scope.ServiceProvider.GetRequiredService<IdentityDbContext>());
+                MigrateContext(scope.ServiceProvider.GetRequiredService<EntitlementsDbContext>());
+                MigrateContext(scope.ServiceProvider.GetRequiredService<ComplianceDbContext>());
+                MigrateContext(scope.ServiceProvider.GetRequiredService<MarketplaceDbContext>());
+                MigrateContext(scope.ServiceProvider.GetRequiredService<PluginsDbContext>());
+                MigrateContext(scope.ServiceProvider.GetRequiredService<CustomFieldsDbContext>());
+                MigrateContext(scope.ServiceProvider.GetRequiredService<HrmsDbContext>());
+                MigrateContext(scope.ServiceProvider.GetRequiredService<WorkManagementDbContext>());
+                MigrateContext(scope.ServiceProvider.GetRequiredService<OrganizationCoreDbContext>());
+            }
         });
 
         builder.UseSetting("SeedDatabase:SuperAdminInitialPassword", "IntegrationTest!2026");
@@ -402,7 +504,13 @@ public class TestWebApplicationFactory : WebApplicationFactory<Program>, IAsyncL
         return builder.ConnectionString;
     }
 
-    private static void ValidateExternalConnection(string connectionString)
+    private static void MigrateContext(BaseDbContext context)
+    {
+        context.EnsureSchemaCreatedAsync().GetAwaiter().GetResult();
+        context.Database.Migrate();
+    }
+
+    private static void ValidateExternalConnection(string connectionString, string variableName)
     {
         var parsed = new NpgsqlConnectionStringBuilder(connectionString);
         var host = parsed.Host ?? string.Empty;
@@ -418,7 +526,7 @@ public class TestWebApplicationFactory : WebApplicationFactory<Program>, IAsyncL
         if (!hostIsLoopback || !databaseIsApprovedScratch)
         {
             throw new InvalidOperationException(
-                $"{ConnectionVariable} must target loopback and an {ApprovedDatabasePrefix}*_TEST database."
+                $"{variableName} must target loopback and an {ApprovedDatabasePrefix}*_TEST database."
             );
         }
     }
