@@ -91,6 +91,16 @@ public class PluginInstallationRepository(PluginsDbContext context)
         IPluginInstallationRepository
 {
     /// <inheritdoc/>
+    public override async Task<PluginInstallation?> GetByIdAsync(
+        Guid id,
+        CancellationToken ct = default
+    ) =>
+        await context
+            .PluginInstallations.Include(x => x.PluginDefinition)
+            .Include(x => x.PermissionGrants)
+            .FirstOrDefaultAsync(x => x.Id == id, ct);
+
+    /// <inheritdoc/>
     public async Task<List<PluginInstallation>> GetByTenantAsync(
         Guid tenantId,
         CancellationToken cancellationToken = default
@@ -345,6 +355,7 @@ public class PluginApiKeyRepository(PluginsDbContext context)
     ) =>
         await context
             .PluginApiKeys.Include(x => x.PluginInstallation)
+                .ThenInclude(x => x!.PermissionGrants)
             .FirstOrDefaultAsync(
                 x =>
                     x.KeyHash == keyHash

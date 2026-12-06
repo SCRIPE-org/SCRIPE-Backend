@@ -60,45 +60,50 @@ public sealed class GetDepartmentByIdQueryHandler
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("department"));
         }
 
-        if (_currentUser != null)
+        if (_currentUser is null || _scopeResolver is null)
         {
-            if (_currentUser.TenantId.HasValue)
-            {
-                if (entity.TenantId != _currentUser.TenantId)
-                {
-                    return Error.Forbidden(
-                        ErrorCodes.TenantAccessDenied,
-                        _l["entity.accessDenied", new { entity = _l.Entity("department") }]
-                    );
-                }
-            }
-            else if (!_currentUser.IsSuperAdmin)
+            return Error.Forbidden(
+                ErrorCodes.TenantAccessDenied,
+                _l["entity.accessDenied", new { entity = _l.Entity("department") }]
+            );
+        }
+
+        if (_currentUser.TenantId.HasValue)
+        {
+            if (entity.TenantId != _currentUser.TenantId)
             {
                 return Error.Forbidden(
                     ErrorCodes.TenantAccessDenied,
                     _l["entity.accessDenied", new { entity = _l.Entity("department") }]
                 );
             }
+        }
+        else if (!_currentUser.IsSystemProtectedAdmin)
+        {
+            return Error.Forbidden(
+                ErrorCodes.TenantAccessDenied,
+                _l["entity.accessDenied", new { entity = _l.Entity("department") }]
+            );
+        }
 
-            if (
-                _scopeResolver is not null
-                && !_currentUser.IsSystemProtectedAdmin
-                && !_currentUser.IsSuperAdmin
-                && _currentUser.TenantId is { } tid
-                && tid != Guid.Empty
-                && !await _scopeResolver.CanAccessBranchAsync(
+        if (
+            !_currentUser.IsSystemProtectedAdmin
+            && (
+                _currentUser.TenantId is not { } tid
+                || tid == Guid.Empty
+                || !await _scopeResolver.CanAccessBranchAsync(
                     tid,
                     entity.BranchId,
                     "branches.scope-override",
                     ct
                 )
             )
-            {
-                return Error.Forbidden(
-                    ErrorCodes.TenantAccessDenied,
-                    _l["entity.accessDenied", new { entity = _l.Entity("department") }]
-                );
-            }
+        )
+        {
+            return Error.Forbidden(
+                ErrorCodes.TenantAccessDenied,
+                _l["entity.accessDenied", new { entity = _l.Entity("department") }]
+            );
         }
 
         return entity.ToResponse(_ids);

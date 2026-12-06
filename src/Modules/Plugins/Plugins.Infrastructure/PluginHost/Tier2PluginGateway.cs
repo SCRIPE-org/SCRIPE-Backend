@@ -37,8 +37,50 @@ public sealed class Tier2PluginGateway(
         // caching layer, a queued/background retry, or any code path that builds PluginsDbContext
         // without the live per-request ICurrentUser would silently reopen cross-tenant access
         // with nothing here to catch it.
-        if (installation?.PluginDefinition is null || installation.TenantId != request.TenantId)
+        if (
+            installation?.PluginDefinition is null
+            || installation.IsDeleted
+            || installation.TenantId != request.TenantId
+        )
             return new PluginApiResponse(404, null, false, "Installation not found");
+
+        if (installation.Status != Domain.Enums.InstallationStatus.Active)
+            return new PluginApiResponse(403, null, false, "Plugin installation is not active.");
+
+        if (
+            !Plugins.Application.Abstractions.PluginRuntimePermissions.HasRequiredGatewayGrants(
+                installation,
+                request.TenantId,
+                out var missingPermissions
+            )
+        )
+        {
+            var reason =
+                missingPermissions.Count > 0
+                    ? $"Plugin installation lacks required permission grants: {string.Join(", ", missingPermissions)}"
+                    : "Plugin installation has no granted permissions.";
+
+            logger.LogWarning(
+                "Plugin gateway blocked installation {InstallationId} for tenant {TenantId}: {Reason}",
+                request.InstallationId,
+                request.TenantId,
+                reason
+            );
+
+            await LogExecutionAsync(
+                request.InstallationId,
+                request.TenantId,
+                request.Path,
+                request.HttpMethod,
+                403,
+                0,
+                false,
+                reason,
+                ct
+            );
+
+            return new PluginApiResponse(403, null, false, reason);
+        }
 
         // G11: Enforce per-tenant rate limit via Redis-backed PluginSandbox
         var allowed = await sandbox.IsAllowedAsync(request.InstallationId, request.TenantId, ct);

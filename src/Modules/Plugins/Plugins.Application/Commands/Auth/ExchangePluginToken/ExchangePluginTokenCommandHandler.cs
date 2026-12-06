@@ -85,13 +85,30 @@ public sealed class ExchangePluginTokenCommandHandler
             }
         }
 
+        var grantedPermissions = PluginRuntimePermissions.GetActiveGrantedPermissions(
+            installation,
+            apiKey.TenantId
+        );
+        if (grantedPermissions.Count == 0 && _installationRepository is not null)
+        {
+            var hydrated = await _installationRepository.GetByIdAsync(
+                apiKey.PluginInstallationId,
+                ct
+            );
+            grantedPermissions = PluginRuntimePermissions.GetActiveGrantedPermissions(
+                hydrated,
+                apiKey.TenantId
+            );
+        }
+
         apiKey.LastUsedAt = DateTime.UtcNow;
         await _unitOfWork.SaveChangesAsync(ct);
 
         var accessToken = _pluginTokenService.GeneratePluginToken(
             installationId: apiKey.PluginInstallationId,
             tenantId: apiKey.TenantId,
-            pluginDefinitionId: installation.PluginDefinitionId
+            pluginDefinitionId: installation.PluginDefinitionId,
+            permissions: grantedPermissions.Count > 0 ? grantedPermissions : null
         );
 
         return new TokenExchangeResult(

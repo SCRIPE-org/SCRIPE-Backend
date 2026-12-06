@@ -22,17 +22,24 @@ public sealed class GetStaffMemberByIdQueryHandlerTests
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly IBranchReader _branchReader = Substitute.For<IBranchReader>();
     private readonly IDepartmentReader _departmentReader = Substitute.For<IDepartmentReader>();
+    private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
+    private readonly IOperationalScopeAccessResolver _scopeResolver =
+        Substitute.For<IOperationalScopeAccessResolver>();
     private readonly GetStaffMemberByIdQueryHandler _handler;
 
     public GetStaffMemberByIdQueryHandlerTests()
     {
+        _currentUser.IsSystemProtectedAdmin.Returns(true);
+        _currentUser.IsSuperAdmin.Returns(true);
         _handler = new GetStaffMemberByIdQueryHandler(
             _repository,
             _idEncryption,
             _ids,
             _l,
             _branchReader,
-            _departmentReader
+            _departmentReader,
+            currentUser: _currentUser,
+            scopeResolver: _scopeResolver
         );
     }
 

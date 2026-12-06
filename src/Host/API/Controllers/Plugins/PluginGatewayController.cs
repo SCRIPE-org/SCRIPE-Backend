@@ -140,6 +140,11 @@ public class PluginGatewayController(
                 )
             );
 
+        if (response.StatusCode == 403)
+            return this.ForbiddenError(
+                response.ErrorMessage ?? "Plugin installation lacks required permission grants."
+            );
+
         if (response.StatusCode == 404)
             return this.NotFoundError(response.ErrorMessage ?? "Not found.");
 

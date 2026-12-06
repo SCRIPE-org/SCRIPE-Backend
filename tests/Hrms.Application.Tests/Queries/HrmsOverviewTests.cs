@@ -19,6 +19,8 @@ public class HrmsOverviewTests
         Substitute.For<IHrmsOverviewRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
+    private readonly IOperationalScopeAccessResolver _scopeResolver =
+        Substitute.For<IOperationalScopeAccessResolver>();
 
     private readonly Guid _tenantId = Guid.NewGuid();
     private readonly Guid _branchGuid = Guid.NewGuid();
@@ -30,6 +32,15 @@ public class HrmsOverviewTests
         _currentUser.HasPermission("hrms-overview.view").Returns(true);
         _currentUser.HasPermission("hrms-reports.view").Returns(true);
         _currentUser.HasPermission("compensation.view").Returns(true);
+        _currentUser.HasPermission("branches.scope-override").Returns(true);
+        _scopeResolver
+            .CanAccessBranchAsync(
+                _tenantId,
+                Arg.Any<Guid>(),
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
 
         _idEncryption.TryDecrypt(_branchEncryptedId).Returns(_branchGuid);
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns(ci => $"enc-{ci.Arg<Guid>()}");
@@ -84,7 +95,12 @@ public class HrmsOverviewTests
             .GetOverviewDataAsync(asOfDate, null, Arg.Any<CancellationToken>())
             .Returns(rawData);
 
-        var handler = new GetHrmsOverviewQueryHandler(_overviewRepo, _idEncryption, _currentUser);
+        var handler = new GetHrmsOverviewQueryHandler(
+            _overviewRepo,
+            _idEncryption,
+            _currentUser,
+            scopeResolver: _scopeResolver
+        );
         var result = await handler.Handle(
             new GetHrmsOverviewQuery(asOfDate),
             CancellationToken.None
@@ -145,7 +161,12 @@ public class HrmsOverviewTests
             .GetOverviewDataAsync(asOfDate, null, Arg.Any<CancellationToken>())
             .Returns(rawData);
 
-        var handler = new GetHrmsOverviewQueryHandler(_overviewRepo, _idEncryption, _currentUser);
+        var handler = new GetHrmsOverviewQueryHandler(
+            _overviewRepo,
+            _idEncryption,
+            _currentUser,
+            scopeResolver: _scopeResolver
+        );
         var result = await handler.Handle(
             new GetHrmsOverviewQuery(asOfDate),
             CancellationToken.None
@@ -179,7 +200,12 @@ public class HrmsOverviewTests
             .GetOverviewDataAsync(asOfDate, _branchGuid, Arg.Any<CancellationToken>())
             .Returns(rawData);
 
-        var handler = new GetHrmsOverviewQueryHandler(_overviewRepo, _idEncryption, _currentUser);
+        var handler = new GetHrmsOverviewQueryHandler(
+            _overviewRepo,
+            _idEncryption,
+            _currentUser,
+            scopeResolver: _scopeResolver
+        );
         var result = await handler.Handle(
             new GetHrmsOverviewQuery(asOfDate, _branchEncryptedId),
             CancellationToken.None
@@ -219,7 +245,12 @@ public class HrmsOverviewTests
             .GetWorkforceCensusAsync(1, 20, null, null, null, null, Arg.Any<CancellationToken>())
             .Returns((rows, 1));
 
-        var handler = new GetWorkforceCensusReportQueryHandler(_overviewRepo, _idEncryption);
+        var handler = new GetWorkforceCensusReportQueryHandler(
+            _overviewRepo,
+            _idEncryption,
+            currentUser: _currentUser,
+            scopeResolver: _scopeResolver
+        );
         var result = await handler.Handle(
             new GetWorkforceCensusReportQuery(),
             CancellationToken.None
@@ -268,7 +299,12 @@ public class HrmsOverviewTests
             .GetExpiringContractsAsync(1, 20, 60, null, Arg.Any<CancellationToken>())
             .Returns((rows, 1));
 
-        var handler = new GetExpiringContractsReportQueryHandler(_overviewRepo, _idEncryption);
+        var handler = new GetExpiringContractsReportQueryHandler(
+            _overviewRepo,
+            _idEncryption,
+            _currentUser,
+            _scopeResolver
+        );
         var result = await handler.Handle(
             new GetExpiringContractsReportQuery(1, 20, 60),
             CancellationToken.None
@@ -340,7 +376,8 @@ public class HrmsOverviewTests
             _idEncryption,
             branchReader,
             deptReader,
-            _currentUser
+            _currentUser,
+            scopeResolver: _scopeResolver
         );
         var result = await handler.Handle(
             new GetWorkforceCensusReportQuery(),
@@ -406,7 +443,8 @@ public class HrmsOverviewTests
             _idEncryption,
             _currentUser,
             deptReader,
-            branchReader
+            branchReader,
+            scopeResolver: _scopeResolver
         );
         var result = await handler.Handle(
             new GetHrmsOverviewQuery(asOfDate),

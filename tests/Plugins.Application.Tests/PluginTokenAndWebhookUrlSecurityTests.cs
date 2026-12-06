@@ -77,6 +77,17 @@ public sealed class PluginTokenAndWebhookUrlSecurityTests
                     Id = installationId,
                     TenantId = tenantId,
                     Status = InstallationStatus.Active,
+                    PermissionGrants =
+                    [
+                        new PluginPermissionGrant
+                        {
+                            Id = Guid.NewGuid(),
+                            PluginInstallationId = installationId,
+                            TenantId = tenantId,
+                            Permission = PluginRuntimePermissions.WebhooksSubscribe,
+                            GrantedByUserId = Guid.NewGuid(),
+                        },
+                    ],
                 }
             );
 

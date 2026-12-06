@@ -22,16 +22,23 @@ public sealed class GetStaffMembersQueryHandlerTests
     private readonly SecureIdMapper _ids = new(new TestSecureIdCodec());
     private readonly IBranchReader _branchReader = Substitute.For<IBranchReader>();
     private readonly IDepartmentReader _departmentReader = Substitute.For<IDepartmentReader>();
+    private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
+    private readonly IOperationalScopeAccessResolver _scopeResolver =
+        Substitute.For<IOperationalScopeAccessResolver>();
     private readonly GetStaffMembersQueryHandler _handler;
 
     public GetStaffMembersQueryHandlerTests()
     {
+        _currentUser.TenantId.Returns(Guid.NewGuid());
+        _currentUser.HasPermission("branches.scope-override").Returns(true);
         _handler = new GetStaffMembersQueryHandler(
             _repository,
             _idEncryption,
             _ids,
             _branchReader,
-            _departmentReader
+            _departmentReader,
+            currentUser: _currentUser,
+            scopeResolver: _scopeResolver
         );
     }
 

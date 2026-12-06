@@ -10,6 +10,7 @@ namespace Plugins.Application.Commands.PluginDataStore;
 /// </summary>
 public sealed class UnsubscribePluginWebhookCommandHandler(
     IPluginWebhookSubscriptionRepository subscriptionRepo,
+    IPluginInstallationRepository installationRepo,
     IPluginsUnitOfWork uow
 ) : IRequestHandler<UnsubscribePluginWebhookCommand, Result>
 {
@@ -29,6 +30,39 @@ public sealed class UnsubscribePluginWebhookCommandHandler(
             || subscription.PluginInstallationId != request.CallerInstallationId
         )
             return Result.Failure(Error.NotFound("Subscription not found"));
+
+        var installation = await installationRepo.GetByIdAsync(
+            subscription.PluginInstallationId,
+            ct
+        );
+        if (
+            installation is null
+            || installation.IsDeleted
+            || installation.TenantId != request.TenantId
+        )
+            return Result.Failure(Error.NotFound("Subscription not found"));
+
+        if (installation.Status != InstallationStatus.Active)
+            return Result.Failure(
+                Error.Forbidden(
+                    "Plugins.InstallationInactive",
+                    "Plugin installation is not active."
+                )
+            );
+
+        if (
+            !PluginRuntimePermissions.HasGrant(
+                installation,
+                request.TenantId,
+                PluginRuntimePermissions.WebhooksSubscribe
+            )
+        )
+            return Result.Failure(
+                Error.Forbidden(
+                    "Plugins.PermissionDenied",
+                    $"Plugin installation lacks required permission '{PluginRuntimePermissions.WebhooksSubscribe}'."
+                )
+            );
 
         subscriptionRepo.Delete(subscription);
         await uow.SaveChangesAsync(ct);
