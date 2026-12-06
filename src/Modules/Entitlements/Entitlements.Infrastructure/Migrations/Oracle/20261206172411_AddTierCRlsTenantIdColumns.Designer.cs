@@ -3,16 +3,16 @@ using System;
 using Entitlements.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
-using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
+using Oracle.EntityFrameworkCore.Metadata;
 
 #nullable disable
 
-namespace Entitlements.Infrastructure.Migrations.SqlServer
+namespace Entitlements.Infrastructure.Migrations.Oracle
 {
-    [DbContext(typeof(SqlServerEntitlementsDbContext))]
-    [Migration("20261205170844_AddTierCRlsTenantIdColumns")]
+    [DbContext(typeof(OracleEntitlementsDbContext))]
+    [Migration("20261206172411_AddTierCRlsTenantIdColumns")]
     partial class AddTierCRlsTenantIdColumns
     {
         /// <inheritdoc />
@@ -20,75 +20,75 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasDefaultSchema("entitlements")
+                .HasDefaultSchema("ENTITLEMENTS")
                 .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
-            SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
+            OracleModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
             modelBuilder.Entity("Core.Domain.Entities.ModuleIdempotencyReceipt", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("Id");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
 
                     b.Property<string>("ActorKey")
                         .IsRequired()
                         .HasMaxLength(64)
-                        .HasColumnType("nvarchar(64)")
-                        .HasColumnName("ActorKey");
+                        .HasColumnType("VARCHAR2(64)")
+                        .HasColumnName("ACTOR_KEY");
 
                     b.Property<DateTime?>("CompletedAtUtc")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("CompletedAtUtc");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("COMPLETED_AT_UTC");
 
                     b.Property<DateTime>("CreatedAtUtc")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("CreatedAtUtc");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT_UTC");
 
                     b.Property<DateTime>("ExpiresAtUtc")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("ExpiresAtUtc");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("EXPIRES_AT_UTC");
 
                     b.Property<bool>("IsEncrypted")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsEncrypted");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ENCRYPTED");
 
                     b.Property<string>("KeyHash")
                         .IsRequired()
                         .HasMaxLength(64)
-                        .HasColumnType("nvarchar(64)")
-                        .HasColumnName("KeyHash");
+                        .HasColumnType("VARCHAR2(64)")
+                        .HasColumnName("KEY_HASH");
 
                     b.Property<DateTime?>("LeaseExpiresAtUtc")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("LeaseExpiresAtUtc");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("LEASE_EXPIRES_AT_UTC");
 
                     b.Property<string>("Operation")
                         .IsRequired()
                         .HasMaxLength(128)
-                        .HasColumnType("nvarchar(128)")
-                        .HasColumnName("Operation");
+                        .HasColumnType("VARCHAR2(128)")
+                        .HasColumnName("OPERATION");
 
                     b.Property<string>("PayloadHash")
                         .IsRequired()
                         .HasMaxLength(64)
-                        .HasColumnType("nvarchar(64)")
-                        .HasColumnName("PayloadHash");
+                        .HasColumnType("VARCHAR2(64)")
+                        .HasColumnName("PAYLOAD_HASH");
 
                     b.Property<string>("SnapshotJson")
                         .IsUnicode(true)
-                        .HasColumnType("nvarchar(max)")
-                        .HasColumnName("SnapshotJson");
+                        .HasColumnType("CLOB")
+                        .HasColumnName("SNAPSHOT_JSON");
 
                     b.Property<short>("Status")
-                        .HasColumnType("smallint")
-                        .HasColumnName("Status");
+                        .HasColumnType("NUMBER(5)")
+                        .HasColumnName("STATUS");
 
                     b.Property<Guid>("TenantId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("TenantId");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANT_ID");
 
                     b.HasKey("Id");
 
@@ -99,159 +99,159 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                         .IsUnique()
                         .HasDatabaseName("IX_idemp_rcpt_ten_act_op_key");
 
-                    b.ToTable("IdempotencyReceipts", "entitlements");
+                    b.ToTable("IDEMPOTENCY_RECEIPTS", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Core.Infrastructure.Outbox.InboxMessage", b =>
                 {
                     b.Property<Guid>("EventId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("EventId");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("EVENT_ID");
 
                     b.Property<string>("HandlerName")
                         .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)")
-                        .HasColumnName("HandlerName");
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("HANDLER_NAME");
 
                     b.Property<DateTime>("ProcessedOn")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("ProcessedOn");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("PROCESSED_ON");
 
                     b.HasKey("EventId", "HandlerName");
 
                     b.HasIndex("ProcessedOn")
-                        .HasDatabaseName("IX_entitlements_InboxMessages_ProcessedOn");
+                        .HasDatabaseName("IX_ENTITLEMENTS_InboxMessages_ProcessedOn");
 
-                    b.ToTable("InboxMessages", "entitlements");
+                    b.ToTable("INBOX_MESSAGES", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Core.Infrastructure.Outbox.OutboxMessage", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("Id");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
 
                     b.Property<string>("Content")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)")
-                        .HasColumnName("Content");
+                        .HasColumnType("CLOB")
+                        .HasColumnName("CONTENT");
 
                     b.Property<string>("Error")
-                        .HasColumnType("nvarchar(max)")
-                        .HasColumnName("Error");
+                        .HasColumnType("CLOB")
+                        .HasColumnName("ERROR");
 
                     b.Property<DateTime>("OccurredOn")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("OccurredOn");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("OCCURRED_ON");
 
                     b.Property<DateTime?>("ProcessedOn")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("ProcessedOn");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("PROCESSED_ON");
 
                     b.Property<int>("RetryCount")
-                        .HasColumnType("int")
-                        .HasColumnName("RetryCount");
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("RETRY_COUNT");
 
                     b.Property<string>("Type")
                         .IsRequired()
                         .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)")
-                        .HasColumnName("Type");
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("TYPE");
 
                     b.HasKey("Id");
 
                     b.HasIndex("ProcessedOn")
-                        .HasDatabaseName("IX_entitlements_OutboxMessages_ProcessedOn");
+                        .HasDatabaseName("IX_ENTITLEMENTS_OutboxMessages_ProcessedOn");
 
-                    b.ToTable("OutboxMessages", "entitlements");
+                    b.ToTable("OUTBOX_MESSAGES", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.AnalyticsReportPreference", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("Id");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
 
                     b.Property<Guid>("AdminId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("AdminId");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ADMIN_ID");
 
                     b.Property<string>("Cadence")
                         .IsRequired()
                         .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)")
-                        .HasColumnName("Cadence");
+                        .HasColumnType("NVARCHAR2(20)")
+                        .HasColumnName("CADENCE");
 
                     b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("CreatedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<Guid?>("CreatedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("CreatedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATED_BY");
 
                     b.Property<string>("Currency")
                         .IsRequired()
                         .HasMaxLength(3)
-                        .HasColumnType("nvarchar(3)")
-                        .HasColumnName("Currency");
+                        .HasColumnType("VARCHAR2(3)")
+                        .HasColumnName("CURRENCY");
 
                     b.Property<DateTime?>("DeletedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("DeletedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("DeletedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<string>("Email")
                         .IsRequired()
                         .HasMaxLength(256)
-                        .HasColumnType("nvarchar(256)")
-                        .HasColumnName("Email");
+                        .HasColumnType("VARCHAR2(256)")
+                        .HasColumnName("EMAIL");
 
                     b.Property<bool>("IncludeCohortAnalysis")
-                        .HasColumnType("bit")
-                        .HasColumnName("IncludeCohortAnalysis");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("INCLUDE_COHORT_ANALYSIS");
 
                     b.Property<bool>("IncludeForecasting")
-                        .HasColumnType("bit")
-                        .HasColumnName("IncludeForecasting");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("INCLUDE_FORECASTING");
 
                     b.Property<bool>("IncludeHealthScores")
-                        .HasColumnType("bit")
-                        .HasColumnName("IncludeHealthScores");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("INCLUDE_HEALTH_SCORES");
 
                     b.Property<bool>("IncludeTenantBreakdown")
-                        .HasColumnType("bit")
-                        .HasColumnName("IncludeTenantBreakdown");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("INCLUDE_TENANT_BREAKDOWN");
 
                     b.Property<bool>("IsActive")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsActive");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsDeleted")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsDeleted");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<DateTime?>("LastSentAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("LastSentAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("LAST_SENT_AT");
 
                     b.Property<DateTime?>("ModifiedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("ModifiedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIED_AT");
 
                     b.Property<Guid?>("ModifiedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("ModifiedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)")
-                        .HasColumnName("Notes");
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
 
                     b.HasKey("Id");
 
@@ -262,165 +262,165 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("IsDeleted");
 
-                    b.ToTable("AnalyticsReportPreferences", "entitlements");
+                    b.ToTable("ANALYTICS_REPORT_PREFERENCES", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.AnalyticsSnapshot", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("Id");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
 
                     b.Property<int>("ActiveSubscriptions")
-                        .HasColumnType("int")
-                        .HasColumnName("ActiveSubscriptions");
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("ACTIVE_SUBSCRIPTIONS");
 
                     b.Property<int>("ActiveUserCount")
-                        .HasColumnType("int")
-                        .HasColumnName("ActiveUserCount");
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("ACTIVE_USER_COUNT");
 
                     b.Property<int>("AdminLoginCount")
-                        .HasColumnType("int")
-                        .HasColumnName("AdminLoginCount");
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("ADMIN_LOGIN_COUNT");
 
                     b.Property<int>("ApiCallCount")
-                        .HasColumnType("int")
-                        .HasColumnName("ApiCallCount");
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("API_CALL_COUNT");
 
                     b.Property<decimal>("Arpu")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
-                        .HasColumnName("Arpu");
+                        .HasColumnName("ARPU");
 
                     b.Property<bool>("AtRiskNotified")
-                        .HasColumnType("bit")
-                        .HasColumnName("AtRiskNotified");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("AT_RISK_NOTIFIED");
 
                     b.Property<int>("ChurnedSubscriptions")
-                        .HasColumnType("int")
-                        .HasColumnName("ChurnedSubscriptions");
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("CHURNED_SUBSCRIPTIONS");
 
                     b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("CreatedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<Guid?>("CreatedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("CreatedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATED_BY");
 
                     b.Property<string>("Currency")
                         .IsRequired()
                         .HasMaxLength(3)
-                        .HasColumnType("nvarchar(3)")
-                        .HasColumnName("Currency");
+                        .HasColumnType("VARCHAR2(3)")
+                        .HasColumnName("CURRENCY");
 
                     b.Property<DateTime?>("DeletedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("DeletedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("DeletedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<decimal>("HealthScore")
                         .HasPrecision(5, 2)
                         .HasColumnType("decimal(5,2)")
-                        .HasColumnName("HealthScore");
+                        .HasColumnName("HEALTH_SCORE");
 
                     b.Property<bool>("IsActive")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsActive");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsDeleted")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsDeleted");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<DateTime?>("ModifiedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("ModifiedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIED_AT");
 
                     b.Property<Guid?>("ModifiedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("ModifiedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<DateTime>("Month")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("Month");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MONTH");
 
                     b.Property<decimal>("MrrChurn")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
-                        .HasColumnName("MrrChurn");
+                        .HasColumnName("MRR_CHURN");
 
                     b.Property<decimal>("MrrContraction")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
-                        .HasColumnName("MrrContraction");
+                        .HasColumnName("MRR_CONTRACTION");
 
                     b.Property<decimal>("MrrEnd")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
-                        .HasColumnName("MrrEnd");
+                        .HasColumnName("MRR_END");
 
                     b.Property<decimal>("MrrExpansion")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
-                        .HasColumnName("MrrExpansion");
+                        .HasColumnName("MRR_EXPANSION");
 
                     b.Property<decimal>("MrrNew")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
-                        .HasColumnName("MrrNew");
+                        .HasColumnName("MRR_NEW");
 
                     b.Property<decimal>("MrrReactivation")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
-                        .HasColumnName("MrrReactivation");
+                        .HasColumnName("MRR_REACTIVATION");
 
                     b.Property<decimal>("MrrStart")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
-                        .HasColumnName("MrrStart");
+                        .HasColumnName("MRR_START");
 
                     b.Property<int>("NewSubscriptions")
-                        .HasColumnType("int")
-                        .HasColumnName("NewSubscriptions");
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("NEW_SUBSCRIPTIONS");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)")
-                        .HasColumnName("Notes");
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
 
                     b.Property<decimal>("PreviousHealthScore")
                         .HasPrecision(5, 2)
                         .HasColumnType("decimal(5,2)")
-                        .HasColumnName("PreviousHealthScore");
+                        .HasColumnName("PREVIOUS_HEALTH_SCORE");
 
                     b.Property<Guid>("TenantId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("TenantId");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANT_ID");
 
                     b.Property<decimal>("TotalRevenue")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
-                        .HasColumnName("TotalRevenue");
+                        .HasColumnName("TOTAL_REVENUE");
 
                     b.Property<int>("TotalUserCount")
-                        .HasColumnType("int")
-                        .HasColumnName("TotalUserCount");
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("TOTAL_USER_COUNT");
 
                     b.Property<int>("TrialConversions")
-                        .HasColumnType("int")
-                        .HasColumnName("TrialConversions");
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("TRIAL_CONVERSIONS");
 
                     b.Property<int>("TrialSubscriptions")
-                        .HasColumnType("int")
-                        .HasColumnName("TrialSubscriptions");
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("TRIAL_SUBSCRIPTIONS");
 
                     b.Property<int>("UserLoginCount")
-                        .HasColumnType("int")
-                        .HasColumnName("UserLoginCount");
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("USER_LOGIN_COUNT");
 
                     b.HasKey("Id");
 
@@ -435,125 +435,125 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                     b.HasIndex("TenantId", "Month")
                         .IsUnique();
 
-                    b.ToTable("AnalyticsSnapshots", "entitlements");
+                    b.ToTable("ANALYTICS_SNAPSHOTS", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.CommissionChargeAttempt", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("Id");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
 
                     b.Property<decimal>("Amount")
                         .HasPrecision(18, 4)
-                        .HasColumnType("decimal(18,4)")
-                        .HasColumnName("Amount");
+                        .HasColumnType("DECIMAL(18,4)")
+                        .HasColumnName("AMOUNT");
 
                     b.Property<DateTime?>("ChargeStartedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("ChargeStartedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CHARGE_STARTED_AT");
 
                     b.Property<Guid>("CommissionInvoiceId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("CommissionInvoiceId");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("COMMISSION_INVOICE_ID");
 
                     b.Property<DateTime?>("CompletedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("CompletedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("COMPLETED_AT");
 
                     b.Property<Guid>("ConcurrencyStamp")
                         .IsConcurrencyToken()
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("ConcurrencyStamp");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CONCURRENCY_STAMP");
 
                     b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("CreatedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<Guid?>("CreatedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("CreatedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATED_BY");
 
                     b.Property<string>("Currency")
                         .IsRequired()
                         .HasMaxLength(10)
-                        .HasColumnType("nvarchar(10)")
-                        .HasColumnName("Currency");
+                        .HasColumnType("NVARCHAR2(10)")
+                        .HasColumnName("CURRENCY");
 
                     b.Property<DateTime?>("DeletedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("DeletedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("DeletedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<string>("FailureReason")
                         .HasMaxLength(1000)
-                        .HasColumnType("nvarchar(1000)")
-                        .HasColumnName("FailureReason");
+                        .HasColumnType("VARCHAR2(1000)")
+                        .HasColumnName("FAILURE_REASON");
 
                     b.Property<string>("Gateway")
                         .IsRequired()
                         .HasMaxLength(40)
-                        .HasColumnType("nvarchar(40)")
-                        .HasColumnName("Gateway");
+                        .HasColumnType("NVARCHAR2(40)")
+                        .HasColumnName("GATEWAY");
 
                     b.Property<string>("GatewayOrderId")
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
-                        .HasColumnName("GatewayOrderId");
+                        .HasColumnType("VARCHAR2(255)")
+                        .HasColumnName("GATEWAY_ORDER_ID");
 
                     b.Property<string>("GatewayTransactionId")
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
-                        .HasColumnName("GatewayTransactionId");
+                        .HasColumnType("VARCHAR2(255)")
+                        .HasColumnName("GATEWAY_TRANSACTION_ID");
 
                     b.Property<string>("IdempotencyKey")
                         .IsRequired()
                         .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)")
-                        .HasColumnName("IdempotencyKey");
+                        .HasColumnType("VARCHAR2(200)")
+                        .HasColumnName("IDEMPOTENCY_KEY");
 
                     b.Property<bool>("IsActive")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsActive");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsDeleted")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsDeleted");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<DateTime?>("LastReconciledAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("LastReconciledAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("LAST_RECONCILED_AT");
 
                     b.Property<DateTime?>("ModifiedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("ModifiedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIED_AT");
 
                     b.Property<Guid?>("ModifiedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("ModifiedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)")
-                        .HasColumnName("Notes");
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
 
                     b.Property<int>("Sequence")
-                        .HasColumnType("int")
-                        .HasColumnName("Sequence");
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("SEQUENCE");
 
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(30)
-                        .HasColumnType("nvarchar(30)")
-                        .HasColumnName("Status");
+                        .HasColumnType("NVARCHAR2(30)")
+                        .HasColumnName("STATUS");
 
                     b.Property<Guid>("TenantId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("TenantId");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANT_ID");
 
                     b.HasKey("Id");
 
@@ -573,138 +573,138 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("Status", "ChargeStartedAt");
 
-                    b.ToTable("CommissionChargeAttempts", "entitlements");
+                    b.ToTable("COMMISSION_CHARGE_ATTEMPTS", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.CommissionInvoice", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("Id");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
 
                     b.Property<int>("AutoChargeAttempts")
-                        .HasColumnType("int")
-                        .HasColumnName("AutoChargeAttempts");
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("AUTO_CHARGE_ATTEMPTS");
 
                     b.Property<string>("ChargeGateway")
                         .IsRequired()
                         .HasMaxLength(30)
-                        .HasColumnType("nvarchar(30)")
-                        .HasColumnName("ChargeGateway");
+                        .HasColumnType("NVARCHAR2(30)")
+                        .HasColumnName("CHARGE_GATEWAY");
 
                     b.Property<string>("ChargeGatewayTxId")
                         .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)")
-                        .HasColumnName("ChargeGatewayTxId");
+                        .HasColumnType("VARCHAR2(200)")
+                        .HasColumnName("CHARGE_GATEWAY_TX_ID");
 
                     b.Property<Guid>("ConcurrencyStamp")
                         .IsConcurrencyToken()
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("ConcurrencyStamp");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CONCURRENCY_STAMP");
 
                     b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("CreatedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<Guid?>("CreatedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("CreatedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATED_BY");
 
                     b.Property<string>("Currency")
                         .IsRequired()
                         .HasMaxLength(10)
-                        .HasColumnType("nvarchar(10)")
-                        .HasColumnName("Currency");
+                        .HasColumnType("NVARCHAR2(10)")
+                        .HasColumnName("CURRENCY");
 
                     b.Property<DateTime?>("DeletedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("DeletedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("DeletedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<DateTime?>("DueDate")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("DueDate");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DUE_DATE");
 
                     b.Property<string>("InvoiceNumber")
                         .IsRequired()
                         .HasMaxLength(30)
-                        .HasColumnType("nvarchar(30)")
-                        .HasColumnName("InvoiceNumber");
+                        .HasColumnType("VARCHAR2(30)")
+                        .HasColumnName("INVOICE_NUMBER");
 
                     b.Property<bool>("IsActive")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsActive");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsDeleted")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsDeleted");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<DateTime?>("LastChargeAttemptAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("LastChargeAttemptAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("LAST_CHARGE_ATTEMPT_AT");
 
                     b.Property<string>("LastChargeFailureReason")
                         .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)")
-                        .HasColumnName("LastChargeFailureReason");
+                        .HasColumnType("VARCHAR2(200)")
+                        .HasColumnName("LAST_CHARGE_FAILURE_REASON");
 
                     b.Property<DateTime?>("ModifiedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("ModifiedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIED_AT");
 
                     b.Property<Guid?>("ModifiedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("ModifiedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<DateTime?>("NextRetryAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("NextRetryAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("NEXT_RETRY_AT");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(1000)
-                        .HasColumnType("nvarchar(1000)")
-                        .HasColumnName("Notes");
+                        .HasColumnType("VARCHAR2(1000)")
+                        .HasColumnName("NOTES");
 
                     b.Property<DateTime?>("PaidAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("PaidAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("PAID_AT");
 
                     b.Property<DateTime>("PeriodEnd")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("PeriodEnd");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("PERIOD_END");
 
                     b.Property<DateTime>("PeriodStart")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("PeriodStart");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("PERIOD_START");
 
                     b.Property<int>("SequenceNumber")
-                        .HasColumnType("int")
-                        .HasColumnName("SequenceNumber");
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("SEQUENCE_NUMBER");
 
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)")
-                        .HasColumnName("Status");
+                        .HasColumnType("NVARCHAR2(20)")
+                        .HasColumnName("STATUS");
 
                     b.Property<Guid>("TenantId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("TenantId");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANT_ID");
 
                     b.Property<decimal>("TotalCommission")
                         .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,2)")
-                        .HasColumnName("TotalCommission");
+                        .HasColumnName("TOTAL_COMMISSION");
 
                     b.Property<string>("Trigger")
                         .IsRequired()
                         .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)")
-                        .HasColumnName("Trigger");
+                        .HasColumnType("NVARCHAR2(20)")
+                        .HasColumnName("TRIGGER");
 
                     b.HasKey("Id");
 
@@ -715,107 +715,107 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("TenantId", "Status");
 
-                    b.ToTable("CommissionInvoices", "entitlements");
+                    b.ToTable("COMMISSION_INVOICES", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.CommissionLedgerEntry", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("Id");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
 
                     b.Property<decimal>("CommissionAmount")
                         .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,2)")
-                        .HasColumnName("CommissionAmount");
+                        .HasColumnName("COMMISSION_AMOUNT");
 
                     b.Property<Guid?>("CommissionInvoiceId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("CommissionInvoiceId");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("COMMISSION_INVOICE_ID");
 
                     b.Property<decimal>("CommissionRate")
                         .HasPrecision(5, 4)
                         .HasColumnType("decimal(5,4)")
-                        .HasColumnName("CommissionRate");
+                        .HasColumnName("COMMISSION_RATE");
 
                     b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("CreatedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<Guid?>("CreatedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("CreatedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATED_BY");
 
                     b.Property<string>("Currency")
                         .IsRequired()
                         .HasMaxLength(10)
-                        .HasColumnType("nvarchar(10)")
-                        .HasColumnName("Currency");
+                        .HasColumnType("NVARCHAR2(10)")
+                        .HasColumnName("CURRENCY");
 
                     b.Property<DateTime?>("DeletedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("DeletedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("DeletedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<string>("Gateway")
                         .IsRequired()
                         .HasMaxLength(30)
-                        .HasColumnType("nvarchar(30)")
-                        .HasColumnName("Gateway");
+                        .HasColumnType("NVARCHAR2(30)")
+                        .HasColumnName("GATEWAY");
 
                     b.Property<string>("GatewayTransactionId")
                         .IsRequired()
                         .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)")
-                        .HasColumnName("GatewayTransactionId");
+                        .HasColumnType("VARCHAR2(200)")
+                        .HasColumnName("GATEWAY_TRANSACTION_ID");
 
                     b.Property<decimal>("GrossAmount")
                         .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,2)")
-                        .HasColumnName("GrossAmount");
+                        .HasColumnName("GROSS_AMOUNT");
 
                     b.Property<bool>("IsActive")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsActive");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsDeleted")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsDeleted");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<DateTime?>("ModifiedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("ModifiedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIED_AT");
 
                     b.Property<Guid?>("ModifiedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("ModifiedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)")
-                        .HasColumnName("Notes");
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
 
                     b.Property<Guid?>("PaymentTransactionId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("PaymentTransactionId");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("PAYMENT_TRANSACTION_ID");
 
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)")
-                        .HasColumnName("Status");
+                        .HasColumnType("NVARCHAR2(20)")
+                        .HasColumnName("STATUS");
 
                     b.Property<Guid>("TenantId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("TenantId");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANT_ID");
 
                     b.Property<Guid>("UserSubscriptionId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("UserSubscriptionId");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("USER_SUBSCRIPTION_ID");
 
                     b.HasKey("Id");
 
@@ -828,324 +828,324 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("TenantId", "Status");
 
-                    b.ToTable("CommissionLedgerEntries", "entitlements");
+                    b.ToTable("COMMISSION_LEDGER_ENTRIES", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.ConnectPlatformSettings", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("Id");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
 
                     b.Property<int>("CommissionInvoiceGraceDays")
-                        .HasColumnType("int")
-                        .HasColumnName("CommissionInvoiceGraceDays");
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("COMMISSION_INVOICE_GRACE_DAYS");
 
                     b.Property<decimal>("CommissionInvoiceThresholdAmount")
                         .HasColumnType("decimal(10,2)")
-                        .HasColumnName("CommissionInvoiceThresholdAmount");
+                        .HasColumnName("COMMISSION_INVOICE_THRESHOLD_AMOUNT");
 
                     b.Property<bool>("ConnectEnabled")
-                        .HasColumnType("bit")
-                        .HasColumnName("ConnectEnabled");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("CONNECT_ENABLED");
 
                     b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("CreatedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<Guid?>("CreatedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("CreatedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATED_BY");
 
                     b.Property<int>("DefaultPayoutDelayDays")
-                        .HasColumnType("int")
-                        .HasColumnName("DefaultPayoutDelayDays");
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("DEFAULT_PAYOUT_DELAY_DAYS");
 
                     b.Property<DateTime?>("DeletedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("DeletedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("DeletedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<decimal>("GlobalCommissionRate")
                         .HasPrecision(5, 4)
                         .HasColumnType("decimal(5,4)")
-                        .HasColumnName("GlobalCommissionRate");
+                        .HasColumnName("GLOBAL_COMMISSION_RATE");
 
                     b.Property<bool>("IsActive")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsActive");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsDeleted")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsDeleted");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<DateTime?>("ModifiedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("ModifiedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIED_AT");
 
                     b.Property<Guid?>("ModifiedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("ModifiedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)")
-                        .HasColumnName("Notes");
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
 
                     b.HasKey("Id");
 
                     b.HasIndex("IsDeleted");
 
-                    b.ToTable("ConnectPlatformSettings", "entitlements");
+                    b.ToTable("CONNECT_PLATFORM_SETTINGS", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.DunningNotification", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("Id");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
 
                     b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("CreatedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<Guid?>("CreatedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("CreatedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATED_BY");
 
                     b.Property<DateTime?>("DeletedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("DeletedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("DeletedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<bool>("IsActive")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsActive");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsDeleted")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsDeleted");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<DateTime?>("ModifiedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("ModifiedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIED_AT");
 
                     b.Property<Guid?>("ModifiedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("ModifiedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)")
-                        .HasColumnName("Notes");
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
 
                     b.Property<DateTime>("SentAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("SentAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("SENT_AT");
 
                     b.Property<string>("SentToEmail")
-                        .HasColumnType("nvarchar(max)")
-                        .HasColumnName("SentToEmail");
+                        .HasColumnType("CLOB")
+                        .HasColumnName("SENT_TO_EMAIL");
 
                     b.Property<string>("Stage")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)")
-                        .HasColumnName("Stage");
+                        .HasColumnType("CLOB")
+                        .HasColumnName("STAGE");
 
                     b.Property<Guid>("SubscriptionId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("SubscriptionId");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("SUBSCRIPTION_ID");
 
                     b.Property<Guid>("TenantId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("TenantId");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANT_ID");
 
                     b.HasKey("Id");
 
-                    b.ToTable("DunningNotifications", "entitlements");
+                    b.ToTable("DUNNING_NOTIFICATIONS", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.Edition", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("Id");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
 
                     b.Property<bool>("AllowLifetime")
-                        .HasColumnType("bit")
-                        .HasColumnName("AllowLifetime");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ALLOW_LIFETIME");
 
                     b.Property<bool>("AllowMonthly")
-                        .HasColumnType("bit")
-                        .HasColumnName("AllowMonthly");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ALLOW_MONTHLY");
 
                     b.Property<bool>("AllowTrial")
-                        .HasColumnType("bit")
-                        .HasColumnName("AllowTrial");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ALLOW_TRIAL");
 
                     b.Property<bool>("AllowYearly")
-                        .HasColumnType("bit")
-                        .HasColumnName("AllowYearly");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ALLOW_YEARLY");
 
                     b.Property<decimal?>("ConnectCommissionRate")
                         .HasColumnType("decimal(5,4)")
-                        .HasColumnName("ConnectCommissionRate");
+                        .HasColumnName("CONNECT_COMMISSION_RATE");
 
                     b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("CreatedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<Guid?>("CreatedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("CreatedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATED_BY");
 
                     b.Property<Guid?>("CreatedByTenantId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("CreatedByTenantId");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATED_BY_TENANT_ID");
 
                     b.Property<int>("CurrentVersion")
-                        .HasColumnType("int")
-                        .HasColumnName("CurrentVersion");
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("CURRENT_VERSION");
 
                     b.Property<DateTime?>("DeletedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("DeletedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("DeletedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<string>("Description")
                         .HasMaxLength(1000)
-                        .HasColumnType("nvarchar(1000)")
-                        .HasColumnName("Description");
+                        .HasColumnType("VARCHAR2(1000)")
+                        .HasColumnName("DESCRIPTION");
 
                     b.Property<string>("DisplayNameAr")
                         .HasMaxLength(300)
-                        .HasColumnType("nvarchar(300)")
-                        .HasColumnName("DisplayNameAr");
+                        .HasColumnType("VARCHAR2(300)")
+                        .HasColumnName("DISPLAY_NAME_AR");
 
                     b.Property<string>("DisplayNameEn")
                         .HasMaxLength(300)
-                        .HasColumnType("nvarchar(300)")
-                        .HasColumnName("DisplayNameEn");
+                        .HasColumnType("VARCHAR2(300)")
+                        .HasColumnName("DISPLAY_NAME_EN");
 
                     b.Property<Guid?>("EditionCategoryId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("EditionCategoryId");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("EDITION_CATEGORY_ID");
 
                     b.Property<Guid?>("FallbackEditionId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("FallbackEditionId");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("FALLBACK_EDITION_ID");
 
                     b.Property<int>("GracePeriodDays")
-                        .HasColumnType("int")
-                        .HasColumnName("GracePeriodDays");
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("GRACE_PERIOD_DAYS");
 
                     b.Property<bool>("IsActive")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsActive");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsContactSalesOnly")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsContactSalesOnly");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_CONTACT_SALES_ONLY");
 
                     b.Property<bool>("IsDeleted")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsDeleted");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<bool>("IsRetired")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsRetired");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_RETIRED");
 
                     b.Property<bool>("IsSelfServiceEnabled")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsSelfServiceEnabled");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_SELF_SERVICE_ENABLED");
 
                     b.Property<bool>("IsSystem")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsSystem");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_SYSTEM");
 
                     b.Property<int>("MaxActiveSubscriptions")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
+                        .HasColumnType("NUMBER(10)")
                         .HasDefaultValue(-1)
-                        .HasColumnName("MaxActiveSubscriptions");
+                        .HasColumnName("MAX_ACTIVE_SUBSCRIPTIONS");
 
                     b.Property<DateTime?>("ModifiedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("ModifiedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIED_AT");
 
                     b.Property<Guid?>("ModifiedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("ModifiedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)")
-                        .HasColumnName("Name");
+                        .HasColumnType("VARCHAR2(200)")
+                        .HasColumnName("NAME");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)")
-                        .HasColumnName("Notes");
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
 
                     b.Property<string>("OverflowPolicy")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
                         .HasMaxLength(50)
-                        .HasColumnType("nvarchar(50)")
+                        .HasColumnType("NVARCHAR2(50)")
                         .HasDefaultValue("Block")
-                        .HasColumnName("OverflowPolicy");
+                        .HasColumnName("OVERFLOW_POLICY");
 
                     b.Property<string>("RecommendationLabels")
                         .HasMaxLength(1000)
-                        .HasColumnType("nvarchar(1000)")
-                        .HasColumnName("RecommendationLabels");
+                        .HasColumnType("VARCHAR2(1000)")
+                        .HasColumnName("RECOMMENDATION_LABELS");
 
                     b.Property<string>("Scope")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
                         .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)")
+                        .HasColumnType("NVARCHAR2(20)")
                         .HasDefaultValue("Commercial")
-                        .HasColumnName("Scope");
+                        .HasColumnName("SCOPE");
 
                     b.Property<string>("StripeProductId")
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
-                        .HasColumnName("StripeProductId");
+                        .HasColumnType("VARCHAR2(255)")
+                        .HasColumnName("STRIPE_PRODUCT_ID");
 
                     b.Property<string>("Tagline")
                         .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)")
-                        .HasColumnName("Tagline");
+                        .HasColumnType("VARCHAR2(200)")
+                        .HasColumnName("TAGLINE");
 
                     b.Property<int>("TierLevel")
-                        .HasColumnType("int")
-                        .HasColumnName("TierLevel");
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("TIER_LEVEL");
 
                     b.Property<int>("TrialDiscountPercent")
-                        .HasColumnType("int")
-                        .HasColumnName("TrialDiscountPercent");
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("TRIAL_DISCOUNT_PERCENT");
 
                     b.Property<int>("TrialDurationDays")
-                        .HasColumnType("int")
-                        .HasColumnName("TrialDurationDays");
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("TRIAL_DURATION_DAYS");
 
                     b.Property<bool>("TrialIsFree")
-                        .HasColumnType("bit")
-                        .HasColumnName("TrialIsFree");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("TRIAL_IS_FREE");
 
                     b.HasKey("Id");
 
@@ -1164,92 +1164,92 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("Scope");
 
-                    b.ToTable("Editions", "entitlements");
+                    b.ToTable("EDITIONS", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.EditionCategory", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("Id");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
 
                     b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("CreatedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<Guid?>("CreatedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("CreatedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATED_BY");
 
                     b.Property<DateTime?>("DeletedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("DeletedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("DeletedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<string>("Description")
                         .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)")
-                        .HasColumnName("Description");
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("DESCRIPTION");
 
                     b.Property<string>("DescriptionAr")
                         .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)")
-                        .HasColumnName("DescriptionAr");
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("DESCRIPTION_AR");
 
                     b.Property<string>("DisplayNameAr")
                         .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)")
-                        .HasColumnName("DisplayNameAr");
+                        .HasColumnType("VARCHAR2(200)")
+                        .HasColumnName("DISPLAY_NAME_AR");
 
                     b.Property<string>("DisplayNameEn")
                         .IsRequired()
                         .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)")
-                        .HasColumnName("DisplayNameEn");
+                        .HasColumnType("VARCHAR2(200)")
+                        .HasColumnName("DISPLAY_NAME_EN");
 
                     b.Property<string>("IconKey")
                         .HasMaxLength(50)
-                        .HasColumnType("nvarchar(50)")
-                        .HasColumnName("IconKey");
+                        .HasColumnType("VARCHAR2(50)")
+                        .HasColumnName("ICON_KEY");
 
                     b.Property<bool>("IsActive")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsActive");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsDeleted")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsDeleted");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<bool>("IsSystem")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsSystem");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_SYSTEM");
 
                     b.Property<DateTime?>("ModifiedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("ModifiedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIED_AT");
 
                     b.Property<Guid?>("ModifiedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("ModifiedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)")
-                        .HasColumnName("Name");
+                        .HasColumnType("VARCHAR2(100)")
+                        .HasColumnName("NAME");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)")
-                        .HasColumnName("Notes");
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
 
                     b.Property<int>("SortOrder")
-                        .HasColumnType("int")
-                        .HasColumnName("SortOrder");
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("SORT_ORDER");
 
                     b.HasKey("Id");
 
@@ -1260,88 +1260,88 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("SortOrder");
 
-                    b.ToTable("EditionCategories", "entitlements");
+                    b.ToTable("EDITION_CATEGORIES", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.EditionFeature", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("Id");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
 
                     b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("CreatedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<Guid?>("CreatedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("CreatedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATED_BY");
 
                     b.Property<DateTime?>("DeletedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("DeletedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("DeletedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<string>("DisplayLabelAr")
                         .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)")
-                        .HasColumnName("DisplayLabelAr");
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("DISPLAY_LABEL_AR");
 
                     b.Property<string>("DisplayLabelEn")
                         .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)")
-                        .HasColumnName("DisplayLabelEn");
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("DISPLAY_LABEL_EN");
 
                     b.Property<Guid>("EditionId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("EditionId");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("EDITION_ID");
 
                     b.Property<Guid>("FeatureId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("FeatureId");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("FEATURE_ID");
 
                     b.Property<int>("HighlightOrder")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
+                        .HasColumnType("NUMBER(10)")
                         .HasDefaultValue(0)
-                        .HasColumnName("HighlightOrder");
+                        .HasColumnName("HIGHLIGHT_ORDER");
 
                     b.Property<bool>("IsActive")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsActive");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsDeleted")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsDeleted");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<bool>("IsHighlight")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("bit")
+                        .HasColumnType("NUMBER(1)")
                         .HasDefaultValue(false)
-                        .HasColumnName("IsHighlight");
+                        .HasColumnName("IS_HIGHLIGHT");
 
                     b.Property<DateTime?>("ModifiedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("ModifiedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIED_AT");
 
                     b.Property<Guid?>("ModifiedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("ModifiedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)")
-                        .HasColumnName("Notes");
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
 
                     b.Property<string>("Value")
                         .IsRequired()
                         .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)")
-                        .HasColumnName("Value");
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("VALUE");
 
                     b.HasKey("Id");
 
@@ -1354,78 +1354,78 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                     b.HasIndex("EditionId", "FeatureId")
                         .IsUnique();
 
-                    b.ToTable("EditionFeatures", "entitlements");
+                    b.ToTable("EDITION_FEATURES", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.EditionPrice", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("Id");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
 
                     b.Property<decimal>("Amount")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
-                        .HasColumnName("Amount");
+                        .HasColumnName("AMOUNT");
 
                     b.Property<string>("BillingCycle")
                         .IsRequired()
                         .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)")
-                        .HasColumnName("BillingCycle");
+                        .HasColumnType("NVARCHAR2(20)")
+                        .HasColumnName("BILLING_CYCLE");
 
                     b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("CreatedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<Guid?>("CreatedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("CreatedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATED_BY");
 
                     b.Property<string>("Currency")
                         .IsRequired()
                         .HasMaxLength(10)
-                        .HasColumnType("nvarchar(10)")
-                        .HasColumnName("Currency");
+                        .HasColumnType("NVARCHAR2(10)")
+                        .HasColumnName("CURRENCY");
 
                     b.Property<DateTime?>("DeletedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("DeletedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("DeletedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<Guid>("EditionId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("EditionId");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("EDITION_ID");
 
                     b.Property<bool>("IsActive")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsActive");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsDeleted")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsDeleted");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<DateTime?>("ModifiedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("ModifiedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIED_AT");
 
                     b.Property<Guid?>("ModifiedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("ModifiedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)")
-                        .HasColumnName("Notes");
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
 
                     b.Property<string>("StripePriceId")
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
-                        .HasColumnName("StripePriceId");
+                        .HasColumnType("VARCHAR2(255)")
+                        .HasColumnName("STRIPE_PRICE_ID");
 
                     b.HasKey("Id");
 
@@ -1436,156 +1436,156 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                     b.HasIndex("EditionId", "Currency", "BillingCycle")
                         .IsUnique();
 
-                    b.ToTable("EditionPrices", "entitlements");
+                    b.ToTable("EDITION_PRICES", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.EditionPromotion", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("Id");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
 
                     b.Property<string>("ApplicableCycle")
                         .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)")
-                        .HasColumnName("ApplicableCycle");
+                        .HasColumnType("NVARCHAR2(20)")
+                        .HasColumnName("APPLICABLE_CYCLE");
 
                     b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("CreatedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<Guid?>("CreatedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("CreatedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATED_BY");
 
                     b.Property<int>("CurrentRedemptions")
-                        .HasColumnType("int")
-                        .HasColumnName("CurrentRedemptions");
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("CURRENT_REDEMPTIONS");
 
                     b.Property<DateTime?>("DeletedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("DeletedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("DeletedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<string>("Description")
                         .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)")
-                        .HasColumnName("Description");
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("DESCRIPTION");
 
                     b.Property<string>("DiscountCurrency")
                         .HasMaxLength(10)
-                        .HasColumnType("nvarchar(10)")
-                        .HasColumnName("DiscountCurrency");
+                        .HasColumnType("NVARCHAR2(10)")
+                        .HasColumnName("DISCOUNT_CURRENCY");
 
                     b.Property<decimal>("DiscountValue")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
-                        .HasColumnName("DiscountValue");
+                        .HasColumnName("DISCOUNT_VALUE");
 
                     b.Property<int>("DurationDays")
-                        .HasColumnType("int")
-                        .HasColumnName("DurationDays");
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("DURATION_DAYS");
 
                     b.Property<int?>("DurationMonths")
-                        .HasColumnType("int")
-                        .HasColumnName("DurationMonths");
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("DURATION_MONTHS");
 
                     b.Property<string>("DurationType")
                         .IsRequired()
                         .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)")
-                        .HasColumnName("DurationType");
+                        .HasColumnType("NVARCHAR2(20)")
+                        .HasColumnName("DURATION_TYPE");
 
                     b.Property<Guid>("EditionId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("EditionId");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("EDITION_ID");
 
                     b.Property<bool>("FirstTimeOnly")
-                        .HasColumnType("bit")
-                        .HasColumnName("FirstTimeOnly");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("FIRST_TIME_ONLY");
 
                     b.Property<bool>("IsActive")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsActive");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsDeleted")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsDeleted");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<DateTime?>("LastSyncedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("LastSyncedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("LAST_SYNCED_AT");
 
                     b.Property<int?>("MaxRedemptions")
-                        .HasColumnType("int")
-                        .HasColumnName("MaxRedemptions");
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("MAX_REDEMPTIONS");
 
                     b.Property<DateTime?>("ModifiedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("ModifiedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIED_AT");
 
                     b.Property<Guid?>("ModifiedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("ModifiedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)")
-                        .HasColumnName("Name");
+                        .HasColumnType("VARCHAR2(200)")
+                        .HasColumnName("NAME");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)")
-                        .HasColumnName("Notes");
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
 
                     b.Property<string>("PromoCode")
                         .HasMaxLength(50)
-                        .HasColumnType("nvarchar(50)")
-                        .HasColumnName("PromoCode");
+                        .HasColumnType("VARCHAR2(50)")
+                        .HasColumnName("PROMO_CODE");
 
                     b.Property<bool>("RequiresCode")
-                        .HasColumnType("bit")
-                        .HasColumnName("RequiresCode");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("REQUIRES_CODE");
 
                     b.Property<string>("StripeCouponId")
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
-                        .HasColumnName("StripeCouponId");
+                        .HasColumnType("VARCHAR2(255)")
+                        .HasColumnName("STRIPE_COUPON_ID");
 
                     b.Property<string>("StripePromotionCodeId")
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
-                        .HasColumnName("StripePromotionCodeId");
+                        .HasColumnType("VARCHAR2(255)")
+                        .HasColumnName("STRIPE_PROMOTION_CODE_ID");
 
                     b.Property<string>("SyncError")
                         .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)")
-                        .HasColumnName("SyncError");
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("SYNC_ERROR");
 
                     b.Property<string>("SyncStatus")
                         .IsRequired()
                         .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)")
-                        .HasColumnName("SyncStatus");
+                        .HasColumnType("NVARCHAR2(20)")
+                        .HasColumnName("SYNC_STATUS");
 
                     b.Property<string>("Type")
                         .IsRequired()
                         .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)")
-                        .HasColumnName("Type");
+                        .HasColumnType("NVARCHAR2(20)")
+                        .HasColumnName("TYPE");
 
                     b.Property<DateTime?>("ValidFrom")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("ValidFrom");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("VALID_FROM");
 
                     b.Property<DateTime?>("ValidUntil")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("ValidUntil");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("VALID_UNTIL");
 
                     b.HasKey("Id");
 
@@ -1601,110 +1601,110 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("EditionId", "PromoCode")
                         .IsUnique()
-                        .HasFilter("[PromoCode] IS NOT NULL");
+                        .HasFilter("\"PROMO_CODE\" IS NOT NULL");
 
-                    b.ToTable("EditionPromotions", "entitlements");
+                    b.ToTable("EDITION_PROMOTIONS", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.EditionVersion", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("Id");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
 
                     b.Property<int?>("CanaryPercentage")
-                        .HasColumnType("int")
-                        .HasColumnName("CanaryPercentage");
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("CANARY_PERCENTAGE");
 
                     b.Property<DateTime?>("CanceledAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("CanceledAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CANCELED_AT");
 
                     b.Property<string>("ChangeNotes")
                         .HasMaxLength(2000)
-                        .HasColumnType("nvarchar(2000)")
-                        .HasColumnName("ChangeNotes");
+                        .HasColumnType("VARCHAR2(2000)")
+                        .HasColumnName("CHANGE_NOTES");
 
                     b.Property<DateTime?>("CompletedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("CompletedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("COMPLETED_AT");
 
                     b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("CreatedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<Guid?>("CreatedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("CreatedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATED_BY");
 
                     b.Property<DateTime?>("DeletedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("DeletedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("DeletedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<Guid>("EditionId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("EditionId");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("EDITION_ID");
 
                     b.Property<string>("FeatureValuesJson")
                         .IsRequired()
                         .HasMaxLength(4000)
-                        .HasColumnType("nvarchar(4000)")
-                        .HasColumnName("FeatureValuesJson");
+                        .HasColumnType("VARCHAR2(4000)")
+                        .HasColumnName("FEATURE_VALUES_JSON");
 
                     b.Property<bool>("IsActive")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsActive");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsDeleted")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsDeleted");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<DateTime?>("ModifiedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("ModifiedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIED_AT");
 
                     b.Property<Guid?>("ModifiedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("ModifiedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)")
-                        .HasColumnName("Notes");
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
 
                     b.Property<string>("PricingSnapshotJson")
                         .HasMaxLength(8000)
-                        .HasColumnType("nvarchar(max)")
-                        .HasColumnName("PricingSnapshotJson");
+                        .HasColumnType("CLOB")
+                        .HasColumnName("PRICING_SNAPSHOT_JSON");
 
                     b.Property<Guid?>("PublishedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("PublishedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("PUBLISHED_BY");
 
                     b.Property<string>("RolloutStrategy")
                         .IsRequired()
                         .HasMaxLength(50)
-                        .HasColumnType("nvarchar(50)")
-                        .HasColumnName("RolloutStrategy");
+                        .HasColumnType("NVARCHAR2(50)")
+                        .HasColumnName("ROLLOUT_STRATEGY");
 
                     b.Property<DateTime?>("ScheduledAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("ScheduledAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("SCHEDULED_AT");
 
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(50)
-                        .HasColumnType("nvarchar(50)")
-                        .HasColumnName("Status");
+                        .HasColumnType("NVARCHAR2(50)")
+                        .HasColumnName("STATUS");
 
                     b.Property<int>("VersionNumber")
-                        .HasColumnType("int")
-                        .HasColumnName("VersionNumber");
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("VERSION_NUMBER");
 
                     b.HasKey("Id");
 
@@ -1715,114 +1715,114 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                     b.HasIndex("EditionId", "VersionNumber")
                         .IsUnique();
 
-                    b.ToTable("EditionVersions", "entitlements");
+                    b.ToTable("EDITION_VERSIONS", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.Feature", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("Id");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
 
                     b.Property<string>("Category")
                         .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)")
-                        .HasColumnName("Category");
+                        .HasColumnType("VARCHAR2(100)")
+                        .HasColumnName("CATEGORY");
 
                     b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("CreatedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<Guid?>("CreatedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("CreatedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATED_BY");
 
                     b.Property<string>("DefaultValue")
                         .IsRequired()
                         .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)")
-                        .HasColumnName("DefaultValue");
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("DEFAULT_VALUE");
 
                     b.Property<DateTime?>("DeletedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("DeletedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("DeletedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<string>("Description")
                         .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)")
-                        .HasColumnName("Description");
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("DESCRIPTION");
 
                     b.Property<string>("DisplayNameAr")
                         .HasMaxLength(300)
-                        .HasColumnType("nvarchar(300)")
-                        .HasColumnName("DisplayNameAr");
+                        .HasColumnType("VARCHAR2(300)")
+                        .HasColumnName("DISPLAY_NAME_AR");
 
                     b.Property<string>("DisplayNameEn")
                         .HasMaxLength(300)
-                        .HasColumnType("nvarchar(300)")
-                        .HasColumnName("DisplayNameEn");
+                        .HasColumnType("VARCHAR2(300)")
+                        .HasColumnName("DISPLAY_NAME_EN");
 
                     b.Property<bool>("IsActive")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsActive");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsDeleted")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsDeleted");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<bool>("IsMarketingOnly")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("bit")
+                        .HasColumnType("NUMBER(1)")
                         .HasDefaultValue(false)
-                        .HasColumnName("IsMarketingOnly");
+                        .HasColumnName("IS_MARKETING_ONLY");
 
                     b.Property<bool>("IsSystem")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsSystem");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_SYSTEM");
 
                     b.Property<bool>("IsVisibleInUI")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsVisibleInUI");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_VISIBLE_IN_U_I");
 
                     b.Property<DateTime?>("ModifiedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("ModifiedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIED_AT");
 
                     b.Property<Guid?>("ModifiedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("ModifiedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<string>("Module")
                         .IsRequired()
                         .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)")
-                        .HasColumnName("Module");
+                        .HasColumnType("VARCHAR2(100)")
+                        .HasColumnName("MODULE");
 
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)")
-                        .HasColumnName("Name");
+                        .HasColumnType("VARCHAR2(200)")
+                        .HasColumnName("NAME");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)")
-                        .HasColumnName("Notes");
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
 
                     b.Property<int>("SortOrder")
-                        .HasColumnType("int")
-                        .HasColumnName("SortOrder");
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("SORT_ORDER");
 
                     b.Property<string>("ValueType")
                         .IsRequired()
                         .HasMaxLength(50)
-                        .HasColumnType("nvarchar(50)")
-                        .HasColumnName("ValueType");
+                        .HasColumnType("NVARCHAR2(50)")
+                        .HasColumnName("VALUE_TYPE");
 
                     b.HasKey("Id");
 
@@ -1835,83 +1835,83 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                     b.HasIndex("Name")
                         .IsUnique();
 
-                    b.ToTable("Features", "entitlements");
+                    b.ToTable("FEATURES", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.GatewayPriceMapping", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("Id");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
 
                     b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("CreatedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<Guid?>("CreatedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("CreatedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATED_BY");
 
                     b.Property<DateTime?>("DeletedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("DeletedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("DeletedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<Guid>("EditionPriceId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("EditionPriceId");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("EDITION_PRICE_ID");
 
                     b.Property<string>("Gateway")
                         .IsRequired()
                         .HasMaxLength(30)
-                        .HasColumnType("nvarchar(30)")
-                        .HasColumnName("Gateway");
+                        .HasColumnType("NVARCHAR2(30)")
+                        .HasColumnName("GATEWAY");
 
                     b.Property<string>("GatewayMetadata")
                         .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)")
-                        .HasColumnName("GatewayMetadata");
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("GATEWAY_METADATA");
 
                     b.Property<string>("GatewayPlanId")
                         .IsRequired()
                         .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)")
-                        .HasColumnName("GatewayPlanId");
+                        .HasColumnType("VARCHAR2(200)")
+                        .HasColumnName("GATEWAY_PLAN_ID");
 
                     b.Property<string>("GatewayProductId")
                         .IsRequired()
                         .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)")
-                        .HasColumnName("GatewayProductId");
+                        .HasColumnType("VARCHAR2(200)")
+                        .HasColumnName("GATEWAY_PRODUCT_ID");
 
                     b.Property<bool>("IsActive")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsActive");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsDeleted")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsDeleted");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<DateTime?>("LastVerifiedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("LastVerifiedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("LAST_VERIFIED_AT");
 
                     b.Property<DateTime?>("ModifiedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("ModifiedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIED_AT");
 
                     b.Property<Guid?>("ModifiedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("ModifiedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)")
-                        .HasColumnName("Notes");
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
 
                     b.HasKey("Id");
 
@@ -1920,137 +1920,136 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                     b.HasIndex("GatewayProductId");
 
                     b.HasIndex("EditionPriceId", "Gateway")
-                        .IsUnique()
-                        .HasFilter("\"IsActive\" = 1");
+                        .IsUnique();
 
-                    b.ToTable("GatewayPriceMappings", "entitlements");
+                    b.ToTable("GATEWAY_PRICE_MAPPINGS", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.Invoice", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("Id");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
 
                     b.Property<string>("BillingCycle")
                         .IsRequired()
                         .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)")
-                        .HasColumnName("BillingCycle");
+                        .HasColumnType("NVARCHAR2(20)")
+                        .HasColumnName("BILLING_CYCLE");
 
                     b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("CreatedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<Guid?>("CreatedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("CreatedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATED_BY");
 
                     b.Property<string>("Currency")
                         .IsRequired()
                         .HasMaxLength(10)
-                        .HasColumnType("nvarchar(10)")
-                        .HasColumnName("Currency");
+                        .HasColumnType("NVARCHAR2(10)")
+                        .HasColumnName("CURRENCY");
 
                     b.Property<DateTime?>("DeletedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("DeletedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("DeletedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<decimal>("DiscountAmount")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
-                        .HasColumnName("DiscountAmount");
+                        .HasColumnName("DISCOUNT_AMOUNT");
 
                     b.Property<DateTime?>("DueDate")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("DueDate");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DUE_DATE");
 
                     b.Property<string>("InvoiceNumber")
                         .IsRequired()
                         .HasMaxLength(50)
-                        .HasColumnType("nvarchar(50)")
-                        .HasColumnName("InvoiceNumber");
+                        .HasColumnType("VARCHAR2(50)")
+                        .HasColumnName("INVOICE_NUMBER");
 
                     b.Property<bool>("IsActive")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsActive");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsDeleted")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsDeleted");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<DateTime?>("ModifiedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("ModifiedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIED_AT");
 
                     b.Property<Guid?>("ModifiedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("ModifiedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(1000)
-                        .HasColumnType("nvarchar(1000)")
-                        .HasColumnName("Notes");
+                        .HasColumnType("VARCHAR2(1000)")
+                        .HasColumnName("NOTES");
 
                     b.Property<DateTime?>("PaidAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("PaidAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("PAID_AT");
 
                     b.Property<string>("PdfUrl")
                         .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)")
-                        .HasColumnName("PdfUrl");
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("PDF_URL");
 
                     b.Property<int>("SequenceNumber")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
-                        .HasColumnName("SequenceNumber");
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("SEQUENCE_NUMBER");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("SequenceNumber"));
+                    OraclePropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("SequenceNumber"));
 
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(50)
-                        .HasColumnType("nvarchar(50)")
-                        .HasColumnName("Status");
+                        .HasColumnType("NVARCHAR2(50)")
+                        .HasColumnName("STATUS");
 
                     b.Property<string>("StripeInvoiceId")
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
-                        .HasColumnName("StripeInvoiceId");
+                        .HasColumnType("VARCHAR2(255)")
+                        .HasColumnName("STRIPE_INVOICE_ID");
 
                     b.Property<string>("StripePaymentIntentId")
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
-                        .HasColumnName("StripePaymentIntentId");
+                        .HasColumnType("VARCHAR2(255)")
+                        .HasColumnName("STRIPE_PAYMENT_INTENT_ID");
 
                     b.Property<decimal>("SubTotal")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
-                        .HasColumnName("SubTotal");
+                        .HasColumnName("SUB_TOTAL");
 
                     b.Property<Guid?>("SubscriptionId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("SubscriptionId");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("SUBSCRIPTION_ID");
 
                     b.Property<decimal>("TaxAmount")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
-                        .HasColumnName("TaxAmount");
+                        .HasColumnName("TAX_AMOUNT");
 
                     b.Property<Guid>("TenantId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("TenantId");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANT_ID");
 
                     b.Property<decimal>("Total")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
-                        .HasColumnName("Total");
+                        .HasColumnName("TOTAL");
 
                     b.HasKey("Id");
 
@@ -2067,80 +2066,80 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("Invoices", "entitlements");
+                    b.ToTable("INVOICES", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.InvoiceLineItem", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("Id");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
 
                     b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("CreatedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<Guid?>("CreatedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("CreatedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATED_BY");
 
                     b.Property<DateTime?>("DeletedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("DeletedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("DeletedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<string>("Description")
                         .IsRequired()
                         .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)")
-                        .HasColumnName("Description");
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("DESCRIPTION");
 
                     b.Property<Guid>("InvoiceId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("InvoiceId");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("INVOICE_ID");
 
                     b.Property<bool>("IsActive")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsActive");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsDeleted")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsDeleted");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<DateTime?>("ModifiedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("ModifiedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIED_AT");
 
                     b.Property<Guid?>("ModifiedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("ModifiedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)")
-                        .HasColumnName("Notes");
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
 
                     b.Property<int>("Quantity")
-                        .HasColumnType("int")
-                        .HasColumnName("Quantity");
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("QUANTITY");
 
                     b.Property<Guid>("TenantId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("TenantId");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANT_ID");
 
                     b.Property<decimal>("Total")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
-                        .HasColumnName("Total");
+                        .HasColumnName("TOTAL");
 
                     b.Property<decimal>("UnitPrice")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
-                        .HasColumnName("UnitPrice");
+                        .HasColumnName("UNIT_PRICE");
 
                     b.HasKey("Id");
 
@@ -2151,101 +2150,101 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                     b.HasIndex("TenantId")
                         .HasDatabaseName("IX_inv_line_items_tenant_id");
 
-                    b.ToTable("InvoiceLineItems", "entitlements");
+                    b.ToTable("INVOICE_LINE_ITEMS", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.OnboardingAnswerOption", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("Id");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
 
                     b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("CreatedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<Guid?>("CreatedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("CreatedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATED_BY");
 
                     b.Property<DateTime?>("DeletedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("DeletedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("DeletedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<string>("IconKey")
                         .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)")
-                        .HasColumnName("IconKey");
+                        .HasColumnType("VARCHAR2(100)")
+                        .HasColumnName("ICON_KEY");
 
                     b.Property<bool>("IsActive")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsActive");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsDeleted")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsDeleted");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<string>("LabelAr")
                         .IsRequired()
                         .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)")
-                        .HasColumnName("LabelAr");
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("LABEL_AR");
 
                     b.Property<string>("LabelEn")
                         .IsRequired()
                         .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)")
-                        .HasColumnName("LabelEn");
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("LABEL_EN");
 
                     b.Property<DateTime?>("ModifiedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("ModifiedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIED_AT");
 
                     b.Property<Guid?>("ModifiedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("ModifiedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)")
-                        .HasColumnName("Notes");
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
 
                     b.Property<Guid>("OnboardingQuestionId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("OnboardingQuestionId");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ONBOARDING_QUESTION_ID");
 
                     b.Property<int>("RelevanceBoost")
-                        .HasColumnType("int")
-                        .HasColumnName("RelevanceBoost");
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("RELEVANCE_BOOST");
 
                     b.Property<int>("SignalWeight")
-                        .HasColumnType("int")
-                        .HasColumnName("SignalWeight");
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("SIGNAL_WEIGHT");
 
                     b.Property<int>("SortOrder")
-                        .HasColumnType("int")
-                        .HasColumnName("SortOrder");
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("SORT_ORDER");
 
                     b.Property<string>("SublabelAr")
                         .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)")
-                        .HasColumnName("SublabelAr");
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("SUBLABEL_AR");
 
                     b.Property<string>("SublabelEn")
                         .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)")
-                        .HasColumnName("SublabelEn");
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("SUBLABEL_EN");
 
                     b.Property<string>("Value")
                         .IsRequired()
                         .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)")
-                        .HasColumnName("Value");
+                        .HasColumnType("VARCHAR2(200)")
+                        .HasColumnName("VALUE");
 
                     b.HasKey("Id");
 
@@ -2256,74 +2255,74 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                     b.HasIndex("OnboardingQuestionId", "Value")
                         .IsUnique();
 
-                    b.ToTable("OnboardingAnswerOptions", "entitlements");
+                    b.ToTable("ONBOARDING_ANSWER_OPTIONS", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.OnboardingAnswerOptionCondition", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("Id");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
 
                     b.Property<Guid>("AnswerOptionId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("AnswerOptionId");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ANSWER_OPTION_ID");
 
                     b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("CreatedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<Guid?>("CreatedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("CreatedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATED_BY");
 
                     b.Property<DateTime?>("DeletedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("DeletedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("DeletedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<string>("DependsOnQuestionKey")
                         .IsRequired()
                         .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)")
-                        .HasColumnName("DependsOnQuestionKey");
+                        .HasColumnType("VARCHAR2(100)")
+                        .HasColumnName("DEPENDS_ON_QUESTION_KEY");
 
                     b.Property<bool>("IsActive")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsActive");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsDeleted")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsDeleted");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<string>("MatchMode")
                         .IsRequired()
                         .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)")
-                        .HasColumnName("MatchMode");
+                        .HasColumnType("NVARCHAR2(20)")
+                        .HasColumnName("MATCH_MODE");
 
                     b.Property<string>("MatchValuesRaw")
                         .IsRequired()
                         .HasMaxLength(1000)
-                        .HasColumnType("nvarchar(1000)")
-                        .HasColumnName("MatchValuesRaw");
+                        .HasColumnType("VARCHAR2(1000)")
+                        .HasColumnName("MATCH_VALUES_RAW");
 
                     b.Property<DateTime?>("ModifiedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("ModifiedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIED_AT");
 
                     b.Property<Guid?>("ModifiedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("ModifiedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)")
-                        .HasColumnName("Notes");
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
 
                     b.HasKey("Id");
 
@@ -2333,125 +2332,125 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("IsDeleted");
 
-                    b.ToTable("OnboardingAnswerOptionConditions", "entitlements");
+                    b.ToTable("ONBOARDING_ANSWER_OPTION_CONDITIONS", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.OnboardingQuestion", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("Id");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
 
                     b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("CreatedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<Guid?>("CreatedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("CreatedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATED_BY");
 
                     b.Property<DateTime?>("DeletedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("DeletedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("DeletedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<string>("DependsOnAnswerValue")
                         .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)")
-                        .HasColumnName("DependsOnAnswerValue");
+                        .HasColumnType("VARCHAR2(200)")
+                        .HasColumnName("DEPENDS_ON_ANSWER_VALUE");
 
                     b.Property<string>("DependsOnQuestionKey")
                         .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)")
-                        .HasColumnName("DependsOnQuestionKey");
+                        .HasColumnType("VARCHAR2(100)")
+                        .HasColumnName("DEPENDS_ON_QUESTION_KEY");
 
                     b.Property<Guid?>("EditionCategoryId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("EditionCategoryId");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("EDITION_CATEGORY_ID");
 
                     b.Property<string>("HintAr")
                         .HasMaxLength(1000)
-                        .HasColumnType("nvarchar(1000)")
-                        .HasColumnName("HintAr");
+                        .HasColumnType("VARCHAR2(1000)")
+                        .HasColumnName("HINT_AR");
 
                     b.Property<string>("HintEn")
                         .HasMaxLength(1000)
-                        .HasColumnType("nvarchar(1000)")
-                        .HasColumnName("HintEn");
+                        .HasColumnType("VARCHAR2(1000)")
+                        .HasColumnName("HINT_EN");
 
                     b.Property<string>("IconKey")
                         .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)")
-                        .HasColumnName("IconKey");
+                        .HasColumnType("VARCHAR2(100)")
+                        .HasColumnName("ICON_KEY");
 
                     b.Property<bool>("IsActive")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsActive");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsDeleted")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsDeleted");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<bool>("IsRequired")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsRequired");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_REQUIRED");
 
                     b.Property<bool>("IsSystem")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsSystem");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_SYSTEM");
 
                     b.Property<string>("Key")
                         .IsRequired()
                         .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)")
-                        .HasColumnName("Key");
+                        .HasColumnType("VARCHAR2(100)")
+                        .HasColumnName("KEY");
 
                     b.Property<string>("LabelAr")
                         .IsRequired()
                         .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)")
-                        .HasColumnName("LabelAr");
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("LABEL_AR");
 
                     b.Property<string>("LabelEn")
                         .IsRequired()
                         .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)")
-                        .HasColumnName("LabelEn");
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("LABEL_EN");
 
                     b.Property<int>("MaxSelections")
-                        .HasColumnType("int")
-                        .HasColumnName("MaxSelections");
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("MAX_SELECTIONS");
 
                     b.Property<int>("MinSelections")
-                        .HasColumnType("int")
-                        .HasColumnName("MinSelections");
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("MIN_SELECTIONS");
 
                     b.Property<DateTime?>("ModifiedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("ModifiedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIED_AT");
 
                     b.Property<Guid?>("ModifiedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("ModifiedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)")
-                        .HasColumnName("Notes");
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
 
                     b.Property<string>("QuestionType")
                         .IsRequired()
                         .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)")
-                        .HasColumnName("QuestionType");
+                        .HasColumnType("NVARCHAR2(20)")
+                        .HasColumnName("QUESTION_TYPE");
 
                     b.Property<int>("SortOrder")
-                        .HasColumnType("int")
-                        .HasColumnName("SortOrder");
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("SORT_ORDER");
 
                     b.HasKey("Id");
 
@@ -2464,97 +2463,97 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("SortOrder");
 
-                    b.ToTable("OnboardingQuestions", "entitlements");
+                    b.ToTable("ONBOARDING_QUESTIONS", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.OperationalAlert", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("Id");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
 
                     b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("CreatedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<Guid?>("CreatedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("CreatedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATED_BY");
 
                     b.Property<DateTime?>("DeletedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("DeletedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("DeletedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<string>("Detail")
                         .HasMaxLength(2000)
-                        .HasColumnType("nvarchar(2000)")
-                        .HasColumnName("Detail");
+                        .HasColumnType("VARCHAR2(2000)")
+                        .HasColumnName("DETAIL");
 
                     b.Property<bool>("IsActive")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsActive");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsDeleted")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsDeleted");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<DateTime?>("ModifiedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("ModifiedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIED_AT");
 
                     b.Property<Guid?>("ModifiedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("ModifiedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)")
-                        .HasColumnName("Notes");
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
 
                     b.Property<string>("PayloadJson")
-                        .HasColumnType("nvarchar(max)")
-                        .HasColumnName("PayloadJson");
+                        .HasColumnType("CLOB")
+                        .HasColumnName("PAYLOAD_JSON");
 
                     b.Property<string>("RecommendedAction")
                         .HasMaxLength(1000)
-                        .HasColumnType("nvarchar(1000)")
-                        .HasColumnName("RecommendedAction");
+                        .HasColumnType("VARCHAR2(1000)")
+                        .HasColumnName("RECOMMENDED_ACTION");
 
                     b.Property<DateTime?>("ResolvedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("ResolvedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("RESOLVED_AT");
 
                     b.Property<string>("ResolvedBy")
                         .HasMaxLength(256)
-                        .HasColumnType("nvarchar(256)")
-                        .HasColumnName("ResolvedBy");
+                        .HasColumnType("VARCHAR2(256)")
+                        .HasColumnName("RESOLVED_BY");
 
                     b.Property<int>("Severity")
-                        .HasColumnType("int")
-                        .HasColumnName("Severity");
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("SEVERITY");
 
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)")
-                        .HasColumnName("Status");
+                        .HasColumnType("NVARCHAR2(20)")
+                        .HasColumnName("STATUS");
 
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasMaxLength(300)
-                        .HasColumnType("nvarchar(300)")
-                        .HasColumnName("Title");
+                        .HasColumnType("VARCHAR2(300)")
+                        .HasColumnName("TITLE");
 
                     b.Property<string>("Type")
                         .IsRequired()
                         .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)")
-                        .HasColumnName("Type");
+                        .HasColumnType("VARCHAR2(100)")
+                        .HasColumnName("TYPE");
 
                     b.HasKey("Id");
 
@@ -2566,66 +2565,66 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("Type");
 
-                    b.ToTable("OperationalAlerts", "entitlements");
+                    b.ToTable("OPERATIONAL_ALERTS", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.OverrideCostAdjustment", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("Id");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
 
                     b.Property<decimal>("AmountUsd")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
-                        .HasColumnName("AmountUsd");
+                        .HasColumnName("AMOUNT_USD");
 
                     b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("CreatedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<Guid?>("CreatedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("CreatedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATED_BY");
 
                     b.Property<DateTime?>("DeletedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("DeletedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("DeletedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<bool>("IsActive")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsActive");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsDeleted")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsDeleted");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<DateTime?>("ModifiedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("ModifiedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIED_AT");
 
                     b.Property<Guid?>("ModifiedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("ModifiedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)")
-                        .HasColumnName("Notes");
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
 
                     b.Property<Guid>("OverrideId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("OverrideId");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("OVERRIDE_ID");
 
                     b.Property<string>("Reason")
                         .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)")
-                        .HasColumnName("Reason");
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("REASON");
 
                     b.HasKey("Id");
 
@@ -2634,117 +2633,117 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                     b.HasIndex("OverrideId")
                         .IsUnique();
 
-                    b.ToTable("OverrideCostAdjustments", "entitlements");
+                    b.ToTable("OVERRIDE_COST_ADJUSTMENTS", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.PaymentTransaction", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("Id");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
 
                     b.Property<decimal>("Amount")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
-                        .HasColumnName("Amount");
+                        .HasColumnName("AMOUNT");
 
                     b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("CreatedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<Guid?>("CreatedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("CreatedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATED_BY");
 
                     b.Property<string>("Currency")
                         .IsRequired()
                         .HasMaxLength(10)
-                        .HasColumnType("nvarchar(10)")
-                        .HasColumnName("Currency");
+                        .HasColumnType("NVARCHAR2(10)")
+                        .HasColumnName("CURRENCY");
 
                     b.Property<DateTime?>("DeletedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("DeletedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("DeletedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<string>("FailureReason")
                         .HasMaxLength(1000)
-                        .HasColumnType("nvarchar(1000)")
-                        .HasColumnName("FailureReason");
+                        .HasColumnType("VARCHAR2(1000)")
+                        .HasColumnName("FAILURE_REASON");
 
                     b.Property<string>("Gateway")
                         .IsRequired()
                         .HasMaxLength(50)
-                        .HasColumnType("nvarchar(50)")
-                        .HasColumnName("Gateway");
+                        .HasColumnType("NVARCHAR2(50)")
+                        .HasColumnName("GATEWAY");
 
                     b.Property<string>("GatewayCustomerId")
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
-                        .HasColumnName("GatewayCustomerId");
+                        .HasColumnType("VARCHAR2(255)")
+                        .HasColumnName("GATEWAY_CUSTOMER_ID");
 
                     b.Property<string>("GatewayResponse")
                         .HasMaxLength(4000)
-                        .HasColumnType("nvarchar(4000)")
-                        .HasColumnName("GatewayResponse");
+                        .HasColumnType("VARCHAR2(4000)")
+                        .HasColumnName("GATEWAY_RESPONSE");
 
                     b.Property<string>("GatewayTransactionId")
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
-                        .HasColumnName("GatewayTransactionId");
+                        .HasColumnType("VARCHAR2(255)")
+                        .HasColumnName("GATEWAY_TRANSACTION_ID");
 
                     b.Property<Guid?>("InvoiceId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("InvoiceId");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("INVOICE_ID");
 
                     b.Property<bool>("IsActive")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsActive");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsDeleted")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsDeleted");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<DateTime?>("ModifiedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("ModifiedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIED_AT");
 
                     b.Property<Guid?>("ModifiedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("ModifiedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)")
-                        .HasColumnName("Notes");
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
 
                     b.Property<DateTime?>("ProcessedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("ProcessedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("PROCESSED_AT");
 
                     b.Property<DateTime?>("RefundedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("RefundedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("REFUNDED_AT");
 
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(50)
-                        .HasColumnType("nvarchar(50)")
-                        .HasColumnName("Status");
+                        .HasColumnType("NVARCHAR2(50)")
+                        .HasColumnName("STATUS");
 
                     b.Property<Guid>("TenantId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("TenantId");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANT_ID");
 
                     b.HasKey("Id");
 
                     b.HasIndex("GatewayTransactionId")
                         .IsUnique()
-                        .HasFilter("[GatewayTransactionId] IS NOT NULL");
+                        .HasFilter("\"GATEWAY_TRANSACTION_ID\" IS NOT NULL");
 
                     b.HasIndex("InvoiceId");
 
@@ -2754,91 +2753,91 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("PaymentTransactions", "entitlements");
+                    b.ToTable("PAYMENT_TRANSACTIONS", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.PaymobEventLog", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("Id");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
 
                     b.Property<int>("AttemptCount")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
+                        .HasColumnType("NUMBER(10)")
                         .HasDefaultValue(1)
-                        .HasColumnName("AttemptCount");
+                        .HasColumnName("ATTEMPT_COUNT");
 
                     b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("CreatedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<Guid?>("CreatedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("CreatedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATED_BY");
 
                     b.Property<DateTime?>("DeletedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("DeletedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("DeletedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<string>("ErrorMessage")
                         .HasMaxLength(2000)
-                        .HasColumnType("nvarchar(2000)")
-                        .HasColumnName("ErrorMessage");
+                        .HasColumnType("VARCHAR2(2000)")
+                        .HasColumnName("ERROR_MESSAGE");
 
                     b.Property<string>("EventType")
                         .IsRequired()
                         .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)")
-                        .HasColumnName("EventType");
+                        .HasColumnType("VARCHAR2(100)")
+                        .HasColumnName("EVENT_TYPE");
 
                     b.Property<bool>("IsActive")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsActive");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsDeleted")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsDeleted");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<DateTime?>("ModifiedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("ModifiedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIED_AT");
 
                     b.Property<Guid?>("ModifiedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("ModifiedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)")
-                        .HasColumnName("Notes");
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
 
                     b.Property<string>("PaymobEventId")
                         .IsRequired()
                         .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)")
-                        .HasColumnName("PaymobEventId");
+                        .HasColumnType("VARCHAR2(100)")
+                        .HasColumnName("PAYMOB_EVENT_ID");
 
                     b.Property<DateTime>("ProcessedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("ProcessedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("PROCESSED_AT");
 
                     b.Property<string>("SafeMetadataJson")
                         .IsRequired()
                         .HasMaxLength(4000)
-                        .HasColumnType("nvarchar(4000)")
-                        .HasColumnName("SafeMetadataJson");
+                        .HasColumnType("VARCHAR2(4000)")
+                        .HasColumnName("SAFE_METADATA_JSON");
 
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)")
-                        .HasColumnName("Status");
+                        .HasColumnType("VARCHAR2(20)")
+                        .HasColumnName("STATUS");
 
                     b.HasKey("Id");
 
@@ -2849,115 +2848,115 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("Status", "ProcessedAt");
 
-                    b.ToTable("PaymobEventLogs", "entitlements");
+                    b.ToTable("PAYMOB_EVENT_LOGS", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.PendingSignupSession", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("Id");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
 
                     b.Property<string>("BillingCycle")
                         .IsRequired()
                         .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)")
-                        .HasColumnName("BillingCycle");
+                        .HasColumnType("VARCHAR2(20)")
+                        .HasColumnName("BILLING_CYCLE");
 
                     b.Property<string>("CompanyName")
                         .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)")
-                        .HasColumnName("CompanyName");
+                        .HasColumnType("VARCHAR2(200)")
+                        .HasColumnName("COMPANY_NAME");
 
                     b.Property<string>("ContactEmail")
                         .IsRequired()
                         .HasMaxLength(256)
-                        .HasColumnType("nvarchar(256)")
-                        .HasColumnName("ContactEmail");
+                        .HasColumnType("VARCHAR2(256)")
+                        .HasColumnName("CONTACT_EMAIL");
 
                     b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("CreatedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<Guid?>("CreatedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("CreatedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATED_BY");
 
                     b.Property<string>("Currency")
                         .IsRequired()
                         .HasMaxLength(10)
-                        .HasColumnType("nvarchar(10)")
-                        .HasColumnName("Currency");
+                        .HasColumnType("VARCHAR2(10)")
+                        .HasColumnName("CURRENCY");
 
                     b.Property<DateTime?>("DeletedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("DeletedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("DeletedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<string>("EditionId")
                         .IsRequired()
                         .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)")
-                        .HasColumnName("EditionId");
+                        .HasColumnType("VARCHAR2(200)")
+                        .HasColumnName("EDITION_ID");
 
                     b.Property<DateTime>("ExpiresAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("ExpiresAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("EXPIRES_AT");
 
                     b.Property<bool>("IsActive")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsActive");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsDeleted")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsDeleted");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<DateTime?>("ModifiedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("ModifiedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIED_AT");
 
                     b.Property<Guid?>("ModifiedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("ModifiedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)")
-                        .HasColumnName("Notes");
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
 
                     b.Property<string>("PaymentGateway")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
                         .HasMaxLength(40)
-                        .HasColumnType("nvarchar(40)")
+                        .HasColumnType("VARCHAR2(40)")
                         .HasDefaultValue("Stripe")
-                        .HasColumnName("PaymentGateway");
+                        .HasColumnName("PAYMENT_GATEWAY");
 
                     b.Property<string>("SessionId")
                         .IsRequired()
                         .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)")
-                        .HasColumnName("SessionId");
+                        .HasColumnType("VARCHAR2(200)")
+                        .HasColumnName("SESSION_ID");
 
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)")
-                        .HasColumnName("Status");
+                        .HasColumnType("VARCHAR2(20)")
+                        .HasColumnName("STATUS");
 
                     b.Property<string>("StripePaymentIntentId")
                         .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)")
-                        .HasColumnName("StripePaymentIntentId");
+                        .HasColumnType("VARCHAR2(200)")
+                        .HasColumnName("STRIPE_PAYMENT_INTENT_ID");
 
                     b.Property<string>("TenantId")
                         .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)")
-                        .HasColumnName("TenantId");
+                        .HasColumnType("VARCHAR2(200)")
+                        .HasColumnName("TENANT_ID");
 
                     b.HasKey("Id");
 
@@ -2971,124 +2970,124 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("Status", "ModifiedAt", "CreatedAt");
 
-                    b.ToTable("PendingSignupSessions", "entitlements");
+                    b.ToTable("PENDING_SIGNUP_SESSIONS", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.PlatformCommission", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("Id");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
 
                     b.Property<DateTime?>("CollectedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("CollectedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("COLLECTED_AT");
 
                     b.Property<decimal>("CommissionAmount")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
-                        .HasColumnName("CommissionAmount");
+                        .HasColumnName("COMMISSION_AMOUNT");
 
                     b.Property<decimal>("CommissionRate")
                         .HasPrecision(5, 4)
                         .HasColumnType("decimal(5,4)")
-                        .HasColumnName("CommissionRate");
+                        .HasColumnName("COMMISSION_RATE");
 
                     b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("CreatedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<Guid?>("CreatedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("CreatedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATED_BY");
 
                     b.Property<string>("Currency")
                         .IsRequired()
                         .HasMaxLength(3)
-                        .HasColumnType("nvarchar(3)")
-                        .HasColumnName("Currency");
+                        .HasColumnType("VARCHAR2(3)")
+                        .HasColumnName("CURRENCY");
 
                     b.Property<DateTime?>("DeletedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("DeletedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("DeletedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<decimal>("GrossAmount")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
-                        .HasColumnName("GrossAmount");
+                        .HasColumnName("GROSS_AMOUNT");
 
                     b.Property<bool>("IsActive")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsActive");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsDeleted")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsDeleted");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<DateTime?>("ModifiedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("ModifiedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIED_AT");
 
                     b.Property<Guid?>("ModifiedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("ModifiedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<decimal>("NetAmount")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
-                        .HasColumnName("NetAmount");
+                        .HasColumnName("NET_AMOUNT");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)")
-                        .HasColumnName("Notes");
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
 
                     b.Property<decimal?>("RefundedAmount")
                         .HasColumnType("decimal(18,2)")
-                        .HasColumnName("RefundedAmount");
+                        .HasColumnName("REFUNDED_AMOUNT");
 
                     b.Property<DateTime?>("RefundedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("RefundedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("REFUNDED_AT");
 
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(30)
-                        .HasColumnType("nvarchar(30)")
-                        .HasColumnName("Status");
+                        .HasColumnType("NVARCHAR2(30)")
+                        .HasColumnName("STATUS");
 
                     b.Property<string>("StripeChargeId")
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
-                        .HasColumnName("StripeChargeId");
+                        .HasColumnType("VARCHAR2(255)")
+                        .HasColumnName("STRIPE_CHARGE_ID");
 
                     b.Property<string>("StripePaymentIntentId")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
-                        .HasColumnName("StripePaymentIntentId");
+                        .HasColumnType("VARCHAR2(255)")
+                        .HasColumnName("STRIPE_PAYMENT_INTENT_ID");
 
                     b.Property<string>("StripeTransferId")
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
-                        .HasColumnName("StripeTransferId");
+                        .HasColumnType("VARCHAR2(255)")
+                        .HasColumnName("STRIPE_TRANSFER_ID");
 
                     b.Property<Guid>("TenantId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("TenantId");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANT_ID");
 
                     b.Property<Guid?>("TenantStripeAccountId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("TenantStripeAccountId");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANT_STRIPE_ACCOUNT_ID");
 
                     b.Property<Guid?>("UserSubscriptionId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("UserSubscriptionId");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("USER_SUBSCRIPTION_ID");
 
                     b.HasKey("Id");
 
@@ -3107,54 +3106,54 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("TenantId", "CreatedAt");
 
-                    b.ToTable("PlatformCommissions", "entitlements");
+                    b.ToTable("PLATFORM_COMMISSIONS", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.PromotionRedemption", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("Id");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
 
                     b.Property<DateTime?>("DeletedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("DeletedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("DeletedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<string>("EmailHash")
                         .IsRequired()
                         .HasMaxLength(64)
-                        .HasColumnType("nvarchar(64)")
-                        .HasColumnName("EmailHash");
+                        .HasColumnType("VARCHAR2(64)")
+                        .HasColumnName("EMAIL_HASH");
 
                     b.Property<bool>("IsActive")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsActive");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsDeleted")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsDeleted");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)")
-                        .HasColumnName("Notes");
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
 
                     b.Property<Guid>("PromotionId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("PromotionId");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("PROMOTION_ID");
 
                     b.Property<DateTime>("RedeemedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("RedeemedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("REDEEMED_AT");
 
                     b.Property<Guid>("TenantId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("TenantId");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANT_ID");
 
                     b.HasKey("Id");
 
@@ -3166,86 +3165,86 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("PromotionId", "EmailHash");
 
-                    b.ToTable("PromotionRedemptions", "entitlements");
+                    b.ToTable("PROMOTION_REDEMPTIONS", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.QuotaCounter", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("Id");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
 
                     b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("CreatedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<Guid?>("CreatedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("CreatedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATED_BY");
 
                     b.Property<DateTime?>("DeletedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("DeletedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("DeletedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<bool>("IsActive")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsActive");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsDeleted")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsDeleted");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<int>("Max")
-                        .HasColumnType("int")
-                        .HasColumnName("Max");
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("MAX");
 
                     b.Property<DateTime?>("ModifiedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("ModifiedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIED_AT");
 
                     b.Property<Guid?>("ModifiedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("ModifiedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)")
-                        .HasColumnName("Notes");
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
 
                     b.Property<int>("PoolMax")
-                        .HasColumnType("int")
-                        .HasColumnName("PoolMax");
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("POOL_MAX");
 
                     b.Property<Guid?>("PoolRootTenantId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("PoolRootTenantId");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("POOL_ROOT_TENANT_ID");
 
                     b.Property<int>("Reserved")
-                        .HasColumnType("int")
-                        .HasColumnName("Reserved");
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("RESERVED");
 
                     b.Property<string>("ResourceType")
                         .IsRequired()
                         .HasMaxLength(50)
-                        .HasColumnType("nvarchar(50)")
-                        .HasColumnName("ResourceType");
+                        .HasColumnType("VARCHAR2(50)")
+                        .HasColumnName("RESOURCE_TYPE");
 
                     b.Property<Guid>("TenantId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("TenantId");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANT_ID");
 
                     b.Property<DateTime?>("UsagePeriodStartUtc")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("UsagePeriodStartUtc");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("USAGE_PERIOD_START_UTC");
 
                     b.Property<int>("Used")
-                        .HasColumnType("int")
-                        .HasColumnName("Used");
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("USED");
 
                     b.HasKey("Id");
 
@@ -3260,11 +3259,11 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("PoolRootTenantId", "ResourceType", "IsDeleted");
 
-                    b.ToTable("QuotaCounters", "entitlements", t =>
+                    b.ToTable("QUOTA_COUNTERS", "ENTITLEMENTS", t =>
                         {
-                            t.HasCheckConstraint("CK_QuotaCounters_Reserved_NonNegative", "[Reserved] >= 0");
+                            t.HasCheckConstraint("CK_QuotaCounters_Reserved_NonNegative", "\"RESERVED\" >= 0");
 
-                            t.HasCheckConstraint("CK_QuotaCounters_Used_NonNegative", "[Used] >= 0");
+                            t.HasCheckConstraint("CK_QuotaCounters_Used_NonNegative", "\"USED\" >= 0");
                         });
                 });
 
@@ -3272,83 +3271,83 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("Id");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
 
                     b.Property<int>("ConfirmedCount")
-                        .HasColumnType("int")
-                        .HasColumnName("ConfirmedCount");
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("CONFIRMED_COUNT");
 
                     b.Property<string>("CorrelationKey")
                         .IsRequired()
                         .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)")
-                        .HasColumnName("CorrelationKey");
+                        .HasColumnType("VARCHAR2(200)")
+                        .HasColumnName("CORRELATION_KEY");
 
                     b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("CreatedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<Guid?>("CreatedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("CreatedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATED_BY");
 
                     b.Property<DateTime?>("DeletedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("DeletedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("DeletedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<DateTime>("ExpiresAtUtc")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("ExpiresAtUtc");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("EXPIRES_AT_UTC");
 
                     b.Property<bool>("IsActive")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsActive");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsDeleted")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsDeleted");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<DateTime?>("ModifiedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("ModifiedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIED_AT");
 
                     b.Property<Guid?>("ModifiedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("ModifiedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)")
-                        .HasColumnName("Notes");
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
 
                     b.Property<DateTime?>("ReconciledAtUtc")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("ReconciledAtUtc");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("RECONCILED_AT_UTC");
 
                     b.Property<int>("ReservedCount")
-                        .HasColumnType("int")
-                        .HasColumnName("ReservedCount");
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("RESERVED_COUNT");
 
                     b.Property<string>("ResourceType")
                         .IsRequired()
                         .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)")
-                        .HasColumnName("ResourceType");
+                        .HasColumnType("VARCHAR2(100)")
+                        .HasColumnName("RESOURCE_TYPE");
 
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(32)
-                        .HasColumnType("nvarchar(32)")
-                        .HasColumnName("Status");
+                        .HasColumnType("VARCHAR2(32)")
+                        .HasColumnName("STATUS");
 
                     b.Property<Guid?>("TenantId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("TenantId");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANT_ID");
 
                     b.HasKey("Id");
 
@@ -3356,100 +3355,100 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("TenantId", "CorrelationKey");
 
-                    b.ToTable("quota_reservation_leases", "entitlements");
+                    b.ToTable("quota_reservation_leases", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.RecommendationRule", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("Id");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
 
                     b.Property<string>("ConditionJson")
                         .IsRequired()
                         .HasMaxLength(4000)
-                        .HasColumnType("nvarchar(4000)")
-                        .HasColumnName("ConditionJson");
+                        .HasColumnType("VARCHAR2(4000)")
+                        .HasColumnName("CONDITION_JSON");
 
                     b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("CreatedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<Guid?>("CreatedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("CreatedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATED_BY");
 
                     b.Property<DateTime?>("DeletedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("DeletedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("DeletedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<Guid?>("EditionCategoryId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("EditionCategoryId");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("EDITION_CATEGORY_ID");
 
                     b.Property<bool>("IsActive")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsActive");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsDeleted")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsDeleted");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<bool>("IsSystem")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsSystem");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_SYSTEM");
 
                     b.Property<DateTime?>("ModifiedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("ModifiedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIED_AT");
 
                     b.Property<Guid?>("ModifiedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("ModifiedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)")
-                        .HasColumnName("Name");
+                        .HasColumnType("VARCHAR2(200)")
+                        .HasColumnName("NAME");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)")
-                        .HasColumnName("Notes");
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
 
                     b.Property<int>("Priority")
-                        .HasColumnType("int")
-                        .HasColumnName("Priority");
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("PRIORITY");
 
                     b.Property<string>("ReasonAr")
                         .IsRequired()
                         .HasMaxLength(1000)
-                        .HasColumnType("nvarchar(1000)")
-                        .HasColumnName("ReasonAr");
+                        .HasColumnType("VARCHAR2(1000)")
+                        .HasColumnName("REASON_AR");
 
                     b.Property<string>("ReasonEn")
                         .IsRequired()
                         .HasMaxLength(1000)
-                        .HasColumnType("nvarchar(1000)")
-                        .HasColumnName("ReasonEn");
+                        .HasColumnType("VARCHAR2(1000)")
+                        .HasColumnName("REASON_EN");
 
                     b.Property<Guid?>("RecommendedEditionId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("RecommendedEditionId");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("RECOMMENDED_EDITION_ID");
 
                     b.Property<int?>("RecommendedTierLevel")
-                        .HasColumnType("int")
-                        .HasColumnName("RecommendedTierLevel");
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("RECOMMENDED_TIER_LEVEL");
 
                     b.Property<int>("ScoreBonus")
-                        .HasColumnType("int")
-                        .HasColumnName("ScoreBonus");
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("SCORE_BONUS");
 
                     b.HasKey("Id");
 
@@ -3461,135 +3460,135 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("RecommendedEditionId");
 
-                    b.ToTable("RecommendationRules", "entitlements");
+                    b.ToTable("RECOMMENDATION_RULES", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.RecurringBillingAttempt", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("Id");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
 
                     b.Property<decimal>("Amount")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
-                        .HasColumnName("Amount");
+                        .HasColumnName("AMOUNT");
 
                     b.Property<int>("AttemptCount")
-                        .HasColumnType("int")
-                        .HasColumnName("AttemptCount");
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("ATTEMPT_COUNT");
 
                     b.Property<DateTime>("BillingPeriodEndUtc")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("BillingPeriodEndUtc");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("BILLING_PERIOD_END_UTC");
 
                     b.Property<DateTime?>("ChargeStartedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("ChargeStartedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CHARGE_STARTED_AT");
 
                     b.Property<DateTime?>("CompletedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("CompletedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("COMPLETED_AT");
 
                     b.Property<Guid>("ConcurrencyStamp")
                         .IsConcurrencyToken()
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("ConcurrencyStamp");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CONCURRENCY_STAMP");
 
                     b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("CreatedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<Guid?>("CreatedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("CreatedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATED_BY");
 
                     b.Property<string>("Currency")
                         .IsRequired()
                         .HasMaxLength(10)
-                        .HasColumnType("nvarchar(10)")
-                        .HasColumnName("Currency");
+                        .HasColumnType("NVARCHAR2(10)")
+                        .HasColumnName("CURRENCY");
 
                     b.Property<DateTime?>("DeletedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("DeletedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("DeletedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<string>("FailureReason")
                         .HasMaxLength(1000)
-                        .HasColumnType("nvarchar(1000)")
-                        .HasColumnName("FailureReason");
+                        .HasColumnType("VARCHAR2(1000)")
+                        .HasColumnName("FAILURE_REASON");
 
                     b.Property<string>("Gateway")
                         .IsRequired()
                         .HasMaxLength(40)
-                        .HasColumnType("nvarchar(40)")
-                        .HasColumnName("Gateway");
+                        .HasColumnType("NVARCHAR2(40)")
+                        .HasColumnName("GATEWAY");
 
                     b.Property<string>("GatewayOrderId")
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
-                        .HasColumnName("GatewayOrderId");
+                        .HasColumnType("VARCHAR2(255)")
+                        .HasColumnName("GATEWAY_ORDER_ID");
 
                     b.Property<string>("GatewayTransactionId")
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
-                        .HasColumnName("GatewayTransactionId");
+                        .HasColumnType("VARCHAR2(255)")
+                        .HasColumnName("GATEWAY_TRANSACTION_ID");
 
                     b.Property<string>("IdempotencyKey")
                         .IsRequired()
                         .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)")
-                        .HasColumnName("IdempotencyKey");
+                        .HasColumnType("VARCHAR2(200)")
+                        .HasColumnName("IDEMPOTENCY_KEY");
 
                     b.Property<bool>("IsActive")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsActive");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsDeleted")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsDeleted");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<DateTime?>("LastReconciledAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("LastReconciledAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("LAST_RECONCILED_AT");
 
                     b.Property<DateTime?>("ModifiedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("ModifiedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIED_AT");
 
                     b.Property<Guid?>("ModifiedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("ModifiedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)")
-                        .HasColumnName("Notes");
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
 
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(30)
-                        .HasColumnType("nvarchar(30)")
-                        .HasColumnName("Status");
+                        .HasColumnType("NVARCHAR2(30)")
+                        .HasColumnName("STATUS");
 
                     b.Property<string>("SubjectType")
                         .IsRequired()
                         .HasMaxLength(40)
-                        .HasColumnType("nvarchar(40)")
-                        .HasColumnName("SubjectType");
+                        .HasColumnType("NVARCHAR2(40)")
+                        .HasColumnName("SUBJECT_TYPE");
 
                     b.Property<Guid>("SubscriptionId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("SubscriptionId");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("SUBSCRIPTION_ID");
 
                     b.Property<Guid>("TenantId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("TenantId");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANT_ID");
 
                     b.HasKey("Id");
 
@@ -3608,146 +3607,146 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("Gateway", "Status", "ChargeStartedAt");
 
-                    b.ToTable("RecurringBillingAttempts", "entitlements");
+                    b.ToTable("RECURRING_BILLING_ATTEMPTS", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.SignupContentSettings", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("Id");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
 
                     b.Property<string>("ContentMode")
                         .IsRequired()
                         .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)")
-                        .HasColumnName("ContentMode");
+                        .HasColumnType("VARCHAR2(20)")
+                        .HasColumnName("CONTENT_MODE");
 
                     b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("CreatedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<Guid?>("CreatedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("CreatedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATED_BY");
 
                     b.Property<DateTime?>("DeletedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("DeletedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("DeletedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<bool>("IsActive")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsActive");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsDeleted")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsDeleted");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<string>("Key")
                         .IsRequired()
                         .HasMaxLength(50)
-                        .HasColumnType("nvarchar(50)")
-                        .HasColumnName("Key");
+                        .HasColumnType("VARCHAR2(50)")
+                        .HasColumnName("KEY");
 
                     b.Property<DateTime?>("ModifiedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("ModifiedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIED_AT");
 
                     b.Property<Guid?>("ModifiedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("ModifiedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)")
-                        .HasColumnName("Notes");
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
 
                     b.HasKey("Id");
 
                     b.HasIndex("Key")
                         .IsUnique();
 
-                    b.ToTable("SignupContentSettings", "entitlements");
+                    b.ToTable("SIGNUP_CONTENT_SETTINGS", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.SignupCustomerLogo", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("Id");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
 
                     b.Property<string>("AssetUrl")
                         .IsRequired()
                         .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)")
-                        .HasColumnName("AssetUrl");
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("ASSET_URL");
 
                     b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("CreatedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<Guid?>("CreatedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("CreatedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATED_BY");
 
                     b.Property<DateTime?>("DeletedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("DeletedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("DeletedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<bool>("IsActive")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsActive");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsDeleted")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsDeleted");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<bool>("IsRealData")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsRealData");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_REAL_DATA");
 
                     b.Property<bool>("IsSystem")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsSystem");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_SYSTEM");
 
                     b.Property<string>("Key")
                         .IsRequired()
                         .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)")
-                        .HasColumnName("Key");
+                        .HasColumnType("VARCHAR2(100)")
+                        .HasColumnName("KEY");
 
                     b.Property<DateTime?>("ModifiedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("ModifiedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIED_AT");
 
                     b.Property<Guid?>("ModifiedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("ModifiedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)")
-                        .HasColumnName("Name");
+                        .HasColumnType("VARCHAR2(200)")
+                        .HasColumnName("NAME");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)")
-                        .HasColumnName("Notes");
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
 
                     b.Property<int>("SortOrder")
-                        .HasColumnType("int")
-                        .HasColumnName("SortOrder");
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("SORT_ORDER");
 
                     b.HasKey("Id");
 
@@ -3758,74 +3757,74 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("SortOrder");
 
-                    b.ToTable("SignupCustomerLogos", "entitlements");
+                    b.ToTable("SIGNUP_CUSTOMER_LOGOS", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.SignupSessionAnswer", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("Id");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
 
                     b.Property<DateTime>("AnsweredAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("AnsweredAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("ANSWERED_AT");
 
                     b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("CreatedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<Guid?>("CreatedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("CreatedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATED_BY");
 
                     b.Property<DateTime?>("DeletedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("DeletedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("DeletedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<bool>("IsActive")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsActive");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsDeleted")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsDeleted");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<DateTime?>("ModifiedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("ModifiedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIED_AT");
 
                     b.Property<Guid?>("ModifiedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("ModifiedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)")
-                        .HasColumnName("Notes");
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
 
                     b.Property<string>("QuestionKey")
                         .IsRequired()
                         .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)")
-                        .HasColumnName("QuestionKey");
+                        .HasColumnType("VARCHAR2(100)")
+                        .HasColumnName("QUESTION_KEY");
 
                     b.Property<string>("SignupSessionRef")
                         .IsRequired()
                         .HasMaxLength(256)
-                        .HasColumnType("nvarchar(256)")
-                        .HasColumnName("SignupSessionRef");
+                        .HasColumnType("VARCHAR2(256)")
+                        .HasColumnName("SIGNUP_SESSION_REF");
 
                     b.Property<string>("ValueJson")
                         .IsRequired()
                         .HasMaxLength(4000)
-                        .HasColumnType("nvarchar(4000)")
-                        .HasColumnName("ValueJson");
+                        .HasColumnType("VARCHAR2(4000)")
+                        .HasColumnName("VALUE_JSON");
 
                     b.HasKey("Id");
 
@@ -3836,98 +3835,98 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                     b.HasIndex("SignupSessionRef", "QuestionKey")
                         .IsUnique();
 
-                    b.ToTable("SignupSessionAnswers", "entitlements");
+                    b.ToTable("SIGNUP_SESSION_ANSWERS", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.SignupTrustMark", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("Id");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
 
                     b.Property<string>("AssetUrl")
                         .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)")
-                        .HasColumnName("AssetUrl");
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("ASSET_URL");
 
                     b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("CreatedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<Guid?>("CreatedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("CreatedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATED_BY");
 
                     b.Property<DateTime?>("DeletedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("DeletedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("DeletedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<string>("IconKey")
                         .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)")
-                        .HasColumnName("IconKey");
+                        .HasColumnType("VARCHAR2(100)")
+                        .HasColumnName("ICON_KEY");
 
                     b.Property<bool>("IsActive")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsActive");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsDeleted")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsDeleted");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<bool>("IsRealData")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsRealData");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_REAL_DATA");
 
                     b.Property<bool>("IsSystem")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsSystem");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_SYSTEM");
 
                     b.Property<string>("Key")
                         .IsRequired()
                         .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)")
-                        .HasColumnName("Key");
+                        .HasColumnType("VARCHAR2(100)")
+                        .HasColumnName("KEY");
 
                     b.Property<string>("Kind")
                         .IsRequired()
                         .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)")
-                        .HasColumnName("Kind");
+                        .HasColumnType("NVARCHAR2(20)")
+                        .HasColumnName("KIND");
 
                     b.Property<string>("LabelAr")
                         .IsRequired()
                         .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)")
-                        .HasColumnName("LabelAr");
+                        .HasColumnType("VARCHAR2(200)")
+                        .HasColumnName("LABEL_AR");
 
                     b.Property<string>("LabelEn")
                         .IsRequired()
                         .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)")
-                        .HasColumnName("LabelEn");
+                        .HasColumnType("VARCHAR2(200)")
+                        .HasColumnName("LABEL_EN");
 
                     b.Property<DateTime?>("ModifiedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("ModifiedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIED_AT");
 
                     b.Property<Guid?>("ModifiedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("ModifiedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)")
-                        .HasColumnName("Notes");
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
 
                     b.Property<int>("SortOrder")
-                        .HasColumnType("int")
-                        .HasColumnName("SortOrder");
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("SORT_ORDER");
 
                     b.HasKey("Id");
 
@@ -3938,114 +3937,114 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("SortOrder");
 
-                    b.ToTable("SignupTrustMarks", "entitlements");
+                    b.ToTable("SIGNUP_TRUST_MARKS", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.SignupWelcomeContent", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("Id");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
 
                     b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("CreatedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<Guid?>("CreatedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("CreatedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATED_BY");
 
                     b.Property<string>("CtaLabelAr")
                         .IsRequired()
                         .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)")
-                        .HasColumnName("CtaLabelAr");
+                        .HasColumnType("VARCHAR2(100)")
+                        .HasColumnName("CTA_LABEL_AR");
 
                     b.Property<string>("CtaLabelEn")
                         .IsRequired()
                         .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)")
-                        .HasColumnName("CtaLabelEn");
+                        .HasColumnType("VARCHAR2(100)")
+                        .HasColumnName("CTA_LABEL_EN");
 
                     b.Property<DateTime?>("DeletedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("DeletedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("DeletedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<string>("HeadlineAr")
                         .IsRequired()
                         .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)")
-                        .HasColumnName("HeadlineAr");
+                        .HasColumnType("VARCHAR2(200)")
+                        .HasColumnName("HEADLINE_AR");
 
                     b.Property<string>("HeadlineEn")
                         .IsRequired()
                         .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)")
-                        .HasColumnName("HeadlineEn");
+                        .HasColumnType("VARCHAR2(200)")
+                        .HasColumnName("HEADLINE_EN");
 
                     b.Property<bool>("IsActive")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsActive");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsDeleted")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsDeleted");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<bool>("IsSystem")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsSystem");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_SYSTEM");
 
                     b.Property<string>("Key")
                         .IsRequired()
                         .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)")
-                        .HasColumnName("Key");
+                        .HasColumnType("VARCHAR2(100)")
+                        .HasColumnName("KEY");
 
                     b.Property<DateTime?>("ModifiedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("ModifiedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIED_AT");
 
                     b.Property<Guid?>("ModifiedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("ModifiedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)")
-                        .HasColumnName("Notes");
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
 
                     b.Property<string>("SubcopyAr")
                         .IsRequired()
                         .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)")
-                        .HasColumnName("SubcopyAr");
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("SUBCOPY_AR");
 
                     b.Property<string>("SubcopyEn")
                         .IsRequired()
                         .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)")
-                        .HasColumnName("SubcopyEn");
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("SUBCOPY_EN");
 
                     b.Property<int>("TrustedByCount")
-                        .HasColumnType("int")
-                        .HasColumnName("TrustedByCount");
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("TRUSTED_BY_COUNT");
 
                     b.Property<string>("TrustedByLabelAr")
                         .IsRequired()
                         .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)")
-                        .HasColumnName("TrustedByLabelAr");
+                        .HasColumnType("VARCHAR2(200)")
+                        .HasColumnName("TRUSTED_BY_LABEL_AR");
 
                     b.Property<string>("TrustedByLabelEn")
                         .IsRequired()
                         .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)")
-                        .HasColumnName("TrustedByLabelEn");
+                        .HasColumnType("VARCHAR2(200)")
+                        .HasColumnName("TRUSTED_BY_LABEL_EN");
 
                     b.HasKey("Id");
 
@@ -4054,91 +4053,91 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                     b.HasIndex("Key")
                         .IsUnique();
 
-                    b.ToTable("SignupWelcomeContents", "entitlements");
+                    b.ToTable("SIGNUP_WELCOME_CONTENTS", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.StripeEventLog", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("Id");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
 
                     b.Property<int>("AttemptCount")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
+                        .HasColumnType("NUMBER(10)")
                         .HasDefaultValue(1)
-                        .HasColumnName("AttemptCount");
+                        .HasColumnName("ATTEMPT_COUNT");
 
                     b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("CreatedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<Guid?>("CreatedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("CreatedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATED_BY");
 
                     b.Property<DateTime?>("DeletedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("DeletedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("DeletedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<string>("ErrorMessage")
                         .HasMaxLength(2000)
-                        .HasColumnType("nvarchar(2000)")
-                        .HasColumnName("ErrorMessage");
+                        .HasColumnType("VARCHAR2(2000)")
+                        .HasColumnName("ERROR_MESSAGE");
 
                     b.Property<string>("EventType")
                         .IsRequired()
                         .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)")
-                        .HasColumnName("EventType");
+                        .HasColumnType("VARCHAR2(100)")
+                        .HasColumnName("EVENT_TYPE");
 
                     b.Property<bool>("IsActive")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsActive");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsDeleted")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsDeleted");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<DateTime?>("ModifiedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("ModifiedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIED_AT");
 
                     b.Property<Guid?>("ModifiedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("ModifiedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)")
-                        .HasColumnName("Notes");
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
 
                     b.Property<DateTime>("ProcessedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("ProcessedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("PROCESSED_AT");
 
                     b.Property<string>("SafeMetadataJson")
                         .IsRequired()
                         .HasMaxLength(4000)
-                        .HasColumnType("nvarchar(4000)")
-                        .HasColumnName("SafeMetadataJson");
+                        .HasColumnType("VARCHAR2(4000)")
+                        .HasColumnName("SAFE_METADATA_JSON");
 
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)")
-                        .HasColumnName("Status");
+                        .HasColumnType("VARCHAR2(20)")
+                        .HasColumnName("STATUS");
 
                     b.Property<string>("StripeEventId")
                         .IsRequired()
                         .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)")
-                        .HasColumnName("StripeEventId");
+                        .HasColumnType("VARCHAR2(100)")
+                        .HasColumnName("STRIPE_EVENT_ID");
 
                     b.HasKey("Id");
 
@@ -4149,98 +4148,98 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("Status", "ProcessedAt");
 
-                    b.ToTable("StripeEventLogs", "entitlements");
+                    b.ToTable("STRIPE_EVENT_LOGS", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.TenantFeatureDefinition", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("Id");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
 
                     b.Property<string>("Category")
                         .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)")
-                        .HasColumnName("Category");
+                        .HasColumnType("VARCHAR2(100)")
+                        .HasColumnName("CATEGORY");
 
                     b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("CreatedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<Guid?>("CreatedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("CreatedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATED_BY");
 
                     b.Property<string>("DefaultValue")
                         .IsRequired()
                         .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)")
-                        .HasColumnName("DefaultValue");
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("DEFAULT_VALUE");
 
                     b.Property<DateTime?>("DeletedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("DeletedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("DeletedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<string>("Description")
                         .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)")
-                        .HasColumnName("Description");
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("DESCRIPTION");
 
                     b.Property<string>("DisplayNameAr")
                         .HasMaxLength(300)
-                        .HasColumnType("nvarchar(300)")
-                        .HasColumnName("DisplayNameAr");
+                        .HasColumnType("VARCHAR2(300)")
+                        .HasColumnName("DISPLAY_NAME_AR");
 
                     b.Property<string>("DisplayNameEn")
                         .HasMaxLength(300)
-                        .HasColumnType("nvarchar(300)")
-                        .HasColumnName("DisplayNameEn");
+                        .HasColumnType("VARCHAR2(300)")
+                        .HasColumnName("DISPLAY_NAME_EN");
 
                     b.Property<bool>("IsActive")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsActive");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsDeleted")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsDeleted");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<string>("Key")
                         .IsRequired()
                         .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)")
-                        .HasColumnName("Key");
+                        .HasColumnType("VARCHAR2(200)")
+                        .HasColumnName("KEY");
 
                     b.Property<DateTime?>("ModifiedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("ModifiedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIED_AT");
 
                     b.Property<Guid?>("ModifiedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("ModifiedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)")
-                        .HasColumnName("Notes");
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
 
                     b.Property<int>("SortOrder")
-                        .HasColumnType("int")
-                        .HasColumnName("SortOrder");
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("SORT_ORDER");
 
                     b.Property<Guid>("TenantId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("TenantId");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANT_ID");
 
                     b.Property<string>("ValueType")
                         .IsRequired()
                         .HasMaxLength(50)
-                        .HasColumnType("nvarchar(50)")
-                        .HasColumnName("ValueType");
+                        .HasColumnType("NVARCHAR2(50)")
+                        .HasColumnName("VALUE_TYPE");
 
                     b.HasKey("Id");
 
@@ -4251,71 +4250,71 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                     b.HasIndex("TenantId", "Key")
                         .IsUnique();
 
-                    b.ToTable("TenantFeatureDefinitions", "entitlements");
+                    b.ToTable("TENANT_FEATURE_DEFINITIONS", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.TenantFeatureOverride", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("Id");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
 
                     b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("CreatedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<Guid?>("CreatedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("CreatedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATED_BY");
 
                     b.Property<DateTime?>("DeletedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("DeletedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("DeletedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<Guid>("FeatureId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("FeatureId");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("FEATURE_ID");
 
                     b.Property<bool>("IsActive")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsActive");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsDeleted")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsDeleted");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<DateTime?>("ModifiedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("ModifiedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIED_AT");
 
                     b.Property<Guid?>("ModifiedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("ModifiedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)")
-                        .HasColumnName("Notes");
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
 
                     b.Property<string>("Reason")
                         .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)")
-                        .HasColumnName("Reason");
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("REASON");
 
                     b.Property<Guid>("TenantId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("TenantId");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANT_ID");
 
                     b.Property<string>("Value")
                         .IsRequired()
                         .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)")
-                        .HasColumnName("Value");
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("VALUE");
 
                     b.HasKey("Id");
 
@@ -4328,281 +4327,280 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                     b.HasIndex("TenantId", "FeatureId")
                         .IsUnique();
 
-                    b.ToTable("TenantFeatureOverrides", "entitlements");
+                    b.ToTable("TENANT_FEATURE_OVERRIDES", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.TenantPaymentGateway", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("Id");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
 
                     b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("CreatedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<Guid?>("CreatedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("CreatedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATED_BY");
 
                     b.Property<DateTime?>("DeletedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("DeletedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("DeletedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<string>("DisplayLabel")
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
-                        .HasColumnName("DisplayLabel");
+                        .HasColumnType("VARCHAR2(255)")
+                        .HasColumnName("DISPLAY_LABEL");
 
                     b.Property<string>("EncryptedApiKey")
                         .HasMaxLength(2000)
-                        .HasColumnType("nvarchar(2000)")
-                        .HasColumnName("EncryptedApiKey");
+                        .HasColumnType("VARCHAR2(2000)")
+                        .HasColumnName("ENCRYPTED_API_KEY");
 
                     b.Property<string>("EncryptedSecretKey")
                         .HasMaxLength(2000)
-                        .HasColumnType("nvarchar(2000)")
-                        .HasColumnName("EncryptedSecretKey");
+                        .HasColumnType("VARCHAR2(2000)")
+                        .HasColumnName("ENCRYPTED_SECRET_KEY");
 
                     b.Property<string>("EncryptedWebhookSecret")
                         .HasMaxLength(2000)
-                        .HasColumnType("nvarchar(2000)")
-                        .HasColumnName("EncryptedWebhookSecret");
+                        .HasColumnType("VARCHAR2(2000)")
+                        .HasColumnName("ENCRYPTED_WEBHOOK_SECRET");
 
                     b.Property<int>("Gateway")
-                        .HasColumnType("int")
-                        .HasColumnName("Gateway");
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("GATEWAY");
 
                     b.Property<bool>("IsActive")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsActive");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsDefault")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsDefault");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DEFAULT");
 
                     b.Property<bool>("IsDeleted")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsDeleted");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<bool>("IsEnabled")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsEnabled");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ENABLED");
 
                     b.Property<bool>("IsTestMode")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsTestMode");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_TEST_MODE");
 
                     b.Property<bool>("IsVerified")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsVerified");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_VERIFIED");
 
                     b.Property<DateTime?>("LastVerifiedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("LastVerifiedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("LAST_VERIFIED_AT");
 
                     b.Property<string>("MerchantId")
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
-                        .HasColumnName("MerchantId");
+                        .HasColumnType("VARCHAR2(255)")
+                        .HasColumnName("MERCHANT_ID");
 
                     b.Property<DateTime?>("ModifiedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("ModifiedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIED_AT");
 
                     b.Property<Guid?>("ModifiedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("ModifiedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)")
-                        .HasColumnName("Notes");
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
 
                     b.Property<Guid>("TenantId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("TenantId");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANT_ID");
 
                     b.HasKey("Id");
 
                     b.HasIndex("TenantId", "Gateway")
-                        .IsUnique()
-                        .HasFilter("\"IsDeleted\" = 0");
+                        .IsUnique();
 
-                    b.ToTable("TenantPaymentGateways", "entitlements");
+                    b.ToTable("TENANT_PAYMENT_GATEWAYS", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.TenantPlan", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("Id");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
 
                     b.Property<bool>("AllowLifetime")
-                        .HasColumnType("bit")
-                        .HasColumnName("AllowLifetime");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ALLOW_LIFETIME");
 
                     b.Property<bool>("AllowMonthly")
-                        .HasColumnType("bit")
-                        .HasColumnName("AllowMonthly");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ALLOW_MONTHLY");
 
                     b.Property<bool>("AllowTrial")
-                        .HasColumnType("bit")
-                        .HasColumnName("AllowTrial");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ALLOW_TRIAL");
 
                     b.Property<bool>("AllowYearly")
-                        .HasColumnType("bit")
-                        .HasColumnName("AllowYearly");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ALLOW_YEARLY");
 
                     b.Property<string>("BadgeText")
                         .HasMaxLength(50)
-                        .HasColumnType("nvarchar(50)")
-                        .HasColumnName("BadgeText");
+                        .HasColumnType("VARCHAR2(50)")
+                        .HasColumnName("BADGE_TEXT");
 
                     b.Property<string>("Color")
                         .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)")
-                        .HasColumnName("Color");
+                        .HasColumnType("VARCHAR2(20)")
+                        .HasColumnName("COLOR");
 
                     b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("CreatedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<Guid?>("CreatedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("CreatedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATED_BY");
 
                     b.Property<int>("CurrentVersion")
-                        .HasColumnType("int")
-                        .HasColumnName("CurrentVersion");
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("CURRENT_VERSION");
 
                     b.Property<DateTime?>("DeletedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("DeletedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("DeletedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<string>("Description")
                         .HasMaxLength(2000)
-                        .HasColumnType("nvarchar(2000)")
-                        .HasColumnName("Description");
+                        .HasColumnType("VARCHAR2(2000)")
+                        .HasColumnName("DESCRIPTION");
 
                     b.Property<string>("DisplayNameAr")
                         .HasMaxLength(300)
-                        .HasColumnType("nvarchar(300)")
-                        .HasColumnName("DisplayNameAr");
+                        .HasColumnType("VARCHAR2(300)")
+                        .HasColumnName("DISPLAY_NAME_AR");
 
                     b.Property<string>("DisplayNameEn")
                         .HasMaxLength(300)
-                        .HasColumnType("nvarchar(300)")
-                        .HasColumnName("DisplayNameEn");
+                        .HasColumnType("VARCHAR2(300)")
+                        .HasColumnName("DISPLAY_NAME_EN");
 
                     b.Property<Guid?>("FallbackPlanId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("FallbackPlanId");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("FALLBACK_PLAN_ID");
 
                     b.Property<int>("GracePeriodDays")
-                        .HasColumnType("int")
-                        .HasColumnName("GracePeriodDays");
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("GRACE_PERIOD_DAYS");
 
                     b.Property<string>("IconName")
                         .HasMaxLength(50)
-                        .HasColumnType("nvarchar(50)")
-                        .HasColumnName("IconName");
+                        .HasColumnType("VARCHAR2(50)")
+                        .HasColumnName("ICON_NAME");
 
                     b.Property<bool>("IsActive")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsActive");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsContactSalesOnly")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsContactSalesOnly");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_CONTACT_SALES_ONLY");
 
                     b.Property<bool>("IsDeleted")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsDeleted");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<bool>("IsPublic")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsPublic");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_PUBLIC");
 
                     b.Property<bool>("IsRetired")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsRetired");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_RETIRED");
 
                     b.Property<bool>("IsSelfServiceEnabled")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsSelfServiceEnabled");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_SELF_SERVICE_ENABLED");
 
                     b.Property<int?>("MaxSubscribers")
-                        .HasColumnType("int")
-                        .HasColumnName("MaxSubscribers");
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("MAX_SUBSCRIBERS");
 
                     b.Property<int>("MaxUsers")
-                        .HasColumnType("int")
-                        .HasColumnName("MaxUsers");
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("MAX_USERS");
 
                     b.Property<DateTime?>("ModifiedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("ModifiedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIED_AT");
 
                     b.Property<Guid?>("ModifiedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("ModifiedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)")
-                        .HasColumnName("Name");
+                        .HasColumnType("VARCHAR2(200)")
+                        .HasColumnName("NAME");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)")
-                        .HasColumnName("Notes");
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
 
                     b.Property<int>("SortOrder")
-                        .HasColumnType("int")
-                        .HasColumnName("SortOrder");
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("SORT_ORDER");
 
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)")
-                        .HasColumnName("Status");
+                        .HasColumnType("NVARCHAR2(20)")
+                        .HasColumnName("STATUS");
 
                     b.Property<string>("Tagline")
                         .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)")
-                        .HasColumnName("Tagline");
+                        .HasColumnType("VARCHAR2(200)")
+                        .HasColumnName("TAGLINE");
 
                     b.Property<Guid>("TenantId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("TenantId");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANT_ID");
 
                     b.Property<int>("TierLevel")
-                        .HasColumnType("int")
-                        .HasColumnName("TierLevel");
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("TIER_LEVEL");
 
                     b.Property<int>("TrialDays")
-                        .HasColumnType("int")
-                        .HasColumnName("TrialDays");
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("TRIAL_DAYS");
 
                     b.Property<int>("TrialDiscountPercent")
-                        .HasColumnType("int")
-                        .HasColumnName("TrialDiscountPercent");
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("TRIAL_DISCOUNT_PERCENT");
 
                     b.Property<bool>("TrialIsFree")
-                        .HasColumnType("bit")
-                        .HasColumnName("TrialIsFree");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("TRIAL_IS_FREE");
 
                     b.HasKey("Id");
 
@@ -4623,50 +4621,50 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("TenantId", "SortOrder");
 
-                    b.ToTable("TenantPlans", "entitlements");
+                    b.ToTable("TENANT_PLANS", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.TenantPlanFeature", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("Id");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
 
                     b.Property<DateTime?>("DeletedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("DeletedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("DeletedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<bool>("IsActive")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsActive");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsDeleted")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsDeleted");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)")
-                        .HasColumnName("Notes");
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
 
                     b.Property<Guid>("TenantFeatureDefinitionId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("TenantFeatureDefinitionId");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANT_FEATURE_DEFINITION_ID");
 
                     b.Property<Guid>("TenantPlanId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("TenantPlanId");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANT_PLAN_ID");
 
                     b.Property<string>("Value")
                         .IsRequired()
                         .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)")
-                        .HasColumnName("Value");
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("VALUE");
 
                     b.HasKey("Id");
 
@@ -4677,73 +4675,73 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                     b.HasIndex("TenantPlanId", "TenantFeatureDefinitionId")
                         .IsUnique();
 
-                    b.ToTable("TenantPlanFeatures", "entitlements");
+                    b.ToTable("TENANT_PLAN_FEATURES", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.TenantPlanPrice", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("Id");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
 
                     b.Property<decimal>("Amount")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
-                        .HasColumnName("Amount");
+                        .HasColumnName("AMOUNT");
 
                     b.Property<string>("BillingCycle")
                         .IsRequired()
                         .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)")
-                        .HasColumnName("BillingCycle");
+                        .HasColumnType("NVARCHAR2(20)")
+                        .HasColumnName("BILLING_CYCLE");
 
                     b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("CreatedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<Guid?>("CreatedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("CreatedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATED_BY");
 
                     b.Property<string>("Currency")
                         .IsRequired()
                         .HasMaxLength(10)
-                        .HasColumnType("nvarchar(10)")
-                        .HasColumnName("Currency");
+                        .HasColumnType("VARCHAR2(10)")
+                        .HasColumnName("CURRENCY");
 
                     b.Property<DateTime?>("DeletedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("DeletedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("DeletedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<bool>("IsActive")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsActive");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsDeleted")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsDeleted");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<DateTime?>("ModifiedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("ModifiedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIED_AT");
 
                     b.Property<Guid?>("ModifiedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("ModifiedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)")
-                        .HasColumnName("Notes");
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
 
                     b.Property<Guid>("TenantPlanId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("TenantPlanId");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANT_PLAN_ID");
 
                     b.HasKey("Id");
 
@@ -4752,115 +4750,115 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                     b.HasIndex("TenantPlanId", "Currency", "BillingCycle")
                         .IsUnique();
 
-                    b.ToTable("TenantPlanPrices", "entitlements");
+                    b.ToTable("TENANT_PLAN_PRICES", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.TenantPlanPromotion", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("Id");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
 
                     b.Property<string>("ApplicableCycles")
                         .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)")
-                        .HasColumnName("ApplicableCycles");
+                        .HasColumnType("VARCHAR2(100)")
+                        .HasColumnName("APPLICABLE_CYCLES");
 
                     b.Property<string>("Code")
                         .IsRequired()
                         .HasMaxLength(50)
-                        .HasColumnType("nvarchar(50)")
-                        .HasColumnName("Code");
+                        .HasColumnType("VARCHAR2(50)")
+                        .HasColumnName("CODE");
 
                     b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("CreatedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<Guid?>("CreatedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("CreatedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATED_BY");
 
                     b.Property<int>("CurrentRedemptions")
-                        .HasColumnType("int")
-                        .HasColumnName("CurrentRedemptions");
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("CURRENT_REDEMPTIONS");
 
                     b.Property<DateTime?>("DeletedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("DeletedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("DeletedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<string>("Description")
                         .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)")
-                        .HasColumnName("Description");
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("DESCRIPTION");
 
                     b.Property<string>("DiscountType")
                         .IsRequired()
                         .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)")
-                        .HasColumnName("DiscountType");
+                        .HasColumnType("NVARCHAR2(20)")
+                        .HasColumnName("DISCOUNT_TYPE");
 
                     b.Property<decimal>("DiscountValue")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
-                        .HasColumnName("DiscountValue");
+                        .HasColumnName("DISCOUNT_VALUE");
 
                     b.Property<DateTime?>("ExpiresAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("ExpiresAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("EXPIRES_AT");
 
                     b.Property<bool>("IsActive")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsActive");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsAutoApplied")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsAutoApplied");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_AUTO_APPLIED");
 
                     b.Property<bool>("IsDeleted")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsDeleted");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<bool>("IsStackable")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsStackable");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_STACKABLE");
 
                     b.Property<int?>("MaxRedemptions")
-                        .HasColumnType("int")
-                        .HasColumnName("MaxRedemptions");
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("MAX_REDEMPTIONS");
 
                     b.Property<decimal?>("MinimumAmount")
                         .HasColumnType("decimal(18,2)")
-                        .HasColumnName("MinimumAmount");
+                        .HasColumnName("MINIMUM_AMOUNT");
 
                     b.Property<DateTime?>("ModifiedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("ModifiedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIED_AT");
 
                     b.Property<Guid?>("ModifiedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("ModifiedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)")
-                        .HasColumnName("Notes");
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
 
                     b.Property<DateTime>("StartsAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("StartsAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("STARTS_AT");
 
                     b.Property<Guid>("TenantId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("TenantId");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANT_ID");
 
                     b.Property<Guid?>("TenantPlanId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("TenantPlanId");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANT_PLAN_ID");
 
                     b.HasKey("Id");
 
@@ -4873,93 +4871,93 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                     b.HasIndex("TenantId", "Code")
                         .IsUnique();
 
-                    b.ToTable("TenantPlanPromotions", "entitlements");
+                    b.ToTable("TENANT_PLAN_PROMOTIONS", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.TenantPlanVersion", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("Id");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
 
                     b.Property<DateTime?>("ArchivedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("ArchivedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("ARCHIVED_AT");
 
                     b.Property<string>("ChangeNotes")
                         .HasMaxLength(2000)
-                        .HasColumnType("nvarchar(2000)")
-                        .HasColumnName("ChangeNotes");
+                        .HasColumnType("VARCHAR2(2000)")
+                        .HasColumnName("CHANGE_NOTES");
 
                     b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("CreatedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<Guid?>("CreatedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("CreatedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATED_BY");
 
                     b.Property<DateTime?>("DeletedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("DeletedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("DeletedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<string>("FeatureValuesJson")
                         .IsRequired()
                         .HasMaxLength(4000)
-                        .HasColumnType("nvarchar(4000)")
-                        .HasColumnName("FeatureValuesJson");
+                        .HasColumnType("VARCHAR2(4000)")
+                        .HasColumnName("FEATURE_VALUES_JSON");
 
                     b.Property<bool>("IsActive")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsActive");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsDeleted")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsDeleted");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<DateTime?>("ModifiedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("ModifiedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIED_AT");
 
                     b.Property<Guid?>("ModifiedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("ModifiedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)")
-                        .HasColumnName("Notes");
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
 
                     b.Property<string>("PricingSnapshotJson")
-                        .HasColumnType("nvarchar(max)")
-                        .HasColumnName("PricingSnapshotJson");
+                        .HasColumnType("CLOB")
+                        .HasColumnName("PRICING_SNAPSHOT_JSON");
 
                     b.Property<DateTime?>("PublishedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("PublishedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("PUBLISHED_AT");
 
                     b.Property<Guid?>("PublishedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("PublishedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("PUBLISHED_BY");
 
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)")
-                        .HasColumnName("Status");
+                        .HasColumnType("NVARCHAR2(20)")
+                        .HasColumnName("STATUS");
 
                     b.Property<Guid>("TenantPlanId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("TenantPlanId");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANT_PLAN_ID");
 
                     b.Property<int>("VersionNumber")
-                        .HasColumnType("int")
-                        .HasColumnName("VersionNumber");
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("VERSION_NUMBER");
 
                     b.HasKey("Id");
 
@@ -4972,122 +4970,122 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                     b.HasIndex("TenantPlanId", "VersionNumber")
                         .IsUnique();
 
-                    b.ToTable("TenantPlanVersions", "entitlements");
+                    b.ToTable("TENANT_PLAN_VERSIONS", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.TenantStripeAccount", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("Id");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
 
                     b.Property<string>("AccountType")
                         .IsRequired()
                         .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)")
-                        .HasColumnName("AccountType");
+                        .HasColumnType("NVARCHAR2(20)")
+                        .HasColumnName("ACCOUNT_TYPE");
 
                     b.Property<bool>("ChargesEnabled")
-                        .HasColumnType("bit")
-                        .HasColumnName("ChargesEnabled");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("CHARGES_ENABLED");
 
                     b.Property<decimal?>("CommissionRate")
                         .HasColumnType("decimal(5,4)")
-                        .HasColumnName("CommissionRate");
+                        .HasColumnName("COMMISSION_RATE");
 
                     b.Property<string>("Country")
                         .HasMaxLength(2)
-                        .HasColumnType("nvarchar(2)")
-                        .HasColumnName("Country");
+                        .HasColumnType("VARCHAR2(2)")
+                        .HasColumnName("COUNTRY");
 
                     b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("CreatedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<Guid?>("CreatedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("CreatedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATED_BY");
 
                     b.Property<string>("DefaultCurrency")
                         .HasMaxLength(3)
-                        .HasColumnType("nvarchar(3)")
-                        .HasColumnName("DefaultCurrency");
+                        .HasColumnType("VARCHAR2(3)")
+                        .HasColumnName("DEFAULT_CURRENCY");
 
                     b.Property<DateTime?>("DeletedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("DeletedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("DeletedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<string>("DisabledReason")
                         .HasMaxLength(1000)
-                        .HasColumnType("nvarchar(1000)")
-                        .HasColumnName("DisabledReason");
+                        .HasColumnType("VARCHAR2(1000)")
+                        .HasColumnName("DISABLED_REASON");
 
                     b.Property<bool>("IsActive")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsActive");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsDeleted")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsDeleted");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<DateTime?>("LastPayoutAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("LastPayoutAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("LAST_PAYOUT_AT");
 
                     b.Property<DateTime?>("ModifiedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("ModifiedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIED_AT");
 
                     b.Property<Guid?>("ModifiedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("ModifiedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)")
-                        .HasColumnName("Notes");
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
 
                     b.Property<DateTime?>("OnboardingCompletedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("OnboardingCompletedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("ONBOARDING_COMPLETED_AT");
 
                     b.Property<string>("OnboardingStatus")
                         .IsRequired()
                         .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)")
-                        .HasColumnName("OnboardingStatus");
+                        .HasColumnType("NVARCHAR2(20)")
+                        .HasColumnName("ONBOARDING_STATUS");
 
                     b.Property<int>("PayoutDelayDays")
-                        .HasColumnType("int")
-                        .HasColumnName("PayoutDelayDays");
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("PAYOUT_DELAY_DAYS");
 
                     b.Property<bool>("PayoutsEnabled")
-                        .HasColumnType("bit")
-                        .HasColumnName("PayoutsEnabled");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("PAYOUTS_ENABLED");
 
                     b.Property<string>("StripeAccountId")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
-                        .HasColumnName("StripeAccountId");
+                        .HasColumnType("VARCHAR2(255)")
+                        .HasColumnName("STRIPE_ACCOUNT_ID");
 
                     b.Property<Guid>("TenantId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("TenantId");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANT_ID");
 
                     b.Property<decimal>("TotalPayoutsAmount")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
-                        .HasColumnName("TotalPayoutsAmount");
+                        .HasColumnName("TOTAL_PAYOUTS_AMOUNT");
 
                     b.Property<int>("TotalPayoutsCount")
-                        .HasColumnType("int")
-                        .HasColumnName("TotalPayoutsCount");
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("TOTAL_PAYOUTS_COUNT");
 
                     b.HasKey("Id");
 
@@ -5101,222 +5099,222 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                     b.HasIndex("TenantId")
                         .IsUnique();
 
-                    b.ToTable("TenantStripeAccounts", "entitlements");
+                    b.ToTable("TENANT_STRIPE_ACCOUNTS", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.TenantSubscription", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("Id");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
 
                     b.Property<decimal>("AdjustmentAmount")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
-                        .HasColumnName("AdjustmentAmount");
+                        .HasColumnName("ADJUSTMENT_AMOUNT");
 
                     b.Property<string>("AppliedPromoCode")
                         .HasMaxLength(50)
-                        .HasColumnType("nvarchar(50)")
-                        .HasColumnName("AppliedPromoCode");
+                        .HasColumnType("VARCHAR2(50)")
+                        .HasColumnName("APPLIED_PROMO_CODE");
 
                     b.Property<Guid?>("AppliedPromotionId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("AppliedPromotionId");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("APPLIED_PROMOTION_ID");
 
                     b.Property<string>("AppliedPromotionName")
                         .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)")
-                        .HasColumnName("AppliedPromotionName");
+                        .HasColumnType("VARCHAR2(200)")
+                        .HasColumnName("APPLIED_PROMOTION_NAME");
 
                     b.Property<decimal>("BaseAmount")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
-                        .HasColumnName("BaseAmount");
+                        .HasColumnName("BASE_AMOUNT");
 
                     b.Property<Guid>("ConcurrencyStamp")
                         .IsConcurrencyToken()
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("ConcurrencyStamp");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CONCURRENCY_STAMP");
 
                     b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("CreatedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<Guid?>("CreatedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("CreatedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATED_BY");
 
                     b.Property<string>("Currency")
                         .IsRequired()
                         .HasMaxLength(10)
-                        .HasColumnType("nvarchar(10)")
-                        .HasColumnName("Currency");
+                        .HasColumnType("NVARCHAR2(10)")
+                        .HasColumnName("CURRENCY");
 
                     b.Property<DateTime?>("DeletedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("DeletedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("DeletedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<DateTime?>("DowngradedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("DowngradedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DOWNGRADED_AT");
 
                     b.Property<Guid?>("DowngradedFromEditionId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("DowngradedFromEditionId");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DOWNGRADED_FROM_EDITION_ID");
 
                     b.Property<DateTime?>("DowngradedFromEndDate")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("DowngradedFromEndDate");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DOWNGRADED_FROM_END_DATE");
 
                     b.Property<string>("DowngradedFromType")
                         .HasMaxLength(50)
-                        .HasColumnType("nvarchar(50)")
-                        .HasColumnName("DowngradedFromType");
+                        .HasColumnType("NVARCHAR2(50)")
+                        .HasColumnName("DOWNGRADED_FROM_TYPE");
 
                     b.Property<Guid>("EditionId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("EditionId");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("EDITION_ID");
 
                     b.Property<DateTime?>("EndDate")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("EndDate");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("END_DATE");
 
                     b.Property<decimal>("ExchangeRateToUsd")
                         .HasPrecision(18, 6)
                         .HasColumnType("decimal(18,6)")
-                        .HasColumnName("ExchangeRateToUsd");
+                        .HasColumnName("EXCHANGE_RATE_TO_USD");
 
                     b.Property<string>("ExpiryBehavior")
                         .IsRequired()
                         .HasMaxLength(50)
-                        .HasColumnType("nvarchar(50)")
-                        .HasColumnName("ExpiryBehavior");
+                        .HasColumnType("NVARCHAR2(50)")
+                        .HasColumnName("EXPIRY_BEHAVIOR");
 
                     b.Property<string>("GatewayCheckoutSessionId")
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
-                        .HasColumnName("GatewayCheckoutSessionId");
+                        .HasColumnType("VARCHAR2(255)")
+                        .HasColumnName("GATEWAY_CHECKOUT_SESSION_ID");
 
                     b.Property<string>("GatewayCustomerId")
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
-                        .HasColumnName("GatewayCustomerId");
+                        .HasColumnType("VARCHAR2(255)")
+                        .HasColumnName("GATEWAY_CUSTOMER_ID");
 
                     b.Property<string>("GatewaySubscriptionId")
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
-                        .HasColumnName("GatewaySubscriptionId");
+                        .HasColumnType("VARCHAR2(255)")
+                        .HasColumnName("GATEWAY_SUBSCRIPTION_ID");
 
                     b.Property<DateTime?>("GracePeriodEndsAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("GracePeriodEndsAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("GRACE_PERIOD_ENDS_AT");
 
                     b.Property<bool>("IsActive")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsActive");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsCustomPrice")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsCustomPrice");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_CUSTOM_PRICE");
 
                     b.Property<bool>("IsDeleted")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsDeleted");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<DateTime?>("ModifiedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("ModifiedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIED_AT");
 
                     b.Property<Guid?>("ModifiedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("ModifiedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<decimal?>("NegotiatedAmount")
                         .HasColumnType("decimal(18,2)")
-                        .HasColumnName("NegotiatedAmount");
+                        .HasColumnName("NEGOTIATED_AMOUNT");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)")
-                        .HasColumnName("Notes");
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
 
                     b.Property<int>("PaymentGateway")
-                        .HasColumnType("int")
-                        .HasColumnName("PaymentGateway");
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("PAYMENT_GATEWAY");
 
                     b.Property<decimal>("PromotionDiscount")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
-                        .HasColumnName("PromotionDiscount");
+                        .HasColumnName("PROMOTION_DISCOUNT");
 
                     b.Property<DateTime?>("PromotionExpiresAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("PromotionExpiresAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("PROMOTION_EXPIRES_AT");
 
                     b.Property<decimal>("RefundAmount")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
-                        .HasColumnName("RefundAmount");
+                        .HasColumnName("REFUND_AMOUNT");
 
                     b.Property<string>("RefundReason")
                         .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)")
-                        .HasColumnName("RefundReason");
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("REFUND_REASON");
 
                     b.Property<string>("RefundType")
                         .IsRequired()
                         .HasMaxLength(50)
-                        .HasColumnType("nvarchar(50)")
-                        .HasColumnName("RefundType");
+                        .HasColumnType("NVARCHAR2(50)")
+                        .HasColumnName("REFUND_TYPE");
 
                     b.Property<DateTime?>("RefundedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("RefundedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("REFUNDED_AT");
 
                     b.Property<DateTime>("StartDate")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("StartDate");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("START_DATE");
 
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(50)
-                        .HasColumnType("nvarchar(50)")
-                        .HasColumnName("Status");
+                        .HasColumnType("NVARCHAR2(50)")
+                        .HasColumnName("STATUS");
 
                     b.Property<string>("SuspensionReason")
                         .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)")
-                        .HasColumnName("SuspensionReason");
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("SUSPENSION_REASON");
 
                     b.Property<Guid>("TenantId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("TenantId");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANT_ID");
 
                     b.Property<decimal>("TotalAmount")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
-                        .HasColumnName("TotalAmount");
+                        .HasColumnName("TOTAL_AMOUNT");
 
                     b.Property<decimal>("TotalAmountUsd")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
-                        .HasColumnName("TotalAmountUsd");
+                        .HasColumnName("TOTAL_AMOUNT_USD");
 
                     b.Property<DateTime?>("TrialEndsAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("TrialEndsAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("TRIAL_ENDS_AT");
 
                     b.Property<string>("Type")
                         .IsRequired()
                         .HasMaxLength(50)
-                        .HasColumnType("nvarchar(50)")
-                        .HasColumnName("Type");
+                        .HasColumnType("NVARCHAR2(50)")
+                        .HasColumnName("TYPE");
 
                     b.HasKey("Id");
 
@@ -5336,75 +5334,75 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("TenantId", "Type", "Status");
 
-                    b.ToTable("TenantSubscriptions", "entitlements");
+                    b.ToTable("TENANT_SUBSCRIPTIONS", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.TrialNotification", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("Id");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
 
                     b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("CreatedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<Guid?>("CreatedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("CreatedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATED_BY");
 
                     b.Property<DateTime?>("DeletedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("DeletedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("DeletedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<bool>("IsActive")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsActive");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsDeleted")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsDeleted");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<DateTime?>("ModifiedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("ModifiedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIED_AT");
 
                     b.Property<Guid?>("ModifiedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("ModifiedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)")
-                        .HasColumnName("Notes");
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
 
                     b.Property<DateTime>("SentAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("SentAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("SENT_AT");
 
                     b.Property<string>("SentToEmail")
                         .HasMaxLength(256)
-                        .HasColumnType("nvarchar(256)")
-                        .HasColumnName("SentToEmail");
+                        .HasColumnType("VARCHAR2(256)")
+                        .HasColumnName("SENT_TO_EMAIL");
 
                     b.Property<string>("Stage")
                         .IsRequired()
                         .HasMaxLength(50)
-                        .HasColumnType("nvarchar(50)")
-                        .HasColumnName("Stage");
+                        .HasColumnType("VARCHAR2(50)")
+                        .HasColumnName("STAGE");
 
                     b.Property<Guid>("SubscriptionId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("SubscriptionId");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("SUBSCRIPTION_ID");
 
                     b.Property<Guid>("TenantId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("TenantId");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANT_ID");
 
                     b.HasKey("Id");
 
@@ -5415,215 +5413,215 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                     b.HasIndex("SubscriptionId", "Stage")
                         .IsUnique();
 
-                    b.ToTable("TrialNotifications", "entitlements");
+                    b.ToTable("TRIAL_NOTIFICATIONS", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.TrialSnapshot", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("Id");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
 
                     b.Property<int>("AdminCount")
-                        .HasColumnType("int")
-                        .HasColumnName("AdminCount");
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("ADMIN_COUNT");
 
                     b.Property<DateTime>("CapturedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("CapturedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CAPTURED_AT");
 
                     b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("CreatedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<Guid?>("CreatedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("CreatedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATED_BY");
 
                     b.Property<DateTime?>("DeletedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("DeletedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("DeletedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<bool>("IsActive")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsActive");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsDeleted")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsDeleted");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<DateTime?>("ModifiedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("ModifiedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIED_AT");
 
                     b.Property<Guid?>("ModifiedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("ModifiedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)")
-                        .HasColumnName("Notes");
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
 
                     b.Property<int>("RoleCount")
-                        .HasColumnType("int")
-                        .HasColumnName("RoleCount");
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("ROLE_COUNT");
 
                     b.Property<int>("SubTenantCount")
-                        .HasColumnType("int")
-                        .HasColumnName("SubTenantCount");
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("SUB_TENANT_COUNT");
 
                     b.Property<Guid>("SubscriptionId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("SubscriptionId");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("SUBSCRIPTION_ID");
 
                     b.Property<Guid>("TenantId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("TenantId");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANT_ID");
 
                     b.Property<int>("UserGroupCount")
-                        .HasColumnType("int")
-                        .HasColumnName("UserGroupCount");
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("USER_GROUP_COUNT");
 
                     b.HasKey("Id");
 
                     b.HasIndex("SubscriptionId")
                         .IsUnique();
 
-                    b.ToTable("TrialSnapshots", "entitlements");
+                    b.ToTable("TRIAL_SNAPSHOTS", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.UserSubscription", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("Id");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
 
                     b.Property<DateTime?>("CancelledAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("CancelledAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CANCELLED_AT");
 
                     b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("CreatedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<Guid?>("CreatedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("CreatedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATED_BY");
 
                     b.Property<DateTime?>("DeletedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("DeletedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("DeletedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<decimal>("DiscountAmount")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
-                        .HasColumnName("DiscountAmount");
+                        .HasColumnName("DISCOUNT_AMOUNT");
 
                     b.Property<DateTime?>("ExpiresAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("ExpiresAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("EXPIRES_AT");
 
                     b.Property<string>("ExternalPaymentId")
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
-                        .HasColumnName("ExternalPaymentId");
+                        .HasColumnType("VARCHAR2(255)")
+                        .HasColumnName("EXTERNAL_PAYMENT_ID");
 
                     b.Property<string>("ExternalRef")
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
-                        .HasColumnName("ExternalRef");
+                        .HasColumnType("VARCHAR2(255)")
+                        .HasColumnName("EXTERNAL_REF");
 
                     b.Property<DateTime?>("GracePeriodEndsAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("GracePeriodEndsAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("GRACE_PERIOD_ENDS_AT");
 
                     b.Property<bool>("IsAutoRenew")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsAutoRenew");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_AUTO_RENEW");
 
                     b.Property<bool>("IsDeleted")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsDeleted");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<bool>("IsSelfService")
-                        .HasColumnType("bit")
-                        .HasColumnName("IsSelfService");
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_SELF_SERVICE");
 
                     b.Property<DateTime?>("ModifiedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("ModifiedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIED_AT");
 
                     b.Property<Guid?>("ModifiedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("ModifiedBy");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(1000)
-                        .HasColumnType("nvarchar(1000)")
-                        .HasColumnName("Notes");
+                        .HasColumnType("VARCHAR2(1000)")
+                        .HasColumnName("NOTES");
 
                     b.Property<decimal?>("OriginalPrice")
                         .HasColumnType("decimal(18,2)")
-                        .HasColumnName("OriginalPrice");
+                        .HasColumnName("ORIGINAL_PRICE");
 
                     b.Property<string>("PaymentMethod")
                         .HasMaxLength(50)
-                        .HasColumnType("nvarchar(50)")
-                        .HasColumnName("PaymentMethod");
+                        .HasColumnType("VARCHAR2(50)")
+                        .HasColumnName("PAYMENT_METHOD");
 
                     b.Property<string>("PromotionCode")
                         .HasMaxLength(50)
-                        .HasColumnType("nvarchar(50)")
-                        .HasColumnName("PromotionCode");
+                        .HasColumnType("VARCHAR2(50)")
+                        .HasColumnName("PROMOTION_CODE");
 
                     b.Property<Guid?>("PromotionId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("PromotionId");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("PROMOTION_ID");
 
                     b.Property<DateTime>("StartedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("StartedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("STARTED_AT");
 
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)")
-                        .HasColumnName("Status");
+                        .HasColumnType("NVARCHAR2(20)")
+                        .HasColumnName("STATUS");
 
                     b.Property<DateTime?>("SuspendedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("SuspendedAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("SUSPENDED_AT");
 
                     b.Property<Guid>("TenantId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("TenantId");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANT_ID");
 
                     b.Property<Guid>("TenantPlanId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("TenantPlanId");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANT_PLAN_ID");
 
                     b.Property<int?>("TenantPlanVersionNumber")
-                        .HasColumnType("int")
-                        .HasColumnName("TenantPlanVersionNumber");
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("TENANT_PLAN_VERSION_NUMBER");
 
                     b.Property<DateTime?>("TrialEndsAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("TrialEndsAt");
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("TRIAL_ENDS_AT");
 
                     b.Property<Guid>("UserId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("UserId");
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("USER_ID");
 
                     b.HasKey("Id");
 
@@ -5645,7 +5643,7 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("UserId", "TenantId", "Status");
 
-                    b.ToTable("UserSubscriptions", "entitlements");
+                    b.ToTable("USER_SUBSCRIPTIONS", "ENTITLEMENTS");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.CommissionChargeAttempt", b =>
@@ -5679,7 +5677,7 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                     b.HasOne("Entitlements.Domain.Entities.Edition", "FallbackEdition")
                         .WithMany()
                         .HasForeignKey("FallbackEditionId")
-                        .OnDelete(DeleteBehavior.Restrict);
+                        .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("EditionCategory");
 
@@ -5884,7 +5882,7 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                     b.HasOne("Entitlements.Domain.Entities.TenantPlan", "FallbackPlan")
                         .WithMany()
                         .HasForeignKey("FallbackPlanId")
-                        .OnDelete(DeleteBehavior.Restrict);
+                        .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("FallbackPlan");
                 });
