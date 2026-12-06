@@ -9,9 +9,10 @@ namespace Identity.Domain.Interfaces;
 /// </summary>
 public interface IDeviceRegistrationRepository : IRepository<DeviceRegistration, Guid>
 {
-    /// <summary>Gets a device registration by its unique device identifier.</summary>
+    /// <summary>Gets a device registration by its device identifier scoped to the caller's tenant.</summary>
     Task<DeviceRegistration?> GetByDeviceIdentifierAsync(
         string deviceIdentifier,
+        Guid? tenantId,
         CancellationToken ct = default
     );
 

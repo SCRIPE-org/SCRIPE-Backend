@@ -18,6 +18,9 @@ public class DeviceRegistration : AuditableEntity<Guid>
     /// <summary>Owning user (client side). Mutually exclusive with AdminId.</summary>
     public Guid? UserId { get; set; }
 
+    /// <summary>Denormalized tenant identifier (mirrors owning Admin/User TenantId; null for platform-level admins) for direct Row-Level Security enforcement.</summary>
+    public Guid? TenantId { get; set; }
+
     /// <summary>Unique hardware or installation device identifier.</summary>
     [Required]
     [AuditRedacted]

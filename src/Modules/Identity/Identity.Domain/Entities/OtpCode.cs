@@ -14,6 +14,9 @@ public class OtpCode : AuditableEntity<Guid>
     /// <summary>Identifier of the administrator associated with this OTP code, if admin-scoped.</summary>
     public Guid? AdminId { get; set; }
 
+    /// <summary>Denormalized tenant identifier (mirrors associated Admin/User TenantId; null for platform-level/pre-tenant flows) for direct Row-Level Security enforcement.</summary>
+    public Guid? TenantId { get; set; }
+
     /// <summary>Generated one-time passcode value or hash.</summary>
     [Required]
     [AuditRedacted]
