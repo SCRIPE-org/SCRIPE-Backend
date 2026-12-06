@@ -8,6 +8,8 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Sports;
 using Core.Application.Common;
+using Core.Application.RowLevelSecurity;
+using Core.Domain.RowLevelSecurity;
 
 namespace Academy.Application.Queries;
 
@@ -593,6 +595,7 @@ public sealed class GetAthleteCardQueryHandler
     private readonly ITenantInfoResolver _tenantInfoResolver;
     private readonly IBranchOperationsReader _branchReader;
     private readonly IQrCodeGenerator? _qrGenerator;
+    private readonly IRlsElevationScope? _rlsElevation;
 
     public GetAthleteCardQueryHandler(
         IAcademyRepository<AcademyAthlete> athleteRepository,
@@ -600,7 +603,8 @@ public sealed class GetAthleteCardQueryHandler
         IFeatureChecker featureChecker,
         ITenantInfoResolver tenantInfoResolver,
         IBranchOperationsReader branchReader,
-        IQrCodeGenerator? qrGenerator = null
+        IQrCodeGenerator? qrGenerator = null,
+        IRlsElevationScope? rlsElevation = null
     )
     {
         _athleteRepository = athleteRepository;
@@ -609,6 +613,7 @@ public sealed class GetAthleteCardQueryHandler
         _tenantInfoResolver = tenantInfoResolver;
         _branchReader = branchReader;
         _qrGenerator = qrGenerator;
+        _rlsElevation = rlsElevation;
     }
 
     public async Task<Result<AthleteCardDto>> Handle(
@@ -623,6 +628,11 @@ public sealed class GetAthleteCardQueryHandler
                 Error.NotFound("Digital athlete card not found.")
             );
         }
+
+        using var _ = _rlsElevation?.Begin(
+            RlsElevationReason.PreAuthLookup,
+            "GetAthleteCardQueryHandler.ResolvePublicCard"
+        );
 
         var athlete = await _athleteRepository.FirstOrDefaultIgnoreFiltersAsync(
             a => !a.IsDeleted && a.Status == "Active" && a.QrCodeToken == token,
