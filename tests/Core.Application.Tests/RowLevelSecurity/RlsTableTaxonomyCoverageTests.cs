@@ -15,7 +15,7 @@ namespace Core.Application.Tests.RowLevelSecurity;
 /// (<c>CoreDbContext</c> + 21 module contexts) across PostgreSQL, SQL Server, and Oracle
 /// (66 <see cref="IDesignTimeDbContextFactory{TContext}"/> combinations):
 /// <list type="bullet">
-///   <item>0 unclassified EF-mapped tables in <see cref="RlsPolicyRegistry"/> (377/377 covered).</item>
+///   <item>0 unclassified EF-mapped physical tables in <see cref="RlsPolicyRegistry"/> (378/378 covered, including separate-table owned entities).</item>
 ///   <item>0 pending unmigrated model changes across all 66 provider-context combinations.</item>
 ///   <item>Every tenant-column protected table resolves exact physical schema, table, and column names across all 3 providers and defines a TenantId index.</item>
 /// </list>
@@ -72,20 +72,20 @@ public sealed class RlsTableTaxonomyCoverageTests
                 }
                 catch (Exception ex)
                 {
-                    errors.Add($"[{moduleName} - {provider}] ResolveAllFromModel failed: {ex.Message}");
+                    errors.Add(
+                        $"[{moduleName} - {provider}] ResolveAllFromModel failed: {ex.Message}"
+                    );
                     continue;
                 }
 
-                // Confirm every mapped non-owned root entity in the model was resolved
+                // Confirm every mapped distinct physical table in the model (including separate-table owned entities) was resolved
                 var mappedTables = model
                     .GetEntityTypes()
-                    .Where(et =>
-                        !et.IsOwned()
-                        && et.BaseType is null
-                        && !string.IsNullOrWhiteSpace(et.GetTableName())
+                    .Where(et => RlsPolicyRegistry.IsMappedPhysicalTableEntity(et, model))
+                    .GroupBy(et =>
+                        (et.GetSchema() ?? model.GetDefaultSchema() ?? "public", et.GetTableName()!)
                     )
-                    .GroupBy(et => (et.GetSchema() ?? model.GetDefaultSchema() ?? "public", et.GetTableName()!))
-                    .Select(g => g.First())
+                    .Select(g => g.OrderBy(et => et.IsOwned()).First())
                     .ToList();
 
                 if (resolved.Count != mappedTables.Count)
@@ -97,7 +97,10 @@ public sealed class RlsTableTaxonomyCoverageTests
 
                 foreach (var entry in resolved)
                 {
-                    if (string.IsNullOrWhiteSpace(entry.Schema) || string.IsNullOrWhiteSpace(entry.TableName))
+                    if (
+                        string.IsNullOrWhiteSpace(entry.Schema)
+                        || string.IsNullOrWhiteSpace(entry.TableName)
+                    )
                     {
                         errors.Add(
                             $"[{moduleName} - {provider}] Entity '{entry.Spec.EntityClrName}' resolved empty schema or table name."
@@ -131,7 +134,10 @@ public sealed class RlsTableTaxonomyCoverageTests
                         }
                     }
 
-                    if (entry.Spec.Tier == RlsTableTier.ChildParentScoped && entry.ParentChain.Count == 0)
+                    if (
+                        entry.Spec.Tier == RlsTableTier.ChildParentScoped
+                        && entry.ParentChain.Count == 0
+                    )
                     {
                         errors.Add(
                             $"[{moduleName} - {provider}] ChildParentScoped entity '{entry.Spec.EntityClrName}' has empty ParentChain."
@@ -151,12 +157,18 @@ public sealed class RlsTableTaxonomyCoverageTests
         }
 
         Assert.True(errors.Count == 0, string.Join(Environment.NewLine, errors));
-        Assert.Equal(377, totalTablesPerProvider[DatabaseProvider.PostgreSql]);
-        Assert.Equal(377, totalTablesPerProvider[DatabaseProvider.SqlServer]);
-        Assert.Equal(377, totalTablesPerProvider[DatabaseProvider.Oracle]);
-        Assert.Equal(protectedTablesPerProvider[DatabaseProvider.PostgreSql], protectedTablesPerProvider[DatabaseProvider.SqlServer]);
-        Assert.Equal(protectedTablesPerProvider[DatabaseProvider.PostgreSql], protectedTablesPerProvider[DatabaseProvider.Oracle]);
-        Assert.Equal(377, protectedTablesPerProvider[DatabaseProvider.PostgreSql]);
+        Assert.Equal(378, totalTablesPerProvider[DatabaseProvider.PostgreSql]);
+        Assert.Equal(378, totalTablesPerProvider[DatabaseProvider.SqlServer]);
+        Assert.Equal(378, totalTablesPerProvider[DatabaseProvider.Oracle]);
+        Assert.Equal(
+            protectedTablesPerProvider[DatabaseProvider.PostgreSql],
+            protectedTablesPerProvider[DatabaseProvider.SqlServer]
+        );
+        Assert.Equal(
+            protectedTablesPerProvider[DatabaseProvider.PostgreSql],
+            protectedTablesPerProvider[DatabaseProvider.Oracle]
+        );
+        Assert.Equal(378, protectedTablesPerProvider[DatabaseProvider.PostgreSql]);
     }
 
     [Fact]
@@ -165,12 +177,12 @@ public sealed class RlsTableTaxonomyCoverageTests
         var registry = new RlsPolicyRegistry();
         var specs = registry.AllSpecs;
 
-        Assert.Equal(377, specs.Count);
+        Assert.Equal(378, specs.Count);
         Assert.Equal(0, specs.Count(s => s.Tier == RlsTableTier.PlatformGlobal));
         Assert.Equal(76, specs.Count(s => s.Tier == RlsTableTier.StrictTenant));
         Assert.Equal(146, specs.Count(s => s.Tier == RlsTableTier.HybridStrict));
         Assert.Equal(17, specs.Count(s => s.Tier == RlsTableTier.HybridGlobalInheritedRead));
-        Assert.Equal(28, specs.Count(s => s.Tier == RlsTableTier.ChildParentScoped));
+        Assert.Equal(29, specs.Count(s => s.Tier == RlsTableTier.ChildParentScoped));
         Assert.Equal(23, specs.Count(s => s.Tier == RlsTableTier.PlatformInfraTenantScoped));
         Assert.Equal(2, specs.Count(s => s.Tier == RlsTableTier.CrossTenantIdentity));
         Assert.Equal(31, specs.Count(s => s.Tier == RlsTableTier.PlatformOnly));
@@ -322,7 +334,9 @@ public sealed class RlsTableTaxonomyCoverageTests
                 var factoryType = ResolveFactoryType(factories, moduleName, prefix);
                 if (factoryType is null)
                 {
-                    pendingErrors.Add($"[{moduleName} - {provider}] Missing IDesignTimeDbContextFactory.");
+                    pendingErrors.Add(
+                        $"[{moduleName} - {provider}] Missing IDesignTimeDbContextFactory."
+                    );
                     continue;
                 }
 
@@ -371,13 +385,11 @@ public sealed class RlsTableTaxonomyCoverageTests
 
             var entityTypes = model
                 .GetEntityTypes()
-                .Where(et =>
-                    !et.IsOwned()
-                    && et.BaseType is null
-                    && !string.IsNullOrWhiteSpace(et.GetTableName())
+                .Where(et => RlsPolicyRegistry.IsMappedPhysicalTableEntity(et, model))
+                .GroupBy(et =>
+                    (et.GetSchema() ?? model.GetDefaultSchema() ?? "public", et.GetTableName()!)
                 )
-                .GroupBy(et => (et.GetSchema() ?? model.GetDefaultSchema() ?? "public", et.GetTableName()!))
-                .Select(g => g.First());
+                .Select(g => g.OrderBy(et => et.IsOwned()).First());
 
             foreach (var entityType in entityTypes)
             {
@@ -403,11 +415,19 @@ public sealed class RlsTableTaxonomyCoverageTests
                 var hasLeadingIndex =
                     indexes.Any(idx =>
                         idx.Properties.Count > 0
-                        && string.Equals(idx.Properties[0].Name, tenantPropName, StringComparison.Ordinal)
+                        && string.Equals(
+                            idx.Properties[0].Name,
+                            tenantPropName,
+                            StringComparison.Ordinal
+                        )
                     )
                     || (
                         pk is { Properties.Count: > 0 }
-                        && string.Equals(pk.Properties[0].Name, tenantPropName, StringComparison.Ordinal)
+                        && string.Equals(
+                            pk.Properties[0].Name,
+                            tenantPropName,
+                            StringComparison.Ordinal
+                        )
                     );
 
                 var hasAnyIndex =
@@ -465,12 +485,13 @@ public sealed class RlsTableTaxonomyCoverageTests
         {
             var factoryType = ResolveFactoryType(factories, mod, "PostgreSql")!;
             using var ctx = CreateDbContextFromFactory(factoryType);
-            var et = ctx.Model
-                .GetEntityTypes()
+            var et = ctx
+                .Model.GetEntityTypes()
                 .FirstOrDefault(e => RlsPolicyRegistry.GetSimpleEntityClrName(e) == entityName);
             Assert.NotNull(et);
 
-            var hasLeading = et!.GetIndexes()
+            var hasLeading = et!
+                .GetIndexes()
                 .Any(idx =>
                     idx.Properties.Count > 0
                     && string.Equals(idx.Properties[0].Name, "TenantId", StringComparison.Ordinal)
@@ -560,8 +581,8 @@ public sealed class RlsTableTaxonomyCoverageTests
     {
         var expectedExact = $"{providerPrefix}{moduleName}DbContextFactory";
         return factories.FirstOrDefault(f =>
-                f.Name.Equals(expectedExact, StringComparison.OrdinalIgnoreCase)
-            )
+            f.Name.Equals(expectedExact, StringComparison.OrdinalIgnoreCase)
+        )
             ?? factories.FirstOrDefault(f =>
                 f.Name.StartsWith(providerPrefix, StringComparison.OrdinalIgnoreCase)
                 && f.Name.Contains(moduleName, StringComparison.OrdinalIgnoreCase)
@@ -593,21 +614,27 @@ public sealed class RlsTableTaxonomyCoverageTests
                 // Most PostgreSQL tables use snake_case; verify identifier is non-empty & safe
                 if (columnName.Length > 128)
                 {
-                    errors.Add($"[{moduleName} - PG] Column '{tableName}.{columnName}' exceeds 128 chars.");
+                    errors.Add(
+                        $"[{moduleName} - PG] Column '{tableName}.{columnName}' exceeds 128 chars."
+                    );
                 }
                 break;
 
             case DatabaseProvider.SqlServer:
                 if (columnName.Length > 128)
                 {
-                    errors.Add($"[{moduleName} - SQL] Column '{tableName}.{columnName}' exceeds 128 chars.");
+                    errors.Add(
+                        $"[{moduleName} - SQL] Column '{tableName}.{columnName}' exceeds 128 chars."
+                    );
                 }
                 break;
 
             case DatabaseProvider.Oracle:
                 if (columnName.Length > 128)
                 {
-                    errors.Add($"[{moduleName} - ORA] Column '{tableName}.{columnName}' exceeds 128 chars.");
+                    errors.Add(
+                        $"[{moduleName} - ORA] Column '{tableName}.{columnName}' exceeds 128 chars."
+                    );
                 }
                 break;
         }
