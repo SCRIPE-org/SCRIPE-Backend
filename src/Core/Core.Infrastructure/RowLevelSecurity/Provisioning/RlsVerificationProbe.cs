@@ -14,50 +14,6 @@ using Microsoft.Extensions.Options;
 namespace Core.Infrastructure.RowLevelSecurity.Provisioning;
 
 /// <summary>
-/// Runtime database principal RLS privilege posture report (serialized to camelCase JSON
-/// matching <c>RlsRolePosture</c> in <c>scripe db rls</c>).
-/// </summary>
-public sealed record RlsRolePostureReport(
-    string RoleName,
-    string Provider,
-    bool IsSuperuser,
-    bool CanBypassRls,
-    bool IsRestricted
-);
-
-/// <summary>
-/// Per-module live Row-Level Security coverage report (serialized to camelCase JSON
-/// matching <c>RlsModuleCoverage</c> in <c>scripe db rls</c>).
-/// </summary>
-public sealed record RlsModuleCoverageReport(
-    string Module,
-    string Schema,
-    int TotalTables,
-    int ProtectedTables,
-    int ForcedTables,
-    IReadOnlyList<string> MissingPolicies,
-    string Status
-);
-
-/// <summary>
-/// Full structured output of <c>--rls-status</c> and <c>--rls-verify</c> (serialized to camelCase JSON
-/// matching <c>RlsHostPayload</c> in <c>scripe-cli/src/commands/db-rls.ts</c>).
-/// </summary>
-public sealed record RlsVerificationReport(
-    bool Ok,
-    string Command,
-    string Environment,
-    string Provider,
-    string Mode,
-    RlsRolePostureReport Role,
-    double CoveragePercent,
-    bool? CanaryIsolationPassed,
-    string? CanaryTable,
-    IReadOnlyList<RlsModuleCoverageReport> Modules,
-    IReadOnlyList<string> Errors
-);
-
-/// <summary>
 /// Inspects live relational databases (PostgreSQL, SQL Server, Oracle) to verify Row-Level Security
 /// policy coverage, <c>FORCE ROW LEVEL SECURITY</c> state, runtime role privilege restrictions,
 /// and fail-closed canary query isolation with unset session context.
@@ -80,10 +36,10 @@ public sealed class RlsVerificationProbe
     )
     {
         _registry = registry ?? throw new ArgumentNullException(nameof(registry));
-        _contextRegistry =
-            contextRegistry ?? throw new ArgumentNullException(nameof(contextRegistry));
-        _databaseOptions =
-            databaseOptions ?? throw new ArgumentNullException(nameof(databaseOptions));
+        _contextRegistry = contextRegistry
+            ?? throw new ArgumentNullException(nameof(contextRegistry));
+        _databaseOptions = databaseOptions
+            ?? throw new ArgumentNullException(nameof(databaseOptions));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
     }
 
@@ -180,11 +136,14 @@ public sealed class RlsVerificationProbe
             try
             {
                 await using var scope = serviceProvider.CreateAsyncScope();
-                var dbContext = (DbContext)scope.ServiceProvider.GetRequiredService(target.ContextType);
-                var resolvedTables = _registry.ResolveAllFromModel(dbContext.Model, target.ModuleName);
+                var dbContext = (DbContext)
+                    scope.ServiceProvider.GetRequiredService(target.ContextType);
+                var resolvedTables = _registry.ResolveAllFromModel(
+                    dbContext.Model,
+                    target.ModuleName
+                );
                 var requiredTables = resolvedTables.Where(t => t.RequiresRlsPolicy).ToList();
-                var schema =
-                    resolvedTables.FirstOrDefault()?.Schema
+                var schema = resolvedTables.FirstOrDefault()?.Schema
                     ?? dbOptions.GetSchema(target.ModuleName)
                     ?? target.ModuleName.ToLowerInvariant();
 
@@ -236,18 +195,15 @@ public sealed class RlsVerificationProbe
 
                     var hasFullProtection = provider switch
                     {
-                        DatabaseProvider.PostgreSql =>
-                            state.RlsEnabled
+                        DatabaseProvider.PostgreSql => state.RlsEnabled
                             && state.RlsForced
                             && state.PolicyCount > 0
                             && state.WriteProtected,
-                        DatabaseProvider.SqlServer =>
-                            state.RlsEnabled
+                        DatabaseProvider.SqlServer => state.RlsEnabled
                             && state.RlsForced
                             && state.PolicyCount > 0
                             && state.WriteProtected,
-                        DatabaseProvider.Oracle =>
-                            state.RlsEnabled
+                        DatabaseProvider.Oracle => state.RlsEnabled
                             && state.PolicyCount > 0
                             && state.WriteProtected,
                         _ => state.RlsEnabled && state.PolicyCount > 0,
@@ -274,7 +230,11 @@ public sealed class RlsVerificationProbe
 
                 // Prefer a confirmed non-empty StrictTenant (or HybridStrict) table for the fail-closed canary
                 // so an empty table can never produce a false-positive pass.
-                if (runCanary && populatedCanaryCandidate is null && protectedTablesInModule.Count > 0)
+                if (
+                    runCanary
+                    && populatedCanaryCandidate is null
+                    && protectedTablesInModule.Count > 0
+                )
                 {
                     var orderedCandidates = protectedTablesInModule
                         .Where(t =>
@@ -342,12 +302,17 @@ public sealed class RlsVerificationProbe
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "RLS inspection failed for module '{Module}'.", target.ModuleName);
+                _logger.LogError(
+                    ex,
+                    "RLS inspection failed for module '{Module}'.",
+                    target.ModuleName
+                );
                 errors.Add($"[{target.ModuleName}] {ex.Message}");
                 moduleReports.Add(
                     new RlsModuleCoverageReport(
                         Module: target.ModuleName,
-                        Schema: dbOptions.GetSchema(target.ModuleName) ?? target.ModuleName.ToLowerInvariant(),
+                        Schema: dbOptions.GetSchema(target.ModuleName)
+                            ?? target.ModuleName.ToLowerInvariant(),
                         TotalTables: 0,
                         ProtectedTables: 0,
                         ForcedTables: 0,
@@ -371,7 +336,8 @@ public sealed class RlsVerificationProbe
         {
             if (populatedCanaryCandidate is not null && populatedCanaryModuleName is not null)
             {
-                canaryTableName = $"{populatedCanaryCandidate.Schema}.{populatedCanaryCandidate.TableName}";
+                canaryTableName =
+                    $"{populatedCanaryCandidate.Schema}.{populatedCanaryCandidate.TableName}";
                 var canaryProvider = dbOptions.GetModuleProvider(populatedCanaryModuleName);
                 var canaryConnStr = dbOptions.GetConnectionString(populatedCanaryModuleName);
 
@@ -457,7 +423,13 @@ public sealed class RlsVerificationProbe
                 await using var reader = await cmd.ExecuteReaderAsync(ct);
                 if (!await reader.ReadAsync(ct))
                 {
-                    return new RlsRolePostureReport("unknown", provider.ToString(), true, true, false);
+                    return new RlsRolePostureReport(
+                        "unknown",
+                        provider.ToString(),
+                        true,
+                        true,
+                        false
+                    );
                 }
 
                 var roleName = reader.IsDBNull(0) ? "unknown" : reader.GetString(0);
@@ -487,7 +459,13 @@ public sealed class RlsVerificationProbe
                 await using var reader = await cmd.ExecuteReaderAsync(ct);
                 if (!await reader.ReadAsync(ct))
                 {
-                    return new RlsRolePostureReport("unknown", provider.ToString(), true, true, false);
+                    return new RlsRolePostureReport(
+                        "unknown",
+                        provider.ToString(),
+                        true,
+                        true,
+                        false
+                    );
                 }
 
                 var roleName = reader.IsDBNull(0) ? "unknown" : reader.GetString(0);
@@ -526,7 +504,13 @@ public sealed class RlsVerificationProbe
                 await using var reader = await cmd.ExecuteReaderAsync(ct);
                 if (!await reader.ReadAsync(ct))
                 {
-                    return new RlsRolePostureReport("unknown", provider.ToString(), true, true, false);
+                    return new RlsRolePostureReport(
+                        "unknown",
+                        provider.ToString(),
+                        true,
+                        true,
+                        false
+                    );
                 }
 
                 var roleName = reader.IsDBNull(0) ? "unknown" : reader.GetString(0);
@@ -543,7 +527,13 @@ public sealed class RlsVerificationProbe
             }
 
             default:
-                return new RlsRolePostureReport("unsupported", provider.ToString(), true, true, false);
+                return new RlsRolePostureReport(
+                    "unsupported",
+                    provider.ToString(),
+                    true,
+                    true,
+                    false
+                );
         }
     }
 
@@ -664,11 +654,22 @@ public sealed class RlsVerificationProbe
                 {
                     var schema = reader.GetString(0);
                     var table = reader.GetString(1);
-                    var predCount = Convert.ToInt32(reader.GetValue(2), CultureInfo.InvariantCulture);
-                    var enabled = Convert.ToInt32(reader.GetValue(3), CultureInfo.InvariantCulture) == 1;
-                    var schemaBound = Convert.ToInt32(reader.GetValue(4), CultureInfo.InvariantCulture) == 1;
-                    var filterCount = Convert.ToInt32(reader.GetValue(5), CultureInfo.InvariantCulture);
-                    var blockCount = Convert.ToInt32(reader.GetValue(6), CultureInfo.InvariantCulture);
+                    var predCount = Convert.ToInt32(
+                        reader.GetValue(2),
+                        CultureInfo.InvariantCulture
+                    );
+                    var enabled =
+                        Convert.ToInt32(reader.GetValue(3), CultureInfo.InvariantCulture) == 1;
+                    var schemaBound =
+                        Convert.ToInt32(reader.GetValue(4), CultureInfo.InvariantCulture) == 1;
+                    var filterCount = Convert.ToInt32(
+                        reader.GetValue(5),
+                        CultureInfo.InvariantCulture
+                    );
+                    var blockCount = Convert.ToInt32(
+                        reader.GetValue(6),
+                        CultureInfo.InvariantCulture
+                    );
                     var writeProtected = schemaBound && blockCount >= 4;
                     var rlsEnabled = enabled && filterCount > 0;
                     var rlsForced = rlsEnabled && writeProtected;
@@ -729,7 +730,10 @@ public sealed class RlsVerificationProbe
                     var schema = reader.GetString(0);
                     var table = reader.GetString(1);
                     var count = Convert.ToInt32(reader.GetValue(2), CultureInfo.InvariantCulture);
-                    var enforcingWrites = Convert.ToInt32(reader.GetValue(3), CultureInfo.InvariantCulture);
+                    var enforcingWrites = Convert.ToInt32(
+                        reader.GetValue(3),
+                        CultureInfo.InvariantCulture
+                    );
                     var writeProtected = enforcingWrites > 0;
                     var rlsEnabled = count > 0;
                     var rlsForced = rlsEnabled && writeProtected;
@@ -839,7 +843,13 @@ public sealed class RlsVerificationProbe
         IReadOnlyList<ResolvedRlsTableSpec> protectedTables
     )
     {
-        foreach (var candidateClr in new[] { typeof(CoreSequenceCounter), typeof(ModuleIdempotencyReceipt) })
+        foreach (
+            var candidateClr in new[]
+            {
+                typeof(CoreSequenceCounter),
+                typeof(ModuleIdempotencyReceipt),
+            }
+        )
         {
             var matched = protectedTables.FirstOrDefault(t =>
                 string.Equals(t.Spec.EntityClrName, candidateClr.Name, StringComparison.Ordinal)
@@ -1134,7 +1144,12 @@ public sealed class RlsVerificationProbe
             AddCanaryParam(cmd, target.Provider, "keyh", rowId.ToString("N"));
             AddCanaryParam(cmd, target.Provider, "payh", rowId.ToString("N"));
             AddCanaryParam(cmd, target.Provider, "stat", (short)IdempotencyReceiptStatus.Completed);
-            AddCanaryParam(cmd, target.Provider, "enc", target.Provider == DatabaseProvider.Oracle ? 0 : false);
+            AddCanaryParam(
+                cmd,
+                target.Provider,
+                "enc",
+                target.Provider == DatabaseProvider.Oracle ? 0 : false
+            );
             AddCanaryParam(cmd, target.Provider, "created", nowUtc);
             AddCanaryParam(cmd, target.Provider, "expires", nowUtc.AddMinutes(5));
         }

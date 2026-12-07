@@ -14,22 +14,6 @@ using Microsoft.Extensions.Options;
 namespace Core.Infrastructure.RowLevelSecurity;
 
 /// <summary>
-/// Captures the outcome of a database runtime role RLS privilege verification probe.
-/// </summary>
-/// <param name="Skipped">True when verification was skipped (for example, non-relational provider or RLS disabled).</param>
-/// <param name="Provider">Resolved database provider, if relational.</param>
-/// <param name="DatabasePrincipal">Connected database login or role name, if probed.</param>
-/// <param name="HasBypassPrivilege">True if the runtime principal holds privileges that bypass database RLS.</param>
-/// <param name="Detail">Human-readable diagnostic detail describing the privilege check result.</param>
-public sealed record RlsRoleVerificationResult(
-    bool Skipped,
-    DatabaseProvider? Provider,
-    string? DatabasePrincipal,
-    bool HasBypassPrivilege,
-    string Detail
-);
-
-/// <summary>
 /// Startup hosted service and callable verifier that inspects the connected relational database
 /// runtime role to ensure it cannot silently bypass Row-Level Security policies.
 /// Checks <c>rolsuper OR rolbypassrls</c> on PostgreSQL,
@@ -87,8 +71,7 @@ public sealed class RlsRuntimeRoleVerifier : IHostedService
         }
 
         await using var scope = _scopeFactory.CreateAsyncScope();
-        var registry =
-            _contextRegistry ?? scope.ServiceProvider.GetService<RlsDbContextRegistry>();
+        var registry = _contextRegistry ?? scope.ServiceProvider.GetService<RlsDbContextRegistry>();
         var registrations =
             registry is not null && registry.GetAll().Count > 0
                 ? registry.GetAll()
@@ -99,7 +82,10 @@ public sealed class RlsRuntimeRoleVerifier : IHostedService
 
         foreach (var registration in registrations)
         {
-            if (scope.ServiceProvider.GetService(registration.ContextType) is not DbContext dbContext)
+            if (
+                scope.ServiceProvider.GetService(registration.ContextType)
+                is not DbContext dbContext
+            )
             {
                 continue;
             }
