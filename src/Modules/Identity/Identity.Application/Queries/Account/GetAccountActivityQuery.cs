@@ -1,4 +1,5 @@
-﻿using AstraFlow.Mediator;
+using Identity.Application.Abstractions;
+using AstraFlow.Mediator;
 using Core.Application.Common;
 using Identity.Application.DTOs.Account;
 
@@ -22,4 +23,5 @@ public sealed record GetAccountActivityQuery(
     DateTime? FromUtc = null,
     DateTime? ToUtc = null,
     string? Outcome = null
-) : IQuery<Result<AccountActivityDto>>;
+) : IQuery<Result<AccountActivityDto>>,
+    ISovereignSelfAccountRequest;

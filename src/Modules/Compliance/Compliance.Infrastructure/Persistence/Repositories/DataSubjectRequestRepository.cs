@@ -2,7 +2,9 @@
 using Compliance.Domain.Enums;
 using Compliance.Domain.Interfaces;
 using Compliance.Infrastructure.Persistence;
+using Core.Domain.RowLevelSecurity;
 using Core.Infrastructure.Persistence;
+using Core.Infrastructure.RowLevelSecurity;
 using Microsoft.EntityFrameworkCore;
 
 namespace Compliance.Infrastructure.Persistence.Repositories;
@@ -29,8 +31,13 @@ public class DataSubjectRequestRepository(ComplianceDbContext context)
     public async Task<List<DataSubjectRequest>> GetApprovedForExecutionAsync(
         int batchSize,
         CancellationToken ct = default
-    ) =>
-        await context
+    )
+    {
+        using var rlsScope = RlsElevationScope.BeginAmbient(
+            RlsElevationReason.ComplianceDsr,
+            "DataSubjectRequestRepository.GetApprovedForExecution"
+        );
+        return await context
             .Set<DataSubjectRequest>()
             .IgnoreQueryFilters()
             .Include(d => d.StatusHistory)
@@ -38,6 +45,7 @@ public class DataSubjectRequestRepository(ComplianceDbContext context)
             .OrderBy(d => d.CreatedAt)
             .Take(batchSize)
             .ToListAsync(ct);
+    }
 
     /// <summary>
     /// Retrieves pending or in-review requests approaching statutory SLA deadlines.
@@ -47,8 +55,13 @@ public class DataSubjectRequestRepository(ComplianceDbContext context)
     /// <returns>List of requests approaching deadline, ordered chronologically by deadline.</returns>
     public async Task<List<DataSubjectRequest>> GetApproachingDeadlineAsync(
         CancellationToken ct = default
-    ) =>
-        await AsNoTrackingIgnoreFilters()
+    )
+    {
+        using var rlsScope = RlsElevationScope.BeginAmbient(
+            RlsElevationReason.ComplianceDsr,
+            "DataSubjectRequestRepository.GetApproachingDeadline"
+        );
+        return await AsNoTrackingIgnoreFilters()
             .Include(d => d.StatusHistory)
             .Where(d =>
                 (d.Status == DsrStatus.Pending || d.Status == DsrStatus.InReview) && !d.IsDeleted
@@ -56,6 +69,7 @@ public class DataSubjectRequestRepository(ComplianceDbContext context)
             .Where(d => d.Deadline > DateTime.UtcNow)
             .OrderBy(d => d.Deadline)
             .ToListAsync(ct);
+    }
 
     /// <summary>
     /// Retrieves completed export requests whose generated files have exceeded retention thresholds.
@@ -67,14 +81,20 @@ public class DataSubjectRequestRepository(ComplianceDbContext context)
     public async Task<List<DataSubjectRequest>> GetExpiredExportsAsync(
         DateTime threshold,
         CancellationToken ct = default
-    ) =>
-        await context
+    )
+    {
+        using var rlsScope = RlsElevationScope.BeginAmbient(
+            RlsElevationReason.ComplianceDsr,
+            "DataSubjectRequestRepository.GetExpiredExports"
+        );
+        return await context
             .Set<DataSubjectRequest>()
             .IgnoreQueryFilters()
             .Where(d =>
                 d.ExportFileUrl != null && d.CompletedAt.HasValue && d.CompletedAt.Value < threshold
             )
             .ToListAsync(ct);
+    }
 
     /// <summary>
     /// Retrieves a Data Subject Request by ID with full status transition history (read-only).
@@ -89,7 +109,7 @@ public class DataSubjectRequestRepository(ComplianceDbContext context)
     ) =>
         await AsNoTracking()
             .Include(d => d.StatusHistory.OrderByDescending(h => h.OccurredAt))
-            .FirstOrDefaultAsync(d => d.Id == id, ct);
+            .FirstOrDefaultAsync(d => d.Id == id && !d.IsDeleted, ct);
 
     /// <summary>
     /// Retrieves a tracked Data Subject Request with full status history for mutation and transition updates.
@@ -106,7 +126,7 @@ public class DataSubjectRequestRepository(ComplianceDbContext context)
             .Set<DataSubjectRequest>()
             .IgnoreQueryFilters()
             .Include(d => d.StatusHistory.OrderByDescending(h => h.OccurredAt))
-            .FirstOrDefaultAsync(d => d.Id == id, ct);
+            .FirstOrDefaultAsync(d => d.Id == id && !d.IsDeleted, ct);
 }
 
 /// <summary>
@@ -129,11 +149,18 @@ public class DsrModuleExecutionRepository(ComplianceDbContext context)
     public async Task<List<DsrModuleExecution>> GetByDsrAsync(
         Guid dsrId,
         CancellationToken ct = default
-    ) =>
-        await context
+    )
+    {
+        using var rlsScope = RlsElevationScope.BeginAmbient(
+            RlsElevationReason.ComplianceDsr,
+            "DsrModuleExecutionRepository.GetByDsr"
+        );
+        return await context
             .Set<DsrModuleExecution>()
-            .Where(e => e.DataSubjectRequestId == dsrId)
+            .IgnoreQueryFilters()
+            .Where(e => e.DataSubjectRequestId == dsrId && !e.IsDeleted)
             .ToListAsync(ct);
+    }
 
     /// <summary>
     /// Retrieves failed module execution attempts eligible for automated retry.
@@ -144,9 +171,21 @@ public class DsrModuleExecutionRepository(ComplianceDbContext context)
     public async Task<List<DsrModuleExecution>> GetFailedForRetryAsync(
         Guid dsrId,
         CancellationToken ct = default
-    ) =>
-        await context
+    )
+    {
+        using var rlsScope = RlsElevationScope.BeginAmbient(
+            RlsElevationReason.ComplianceDsr,
+            "DsrModuleExecutionRepository.GetFailedForRetry"
+        );
+        return await context
             .Set<DsrModuleExecution>()
-            .Where(e => e.DataSubjectRequestId == dsrId && !e.IsCompleted && e.RetryCount < 3)
+            .IgnoreQueryFilters()
+            .Where(e =>
+                e.DataSubjectRequestId == dsrId
+                && !e.IsDeleted
+                && !e.IsCompleted
+                && e.RetryCount < 3
+            )
             .ToListAsync(ct);
+    }
 }

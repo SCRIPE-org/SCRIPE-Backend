@@ -13,4 +13,8 @@ namespace Entitlements.Application.Queries.Billing.GetPlatformStripeDashboard;
 /// Returns account info, balance, recent transactions, payouts, Connect summary, and quick links.
 /// </summary>
 public sealed record GetPlatformStripeDashboardQuery
-    : IQuery<Result<PlatformStripeDashboardResponse>>;
+    : IQuery<Result<PlatformStripeDashboardResponse>>,
+        IPlatformEntitlementsRlsRequest
+{
+    string IPlatformEntitlementsRlsRequest.RequiredPlatformPermission => "platform_stripe.view";
+}

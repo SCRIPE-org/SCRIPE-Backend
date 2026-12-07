@@ -1,4 +1,6 @@
+using Core.Domain.RowLevelSecurity;
 using Core.Infrastructure.Persistence;
+using Core.Infrastructure.RowLevelSecurity;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 using Microsoft.EntityFrameworkCore;
@@ -33,6 +35,10 @@ public class QrLoginSessionRepository : Repository<QrLoginSession, Guid>, IQrLog
         if (string.IsNullOrWhiteSpace(sessionToken))
             return null;
 
+        using var _ = RlsElevationScope.BeginAmbient(
+            RlsElevationReason.PreAuthLookup,
+            "QrLoginSessionRepository.GetBySessionToken"
+        );
         var now = DateTime.UtcNow;
         return await AsQueryableIgnoreFilters()
             .FirstOrDefaultAsync(s => s.SessionToken == sessionToken && s.ExpiresAt > now, ct);
@@ -46,6 +52,10 @@ public class QrLoginSessionRepository : Repository<QrLoginSession, Guid>, IQrLog
         CancellationToken ct = default
     )
     {
+        using var _ = RlsElevationScope.BeginAmbient(
+            RlsElevationReason.PreAuthLookup,
+            "QrLoginSessionRepository.TryUpdateStatus"
+        );
         var now = DateTime.UtcNow;
 
         // Terminal states never keep session-bound secrets (legacy rows may still carry some).
@@ -72,6 +82,10 @@ public class QrLoginSessionRepository : Repository<QrLoginSession, Guid>, IQrLog
         CancellationToken ct = default
     )
     {
+        using var _ = RlsElevationScope.BeginAmbient(
+            RlsElevationReason.PreAuthLookup,
+            "QrLoginSessionRepository.TryApprove"
+        );
         var now = DateTime.UtcNow;
 
         var changed = await DbSet
@@ -101,6 +115,10 @@ public class QrLoginSessionRepository : Repository<QrLoginSession, Guid>, IQrLog
         // IgnoreQueryFilters: runs from a background job with no HttpContext, so the tenant
         // global filter would otherwise only match TenantId == null sessions, leaving every
         // real tenant's expired QR sessions undeleted. This cleanup is system-wide by design.
+        using var _ = RlsElevationScope.BeginAmbient(
+            RlsElevationReason.BackgroundJob,
+            "QrLoginSessionRepository.DeleteExpiredSessions"
+        );
         var expired = await AsQueryableIgnoreFilters()
             .Where(s => s.ExpiresAt < DateTime.UtcNow)
             .ToListAsync(ct);
@@ -124,6 +142,10 @@ public class QrLoginSessionRepository : Repository<QrLoginSession, Guid>, IQrLog
     {
         // Read-only. Expired rows are intentionally returned so the poller can report "expired";
         // the handler never hands out anything for them.
+        using var _ = RlsElevationScope.BeginAmbient(
+            RlsElevationReason.PreAuthLookup,
+            "QrLoginSessionRepository.GetByIdWithStatus"
+        );
         return await AsNoTrackingIgnoreFilters().FirstOrDefaultAsync(s => s.Id == sessionId, ct);
     }
 }

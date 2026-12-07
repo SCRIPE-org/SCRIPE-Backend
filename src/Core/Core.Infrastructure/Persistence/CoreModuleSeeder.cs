@@ -1,4 +1,5 @@
 using Core.Infrastructure.Architecture;
+using Core.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -32,7 +33,10 @@ public sealed class CoreModuleSeeder : IModuleSeeder
         }
 
         logger.LogInformation("Applying pending Core schema migrations...");
-        await context.EnsureSchemaCreatedAsync(ct);
-        await context.Database.MigrateAsync(ct);
+        await MigratorDbContextFactory.EnsureSchemaAndMigrateAsync(
+            scope.ServiceProvider,
+            context,
+            ct
+        );
     }
 }

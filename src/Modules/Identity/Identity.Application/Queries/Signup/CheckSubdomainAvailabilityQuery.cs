@@ -1,3 +1,4 @@
+using Identity.Application.Abstractions;
 using Core.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
 
@@ -8,4 +9,5 @@ namespace Identity.Application.Queries.Signup;
 /// Validates format, checks reserved words, and checks existing tenants.
 /// </summary>
 public sealed record CheckSubdomainAvailabilityQuery(string Subdomain)
-    : IQuery<SubdomainCheckResult>;
+    : IQuery<SubdomainCheckResult>,
+    IPreAuthRlsRequest;

@@ -148,7 +148,7 @@ public partial class SamlClientService : ISamlClientService
             return SamlAssertionResult.Failure("saml_invalid_state", fallbackOrigin: fallback);
         }
 
-        var provider = await _idpRepository.GetByIdAsync(providerId, ct);
+        var provider = await GetProviderForPreAuthAsync(providerId, ct);
         var providerFallback = await ResolveProviderOriginAsync(provider, ct);
 
         if (ticket.IdentityProviderId != providerId)

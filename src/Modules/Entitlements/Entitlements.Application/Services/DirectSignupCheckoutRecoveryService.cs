@@ -621,6 +621,7 @@ public sealed class DirectSignupCheckoutRecoveryService(
                 new()
                 {
                     Id = Guid.NewGuid(),
+                    TenantId = subscription.TenantId,
                     Description =
                         $"{subscription.Edition?.Name ?? "Subscription"} - {subscription.Type}",
                     Quantity = 1,

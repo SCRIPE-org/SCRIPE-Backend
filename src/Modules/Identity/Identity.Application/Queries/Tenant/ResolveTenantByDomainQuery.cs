@@ -1,4 +1,5 @@
 using Core.Application.Common;
+using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Tenant;
 
 namespace Identity.Application.Queries.Tenant;
@@ -11,4 +12,4 @@ public sealed record ResolveTenantByDomainQuery(
     string? DomainName = null,
     string? Code = null,
     string? Page = null
-) : IQuery<Result<PublicTenantBrandingDto>>;
+) : IQuery<Result<PublicTenantBrandingDto>>, IPreAuthRlsRequest;

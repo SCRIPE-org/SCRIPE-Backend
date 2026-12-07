@@ -48,6 +48,10 @@ public static class DependencyInjection
             typeof(AstraFlow.Mediator.IPipelineBehavior<,>),
             typeof(Identity.Application.Behaviors.SovereignAccountSecurityBehavior<,>)
         );
+        services.AddTransient(
+            typeof(AstraFlow.Mediator.IPipelineBehavior<,>),
+            typeof(Identity.Application.Behaviors.PreAuthRlsElevationBehavior<,>)
+        );
 
         // Register account setup & activation service (cooldown, rate limiting, token dispatch)
         services.AddScoped<IAccountSetupService, AccountSetupService>();

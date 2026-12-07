@@ -1,5 +1,7 @@
 using System.Collections.Concurrent;
 using Core.Application.Abstractions;
+using Core.Application.RowLevelSecurity;
+using Core.Domain.RowLevelSecurity;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using Microsoft.Extensions.DependencyInjection;
@@ -95,6 +97,14 @@ public sealed partial class FeatureChecker : IFeatureChecker
             using var scope = _serviceProvider.CreateScope();
             var subscriptionRepo =
                 scope.ServiceProvider.GetRequiredService<ISubscriptionRepository>();
+            var rlsElevation = scope.ServiceProvider.GetService<IRlsElevationScope>();
+
+            // Explicit tenantId lookup: elevate strictly for this read so anonymous, platform,
+            // internal microservice, or drill-down callers never observe empty RLS results.
+            using var rlsScope = rlsElevation?.Begin(
+                RlsElevationReason.IdentityResolution,
+                "FeatureChecker.GetTenantTierLevelAsync"
+            );
 
             var subscriptions = await subscriptionRepo.GetActiveForTenantAsync(tenantId, ct);
             if (subscriptions.Count == 0)

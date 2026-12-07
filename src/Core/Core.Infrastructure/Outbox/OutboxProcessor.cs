@@ -1,8 +1,11 @@
 using System.Text.Json;
 using Core.Application.Abstractions;
 using Core.Application.Events;
+using Core.Application.RowLevelSecurity;
+using Core.Domain.RowLevelSecurity;
 using Core.Infrastructure.BackgroundJobs;
 using Core.Infrastructure.Database;
+using Core.Infrastructure.RowLevelSecurity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -96,6 +99,10 @@ public class OutboxProcessorJob : IAutoRegisteredJob
 
     private async Task ProcessContextAsync(Type contextType, CancellationToken cancellationToken)
     {
+        using var _ = RlsElevationScope.BeginAmbient(
+            RlsElevationReason.BackgroundJob,
+            $"OutboxProcessorJob:{contextType.Name}"
+        );
         using var scope = _scopeFactory.CreateScope();
         var dbContext = (BaseDbContext)scope.ServiceProvider.GetRequiredService(contextType);
 
@@ -154,6 +161,12 @@ public class OutboxProcessorJob : IAutoRegisteredJob
                     // delivery a fresh scope so those changes cannot be flushed by a later event
                     // or by the source outbox context's final SaveChanges call.
                     using var consumerScope = _scopeFactory.CreateScope();
+                    using var consumerElevation = consumerScope
+                        .ServiceProvider.GetService<IRlsElevationScope>()
+                        ?.Begin(
+                            RlsElevationReason.BackgroundJob,
+                            $"OutboxConsumer:{eventType.Name}"
+                        );
                     var domainEventPublisher =
                         consumerScope.ServiceProvider.GetRequiredService<Application.Events.IDomainEventPublisher>();
 

@@ -11,6 +11,9 @@ public class DsrModuleExecution : AuditableEntity<Guid>
 {
     public Guid DataSubjectRequestId { get; set; }
 
+    /// <summary>Denormalized tenant identifier (mirrors parent <see cref="DataSubjectRequest.TenantId"/>) for direct Row-Level Security enforcement.</summary>
+    public Guid? TenantId { get; set; }
+
     /// <summary>Name of the module that executed (e.g., "Identity", "Entitlements").</summary>
     [Required, MaxLength(100)]
     public string ModuleName { get; set; } = null!;

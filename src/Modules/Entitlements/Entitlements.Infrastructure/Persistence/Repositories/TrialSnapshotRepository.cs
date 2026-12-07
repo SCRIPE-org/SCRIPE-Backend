@@ -1,3 +1,5 @@
+using Core.Application.RowLevelSecurity;
+using Core.Domain.RowLevelSecurity;
 using Core.Infrastructure.Persistence;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
@@ -12,15 +14,30 @@ namespace Entitlements.Infrastructure.Persistence.Repositories;
 /// </summary>
 public class TrialSnapshotRepository : Repository<TrialSnapshot, Guid>, ITrialSnapshotRepository
 {
-    public TrialSnapshotRepository(EntitlementsDbContext context)
-        : base(context) { }
+    private readonly IRlsElevationScope? _rlsElevation;
+
+    public TrialSnapshotRepository(
+        EntitlementsDbContext context,
+        IRlsElevationScope? rlsElevation = null
+    )
+        : base(context)
+    {
+        _rlsElevation = rlsElevation;
+    }
 
     public async Task<TrialSnapshot?> GetBySubscriptionIdAsync(
         Guid subscriptionId,
         CancellationToken ct = default
     )
     {
-        return await AsNoTracking()
+        var query = _rlsElevation?.CurrentReason
+            is RlsElevationReason.PlatformCrossTenant
+                or RlsElevationReason.WebhookIngress
+                or RlsElevationReason.BackgroundJob
+            ? AsNoTrackingIgnoreFilters()
+            : AsNoTracking();
+
+        return await query
             .Where(new TrialSnapshotBySubscriptionSpec(subscriptionId))
             .FirstOrDefaultAsync(ct);
     }

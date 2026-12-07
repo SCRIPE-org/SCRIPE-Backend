@@ -16,6 +16,7 @@ public partial class TenantGuardianService
     /// <inheritdoc />
     public async Task<Result> ValidateRoleDeletion(Guid roleId, CancellationToken ct = default)
     {
+        using var rlsScope = BeginGuardianReadScope("TenantGuardianService.ValidateRoleDeletion");
         var role = await _db
             .Roles.AsNoTracking()
             .IgnoreQueryFilters()
@@ -84,6 +85,9 @@ public partial class TenantGuardianService
         CancellationToken ct = default
     )
     {
+        using var rlsScope = BeginGuardianReadScope(
+            "TenantGuardianService.ValidateRolePermissionChange"
+        );
         var role = await _db
             .Roles.AsNoTracking()
             .IgnoreQueryFilters()
@@ -115,6 +119,9 @@ public partial class TenantGuardianService
     /// <inheritdoc />
     public async Task RecalculateLastSuperAdminFlags(Guid? tenantId, CancellationToken ct = default)
     {
+        using var rlsScope = BeginGuardianWriteScope(
+            "TenantGuardianService.RecalculateLastSuperAdminFlags"
+        );
         _logger.LogDebug("Recalculating IsLastSuperAdminInTenant for tenant {TenantId}", tenantId);
 
         var superAdmins = await _db

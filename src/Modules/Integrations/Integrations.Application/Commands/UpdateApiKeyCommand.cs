@@ -97,6 +97,7 @@ public sealed class UpdateApiKeyCommandHandler : IRequestHandler<UpdateApiKeyCom
             {
                 Id = Guid.NewGuid(),
                 ApiKeyId = key.Id,
+                TenantId = key.TenantId,
                 PreviousScopes = key.Scopes,
                 NewScopes = request.Scopes,
                 ChangedAt = DateTime.UtcNow,

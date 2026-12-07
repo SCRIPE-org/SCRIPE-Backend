@@ -1,3 +1,5 @@
+using Core.Infrastructure.RowLevelSecurity;
+
 namespace Core.Infrastructure.Database;
 
 /// <summary>
@@ -40,9 +42,21 @@ public class DatabaseOptions
     public string Provider { get; set; } = "Auto";
 
     /// <summary>
-    /// Connection string
+    /// Runtime application connection string (uses a restricted, non-bypass RLS database role).
     /// </summary>
     public string ConnectionString { get; set; } = "";
+
+    /// <summary>
+    /// Optional privileged connection string used strictly for EF Core migrations, DDL provisioning,
+    /// and RLS policy management (for example, direct <c>:5432</c> PostgreSQL session mode rather than
+    /// <c>:6543</c> Supavisor transaction pooling). Falls back to <see cref="ConnectionString"/> when empty.
+    /// </summary>
+    public string? MigrationConnectionString { get; set; }
+
+    /// <summary>
+    /// Multi-tenant database Row-Level Security enforcement and verification options.
+    /// </summary>
+    public RowLevelSecurityOptions RowLevelSecurity { get; set; } = new();
 
     /// <summary>
     /// Enable retry on transient failures.
@@ -139,6 +153,40 @@ public class DatabaseOptions
         }
 
         return ConnectionString;
+    }
+
+    /// <summary>
+    /// Gets the privileged migration/DDL connection string for a specific module.
+    /// In Single mode, returns the shared <see cref="MigrationConnectionString"/> if configured,
+    /// otherwise <see cref="ConnectionString"/>.
+    /// In Multi mode, prefers the module's <see cref="ModuleDatabaseOptions.MigrationConnectionString"/>,
+    /// then the module's own <see cref="ModuleDatabaseOptions.ConnectionString"/> (if isolated),
+    /// then the shared <see cref="MigrationConnectionString"/>, and finally <see cref="ConnectionString"/>.
+    /// </summary>
+    public string GetMigrationConnectionString(string? moduleName = null)
+    {
+        if (IsSingleDatabase)
+        {
+            return !string.IsNullOrWhiteSpace(MigrationConnectionString)
+                ? MigrationConnectionString
+                : ConnectionString;
+        }
+
+        if (
+            !string.IsNullOrEmpty(moduleName)
+            && Modules.TryGetValue(moduleName, out var moduleOpts)
+        )
+        {
+            if (!string.IsNullOrWhiteSpace(moduleOpts.MigrationConnectionString))
+                return moduleOpts.MigrationConnectionString;
+
+            if (!string.IsNullOrWhiteSpace(moduleOpts.ConnectionString))
+                return moduleOpts.ConnectionString;
+        }
+
+        return !string.IsNullOrWhiteSpace(MigrationConnectionString)
+            ? MigrationConnectionString
+            : ConnectionString;
     }
 
     /// <summary>

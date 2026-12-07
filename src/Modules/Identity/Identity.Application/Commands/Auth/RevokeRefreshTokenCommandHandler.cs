@@ -1,7 +1,9 @@
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.RowLevelSecurity;
 using Core.Domain.Abstractions;
+using Core.Domain.RowLevelSecurity;
 using Identity.Application.Abstractions;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
@@ -25,6 +27,7 @@ public sealed class RevokeRefreshTokenCommandHandler
     private readonly ICurrentUser? _currentUser;
     private readonly IJwtService? _jwtService;
     private readonly ISudoService? _sudoService;
+    private readonly IRlsElevationScope? _rlsElevation;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="RevokeRefreshTokenCommandHandler"/> class.
@@ -36,7 +39,8 @@ public sealed class RevokeRefreshTokenCommandHandler
         IAccountRevocationCache accountRevocationCache,
         ICurrentUser? currentUser = null,
         IJwtService? jwtService = null,
-        ISudoService? sudoService = null
+        ISudoService? sudoService = null,
+        IRlsElevationScope? rlsElevation = null
     )
     {
         _refreshTokenRepository = refreshTokenRepository;
@@ -46,6 +50,7 @@ public sealed class RevokeRefreshTokenCommandHandler
         _currentUser = currentUser;
         _jwtService = jwtService;
         _sudoService = sudoService;
+        _rlsElevation = rlsElevation;
     }
 
     /// <summary>
@@ -71,6 +76,14 @@ public sealed class RevokeRefreshTokenCommandHandler
                 await _sudoService.LockAsync(token.AdminId.Value, ct);
             return Result.Success();
         }
+
+        // Caller proved possession of the opaque refresh token secret above; elevate strictly
+        // to revoke that token (or its forward replacement chain) even when an authenticated
+        // caller logs out under a switched X-Tenant-Context.
+        using var rlsScope = _rlsElevation?.Begin(
+            RlsElevationReason.PreAuthLookup,
+            "RevokeRefreshTokenCommandHandler.RevokePresentedToken"
+        );
 
         var logoutApplied = await _unitOfWork.ExecuteInTransactionAsync(
             async transactionCt =>

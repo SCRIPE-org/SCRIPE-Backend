@@ -1,5 +1,6 @@
 using Core.Application.Abstractions.Seeding;
 using Core.Infrastructure.Architecture;
+using Core.Infrastructure.Database;
 using Marketplace.Infrastructure.Persistence.Seeding;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -36,7 +37,11 @@ public class MarketplaceModuleSeeder : IModuleSeeder
         if (context.Database.IsRelational())
         {
             logger.LogInformation("Applying pending Marketplace migrations...");
-            await context.Database.MigrateAsync(ct);
+            await MigratorDbContextFactory.EnsureSchemaAndMigrateAsync(
+                scope.ServiceProvider,
+                context,
+                ct
+            );
         }
 
         var isModuleActive = scope

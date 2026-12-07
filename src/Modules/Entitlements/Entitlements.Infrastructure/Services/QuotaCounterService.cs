@@ -1,4 +1,6 @@
 ﻿using Core.Application.Abstractions;
+using Core.Application.RowLevelSecurity;
+using Core.Domain.RowLevelSecurity;
 using Entitlements.Domain.Interfaces;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -219,9 +221,15 @@ public sealed partial class QuotaCounterService : IQuotaCounterService
         {
             using var scope = _serviceProvider.CreateScope();
             var repo = scope.ServiceProvider.GetRequiredService<IQuotaCounterRepository>();
+            var rlsElevation = scope.ServiceProvider.GetService<IRlsElevationScope>();
             var counter = await repo.GetAsync(tenantId, resourceType, ct);
             if (counter?.PoolRootTenantId == null)
                 return null;
+
+            using var rlsScope = rlsElevation?.Begin(
+                RlsElevationReason.PlatformCrossTenant,
+                "QuotaCounterService.GetPoolStatusAsync"
+            );
 
             var rootCounter = await repo.GetAsync(counter.PoolRootTenantId.Value, resourceType, ct);
             if (rootCounter == null || rootCounter.PoolMax == -1)

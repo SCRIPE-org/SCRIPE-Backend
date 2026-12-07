@@ -77,8 +77,7 @@ public partial class UserGroupRepository
         var distinctRoleIds = roleIds.Distinct().ToList();
 
         var existing = await context
-            .UserGroupRoles.IgnoreQueryFilters()
-            .Where(ugr => ugr.UserGroupId == groupId)
+            .UserGroupRoles.Where(ugr => ugr.UserGroupId == groupId)
             .ToListAsync(ct);
 
         var existingDict = existing.ToDictionary(e => e.RoleId);
@@ -139,8 +138,7 @@ public partial class UserGroupRepository
             .ToList();
 
         var existing = await context
-            .UserGroupRestrictions.IgnoreQueryFilters()
-            .Where(r => r.UserGroupId == groupId)
+            .UserGroupRestrictions.Where(r => r.UserGroupId == groupId)
             .ToListAsync(ct);
 
         var existingDict = existing

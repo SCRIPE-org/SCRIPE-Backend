@@ -100,7 +100,12 @@ public sealed partial class BackfillEntityFieldValuesCommandHandler
         // but a dangerous one-shot data operation re-checks server-side
         // authority in the handler too -- same idiom
         // BackfillFieldDefinitionsCommandHandler uses.
-        if (!_currentUser.IsSuperAdmin)
+        if (
+            !(
+                _currentUser.IsSystemProtectedAdmin
+                || (_currentUser.IsSuperAdmin && _currentUser.ClaimTenantId is null)
+            )
+        )
         {
             return Error.Forbidden(
                 ErrorCodes.Forbidden,

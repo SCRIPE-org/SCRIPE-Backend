@@ -1,3 +1,4 @@
+using Identity.Application.Abstractions;
 using Core.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
 
@@ -8,4 +9,5 @@ namespace Identity.Application.Queries.Signup;
 /// Returns null for unknown refs, terminal states, or hard-deleted sessions.
 /// Rate-limited on the same "signup-status" policy as GET /status.
 /// </summary>
-public sealed record ResumeSignupSessionQuery(string SignupRef) : IQuery<ResumeSessionResult?>;
+public sealed record ResumeSignupSessionQuery(string SignupRef) : IQuery<ResumeSessionResult?>,
+    IPreAuthRlsRequest;

@@ -1,4 +1,5 @@
-﻿using Core.Application.Abstractions;
+using Identity.Application.Abstractions;
+using Core.Application.Abstractions;
 using Core.Application.Caching;
 using Core.Application.Common;
 using Core.Application.Idempotency;
@@ -13,7 +14,8 @@ namespace Identity.Application.Commands.Account;
 public sealed record UpdateAccountPreferencesCommand(UpdateAccountPreferencesRequest Payload)
     : ICommand<AccountPreferencesDto>,
         IIdempotentCommand,
-        IInvalidatesCache
+        IInvalidatesCache,
+    ISovereignSelfAccountRequest
 {
     /// <summary>Gets the idempotency key for this request.</summary>
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();

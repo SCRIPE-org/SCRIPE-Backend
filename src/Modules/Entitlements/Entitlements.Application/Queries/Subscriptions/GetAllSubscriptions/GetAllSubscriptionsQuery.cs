@@ -2,6 +2,7 @@
 using Core.Application.Common;
 using Entitlements.Application.DTOs;
 using Entitlements.Application.Queries.Subscriptions.GetAllSubscriptions;
+using Entitlements.Application.Abstractions;
 
 namespace Entitlements.Application.Queries.Subscriptions.GetAllSubscriptions;
 
@@ -10,4 +11,8 @@ namespace Entitlements.Application.Queries.Subscriptions.GetAllSubscriptions;
 /// Represents the GetAllSubscriptionsQuery type.
 /// </summary>
 public sealed record GetAllSubscriptionsQuery(string? SortBy = null, string? SortDirection = null)
-    : IQuery<Result<List<GlobalSubscriptionItem>>>;
+    : IQuery<Result<List<GlobalSubscriptionItem>>>,
+        IPlatformEntitlementsRlsRequest
+{
+    string IPlatformEntitlementsRlsRequest.RequiredPlatformPermission => "subscriptions.view";
+}

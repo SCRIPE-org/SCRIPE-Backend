@@ -45,7 +45,15 @@ public sealed class RegisterDeviceCommandHandler
             return Error.Unauthorized();
         }
 
-        var existing = await _devices.GetByDeviceIdentifierAsync(request.DeviceIdentifier, ct);
+        var callerTenantId =
+            _currentUser.ClaimTenantId
+            ?? (_currentUser.ContextTenantId.HasValue ? null : _currentUser.TenantId);
+
+        var existing = await _devices.GetByDeviceIdentifierAsync(
+            request.DeviceIdentifier,
+            callerTenantId,
+            ct
+        );
         if (existing is not null)
         {
             var isOwner = _currentUser.IsAdmin
@@ -74,6 +82,7 @@ public sealed class RegisterDeviceCommandHandler
         {
             AdminId = _currentUser.IsAdmin ? _currentUser.Id : null,
             UserId = _currentUser.IsAdmin ? null : _currentUser.Id,
+            TenantId = callerTenantId,
             DeviceIdentifier = request.DeviceIdentifier,
             DeviceName = request.DeviceName,
             Platform = request.Platform,

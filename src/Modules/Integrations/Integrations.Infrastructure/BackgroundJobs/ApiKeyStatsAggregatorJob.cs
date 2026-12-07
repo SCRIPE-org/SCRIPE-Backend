@@ -1,4 +1,6 @@
 using Core.Application.Abstractions;
+using Core.Application.RowLevelSecurity;
+using Core.Domain.RowLevelSecurity;
 using Core.Infrastructure.BackgroundJobs;
 using Integrations.Domain.Entities;
 using Integrations.Infrastructure.Persistence;
@@ -16,7 +18,8 @@ namespace Integrations.Infrastructure.BackgroundJobs;
 public class ApiKeyStatsAggregatorJob(
     IntegrationsDbContext db,
     ICacheService cache,
-    ILogger<ApiKeyStatsAggregatorJob> logger
+    ILogger<ApiKeyStatsAggregatorJob> logger,
+    IRlsElevationScope? rlsElevation = null
 ) : IAutoRegisteredJob
 {
     public string JobId => "integrations-stats-aggregator";
@@ -24,6 +27,10 @@ public class ApiKeyStatsAggregatorJob(
 
     public async Task ExecuteAsync(CancellationToken ct = default)
     {
+        using var _ = rlsElevation?.Begin(
+            RlsElevationReason.BackgroundJob,
+            "ApiKeyStatsAggregatorJob cross-tenant API key stats aggregation"
+        );
         // IgnoreQueryFilters: this job runs with no HttpContext. Once IntegrationsDbContext
         // applies the tenant global filter, this would otherwise only match TenantId == null
         // keys — silently skipping stats aggregation for every real tenant's API keys.
@@ -34,6 +41,7 @@ public class ApiKeyStatsAggregatorJob(
             .Select(k => new
             {
                 k.Id,
+                k.TenantId,
                 k.TotalHits,
                 k.TotalSuccessHits,
                 k.TotalFailureHits,
@@ -95,6 +103,7 @@ public class ApiKeyStatsAggregatorJob(
                 var dayEnd = dayStart.AddDays(1);
 
                 var dayStats = await db.Set<ApiKeyUsageLog>()
+                    .IgnoreQueryFilters()
                     .Where(l =>
                         l.ApiKeyId == id && l.RequestedAt >= dayStart && l.RequestedAt < dayEnd
                     )
@@ -112,6 +121,7 @@ public class ApiKeyStatsAggregatorJob(
                     continue;
 
                 var existing = await db.Set<ApiKeyDailyStats>()
+                    .IgnoreQueryFilters()
                     .FirstOrDefaultAsync(s => s.ApiKeyId == id && s.Date == today, ct);
 
                 if (existing == null)
@@ -122,6 +132,7 @@ public class ApiKeyStatsAggregatorJob(
                             {
                                 Id = Guid.NewGuid(),
                                 ApiKeyId = id,
+                                TenantId = keyRef.TenantId,
                                 Date = today,
                                 TotalHits = dayStats.Total,
                                 SuccessHits = dayStats.Success,

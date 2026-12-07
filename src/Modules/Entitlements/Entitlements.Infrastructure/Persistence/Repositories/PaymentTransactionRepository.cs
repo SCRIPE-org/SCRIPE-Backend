@@ -1,4 +1,6 @@
 using Core.Application.Common;
+using Core.Application.RowLevelSecurity;
+using Core.Domain.RowLevelSecurity;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using Microsoft.EntityFrameworkCore;
@@ -11,18 +13,29 @@ namespace Entitlements.Infrastructure.Persistence.Repositories;
 public class PaymentTransactionRepository : IPaymentTransactionRepository
 {
     private readonly EntitlementsDbContext _db;
+    private readonly IRlsElevationScope? _rlsElevation;
 
-    public PaymentTransactionRepository(EntitlementsDbContext db)
+    public PaymentTransactionRepository(
+        EntitlementsDbContext db,
+        IRlsElevationScope? rlsElevation = null
+    )
     {
         _db = db;
+        _rlsElevation = rlsElevation;
     }
+
+    private IQueryable<PaymentTransaction> TransactionsQuery() =>
+        _rlsElevation?.CurrentReason
+            is RlsElevationReason.PlatformCrossTenant
+                or RlsElevationReason.WebhookIngress
+                or RlsElevationReason.BackgroundJob
+            ? _db.PaymentTransactions.IgnoreQueryFilters()
+            : _db.PaymentTransactions;
 
     public async Task<PaymentTransaction?> GetByIdAsync(Guid id, CancellationToken ct = default)
     {
-        return await _db.PaymentTransactions.FirstOrDefaultAsync(
-            t => t.Id == id && !t.IsDeleted,
-            ct
-        );
+        return await TransactionsQuery()
+            .FirstOrDefaultAsync(t => t.Id == id && !t.IsDeleted, ct);
     }
 
     public async Task<IReadOnlyList<PaymentTransaction>> GetByInvoiceAsync(
@@ -30,8 +43,8 @@ public class PaymentTransactionRepository : IPaymentTransactionRepository
         CancellationToken ct = default
     )
     {
-        return await _db
-            .PaymentTransactions.AsNoTracking()
+        return await TransactionsQuery()
+            .AsNoTracking()
             .Where(t => t.InvoiceId == invoiceId && !t.IsDeleted)
             .OrderByDescending(t => t.CreatedAt)
             .ToListAsync(ct);
@@ -42,8 +55,8 @@ public class PaymentTransactionRepository : IPaymentTransactionRepository
         CancellationToken ct = default
     )
     {
-        return await _db
-            .PaymentTransactions.AsNoTracking()
+        return await TransactionsQuery()
+            .AsNoTracking()
             .Where(t => t.TenantId == tenantId && !t.IsDeleted)
             .OrderByDescending(t => t.CreatedAt)
             .ToListAsync(ct);
@@ -73,7 +86,7 @@ public class PaymentTransactionRepository : IPaymentTransactionRepository
     )> GetPagedByTenantAsync(Guid? tenantId, int page, int pageSize, CancellationToken ct = default)
     {
         PaginationBounds.Normalize(ref page, ref pageSize);
-        var query = _db.PaymentTransactions.AsNoTracking().Where(t => !t.IsDeleted);
+        var query = TransactionsQuery().AsNoTracking().Where(t => !t.IsDeleted);
 
         if (tenantId.HasValue)
             query = query.Where(t => t.TenantId == tenantId.Value);

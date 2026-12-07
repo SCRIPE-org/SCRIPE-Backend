@@ -180,6 +180,9 @@ public static class ErrorCodes
     /// <summary>Cannot switch to invalid tenant context</summary>
     public const string TenantInvalidContext = "TENANT_INVALID_CONTEXT";
 
+    /// <summary>Tenant isolation policy (application write guard or database RLS) rejected the operation</summary>
+    public const string TenantIsolationViolation = "TENANT_ISOLATION_VIOLATION";
+
     // ──────────────────────────────────────────────
     //  File Operations
     // ──────────────────────────────────────────────

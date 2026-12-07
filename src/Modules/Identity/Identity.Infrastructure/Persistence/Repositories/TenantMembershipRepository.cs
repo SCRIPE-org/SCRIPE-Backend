@@ -1,4 +1,6 @@
+using Core.Domain.RowLevelSecurity;
 using Core.Infrastructure.Persistence;
+using Core.Infrastructure.RowLevelSecurity;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 using Microsoft.EntityFrameworkCore;
@@ -24,6 +26,10 @@ public class TenantMembershipRepository
         CancellationToken ct = default
     )
     {
+        using var _ = RlsElevationScope.BeginAmbient(
+            RlsElevationReason.PreAuthLookup,
+            "TenantMembershipRepository.GetActiveForAdminAsync"
+        );
         var now = DateTime.UtcNow;
         return await DbSet
             .IgnoreQueryFilters()
@@ -58,6 +64,10 @@ public class TenantMembershipRepository
         CancellationToken ct = default
     )
     {
+        using var _ = RlsElevationScope.BeginAmbient(
+            RlsElevationReason.PreAuthLookup,
+            "TenantMembershipRepository.ExistsActiveAsync"
+        );
         var now = DateTime.UtcNow;
         return await DbSet
             .IgnoreQueryFilters()

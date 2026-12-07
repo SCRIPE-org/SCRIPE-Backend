@@ -213,6 +213,7 @@ public sealed class StopImpersonationCommandHandler
         {
             Id = Guid.NewGuid(),
             AdminId = originalAdmin.Id,
+            TenantId = originalAdmin.TenantId,
             ImpersonatorAdminId = null,
             Token = refreshTokenValue,
             CreatedAt = now,

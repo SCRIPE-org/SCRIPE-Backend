@@ -12,6 +12,9 @@ public class InvoiceLineItem : AuditableEntity<Guid>
     /// <summary>The invoice this line item belongs to.</summary>
     public Guid InvoiceId { get; set; }
 
+    /// <summary>Denormalized tenant identifier (mirrors parent <see cref="Invoice.TenantId"/>) for direct Row-Level Security enforcement.</summary>
+    public Guid TenantId { get; set; }
+
     /// <summary>Description of the line item (e.g., "Professional Edition - Monthly").</summary>
     [MaxLength(500)]
     public string Description { get; set; } = string.Empty;

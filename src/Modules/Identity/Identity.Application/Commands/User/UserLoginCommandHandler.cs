@@ -256,6 +256,7 @@ public sealed partial class UserLoginCommandHandler
         {
             Id = Guid.NewGuid(),
             UserId = user.Id,
+            TenantId = user.TenantId,
             Token = refreshTokenValue,
             CreatedAt = now,
             ExpiresAt = request.StaySignedIn ? now.AddDays(7) : now.AddHours(24),

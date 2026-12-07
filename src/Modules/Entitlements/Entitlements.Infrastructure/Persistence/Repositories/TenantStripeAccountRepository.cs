@@ -1,4 +1,6 @@
 using Core.Application.Abstractions;
+using Core.Application.RowLevelSecurity;
+using Core.Domain.RowLevelSecurity;
 using Core.Domain.Specifications;
 using Core.Infrastructure.Persistence;
 using Entitlements.Domain.Entities;
@@ -16,19 +18,41 @@ public class TenantStripeAccountRepository
         ITenantStripeAccountRepository
 {
     private readonly ITenantInfoResolver? _tenantInfoResolver;
+    private readonly IRlsElevationScope? _rlsElevation;
 
     /// <summary>
     /// Initializes a new instance of <see cref="TenantStripeAccountRepository"/>.
     /// </summary>
     /// <param name="context">Entitlements database context.</param>
     /// <param name="tenantInfoResolver">Optional cross-module resolver used to exclude internal tenants from Stripe Connect account listings.</param>
+    /// <param name="rlsElevation">Optional RLS elevation scope used to lift ambient EF query filters strictly under authorized cross-tenant scopes.</param>
     public TenantStripeAccountRepository(
         EntitlementsDbContext context,
-        ITenantInfoResolver? tenantInfoResolver = null
+        ITenantInfoResolver? tenantInfoResolver = null,
+        IRlsElevationScope? rlsElevation = null
     )
         : base(context)
     {
         _tenantInfoResolver = tenantInfoResolver;
+        _rlsElevation = rlsElevation;
+    }
+
+    private bool IsElevatedForCrossTenant =>
+        _rlsElevation?.CurrentReason
+            is RlsElevationReason.PlatformCrossTenant
+                or RlsElevationReason.WebhookIngress
+                or RlsElevationReason.BackgroundJob;
+
+    private IQueryable<TenantStripeAccount> QueryNoTracking() =>
+        IsElevatedForCrossTenant ? AsNoTrackingIgnoreFilters() : AsNoTracking();
+
+    public override async Task<TenantStripeAccount?> GetByIdAsync(
+        Guid id,
+        CancellationToken ct = default
+    )
+    {
+        var query = IsElevatedForCrossTenant ? DbSet.IgnoreQueryFilters() : DbSet;
+        return await query.Where(a => !a.IsDeleted).FirstOrDefaultAsync(a => a.Id == id, ct);
     }
 
     private async Task<List<Guid>> GetInternalIdsListAsync(CancellationToken ct)
@@ -45,7 +69,7 @@ public class TenantStripeAccountRepository
         CancellationToken ct = default
     )
     {
-        return await AsNoTracking()
+        return await QueryNoTracking()
             .FirstOrDefaultAsync(a => a.TenantId == tenantId && !a.IsDeleted, ct);
     }
 
@@ -54,7 +78,7 @@ public class TenantStripeAccountRepository
         CancellationToken ct = default
     )
     {
-        return await AsNoTracking()
+        return await QueryNoTracking()
             .FirstOrDefaultAsync(a => a.StripeAccountId == stripeAccountId && !a.IsDeleted, ct);
     }
 
@@ -63,7 +87,7 @@ public class TenantStripeAccountRepository
         // No !IsDeleted filter: the DB unique index on TenantId (TenantStripeAccountConfiguration)
         // has no filter either, so it applies to soft-deleted rows too — matching here avoids
         // a DbUpdateException on insert when a tenant collides with its own soft-deleted account.
-        return await AsNoTracking().AnyAsync(a => a.TenantId == tenantId, ct);
+        return await QueryNoTracking().AnyAsync(a => a.TenantId == tenantId, ct);
     }
 
     public async Task<(IReadOnlyList<TenantStripeAccount> Items, int TotalCount)> GetPagedAsync(
@@ -75,7 +99,7 @@ public class TenantStripeAccountRepository
     )
     {
         var internalIds = await GetInternalIdsListAsync(ct);
-        var query = AsNoTracking().Where(a => !a.IsDeleted);
+        var query = QueryNoTracking().Where(a => !a.IsDeleted);
         if (internalIds.Count > 0)
             query = query.Where(a => !internalIds.Contains(a.TenantId));
 
@@ -107,7 +131,7 @@ public class TenantStripeAccountRepository
     )> GetAccountStatusCountsAsync(CancellationToken ct = default)
     {
         var internalIds = await GetInternalIdsListAsync(ct);
-        var query = AsNoTracking().Where(a => !a.IsDeleted);
+        var query = QueryNoTracking().Where(a => !a.IsDeleted);
         if (internalIds.Count > 0)
             query = query.Where(a => !internalIds.Contains(a.TenantId));
 

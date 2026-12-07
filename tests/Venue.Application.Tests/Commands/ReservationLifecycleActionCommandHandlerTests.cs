@@ -599,6 +599,7 @@ public sealed class ReservationLifecycleActionCommandHandlerTests
 
         public Fixture(ReservationStatus source, bool allowScope = true)
         {
+            UnitOfWork.ConfigureExecuteInTransaction<Result<ReservationLifecycleActionResult>>();
             Scope = allowScope
                 ? VenueOperationalScopeGuardTestDouble.Allow()
                 : VenueOperationalScopeGuardTestDouble.Deny();

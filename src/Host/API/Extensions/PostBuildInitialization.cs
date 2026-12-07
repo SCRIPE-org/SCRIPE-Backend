@@ -197,6 +197,23 @@ public static class PostBuildInitialization
             return;
         }
 
+        var dbOptions = sp.GetService<IOptions<Core.Infrastructure.Database.DatabaseOptions>>()?.Value;
+        var hasDedicatedMigrationConn =
+            dbOptions is not null
+            && !string.IsNullOrWhiteSpace(dbOptions.MigrationConnectionString)
+            && !string.Equals(
+                dbOptions.MigrationConnectionString,
+                dbOptions.ConnectionString,
+                StringComparison.Ordinal
+            );
+
+        if (hasDedicatedMigrationConn)
+        {
+            startupLogger.LogInformation(
+                "Using Database:MigrationConnectionString for startup schema and outbox DDL initialization."
+            );
+        }
+
         startupLogger.LogDebug(
             "Found {Count} context types in OutboxContextRegistry.",
             registry.ContextTypes.Count
@@ -216,6 +233,13 @@ public static class PostBuildInitialization
                         contextType.Name
                     );
                 }
+            }
+            catch (Exception ex) when (Core.Infrastructure.Database.BaseDbContext.IsLeastPrivilegeDdlDenied(ex))
+            {
+                startupLogger.LogInformation(
+                    "Skipping startup schema DDL for {ContextType}: runtime connects with least-privilege RLS role without Database:MigrationConnectionString.",
+                    contextType.Name
+                );
             }
             catch (Exception ex)
             {
@@ -237,6 +261,12 @@ public static class PostBuildInitialization
                     "Ensured outbox and inbox tables exist across all module schemas."
                 );
             }
+            catch (Exception ex) when (Core.Infrastructure.Database.BaseDbContext.IsLeastPrivilegeDdlDenied(ex))
+            {
+                startupLogger.LogInformation(
+                    "Skipping startup outbox table DDL: runtime connects with least-privilege RLS role without Database:MigrationConnectionString."
+                );
+            }
             catch (Exception ex)
             {
                 startupLogger.LogWarning(
@@ -245,6 +275,11 @@ public static class PostBuildInitialization
                 );
             }
         }
+
+        BackgroundJobsConfiguration.EnsureHangfireSchemaIfConfigured(
+            app.Configuration,
+            startupLogger
+        );
         startupLogger.LogDebug("Completed InitializeDatabaseSchemasAsync.");
         return;
     }

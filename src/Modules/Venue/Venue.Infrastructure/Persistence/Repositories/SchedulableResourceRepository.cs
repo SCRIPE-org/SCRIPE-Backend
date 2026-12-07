@@ -205,7 +205,6 @@ public class SchedulableResourceRepository
     ) =>
         await Context
             .Set<Reservation>()
-            .IgnoreQueryFilters()
             .AsNoTracking()
             .AnyAsync(r => r.ResourceId == schedulableResourceId, ct);
 

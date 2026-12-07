@@ -1,4 +1,6 @@
+using Core.Domain.RowLevelSecurity;
 using Core.Infrastructure.BackgroundJobs;
+using Core.Infrastructure.RowLevelSecurity;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Quartz;
@@ -60,6 +62,10 @@ public sealed partial class QuartzRecurringJobAdapter : IJob
 
         try
         {
+            using var _ = RlsElevationScope.BeginAmbient(
+                RlsElevationReason.BackgroundJob,
+                $"QuartzRecurringJobAdapter:{jobId}"
+            );
             await job.ExecuteAsync(context.CancellationToken);
             LogCompletedJob(_logger, jobId);
         }

@@ -18,7 +18,7 @@ namespace Compliance.Infrastructure.Migrations.Oracle
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("COMPLIANCE")
-                .HasAnnotation("ProductVersion", "10.0.14")
+                .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             OracleModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -729,7 +729,14 @@ namespace Compliance.Infrastructure.Migrations.Oracle
                         .HasColumnType("TIMESTAMP")
                         .HasColumnName("STARTED_AT");
 
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANT_ID");
+
                     b.HasKey("Id");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("IX_dsr_mod_exec_tenant_id");
 
                     b.HasIndex("DataSubjectRequestId", "ModuleName")
                         .IsUnique();
@@ -797,6 +804,10 @@ namespace Compliance.Infrastructure.Migrations.Oracle
                         .HasColumnType("TIMESTAMP")
                         .HasColumnName("OCCURRED_AT");
 
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANT_ID");
+
                     b.Property<int>("ToStatus")
                         .HasColumnType("NUMBER(10)")
                         .HasColumnName("TO_STATUS");
@@ -804,6 +815,9 @@ namespace Compliance.Infrastructure.Migrations.Oracle
                     b.HasKey("Id");
 
                     b.HasIndex("DataSubjectRequestId");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("IX_dsr_status_hist_tenant_id");
 
                     b.ToTable("DSR_STATUS_HISTORIES", "COMPLIANCE");
                 });

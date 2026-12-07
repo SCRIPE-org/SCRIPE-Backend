@@ -1,4 +1,7 @@
+using Core.Application.RowLevelSecurity;
+using Core.Domain.RowLevelSecurity;
 using Core.Infrastructure.BackgroundJobs;
+using Core.Infrastructure.RowLevelSecurity;
 using DataTransfer.Application.Abstractions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -28,6 +31,16 @@ public sealed class DataTransferJobProcessorJob : IAutoRegisteredJob
     public async Task ExecuteAsync(CancellationToken ct = default)
     {
         using var scope = _serviceProvider.CreateScope();
+        var rlsElevation = scope.ServiceProvider.GetService<IRlsElevationScope>();
+        using var rlsScope =
+            rlsElevation?.Begin(
+                RlsElevationReason.BackgroundJob,
+                "DataTransferJobProcessorJob.Execute"
+            )
+            ?? RlsElevationScope.BeginAmbient(
+                RlsElevationReason.BackgroundJob,
+                "DataTransferJobProcessorJob.Execute"
+            );
         var orchestrator = scope.ServiceProvider.GetRequiredService<IDataExchangeOrchestrator>();
         var processed = await orchestrator.ProcessPendingJobsAsync(ct);
         if (processed > 0)

@@ -30,6 +30,7 @@ public sealed class RequestBookingCommandHandlerTests
 
     public RequestBookingCommandHandlerTests()
     {
+        _unitOfWork.ConfigureExecuteInTransaction<Result<string>>();
         _currentUser.EffectiveTenantId.Returns(_tenantId);
         _currentUser.HasPermission("booking-requests.create").Returns(true);
         _idEncryption.TryDecrypt("encrypted-reservation-id").Returns(_reservationId);

@@ -1,4 +1,6 @@
 using Core.Application.Abstractions;
+using Core.Application.RowLevelSecurity;
+using Core.Domain.RowLevelSecurity;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Enums;
 using Entitlements.Domain.Interfaces;
@@ -15,16 +17,19 @@ public class SubscriptionDashboardProviderImpl : ISubscriptionDashboardProvider
     private readonly ISubscriptionRepository _subscriptionRepo;
     private readonly ICurrentUser _currentUser;
     private readonly ITenantInfoResolver? _tenantInfoResolver;
+    private readonly IRlsElevationScope? _rlsElevation;
 
     public SubscriptionDashboardProviderImpl(
         ISubscriptionRepository subscriptionRepo,
         ICurrentUser currentUser,
-        ITenantInfoResolver? tenantInfoResolver = null
+        ITenantInfoResolver? tenantInfoResolver = null,
+        IRlsElevationScope? rlsElevation = null
     )
     {
         _subscriptionRepo = subscriptionRepo;
         _currentUser = currentUser;
         _tenantInfoResolver = tenantInfoResolver;
+        _rlsElevation = rlsElevation;
     }
 
     public async Task<SubscriptionKpiDto> GetKpisAsync(
@@ -40,6 +45,9 @@ public class SubscriptionDashboardProviderImpl : ISubscriptionDashboardProvider
                 return new SubscriptionKpiDto(0m, 0, 0);
             }
 
+            // Hierarchy / scoped tenant list from authorized DataScopeService:
+            // use read-only RlsHierarchyScope so PostgreSQL app.allowed_tenant_ids covers all listed tenants.
+            using var hierarchyScope = RlsHierarchyScope.Begin(tenantIds);
             allActive = await _subscriptionRepo.GetActiveByTenantIdsAsync(tenantIds, ct);
         }
         else
@@ -56,10 +64,20 @@ public class SubscriptionDashboardProviderImpl : ISubscriptionDashboardProvider
                 );
             }
             else if (
-                _currentUser.IsSystemProtectedAdmin
-                || _currentUser.HasPermission("dashboard.view_system")
+                _currentUser.IsAuthenticated
+                && _currentUser.IsAdmin
+                && _currentUser.ClaimTenantId is null
+                && !_currentUser.IsMembershipContext
+                && (
+                    _currentUser.IsSystemProtectedAdmin
+                    || _currentUser.HasPermission("dashboard.view_system")
+                )
             )
             {
+                using var rlsScope = _rlsElevation?.Begin(
+                    RlsElevationReason.PlatformCrossTenant,
+                    "SubscriptionDashboardProviderImpl.GetKpisAsync"
+                );
                 allActive = await _subscriptionRepo.GetAllActiveAsync(ct);
             }
             else

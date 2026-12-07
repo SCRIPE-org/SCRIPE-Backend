@@ -13,6 +13,7 @@ public class DsrStatusHistoryConfiguration : IEntityTypeConfiguration<DsrStatusH
     {
         builder.HasKey(e => e.Id);
         builder.Property(x => x.Notes).HasMaxLength(1000);
+        builder.HasIndex(x => x.TenantId).HasDatabaseName("IX_dsr_status_hist_tenant_id");
 
         builder
             .HasOne(x => x.DataSubjectRequest)

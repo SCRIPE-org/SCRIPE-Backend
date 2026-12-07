@@ -3,8 +3,10 @@ using Core.Application.Abstractions;
 using Core.Application.Abstractions.Payment;
 using Core.Application.Common;
 using Core.Application.Helpers;
+using Core.Application.RowLevelSecurity;
 using Core.Application.Settings;
 using Core.Domain.Enums;
+using Core.Domain.RowLevelSecurity;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.Commands.Subscriptions;
 using Entitlements.Application.Constants;
@@ -33,6 +35,8 @@ public sealed class CreateSignupCheckoutSessionCommandHandler
     private readonly SignupSettings _signupSettings;
     private readonly BrandingSettings _brandingSettings;
     private readonly ILogger<CreateSignupCheckoutSessionCommandHandler> _logger;
+    private readonly ICurrentUser? _currentUser;
+    private readonly IRlsElevationScope? _rlsElevation;
 
     public CreateSignupCheckoutSessionCommandHandler(
         IPendingSignupSessionRepository sessionRepo,
@@ -43,7 +47,9 @@ public sealed class CreateSignupCheckoutSessionCommandHandler
         IEntitlementsUnitOfWork unitOfWork,
         IOptions<SignupSettings> signupSettings,
         IOptions<BrandingSettings> brandingSettings,
-        ILogger<CreateSignupCheckoutSessionCommandHandler> logger
+        ILogger<CreateSignupCheckoutSessionCommandHandler> logger,
+        ICurrentUser? currentUser = null,
+        IRlsElevationScope? rlsElevation = null
     )
     {
         _sessionRepo = sessionRepo;
@@ -55,6 +61,8 @@ public sealed class CreateSignupCheckoutSessionCommandHandler
         _signupSettings = signupSettings.Value;
         _brandingSettings = brandingSettings.Value;
         _logger = logger;
+        _currentUser = currentUser;
+        _rlsElevation = rlsElevation;
     }
 
     public async Task<Result<CreateSignupCheckoutSessionResponse>> Handle(
@@ -62,6 +70,14 @@ public sealed class CreateSignupCheckoutSessionCommandHandler
         CancellationToken ct
     )
     {
+        // PendingSignupSession is PlatformOnly under DB-RLS; elevate strictly for anonymous
+        // direct-signup checkout session creation.
+        using var rlsScope = _currentUser?.IsAuthenticated == true
+            ? null
+            : _rlsElevation?.Begin(
+                RlsElevationReason.PreAuthLookup,
+                "CreateSignupCheckoutSessionCommandHandler.Handle"
+            );
         var editionId = _idEncryption.TryDecrypt(request.EditionId);
         if (editionId is null)
             return Error.Validation(

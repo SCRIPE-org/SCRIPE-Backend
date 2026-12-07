@@ -192,6 +192,7 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
         {
             Id = Guid.NewGuid(),
             AdminId = admin.Id,
+            TenantId = admin.TenantId,
             Token = refreshTokenValue,
             CreatedAt = now,
             ExpiresAt = request.StaySignedIn ? now.AddDays(7) : now.AddHours(24),

@@ -23,16 +23,19 @@ public class RequestLoggingMiddleware
     private readonly RequestDelegate _next;
     private readonly ILogger<RequestLoggingMiddleware> _logger;
     private readonly AuditOptions _auditOptions;
+    private readonly IServiceScopeFactory? _scopeFactory;
 
     public RequestLoggingMiddleware(
         RequestDelegate next,
         ILogger<RequestLoggingMiddleware> logger,
-        IOptions<AuditOptions> auditOptions
+        IOptions<AuditOptions> auditOptions,
+        IServiceScopeFactory? scopeFactory = null
     )
     {
         _next = next;
         _logger = logger;
         _auditOptions = auditOptions.Value;
+        _scopeFactory = scopeFactory;
     }
 
     public async Task InvokeAsync(HttpContext context, IAuditService auditService)
@@ -83,6 +86,16 @@ public class RequestLoggingMiddleware
             var statusCode = context.Response.StatusCode;
             var elapsedMs = stopwatch.ElapsedMilliseconds;
 
+            // Capture EffectiveTenantId (honors X-Tenant-Context) and identity before scope disposal.
+            var currentUser = context.RequestServices?.GetService<ICurrentUser>();
+            if (currentUser is not null)
+            {
+                tenantId = currentUser.EffectiveTenantId ?? tenantId;
+                userId ??= currentUser.Id;
+                username ??= currentUser.Username;
+                isAdmin = isAdmin || currentUser.IsAdmin;
+            }
+
             // Only log if: (a) not a successful GET, or (b) GET logging is enabled
             var isSuccessfulGet =
                 method.Equals("GET", StringComparison.OrdinalIgnoreCase) && statusCode < 400;
@@ -111,12 +124,27 @@ public class RequestLoggingMiddleware
                     Timestamp = DateTime.UtcNow,
                 };
 
-                // Fire and forget — all values are already captured, no HttpContext access needed
+                var scopeFactory =
+                    _scopeFactory ?? context.RequestServices?.GetService<IServiceScopeFactory>();
+
+                // Fire and forget — open a fresh DI scope instead of capturing the request-scoped IAuditService
                 _ = Task.Run(async () =>
                 {
                     try
                     {
-                        await auditService.WriteLogAsync(log);
+                        if (scopeFactory is not null)
+                        {
+                            using var scope = scopeFactory.CreateScope();
+                            var scopedAudit = scope.ServiceProvider.GetService<IAuditService>();
+                            if (scopedAudit is not null)
+                            {
+                                await scopedAudit.WriteLogAsync(log);
+                            }
+                        }
+                        else
+                        {
+                            await auditService.WriteLogAsync(log);
+                        }
                     }
                     catch (Exception ex)
                     {

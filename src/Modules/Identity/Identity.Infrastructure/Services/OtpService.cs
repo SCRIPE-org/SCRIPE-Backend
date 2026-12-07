@@ -1,5 +1,7 @@
 using System.Text;
 using Core.Domain.Abstractions;
+using Core.Domain.RowLevelSecurity;
+using Core.Infrastructure.RowLevelSecurity;
 using Identity.Application.Abstractions;
 using Identity.Domain.Entities;
 using Identity.Domain.Enums;
@@ -73,6 +75,10 @@ public sealed partial class OtpService : IOtpService
     )
     {
         email = email.Trim().ToLowerInvariant();
+        using var rlsScope = RlsElevationScope.BeginAmbient(
+            RlsElevationReason.PreAuthLookup,
+            "OtpService.GenerateOtpWithMetadataAsync"
+        );
         await _otpRepository.InvalidateAllAsync(email, (int)purpose, ct);
 
         var code = GenerateCode(_settings.CodeLength);
@@ -192,11 +198,15 @@ public sealed partial class OtpService : IOtpService
     )
     {
         email = email.Trim().ToLowerInvariant();
+        using var rlsScope = RlsElevationScope.BeginAmbient(
+            RlsElevationReason.PreAuthLookup,
+            "OtpService.InvalidateAllOtpsAsync"
+        );
         await _otpRepository.InvalidateAllAsync(email, (int)purpose, ct);
         await _unitOfWork.SaveChangesAsync(ct);
     }
 
-    private Task<OtpVerificationResult> EvaluateOtpAsync(
+    private async Task<OtpVerificationResult> EvaluateOtpAsync(
         string email,
         string code,
         OtpPurpose purpose,
@@ -205,7 +215,11 @@ public sealed partial class OtpService : IOtpService
     )
     {
         email = email.Trim().ToLowerInvariant();
-        return _unitOfWork.ExecuteInTransactionAsync(
+        using var rlsScope = RlsElevationScope.BeginAmbient(
+            RlsElevationReason.PreAuthLookup,
+            "OtpService.EvaluateOtpAsync"
+        );
+        return await _unitOfWork.ExecuteInTransactionAsync(
             async transactionCt =>
             {
                 var otp = await _otpRepository.GetLatestValidAsync(

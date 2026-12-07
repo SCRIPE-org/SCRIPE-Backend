@@ -63,7 +63,12 @@ public sealed class ReconcileEntityFieldValuesQueryHandler
         CancellationToken ct
     )
     {
-        if (!_currentUser.IsSuperAdmin)
+        if (
+            !(
+                _currentUser.IsSystemProtectedAdmin
+                || (_currentUser.IsSuperAdmin && _currentUser.ClaimTenantId is null)
+            )
+        )
         {
             return Error.Forbidden(
                 ErrorCodes.Forbidden,

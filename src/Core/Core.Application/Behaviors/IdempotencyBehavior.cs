@@ -1,3 +1,4 @@
+using System.Data.Common;
 using System.Reflection;
 using System.Text.Json;
 using AstraFlow.Mediator;
@@ -5,7 +6,10 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Idempotency;
 using Core.Application.Localization;
+using Core.Application.RowLevelSecurity;
 using Core.Domain.Entities;
+using Core.Domain.Exceptions;
+using Core.Domain.RowLevelSecurity;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -169,17 +173,28 @@ public sealed class IdempotencyBehavior<TRequest, TResponse>
         );
 
         // 5b. Fallback to durable L2 store on L1 cache miss (survives cache eviction/restart)
+        var rlsElevation = _serviceProvider.GetService<IRlsElevationScope>();
+        var isAnonymous = currentUser?.IsAuthenticated != true;
         if (existingReceipt is null)
         {
             var durableStore = _serviceProvider.GetService<IDurableIdempotencyReceiptStore>();
             if (durableStore is not null)
             {
-                existingReceipt = await durableStore.GetReceiptAsync(
-                    tenantScope,
-                    operationScope,
-                    keyHash,
-                    cancellationToken
-                );
+                using (
+                    BeginAnonymousReceiptScope(
+                        rlsElevation,
+                        isAnonymous,
+                        "IdempotencyBehavior.DurableGetReceipt"
+                    )
+                )
+                {
+                    existingReceipt = await durableStore.GetReceiptAsync(
+                        tenantScope,
+                        operationScope,
+                        keyHash,
+                        cancellationToken
+                    );
+                }
 
                 if (
                     existingReceipt is not null
@@ -317,6 +332,11 @@ public sealed class IdempotencyBehavior<TRequest, TResponse>
                     {
                         try
                         {
+                            using var saveRlsScope = BeginAnonymousReceiptScope(
+                                rlsElevation,
+                                isAnonymous,
+                                "IdempotencyBehavior.DurableSaveReceipt"
+                            );
                             await durableStore.SaveReceiptAsync(
                                 tenantScope,
                                 receipt,
@@ -325,6 +345,11 @@ public sealed class IdempotencyBehavior<TRequest, TResponse>
                         }
                         catch (Exception ex)
                         {
+                            if (IsRlsOrPermissionViolation(ex))
+                            {
+                                throw;
+                            }
+
                             // Unique constraint violation or concurrency collision on durable store
                             // Fallback race recovery: receipt is safely in L1 cache, log diagnostic warning (matching CRM SaveWithRaceRecovery pattern)
                             _logger.LogWarning(
@@ -371,6 +396,8 @@ public sealed class IdempotencyBehavior<TRequest, TResponse>
         var currentUser = _serviceProvider.GetService<ICurrentUser>();
         var encryptionService = _serviceProvider.GetService<IIdEncryptionService>();
         var cacheService = _serviceProvider.GetService<ICacheService>();
+        var rlsElevation = _serviceProvider.GetService<IRlsElevationScope>();
+        var isAnonymous = currentUser?.IsAuthenticated != true;
 
         var tenantId = currentUser?.EffectiveTenantId ?? currentUser?.TenantId ?? Guid.Empty;
         var (actorKey, hasStableSubject) = ResolveActorScope(
@@ -402,17 +429,27 @@ public sealed class IdempotencyBehavior<TRequest, TResponse>
         }
 
         // 2. Transaction 1: Claim-First Insert (Autonomous short Claim TX)
-        var existing = await receiptSet
-            .IgnoreQueryFilters()
-            .AsNoTracking()
-            .FirstOrDefaultAsync(
-                r =>
-                    r.TenantId == tenantId
-                    && r.ActorKey == actorKey
-                    && r.Operation == operation
-                    && r.KeyHash == keyHash,
-                cancellationToken
-            );
+        ModuleIdempotencyReceipt? existing;
+        using (
+            BeginAnonymousReceiptScope(
+                rlsElevation,
+                isAnonymous,
+                "IdempotencyBehavior.ClaimLookup"
+            )
+        )
+        {
+            existing = await receiptSet
+                .IgnoreQueryFilters()
+                .AsNoTracking()
+                .FirstOrDefaultAsync(
+                    r =>
+                        r.TenantId == tenantId
+                        && r.ActorKey == actorKey
+                        && r.Operation == operation
+                        && r.KeyHash == keyHash,
+                    cancellationToken
+                );
+        }
 
         if (existing is not null)
         {
@@ -427,15 +464,33 @@ public sealed class IdempotencyBehavior<TRequest, TResponse>
                 }
 
                 // Stale lease: takeover expired claim
-                var staleClaim = await receiptSet.FindAsync([existing.Id], cancellationToken);
-                if (
-                    staleClaim is not null
-                    && staleClaim.Status == IdempotencyReceiptStatus.InProgress
+                ModuleIdempotencyReceipt? staleClaim;
+                using (
+                    BeginAnonymousReceiptScope(
+                        rlsElevation,
+                        isAnonymous,
+                        "IdempotencyBehavior.StaleLeaseTakeover"
+                    )
                 )
                 {
-                    staleClaim.LeaseExpiresAtUtc = DateTime.UtcNow.AddMinutes(2);
-                    staleClaim.PayloadHash = payloadHash;
-                    await moduleContext.SaveChangesAsync(cancellationToken);
+                    staleClaim = await receiptSet.FindAsync([existing.Id], cancellationToken);
+                    if (
+                        staleClaim is not null
+                        && staleClaim.Status == IdempotencyReceiptStatus.InProgress
+                    )
+                    {
+                        staleClaim.LeaseExpiresAtUtc = DateTime.UtcNow.AddMinutes(2);
+                        staleClaim.PayloadHash = payloadHash;
+                        await moduleContext.SaveChangesAsync(cancellationToken);
+                    }
+                    else
+                    {
+                        staleClaim = null;
+                    }
+                }
+
+                if (staleClaim is not null)
+                {
                     return await ExecuteBusinessTransactionAsync(
                         moduleContext,
                         receiptSet,
@@ -446,6 +501,8 @@ public sealed class IdempotencyBehavior<TRequest, TResponse>
                         encryptionService,
                         cacheService,
                         idempotencyContext,
+                        rlsElevation,
+                        isAnonymous,
                         cancellationToken
                     );
                 }
@@ -477,23 +534,44 @@ public sealed class IdempotencyBehavior<TRequest, TResponse>
         receiptSet.Add(claim);
         try
         {
+            using var claimScope = BeginAnonymousReceiptScope(
+                rlsElevation,
+                isAnonymous,
+                "IdempotencyBehavior.ClaimInsert"
+            );
             await moduleContext.SaveChangesAsync(cancellationToken);
         }
-        catch (DbUpdateException)
+        catch (DbUpdateException ex)
         {
+            if (IsRlsOrPermissionViolation(ex))
+            {
+                moduleContext.Entry(claim).State = EntityState.Detached;
+                throw;
+            }
+
             moduleContext.Entry(claim).State = EntityState.Detached;
 
-            var raced = await receiptSet
-                .IgnoreQueryFilters()
-                .AsNoTracking()
-                .FirstOrDefaultAsync(
-                    r =>
-                        r.TenantId == tenantId
-                        && r.ActorKey == actorKey
-                        && r.Operation == operation
-                        && r.KeyHash == keyHash,
-                    cancellationToken
-                );
+            ModuleIdempotencyReceipt? raced;
+            using (
+                BeginAnonymousReceiptScope(
+                    rlsElevation,
+                    isAnonymous,
+                    "IdempotencyBehavior.ClaimRaceLookup"
+                )
+            )
+            {
+                raced = await receiptSet
+                    .IgnoreQueryFilters()
+                    .AsNoTracking()
+                    .FirstOrDefaultAsync(
+                        r =>
+                            r.TenantId == tenantId
+                            && r.ActorKey == actorKey
+                            && r.Operation == operation
+                            && r.KeyHash == keyHash,
+                        cancellationToken
+                    );
+            }
 
             if (raced is not null)
             {
@@ -519,6 +597,8 @@ public sealed class IdempotencyBehavior<TRequest, TResponse>
             encryptionService,
             cacheService,
             idempotencyContext,
+            rlsElevation,
+            isAnonymous,
             cancellationToken
         );
     }
@@ -533,6 +613,8 @@ public sealed class IdempotencyBehavior<TRequest, TResponse>
         IIdEncryptionService? encryptionService,
         ICacheService? cacheService,
         IIdempotencyContext? idempotencyContext,
+        IRlsElevationScope? rlsElevation,
+        bool isAnonymous,
         CancellationToken cancellationToken
     )
     {
@@ -557,19 +639,33 @@ public sealed class IdempotencyBehavior<TRequest, TResponse>
                         hasStableSubject,
                         encryptionService,
                         cacheService,
+                        rlsElevation,
+                        isAnonymous,
                         cancellationToken
                     );
                 }
                 else if (response is Result { IsSuccess: false })
                 {
-                    await ReleaseClaimAsync(moduleContext, claim.Id, cancellationToken);
+                    await ReleaseClaimAsync(
+                        moduleContext,
+                        claim.Id,
+                        rlsElevation,
+                        isAnonymous,
+                        cancellationToken
+                    );
                 }
 
                 return response;
             }
             catch (Exception)
             {
-                await ReleaseClaimAsync(moduleContext, claim.Id, CancellationToken.None);
+                await ReleaseClaimAsync(
+                    moduleContext,
+                    claim.Id,
+                    rlsElevation,
+                    isAnonymous,
+                    CancellationToken.None
+                );
                 throw;
             }
         }
@@ -608,6 +704,8 @@ public sealed class IdempotencyBehavior<TRequest, TResponse>
                             hasStableSubject,
                             encryptionService,
                             cacheService,
+                            rlsElevation,
+                            isAnonymous,
                             cancellationToken
                         );
 
@@ -625,7 +723,13 @@ public sealed class IdempotencyBehavior<TRequest, TResponse>
 
                         if (response is Result { IsSuccess: false })
                         {
-                            await ReleaseClaimAsync(moduleContext, claim.Id, cancellationToken);
+                            await ReleaseClaimAsync(
+                                moduleContext,
+                                claim.Id,
+                                rlsElevation,
+                                isAnonymous,
+                                cancellationToken
+                            );
                         }
                     }
 
@@ -637,7 +741,13 @@ public sealed class IdempotencyBehavior<TRequest, TResponse>
                     {
                         await transaction.RollbackAsync(CancellationToken.None);
                     }
-                    await ReleaseClaimAsync(moduleContext, claim.Id, CancellationToken.None);
+                    await ReleaseClaimAsync(
+                        moduleContext,
+                        claim.Id,
+                        rlsElevation,
+                        isAnonymous,
+                        CancellationToken.None
+                    );
                     throw;
                 }
             });
@@ -663,6 +773,8 @@ public sealed class IdempotencyBehavior<TRequest, TResponse>
                         hasStableSubject,
                         encryptionService,
                         cacheService,
+                        rlsElevation,
+                        isAnonymous,
                         cancellationToken
                     );
                 }
@@ -670,7 +782,13 @@ public sealed class IdempotencyBehavior<TRequest, TResponse>
                 {
                     if (response is Result { IsSuccess: false })
                     {
-                        await ReleaseClaimAsync(moduleContext, claim.Id, cancellationToken);
+                        await ReleaseClaimAsync(
+                            moduleContext,
+                            claim.Id,
+                            rlsElevation,
+                            isAnonymous,
+                            cancellationToken
+                        );
                     }
                 }
 
@@ -678,7 +796,13 @@ public sealed class IdempotencyBehavior<TRequest, TResponse>
             }
             catch (Exception)
             {
-                await ReleaseClaimAsync(moduleContext, claim.Id, CancellationToken.None);
+                await ReleaseClaimAsync(
+                    moduleContext,
+                    claim.Id,
+                    rlsElevation,
+                    isAnonymous,
+                    CancellationToken.None
+                );
                 throw;
             }
         }
@@ -693,6 +817,8 @@ public sealed class IdempotencyBehavior<TRequest, TResponse>
         bool hasStableSubject,
         IIdEncryptionService? encryptionService,
         ICacheService? cacheService,
+        IRlsElevationScope? rlsElevation,
+        bool isAnonymous,
         CancellationToken cancellationToken
     )
     {
@@ -733,7 +859,16 @@ public sealed class IdempotencyBehavior<TRequest, TResponse>
         }
         moduleContext.Entry(claim).State = EntityState.Modified;
 
-        await moduleContext.SaveChangesAsync(cancellationToken);
+        using (
+            BeginAnonymousReceiptScope(
+                rlsElevation,
+                isAnonymous,
+                "IdempotencyBehavior.CommitCompletion"
+            )
+        )
+        {
+            await moduleContext.SaveChangesAsync(cancellationToken);
+        }
 
         if (cacheService is not null && isCacheable && !string.IsNullOrWhiteSpace(rawSnapshotJson))
         {
@@ -761,11 +896,18 @@ public sealed class IdempotencyBehavior<TRequest, TResponse>
     private static async Task ReleaseClaimAsync(
         DbContext context,
         Guid claimId,
+        IRlsElevationScope? rlsElevation,
+        bool isAnonymous,
         CancellationToken cancellationToken
     )
     {
         try
         {
+            using var releaseScope = BeginAnonymousReceiptScope(
+                rlsElevation,
+                isAnonymous,
+                "IdempotencyBehavior.ReleaseClaim"
+            );
             context.ChangeTracker.Clear();
             var receiptSet = context.Set<ModuleIdempotencyReceipt>();
             var existing = await receiptSet.FindAsync([claimId], cancellationToken);
@@ -779,6 +921,56 @@ public sealed class IdempotencyBehavior<TRequest, TResponse>
         {
             // Suppress release exception to preserve original error
         }
+    }
+
+    private static IDisposable? BeginAnonymousReceiptScope(
+        IRlsElevationScope? rlsElevation,
+        bool isAnonymous,
+        string operation
+    ) => isAnonymous ? rlsElevation?.Begin(RlsElevationReason.PreAuthLookup, operation) : null;
+
+    internal static bool IsRlsOrPermissionViolation(Exception exception)
+    {
+        for (Exception? current = exception; current is not null; current = current.InnerException)
+        {
+            if (current is TenantIsolationViolationException)
+                return true;
+
+            if (
+                current is DbException dbEx
+                && string.Equals(dbEx.SqlState, "42501", StringComparison.Ordinal)
+            )
+            {
+                return true;
+            }
+
+            // SQL Server RLS BLOCK predicate (33504) or Oracle VPD policy violation (ORA-28115)
+            var numberProp = current.GetType().GetProperty("Number");
+            if (
+                numberProp?.PropertyType == typeof(int)
+                && numberProp.GetValue(current) is int providerErrorNumber
+                && providerErrorNumber is 33504 or 28115
+            )
+            {
+                return true;
+            }
+
+            if (
+                !string.IsNullOrEmpty(current.Message)
+                && (
+                    current.Message.Contains(
+                        "row-level security policy",
+                        StringComparison.OrdinalIgnoreCase
+                    )
+                    || current.Message.Contains("ORA-28115", StringComparison.OrdinalIgnoreCase)
+                )
+            )
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static TResponse HandleExistingReceipt(

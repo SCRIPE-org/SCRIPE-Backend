@@ -4,7 +4,9 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Core.Application.RowLevelSecurity;
 using Core.Application.Settings;
+using Core.Domain.RowLevelSecurity;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Configuration;
@@ -28,6 +30,7 @@ public sealed class CreateOAuthApplicationCommandHandler
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly BrandingSettings _brandingSettings;
     private readonly bool _allowHttpRedirectUris;
+    private readonly IRlsElevationScope? _rlsElevation;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="CreateOAuthApplicationCommandHandler"/> class.
@@ -40,7 +43,8 @@ public sealed class CreateOAuthApplicationCommandHandler
         IOAuthApplicationRepository repository,
         IIdentityUnitOfWork unitOfWork,
         IOptions<BrandingSettings> brandingSettings,
-        IConfiguration? configuration = null
+        IConfiguration? configuration = null,
+        IRlsElevationScope? rlsElevation = null
     )
     {
         _applicationManager = applicationManager;
@@ -53,6 +57,7 @@ public sealed class CreateOAuthApplicationCommandHandler
         _allowHttpRedirectUris = OAuthApplicationValidationHelper.IsDevelopmentEnvironment(
             configuration
         );
+        _rlsElevation = rlsElevation;
     }
 
     /// <summary>
@@ -218,11 +223,20 @@ public sealed class CreateOAuthApplicationCommandHandler
                 (request.RefreshTokenLifetimeDays ?? 14).ToString()
             );
 
-        // Let OpenIddict create the application (it maps the entity and hash internally)
-        var application = await _applicationManager.CreateAsync(descriptor, ct);
-
-        // Use reflection or the manager to extract the unencrypted entity ID to return
-        var appId = await _applicationManager.GetIdAsync(application, ct);
+        // OpenIddict's EF Core application store is classified as PlatformOnly. Elevate ONLY the
+        // OpenIddict store write after quota and uniqueness checks succeed, and dispose BEFORE
+        // saving our tenant-scoped OAuthApplication mirror entity.
+        string? appId;
+        using (
+            _rlsElevation?.Begin(
+                RlsElevationReason.PlatformCrossTenant,
+                "CreateOAuthApplication.OpenIddictStore"
+            )
+        )
+        {
+            var application = await _applicationManager.CreateAsync(descriptor, ct);
+            appId = await _applicationManager.GetIdAsync(application, ct);
+        }
 
         // Mirror the creation in our custom domain table so the UI and queries can see it
         var customApp = new Identity.Domain.Entities.OAuthApplication

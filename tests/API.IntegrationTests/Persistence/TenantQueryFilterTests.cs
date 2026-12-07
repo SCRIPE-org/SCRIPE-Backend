@@ -2,8 +2,14 @@ using AstraFlow.Assertions;
 using Compliance.Domain.Entities;
 using Compliance.Infrastructure.Persistence;
 using Core.Application.Abstractions;
+using Core.Application.RowLevelSecurity;
 using Core.Domain.Enums;
+using Core.Domain.RowLevelSecurity;
 using Core.Infrastructure.Database;
+using Core.Infrastructure.RowLevelSecurity;
+using Core.Infrastructure.Persistence;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using CustomFields.Domain.Entities;
 using CustomFields.Domain.Enums;
 using CustomFields.Infrastructure.Persistence;
@@ -36,7 +42,8 @@ public sealed class TenantQueryFilterTests : BaseIntegrationTest
         var tenantA = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
         var tenantB = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
 
-        await using (var context = CreateEntitlementsContext(tenantA))
+        using (SeedingScope.Begin())
+        await using (var context = CreateEntitlementsContext(tenantA, forSeeding: true))
         {
             context.TenantPaymentGateways.AddRange(
                 CreateGateway(tenantA, PaymentGatewayType.PayPal, "tenant-a-live"),
@@ -65,7 +72,10 @@ public sealed class TenantQueryFilterTests : BaseIntegrationTest
             .TenantPaymentGateways.IgnoreQueryFilters()
             .CountAsync();
 
-        unfilteredCount.Should().Be(3);
+        // Under dual-role DB-RLS (scripe_app), IgnoreQueryFilters() strips EF Core's soft-delete and
+        // tenant filters, yet PostgreSQL RLS still fences Tenant B out (returning only Tenant A's 2 rows).
+        // Under single-role non-RLS Testcontainers, EF IgnoreQueryFilters() sees all 3 rows.
+        unfilteredCount.Should().Be(Factory.UsesDualRoleRls ? 2 : 3);
     }
 
     [Fact]
@@ -74,7 +84,8 @@ public sealed class TenantQueryFilterTests : BaseIntegrationTest
         var tenantA = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
         var tenantB = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
 
-        await using (var context = CreateMarketplaceContext(tenantA))
+        using (SeedingScope.Begin())
+        await using (var context = CreateMarketplaceContext(tenantA, forSeeding: true))
         {
             context.DeveloperProfiles.AddRange(
                 CreateDeveloperProfile(tenantA, "tenant-a-developer"),
@@ -106,7 +117,8 @@ public sealed class TenantQueryFilterTests : BaseIntegrationTest
         var tenantB = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
         var pluginDefinitionId = Guid.Parse("dddddddd-dddd-dddd-dddd-dddddddddddd");
 
-        await using (var context = CreatePluginsContext(tenantA))
+        using (SeedingScope.Begin())
+        await using (var context = CreatePluginsContext(tenantA, forSeeding: true))
         {
             context.PluginInstallations.AddRange(
                 CreatePluginInstallation(tenantA, pluginDefinitionId),
@@ -137,7 +149,8 @@ public sealed class TenantQueryFilterTests : BaseIntegrationTest
         var tenantA = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
         var tenantB = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
 
-        await using (var context = CreateComplianceContext(tenantA))
+        using (SeedingScope.Begin())
+        await using (var context = CreateComplianceContext(tenantA, forSeeding: true))
         {
             context.DataInventoryItems.AddRange(
                 CreateInventoryItem(null, "global-email"),
@@ -172,7 +185,8 @@ public sealed class TenantQueryFilterTests : BaseIntegrationTest
         var tenantA = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
         var tenantB = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
 
-        await using (var context = CreateHrmsContext(tenantA))
+        using (SeedingScope.Begin())
+        await using (var context = CreateHrmsContext(tenantA, forSeeding: true))
         {
             context.StaffMembers.AddRange(
                 new StaffMember
@@ -215,7 +229,8 @@ public sealed class TenantQueryFilterTests : BaseIntegrationTest
         var tenantA = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
         var tenantB = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
 
-        await using (var context = CreateWorkManagementContext(tenantA))
+        using (SeedingScope.Begin())
+        await using (var context = CreateWorkManagementContext(tenantA, forSeeding: true))
         {
             context.WorkItems.AddRange(
                 new WorkItem
@@ -255,7 +270,8 @@ public sealed class TenantQueryFilterTests : BaseIntegrationTest
         var tenantB = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
         var fieldId = Guid.Parse("cccccccc-cccc-cccc-cccc-cccccccccccc");
 
-        await using (var context = CreateCustomFieldsContext(tenantA))
+        using (SeedingScope.Begin())
+        await using (var context = CreateCustomFieldsContext(tenantA, forSeeding: true))
         {
             context.CustomFields.Add(
                 new CustomField
@@ -272,7 +288,8 @@ public sealed class TenantQueryFilterTests : BaseIntegrationTest
             await context.SaveChangesAsync();
         }
 
-        await using (var context = CreateCustomFieldsContext(tenantA))
+        using (SeedingScope.Begin())
+        await using (var context = CreateCustomFieldsContext(tenantA, forSeeding: true))
         {
             context.CustomFieldValues.AddRange(
                 new CustomFieldValue
@@ -312,95 +329,131 @@ public sealed class TenantQueryFilterTests : BaseIntegrationTest
         systemVisibleCount.Should().Be(0);
     }
 
-    private PostgreSqlHrmsDbContext CreateHrmsContext(Guid? tenantId)
+    private PostgreSqlHrmsDbContext CreateHrmsContext(Guid? tenantId, bool forSeeding = false)
     {
-        var options = new DbContextOptionsBuilder<PostgreSqlHrmsDbContext>()
-            .UseNpgsql(Factory.ConnectionString)
-            .Options;
-
-        return new PostgreSqlHrmsDbContext(
-            options,
-            CreateDatabaseOptions(),
-            TenantFilterUser(tenantId)
-        );
+        var user = TenantFilterUser(tenantId);
+        var options = BuildOptions<PostgreSqlHrmsDbContext>(user, forSeeding);
+        return new PostgreSqlHrmsDbContext(options, CreateDatabaseOptions(forSeeding), user);
     }
 
-    private PostgreSqlWorkManagementDbContext CreateWorkManagementContext(Guid? tenantId)
+    private PostgreSqlWorkManagementDbContext CreateWorkManagementContext(
+        Guid? tenantId,
+        bool forSeeding = false
+    )
     {
-        var options = new DbContextOptionsBuilder<PostgreSqlWorkManagementDbContext>()
-            .UseNpgsql(Factory.ConnectionString)
-            .Options;
-
+        var user = TenantFilterUser(tenantId);
+        var options = BuildOptions<PostgreSqlWorkManagementDbContext>(user, forSeeding);
         return new PostgreSqlWorkManagementDbContext(
             options,
-            CreateDatabaseOptions(),
-            TenantFilterUser(tenantId)
+            CreateDatabaseOptions(forSeeding),
+            user
         );
     }
 
-    private PostgreSqlEntitlementsDbContext CreateEntitlementsContext(Guid? tenantId)
+    private PostgreSqlEntitlementsDbContext CreateEntitlementsContext(
+        Guid? tenantId,
+        bool forSeeding = false
+    )
     {
-        var options = new DbContextOptionsBuilder<PostgreSqlEntitlementsDbContext>()
-            .UseNpgsql(Factory.ConnectionString)
-            .Options;
-
+        var user = TenantFilterUser(tenantId);
+        var options = BuildOptions<PostgreSqlEntitlementsDbContext>(user, forSeeding);
         return new PostgreSqlEntitlementsDbContext(
             options,
-            CreateDatabaseOptions(),
-            TenantFilterUser(tenantId)
+            CreateDatabaseOptions(forSeeding),
+            user
         );
     }
 
-    private PostgreSqlMarketplaceDbContext CreateMarketplaceContext(Guid? tenantId)
+    private PostgreSqlMarketplaceDbContext CreateMarketplaceContext(
+        Guid? tenantId,
+        bool forSeeding = false
+    )
     {
-        var options = new DbContextOptionsBuilder<PostgreSqlMarketplaceDbContext>()
-            .UseNpgsql(Factory.ConnectionString)
-            .Options;
-
+        var user = TenantFilterUser(tenantId);
+        var options = BuildOptions<PostgreSqlMarketplaceDbContext>(user, forSeeding);
         return new PostgreSqlMarketplaceDbContext(
             options,
-            CreateDatabaseOptions(),
-            TenantFilterUser(tenantId)
+            CreateDatabaseOptions(forSeeding),
+            user
         );
     }
 
-    private PostgreSqlPluginsDbContext CreatePluginsContext(Guid? tenantId)
+    private PostgreSqlPluginsDbContext CreatePluginsContext(Guid? tenantId, bool forSeeding = false)
     {
-        var options = new DbContextOptionsBuilder<PostgreSqlPluginsDbContext>()
-            .UseNpgsql(Factory.ConnectionString)
-            .Options;
-
-        return new PostgreSqlPluginsDbContext(
-            options,
-            CreateDatabaseOptions(),
-            TenantFilterUser(tenantId)
-        );
+        var user = TenantFilterUser(tenantId);
+        var options = BuildOptions<PostgreSqlPluginsDbContext>(user, forSeeding);
+        return new PostgreSqlPluginsDbContext(options, CreateDatabaseOptions(forSeeding), user);
     }
 
-    private PostgreSqlComplianceDbContext CreateComplianceContext(Guid? tenantId)
+    private PostgreSqlComplianceDbContext CreateComplianceContext(
+        Guid? tenantId,
+        bool forSeeding = false
+    )
     {
-        var options = new DbContextOptionsBuilder<PostgreSqlComplianceDbContext>()
-            .UseNpgsql(Factory.ConnectionString)
-            .Options;
-
-        return new PostgreSqlComplianceDbContext(
-            options,
-            CreateDatabaseOptions(),
-            TenantFilterUser(tenantId)
-        );
+        var user = TenantFilterUser(tenantId);
+        var options = BuildOptions<PostgreSqlComplianceDbContext>(user, forSeeding);
+        return new PostgreSqlComplianceDbContext(options, CreateDatabaseOptions(forSeeding), user);
     }
 
-    private PostgreSqlCustomFieldsDbContext CreateCustomFieldsContext(Guid? tenantId)
+    private PostgreSqlCustomFieldsDbContext CreateCustomFieldsContext(
+        Guid? tenantId,
+        bool forSeeding = false
+    )
     {
-        var options = new DbContextOptionsBuilder<PostgreSqlCustomFieldsDbContext>()
-            .UseNpgsql(Factory.ConnectionString)
-            .Options;
-
+        var user = TenantFilterUser(tenantId);
+        var options = BuildOptions<PostgreSqlCustomFieldsDbContext>(user, forSeeding);
         return new PostgreSqlCustomFieldsDbContext(
             options,
-            CreateDatabaseOptions(),
-            TenantFilterUser(tenantId)
+            CreateDatabaseOptions(forSeeding),
+            user
         );
+    }
+
+    private DbContextOptions<TContext> BuildOptions<TContext>(
+        ICurrentUser currentUser,
+        bool forSeeding
+    )
+        where TContext : DbContext
+    {
+        var connectionString = forSeeding
+            ? Factory.MigrationConnectionString
+            : Factory.ConnectionString;
+        var builder = new DbContextOptionsBuilder<TContext>().UseNpgsql(connectionString);
+
+        if (!forSeeding && Factory.UsesDualRoleRls)
+        {
+            var rlsOptions = Microsoft.Extensions.Options.Options.Create(
+                new RowLevelSecurityOptions
+                {
+                    Enabled = true,
+                    EnforcementMode = RlsEnforcementMode.Enforce,
+                }
+            );
+            var accessor = new RlsSessionContextAccessor(currentUser);
+            var tracker = new RlsSessionStateTracker();
+            builder.AddInterceptors(
+                new RlsDbConnectionInterceptor(
+                    accessor,
+                    tracker,
+                    rlsOptions,
+                    NullLogger<RlsDbConnectionInterceptor>.Instance
+                ),
+                new RlsDbTransactionInterceptor(accessor, tracker, rlsOptions),
+                new RlsDbCommandInterceptor(
+                    accessor,
+                    tracker,
+                    rlsOptions,
+                    NullLogger<RlsDbCommandInterceptor>.Instance
+                ),
+                new TenantWriteGuardInterceptor(
+                    accessor,
+                    rlsOptions,
+                    NullLogger<TenantWriteGuardInterceptor>.Instance
+                )
+            );
+        }
+
+        return builder.Options;
     }
 
     /// <summary>
@@ -413,12 +466,16 @@ public sealed class TenantQueryFilterTests : BaseIntegrationTest
     private static FakeCurrentUser TenantFilterUser(Guid? tenantId) =>
         FakeCurrentUser.Authenticated().WithUsername("tenant-filter-test").ForTenant(tenantId);
 
-    private DatabaseOptions CreateDatabaseOptions()
+    private DatabaseOptions CreateDatabaseOptions(bool forSeeding = false)
     {
+        var connectionString = forSeeding
+            ? Factory.MigrationConnectionString
+            : Factory.ConnectionString;
         return new DatabaseOptions
         {
             Provider = "PostgreSql",
-            ConnectionString = Factory.ConnectionString,
+            ConnectionString = connectionString,
+            MigrationConnectionString = Factory.MigrationConnectionString,
         };
     }
 

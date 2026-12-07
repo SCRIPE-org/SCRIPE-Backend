@@ -18,7 +18,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("IDENTITY")
-                .HasAnnotation("ProductVersion", "10.0.14")
+                .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             OracleModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -1043,6 +1043,10 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("NUMBER(10)")
                         .HasColumnName("SIGNATURE_COUNTER");
 
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANT_ID");
+
                     b.Property<string>("Transports")
                         .HasMaxLength(200)
                         .HasColumnType("VARCHAR2(200)")
@@ -1058,6 +1062,9 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     b.HasIndex("AdminId");
 
                     b.HasIndex("CredentialId");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("IX_admin_passkeys_tenant_id");
 
                     b.ToTable("ADMIN_PASSKEYS", "IDENTITY");
                 });
@@ -1850,6 +1857,10 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("TIMESTAMP")
                         .HasColumnName("REVOKED_AT");
 
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANT_ID");
+
                     b.Property<Guid?>("UserId")
                         .HasColumnType("RAW(16)")
                         .HasColumnName("USER_ID");
@@ -1858,12 +1869,17 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("AdminId");
 
-                    b.HasIndex("DeviceIdentifier")
-                        .IsUnique();
-
                     b.HasIndex("IsDeleted");
 
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("IX_dev_regs_tenant_id");
+
                     b.HasIndex("UserId");
+
+                    b.HasIndex("TenantId", "DeviceIdentifier")
+                        .IsUnique()
+                        .HasDatabaseName("IX_dev_regs_tenant_device")
+                        .HasFilter("\"TENANT_ID\" IS NOT NULL");
 
                     b.ToTable("DEVICE_REGISTRATIONS", "IDENTITY");
                 });
@@ -2964,6 +2980,10 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("NUMBER(10)")
                         .HasColumnName("PURPOSE");
 
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANT_ID");
+
                     b.Property<Guid?>("UserId")
                         .HasColumnType("RAW(16)")
                         .HasColumnName("USER_ID");
@@ -2973,6 +2993,9 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     b.HasIndex("AdminId");
 
                     b.HasIndex("ExpiresAt");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("IX_otp_codes_tenant_id");
 
                     b.HasIndex("UserId");
 
@@ -3618,6 +3641,10 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("NUMBER(1)")
                         .HasColumnName("STAY_SIGNED_IN");
 
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANT_ID");
+
                     b.Property<string>("Token")
                         .IsRequired()
                         .HasMaxLength(500)
@@ -3633,6 +3660,9 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     b.HasIndex("AdminId");
 
                     b.HasIndex("ExpiresAt");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("IX_refresh_tokens_tenant_id");
 
                     b.HasIndex("Token")
                         .IsUnique();
@@ -4093,6 +4123,10 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("VARCHAR2(50)")
                         .HasColumnName("SCOPE");
 
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANT_ID");
+
                     b.HasKey("Id");
 
                     b.HasIndex("AdminId");
@@ -4102,6 +4136,9 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     b.HasIndex("IsDeleted");
 
                     b.HasIndex("PermissionId");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("IX_scope_grants_tenant_id");
 
                     b.HasIndex("AdminId", "PermissionId", "IsRevoked");
 

@@ -9,6 +9,12 @@ Multi-provider EF Core persistence (`academy` schema), 3-TX idempotency receipt 
 - **Security & Services (`./Security/`, `./Services/`)**: `AcademyAssignmentScopeGuard` (evaluates `PermissionScopes` including omitted scope keys and queries `IStaffReader` + `GroupCoaches`/`SessionCoaches`), `AthleteNumberGenerator` (delegates `"academy-athlete"` / `"ATH-{00000}"` with `SequenceResetPeriod.None` to Core `ISequenceGenerator`), `SessionLifecycleNotificationService`
 - **Providers (`./Providers/`)**: `AcademyPermissionProvider`, `AcademyMenuProvider` (`WorkspaceDefinition` key `"academy"`, `FeatureFlag = "Academy.Enabled"`)
 
+## Multi-Tenant DB-RLS Isolation Contract
+- **Schema & Context**: `"academy"` schema via `AcademyDbContext` (20 entities across PG/SQL/Oracle, 20/20 RLS-protected, `ApplyTenantFilters(modelBuilder)`).
+- **`StrictTenant` (6)**: `AthleteNumberSequences`, `AttendanceCorrections`, `SessionAttendance`, `TrainingSessions`, `TrainingSessionCoaches`, `TrainingSessionSchedulingFences`.
+- **`HybridStrict` (11)**: `Athletes`, `Enrollments`, `Programs`, `Seasons`, `TenantSports`, `Trials`, `ExternalLocations`, `GroupMemberships`, `Offerings`, `TrainingGroups`, `GroupCoaches`.
+- **Shared Infrastructure (3)**: `outbox_messages` (`OutboxWriteAppend`), `inbox_messages` (`PlatformOnly`), `idempotency_receipts` (`PlatformInfraTenantScoped`).
+
 ## Invariants
 - **Assignment Guard Fail-Closed**: `AcademyAssignmentScopeGuard.IsAssignmentRestricted` returns `true` (restricted) whenever user ID is absent, permission is missing, `PermissionScopes[permission]` is `"own"`, or the expansion permission (`academy-sessions.view-all`) is missing or `"own"`.
 - **Single Sequence & Receipt Authorities**: `AthleteNumberGenerator` delegates sequence allocation to Core `ISequenceGenerator`; idempotency receipts share `AddModuleReceiptContext<AcademyDbContext>("Academy")` purged by Core's `RegisteredModuleReceiptPurger`.

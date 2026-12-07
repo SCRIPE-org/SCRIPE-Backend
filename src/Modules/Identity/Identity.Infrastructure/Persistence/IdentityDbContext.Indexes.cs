@@ -227,6 +227,13 @@ public abstract partial class IdentityDbContext
                 .HasIndex(p => p.CredentialId)
                 .HasFilter("\"IsDeleted\" = 0")
                 .IsUnique();
+
+            modelBuilder
+                .Entity<DeviceRegistration>()
+                .HasIndex(d => d.DeviceIdentifier)
+                .HasDatabaseName("IX_dev_regs_platform_device")
+                .HasFilter("[TenantId] IS NULL")
+                .IsUnique();
         }
         else if (Provider == DatabaseProvider.PostgreSql)
         {
@@ -241,11 +248,19 @@ public abstract partial class IdentityDbContext
                 .HasIndex(p => p.CredentialId)
                 .HasFilter("\"is_deleted\" = false")
                 .IsUnique();
+
+            modelBuilder
+                .Entity<DeviceRegistration>()
+                .HasIndex(d => d.DeviceIdentifier)
+                .HasDatabaseName("IX_dev_regs_platform_device")
+                .HasFilter("\"tenant_id\" IS NULL")
+                .IsUnique();
         }
         else if (Provider == DatabaseProvider.Oracle)
         {
             // Oracle does not support EF Core HasFilter SQL on unique indexes; active-only uniqueness is
-            // enforced via function-based unique index IX_ADMIN_PASSKEYS_ACTIVE_CREDENTIAL_ID in Oracle migrations.
+            // enforced via function-based unique index IX_ADMIN_PASSKEYS_ACTIVE_CREDENTIAL_ID, and
+            // DeviceRegistration uniqueness uses composite IX_dev_regs_tenant_device plus application checks.
             modelBuilder.Entity<AdminPasskey>().HasIndex(p => p.CredentialId);
         }
     }

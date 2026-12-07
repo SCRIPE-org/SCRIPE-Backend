@@ -21,6 +21,7 @@ public sealed partial class DataExchangeOrchestrator
     /// <returns>Number of jobs processed without cancellation.</returns>
     public async Task<int> ProcessPendingJobsAsync(CancellationToken ct = default)
     {
+        using var rlsScope = BeginDataExchangeScope("DataExchangeOrchestrator.ProcessPendingJobs");
         await RecoverOrphanedRunningJobsAsync(ct);
 
         // Background worker scopes run outside HttpContext with CurrentTenantId == null until the
@@ -119,6 +120,7 @@ public sealed partial class DataExchangeOrchestrator
     /// <returns><c>true</c> if the job ran without cancellation; otherwise <c>false</c>.</returns>
     public async Task<bool> ProcessSingleJobAsync(Guid jobId, CancellationToken ct = default)
     {
+        using var rlsScope = BeginDataExchangeScope("DataExchangeOrchestrator.ProcessSingleJob");
         var job = await _db
             .Jobs.IgnoreQueryFilters()
             .FirstOrDefaultAsync(
@@ -138,6 +140,9 @@ public sealed partial class DataExchangeOrchestrator
     /// <returns>Count of job records cleaned up.</returns>
     public async Task<int> CleanupExpiredArtifactsAsync(CancellationToken ct = default)
     {
+        using var rlsScope = BeginDataExchangeScope(
+            "DataExchangeOrchestrator.CleanupExpiredArtifacts"
+        );
         var now = DateTime.UtcNow;
         var expiredJobs = await _db
             .Jobs.IgnoreQueryFilters()

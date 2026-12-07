@@ -1,6 +1,8 @@
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.RowLevelSecurity;
+using Core.Domain.RowLevelSecurity;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.Commands.Commissions.WaiveCommissionInvoice;
 using Entitlements.Domain.Entities;
@@ -19,18 +21,24 @@ public sealed class WaiveCommissionInvoiceCommandHandler
     private readonly ICommissionLedgerRepository _ledgerRepo;
     private readonly IEntitlementsUnitOfWork _unitOfWork;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly ICurrentUser? _currentUser;
+    private readonly IRlsElevationScope? _rlsElevation;
 
     public WaiveCommissionInvoiceCommandHandler(
         ICommissionInvoiceRepository repository,
         ICommissionLedgerRepository ledgerRepo,
         IEntitlementsUnitOfWork unitOfWork,
-        IIdEncryptionService idEncryption
+        IIdEncryptionService idEncryption,
+        ICurrentUser? currentUser = null,
+        IRlsElevationScope? rlsElevation = null
     )
     {
         _repository = repository;
         _ledgerRepo = ledgerRepo;
         _unitOfWork = unitOfWork;
         _idEncryption = idEncryption;
+        _currentUser = currentUser;
+        _rlsElevation = rlsElevation;
     }
 
     public async Task<Result> Handle(WaiveCommissionInvoiceCommand request, CancellationToken ct)
@@ -44,6 +52,32 @@ public sealed class WaiveCommissionInvoiceCommandHandler
             return Result.Failure(
                 Error.Validation("Invoice.InvalidReason", "Reason is required to waive an invoice.")
             );
+
+        if (
+            _currentUser is { IsAuthenticated: true }
+            && (!_currentUser.IsAdmin || !_currentUser.HasPermission("commissions.waive"))
+        )
+        {
+            return Result.Failure(
+                Error.Forbidden(
+                    "Invoice.Forbidden",
+                    "Admin permission is required to waive commission invoices."
+                )
+            );
+        }
+
+        // Cross-tenant elevation is authorized strictly for verified platform admins (no home tenant)
+        // holding the commissions.waive permission; tenant-scoped callers remain fenced by RLS.
+        var isAuthorizedPlatformAdmin =
+            _currentUser is { IsAuthenticated: true, IsAdmin: true, ClaimTenantId: null }
+            && _currentUser.HasPermission("commissions.waive");
+
+        using var _ = isAuthorizedPlatformAdmin
+            ? _rlsElevation?.Begin(
+                RlsElevationReason.PlatformCrossTenant,
+                "WaiveCommissionInvoiceCommandHandler.Handle"
+            )
+            : null;
 
         var invoice = await _repository.GetByIdAsync(parsedId, ct);
         if (invoice == null)

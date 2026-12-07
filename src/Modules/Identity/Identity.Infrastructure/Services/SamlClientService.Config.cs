@@ -1,6 +1,8 @@
 using System.Security.Claims;
 using System.Security.Cryptography.X509Certificates;
 using Core.Application.Common;
+using Core.Domain.RowLevelSecurity;
+using Core.Infrastructure.RowLevelSecurity;
 using Identity.Domain.Entities;
 using ITfoxtec.Identity.Saml2;
 using Microsoft.AspNetCore.Http;
@@ -36,12 +38,24 @@ public partial class SamlClientService
         return await ResolveProviderOriginAsync(provider, ct);
     }
 
+    private async Task<IdentityProvider?> GetProviderForPreAuthAsync(
+        Guid providerId,
+        CancellationToken ct
+    )
+    {
+        using var rlsScope = RlsElevationScope.BeginAmbient(
+            RlsElevationReason.PreAuthLookup,
+            "SamlClientService.GetProviderForPreAuth"
+        );
+        return await _idpRepository.GetByIdAsync(providerId, ct);
+    }
+
     private async Task<string> ResolveProviderFallbackOriginAsync(
         Guid providerId,
         CancellationToken ct
     )
     {
-        var provider = await _idpRepository.GetByIdAsync(providerId, ct);
+        var provider = await GetProviderForPreAuthAsync(providerId, ct);
         return await ResolveProviderOriginAsync(provider, ct);
     }
 

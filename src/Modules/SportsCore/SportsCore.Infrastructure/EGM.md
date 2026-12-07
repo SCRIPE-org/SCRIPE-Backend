@@ -9,6 +9,12 @@ Multi-provider EF Core persistence (`sportscore` schema), `ISportsCoreContract` 
 - **Persistence & Seeding (`./Persistence/`)**: `SportsCoreDbContext` (schema `"sportscore"`, `IncludeOutboxInMigrations = true`, unique `(TenantId, PartyId)` on `AthleteProfiles`, `(SportId, Code)` on `Disciplines`), `SportsCoreModuleSeeder`, `SportsCoreDevDataSeeder`
 - **Providers (`./Providers/`)**: `SportsCoreFeatureProvider` (`SportsCore.Enabled` default `"true"`), `SportsCorePermissionProvider` (`sports-core.sports.view`, `sports-core.sports.manage`)
 
+## Multi-Tenant DB-RLS Isolation Contract
+- **Schema & Context**: `"sportscore"` schema via `SportsCoreDbContext` (8 entities across PG/SQL/Oracle, 8/8 RLS-protected, `ApplyTenantFilters(modelBuilder)`).
+- **`HybridStrict` (3, nullable `Guid? TenantId`)**: `AthleteProfiles`, `AthleteSportParticipations`, `CoachSportProfiles`.
+- **`PlatformGlobalWriteFenced` (2)**: `Sports`, `Disciplines` — globally readable (`SELECT`), writes fenced to platform scope or explicit elevation.
+- **Shared Infrastructure (3)**: `outbox_messages` (`OutboxWriteAppend`), `inbox_messages` (`PlatformOnly`), `idempotency_receipts` (`PlatformInfraTenantScoped`).
+
 ## Invariants
 - **Tenant Context Authority**: `SportsCoreContract.TryAuthorizeTenantContext` enforces `_currentUser?.IsAuthenticated == true && _currentUser.TenantId == tenantId` (or explicit `SeedingScope.IsActive`), rejecting spoofed tenant IDs with `Error.Unauthorized("SportsCore.UnauthorizedTenant", ...)`.
 - **Non-PII Public Athlete Sports**: `GetPublicAthleteSportsAsync` verifies active non-deleted `AthleteProfile` in `tenantId`, checks `!IsDeleted && IsActive` on both `Sport` and `Discipline`, and returns strictly `PublicAthleteSportDto` display names with zero PII.

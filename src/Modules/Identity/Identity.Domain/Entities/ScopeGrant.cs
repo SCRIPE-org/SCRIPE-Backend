@@ -16,6 +16,9 @@ public class ScopeGrant : AuditableEntity<Guid>
     /// <summary>Identifier of the administrator granted the permission scope override.</summary>
     public Guid AdminId { get; set; }
 
+    /// <summary>Denormalized tenant identifier (mirrors grantee <see cref="Admin.TenantId"/>; null for platform-level admins) for direct Row-Level Security enforcement.</summary>
+    public Guid? TenantId { get; set; }
+
     /// <summary>Identifier of the permission whose effective scope is overridden.</summary>
     public Guid PermissionId { get; set; }
 

@@ -1,5 +1,7 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.RowLevelSecurity;
+using Core.Domain.RowLevelSecurity;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 
@@ -14,16 +16,19 @@ public sealed class SubscriptionStatusProvider : ISubscriptionStatusProvider
     private readonly ISubscriptionRepository _subscriptionRepo;
     private readonly IEditionRepository _editionRepo;
     private readonly FeatureCache? _featureCache;
+    private readonly IRlsElevationScope? _rlsElevation;
 
     public SubscriptionStatusProvider(
         ISubscriptionRepository subscriptionRepo,
         IEditionRepository editionRepo,
-        FeatureCache? featureCache = null
+        FeatureCache? featureCache = null,
+        IRlsElevationScope? rlsElevation = null
     )
     {
         _subscriptionRepo = subscriptionRepo;
         _editionRepo = editionRepo;
         _featureCache = featureCache;
+        _rlsElevation = rlsElevation;
     }
 
     public async Task<TenantSubscriptionInfo?> GetTenantSubscriptionInfoAsync(
@@ -60,6 +65,11 @@ public sealed class SubscriptionStatusProvider : ISubscriptionStatusProvider
         CancellationToken ct
     )
     {
+        using var rlsScope = _rlsElevation?.Begin(
+            RlsElevationReason.IdentityResolution,
+            "SubscriptionStatusProvider.LoadTenantSubscriptionInfoAsync"
+        );
+
         // Get the most relevant subscription (active/trialing/pending/past-due first)
         var subscriptions = await _subscriptionRepo.GetAllForTenantAsync(tenantId, ct);
         var subscription = subscriptions

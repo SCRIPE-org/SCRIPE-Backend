@@ -1,6 +1,9 @@
 using System.Net;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.RowLevelSecurity;
+using Core.Domain.RowLevelSecurity;
+using Core.Infrastructure.RowLevelSecurity;
 using Identity.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
@@ -16,12 +19,18 @@ public sealed class AdminCidrAllowlistService : IAdminCidrAllowlistEvaluator
     private static readonly TimeSpan CacheTtl = TimeSpan.FromMinutes(5);
     private readonly IdentityDbContext _db;
     private readonly IMemoryCache _cache;
+    private readonly IRlsElevationScope? _rlsElevation;
 
     /// <summary>Initializes a new instance of <see cref="AdminCidrAllowlistService"/>.</summary>
-    public AdminCidrAllowlistService(IdentityDbContext db, IMemoryCache cache)
+    public AdminCidrAllowlistService(
+        IdentityDbContext db,
+        IMemoryCache cache,
+        IRlsElevationScope? rlsElevation = null
+    )
     {
         _db = db;
         _cache = cache;
+        _rlsElevation = rlsElevation;
     }
 
     private static string CacheKey(Guid adminId) => $"admin:{adminId}:trusted_cidrs";
@@ -63,6 +72,20 @@ public sealed class AdminCidrAllowlistService : IAdminCidrAllowlistEvaluator
         var key = CacheKey(adminId);
         if (_cache.TryGetValue(key, out IReadOnlyList<string>? cached) && cached is not null)
             return cached;
+
+        // TrustedCidrEnforcementMiddleware runs during request security validation (including
+        // switched X-Tenant-Context drill-downs). Without IdentityResolution elevation, RLS could
+        // hide the admin's security profile and return null, which IsUnrestricted() would cache as
+        // unrestricted for 5 minutes (fail-open).
+        using var rlsScope =
+            _rlsElevation?.Begin(
+                RlsElevationReason.IdentityResolution,
+                "AdminCidrAllowlistService.GetCachedCidrs"
+            )
+            ?? RlsElevationScope.BeginAmbient(
+                RlsElevationReason.IdentityResolution,
+                "AdminCidrAllowlistService.GetCachedCidrs"
+            );
 
         var rawJson = await _db
             .AdminSecurityProfiles.IgnoreQueryFilters()

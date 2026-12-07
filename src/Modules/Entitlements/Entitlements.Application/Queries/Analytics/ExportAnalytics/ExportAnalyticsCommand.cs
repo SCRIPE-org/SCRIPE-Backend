@@ -2,6 +2,7 @@ using AstraFlow.Mediator;
 using Core.Application.Common;
 using Entitlements.Application.DTOs;
 using Entitlements.Application.Queries.Analytics.ExportAnalytics;
+using Entitlements.Application.Abstractions;
 
 namespace Entitlements.Application.Queries.Analytics.ExportAnalytics;
 
@@ -18,4 +19,8 @@ public sealed record ExportAnalyticsCommand(
     bool IncludeCohort,
     bool IncludeHealth,
     bool IncludeForecast
-) : IQuery<Result<byte[]>>;
+) : IQuery<Result<byte[]>>,
+        IPlatformEntitlementsRlsRequest
+{
+    string IPlatformEntitlementsRlsRequest.RequiredPlatformPermission => "revenue_analytics.export";
+}

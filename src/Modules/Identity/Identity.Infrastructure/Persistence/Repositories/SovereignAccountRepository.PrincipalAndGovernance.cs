@@ -15,6 +15,7 @@ public sealed partial class SovereignAccountRepository
         CancellationToken ct = default
     )
     {
+        using var _ = BeginSovereignScope(nameof(GetPersonalAccessTokenByIdAsync));
         return await _db
             .PersonalAccessTokens.IgnoreQueryFilters()
             .FirstOrDefaultAsync(p => p.Id == patId && !p.IsDeleted, ct);
@@ -23,6 +24,7 @@ public sealed partial class SovereignAccountRepository
     /// <inheritdoc />
     public async Task<int> CountActivePlatformSuperAdminsAsync(CancellationToken ct = default)
     {
+        using var _ = BeginSovereignScope(nameof(CountActivePlatformSuperAdminsAsync));
         return await _db
             .Admins.IgnoreQueryFilters()
             .AsNoTracking()
@@ -42,6 +44,7 @@ public sealed partial class SovereignAccountRepository
         CancellationToken ct = default
     )
     {
+        using var _ = BeginSovereignScope(nameof(CountActiveTenantSuperAdminsAsync));
         return await _db
             .Admins.IgnoreQueryFilters()
             .AsNoTracking()
@@ -65,6 +68,7 @@ public sealed partial class SovereignAccountRepository
         CancellationToken ct = default
     )
     {
+        using var _ = BeginSovereignScope(nameof(SearchColleaguesAsync));
         var boundedLimit = Math.Clamp(limit, 1, 50);
         if (!platformScope && (!tenantId.HasValue || tenantId.Value == Guid.Empty))
         {
@@ -111,6 +115,7 @@ public sealed partial class SovereignAccountRepository
         CancellationToken ct = default
     )
     {
+        using var _ = BeginSovereignScope(nameof(ResolveDelegationTargetAsync));
         if (!platformScope && (!tenantId.HasValue || tenantId.Value == Guid.Empty))
         {
             return null;

@@ -20,6 +20,7 @@ public class WebhookDeliveryLogConfiguration : IEntityTypeConfiguration<WebhookD
 
         builder.HasIndex(x => new { x.Status, x.NextRetryAt });
         builder.HasIndex(x => x.SubscriptionId);
+        builder.HasIndex(x => x.TenantId).HasDatabaseName("IX_wh_dlv_logs_tenant_id");
         builder.HasIndex(x => x.EventDeliveryId);
         builder.HasIndex(x => x.EventTenantId);
         builder.HasIndex(x => x.CreatedAt);

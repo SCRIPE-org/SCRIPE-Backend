@@ -30,6 +30,7 @@ public sealed class ReplaceAvailabilityCalendarCommandHandlerTests
 
     public ReplaceAvailabilityCalendarCommandHandlerTests()
     {
+        _unitOfWork.ConfigureExecuteInTransaction<Result>();
         _currentUser.EffectiveTenantId.Returns(_tenantId);
         _ids.TryDecrypt("calendar-id").Returns(_calendarId);
         _lock

@@ -1,5 +1,7 @@
 using AstraFlow.Assertions;
 using Core.Application.Abstractions;
+using Core.Application.RowLevelSecurity;
+using Core.Domain.RowLevelSecurity;
 using NSubstitute;
 using Plugins.Application.Abstractions;
 using Plugins.Application.Commands.Auth.ExchangePluginToken;
@@ -201,5 +203,74 @@ public sealed class ExchangePluginTokenHealthSecurityTests
         res.IsSuccess.Should().BeTrue();
         res.Value.AccessToken.Should().Be("signed-jwt-token");
         await uow.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_OpensAndDisposesPreAuthRlsElevationScope()
+    {
+        var tenantId = Guid.NewGuid();
+        var installId = Guid.NewGuid();
+        var defId = Guid.NewGuid();
+        var apiKeyRepo = Substitute.For<IPluginApiKeyRepository>();
+        var tokenService = Substitute.For<IPluginTokenService>();
+        var uow = Substitute.For<IPluginsUnitOfWork>();
+        var tenantResolver = Substitute.For<ITenantInfoResolver>();
+        var elevation = Substitute.For<IRlsElevationScope>();
+        var disp = Substitute.For<IDisposable>();
+        elevation.Begin(RlsElevationReason.PreAuthLookup, Arg.Any<string>()).Returns(disp);
+
+        apiKeyRepo
+            .GetActiveByHashAsync(Hash(RawApiKey), installId, Arg.Any<CancellationToken>())
+            .Returns(
+                new PluginApiKey
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = tenantId,
+                    PluginInstallationId = installId,
+                    IsActive = true,
+                    PluginInstallation = new PluginInstallation
+                    {
+                        Id = installId,
+                        TenantId = tenantId,
+                        PluginDefinitionId = defId,
+                        Status = InstallationStatus.Active,
+                    },
+                }
+            );
+        tenantResolver
+            .GetByIdAsync(tenantId, Arg.Any<CancellationToken>())
+            .Returns(
+                new TenantBasicInfo(
+                    tenantId,
+                    "Acme",
+                    "ACME",
+                    IsActive: true,
+                    IsSuspended: false,
+                    IsDeleted: false
+                )
+            );
+        tokenService.GeneratePluginToken(installId, tenantId, defId).Returns("signed-jwt-token");
+
+        var handler = new ExchangePluginTokenCommandHandler(
+            apiKeyRepo,
+            tokenService,
+            uow,
+            tenantResolver,
+            rlsElevation: elevation
+        );
+
+        var res = await handler.Handle(
+            new ExchangePluginTokenCommand(RawApiKey, installId),
+            CancellationToken.None
+        );
+
+        res.IsSuccess.Should().BeTrue();
+        elevation
+            .Received(1)
+            .Begin(
+                RlsElevationReason.PreAuthLookup,
+                "ExchangePluginTokenCommandHandler.Handle"
+            );
+        disp.Received(1).Dispose();
     }
 }

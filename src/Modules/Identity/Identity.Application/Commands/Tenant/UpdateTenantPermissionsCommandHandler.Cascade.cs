@@ -3,6 +3,7 @@ using Core.Application.Events;
 using Core.Application.Localization;
 using Core.Domain.Entities;
 using Core.Domain.Events;
+using Core.Domain.RowLevelSecurity;
 using Identity.Domain.Entities;
 
 namespace Identity.Application.Commands.Tenant;
@@ -20,6 +21,13 @@ public sealed partial class UpdateTenantPermissionsCommandHandler
         CancellationToken ct
     )
     {
+        // Caller authorization (tenants.update, CanAccessTenant, accessibleTenantIds, guardian,
+        // and permission-escalation checks) has already passed in Handle(). Elevate the
+        // cross-tenant TenantPermission/RolePermission mutation and descendant cascade.
+        using var rlsScope = _rlsElevation?.Begin(
+            RlsElevationReason.PlatformCrossTenant,
+            "UpdateTenantPermissions.ApplyAndCascade"
+        );
         var existingTenantPermissions = await _tenantPermissionRepository.GetByTenantIdAsync(
             tenantId,
             ct

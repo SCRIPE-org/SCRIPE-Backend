@@ -3,15 +3,18 @@ using System.Data.Common;
 using System.Globalization;
 using System.Text.RegularExpressions;
 using Core.Application.Abstractions;
+using Core.Application.RowLevelSecurity;
 using Core.Domain.Entities;
 using Core.Domain.Enums;
 using Core.Infrastructure.Database;
 using Core.Infrastructure.Persistence;
+using Core.Infrastructure.RowLevelSecurity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 namespace Core.Infrastructure.Services;
 
@@ -252,6 +255,8 @@ public sealed partial class SequenceGenerator : ISequenceGenerator
 
         var providerName = db.Database.ProviderName ?? string.Empty;
         var meta = ResolveTableMetadata(db);
+        var rlsSnapshot = CaptureRlsSnapshotIfEnabled(scope.ServiceProvider);
+        var rlsTracker = scope.ServiceProvider.GetService<RlsSessionStateTracker>();
 
         async Task<long> ExecuteCoreAsync()
         {
@@ -274,6 +279,8 @@ public sealed partial class SequenceGenerator : ISequenceGenerator
                         sequenceKey,
                         periodKey,
                         utcNow,
+                        rlsSnapshot,
+                        rlsTracker,
                         ct
                     );
                 }
@@ -288,6 +295,8 @@ public sealed partial class SequenceGenerator : ISequenceGenerator
                         sequenceKey,
                         periodKey,
                         utcNow,
+                        rlsSnapshot,
+                        rlsTracker,
                         ct
                     );
                 }
@@ -302,6 +311,8 @@ public sealed partial class SequenceGenerator : ISequenceGenerator
                         sequenceKey,
                         periodKey,
                         utcNow,
+                        rlsSnapshot,
+                        rlsTracker,
                         ct
                     );
                 }
@@ -319,7 +330,10 @@ public sealed partial class SequenceGenerator : ISequenceGenerator
             }
         }
 
-        if (db.Database.CurrentTransaction is not null)
+        if (
+            db.Database.CurrentTransaction is not null
+            || System.Transactions.Transaction.Current is not null
+        )
         {
             return await ExecuteCoreAsync();
         }
@@ -384,6 +398,8 @@ public sealed partial class SequenceGenerator : ISequenceGenerator
 
         var providerName = db.Database.ProviderName ?? string.Empty;
         var meta = ResolveTableMetadata(db);
+        var rlsSnapshot = CaptureRlsSnapshotIfEnabled(scope.ServiceProvider);
+        var rlsTracker = scope.ServiceProvider.GetService<RlsSessionStateTracker>();
 
         async Task ExecuteCoreAsync()
         {
@@ -407,6 +423,8 @@ public sealed partial class SequenceGenerator : ISequenceGenerator
                         periodKey,
                         minValue,
                         utcNow,
+                        rlsSnapshot,
+                        rlsTracker,
                         ct
                     );
                     return;
@@ -423,6 +441,8 @@ public sealed partial class SequenceGenerator : ISequenceGenerator
                         periodKey,
                         minValue,
                         utcNow,
+                        rlsSnapshot,
+                        rlsTracker,
                         ct
                     );
                     return;
@@ -439,6 +459,8 @@ public sealed partial class SequenceGenerator : ISequenceGenerator
                         periodKey,
                         minValue,
                         utcNow,
+                        rlsSnapshot,
+                        rlsTracker,
                         ct
                     );
                     return;
@@ -457,7 +479,10 @@ public sealed partial class SequenceGenerator : ISequenceGenerator
             }
         }
 
-        if (db.Database.CurrentTransaction is not null)
+        if (
+            db.Database.CurrentTransaction is not null
+            || System.Transactions.Transaction.Current is not null
+        )
         {
             await ExecuteCoreAsync();
             return;
@@ -474,6 +499,8 @@ public sealed partial class SequenceGenerator : ISequenceGenerator
         string sequenceKey,
         string periodKey,
         DateTime utcNow,
+        RlsSessionContextSnapshot? rlsSnapshot,
+        RlsSessionStateTracker? rlsTracker,
         CancellationToken ct
     )
     {
@@ -497,16 +524,68 @@ public sealed partial class SequenceGenerator : ISequenceGenerator
             RETURNING {lastCol};
             """;
 
-        await using var cmd = CreateCommand(db, connection, sql);
-        var mappingSource = db.GetService<IRelationalTypeMappingSource>();
-        AddMappedParameter(cmd, mappingSource, "@p0", Guid.NewGuid(), meta.IdProperty);
-        AddMappedParameter(cmd, mappingSource, "@p1", tenantId, meta.TenantIdProperty);
-        AddMappedParameter(cmd, mappingSource, "@p2", sequenceKey, meta.SequenceKeyProperty);
-        AddMappedParameter(cmd, mappingSource, "@p3", periodKey, meta.PeriodKeyProperty);
-        AddMappedParameter(cmd, mappingSource, "@p4", utcNow, meta.UpdatedAtUtcProperty);
+        var existingTx = db.Database.CurrentTransaction?.GetDbTransaction();
+        var hasAmbientTx = System.Transactions.Transaction.Current is not null;
+        DbTransaction? ownTx =
+            existingTx is null && !hasAmbientTx && rlsSnapshot is not null
+                ? await connection.BeginTransactionAsync(ct)
+                : null;
+        var activeTx = existingTx ?? ownTx;
 
-        var scalar = await cmd.ExecuteScalarAsync(ct);
-        return Convert.ToInt64(scalar, CultureInfo.InvariantCulture);
+        try
+        {
+            if (rlsSnapshot is not null)
+            {
+                var fingerprint = rlsSnapshot.ComputeFingerprint();
+                if (activeTx is null || rlsTracker?.IsTransactionStamped(activeTx, fingerprint) != true)
+                {
+                    await RlsProviderSqlAdapter.ApplyContextAsync(
+                        connection,
+                        activeTx,
+                        DatabaseProvider.PostgreSql,
+                        rlsSnapshot,
+                        ct
+                    );
+                    if (activeTx is not null)
+                    {
+                        rlsTracker?.MarkTransactionStamped(activeTx, fingerprint);
+                    }
+                }
+            }
+
+            await using var cmd = CreateCommand(db, connection, sql, activeTx);
+            var mappingSource = db.GetService<IRelationalTypeMappingSource>();
+            AddMappedParameter(cmd, mappingSource, "@p0", Guid.NewGuid(), meta.IdProperty);
+            AddMappedParameter(cmd, mappingSource, "@p1", tenantId, meta.TenantIdProperty);
+            AddMappedParameter(cmd, mappingSource, "@p2", sequenceKey, meta.SequenceKeyProperty);
+            AddMappedParameter(cmd, mappingSource, "@p3", periodKey, meta.PeriodKeyProperty);
+            AddMappedParameter(cmd, mappingSource, "@p4", utcNow, meta.UpdatedAtUtcProperty);
+
+            var scalar = await cmd.ExecuteScalarAsync(ct);
+            var nextVal = Convert.ToInt64(scalar, CultureInfo.InvariantCulture);
+
+            if (ownTx is not null)
+            {
+                await ownTx.CommitAsync(ct);
+            }
+
+            return nextVal;
+        }
+        catch
+        {
+            if (ownTx is not null)
+            {
+                await ownTx.RollbackAsync(CancellationToken.None);
+            }
+            throw;
+        }
+        finally
+        {
+            if (ownTx is not null)
+            {
+                await ownTx.DisposeAsync();
+            }
+        }
     }
 
     private static async Task EnsureFloorPostgreSqlAsync(
@@ -518,6 +597,8 @@ public sealed partial class SequenceGenerator : ISequenceGenerator
         string periodKey,
         long minValue,
         DateTime utcNow,
+        RlsSessionContextSnapshot? rlsSnapshot,
+        RlsSessionStateTracker? rlsTracker,
         CancellationToken ct
     )
     {
@@ -540,16 +621,66 @@ public sealed partial class SequenceGenerator : ISequenceGenerator
             DO UPDATE SET {lastCol} = GREATEST({qualifiedTable}.{lastCol}, EXCLUDED.{lastCol}), {updatedCol} = @p5;
             """;
 
-        await using var cmd = CreateCommand(db, connection, sql);
-        var mappingSource = db.GetService<IRelationalTypeMappingSource>();
-        AddMappedParameter(cmd, mappingSource, "@p0", Guid.NewGuid(), meta.IdProperty);
-        AddMappedParameter(cmd, mappingSource, "@p1", tenantId, meta.TenantIdProperty);
-        AddMappedParameter(cmd, mappingSource, "@p2", sequenceKey, meta.SequenceKeyProperty);
-        AddMappedParameter(cmd, mappingSource, "@p3", periodKey, meta.PeriodKeyProperty);
-        AddMappedParameter(cmd, mappingSource, "@p4", minValue, meta.LastNumberProperty);
-        AddMappedParameter(cmd, mappingSource, "@p5", utcNow, meta.UpdatedAtUtcProperty);
+        var existingTx = db.Database.CurrentTransaction?.GetDbTransaction();
+        var hasAmbientTx = System.Transactions.Transaction.Current is not null;
+        DbTransaction? ownTx =
+            existingTx is null && !hasAmbientTx && rlsSnapshot is not null
+                ? await connection.BeginTransactionAsync(ct)
+                : null;
+        var activeTx = existingTx ?? ownTx;
 
-        await cmd.ExecuteNonQueryAsync(ct);
+        try
+        {
+            if (rlsSnapshot is not null)
+            {
+                var fingerprint = rlsSnapshot.ComputeFingerprint();
+                if (activeTx is null || rlsTracker?.IsTransactionStamped(activeTx, fingerprint) != true)
+                {
+                    await RlsProviderSqlAdapter.ApplyContextAsync(
+                        connection,
+                        activeTx,
+                        DatabaseProvider.PostgreSql,
+                        rlsSnapshot,
+                        ct
+                    );
+                    if (activeTx is not null)
+                    {
+                        rlsTracker?.MarkTransactionStamped(activeTx, fingerprint);
+                    }
+                }
+            }
+
+            await using var cmd = CreateCommand(db, connection, sql, activeTx);
+            var mappingSource = db.GetService<IRelationalTypeMappingSource>();
+            AddMappedParameter(cmd, mappingSource, "@p0", Guid.NewGuid(), meta.IdProperty);
+            AddMappedParameter(cmd, mappingSource, "@p1", tenantId, meta.TenantIdProperty);
+            AddMappedParameter(cmd, mappingSource, "@p2", sequenceKey, meta.SequenceKeyProperty);
+            AddMappedParameter(cmd, mappingSource, "@p3", periodKey, meta.PeriodKeyProperty);
+            AddMappedParameter(cmd, mappingSource, "@p4", minValue, meta.LastNumberProperty);
+            AddMappedParameter(cmd, mappingSource, "@p5", utcNow, meta.UpdatedAtUtcProperty);
+
+            await cmd.ExecuteNonQueryAsync(ct);
+
+            if (ownTx is not null)
+            {
+                await ownTx.CommitAsync(ct);
+            }
+        }
+        catch
+        {
+            if (ownTx is not null)
+            {
+                await ownTx.RollbackAsync(CancellationToken.None);
+            }
+            throw;
+        }
+        finally
+        {
+            if (ownTx is not null)
+            {
+                await ownTx.DisposeAsync();
+            }
+        }
     }
 
     private static async Task<long> IncrementSqlServerAsync(
@@ -560,6 +691,8 @@ public sealed partial class SequenceGenerator : ISequenceGenerator
         string sequenceKey,
         string periodKey,
         DateTime utcNow,
+        RlsSessionContextSnapshot? rlsSnapshot,
+        RlsSessionStateTracker? rlsTracker,
         CancellationToken ct
     )
     {
@@ -587,6 +720,22 @@ public sealed partial class SequenceGenerator : ISequenceGenerator
             OUTPUT INSERTED.{lastCol};
             """;
 
+        if (rlsSnapshot is not null)
+        {
+            var fingerprint = rlsSnapshot.ComputeFingerprint();
+            if (rlsTracker?.IsConnectionStamped(connection, fingerprint) != true)
+            {
+                await RlsProviderSqlAdapter.ApplyContextAsync(
+                    connection,
+                    db.Database.CurrentTransaction?.GetDbTransaction(),
+                    DatabaseProvider.SqlServer,
+                    rlsSnapshot,
+                    ct
+                );
+                rlsTracker?.MarkConnectionStamped(connection, fingerprint);
+            }
+        }
+
         await using var cmd = CreateCommand(db, connection, sql);
         var mappingSource = db.GetService<IRelationalTypeMappingSource>();
         AddMappedParameter(cmd, mappingSource, "@p0", Guid.NewGuid(), meta.IdProperty);
@@ -608,6 +757,8 @@ public sealed partial class SequenceGenerator : ISequenceGenerator
         string periodKey,
         long minValue,
         DateTime utcNow,
+        RlsSessionContextSnapshot? rlsSnapshot,
+        RlsSessionStateTracker? rlsTracker,
         CancellationToken ct
     )
     {
@@ -636,6 +787,22 @@ public sealed partial class SequenceGenerator : ISequenceGenerator
                 VALUES ([s].[id], [s].[tenant_id], [s].[seq_key], [s].[period_key], [s].[min_val], [s].[updated_at]);
             """;
 
+        if (rlsSnapshot is not null)
+        {
+            var fingerprint = rlsSnapshot.ComputeFingerprint();
+            if (rlsTracker?.IsConnectionStamped(connection, fingerprint) != true)
+            {
+                await RlsProviderSqlAdapter.ApplyContextAsync(
+                    connection,
+                    db.Database.CurrentTransaction?.GetDbTransaction(),
+                    DatabaseProvider.SqlServer,
+                    rlsSnapshot,
+                    ct
+                );
+                rlsTracker?.MarkConnectionStamped(connection, fingerprint);
+            }
+        }
+
         await using var cmd = CreateCommand(db, connection, sql);
         var mappingSource = db.GetService<IRelationalTypeMappingSource>();
         AddMappedParameter(cmd, mappingSource, "@p0", Guid.NewGuid(), meta.IdProperty);
@@ -656,6 +823,8 @@ public sealed partial class SequenceGenerator : ISequenceGenerator
         string sequenceKey,
         string periodKey,
         DateTime utcNow,
+        RlsSessionContextSnapshot? rlsSnapshot,
+        RlsSessionStateTracker? rlsTracker,
         CancellationToken ct
     )
     {
@@ -668,12 +837,29 @@ public sealed partial class SequenceGenerator : ISequenceGenerator
         var updatedCol = QuotePg(meta.UpdatedAtUtcColumn);
 
         var mappingSource = db.GetService<IRelationalTypeMappingSource>();
-        var ownTransaction = db.Database.CurrentTransaction is null
-            ? await db.Database.BeginTransactionAsync(ct)
-            : null;
+        var ownTransaction =
+            db.Database.CurrentTransaction is null
+            && System.Transactions.Transaction.Current is null
+                ? await db.Database.BeginTransactionAsync(ct)
+                : null;
 
         try
         {
+            if (rlsSnapshot is not null)
+            {
+                var fingerprint = rlsSnapshot.ComputeFingerprint();
+                if (rlsTracker?.IsConnectionStamped(connection, fingerprint) != true)
+                {
+                    await RlsProviderSqlAdapter.ApplyContextAsync(
+                        connection,
+                        db.Database.CurrentTransaction?.GetDbTransaction(),
+                        DatabaseProvider.Oracle,
+                        rlsSnapshot,
+                        ct
+                    );
+                    rlsTracker?.MarkConnectionStamped(connection, fingerprint);
+                }
+            }
             var updateSql = $"""
                 UPDATE {qualifiedTable}
                 SET {lastCol} = {lastCol} + 1, {updatedCol} = :p0
@@ -801,6 +987,8 @@ public sealed partial class SequenceGenerator : ISequenceGenerator
         string periodKey,
         long minValue,
         DateTime utcNow,
+        RlsSessionContextSnapshot? rlsSnapshot,
+        RlsSessionStateTracker? rlsTracker,
         CancellationToken ct
     )
     {
@@ -813,12 +1001,29 @@ public sealed partial class SequenceGenerator : ISequenceGenerator
         var updatedCol = QuotePg(meta.UpdatedAtUtcColumn);
 
         var mappingSource = db.GetService<IRelationalTypeMappingSource>();
-        var ownTransaction = db.Database.CurrentTransaction is null
-            ? await db.Database.BeginTransactionAsync(ct)
-            : null;
+        var ownTransaction =
+            db.Database.CurrentTransaction is null
+            && System.Transactions.Transaction.Current is null
+                ? await db.Database.BeginTransactionAsync(ct)
+                : null;
 
         try
         {
+            if (rlsSnapshot is not null)
+            {
+                var fingerprint = rlsSnapshot.ComputeFingerprint();
+                if (rlsTracker?.IsConnectionStamped(connection, fingerprint) != true)
+                {
+                    await RlsProviderSqlAdapter.ApplyContextAsync(
+                        connection,
+                        db.Database.CurrentTransaction?.GetDbTransaction(),
+                        DatabaseProvider.Oracle,
+                        rlsSnapshot,
+                        ct
+                    );
+                    rlsTracker?.MarkConnectionStamped(connection, fingerprint);
+                }
+            }
             var updateSql = $"""
                 UPDATE {qualifiedTable}
                 SET {lastCol} = CASE WHEN {lastCol} < :p0 THEN :p1 ELSE {lastCol} END, {updatedCol} = :p2
@@ -939,12 +1144,31 @@ public sealed partial class SequenceGenerator : ISequenceGenerator
         return ex.Message.Contains("ORA-00001", StringComparison.OrdinalIgnoreCase);
     }
 
-    private static DbCommand CreateCommand(CoreDbContext db, DbConnection connection, string sql)
+    private static RlsSessionContextSnapshot? CaptureRlsSnapshotIfEnabled(
+        IServiceProvider serviceProvider
+    )
+    {
+        var rlsOptions = serviceProvider.GetService<IOptions<RowLevelSecurityOptions>>()?.Value;
+        if (rlsOptions is not null && !rlsOptions.IsActive)
+        {
+            return null;
+        }
+
+        var accessor = serviceProvider.GetService<IRlsContextAccessor>();
+        return accessor?.Capture() ?? RlsSessionContextSnapshot.Empty;
+    }
+
+    private static DbCommand CreateCommand(
+        CoreDbContext db,
+        DbConnection connection,
+        string sql,
+        DbTransaction? transactionOverride = null
+    )
     {
         var cmd = connection.CreateCommand();
         cmd.CommandText = sql;
         cmd.CommandType = CommandType.Text;
-        cmd.Transaction = db.Database.CurrentTransaction?.GetDbTransaction();
+        cmd.Transaction = transactionOverride ?? db.Database.CurrentTransaction?.GetDbTransaction();
         return cmd;
     }
 

@@ -3,6 +3,8 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Core.Application.RowLevelSecurity;
+using Core.Domain.RowLevelSecurity;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Permission;
 using Identity.Domain.Interfaces;
@@ -26,6 +28,7 @@ public sealed class GetAvailablePermissionsForTenantCreationQueryHandler
     private readonly ICurrentUser _currentUser;
     private readonly IMapper _mapper;
     private readonly ILocalizer _l;
+    private readonly IRlsElevationScope? _rlsElevation;
 
     /// <summary>
     /// Initializes a new instance of <see cref="GetAvailablePermissionsForTenantCreationQueryHandler"/>.
@@ -37,6 +40,7 @@ public sealed class GetAvailablePermissionsForTenantCreationQueryHandler
     /// <param name="currentUser">Accessor for the currently authenticated principal.</param>
     /// <param name="mapper">Compiled object mapper for projecting domain entities to DTOs.</param>
     /// <param name="localizer">Service for resolving localized messages and error descriptions.</param>
+    /// <param name="rlsElevation">Optional RLS elevation scope for verified parent/home tenant permission pool lookups.</param>
     public GetAvailablePermissionsForTenantCreationQueryHandler(
         IPermissionRepository permissionRepository,
         ITenantPermissionRepository tenantPermissionRepository,
@@ -44,7 +48,8 @@ public sealed class GetAvailablePermissionsForTenantCreationQueryHandler
         IIdEncryptionService idEncryption,
         ICurrentUser currentUser,
         IMapper mapper,
-        ILocalizer localizer
+        ILocalizer localizer,
+        IRlsElevationScope? rlsElevation = null
     )
     {
         _permissionRepository = permissionRepository;
@@ -54,6 +59,7 @@ public sealed class GetAvailablePermissionsForTenantCreationQueryHandler
         _currentUser = currentUser;
         _mapper = mapper;
         _l = localizer;
+        _rlsElevation = rlsElevation;
     }
 
     /// <summary>
@@ -96,12 +102,21 @@ public sealed class GetAvailablePermissionsForTenantCreationQueryHandler
                 return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
             }
 
-            // Get parent's available permission IDs
-            var parentPermissionIds =
-                await _tenantPermissionRepository.GetPermissionIdsForTenantAsync(
-                    parentId,
-                    cancellationToken
-                );
+            // Get parent's available permission IDs (authorized via CanAccessTenant above)
+            IReadOnlyList<Guid> parentPermissionIds;
+            using (
+                _rlsElevation?.Begin(
+                    RlsElevationReason.IdentityResolution,
+                    "GetAvailablePermissionsForTenantCreation.ParentPool"
+                )
+            )
+            {
+                parentPermissionIds =
+                    await _tenantPermissionRepository.GetPermissionIdsForTenantAsync(
+                        parentId,
+                        cancellationToken
+                    );
+            }
             var parentPermissionSet = parentPermissionIds.ToHashSet();
 
             availablePermissions = allPermissions
@@ -112,11 +127,20 @@ public sealed class GetAvailablePermissionsForTenantCreationQueryHandler
         {
             // Tenant admin creating root child - use their HOME tenant's permissions
             // (ClaimTenantId, not TenantId which could be drilled-down context)
-            var currentTenantPermissionIds =
-                await _tenantPermissionRepository.GetPermissionIdsForTenantAsync(
-                    _currentUser.ClaimTenantId.Value,
-                    cancellationToken
-                );
+            IReadOnlyList<Guid> currentTenantPermissionIds;
+            using (
+                _rlsElevation?.Begin(
+                    RlsElevationReason.IdentityResolution,
+                    "GetAvailablePermissionsForTenantCreation.HomePool"
+                )
+            )
+            {
+                currentTenantPermissionIds =
+                    await _tenantPermissionRepository.GetPermissionIdsForTenantAsync(
+                        _currentUser.ClaimTenantId.Value,
+                        cancellationToken
+                    );
+            }
             var tenantPermissionSet = currentTenantPermissionIds.ToHashSet();
 
             availablePermissions = allPermissions

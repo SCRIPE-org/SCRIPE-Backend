@@ -1,4 +1,7 @@
+using Core.Application.RowLevelSecurity;
+using Core.Domain.RowLevelSecurity;
 using Core.Infrastructure.BackgroundJobs;
+using Core.Infrastructure.RowLevelSecurity;
 using DataTransfer.Application.Abstractions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -28,6 +31,16 @@ public sealed class DataTransferArtifactCleanupJob : IAutoRegisteredJob
     public async Task ExecuteAsync(CancellationToken ct = default)
     {
         using var scope = _serviceProvider.CreateScope();
+        var rlsElevation = scope.ServiceProvider.GetService<IRlsElevationScope>();
+        using var rlsScope =
+            rlsElevation?.Begin(
+                RlsElevationReason.BackgroundJob,
+                "DataTransferArtifactCleanupJob.Execute"
+            )
+            ?? RlsElevationScope.BeginAmbient(
+                RlsElevationReason.BackgroundJob,
+                "DataTransferArtifactCleanupJob.Execute"
+            );
         var orchestrator = scope.ServiceProvider.GetRequiredService<IDataExchangeOrchestrator>();
         var cleaned = await orchestrator.CleanupExpiredArtifactsAsync(ct);
         if (cleaned > 0)

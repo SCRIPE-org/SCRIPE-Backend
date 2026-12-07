@@ -1,8 +1,11 @@
 using Core.Application.Abstractions;
 using Core.Application.DTOs;
+using Core.Application.RowLevelSecurity;
 using Core.Domain.Entities;
 using Core.Domain.Enums;
+using Core.Domain.RowLevelSecurity;
 using Core.Infrastructure.Hubs;
+using Core.Infrastructure.RowLevelSecurity;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -101,6 +104,13 @@ public sealed partial class NotificationService : INotificationService
         );
 
         await using var scope = _scopeFactory.CreateAsyncScope();
+        var rlsElevation = scope.ServiceProvider.GetService<IRlsElevationScope>();
+        using var rlsScope =
+            rlsElevation?.Begin(RlsElevationReason.BackgroundJob, "NotificationService.Send")
+            ?? RlsElevationScope.BeginAmbient(
+                RlsElevationReason.BackgroundJob,
+                "NotificationService.Send"
+            );
         var dbContext = scope.ServiceProvider.GetRequiredService<INotificationDbContext>();
 
         switch (target)

@@ -1,5 +1,8 @@
 using Core.Application.Abstractions;
+using Core.Application.RowLevelSecurity;
+using Core.Domain.RowLevelSecurity;
 using Core.Infrastructure.Features;
+using Core.Infrastructure.RowLevelSecurity;
 using Identity.Application.Abstractions;
 using Identity.Application.Options;
 using Identity.Domain.Entities;
@@ -30,6 +33,7 @@ public sealed class SecurityPolicyService : ISecurityPolicyService
     private readonly JwtOptions _jwtOptions;
     private readonly VerificationSettings _verificationSettings;
     private readonly ILogger<SecurityPolicyService> _logger;
+    private readonly IRlsElevationScope? _rlsElevation;
 
     /// <summary>
     /// Initializes a new instance of <see cref="SecurityPolicyService"/>.
@@ -40,7 +44,8 @@ public sealed class SecurityPolicyService : ISecurityPolicyService
         IOptions<SecurityOptions> securityOptions,
         IOptions<JwtOptions> jwtOptions,
         IOptions<VerificationSettings> verificationSettings,
-        ILogger<SecurityPolicyService> logger
+        ILogger<SecurityPolicyService> logger,
+        IRlsElevationScope? rlsElevation = null
     )
     {
         _tenantRepository = tenantRepository;
@@ -49,6 +54,7 @@ public sealed class SecurityPolicyService : ISecurityPolicyService
         _jwtOptions = jwtOptions.Value;
         _verificationSettings = verificationSettings.Value;
         _logger = logger;
+        _rlsElevation = rlsElevation;
     }
 
     /// <inheritdoc />
@@ -225,6 +231,16 @@ public sealed class SecurityPolicyService : ISecurityPolicyService
 
         var visited = new HashSet<Guid>();
         var currentId = tenantId;
+
+        using var rlsScope =
+            _rlsElevation?.Begin(
+                RlsElevationReason.IdentityResolution,
+                "SecurityPolicyService.GetEffectiveTenantSettingsAsync"
+            )
+            ?? RlsElevationScope.BeginAmbient(
+                RlsElevationReason.IdentityResolution,
+                "SecurityPolicyService.GetEffectiveTenantSettingsAsync"
+            );
 
         for (var depth = 0; depth < MaxInheritanceDepth && currentId.HasValue; depth++)
         {

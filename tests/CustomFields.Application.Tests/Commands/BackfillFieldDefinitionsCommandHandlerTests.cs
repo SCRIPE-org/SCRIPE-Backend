@@ -136,6 +136,25 @@ public sealed class BackfillFieldDefinitionsCommandHandlerTests
     }
 
     [Fact]
+    public async Task Handle_ShouldReturnForbidden_WhenTenantScopedSuperAdmin()
+    {
+        _currentUser.IsSuperAdmin.Returns(true);
+        _currentUser.IsSystemProtectedAdmin.Returns(false);
+        _currentUser.ClaimTenantId.Returns(Guid.NewGuid());
+
+        var result = await _handler.Handle(
+            new BackfillFieldDefinitionsCommand(),
+            CancellationToken.None
+        );
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.Forbidden);
+        await _customFields
+            .DidNotReceive()
+            .GetAllLiveIgnoringTenantAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task Handle_ShouldSkipAlreadyMigratedDefinitions()
     {
         var alreadyMigratedId = Guid.NewGuid();

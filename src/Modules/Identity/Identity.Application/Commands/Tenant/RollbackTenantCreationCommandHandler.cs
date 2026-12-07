@@ -2,7 +2,9 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Core.Application.RowLevelSecurity;
 using Core.Domain.Abstractions;
+using Core.Domain.RowLevelSecurity;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
 
@@ -30,6 +32,7 @@ public sealed class RollbackTenantCreationCommandHandler
     private readonly ITenantPermissionRepository _tenantPermissionRepository;
     private readonly ITenantDomainRepository _tenantDomainRepository;
     private readonly IStaticNavigationCatalogInvalidator? _catalogInvalidator;
+    private readonly IRlsElevationScope? _rlsElevation;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="RollbackTenantCreationCommandHandler"/> class.
@@ -45,7 +48,8 @@ public sealed class RollbackTenantCreationCommandHandler
         ITenantQuotaService quotaService,
         ITenantPermissionRepository tenantPermissionRepository,
         ITenantDomainRepository tenantDomainRepository,
-        IStaticNavigationCatalogInvalidator? catalogInvalidator = null
+        IStaticNavigationCatalogInvalidator? catalogInvalidator = null,
+        IRlsElevationScope? rlsElevation = null
     )
     {
         _tenantRepository = tenantRepository;
@@ -59,6 +63,7 @@ public sealed class RollbackTenantCreationCommandHandler
         _tenantPermissionRepository = tenantPermissionRepository;
         _tenantDomainRepository = tenantDomainRepository;
         _catalogInvalidator = catalogInvalidator;
+        _rlsElevation = rlsElevation;
     }
 
     /// <summary>
@@ -72,6 +77,10 @@ public sealed class RollbackTenantCreationCommandHandler
 
         var id = idDecrypted.Value;
 
+        using var rlsScope = _rlsElevation?.Begin(
+            RlsElevationReason.PlatformCrossTenant,
+            "RollbackTenantCreation.CompensatingCleanup"
+        );
         var tenant = await _tenantRepository.GetByIdAsync(id, ct);
         if (tenant == null || tenant.IsDeleted)
             return Result.Success(); // idempotent — already gone

@@ -1,5 +1,7 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Domain.RowLevelSecurity;
+using Core.Infrastructure.RowLevelSecurity;
 using Identity.Application.Behaviors;
 using Identity.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authentication;
@@ -46,6 +48,10 @@ public sealed class PersonalAccessTokenAuthenticator : IPersonalAccessTokenAuthe
         var tokenHash = SovereignAccountSecurityEvaluator.HashSha256(rawToken);
         var now = DateTime.UtcNow;
 
+        using var _ = RlsElevationScope.BeginAmbient(
+            RlsElevationReason.PreAuthLookup,
+            "PersonalAccessTokenAuthenticator.Authenticate"
+        );
         var pat = await _db
             .PersonalAccessTokens.IgnoreQueryFilters()
             .AsNoTracking()
@@ -146,6 +152,10 @@ public sealed class PersonalAccessTokenAuthenticator : IPersonalAccessTokenAuthe
     {
         try
         {
+            using var _ = RlsElevationScope.BeginAmbient(
+                RlsElevationReason.PreAuthLookup,
+                "PersonalAccessTokenAuthenticator.StampUsage"
+            );
             if (_db.Database.IsRelational())
             {
                 await _db

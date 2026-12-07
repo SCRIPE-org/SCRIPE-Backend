@@ -3,7 +3,9 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Core.Application.RowLevelSecurity;
 using Core.Domain.Abstractions;
+using Core.Domain.RowLevelSecurity;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
 using Identity.Domain.Entities;
@@ -35,6 +37,7 @@ public sealed partial class RefreshTokenCommandHandler
     private readonly IAuditHubSubscriptionRegistry? _auditHubSubscriptions;
     private readonly ISudoService? _sudoService;
     private readonly IAuthOriginPolicyEvaluator? _authOriginPolicyEvaluator;
+    private readonly IRlsElevationScope? _rlsElevation;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="RefreshTokenCommandHandler"/> class.
@@ -56,7 +59,8 @@ public sealed partial class RefreshTokenCommandHandler
         IAuditService? auditService = null,
         IAuditHubSubscriptionRegistry? auditHubSubscriptions = null,
         ISudoService? sudoService = null,
-        IAuthOriginPolicyEvaluator? authOriginPolicyEvaluator = null
+        IAuthOriginPolicyEvaluator? authOriginPolicyEvaluator = null,
+        IRlsElevationScope? rlsElevation = null
     )
     {
         _refreshTokenRepository = refreshTokenRepository;
@@ -76,6 +80,7 @@ public sealed partial class RefreshTokenCommandHandler
         _auditHubSubscriptions = auditHubSubscriptions;
         _sudoService = sudoService;
         _authOriginPolicyEvaluator = authOriginPolicyEvaluator;
+        _rlsElevation = rlsElevation;
     }
 
     /// <summary>
@@ -154,6 +159,7 @@ public sealed partial class RefreshTokenCommandHandler
             Id = Guid.NewGuid(),
             AdminId = token.AdminId,
             UserId = token.UserId,
+            TenantId = token.TenantId,
             // Carry impersonation flag across token rotation without extending its 8h ceiling.
             // Without this, stop-impersonation would fail after the first refresh.
             ImpersonatorAdminId = token.ImpersonatorAdminId,
@@ -210,26 +216,35 @@ public sealed partial class RefreshTokenCommandHandler
             return Error.Unauthorized(ErrorCodes.SessionInvalidToken, _l["session.invalidToken"]);
         }
 
-        var rotationSucceeded = await _unitOfWork.ExecuteInTransactionAsync(
-            async transactionCt =>
-            {
-                if (
-                    !await _refreshTokenRepository.TryRevokeAsync(
-                        token.Id,
-                        "Replaced by new token",
-                        newRefreshTokenValue,
-                        transactionCt
-                    )
-                )
+        bool rotationSucceeded;
+        using (
+            var rlsScope = _rlsElevation?.Begin(
+                RlsElevationReason.PreAuthLookup,
+                "RefreshTokenCommandHandler.RotateFallbackToken"
+            )
+        )
+        {
+            rotationSucceeded = await _unitOfWork.ExecuteInTransactionAsync(
+                async transactionCt =>
                 {
-                    return false;
-                }
+                    if (
+                        !await _refreshTokenRepository.TryRevokeAsync(
+                            token.Id,
+                            "Replaced by new token",
+                            newRefreshTokenValue,
+                            transactionCt
+                        )
+                    )
+                    {
+                        return false;
+                    }
 
-                await _refreshTokenRepository.AddAsync(newRefreshToken, transactionCt);
-                return true;
-            },
-            ct
-        );
+                    await _refreshTokenRepository.AddAsync(newRefreshToken, transactionCt);
+                    return true;
+                },
+                ct
+            );
+        }
 
         if (!rotationSucceeded)
         {

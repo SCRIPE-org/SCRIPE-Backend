@@ -3,6 +3,8 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Core.Application.RowLevelSecurity;
+using Core.Domain.RowLevelSecurity;
 using Identity.Application.DTOs.Permission;
 using Identity.Application.Queries.Permission;
 using Identity.Domain.Interfaces;
@@ -26,6 +28,7 @@ public sealed class GetTenantPermissionsQueryHandler
     private readonly ILocalizer _l;
     private readonly IFeatureChecker? _featureChecker;
     private readonly IPermissionCatalogCache? _permissionCatalog;
+    private readonly IRlsElevationScope? _rlsElevation;
 
     /// <summary>
     /// Initializes a new instance of <see cref="GetTenantPermissionsQueryHandler"/>.
@@ -40,6 +43,7 @@ public sealed class GetTenantPermissionsQueryHandler
     /// <param name="localizer">Service for resolving localized messages and error descriptions.</param>
     /// <param name="featureChecker">Live tenant feature flag evaluator.</param>
     /// <param name="permissionCatalog">In-memory permission definition catalog for multi-feature gates.</param>
+    /// <param name="rlsElevation">Optional RLS elevation scope for authorized cross-tenant inspection.</param>
     public GetTenantPermissionsQueryHandler(
         ITenantRepository tenantRepository,
         ITenantPermissionRepository tenantPermissionRepository,
@@ -50,7 +54,8 @@ public sealed class GetTenantPermissionsQueryHandler
         IMapper mapper,
         ILocalizer localizer,
         IFeatureChecker? featureChecker = null,
-        IPermissionCatalogCache? permissionCatalog = null
+        IPermissionCatalogCache? permissionCatalog = null,
+        IRlsElevationScope? rlsElevation = null
     )
     {
         _tenantRepository = tenantRepository;
@@ -63,6 +68,7 @@ public sealed class GetTenantPermissionsQueryHandler
         _l = localizer;
         _featureChecker = featureChecker;
         _permissionCatalog = permissionCatalog;
+        _rlsElevation = rlsElevation;
     }
 
     /// <summary>
@@ -114,11 +120,20 @@ public sealed class GetTenantPermissionsQueryHandler
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
         }
 
-        // Get permissions assigned to this tenant
-        var permissionIds = await _tenantPermissionRepository.GetPermissionIdsForTenantAsync(
-            tenantId,
-            ct
-        );
+        // Get permissions assigned to this tenant (authorized via tenants.view + CanAccessTenant + DataScope above)
+        IReadOnlyList<Guid> permissionIds;
+        using (
+            _rlsElevation?.Begin(
+                RlsElevationReason.PlatformCrossTenant,
+                "GetTenantPermissions.ReadPool"
+            )
+        )
+        {
+            permissionIds = await _tenantPermissionRepository.GetPermissionIdsForTenantAsync(
+                tenantId,
+                ct
+            );
+        }
         var permissionIdSet = permissionIds.ToHashSet();
 
         // Get all permissions assigned to this tenant intersected with live enabled features

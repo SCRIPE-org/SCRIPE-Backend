@@ -1,3 +1,4 @@
+using Identity.Application.Abstractions;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using Core.Application.Common;
@@ -12,7 +13,8 @@ namespace Identity.Application.Commands.Account;
 public sealed record ResetAdminWorkspaceEntryCommand(string WorkspaceKey)
     : ICommand,
         IIdempotentCommand,
-        IInvalidatesCache
+        IInvalidatesCache,
+    ISovereignSelfAccountRequest
 {
     /// <summary>Gets the idempotency key for this request.</summary>
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();

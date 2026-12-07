@@ -1,4 +1,7 @@
 using Core.Application.Abstractions;
+using Core.Application.RowLevelSecurity;
+using Core.Domain.RowLevelSecurity;
+using Core.Infrastructure.RowLevelSecurity;
 using Microsoft.EntityFrameworkCore;
 using Venue.Infrastructure.Persistence;
 
@@ -13,14 +16,23 @@ public sealed class VenueOperationalScopeOwnershipVerifier
     : IOperationalScopeTargetOwnershipVerifier
 {
     private readonly VenueDbContext _db;
+    private readonly IRlsElevationScope? _rlsElevation;
 
     /// <summary>
     /// Initializes a new instance of <see cref="VenueOperationalScopeOwnershipVerifier"/>.
     /// </summary>
-    public VenueOperationalScopeOwnershipVerifier(VenueDbContext db)
+    public VenueOperationalScopeOwnershipVerifier(
+        VenueDbContext db,
+        IRlsElevationScope? rlsElevation = null
+    )
     {
         _db = db;
+        _rlsElevation = rlsElevation;
     }
+
+    private IDisposable BeginOwnershipVerificationScope(string operation) =>
+        _rlsElevation?.Begin(RlsElevationReason.IdentityResolution, operation)
+        ?? RlsElevationScope.BeginAmbient(RlsElevationReason.IdentityResolution, operation);
 
     /// <inheritdoc />
     public async Task<OperationalScopeTargetOwnershipResult?> VerifyAsync(
@@ -32,6 +44,9 @@ public sealed class VenueOperationalScopeOwnershipVerifier
     {
         if (string.Equals(targetKind, "Facility", StringComparison.OrdinalIgnoreCase))
         {
+            using var rlsScope = BeginOwnershipVerificationScope(
+                "VenueOperationalScopeOwnershipVerifier.VerifyFacility"
+            );
             var facility = await _db
                 .Facilities.IgnoreQueryFilters()
                 .AsNoTracking()
@@ -54,6 +69,9 @@ public sealed class VenueOperationalScopeOwnershipVerifier
 
         if (string.Equals(targetKind, "Resource", StringComparison.OrdinalIgnoreCase))
         {
+            using var rlsScope = BeginOwnershipVerificationScope(
+                "VenueOperationalScopeOwnershipVerifier.VerifyResource"
+            );
             var resource = await (
                 from r in _db.SchedulableResources.IgnoreQueryFilters().AsNoTracking()
                 join p in _db.FacilityResourceProfiles.IgnoreQueryFilters().AsNoTracking()

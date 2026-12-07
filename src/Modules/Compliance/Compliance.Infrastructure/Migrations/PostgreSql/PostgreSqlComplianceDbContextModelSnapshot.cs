@@ -18,7 +18,7 @@ namespace Compliance.Infrastructure.Migrations.PostgreSql
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("compliance")
-                .HasAnnotation("ProductVersion", "10.0.14")
+                .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -728,7 +728,14 @@ namespace Compliance.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("started_at");
 
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
                     b.HasKey("Id");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("IX_dsr_mod_exec_tenant_id");
 
                     b.HasIndex("DataSubjectRequestId", "ModuleName")
                         .IsUnique();
@@ -796,6 +803,10 @@ namespace Compliance.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("occurred_at");
 
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
                     b.Property<int>("ToStatus")
                         .HasColumnType("integer")
                         .HasColumnName("to_status");
@@ -803,6 +814,9 @@ namespace Compliance.Infrastructure.Migrations.PostgreSql
                     b.HasKey("Id");
 
                     b.HasIndex("DataSubjectRequestId");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("IX_dsr_status_hist_tenant_id");
 
                     b.ToTable("dsr_status_histories", "compliance");
                 });

@@ -1,5 +1,6 @@
 ﻿using AstraFlow.Mediator;
 using Core.Application.Idempotency;
+using Entitlements.Application.Abstractions;
 
 namespace Entitlements.Application.Commands.Commissions.RetryCommissionInvoiceCharge;
 
@@ -10,7 +11,11 @@ namespace Entitlements.Application.Commands.Commissions.RetryCommissionInvoiceCh
 /// </summary>
 public sealed record RetryCommissionInvoiceChargeCommand(string InvoiceId)
     : ICommand,
-        IIdempotentCommand
+        IIdempotentCommand,
+        IPlatformEntitlementsRlsRequest
 {
+    string IPlatformEntitlementsRlsRequest.RequiredPlatformPermission => "commissions.manage";
+    bool IPlatformEntitlementsRlsRequest.AllowDuringDrillDown => true;
+
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 }

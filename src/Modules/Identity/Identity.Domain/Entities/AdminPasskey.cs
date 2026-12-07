@@ -14,6 +14,9 @@ public class AdminPasskey : AuditableEntity<Guid>, IConcurrencyAwareEntity
     /// <summary>Admin who owns this passkey</summary>
     public Guid AdminId { get; set; }
 
+    /// <summary>Denormalized tenant identifier (mirrors owning <see cref="Admin.TenantId"/>; null for platform-level admins) for direct Row-Level Security enforcement.</summary>
+    public Guid? TenantId { get; set; }
+
     /// <summary>
     /// Credential ID from the authenticator (base64url encoded).
     /// Unique across all passkeys; used to look up the credential during authentication.

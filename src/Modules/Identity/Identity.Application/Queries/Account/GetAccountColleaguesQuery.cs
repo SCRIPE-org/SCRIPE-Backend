@@ -1,3 +1,4 @@
+using Identity.Application.Abstractions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Identity.Application.DTOs.Account;
@@ -9,4 +10,5 @@ namespace Identity.Application.Queries.Account;
 /// (or Platform Sovereign administrators when caller is a PlatformAdmin).
 /// </summary>
 public sealed record GetAccountColleaguesQuery(string? Search = null, int Limit = 25)
-    : IQuery<Result<IReadOnlyList<AccountColleagueOptionDto>>>;
+    : IQuery<Result<IReadOnlyList<AccountColleagueOptionDto>>>,
+    ISovereignSelfAccountRequest;

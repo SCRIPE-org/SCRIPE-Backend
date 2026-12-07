@@ -24,6 +24,7 @@ public class ScopeGrantConfiguration : IEntityTypeConfiguration<ScopeGrant>
             g.IsRevoked,
         });
         builder.HasIndex(g => g.AdminId);
+        builder.HasIndex(g => g.TenantId).HasDatabaseName("IX_scope_grants_tenant_id");
         builder.HasIndex(g => g.ExpiresAt);
         builder.HasIndex(g => g.IsDeleted);
 

@@ -7,5 +7,10 @@
 88e5ef23b30b47fcceb5e791a80166c06a7d1b84:tests/Identity.Application.Tests/Auth/PasswordRecoveryCommandHandlerTests.cs:generic-api-key:482
 65a54e7aa186287f1e83fd162718b094e87966a6:tests/PartyKernel.Application.Tests/CrossModule/PartyKernelContractIntegrityTests.cs:generic-api-key:94
 
+# Synthetic test-fixture keys & idempotency key in RLS verification commits (656c1f30b, 0d194284a)
+656c1f30bb697e34d4f56fe10831349ce963eee0:tests/API.IntegrationTests/RowLevelSecurity/RlsDualRoleHttpWebApplicationFactory.cs:generic-api-key:329
+656c1f30bb697e34d4f56fe10831349ce963eee0:tests/API.IntegrationTests/RowLevelSecurity/RlsDualRoleHttpWebApplicationFactory.cs:generic-api-key:330
+0d194284a46be70f905318ced5f4fb3dad9bb66b:tests/Core.Application.Tests/Idempotency/IdempotencyRlsHardeningTests.cs:generic-api-key:245
+
 # Synthetic test-fixture API key in Track 0 P0 containment commit (14ff27343)
 14ff27343cef255b1d511ba2d941ed17eed1d4c4:tests/API.UnitTests/Security/AuthMiddlewareSecurityRemediationTests.cs:generic-api-key:361

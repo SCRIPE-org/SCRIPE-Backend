@@ -5,6 +5,7 @@ using Entitlements.Application.DTOs;
 using Entitlements.Application.Queries.Commissions.GetCommissionLedgers;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
+using Entitlements.Application.Abstractions;
 
 namespace Entitlements.Application.Queries.Commissions.GetCommissionLedgers;
 
@@ -20,4 +21,8 @@ public sealed record GetCommissionLedgersQuery(
     PaymentGatewayType? Gateway,
     DateTime? FromDate,
     DateTime? ToDate
-) : IQuery<Result<PagedResult<CommissionLedgerResponse>>>;
+) : IQuery<Result<PagedResult<CommissionLedgerResponse>>>,
+        IPlatformEntitlementsRlsRequest
+{
+    string IPlatformEntitlementsRlsRequest.RequiredPlatformPermission => "commissions.view";
+}

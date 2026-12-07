@@ -1,4 +1,6 @@
+using Core.Domain.RowLevelSecurity;
 using Core.Domain.Specifications;
+using Core.Infrastructure.RowLevelSecurity;
 using Identity.Domain.Entities;
 using Identity.Domain.Models;
 using Identity.Domain.Specifications;
@@ -66,6 +68,7 @@ public partial class AdminRepository
     /// </summary>
     public async Task<int> RemoveAllRolesAsync(Guid adminId, CancellationToken ct = default)
     {
+        using var _ = BeginCrossTenantTransfer(nameof(RemoveAllRolesAsync));
         var context = (IdentityDbContext)Context;
 
         return await context
@@ -79,6 +82,7 @@ public partial class AdminRepository
     /// </summary>
     public async Task<int> RemoveAllUserGroupsAsync(Guid adminId, CancellationToken ct = default)
     {
+        using var _ = BeginCrossTenantTransfer(nameof(RemoveAllUserGroupsAsync));
         var context = (IdentityDbContext)Context;
 
         return await context
@@ -98,6 +102,7 @@ public partial class AdminRepository
         CancellationToken ct = default
     )
     {
+        using var _ = BeginCrossTenantTransfer(nameof(UpdateDirectAsync));
         return await AsQueryable()
             .IgnoreQueryFilters()
             .Where(new ByIdSpec<Admin>(adminId))
@@ -128,6 +133,7 @@ public partial class AdminRepository
         CancellationToken ct = default
     )
     {
+        using var _ = BeginCrossTenantTransfer(nameof(AddRoleDirectAsync));
         var context = (IdentityDbContext)Context;
 
         var adminRole = new AdminRole
@@ -244,4 +250,10 @@ public partial class AdminRepository
             ))
             .ToListAsync(ct);
     }
+
+    private static IDisposable BeginCrossTenantTransfer(string operation) =>
+        RlsElevationScope.BeginAmbient(
+            RlsElevationReason.PlatformCrossTenant,
+            $"AdminRepository.{operation}"
+        );
 }

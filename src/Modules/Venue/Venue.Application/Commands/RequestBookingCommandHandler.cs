@@ -104,62 +104,55 @@ public sealed class RequestBookingCommandHandler
 
         var fromStatus = reservation.Status;
 
-        await _unitOfWork.BeginTransactionAsync(ct);
-        try
-        {
-            // VEN-05B linearization point. The earlier domain check establishes that the edge is
-            // legal; the status predicate establishes that this request, rather than a concurrent
-            // lifecycle command, won the right to persist it.
-            var transitioned = await _reservationRepository.TryTransitionStatusAsync(
-                reservation.Id,
-                fromStatus,
-                ReservationStatus.Requested,
-                ct
-            );
-
-            if (transitioned == 0)
+        return await _unitOfWork.ExecuteInTransactionAsync<Result<string>>(
+            async token =>
             {
-                await _unitOfWork.RollbackTransactionAsync(ct);
-                return Error.Conflict(ErrorCodes.OperationConflict, _l["booking.notInDraft"]);
-            }
+                // VEN-05B linearization point. The earlier domain check establishes that the edge is
+                // legal; the status predicate establishes that this request, rather than a concurrent
+                // lifecycle command, won the right to persist it.
+                var transitioned = await _reservationRepository.TryTransitionStatusAsync(
+                    reservation.Id,
+                    fromStatus,
+                    ReservationStatus.Requested,
+                    token
+                );
 
-            // ExecuteUpdate bypasses the change tracker. Keep the live aggregate aligned through
-            // the same domain lifecycle authority used by every other transition.
-            reservation.TransitionTo(ReservationStatus.Requested);
+                if (transitioned == 0)
+                {
+                    return Error.Conflict(ErrorCodes.OperationConflict, _l["booking.notInDraft"]);
+                }
 
-            var bookingRequest = new BookingRequest
-            {
-                Id = Guid.NewGuid(),
-                TenantId = tenantId.Value,
-                ReservationId = reservation.Id,
-            };
-            await _bookingRequestRepository.AddAsync(bookingRequest, ct);
+                // ExecuteUpdate bypasses the change tracker. Keep the live aggregate aligned through
+                // the same domain lifecycle authority used by every other transition.
+                reservation.TransitionTo(ReservationStatus.Requested);
 
-            await _historyRepository.AddAsync(
-                new BookingStatusHistory
+                var bookingRequest = new BookingRequest
                 {
                     Id = Guid.NewGuid(),
                     TenantId = tenantId.Value,
                     ReservationId = reservation.Id,
-                    FromStatus = fromStatus,
-                    ToStatus = ReservationStatus.Requested,
-                    TransitionCode = "T02",
-                    ActorId = _currentUser.Id,
-                    ActorType = "Staff",
-                    CorrelationId = Guid.NewGuid(),
-                },
-                ct
-            );
+                };
+                await _bookingRequestRepository.AddAsync(bookingRequest, token);
 
-            // Flushes the request, T02 history and tracked aggregate state atomically with the CAS.
-            await _unitOfWork.CommitTransactionAsync(ct);
+                await _historyRepository.AddAsync(
+                    new BookingStatusHistory
+                    {
+                        Id = Guid.NewGuid(),
+                        TenantId = tenantId.Value,
+                        ReservationId = reservation.Id,
+                        FromStatus = fromStatus,
+                        ToStatus = ReservationStatus.Requested,
+                        TransitionCode = "T02",
+                        ActorId = _currentUser.Id,
+                        ActorType = "Staff",
+                        CorrelationId = Guid.NewGuid(),
+                    },
+                    token
+                );
 
-            return _idEncryption.Encrypt(bookingRequest.Id);
-        }
-        catch
-        {
-            await _unitOfWork.RollbackTransactionAsync(ct);
-            throw;
-        }
+                return _idEncryption.Encrypt(bookingRequest.Id);
+            },
+            ct
+        );
     }
 }

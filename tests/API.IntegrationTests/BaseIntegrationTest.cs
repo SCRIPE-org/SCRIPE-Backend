@@ -20,7 +20,7 @@ public abstract class BaseIntegrationTest : IAsyncLifetime
 
     public async Task InitializeAsync()
     {
-        await using var connection = new NpgsqlConnection(Factory.ConnectionString);
+        await using var connection = new NpgsqlConnection(Factory.MigrationConnectionString);
         await connection.OpenAsync();
 
         _respawner = await Respawner.CreateAsync(
@@ -37,7 +37,7 @@ public abstract class BaseIntegrationTest : IAsyncLifetime
     {
         if (_respawner != null)
         {
-            await using var connection = new NpgsqlConnection(Factory.ConnectionString);
+            await using var connection = new NpgsqlConnection(Factory.MigrationConnectionString);
             await connection.OpenAsync();
             await _respawner.ResetAsync(connection);
         }

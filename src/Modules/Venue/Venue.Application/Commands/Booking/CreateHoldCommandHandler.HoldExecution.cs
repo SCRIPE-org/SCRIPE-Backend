@@ -24,53 +24,69 @@ public sealed partial class CreateHoldCommandHandler
     {
         var graph = ResourceGraph.ForLeaf(resource.Id);
         var policies = new[] { resource.Capacity! };
+        Error? rejectedConflictError = null;
 
-        await _unitOfWork.BeginTransactionAsync(ct);
         try
         {
-            var allocationResult = await _capacityAllocator.TryAllocateAsync(
-                tenantId,
-                graph,
-                policies,
-                availability,
-                allocationRequest,
+            var txResult = await _unitOfWork.ExecuteInTransactionAsync<Result<CreateHoldResult>>(
+                async token =>
+                {
+                    rejectedConflictError = null;
+
+                    var allocationResult = await _capacityAllocator.TryAllocateAsync(
+                        tenantId,
+                        graph,
+                        policies,
+                        availability,
+                        allocationRequest,
+                        token
+                    );
+
+                    if (!allocationResult.IsSuccess)
+                    {
+                        return Result.Failure<CreateHoldResult>(allocationResult.Error);
+                    }
+
+                    var outcome = allocationResult.Value;
+                    if (!outcome.Evaluation.IsAllowed)
+                    {
+                        rejectedConflictError = ConflictRejectionMapper.ToError(
+                            outcome.Evaluation,
+                            _l
+                        );
+                        return rejectedConflictError;
+                    }
+
+                    // Atomically record hold, capacity ledger entries, status transition history, and commit transaction.
+                    return await CommitHoldAllocationAsync(
+                        tenantId,
+                        reservation,
+                        outcome,
+                        idempotencyKey,
+                        token
+                    );
+                },
                 ct
             );
 
-            if (!allocationResult.IsSuccess)
+            if (!txResult.IsSuccess)
             {
-                await _unitOfWork.RollbackTransactionAsync(ct);
                 await _quotaCounterService.ReleaseReservationAsync(tenantId, QuotaResourceType, ct);
-                return Result.Failure<CreateHoldResult>(allocationResult.Error);
+                if (rejectedConflictError is not null)
+                {
+                    await PersistIdempotencyOutcomeAsync(
+                        tenantId,
+                        idempotencyKey,
+                        Result.Failure<CreateHoldResult>(rejectedConflictError),
+                        ct
+                    );
+                }
             }
 
-            var outcome = allocationResult.Value;
-            if (!outcome.Evaluation.IsAllowed)
-            {
-                await _unitOfWork.RollbackTransactionAsync(ct);
-                await _quotaCounterService.ReleaseReservationAsync(tenantId, QuotaResourceType, ct);
-                var rejection = ConflictRejectionMapper.ToError(outcome.Evaluation, _l);
-                await PersistIdempotencyOutcomeAsync(
-                    tenantId,
-                    idempotencyKey,
-                    Result.Failure<CreateHoldResult>(rejection),
-                    ct
-                );
-                return rejection;
-            }
-
-            // Atomically record hold, capacity ledger entries, status transition history, and commit transaction.
-            return await CommitHoldAllocationAsync(
-                tenantId,
-                reservation,
-                outcome,
-                idempotencyKey,
-                ct
-            );
+            return txResult;
         }
         catch
         {
-            await _unitOfWork.RollbackTransactionAsync(ct);
             await _quotaCounterService.ReleaseReservationAsync(tenantId, QuotaResourceType, ct);
             throw;
         }
@@ -96,8 +112,6 @@ public sealed partial class CreateHoldCommandHandler
 
         if (transitioned == 0)
         {
-            await _unitOfWork.RollbackTransactionAsync(ct);
-            await _quotaCounterService.ReleaseReservationAsync(tenantId, QuotaResourceType, ct);
             return Error.Conflict(ErrorCodes.OperationConflict, _l["booking.notEligibleForHold"]);
         }
 
@@ -171,9 +185,6 @@ public sealed partial class CreateHoldCommandHandler
             ),
             ct
         );
-
-        // CommitTransactionAsync flushes tracked changes and commits atomically with the CAS bucket updates.
-        await _unitOfWork.CommitTransactionAsync(ct);
 
         return successResult;
     }

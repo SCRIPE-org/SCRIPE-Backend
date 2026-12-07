@@ -1,3 +1,4 @@
+using Identity.Application.Abstractions;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using Core.Application.Common;
@@ -19,7 +20,8 @@ public sealed record CreateAccountIntegrationItemCommand(
         IIdempotentCommand,
         IContainsSecretsInResponse,
         IInvalidatesCache,
-        ISovereignSudoProtectedCommand
+        ISovereignSudoProtectedCommand,
+    ISovereignSelfAccountRequest
 {
     /// <summary>Gets the idempotency key for this request.</summary>
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
