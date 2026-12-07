@@ -289,23 +289,6 @@ public sealed class RlsPolicyProvisioner : IRlsPolicyProvisioner
         string connectionString
     ) => RlsDdlIdentifierHelper.CreatePrivilegedConnection(provider, connectionString);
 
-    internal static string ComputeDeterministicHash8(string input) =>
-        RlsDdlIdentifierHelper.ComputeDeterministicHash8(input);
-
-    internal static string ValidateIdentifier(string identifier, string paramName) =>
-        RlsDdlIdentifierHelper.ValidateIdentifier(identifier, paramName);
-
-    internal static string QuotePg(string identifier) => RlsDdlIdentifierHelper.QuotePg(identifier);
-
-    internal static string QuoteSqlServer(string identifier) =>
-        RlsDdlIdentifierHelper.QuoteSqlServer(identifier);
-
-    internal static string QuoteOracle(string identifier) =>
-        RlsDdlIdentifierHelper.QuoteOracle(identifier);
-
-    internal static string EscapeSqlLiteral(string value) =>
-        RlsDdlIdentifierHelper.EscapeSqlLiteral(value);
-
     private async Task<RlsModuleApplyResult> ApplyModuleTargetAsync(
         IServiceProvider serviceProvider,
         DatabaseOptions dbOptions,

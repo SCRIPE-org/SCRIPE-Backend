@@ -1,9 +1,6 @@
-using System.Data;
 using System.Data.Common;
 using Core.Application.RowLevelSecurity;
-using Core.Infrastructure.Database;
 using Core.Infrastructure.RowLevelSecurity.Interception;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -13,24 +10,13 @@ namespace Core.Infrastructure.RowLevelSecurity;
 /// <summary>
 /// Scoped <see cref="DbCommandInterceptor"/> ensuring every relational SQL statement executes
 /// under an up-to-date Row-Level Security context without ever rewriting <see cref="DbCommand.CommandText"/>.
-/// <para>
-/// On PostgreSQL (both direct <c>:5432</c> and Supavisor Transaction Mode <c>:6543</c>):
-/// standalone non-transactional commands (<c>command.Transaction == null</c>) are wrapped in a
-/// lightweight ADO.NET <see cref="DbTransaction"/> with <c>set_config(..., true)</c> via
-/// <see cref="RlsAmbientTransactionManager"/>. Commands already inside an explicit transaction pay
-/// zero round-trips unless the ambient RLS fingerprint changed mid-transaction.
-/// </para>
-/// <para>
-/// On SQL Server and Oracle: re-stamps connection-scoped session context whenever the ambient
-/// RLS fingerprint changes relative to the last stamped fingerprint on that connection.
-/// </para>
+/// Delegates context binding to <see cref="RlsCommandContextBinder"/> and PostgreSQL ambient
+/// transaction leases to <see cref="RlsAmbientTransactionManager"/>.
 /// </summary>
 public sealed class RlsDbCommandInterceptor : DbCommandInterceptor
 {
-    private readonly IRlsContextAccessor _contextAccessor;
-    private readonly RlsSessionStateTracker _tracker;
-    private readonly IOptions<RowLevelSecurityOptions> _options;
     private readonly RlsAmbientTransactionManager _ambientTransactions;
+    private readonly RlsCommandContextBinder _contextBinder;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="RlsDbCommandInterceptor"/> class.
@@ -42,13 +28,17 @@ public sealed class RlsDbCommandInterceptor : DbCommandInterceptor
         ILogger<RlsDbCommandInterceptor> logger
     )
     {
-        _contextAccessor = contextAccessor
-            ?? throw new ArgumentNullException(nameof(contextAccessor));
-        _tracker = tracker ?? throw new ArgumentNullException(nameof(tracker));
-        _options = options ?? throw new ArgumentNullException(nameof(options));
-        _ambientTransactions = new RlsAmbientTransactionManager(
-            _tracker,
-            logger ?? throw new ArgumentNullException(nameof(logger))
+        ArgumentNullException.ThrowIfNull(contextAccessor);
+        ArgumentNullException.ThrowIfNull(tracker);
+        ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(logger);
+
+        _ambientTransactions = new RlsAmbientTransactionManager(tracker, logger);
+        _contextBinder = new RlsCommandContextBinder(
+            contextAccessor,
+            tracker,
+            options,
+            _ambientTransactions
         );
     }
 
@@ -60,7 +50,7 @@ public sealed class RlsDbCommandInterceptor : DbCommandInterceptor
     )
     {
         if (!result.HasResult)
-            EnsureCommandContext(command, eventData.Context);
+            _contextBinder.EnsureContext(command, eventData.Context);
 
         return base.ReaderExecuting(command, eventData, result);
     }
@@ -74,7 +64,7 @@ public sealed class RlsDbCommandInterceptor : DbCommandInterceptor
     )
     {
         if (!result.HasResult)
-            await EnsureCommandContextAsync(command, eventData.Context, cancellationToken);
+            await _contextBinder.EnsureContextAsync(command, eventData.Context, cancellationToken);
 
         return await base.ReaderExecutingAsync(command, eventData, result, cancellationToken);
     }
@@ -87,7 +77,7 @@ public sealed class RlsDbCommandInterceptor : DbCommandInterceptor
     )
     {
         if (!result.HasResult)
-            EnsureCommandContext(command, eventData.Context);
+            _contextBinder.EnsureContext(command, eventData.Context);
 
         return base.ScalarExecuting(command, eventData, result);
     }
@@ -101,7 +91,7 @@ public sealed class RlsDbCommandInterceptor : DbCommandInterceptor
     )
     {
         if (!result.HasResult)
-            await EnsureCommandContextAsync(command, eventData.Context, cancellationToken);
+            await _contextBinder.EnsureContextAsync(command, eventData.Context, cancellationToken);
 
         return await base.ScalarExecutingAsync(command, eventData, result, cancellationToken);
     }
@@ -114,7 +104,7 @@ public sealed class RlsDbCommandInterceptor : DbCommandInterceptor
     )
     {
         if (!result.HasResult)
-            EnsureCommandContext(command, eventData.Context);
+            _contextBinder.EnsureContext(command, eventData.Context);
 
         return base.NonQueryExecuting(command, eventData, result);
     }
@@ -128,7 +118,7 @@ public sealed class RlsDbCommandInterceptor : DbCommandInterceptor
     )
     {
         if (!result.HasResult)
-            await EnsureCommandContextAsync(command, eventData.Context, cancellationToken);
+            await _contextBinder.EnsureContextAsync(command, eventData.Context, cancellationToken);
 
         return await base.NonQueryExecutingAsync(command, eventData, result, cancellationToken);
     }
@@ -247,168 +237,4 @@ public sealed class RlsDbCommandInterceptor : DbCommandInterceptor
 
     internal static bool CannotWrapInPostgreSqlTransaction(string? commandText) =>
         RlsSqlTransactionSafetyClassifier.CannotWrapInPostgreSqlTransaction(commandText);
-
-    private void EnsureCommandContext(DbCommand command, DbContext? context)
-    {
-        if (!ShouldIntercept(command, context, out var provider))
-            return;
-
-        var connection = command.Connection!;
-        var snapshot = _contextAccessor.Capture();
-        var fingerprint = snapshot.ComputeFingerprint();
-
-        if (provider == DatabaseProvider.PostgreSql)
-        {
-            if (command.Transaction is not null)
-            {
-                if (!_tracker.IsTransactionStamped(command.Transaction, fingerprint))
-                {
-                    RlsProviderSqlAdapter.ApplyContext(
-                        connection,
-                        command.Transaction,
-                        provider,
-                        snapshot
-                    );
-                    _tracker.MarkTransactionStamped(command.Transaction, fingerprint);
-                }
-
-                return;
-            }
-
-            if (
-                RlsSqlTransactionSafetyClassifier.CannotWrapInPostgreSqlTransaction(
-                    command.CommandText
-                )
-            )
-                return;
-
-            if (System.Transactions.Transaction.Current is not null)
-            {
-                RlsProviderSqlAdapter.ApplyContext(
-                    connection,
-                    transaction: null,
-                    provider,
-                    snapshot
-                );
-                return;
-            }
-
-            _ambientTransactions.EnlistOrBegin(
-                command,
-                connection,
-                provider,
-                snapshot,
-                fingerprint
-            );
-            return;
-        }
-
-        if (!_tracker.IsConnectionStamped(connection, fingerprint))
-        {
-            RlsProviderSqlAdapter.ApplyContext(connection, command.Transaction, provider, snapshot);
-            _tracker.MarkConnectionStamped(connection, fingerprint);
-        }
-    }
-
-    private async Task EnsureCommandContextAsync(
-        DbCommand command,
-        DbContext? context,
-        CancellationToken cancellationToken
-    )
-    {
-        if (!ShouldIntercept(command, context, out var provider))
-            return;
-
-        var connection = command.Connection!;
-        var snapshot = _contextAccessor.Capture();
-        var fingerprint = snapshot.ComputeFingerprint();
-
-        if (provider == DatabaseProvider.PostgreSql)
-        {
-            if (command.Transaction is not null)
-            {
-                if (!_tracker.IsTransactionStamped(command.Transaction, fingerprint))
-                {
-                    await RlsProviderSqlAdapter.ApplyContextAsync(
-                        connection,
-                        command.Transaction,
-                        provider,
-                        snapshot,
-                        cancellationToken
-                    );
-                    _tracker.MarkTransactionStamped(command.Transaction, fingerprint);
-                }
-
-                return;
-            }
-
-            if (
-                RlsSqlTransactionSafetyClassifier.CannotWrapInPostgreSqlTransaction(
-                    command.CommandText
-                )
-            )
-                return;
-
-            cancellationToken.ThrowIfCancellationRequested();
-
-            if (System.Transactions.Transaction.Current is not null)
-            {
-                await RlsProviderSqlAdapter.ApplyContextAsync(
-                    connection,
-                    transaction: null,
-                    provider,
-                    snapshot,
-                    cancellationToken
-                );
-                return;
-            }
-
-            await _ambientTransactions.EnlistOrBeginAsync(
-                command,
-                connection,
-                provider,
-                snapshot,
-                fingerprint,
-                cancellationToken
-            );
-            return;
-        }
-
-        if (!_tracker.IsConnectionStamped(connection, fingerprint))
-        {
-            await RlsProviderSqlAdapter.ApplyContextAsync(
-                connection,
-                command.Transaction,
-                provider,
-                snapshot,
-                cancellationToken
-            );
-            _tracker.MarkConnectionStamped(connection, fingerprint);
-        }
-    }
-
-    private bool ShouldIntercept(
-        DbCommand command,
-        DbContext? context,
-        out DatabaseProvider provider
-    )
-    {
-        provider = default;
-
-        if (!_options.Value.IsActive || RlsProviderSqlAdapter.IsReentrancyActive)
-            return false;
-
-        if (RlsProviderSqlAdapter.IsInternalRlsCommand(command))
-            return false;
-
-        if (command.Connection is null || command.Connection.State != ConnectionState.Open)
-            return false;
-
-        var resolved = RlsProviderSqlAdapter.ResolveProvider(command.Connection, context);
-        if (resolved is null)
-            return false;
-
-        provider = resolved.Value;
-        return true;
-    }
 }

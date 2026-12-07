@@ -88,7 +88,7 @@ internal sealed class RlsAmbientTransactionManager
         {
             _commandLeases.Remove(command);
             RemoveConnectionLeaseIfMatching(connection, lease);
-            RollbackAndDispose(command, tx);
+            RlsAmbientTransactionFinalizer.RollbackAndDispose(command, tx, _tracker, _logger);
             throw;
         }
     }
@@ -160,7 +160,12 @@ internal sealed class RlsAmbientTransactionManager
         {
             _commandLeases.Remove(command);
             RemoveConnectionLeaseIfMatching(connection, lease);
-            await RollbackAndDisposeAsync(command, tx);
+            await RlsAmbientTransactionFinalizer.RollbackAndDisposeAsync(
+                command,
+                tx,
+                _tracker,
+                _logger
+            );
             throw;
         }
     }
@@ -281,11 +286,16 @@ internal sealed class RlsAmbientTransactionManager
         if (lease.IsFaulted)
         {
             if (lease.TryMarkTerminated())
-                RollbackAndDispose(command, lease.Transaction);
+                RlsAmbientTransactionFinalizer.RollbackAndDispose(
+                    command,
+                    lease.Transaction,
+                    _tracker,
+                    _logger
+                );
         }
         else if (lease.TryMarkTerminated())
         {
-            CommitAndDispose(command, lease);
+            RlsAmbientTransactionFinalizer.CommitAndDispose(command, lease, _tracker, _logger);
         }
     }
 
@@ -305,11 +315,22 @@ internal sealed class RlsAmbientTransactionManager
         if (lease.IsFaulted)
         {
             if (lease.TryMarkTerminated())
-                await RollbackAndDisposeAsync(command, lease.Transaction);
+                await RlsAmbientTransactionFinalizer.RollbackAndDisposeAsync(
+                    command,
+                    lease.Transaction,
+                    _tracker,
+                    _logger
+                );
         }
         else if (lease.TryMarkTerminated())
         {
-            await CommitAndDisposeAsync(command, lease, cancellationToken);
+            await RlsAmbientTransactionFinalizer.CommitAndDisposeAsync(
+                command,
+                lease,
+                _tracker,
+                _logger,
+                cancellationToken
+            );
         }
     }
 
@@ -321,7 +342,12 @@ internal sealed class RlsAmbientTransactionManager
             command.Transaction = null;
 
         if (Interlocked.Decrement(ref lease.RefCount) <= 0 && lease.TryMarkTerminated())
-            RollbackAndDispose(command, lease.Transaction);
+            RlsAmbientTransactionFinalizer.RollbackAndDispose(
+                command,
+                lease.Transaction,
+                _tracker,
+                _logger
+            );
     }
 
     private async Task AbortLeaseAsync(DbCommand command, RlsAmbientTransactionLease lease)
@@ -332,7 +358,12 @@ internal sealed class RlsAmbientTransactionManager
             command.Transaction = null;
 
         if (Interlocked.Decrement(ref lease.RefCount) <= 0 && lease.TryMarkTerminated())
-            await RollbackAndDisposeAsync(command, lease.Transaction);
+            await RlsAmbientTransactionFinalizer.RollbackAndDisposeAsync(
+                command,
+                lease.Transaction,
+                _tracker,
+                _logger
+            );
     }
 
     private void ForceRollbackLease(DbCommand command, RlsAmbientTransactionLease lease)
@@ -343,7 +374,12 @@ internal sealed class RlsAmbientTransactionManager
             command.Transaction = null;
 
         if (Volatile.Read(ref lease.RefCount) <= 0 && lease.TryMarkTerminated())
-            RollbackAndDispose(command, lease.Transaction);
+            RlsAmbientTransactionFinalizer.RollbackAndDispose(
+                command,
+                lease.Transaction,
+                _tracker,
+                _logger
+            );
     }
 
     private async Task ForceRollbackLeaseAsync(DbCommand command, RlsAmbientTransactionLease lease)
@@ -354,7 +390,12 @@ internal sealed class RlsAmbientTransactionManager
             command.Transaction = null;
 
         if (Volatile.Read(ref lease.RefCount) <= 0 && lease.TryMarkTerminated())
-            await RollbackAndDisposeAsync(command, lease.Transaction);
+            await RlsAmbientTransactionFinalizer.RollbackAndDisposeAsync(
+                command,
+                lease.Transaction,
+                _tracker,
+                _logger
+            );
     }
 
     private void RemoveConnectionLeaseIfMatching(
@@ -368,144 +409,6 @@ internal sealed class RlsAmbientTransactionManager
         )
         {
             _connectionLeases.Remove(connection);
-        }
-    }
-
-    private void CommitAndDispose(DbCommand command, RlsAmbientTransactionLease lease)
-    {
-        var tx = lease.Transaction;
-        try
-        {
-            if (ReferenceEquals(command.Transaction, tx))
-                command.Transaction = null;
-
-            if (tx.Connection is { State: ConnectionState.Open })
-                tx.Commit();
-        }
-        catch
-        {
-            lease.MarkFaulted();
-            try
-            {
-                if (tx.Connection is { State: ConnectionState.Open })
-                    tx.Rollback();
-            }
-            catch (Exception rollbackEx)
-            {
-                _logger.LogDebug(
-                    rollbackEx,
-                    "Best-effort rollback after failed commit of interceptor-managed PostgreSQL RLS transaction encountered an error."
-                );
-            }
-
-            throw;
-        }
-        finally
-        {
-            _tracker.ClearTransaction(tx);
-            tx.Dispose();
-        }
-    }
-
-    private async Task CommitAndDisposeAsync(
-        DbCommand command,
-        RlsAmbientTransactionLease lease,
-        CancellationToken cancellationToken
-    )
-    {
-        var tx = lease.Transaction;
-        try
-        {
-            if (ReferenceEquals(command.Transaction, tx))
-                command.Transaction = null;
-
-            if (tx.Connection is { State: ConnectionState.Open })
-                await tx.CommitAsync(cancellationToken);
-        }
-        catch
-        {
-            lease.MarkFaulted();
-            try
-            {
-                if (tx.Connection is { State: ConnectionState.Open })
-                    await tx.RollbackAsync(CancellationToken.None);
-            }
-            catch (Exception rollbackEx)
-            {
-                _logger.LogDebug(
-                    rollbackEx,
-                    "Best-effort async rollback after failed commit of interceptor-managed PostgreSQL RLS transaction encountered an error."
-                );
-            }
-
-            throw;
-        }
-        finally
-        {
-            _tracker.ClearTransaction(tx);
-            await tx.DisposeAsync();
-        }
-    }
-
-    private void RollbackAndDispose(DbCommand command, DbTransaction tx)
-    {
-        try
-        {
-            if (ReferenceEquals(command.Transaction, tx))
-                command.Transaction = null;
-
-            if (tx.Connection is { State: ConnectionState.Open })
-                tx.Rollback();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogDebug(
-                ex,
-                "Best-effort rollback of interceptor-managed PostgreSQL RLS transaction encountered an error."
-            );
-        }
-        finally
-        {
-            _tracker.ClearTransaction(tx);
-            try
-            {
-                tx.Dispose();
-            }
-            catch
-            {
-                // Ignore disposal errors when connection was already aborted.
-            }
-        }
-    }
-
-    private async Task RollbackAndDisposeAsync(DbCommand command, DbTransaction tx)
-    {
-        try
-        {
-            if (ReferenceEquals(command.Transaction, tx))
-                command.Transaction = null;
-
-            if (tx.Connection is { State: ConnectionState.Open })
-                await tx.RollbackAsync(CancellationToken.None);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogDebug(
-                ex,
-                "Best-effort async rollback of interceptor-managed PostgreSQL RLS transaction encountered an error."
-            );
-        }
-        finally
-        {
-            _tracker.ClearTransaction(tx);
-            try
-            {
-                await tx.DisposeAsync();
-            }
-            catch
-            {
-                // Ignore disposal errors when connection was already aborted.
-            }
         }
     }
 }
