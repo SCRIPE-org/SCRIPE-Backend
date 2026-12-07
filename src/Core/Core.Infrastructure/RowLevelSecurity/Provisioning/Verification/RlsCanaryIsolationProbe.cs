@@ -59,10 +59,11 @@ internal static class RlsCanaryIsolationProbe
                 _ => throw new NotSupportedException($"Unsupported provider '{provider}'."),
             };
 
-            await using var cmd = inspectConn.CreateCommand();
-            cmd.Transaction = tx;
-            cmd.CommandType = CommandType.Text;
-            cmd.CommandText = probeSql;
+            await using var cmd = RlsProviderSqlAdapter.CreateTextCommand(
+                inspectConn,
+                probeSql,
+                tx
+            );
 
             var scalar = await cmd.ExecuteScalarAsync(ct);
             await tx.RollbackAsync(ct);
@@ -142,7 +143,7 @@ internal static class RlsCanaryIsolationProbe
     {
         try
         {
-            await using var conn = RlsDdlIdentifierHelper.CreatePrivilegedConnection(
+            await using var conn = RlsPolicyProvisioner.CreatePrivilegedConnection(
                 provider,
                 runtimeConnectionString
             );
@@ -168,10 +169,7 @@ internal static class RlsCanaryIsolationProbe
                     ? $"SELECT COUNT(*) FROM {fullTable}{whereClause}"
                     : $"SELECT COUNT(*) FROM {fullTable}{whereClause};";
 
-            await using var cmd = conn.CreateCommand();
-            cmd.Transaction = tx;
-            cmd.CommandType = CommandType.Text;
-            cmd.CommandText = countSql;
+            await using var cmd = RlsProviderSqlAdapter.CreateTextCommand(conn, countSql, tx);
 
             var scalar = await cmd.ExecuteScalarAsync(ct);
             var rowCount = scalar is null or DBNull
@@ -215,7 +213,7 @@ internal static class RlsCanaryIsolationProbe
     {
         try
         {
-            await using var conn = RlsDdlIdentifierHelper.CreatePrivilegedConnection(
+            await using var conn = RlsPolicyProvisioner.CreatePrivilegedConnection(
                 target.Provider,
                 runtimeConnectionString
             );

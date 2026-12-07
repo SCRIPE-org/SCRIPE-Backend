@@ -18,17 +18,18 @@ internal static class RlsProviderCommandFactory
         RlsSessionContextSnapshot snapshot
     )
     {
-        var cmd = connection.CreateCommand();
-        cmd.Transaction = transaction;
-        cmd.CommandType = CommandType.Text;
-
         var platStr = snapshot.IsPlatformScope ? "true" : "false";
         var bypassStr = RlsProviderSqlAdapter.ShouldStampBypass(snapshot) ? "true" : "false";
 
         switch (provider)
         {
             case DatabaseProvider.PostgreSql:
-                cmd.CommandText = RlsProviderSqlAdapter.PostgreSqlApplySql;
+            {
+                var cmd = RlsProviderSqlAdapter.CreateTextCommand(
+                    connection,
+                    RlsProviderSqlAdapter.PostgreSqlApplySql,
+                    transaction
+                );
                 AddStringParameter(
                     cmd,
                     "@tid",
@@ -46,10 +47,16 @@ internal static class RlsProviderCommandFactory
                 );
                 AddStringParameter(cmd, "@plat", platStr);
                 AddStringParameter(cmd, "@bypass", bypassStr);
-                break;
+                return cmd;
+            }
 
             case DatabaseProvider.SqlServer:
-                cmd.CommandText = RlsProviderSqlAdapter.SqlServerApplySql;
+            {
+                var cmd = RlsProviderSqlAdapter.CreateTextCommand(
+                    connection,
+                    RlsProviderSqlAdapter.SqlServerApplySql,
+                    transaction
+                );
                 AddNullableStringParameter(cmd, "@tid", snapshot.EffectiveTenantId?.ToString("D"));
                 AddNullableStringParameter(cmd, "@htid", snapshot.HomeTenantId?.ToString("D"));
                 var sqlAllowed = RlsProviderSqlAdapter.FormatAllowedTenantIdsCsv(
@@ -62,10 +69,16 @@ internal static class RlsProviderCommandFactory
                 );
                 AddStringParameter(cmd, "@plat", platStr);
                 AddStringParameter(cmd, "@bypass", bypassStr);
-                break;
+                return cmd;
+            }
 
             case DatabaseProvider.Oracle:
-                cmd.CommandText = RlsProviderSqlAdapter.OracleApplySql;
+            {
+                var cmd = RlsProviderSqlAdapter.CreateTextCommand(
+                    connection,
+                    RlsProviderSqlAdapter.OracleApplySql,
+                    transaction
+                );
                 EnableOracleBindByName(cmd);
                 AddNullableStringParameter(
                     cmd,
@@ -91,13 +104,12 @@ internal static class RlsProviderCommandFactory
                 );
                 AddStringParameter(cmd, "plat", platStr);
                 AddStringParameter(cmd, "bypass", bypassStr);
-                break;
+                return cmd;
+            }
 
             default:
                 throw new NotSupportedException($"Unsupported RLS database provider '{provider}'.");
         }
-
-        return cmd;
     }
 
     public static DbCommand? BuildClearCommand(DbConnection connection, DatabaseProvider provider)
@@ -109,13 +121,7 @@ internal static class RlsProviderCommandFactory
             _ => null,
         };
 
-        if (sql is null)
-            return null;
-
-        var cmd = connection.CreateCommand();
-        cmd.CommandType = CommandType.Text;
-        cmd.CommandText = sql;
-        return cmd;
+        return sql is null ? null : RlsProviderSqlAdapter.CreateTextCommand(connection, sql);
     }
 
     private static void AddStringParameter(DbCommand cmd, string name, string value)

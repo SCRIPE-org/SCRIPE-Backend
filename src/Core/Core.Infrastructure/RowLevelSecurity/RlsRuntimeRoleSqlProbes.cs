@@ -44,9 +44,7 @@ internal static class RlsRuntimeRoleSqlProbes
             WHERE r.rolname = current_user;
             """;
 
-        await using var cmd = connection.CreateCommand();
-        cmd.CommandText = sql;
-        cmd.CommandType = CommandType.Text;
+        await using var cmd = RlsProviderSqlAdapter.CreateTextCommand(connection, sql);
 
         await using var reader = await cmd.ExecuteReaderAsync(ct);
         if (!await reader.ReadAsync(ct))
@@ -89,9 +87,7 @@ internal static class RlsRuntimeRoleSqlProbes
                    CAST(ISNULL(HAS_PERMS_BY_NAME(DB_NAME(), 'DATABASE', 'ALTER ANY SECURITY POLICY'), 0) AS int);
             """;
 
-        await using var cmd = connection.CreateCommand();
-        cmd.CommandText = sql;
-        cmd.CommandType = CommandType.Text;
+        await using var cmd = RlsProviderSqlAdapter.CreateTextCommand(connection, sql);
 
         await using var reader = await cmd.ExecuteReaderAsync(ct);
         if (!await reader.ReadAsync(ct))
@@ -139,9 +135,7 @@ internal static class RlsRuntimeRoleSqlProbes
             FROM DUAL
             """;
 
-        await using var cmd = connection.CreateCommand();
-        cmd.CommandText = sql;
-        cmd.CommandType = CommandType.Text;
+        await using var cmd = RlsProviderSqlAdapter.CreateTextCommand(connection, sql);
 
         await using var reader = await cmd.ExecuteReaderAsync(ct);
         if (!await reader.ReadAsync(ct))

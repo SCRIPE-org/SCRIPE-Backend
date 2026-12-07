@@ -25,9 +25,7 @@ internal static class RlsSyntheticCanaryExecutor
         var pPrefix = target.Provider == DatabaseProvider.Oracle ? ":" : "@";
         var nowUtc = DateTime.UtcNow;
 
-        await using var cmd = conn.CreateCommand();
-        cmd.Transaction = tx;
-        cmd.CommandType = CommandType.Text;
+        await using var cmd = RlsProviderSqlAdapter.CreateTextCommand(conn, string.Empty, tx);
         EnableOracleBindByNameIfNeeded(cmd, target.Provider);
 
         if (target.IsSequenceCounter)
@@ -99,9 +97,7 @@ internal static class RlsSyntheticCanaryExecutor
         var cId = QuoteCol(target.Provider, target.Columns["Id"]);
         var pPrefix = target.Provider == DatabaseProvider.Oracle ? ":" : "@";
 
-        await using var cmd = conn.CreateCommand();
-        cmd.Transaction = tx;
-        cmd.CommandType = CommandType.Text;
+        await using var cmd = RlsProviderSqlAdapter.CreateTextCommand(conn, string.Empty, tx);
         EnableOracleBindByNameIfNeeded(cmd, target.Provider);
         cmd.CommandText = $"SELECT COUNT(*) FROM {fullTable} WHERE {cId} = {pPrefix}id";
         AddCanaryGuidParam(cmd, target.Provider, "id", rowId);

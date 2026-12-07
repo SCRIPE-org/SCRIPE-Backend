@@ -27,7 +27,8 @@ public sealed class RlsDbTransactionInterceptor : DbTransactionInterceptor
         IOptions<RowLevelSecurityOptions> options
     )
     {
-        _contextAccessor = contextAccessor ?? throw new ArgumentNullException(nameof(contextAccessor));
+        _contextAccessor = contextAccessor
+            ?? throw new ArgumentNullException(nameof(contextAccessor));
         _tracker = tracker ?? throw new ArgumentNullException(nameof(tracker));
         _options = options ?? throw new ArgumentNullException(nameof(options));
     }

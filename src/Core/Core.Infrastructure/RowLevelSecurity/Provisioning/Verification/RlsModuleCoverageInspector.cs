@@ -69,7 +69,7 @@ internal static class RlsModuleCoverageInspector
                 );
             }
 
-            await using var inspectConn = RlsDdlIdentifierHelper.CreatePrivilegedConnection(
+            await using var inspectConn = RlsPolicyProvisioner.CreatePrivilegedConnection(
                 provider,
                 inspectConnStr
             );

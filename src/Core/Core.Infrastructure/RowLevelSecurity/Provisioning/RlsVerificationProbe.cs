@@ -166,7 +166,7 @@ public sealed class RlsVerificationProbe
         {
             try
             {
-                await using var runtimeConn = RlsDdlIdentifierHelper.CreatePrivilegedConnection(
+                await using var runtimeConn = RlsPolicyProvisioner.CreatePrivilegedConnection(
                     primaryProvider,
                     runtimeConnStr
                 );

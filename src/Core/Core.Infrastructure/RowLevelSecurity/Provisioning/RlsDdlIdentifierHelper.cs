@@ -1,16 +1,12 @@
 using System.Data.Common;
 using System.Security.Cryptography;
 using System.Text;
-using Core.Infrastructure.Database;
-using Microsoft.Data.SqlClient;
-using Npgsql;
-using Oracle.ManagedDataAccess.Client;
 
 namespace Core.Infrastructure.RowLevelSecurity.Provisioning;
 
 /// <summary>
-/// Shared SQL identifier validation, quoting, deterministic hashing, and privileged connection
-/// factory utilities used across PostgreSQL, SQL Server, and Oracle RLS DDL builders.
+/// Shared SQL identifier validation, quoting, deterministic hashing, and DDL statement execution
+/// helpers used across PostgreSQL, SQL Server, and Oracle RLS DDL builders.
 /// </summary>
 internal static class RlsDdlIdentifierHelper
 {
@@ -42,18 +38,6 @@ internal static class RlsDdlIdentifierHelper
         "workmanagement",
         "hangfire",
     ];
-
-    public static DbConnection CreatePrivilegedConnection(
-        DatabaseProvider provider,
-        string connectionString
-    ) =>
-        provider switch
-        {
-            DatabaseProvider.PostgreSql => new NpgsqlConnection(connectionString),
-            DatabaseProvider.SqlServer => new SqlConnection(connectionString),
-            DatabaseProvider.Oracle => new OracleConnection(connectionString),
-            _ => throw new NotSupportedException($"Unsupported database provider '{provider}'."),
-        };
 
     public static string ComputeDeterministicHash8(string input)
     {
@@ -114,9 +98,7 @@ internal static class RlsDdlIdentifierHelper
     {
         foreach (var stmt in statements)
         {
-            await using var cmd = connection.CreateCommand();
-            cmd.CommandType = System.Data.CommandType.Text;
-            cmd.CommandText = stmt.Sql;
+            await using var cmd = RlsProviderSqlAdapter.CreateTextCommand(connection, stmt.Sql);
             cmd.CommandTimeout = Math.Max(commandTimeoutSeconds, 60);
             await cmd.ExecuteNonQueryAsync(cancellationToken);
         }

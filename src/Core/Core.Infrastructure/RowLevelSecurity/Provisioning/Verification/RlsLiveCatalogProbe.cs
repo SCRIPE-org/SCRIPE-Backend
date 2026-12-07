@@ -81,8 +81,7 @@ internal static class RlsLiveCatalogProbe
               AND n.nspname = ANY(@schemas);
             """;
 
-        await using var cmd = connection.CreateCommand();
-        cmd.CommandText = sql;
+        await using var cmd = RlsProviderSqlAdapter.CreateTextCommand(connection, sql);
         var param = cmd.CreateParameter();
         param.ParameterName = "@schemas";
         param.Value = schemas;
@@ -136,8 +135,7 @@ internal static class RlsLiveCatalogProbe
             GROUP BY s.name, t.name;
             """;
 
-        await using var cmd = connection.CreateCommand();
-        cmd.CommandText = sql;
+        await using var cmd = RlsProviderSqlAdapter.CreateTextCommand(connection, sql);
         await using var reader = await cmd.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
         {
@@ -203,8 +201,7 @@ internal static class RlsLiveCatalogProbe
             GROUP BY t.OWNER, t.TABLE_NAME
             """;
 
-        await using var cmd = connection.CreateCommand();
-        cmd.CommandText = sql;
+        await using var cmd = RlsProviderSqlAdapter.CreateTextCommand(connection, sql);
         await using var reader = await cmd.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
         {

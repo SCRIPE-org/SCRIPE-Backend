@@ -197,6 +197,24 @@ public static class RlsProviderSqlAdapter
     }
 
     /// <summary>
+    /// Creates a parameterized <see cref="DbCommand"/> bound to the supplied connection and optional
+    /// transaction. Centralizes ADO.NET command instantiation inside the audited RLS SQL adapter.
+    /// </summary>
+    internal static DbCommand CreateTextCommand(
+        DbConnection connection,
+        string commandText,
+        DbTransaction? transaction = null
+    )
+    {
+        ArgumentNullException.ThrowIfNull(connection);
+        var cmd = connection.CreateCommand();
+        cmd.Transaction = transaction;
+        cmd.CommandType = CommandType.Text;
+        cmd.CommandText = commandText;
+        return cmd;
+    }
+
+    /// <summary>
     /// Synchronously stamps the RLS session context onto <paramref name="connection"/>
     /// (and <paramref name="transaction"/> when present) for the given provider.
     /// </summary>

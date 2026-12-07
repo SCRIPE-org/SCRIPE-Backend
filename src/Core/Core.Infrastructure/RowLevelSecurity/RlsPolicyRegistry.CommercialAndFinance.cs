@@ -144,27 +144,48 @@ internal static class RlsCommercialAndFinanceManifest
         [
             new RlsParentHopSpec("DeveloperProfile", "DeveloperProfileId"),
         ];
-        foreach (
-            var listingChild in new[]
-            {
-                "AppPricing",
-                "AppScreenshot",
-                "AppInstallCount",
-                "AppCategoryMapping",
-            }
-        )
-        {
-            builder.Child(
-                "Marketplace",
-                listingChild,
-                "AppListing",
-                "AppListingId",
-                additionalHops: developerHop,
-                allowPlatformScope: true,
-                inheritParentGlobalRead: true,
-                notes: "Readable when parent AppListing is published or owned by caller developer; writes fenced to owning developer or platform."
-            );
-        }
+        const string listingChildNote =
+            "Readable when parent AppListing is published or owned by caller developer; writes fenced to owning developer or platform.";
+        builder.Child(
+            "Marketplace",
+            "AppPricing",
+            "AppListing",
+            "AppListingId",
+            additionalHops: developerHop,
+            allowPlatformScope: true,
+            inheritParentGlobalRead: true,
+            notes: listingChildNote
+        );
+        builder.Child(
+            "Marketplace",
+            "AppScreenshot",
+            "AppListing",
+            "AppListingId",
+            additionalHops: developerHop,
+            allowPlatformScope: true,
+            inheritParentGlobalRead: true,
+            notes: listingChildNote
+        );
+        builder.Child(
+            "Marketplace",
+            "AppInstallCount",
+            "AppListing",
+            "AppListingId",
+            additionalHops: developerHop,
+            allowPlatformScope: true,
+            inheritParentGlobalRead: true,
+            notes: listingChildNote
+        );
+        builder.Child(
+            "Marketplace",
+            "AppCategoryMapping",
+            "AppListing",
+            "AppListingId",
+            additionalHops: developerHop,
+            allowPlatformScope: true,
+            inheritParentGlobalRead: true,
+            notes: listingChildNote
+        );
 
         builder.Child(
             "Marketplace",

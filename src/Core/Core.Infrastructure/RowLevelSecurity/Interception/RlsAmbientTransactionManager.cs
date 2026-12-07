@@ -37,15 +37,8 @@ internal sealed class RlsAmbientTransactionManager
         string fingerprint
     )
     {
-        if (
-            _connectionLeases.TryGetValue(connection, out var existingLease)
-            && !existingLease.IsFaulted
-            && existingLease.Transaction.Connection is { State: ConnectionState.Open }
-        )
+        if (TryReuseActiveLease(connection, command, out var existingLease))
         {
-            Interlocked.Increment(ref existingLease.RefCount);
-            command.Transaction = existingLease.Transaction;
-            _commandLeases.AddOrUpdate(command, existingLease);
             try
             {
                 if (!_tracker.IsTransactionStamped(existingLease.Transaction, fingerprint))
@@ -70,15 +63,7 @@ internal sealed class RlsAmbientTransactionManager
         }
 
         var tx = connection.BeginTransaction();
-        var lease = new RlsAmbientTransactionLease
-        {
-            Connection = connection,
-            Transaction = tx,
-            RefCount = 1,
-        };
-        command.Transaction = tx;
-        _connectionLeases.AddOrUpdate(connection, lease);
-        _commandLeases.AddOrUpdate(command, lease);
+        var lease = RegisterNewLease(connection, command, tx);
         try
         {
             RlsProviderSqlAdapter.ApplyContext(connection, tx, provider, snapshot);
@@ -102,15 +87,8 @@ internal sealed class RlsAmbientTransactionManager
         CancellationToken cancellationToken
     )
     {
-        if (
-            _connectionLeases.TryGetValue(connection, out var existingLease)
-            && !existingLease.IsFaulted
-            && existingLease.Transaction.Connection is { State: ConnectionState.Open }
-        )
+        if (TryReuseActiveLease(connection, command, out var existingLease))
         {
-            Interlocked.Increment(ref existingLease.RefCount);
-            command.Transaction = existingLease.Transaction;
-            _commandLeases.AddOrUpdate(command, existingLease);
             try
             {
                 if (!_tracker.IsTransactionStamped(existingLease.Transaction, fingerprint))
@@ -136,15 +114,7 @@ internal sealed class RlsAmbientTransactionManager
         }
 
         var tx = await connection.BeginTransactionAsync(cancellationToken);
-        var lease = new RlsAmbientTransactionLease
-        {
-            Connection = connection,
-            Transaction = tx,
-            RefCount = 1,
-        };
-        command.Transaction = tx;
-        _connectionLeases.AddOrUpdate(connection, lease);
-        _commandLeases.AddOrUpdate(command, lease);
+        var lease = RegisterNewLease(connection, command, tx);
         try
         {
             await RlsProviderSqlAdapter.ApplyContextAsync(
@@ -168,6 +138,47 @@ internal sealed class RlsAmbientTransactionManager
             );
             throw;
         }
+    }
+
+    private bool TryReuseActiveLease(
+        DbConnection connection,
+        DbCommand command,
+        out RlsAmbientTransactionLease existingLease
+    )
+    {
+        if (
+            _connectionLeases.TryGetValue(connection, out var lease)
+            && !lease.IsFaulted
+            && lease.Transaction.Connection is { State: ConnectionState.Open }
+        )
+        {
+            Interlocked.Increment(ref lease.RefCount);
+            command.Transaction = lease.Transaction;
+            _commandLeases.AddOrUpdate(command, lease);
+            existingLease = lease;
+            return true;
+        }
+
+        existingLease = null!;
+        return false;
+    }
+
+    private RlsAmbientTransactionLease RegisterNewLease(
+        DbConnection connection,
+        DbCommand command,
+        DbTransaction tx
+    )
+    {
+        var lease = new RlsAmbientTransactionLease
+        {
+            Connection = connection,
+            Transaction = tx,
+            RefCount = 1,
+        };
+        command.Transaction = tx;
+        _connectionLeases.AddOrUpdate(connection, lease);
+        _commandLeases.AddOrUpdate(command, lease);
+        return lease;
     }
 
     public void Complete(DbCommand command)
@@ -336,12 +347,7 @@ internal sealed class RlsAmbientTransactionManager
 
     private void AbortLease(DbCommand command, RlsAmbientTransactionLease lease)
     {
-        lease.MarkFaulted();
-        RemoveConnectionLeaseIfMatching(lease.Connection, lease);
-        if (ReferenceEquals(command.Transaction, lease.Transaction))
-            command.Transaction = null;
-
-        if (Interlocked.Decrement(ref lease.RefCount) <= 0 && lease.TryMarkTerminated())
+        if (MarkFaultedAndDecrement(command, lease) <= 0 && lease.TryMarkTerminated())
             RlsAmbientTransactionFinalizer.RollbackAndDispose(
                 command,
                 lease.Transaction,
@@ -352,12 +358,7 @@ internal sealed class RlsAmbientTransactionManager
 
     private async Task AbortLeaseAsync(DbCommand command, RlsAmbientTransactionLease lease)
     {
-        lease.MarkFaulted();
-        RemoveConnectionLeaseIfMatching(lease.Connection, lease);
-        if (ReferenceEquals(command.Transaction, lease.Transaction))
-            command.Transaction = null;
-
-        if (Interlocked.Decrement(ref lease.RefCount) <= 0 && lease.TryMarkTerminated())
+        if (MarkFaultedAndDecrement(command, lease) <= 0 && lease.TryMarkTerminated())
             await RlsAmbientTransactionFinalizer.RollbackAndDisposeAsync(
                 command,
                 lease.Transaction,
@@ -368,11 +369,7 @@ internal sealed class RlsAmbientTransactionManager
 
     private void ForceRollbackLease(DbCommand command, RlsAmbientTransactionLease lease)
     {
-        lease.MarkFaulted();
-        RemoveConnectionLeaseIfMatching(lease.Connection, lease);
-        if (ReferenceEquals(command.Transaction, lease.Transaction))
-            command.Transaction = null;
-
+        DetachFaultedLease(command, lease);
         if (Volatile.Read(ref lease.RefCount) <= 0 && lease.TryMarkTerminated())
             RlsAmbientTransactionFinalizer.RollbackAndDispose(
                 command,
@@ -384,11 +381,7 @@ internal sealed class RlsAmbientTransactionManager
 
     private async Task ForceRollbackLeaseAsync(DbCommand command, RlsAmbientTransactionLease lease)
     {
-        lease.MarkFaulted();
-        RemoveConnectionLeaseIfMatching(lease.Connection, lease);
-        if (ReferenceEquals(command.Transaction, lease.Transaction))
-            command.Transaction = null;
-
+        DetachFaultedLease(command, lease);
         if (Volatile.Read(ref lease.RefCount) <= 0 && lease.TryMarkTerminated())
             await RlsAmbientTransactionFinalizer.RollbackAndDisposeAsync(
                 command,
@@ -396,6 +389,20 @@ internal sealed class RlsAmbientTransactionManager
                 _tracker,
                 _logger
             );
+    }
+
+    private int MarkFaultedAndDecrement(DbCommand command, RlsAmbientTransactionLease lease)
+    {
+        DetachFaultedLease(command, lease);
+        return Interlocked.Decrement(ref lease.RefCount);
+    }
+
+    private void DetachFaultedLease(DbCommand command, RlsAmbientTransactionLease lease)
+    {
+        lease.MarkFaulted();
+        RemoveConnectionLeaseIfMatching(lease.Connection, lease);
+        if (ReferenceEquals(command.Transaction, lease.Transaction))
+            command.Transaction = null;
     }
 
     private void RemoveConnectionLeaseIfMatching(

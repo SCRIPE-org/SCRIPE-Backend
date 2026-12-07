@@ -4,11 +4,14 @@ using Core.Infrastructure.Database;
 using Core.Infrastructure.RowLevelSecurity.Provisioning.Providers.Oracle;
 using Core.Infrastructure.RowLevelSecurity.Provisioning.Providers.Postgres;
 using Core.Infrastructure.RowLevelSecurity.Provisioning.Providers.SqlServer;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Npgsql;
+using Oracle.ManagedDataAccess.Client;
 
 namespace Core.Infrastructure.RowLevelSecurity.Provisioning;
 
@@ -254,10 +257,7 @@ public sealed class RlsPolicyProvisioner : IRlsPolicyProvisioner
                 );
             }
 
-            await using var conn = RlsDdlIdentifierHelper.CreatePrivilegedConnection(
-                provider,
-                migrationConnStr
-            );
+            await using var conn = CreatePrivilegedConnection(provider, migrationConnStr);
             await conn.OpenAsync(cancellationToken);
             await RlsDdlIdentifierHelper.ExecuteStatementsAsync(
                 conn,
@@ -287,7 +287,14 @@ public sealed class RlsPolicyProvisioner : IRlsPolicyProvisioner
     internal static DbConnection CreatePrivilegedConnection(
         DatabaseProvider provider,
         string connectionString
-    ) => RlsDdlIdentifierHelper.CreatePrivilegedConnection(provider, connectionString);
+    ) =>
+        provider switch
+        {
+            DatabaseProvider.PostgreSql => new NpgsqlConnection(connectionString),
+            DatabaseProvider.SqlServer => new SqlConnection(connectionString),
+            DatabaseProvider.Oracle => new OracleConnection(connectionString),
+            _ => throw new NotSupportedException($"Unsupported database provider '{provider}'."),
+        };
 
     private async Task<RlsModuleApplyResult> ApplyModuleTargetAsync(
         IServiceProvider serviceProvider,
@@ -325,10 +332,7 @@ public sealed class RlsPolicyProvisioner : IRlsPolicyProvisioner
                     );
                 }
 
-                await using var conn = RlsDdlIdentifierHelper.CreatePrivilegedConnection(
-                    provider,
-                    migrationConnStr
-                );
+                await using var conn = CreatePrivilegedConnection(provider, migrationConnStr);
                 await conn.OpenAsync(cancellationToken);
 
                 if (bootstrappedConnections.Add(migrationConnStr))
