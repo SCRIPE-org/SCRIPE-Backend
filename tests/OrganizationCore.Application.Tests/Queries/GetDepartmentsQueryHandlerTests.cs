@@ -18,12 +18,31 @@ public sealed class GetDepartmentsQueryHandlerTests
     private readonly TestSecureIdCodec _codec = new();
     private readonly SecureIdMapper _ids;
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
+    private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
+    private readonly IOperationalScopeAccessResolver _scopeResolver =
+        Substitute.For<IOperationalScopeAccessResolver>();
     private readonly GetDepartmentsQueryHandler _handler;
 
     public GetDepartmentsQueryHandlerTests()
     {
         _ids = new SecureIdMapper(_codec);
-        _handler = new GetDepartmentsQueryHandler(_repository, _ids, _idEncryption, _l);
+        _currentUser.TenantId.Returns(Guid.NewGuid());
+        _scopeResolver
+            .CanAccessBranchAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<Guid>(),
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
+        _handler = new GetDepartmentsQueryHandler(
+            _repository,
+            _ids,
+            _idEncryption,
+            _l,
+            currentUser: _currentUser,
+            scopeResolver: _scopeResolver
+        );
     }
 
     [Fact]

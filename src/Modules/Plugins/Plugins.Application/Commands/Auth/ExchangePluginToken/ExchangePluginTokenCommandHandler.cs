@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using AstraFlow.Mediator;
@@ -55,6 +56,7 @@ public sealed class ExchangePluginTokenCommandHandler
         Guid installationId;
         Guid tenantId;
         Guid pluginDefinitionId;
+        IReadOnlyList<string> grantedPermissions;
 
         using (
             var rlsScope = _rlsElevation?.Begin(
@@ -78,7 +80,10 @@ public sealed class ExchangePluginTokenCommandHandler
             var installation = apiKey.PluginInstallation
                 ?? (
                     _installationRepository is not null
-                        ? await _installationRepository.GetByIdAsync(apiKey.PluginInstallationId, ct)
+                        ? await _installationRepository.GetByIdAsync(
+                            apiKey.PluginInstallationId,
+                            ct
+                        )
                         : null
                 );
 
@@ -101,6 +106,22 @@ public sealed class ExchangePluginTokenCommandHandler
                 }
             }
 
+            grantedPermissions = PluginRuntimePermissions.GetActiveGrantedPermissions(
+                installation,
+                apiKey.TenantId
+            );
+            if (grantedPermissions.Count == 0 && _installationRepository is not null)
+            {
+                var hydrated = await _installationRepository.GetByIdAsync(
+                    apiKey.PluginInstallationId,
+                    ct
+                );
+                grantedPermissions = PluginRuntimePermissions.GetActiveGrantedPermissions(
+                    hydrated,
+                    apiKey.TenantId
+                );
+            }
+
             apiKey.LastUsedAt = DateTime.UtcNow;
             await _unitOfWork.SaveChangesAsync(ct);
 
@@ -112,7 +133,8 @@ public sealed class ExchangePluginTokenCommandHandler
         var accessToken = _pluginTokenService.GeneratePluginToken(
             installationId: installationId,
             tenantId: tenantId,
-            pluginDefinitionId: pluginDefinitionId
+            pluginDefinitionId: pluginDefinitionId,
+            permissions: grantedPermissions.Count > 0 ? grantedPermissions : null
         );
 
         return new TokenExchangeResult(

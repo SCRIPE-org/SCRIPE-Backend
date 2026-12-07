@@ -59,7 +59,9 @@ public sealed class HrmsFlsSearchAndSortSuppressionTests
             repo,
             _idEncryption,
             _ids,
-            restrictedFieldsResolver: _restrictedFields
+            restrictedFieldsResolver: _restrictedFields,
+            currentUser: CreateOverrideUser(),
+            scopeResolver: Substitute.For<IOperationalScopeAccessResolver>()
         );
 
         var result = await handler.Handle(
@@ -110,7 +112,9 @@ public sealed class HrmsFlsSearchAndSortSuppressionTests
             repo,
             _idEncryption,
             _ids,
-            restrictedFieldsResolver: _restrictedFields
+            restrictedFieldsResolver: _restrictedFields,
+            currentUser: CreateOverrideUser(),
+            scopeResolver: Substitute.For<IOperationalScopeAccessResolver>()
         );
 
         var result = await handler.Handle(
@@ -153,6 +157,7 @@ public sealed class HrmsFlsSearchAndSortSuppressionTests
             _ids,
             restrictedFieldsResolver: _restrictedFields
         );
+        // Note: CreateOverrideUser helper for staff scope tests
 
         var result = await handler.Handle(
             new GetEmploymentRecordsQuery(1, 20, "FullTime"),
@@ -162,5 +167,13 @@ public sealed class HrmsFlsSearchAndSortSuppressionTests
         Assert.True(result.IsSuccess);
         Assert.Empty(result.Value.Items);
         await repo.DidNotReceiveWithAnyArgs().GetPagedAsync(default, default);
+    }
+
+    private static ICurrentUser CreateOverrideUser()
+    {
+        var user = Substitute.For<ICurrentUser>();
+        user.TenantId.Returns(Guid.NewGuid());
+        user.HasPermission("branches.scope-override").Returns(true);
+        return user;
     }
 }

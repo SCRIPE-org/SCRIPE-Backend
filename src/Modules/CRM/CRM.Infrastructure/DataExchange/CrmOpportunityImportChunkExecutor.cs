@@ -1,6 +1,9 @@
 using Core.Application.Abstractions;
 using Core.Application.DataExchange;
+using CRM.Application.Abstractions;
+using CRM.Application.Authorization;
 using CRM.Domain.Entities;
+using CRM.Domain.Enums;
 using CRM.Domain.Interfaces;
 using CRM.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -17,9 +20,36 @@ internal static partial class CrmOpportunityImportChunkExecutor
         ICrmPipelineRepository pipelineRepository,
         IFeatureChecker? featureChecker,
         IReadOnlyList<DataExchangeRowPayload> rows,
-        DataExchangeExecutionContext context
+        DataExchangeExecutionContext context,
+        ICurrentUser? currentUser = null,
+        ICrmRecordVisibilityPolicy? visibilityPolicy = null,
+        IRestrictedFieldsResolver? restrictedFieldsResolver = null
     )
     {
+        if (
+            !CrmDataExchangeSecurityHelper.TryValidateImportContext(
+                context,
+                currentUser,
+                visibilityPolicy,
+                restrictedFieldsResolver,
+                out var enforceVisibility,
+                out var callerUserId
+            )
+        )
+        {
+            return CrmDataExchangeSecurityHelper.CreateChunkForbiddenResult(rows);
+        }
+
+        var expandedRestricted =
+            await CrmDataExchangeSecurityHelper.ResolveExpandedRestrictedFieldsAsync(
+                restrictedFieldsResolver,
+                currentUser,
+                "crm.opportunities",
+                CrmDataExchangeSecurityHelper.OpportunityAliases,
+                context.CancellationToken
+            );
+        var grantCache = new Dictionary<CrmGrantEntityType, CrmActiveGrants>();
+
         var outcomes = new List<DataExchangeRowOutcome>(rows.Count);
         var defaultPipeline = await pipelineRepository.EnsureDefaultPipelineAsync(
             context.CancellationToken
@@ -34,7 +64,8 @@ internal static partial class CrmOpportunityImportChunkExecutor
 
         var existingById = await LoadExistingByIdsAsync(db, rows, context);
         var existingByTitle = await LoadExistingByTitleAsync(db, rows, context);
-        var accountPartyMap = await LoadAccountPartyMapAsync(db, rows, context);
+        var accountMap = await LoadAccountMapAsync(db, rows, context);
+        var leadMap = await LoadLeadMapAsync(db, rows, context);
 
         var createdCount = 0;
         var utcNow = DateTime.UtcNow;
@@ -43,58 +74,23 @@ internal static partial class CrmOpportunityImportChunkExecutor
         {
             var title = CrmDataExchangeHelpers.GetValue(row.Values, "Title")?.Trim();
 
-            Guid? accountId =
-                row.ResolvedLookups.TryGetValue("Account", out var aid) && aid != Guid.Empty
-                    ? aid
-                    : null;
-            if (
-                !accountId.HasValue
-                && CrmDataExchangeHelpers.GetValue(row.Values, "Account") is { } rawAcc
-            )
-            {
-                outcomes.Add(
-                    new DataExchangeRowOutcome(
-                        row.RowNumber,
-                        false,
-                        null,
-                        false,
-                        row.ExternalKey,
-                        "LOOKUP_NOT_FOUND",
-                        "Account",
-                        $"Account '{rawAcc}' was not found."
-                    )
+            var (resolvedOk, accountId, leadId, partyId, lookupErr) =
+                await TryResolveVisibleAccountAndLeadAsync(
+                    row,
+                    context,
+                    enforceVisibility,
+                    callerUserId,
+                    visibilityPolicy,
+                    grantCache,
+                    accountMap,
+                    leadMap
                 );
+            if (!resolvedOk)
+            {
+                outcomes.Add(lookupErr!);
                 continue;
             }
 
-            Guid? leadId =
-                row.ResolvedLookups.TryGetValue("Lead", out var lid) && lid != Guid.Empty
-                    ? lid
-                    : null;
-            if (
-                !leadId.HasValue
-                && CrmDataExchangeHelpers.GetValue(row.Values, "Lead") is { } rawLead
-            )
-            {
-                outcomes.Add(
-                    new DataExchangeRowOutcome(
-                        row.RowNumber,
-                        false,
-                        null,
-                        false,
-                        row.ExternalKey,
-                        "LOOKUP_NOT_FOUND",
-                        "Lead",
-                        $"Lead '{rawLead}' was not found."
-                    )
-                );
-                continue;
-            }
-
-            Guid? partyId =
-                accountId.HasValue && accountPartyMap.TryGetValue(accountId.Value, out var pid)
-                    ? pid
-                    : null;
             CrmOpportunity? existing = null;
             if (context.Mode != DataExchangeImportMode.Insert)
             {
@@ -112,6 +108,51 @@ internal static partial class CrmOpportunityImportChunkExecutor
             }
             if (existing is null && title is not null)
                 existingByTitle.TryGetValue(title, out existing);
+
+            if (
+                existing is not null
+                && enforceVisibility
+                && !await CrmDataExchangeSecurityHelper.IsRecordVisibleAsync(
+                    existing,
+                    context.TenantId,
+                    callerUserId,
+                    visibilityPolicy!,
+                    CrmGrantEntityType.Opportunity,
+                    grantCache,
+                    context.CancellationToken
+                )
+            )
+            {
+                outcomes.Add(
+                    CrmDataExchangeSecurityHelper.CreateVisibilityDeniedOutcome(
+                        row,
+                        "Title",
+                        "Target opportunity is outside caller visibility scope."
+                    )
+                );
+                continue;
+            }
+
+            if (
+                CrmDataExchangeSecurityHelper.FindRestrictedWriteColumn(
+                    row,
+                    context,
+                    existing is not null,
+                    expandedRestricted,
+                    CrmDataExchangeSecurityHelper.OpportunityWriteFieldRules
+                ) is
+                { } restrictedCol
+            )
+            {
+                outcomes.Add(
+                    CrmDataExchangeSecurityHelper.CreateFieldRestrictedOutcome(
+                        row,
+                        restrictedCol,
+                        "crm.opportunities"
+                    )
+                );
+                continue;
+            }
 
             if (existing is null && title is null)
             {

@@ -24,12 +24,20 @@ public sealed partial class UpdateAccountCommandHandler
             await _idempotencyStore.UpdateReplayAsync(receipt.Id, DateTime.UtcNow, ct);
         }
 
+        var accountRestrictedFields =
+            _restrictedFieldsResolver is not null && !_currentUser.IsSystemProtectedAdmin
+                ? await _restrictedFieldsResolver.GetRestrictedFieldsAsync("crm.accounts", ct)
+                : null;
+
         var cachedDto = CrmIdempotencyHelper.TryDeserializeSnapshot<CrmAccountDto>(
             receipt.ResponsePayloadJson
         );
         if (cachedDto is not null)
         {
-            return Result.Replay(cachedDto);
+            var replayTargetId = receipt.TargetEntityId ?? fallbackAccountId;
+            return Result.Replay(
+                CrmAccountFlsHelper.ApplyDtoMask(cachedDto, replayTargetId, accountRestrictedFields)
+            );
         }
 
         var targetId = receipt.TargetEntityId ?? fallbackAccountId;
@@ -50,7 +58,15 @@ public sealed partial class UpdateAccountCommandHandler
             }
 
             return Result.Replay(
-                CrmAccountDtoMapper.MapToDto(existingAccount, _idEncryption, partySummary, 0, 0)
+                CrmAccountDtoMapper.MapToDto(
+                    existingAccount,
+                    _idEncryption,
+                    partySummary,
+                    0,
+                    0,
+                    isReplay: true,
+                    restrictedFields: accountRestrictedFields
+                )
             );
         }
 

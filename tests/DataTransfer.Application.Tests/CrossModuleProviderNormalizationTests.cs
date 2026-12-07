@@ -11,6 +11,7 @@ using CRM.Domain.Enums;
 using CRM.Domain.Interfaces;
 using CRM.Infrastructure.DataExchange;
 using CRM.Infrastructure.Persistence;
+using CRM.Infrastructure.Services;
 using DataTransfer.Application.DTOs;
 using DataTransfer.Domain.Enums;
 using DataTransfer.Infrastructure.Persistence;
@@ -36,8 +37,14 @@ public sealed class CrossModuleProviderNormalizationTests
     public async Task CrmLead_NormalizesMoneyEmailPhoneNullPlaceholdersAndPreservesDecision()
     {
         var tenantId = Guid.NewGuid();
-        using var crmDb = CreateCrmDb(tenantId);
-        var provider = new CrmLeadDataExchangeProvider(crmDb);
+        var currentUser = new TestCurrentUser(tenantId);
+        using var crmDb = CreateCrmDb(tenantId, currentUser);
+        var provider = new CrmLeadDataExchangeProvider(
+            crmDb,
+            currentUser,
+            new CrmRecordVisibilityPolicy(crmDb),
+            CreateEmptyFls()
+        );
 
         var row = new DataExchangeRowPayload(
             SheetName: "Leads",
@@ -73,7 +80,8 @@ public sealed class CrossModuleProviderNormalizationTests
                 "Status",
                 "QualificationDecision",
                 "Source",
-            ]
+            ],
+            actorUserId: currentUser.Id
         );
 
         var validationErrors = await provider.ValidateRowAsync(row, ctx);
@@ -109,7 +117,8 @@ public sealed class CrossModuleProviderNormalizationTests
         var updateCtx = CreateContext(
             tenantId,
             DataExchangeImportMode.Upsert,
-            ["Title", "Email", "QualificationDecision"]
+            ["Title", "Email", "QualificationDecision"],
+            actorUserId: currentUser.Id
         );
 
         var updateResult = await provider.ExecuteChunkAsync([updateRow], updateCtx);
@@ -152,7 +161,8 @@ public sealed class CrossModuleProviderNormalizationTests
     public async Task CrmAccount_And_CrmContact_ValidateNormalizeAndPreserveNullPlaceholders()
     {
         var tenantId = Guid.NewGuid();
-        using var crmDb = CreateCrmDb(tenantId);
+        var currentUser = new TestCurrentUser(tenantId);
+        using var crmDb = CreateCrmDb(tenantId, currentUser);
 
         var orgPartyId = Guid.NewGuid();
         var personPartyId = Guid.NewGuid();
@@ -237,11 +247,21 @@ public sealed class CrossModuleProviderNormalizationTests
                 );
             });
 
-        var accountProvider = new CrmAccountDataExchangeProvider(crmDb, partyRead, partyWrite);
+        var visibilityPolicy = new CrmRecordVisibilityPolicy(crmDb);
+        var emptyFls = CreateEmptyFls();
+        var accountProvider = new CrmAccountDataExchangeProvider(
+            crmDb,
+            partyRead,
+            partyWrite,
+            currentUser,
+            visibilityPolicy,
+            emptyFls
+        );
         var accountCtx = CreateContext(
             tenantId,
             DataExchangeImportMode.Upsert,
-            ["OrganizationNameEn", "Email", "Phone", "CommercialTierCode", "PreferredCurrencyCode"]
+            ["OrganizationNameEn", "Email", "Phone", "CommercialTierCode", "PreferredCurrencyCode"],
+            actorUserId: currentUser.Id
         );
 
         var invalidAccountRow = new DataExchangeRowPayload(
@@ -317,7 +337,8 @@ public sealed class CrossModuleProviderNormalizationTests
         var accountUpdateCtx = CreateContext(
             tenantId,
             DataExchangeImportMode.Update,
-            ["OrganizationNameEn", "CommercialTierCode", "PreferredCurrencyCode"]
+            ["OrganizationNameEn", "CommercialTierCode", "PreferredCurrencyCode"],
+            actorUserId: currentUser.Id
         );
         var accountUpdRes = await accountProvider.ExecuteChunkAsync(
             [accountUpdateRow],
@@ -328,11 +349,19 @@ public sealed class CrossModuleProviderNormalizationTests
         savedAccount.PreferredCurrencyCode.Should().Be("EGP");
 
         // Contact test: valid insert passes normalized values; N/A PrimaryAccount preserves FK
-        var contactProvider = new CrmContactDataExchangeProvider(crmDb, partyRead, partyWrite);
+        var contactProvider = new CrmContactDataExchangeProvider(
+            crmDb,
+            partyRead,
+            partyWrite,
+            currentUser,
+            visibilityPolicy,
+            emptyFls
+        );
         var contactCtx = CreateContext(
             tenantId,
             DataExchangeImportMode.Upsert,
-            ["FullNameEn", "Email", "Phone", "PrimaryAccount"]
+            ["FullNameEn", "Email", "Phone", "PrimaryAccount"],
+            actorUserId: currentUser.Id
         );
 
         var validContactRow = new DataExchangeRowPayload(
@@ -376,7 +405,8 @@ public sealed class CrossModuleProviderNormalizationTests
         var contactUpdateCtx = CreateContext(
             tenantId,
             DataExchangeImportMode.Update,
-            ["FullNameEn", "Email", "PrimaryAccount"]
+            ["FullNameEn", "Email", "PrimaryAccount"],
+            actorUserId: currentUser.Id
         );
         var contactUpdateRes = await contactProvider.ExecuteChunkAsync(
             [contactUpdateRow],
@@ -390,7 +420,8 @@ public sealed class CrossModuleProviderNormalizationTests
     public async Task CrmOpportunity_And_CrmActivity_NormalizeAndRejectInvalidInputs()
     {
         var tenantId = Guid.NewGuid();
-        using var crmDb = CreateCrmDb(tenantId);
+        var currentUser = new TestCurrentUser(tenantId);
+        using var crmDb = CreateCrmDb(tenantId, currentUser);
 
         var stage = new CrmPipelineStage
         {
@@ -420,11 +451,22 @@ public sealed class CrossModuleProviderNormalizationTests
         pipelineRepo.EnsureDefaultPipelineAsync(Arg.Any<CancellationToken>()).Returns(pipeline);
         var partyRead = Substitute.For<ICrmPartyReadService>();
 
-        var oppProvider = new CrmOpportunityDataExchangeProvider(crmDb, pipelineRepo, partyRead);
+        var visibilityPolicy = new CrmRecordVisibilityPolicy(crmDb);
+        var emptyFls = CreateEmptyFls();
+        var oppProvider = new CrmOpportunityDataExchangeProvider(
+            crmDb,
+            pipelineRepo,
+            partyRead,
+            null,
+            currentUser,
+            visibilityPolicy,
+            emptyFls
+        );
         var oppCtx = CreateContext(
             tenantId,
             DataExchangeImportMode.Insert,
-            ["Title", "DealKind", "EstimatedAmount", "CurrencyCode", "ExpectedCloseDate"]
+            ["Title", "DealKind", "EstimatedAmount", "CurrencyCode", "ExpectedCloseDate"],
+            actorUserId: currentUser.Id
         );
 
         var goodOpp = new DataExchangeRowPayload(
@@ -469,11 +511,19 @@ public sealed class CrossModuleProviderNormalizationTests
         savedOpp.TargetCloseDate.Should().Be(new DateTime(2026, 3, 15, 0, 0, 0, DateTimeKind.Utc));
 
         // CrmActivity: token-normalized ActivityKind, Arabic bool ContainsPii, reject invalid date/bool
-        var activityProvider = new CrmActivityDataExchangeProvider(crmDb, partyRead);
+        var activityProvider = new CrmActivityDataExchangeProvider(
+            crmDb,
+            partyRead,
+            null,
+            currentUser,
+            visibilityPolicy,
+            emptyFls
+        );
         var activityCtx = CreateContext(
             tenantId,
             DataExchangeImportMode.Insert,
-            ["Opportunity", "ActivityKind", "Summary", "OccurredAtUtc", "ContainsPii"]
+            ["Opportunity", "ActivityKind", "Summary", "OccurredAtUtc", "ContainsPii"],
+            actorUserId: currentUser.Id
         );
 
         var parentOppLookup = new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase)
@@ -899,7 +949,8 @@ public sealed class CrossModuleProviderNormalizationTests
     public async Task Orchestrator_CustomFieldRoundTrip_CrmLeadPartyContactPointAndIdentityUser_WorksWithoutExplicitIdSelection()
     {
         var tenantId = Guid.NewGuid();
-        using var crmDb = CreateCrmDb(tenantId);
+        var currentUser = new TestCurrentUser(tenantId);
+        using var crmDb = CreateCrmDb(tenantId, currentUser);
         using var partyDb = CreatePartyDb(tenantId);
         using var identityDb = CreateIdentityDb(tenantId);
 
@@ -914,7 +965,12 @@ public sealed class CrossModuleProviderNormalizationTests
         partyDb.Set<Party>().Add(seededParty);
         await partyDb.SaveChangesAsync();
 
-        var leadProvider = new CrmLeadDataExchangeProvider(crmDb);
+        var leadProvider = new CrmLeadDataExchangeProvider(
+            crmDb,
+            currentUser,
+            new CrmRecordVisibilityPolicy(crmDb),
+            CreateEmptyFls()
+        );
         var cpProvider = new PartyContactPointDataExchangeProvider(partyDb);
 
         var hasher = Substitute.For<IPasswordHasher>();
@@ -947,7 +1003,8 @@ public sealed class CrossModuleProviderNormalizationTests
                     "contact-points"
                 ),
                 new EntityTypeItem("identity.user", "Identity", "User", "المستخدم", "users"),
-            ]
+            ],
+            currentUser
         );
 
         // 1. crm.lead import + cf:Tier + selective export without "Id"
@@ -1060,16 +1117,25 @@ public sealed class CrossModuleProviderNormalizationTests
         ws.Cell(2, cfColIdx).GetString().Should().Be(expectedCfValue);
     }
 
+    private static IRestrictedFieldsResolver CreateEmptyFls()
+    {
+        var fls = Substitute.For<IRestrictedFieldsResolver>();
+        fls.GetRestrictedFieldsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(_ => Task.FromResult(new HashSet<string>(StringComparer.OrdinalIgnoreCase)));
+        return fls;
+    }
+
     private static DataExchangeExecutionContext CreateContext(
         Guid tenantId,
         DataExchangeImportMode mode,
         IEnumerable<string> mappedFields,
         DataExchangeIdentityOnboardingMode onboardingMode =
-            DataExchangeIdentityOnboardingMode.StagedPendingInvite
+            DataExchangeIdentityOnboardingMode.StagedPendingInvite,
+        Guid? actorUserId = null
     ) =>
         new(
             TenantId: tenantId,
-            ActorUserId: Guid.NewGuid(),
+            ActorUserId: actorUserId ?? Guid.NewGuid(),
             JobId: Guid.NewGuid(),
             Mode: mode,
             MappedFields: mappedFields.ToHashSet(StringComparer.OrdinalIgnoreCase),
@@ -1079,13 +1145,16 @@ public sealed class CrossModuleProviderNormalizationTests
             CancellationToken: CancellationToken.None
         );
 
-    private static PostgreSqlCRMDbContext CreateCrmDb(Guid tenantId) =>
+    private static PostgreSqlCRMDbContext CreateCrmDb(
+        Guid tenantId,
+        ICurrentUser? currentUser = null
+    ) =>
         new(
             new DbContextOptionsBuilder<PostgreSqlCRMDbContext>()
                 .UseInMemoryDatabase(Guid.NewGuid().ToString("N"))
                 .Options,
             new DatabaseOptions { Mode = "Single", Provider = "PostgreSql" },
-            new TestCurrentUser(tenantId)
+            currentUser ?? new TestCurrentUser(tenantId)
         );
 
     private static PostgreSqlPartyKernelDbContext CreatePartyDb(Guid tenantId) =>
@@ -1114,13 +1183,14 @@ public sealed class CrossModuleProviderNormalizationTests
         Guid tenantId,
         IEnumerable<IEntityDataExchangeProvider> providers,
         ICustomFieldBatchDataExchangeBridge customFieldBridge,
-        IEnumerable<EntityTypeItem> registeredEntityTypes
+        IEnumerable<EntityTypeItem> registeredEntityTypes,
+        ICurrentUser? actorUser = null
     )
     {
         var dbOpts = new DbContextOptionsBuilder<PostgreSqlDataTransferDbContext>()
             .UseInMemoryDatabase(Guid.NewGuid().ToString("N"))
             .Options;
-        var currentUser = new TestCurrentUser(tenantId);
+        var currentUser = actorUser ?? new TestCurrentUser(tenantId);
         var db = new PostgreSqlDataTransferDbContext(
             dbOpts,
             new DatabaseOptions { Mode = "Single", Provider = "PostgreSql" },

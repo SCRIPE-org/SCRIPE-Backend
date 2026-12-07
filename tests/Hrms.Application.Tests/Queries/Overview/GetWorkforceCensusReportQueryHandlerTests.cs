@@ -15,6 +15,8 @@ public sealed class GetWorkforceCensusReportQueryHandlerTests
     private readonly IBranchReader _branchReader = Substitute.For<IBranchReader>();
     private readonly IDepartmentReader _deptReader = Substitute.For<IDepartmentReader>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
+    private readonly IOperationalScopeAccessResolver _scopeResolver =
+        Substitute.For<IOperationalScopeAccessResolver>();
 
     [Fact]
     public async Task Handle_ShouldPreserveFilteredTotalCountAndResolveBranchAndDepartmentNames()
@@ -24,6 +26,7 @@ public sealed class GetWorkforceCensusReportQueryHandlerTests
         var branchId = Guid.NewGuid();
         var deptId = Guid.NewGuid();
         _currentUser.TenantId.Returns(tenantId);
+        _currentUser.HasPermission("branches.scope-override").Returns(true);
 
         _enc.Encrypt(staffId).Returns("enc-staff");
         _enc.Encrypt(branchId).Returns("enc-branch");
@@ -85,7 +88,8 @@ public sealed class GetWorkforceCensusReportQueryHandlerTests
             _enc,
             _branchReader,
             _deptReader,
-            _currentUser
+            _currentUser,
+            scopeResolver: _scopeResolver
         );
 
         var result = await handler.Handle(
@@ -135,7 +139,8 @@ public sealed class GetWorkforceCensusReportQueryHandlerTests
             _enc,
             _branchReader,
             _deptReader,
-            _currentUser
+            _currentUser,
+            scopeResolver: _scopeResolver
         );
 
         var result = await handler.Handle(

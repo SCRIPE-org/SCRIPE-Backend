@@ -51,6 +51,7 @@ public class ScheduleAwareLeaveTests
     {
         _currentUser.TenantId.Returns(_tenantId);
         _currentUser.Id.Returns(Guid.NewGuid());
+        _currentUser.HasPermission("branches.scope-override").Returns(true);
 
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns(ci => $"enc-{ci.Arg<Guid>()}");
         _idEncryption
@@ -629,7 +630,8 @@ public class ScheduleAwareLeaveTests
             _balanceRepo,
             _staffRepo,
             _currentUser,
-            _idEncryption
+            _idEncryption,
+            Substitute.For<IOperationalScopeAccessResolver>()
         );
 
         // Act

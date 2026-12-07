@@ -35,25 +35,48 @@ internal static class CrmAccountCountSortingHelper
         Expression<Func<CrmOpportunity, bool>> combinedOppFilter,
         string? sortBy,
         string? sortDirection,
-        CancellationToken ct
+        CancellationToken ct,
+        bool includeTierInSearch = true,
+        bool includeNotesInSearch = true,
+        bool includeCurrencyInSearch = true
     )
     {
         var buffered = new List<CrmAccountPartyRef>();
         var totalCount = 0;
         var currentBatchPage = 1;
 
+        var restrictCrmSearchFields =
+            !string.IsNullOrWhiteSpace(search)
+            && (!includeTierInSearch || !includeNotesInSearch || !includeCurrencyInSearch);
+
         while (buffered.Count < MaxBufferedRecords)
         {
-            var (batch, count) = matchedPartyIds is { Count: > 0 }
-                ? await accountRepository.GetPagedMatchingPartyIdsAsync(
-                    currentBatchPage,
-                    BatchPageSize,
-                    visibilityPredicate,
-                    search,
-                    tierCode,
-                    matchedPartyIds,
-                    ct
-                )
+            var (batch, count) =
+                restrictCrmSearchFields
+                    ? await accountRepository.GetPagedMatchingPartyIdsAsync(
+                        currentBatchPage,
+                        BatchPageSize,
+                        visibilityPredicate,
+                        search,
+                        tierCode,
+                        matchedPartyIds,
+                        null,
+                        null,
+                        includeTierInSearch,
+                        includeNotesInSearch,
+                        includeCurrencyInSearch,
+                        ct
+                    )
+                : matchedPartyIds is { Count: > 0 }
+                    ? await accountRepository.GetPagedMatchingPartyIdsAsync(
+                        currentBatchPage,
+                        BatchPageSize,
+                        visibilityPredicate,
+                        search,
+                        tierCode,
+                        matchedPartyIds,
+                        ct
+                    )
                 : await accountRepository.GetPagedAsync(
                     currentBatchPage,
                     BatchPageSize,

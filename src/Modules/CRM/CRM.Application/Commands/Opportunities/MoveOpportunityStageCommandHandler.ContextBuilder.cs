@@ -83,47 +83,17 @@ public sealed partial class MoveOpportunityStageCommandHandler
                     userRoles.Add(r.Trim());
             }
         }
-        if (
-            recordFields.TryGetValue("userRoles", out var rawUserRoles)
-            && !string.IsNullOrWhiteSpace(rawUserRoles)
-        )
-        {
-            foreach (
-                var r in rawUserRoles.Split(
-                    ',',
-                    StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
-                )
-            )
-            {
-                userRoles.Add(r);
-            }
-        }
+
+        // Manager approval and role-based approval tokens must come from server-verified
+        // override authority, never from arbitrary client strings such as ApprovalEvidenceRef.
+        bool hasManagerApproval =
+            _currentUser.IsSystemProtectedAdmin
+            || _currentUser.HasPermission("crm.opportunities.stage.override");
 
         var approvedByRoles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        if (
-            !string.IsNullOrWhiteSpace(opportunity.ApprovalEvidenceRef)
-            || _currentUser.IsSystemProtectedAdmin
-            || _currentUser.HasPermission("crm.opportunities.stage.override")
-        )
+        if (hasManagerApproval)
         {
             foreach (var r in userRoles)
-            {
-                approvedByRoles.Add(r);
-            }
-        }
-
-        if (
-            !string.IsNullOrWhiteSpace(opportunity.ApprovalEvidenceRef)
-            && recordFields.TryGetValue("approvedByRoles", out var rawApproved)
-            && !string.IsNullOrWhiteSpace(rawApproved)
-        )
-        {
-            foreach (
-                var r in rawApproved.Split(
-                    ',',
-                    StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
-                )
-            )
             {
                 approvedByRoles.Add(r);
             }
@@ -211,32 +181,9 @@ public sealed partial class MoveOpportunityStageCommandHandler
             }
         }
 
-        bool hasManagerApproval =
-            !string.IsNullOrWhiteSpace(opportunity.ApprovalEvidenceRef)
-            || _currentUser.IsSystemProtectedAdmin
-            || _currentUser.HasPermission("crm.opportunities.stage.override");
-
-        bool hasActiveQuote;
-        if (
-            recordFields.TryGetValue("hasActiveQuote", out var rawActiveQuote)
-            && bool.TryParse(rawActiveQuote, out var parsedActiveQuote)
-        )
-        {
-            hasActiveQuote = parsedActiveQuote;
-        }
-        else
-        {
-            hasActiveQuote =
-                (
-                    recordFields.TryGetValue("quoteId", out var qId)
-                    && !string.IsNullOrWhiteSpace(qId)
-                )
-                || (
-                    recordFields.TryGetValue("custom:quoteId", out var cqId)
-                    && !string.IsNullOrWhiteSpace(cqId)
-                )
-                || !string.IsNullOrWhiteSpace(opportunity.ApprovalEvidenceRef);
-        }
+        // Active quote status must be backed by server verification, never unverified strings
+        // in ApprovalEvidenceRef or custom field payloads.
+        bool hasActiveQuote = false;
 
         return new WorkflowEvaluationContext(
             CurrentStageKey: fromStageKey,

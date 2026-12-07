@@ -16,7 +16,8 @@ public sealed partial class CrmActivityDataExchangeProvider(
     ICrmPartyReadService? partyReadService = null,
     IFeatureChecker? featureChecker = null,
     ICurrentUser? currentUser = null,
-    ICrmRecordVisibilityPolicy? visibilityPolicy = null
+    ICrmRecordVisibilityPolicy? visibilityPolicy = null,
+    IRestrictedFieldsResolver? restrictedFieldsResolver = null
 ) : IEntityDataExchangeProvider
 {
     private static readonly HashSet<SalesActivityKind> AllowedImportKinds =
@@ -261,6 +262,9 @@ public sealed partial class CrmActivityDataExchangeProvider(
             featureChecker,
             AllowedImportKinds,
             rows,
-            context
+            context,
+            currentUser,
+            visibilityPolicy,
+            restrictedFieldsResolver
         );
 }

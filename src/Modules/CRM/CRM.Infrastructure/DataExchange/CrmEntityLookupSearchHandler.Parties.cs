@@ -2,6 +2,8 @@ using Core.Application.Abstractions;
 using Core.Application.Abstractions.Crm;
 using Core.Application.Common;
 using Core.Application.DataExchange;
+using CRM.Application.Abstractions;
+using CRM.Domain.Enums;
 using CRM.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -16,23 +18,35 @@ internal static partial class CrmEntityLookupSearchHandler
         CRMDbContext db,
         ICrmPartyReadService partyReadService,
         IRestrictedFieldsResolver restrictedFields,
+        ICurrentUser? currentUser,
+        ICrmRecordVisibilityPolicy? visibilityPolicy,
         string? search,
-        IReadOnlyList<Guid>? tenantIds,
+        EntityLookupScope scope,
         int page,
         int pageSize,
         CancellationToken ct
     )
     {
-        var fls = await restrictedFields.GetRestrictedFieldsAsync("crm.accounts", ct);
+        var fls = CrmExportVisibilityHelper.ExpandRestrictedFields(
+            await restrictedFields.GetRestrictedFieldsAsync("crm.accounts", ct),
+            CrmDataExchangeSecurityHelper.AccountAliases
+        );
         var canSearchName =
             !fls.Contains("OrganizationNameEn") && !fls.Contains("OrganizationNameAr");
         var canSearchEmail = !fls.Contains("Email");
         var canSearchPhone = !fls.Contains("Phone");
         var canSearchTier = !fls.Contains("CommercialTierCode");
 
-        var q = db.AccountPartyRefs.AsNoTracking().Where(x => !x.IsDeleted && x.TenantId != null);
-        if (tenantIds is not null)
-            q = q.Where(x => tenantIds.Contains(x.TenantId!.Value));
+        var q = await CrmDataExchangeSecurityHelper.TryApplyLookupVisibilityAsync(
+            db.AccountPartyRefs.AsNoTracking().Where(x => !x.IsDeleted && x.TenantId != null),
+            scope,
+            CrmGrantEntityType.Account,
+            currentUser,
+            visibilityPolicy,
+            ct
+        );
+        if (q is null)
+            return PagedResult<EntityLookupRow>.Empty(page, pageSize);
 
         if (search is not null)
         {
@@ -114,22 +128,34 @@ internal static partial class CrmEntityLookupSearchHandler
         CRMDbContext db,
         ICrmPartyReadService partyReadService,
         IRestrictedFieldsResolver restrictedFields,
+        ICurrentUser? currentUser,
+        ICrmRecordVisibilityPolicy? visibilityPolicy,
         string? search,
-        IReadOnlyList<Guid>? tenantIds,
+        EntityLookupScope scope,
         int page,
         int pageSize,
         CancellationToken ct
     )
     {
-        var fls = await restrictedFields.GetRestrictedFieldsAsync("crm.contacts", ct);
+        var fls = CrmExportVisibilityHelper.ExpandRestrictedFields(
+            await restrictedFields.GetRestrictedFieldsAsync("crm.contacts", ct),
+            CrmDataExchangeSecurityHelper.ContactAliases
+        );
         var canSearchName = !fls.Contains("FullNameEn") && !fls.Contains("FullNameAr");
         var canSearchEmail = !fls.Contains("Email");
         var canSearchPhone = !fls.Contains("Phone");
         var canSearchJobTitle = !fls.Contains("JobTitleSnapshot");
 
-        var q = db.ContactPartyRefs.AsNoTracking().Where(x => !x.IsDeleted && x.TenantId != null);
-        if (tenantIds is not null)
-            q = q.Where(x => tenantIds.Contains(x.TenantId!.Value));
+        var q = await CrmDataExchangeSecurityHelper.TryApplyLookupVisibilityAsync(
+            db.ContactPartyRefs.AsNoTracking().Where(x => !x.IsDeleted && x.TenantId != null),
+            scope,
+            CrmGrantEntityType.Contact,
+            currentUser,
+            visibilityPolicy,
+            ct
+        );
+        if (q is null)
+            return PagedResult<EntityLookupRow>.Empty(page, pageSize);
 
         if (search is not null)
         {

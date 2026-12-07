@@ -12,7 +12,7 @@ public static class HrmsBranchScopeHelper
     public const string BranchOverridePermission = "branches.scope-override";
 
     public static bool IsTenantWideBypass(ICurrentUser? currentUser) =>
-        currentUser is null || currentUser.IsSystemProtectedAdmin || currentUser.IsSuperAdmin;
+        currentUser is not null && currentUser.IsSystemProtectedAdmin;
 
     public static async Task<bool> CanAccessExplicitBranchAsync(
         IOperationalScopeAccessResolver? scopeResolver,
@@ -21,12 +21,17 @@ public static class HrmsBranchScopeHelper
         CancellationToken ct
     )
     {
-        if (scopeResolver is null || IsTenantWideBypass(currentUser))
+        if (scopeResolver is null || currentUser is null)
+        {
+            return false;
+        }
+
+        if (IsTenantWideBypass(currentUser))
         {
             return true;
         }
 
-        if (currentUser!.TenantId is not { } tenantId || tenantId == Guid.Empty)
+        if (currentUser.TenantId is not { } tenantId || tenantId == Guid.Empty)
         {
             return false;
         }
@@ -40,9 +45,10 @@ public static class HrmsBranchScopeHelper
     }
 
     /// <summary>
-    /// Returns <see langword="null"/> when the caller is unrestricted (no scope resolver,
-    /// system-protected admin, super admin, or explicit <c>branches.scope-override</c> holder);
-    /// otherwise resolves the subset of <paramref name="candidateBranchIds"/> the caller may access.
+    /// Returns <see langword="null"/> when the caller is unrestricted
+    /// (<see cref="ICurrentUser.IsSystemProtectedAdmin"/> or explicit <c>branches.scope-override</c> holder
+    /// with an active <see cref="IOperationalScopeAccessResolver"/>); otherwise resolves the subset of
+    /// <paramref name="candidateBranchIds"/> the caller may access, failing closed when dependencies are missing.
     /// </summary>
     public static async Task<HashSet<Guid>?> ResolveAccessibleBranchesAsync(
         IOperationalScopeAccessResolver? scopeResolver,
@@ -51,12 +57,12 @@ public static class HrmsBranchScopeHelper
         CancellationToken ct
     )
     {
-        if (scopeResolver is null || IsTenantWideBypass(currentUser))
+        if (scopeResolver is null || currentUser is null)
         {
-            return null;
+            return new HashSet<Guid>();
         }
 
-        if (currentUser!.HasPermission(BranchOverridePermission))
+        if (IsTenantWideBypass(currentUser) || currentUser.HasPermission(BranchOverridePermission))
         {
             return null;
         }
@@ -93,11 +99,12 @@ public static class HrmsBranchScopeHelper
         CancellationToken ct
     )
     {
-        if (
-            scopeResolver is null
-            || IsTenantWideBypass(currentUser)
-            || currentUser!.HasPermission(BranchOverridePermission)
-        )
+        if (scopeResolver is null || currentUser is null)
+        {
+            return (true, Array.Empty<Guid>(), false);
+        }
+
+        if (IsTenantWideBypass(currentUser) || currentUser.HasPermission(BranchOverridePermission))
         {
             return (false, null, false);
         }

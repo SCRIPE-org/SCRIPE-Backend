@@ -490,11 +490,17 @@ public sealed class HrmsListSortingTests
             )
             .Returns((Array.Empty<StaffMember>(), 0));
 
+        var scopeUser = Substitute.For<ICurrentUser>();
+        scopeUser.TenantId.Returns(_tenantId);
+        scopeUser.HasPermission("branches.scope-override").Returns(true);
+
         var staffHandler = new GetStaffMembersQueryHandler(
             staffRepo,
             _idEncryption,
             _ids,
-            restrictedFieldsResolver: restricted
+            restrictedFieldsResolver: restricted,
+            currentUser: scopeUser,
+            scopeResolver: Substitute.For<IOperationalScopeAccessResolver>()
         );
         await staffHandler.Handle(
             new GetStaffMembersQuery(1, 20, null, null, null, null, "phone", "asc"),
@@ -537,7 +543,9 @@ public sealed class HrmsListSortingTests
         var candHandler = new GetCandidatesQueryHandler(
             candidateRepo,
             _idEncryption,
-            restrictedFieldsResolver: candRestricted
+            restrictedFieldsResolver: candRestricted,
+            currentUser: scopeUser,
+            scopeResolver: Substitute.For<IOperationalScopeAccessResolver>()
         );
         await candHandler.Handle(
             new GetCandidatesQuery(

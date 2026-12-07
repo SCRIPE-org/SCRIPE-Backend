@@ -175,5 +175,13 @@ public sealed partial class CrmLeadDataExchangeProvider
     public ValueTask<DataExchangeChunkResult> ExecuteChunkAsync(
         IReadOnlyList<DataExchangeRowPayload> rows,
         DataExchangeExecutionContext context
-    ) => CrmLeadImportChunkExecutor.ExecuteChunkAsync(db, rows, context);
+    ) =>
+        CrmLeadImportChunkExecutor.ExecuteChunkAsync(
+            db,
+            rows,
+            context,
+            currentUser,
+            visibilityPolicy,
+            restrictedFieldsResolver
+        );
 }

@@ -207,11 +207,38 @@ public sealed partial class UpdateLeadCommandHandler
             );
         }
 
+        if (
+            isRevertingConverted
+            && !_currentUser.IsSystemProtectedAdmin
+            && !(
+                _currentUser.HasPermission("crm.opportunities.reopen")
+                && _currentUser.HasPermission("crm.leads.qualify")
+            )
+        )
+        {
+            return Error.Forbidden(
+                "CRM_FORBIDDEN",
+                "Missing required permission (crm.opportunities.reopen and crm.leads.qualify) to revert a converted lead."
+            );
+        }
+
         if (lead.Status == LeadStatus.Disqualified && !isReopeningDisqualified)
         {
             return Error.Conflict(
                 "CRM_LEAD_ALREADY_TERMINAL",
                 "Terminal leads cannot be modified."
+            );
+        }
+
+        if (
+            isReopeningDisqualified
+            && !_currentUser.IsSystemProtectedAdmin
+            && !_currentUser.HasPermission("crm.leads.qualify")
+        )
+        {
+            return Error.Forbidden(
+                "CRM_FORBIDDEN",
+                "Missing required permission (crm.leads.qualify) to reopen a disqualified lead."
             );
         }
 

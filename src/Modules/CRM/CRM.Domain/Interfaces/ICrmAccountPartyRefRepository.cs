@@ -96,6 +96,35 @@ public interface ICrmAccountPartyRefRepository : IRepository<CrmAccountPartyRef,
             ct
         );
 
+    /// <summary>
+    /// Gets a paged list of commercial accounts matching PartyKernel IDs with server-side sorting and FLS search-field gates.
+    /// </summary>
+    Task<(IReadOnlyList<CrmAccountPartyRef> Items, int TotalCount)> GetPagedMatchingPartyIdsAsync(
+        int page,
+        int pageSize,
+        Expression<Func<CrmAccountPartyRef, bool>>? visibilityFilter,
+        string? search,
+        string? tierCode,
+        IReadOnlyCollection<Guid>? matchedPartyIds,
+        string? sortBy,
+        string? sortDirection,
+        bool includeTierInSearch,
+        bool includeNotesInSearch,
+        bool includeCurrencyInSearch,
+        CancellationToken ct = default
+    ) =>
+        GetPagedMatchingPartyIdsAsync(
+            page,
+            pageSize,
+            visibilityFilter,
+            search,
+            tierCode,
+            matchedPartyIds,
+            sortBy,
+            sortDirection,
+            ct
+        );
+
     Task<IReadOnlyDictionary<Guid, CrmAccountPartyRef>> GetByIdsAsync(
         IReadOnlyCollection<Guid> ids,
         CancellationToken ct = default

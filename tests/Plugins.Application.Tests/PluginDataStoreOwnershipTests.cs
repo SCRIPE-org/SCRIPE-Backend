@@ -35,8 +35,27 @@ public sealed class PluginDataStoreOwnershipTests
         Substitute.For<IPluginDataStoreRepository>();
     private readonly IPluginsUnitOfWork _uow = Substitute.For<IPluginsUnitOfWork>();
 
-    private static PluginInstallation MakeInstallation(Guid id, Guid tenantId) =>
-        new() { Id = id, TenantId = tenantId };
+    private static PluginInstallation MakeInstallation(
+        Guid id,
+        Guid tenantId,
+        params string[] permissions
+    ) =>
+        new()
+        {
+            Id = id,
+            TenantId = tenantId,
+            Status = Plugins.Domain.Enums.InstallationStatus.Active,
+            PermissionGrants = permissions
+                .Select(p => new PluginPermissionGrant
+                {
+                    Id = Guid.NewGuid(),
+                    PluginInstallationId = id,
+                    TenantId = tenantId,
+                    Permission = p,
+                    GrantedByUserId = Guid.NewGuid(),
+                })
+                .ToList(),
+        };
 
     // ── SetPluginDataCommandHandler ─────────────────────────────────────────────
 
@@ -85,7 +104,9 @@ public sealed class PluginDataStoreOwnershipTests
 
         _installationRepo
             .GetByIdAsync(installationId, Arg.Any<CancellationToken>())
-            .Returns(MakeInstallation(installationId, tenantId));
+            .Returns(
+                MakeInstallation(installationId, tenantId, PluginRuntimePermissions.DataStoreWrite)
+            );
         _dataStoreRepo
             .GetAsync(installationId, "ns", "key", Arg.Any<CancellationToken>())
             .Returns((PluginDataStore?)null);
@@ -158,7 +179,9 @@ public sealed class PluginDataStoreOwnershipTests
 
         _installationRepo
             .GetByIdAsync(installationId, Arg.Any<CancellationToken>())
-            .Returns(MakeInstallation(installationId, tenantId));
+            .Returns(
+                MakeInstallation(installationId, tenantId, PluginRuntimePermissions.DataStoreWrite)
+            );
 
         var handler = new DeletePluginDataCommandHandler(_installationRepo, _dataStoreRepo, _uow);
         var command = new DeletePluginDataCommand(
@@ -218,8 +241,10 @@ public sealed class PluginDataStoreOwnershipTests
         var installationId = Guid.NewGuid();
 
         _installationRepo
-            .ExistsForTenantAsync(installationId, tenantId, Arg.Any<CancellationToken>())
-            .Returns(true);
+            .GetByIdAsync(installationId, Arg.Any<CancellationToken>())
+            .Returns(
+                MakeInstallation(installationId, tenantId, PluginRuntimePermissions.DataStoreRead)
+            );
         _dataStoreRepo
             .GetByNamespaceAsync(installationId, "ns", 1, 100, Arg.Any<CancellationToken>())
             .Returns(new System.Collections.Generic.List<PluginDataStore>());

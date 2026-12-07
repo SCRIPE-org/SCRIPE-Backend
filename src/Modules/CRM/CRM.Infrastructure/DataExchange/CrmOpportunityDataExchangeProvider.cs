@@ -19,7 +19,8 @@ public sealed partial class CrmOpportunityDataExchangeProvider(
     ICrmPartyReadService partyReadService,
     IFeatureChecker? featureChecker = null,
     ICurrentUser? currentUser = null,
-    ICrmRecordVisibilityPolicy? visibilityPolicy = null
+    ICrmRecordVisibilityPolicy? visibilityPolicy = null,
+    IRestrictedFieldsResolver? restrictedFieldsResolver = null
 ) : IEntityDataExchangeProvider
 {
     public string EntityKey => "crm.opportunity";

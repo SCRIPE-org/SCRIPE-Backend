@@ -321,7 +321,8 @@ public sealed class OrganizationCoreOwnershipRefusalTests
     {
         var departmentId = Guid.NewGuid();
         var entity = new Department { Id = departmentId };
-        var caller = FakeCurrentUser.SuperAdmin();
+        // ADR-025 / fail-closed P0 remediation limits unconditional null-tenant/branch bypass on reads to IsSystemProtectedAdmin.
+        var caller = FakeCurrentUser.SystemProtectedAdmin();
 
         var result = await BuildGetDepartmentByIdHandler(caller, entity)
             .Handle(new GetDepartmentByIdQuery(departmentId.ToString()), CancellationToken.None);
@@ -651,7 +652,8 @@ public sealed class OrganizationCoreOwnershipRefusalTests
             _enc,
             new SecureIdMapper(new TestSecureIdCodec()),
             _l,
-            caller
+            caller,
+            Substitute.For<IOperationalScopeAccessResolver>()
         );
     }
 

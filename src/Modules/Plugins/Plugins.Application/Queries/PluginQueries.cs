@@ -56,4 +56,7 @@ public sealed record GetPluginDataStoreQuery(
     int Page,
     int PageSize,
     Guid CallerInstallationId
-) : IQuery<Result<List<PluginDataEntryResponse>>>;
+) : IQuery<Result<List<PluginDataEntryResponse>>>, IRequireFeature
+{
+    public string RequiredFeatureName => "Plugins.Enabled";
+}

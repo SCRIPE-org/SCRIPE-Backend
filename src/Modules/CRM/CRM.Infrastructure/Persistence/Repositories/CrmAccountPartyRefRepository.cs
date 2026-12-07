@@ -110,6 +110,35 @@ public class CrmAccountPartyRefRepository
             ct
         );
 
+    public Task<(
+        IReadOnlyList<CrmAccountPartyRef> Items,
+        int TotalCount
+    )> GetPagedMatchingPartyIdsAsync(
+        int page,
+        int pageSize,
+        Expression<Func<CrmAccountPartyRef, bool>>? visibilityFilter,
+        string? search,
+        string? tierCode,
+        IReadOnlyCollection<Guid>? matchedPartyIds,
+        string? sortBy,
+        string? sortDirection,
+        CancellationToken ct = default
+    ) =>
+        GetPagedMatchingPartyIdsAsync(
+            page,
+            pageSize,
+            visibilityFilter,
+            search,
+            tierCode,
+            matchedPartyIds,
+            sortBy,
+            sortDirection,
+            includeTierInSearch: true,
+            includeNotesInSearch: true,
+            includeCurrencyInSearch: true,
+            ct
+        );
+
     public async Task<(
         IReadOnlyList<CrmAccountPartyRef> Items,
         int TotalCount
@@ -122,6 +151,9 @@ public class CrmAccountPartyRefRepository
         IReadOnlyCollection<Guid>? matchedPartyIds,
         string? sortBy,
         string? sortDirection,
+        bool includeTierInSearch,
+        bool includeNotesInSearch,
+        bool includeCurrencyInSearch,
         CancellationToken ct = default
     )
     {
@@ -144,12 +176,32 @@ public class CrmAccountPartyRefRepository
         {
             var s = search.Trim().ToLowerInvariant();
             var partyIds = matchedPartyIds is { Count: > 0 } ? matchedPartyIds.ToList() : null;
+            if (
+                partyIds == null
+                && !includeTierInSearch
+                && !includeNotesInSearch
+                && !includeCurrencyInSearch
+            )
+            {
+                return (Array.Empty<CrmAccountPartyRef>(), 0);
+            }
+
             query = query.Where(x =>
                 (partyIds != null && partyIds.Contains(x.PartyId))
-                || (x.CommercialTierCode != null && x.CommercialTierCode.ToLower().Contains(s))
-                || (x.CommercialNotes != null && x.CommercialNotes.ToLower().Contains(s))
                 || (
-                    x.PreferredCurrencyCode != null && x.PreferredCurrencyCode.ToLower().Contains(s)
+                    includeTierInSearch
+                    && x.CommercialTierCode != null
+                    && x.CommercialTierCode.ToLower().Contains(s)
+                )
+                || (
+                    includeNotesInSearch
+                    && x.CommercialNotes != null
+                    && x.CommercialNotes.ToLower().Contains(s)
+                )
+                || (
+                    includeCurrencyInSearch
+                    && x.PreferredCurrencyCode != null
+                    && x.PreferredCurrencyCode.ToLower().Contains(s)
                 )
             );
         }

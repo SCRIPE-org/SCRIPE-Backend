@@ -143,6 +143,9 @@ public sealed partial class CrmOpportunityDataExchangeProvider
             pipelineRepository,
             featureChecker,
             rows,
-            context
+            context,
+            currentUser,
+            visibilityPolicy,
+            restrictedFieldsResolver
         );
 }

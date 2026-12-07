@@ -1,4 +1,7 @@
+using Core.Application.Abstractions;
 using Core.Application.DataExchange;
+using CRM.Application.Abstractions;
+using CRM.Application.Authorization;
 using CRM.Domain.Entities;
 using CRM.Domain.Enums;
 using CRM.Infrastructure.Persistence;
@@ -14,9 +17,36 @@ internal static partial class CrmLeadImportChunkExecutor
     public static async ValueTask<DataExchangeChunkResult> ExecuteChunkAsync(
         CRMDbContext db,
         IReadOnlyList<DataExchangeRowPayload> rows,
-        DataExchangeExecutionContext context
+        DataExchangeExecutionContext context,
+        ICurrentUser? currentUser = null,
+        ICrmRecordVisibilityPolicy? visibilityPolicy = null,
+        IRestrictedFieldsResolver? restrictedFieldsResolver = null
     )
     {
+        if (
+            !CrmDataExchangeSecurityHelper.TryValidateImportContext(
+                context,
+                currentUser,
+                visibilityPolicy,
+                restrictedFieldsResolver,
+                out var enforceVisibility,
+                out var callerUserId
+            )
+        )
+        {
+            return CrmDataExchangeSecurityHelper.CreateChunkForbiddenResult(rows);
+        }
+
+        var expandedRestricted =
+            await CrmDataExchangeSecurityHelper.ResolveExpandedRestrictedFieldsAsync(
+                restrictedFieldsResolver,
+                currentUser,
+                "crm.leads",
+                CrmDataExchangeSecurityHelper.LeadAliases,
+                context.CancellationToken
+            );
+        var grantCache = new Dictionary<CrmGrantEntityType, CrmActiveGrants>();
+
         var outcomes = new List<DataExchangeRowOutcome>(rows.Count);
         var createdCount = 0;
         var utcNow = DateTime.UtcNow;
@@ -45,6 +75,51 @@ internal static partial class CrmLeadImportChunkExecutor
             )
             {
                 outcomes.Add(earlyError!);
+                continue;
+            }
+
+            if (
+                existing is not null
+                && enforceVisibility
+                && !await CrmDataExchangeSecurityHelper.IsRecordVisibleAsync(
+                    existing,
+                    context.TenantId,
+                    callerUserId,
+                    visibilityPolicy!,
+                    CrmGrantEntityType.Lead,
+                    grantCache,
+                    context.CancellationToken
+                )
+            )
+            {
+                outcomes.Add(
+                    CrmDataExchangeSecurityHelper.CreateVisibilityDeniedOutcome(
+                        row,
+                        "Email",
+                        "Target lead is outside caller visibility scope."
+                    )
+                );
+                continue;
+            }
+
+            if (
+                CrmDataExchangeSecurityHelper.FindRestrictedWriteColumn(
+                    row,
+                    context,
+                    existing is not null,
+                    expandedRestricted,
+                    CrmDataExchangeSecurityHelper.LeadWriteFieldRules
+                ) is
+                { } restrictedCol
+            )
+            {
+                outcomes.Add(
+                    CrmDataExchangeSecurityHelper.CreateFieldRestrictedOutcome(
+                        row,
+                        restrictedCol,
+                        "crm.leads"
+                    )
+                );
                 continue;
             }
 
@@ -82,10 +157,7 @@ internal static partial class CrmLeadImportChunkExecutor
             }
             else
             {
-                if (
-                    existing.Status == LeadStatus.Converted
-                    && (parsedStatus.HasValue || parsedDecision.HasValue)
-                )
+                if (existing.Status is LeadStatus.Converted or LeadStatus.Disqualified)
                 {
                     outcomes.Add(
                         new DataExchangeRowOutcome(
@@ -96,7 +168,7 @@ internal static partial class CrmLeadImportChunkExecutor
                             row.ExternalKey,
                             "TERMINAL_STATUS_NOT_ALLOWED",
                             "Status",
-                            "Converted leads cannot change status or qualification decision via bulk import."
+                            "Converted or disqualified leads cannot be modified via bulk import."
                         )
                     );
                     continue;

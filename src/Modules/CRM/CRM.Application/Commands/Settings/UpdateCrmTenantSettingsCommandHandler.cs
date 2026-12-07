@@ -190,10 +190,20 @@ public sealed class UpdateCrmTenantSettingsCommandHandler
 
         if (request.CustomFieldsConfigJson is not null)
         {
+            var mergedConfigResult = ResolveAndProtectCustomFieldsConfigJson(
+                tenantSettings.CustomFieldsConfigJson,
+                request.CustomFieldsConfigJson
+            );
+            if (mergedConfigResult.IsFailure)
+            {
+                return mergedConfigResult.Error;
+            }
+
             if (
-                HasCrmRolesChanged(
+                !mergedConfigResult.Value.CrmRolesPreserved
+                && HasCrmRolesChanged(
                     tenantSettings.CustomFieldsConfigJson,
-                    request.CustomFieldsConfigJson
+                    mergedConfigResult.Value.Json
                 )
                 && !_currentUser.IsSystemProtectedAdmin
                 && !_currentUser.HasPermission("crm.workflow_roles.manage")
@@ -205,7 +215,7 @@ public sealed class UpdateCrmTenantSettingsCommandHandler
                 );
             }
 
-            tenantSettings.CustomFieldsConfigJson = request.CustomFieldsConfigJson;
+            tenantSettings.CustomFieldsConfigJson = mergedConfigResult.Value.Json;
         }
 
         await _settingsRepository.UpdateTenantSettingsAsync(tenantSettings, ct);
@@ -224,39 +234,80 @@ public sealed class UpdateCrmTenantSettingsCommandHandler
         );
     }
 
+    private static Result<(
+        string Json,
+        bool CrmRolesPreserved
+    )> ResolveAndProtectCustomFieldsConfigJson(string? currentJson, string incomingJson)
+    {
+        try
+        {
+            var node = System.Text.Json.Nodes.JsonNode.Parse(incomingJson);
+            if (node is not System.Text.Json.Nodes.JsonObject incomingObj)
+            {
+                return Error.Validation(
+                    "CRM_VALIDATION_FAILED",
+                    "CustomFieldsConfigJson must be a valid JSON object."
+                );
+            }
+
+            if (!incomingObj.ContainsKey("crmRoles"))
+            {
+                if (TryExtractCrmRolesNode(currentJson, out var currentRolesNode))
+                {
+                    incomingObj["crmRoles"] = currentRolesNode?.DeepClone();
+                    return (incomingObj.ToJsonString(), CrmRolesPreserved: true);
+                }
+
+                return (incomingJson, CrmRolesPreserved: true);
+            }
+
+            return (incomingJson, CrmRolesPreserved: false);
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return Error.Validation(
+                "CRM_VALIDATION_FAILED",
+                "CustomFieldsConfigJson must be valid JSON."
+            );
+        }
+    }
+
     private static bool HasCrmRolesChanged(string? currentJson, string incomingJson)
     {
-        var incomingRoles = ExtractCrmRolesRawText(incomingJson);
-        if (incomingRoles is null)
+        if (!TryExtractCrmRolesNode(incomingJson, out var incomingRoles))
         {
             return false;
         }
 
-        var currentRoles = ExtractCrmRolesRawText(currentJson);
-        if (currentRoles is null)
+        if (!TryExtractCrmRolesNode(currentJson, out var currentRoles))
         {
             return true;
         }
 
-        return !string.Equals(currentRoles, incomingRoles, StringComparison.Ordinal);
+        return !System.Text.Json.Nodes.JsonNode.DeepEquals(currentRoles, incomingRoles);
     }
 
-    private static string? ExtractCrmRolesRawText(string? json)
+    private static bool TryExtractCrmRolesNode(
+        string? json,
+        out System.Text.Json.Nodes.JsonNode? rolesNode
+    )
     {
+        rolesNode = null;
         if (string.IsNullOrWhiteSpace(json))
         {
-            return null;
+            return false;
         }
 
         try
         {
-            using var doc = System.Text.Json.JsonDocument.Parse(json);
             if (
-                doc.RootElement.ValueKind == System.Text.Json.JsonValueKind.Object
-                && doc.RootElement.TryGetProperty("crmRoles", out var rolesEl)
+                System.Text.Json.Nodes.JsonNode.Parse(json)
+                    is System.Text.Json.Nodes.JsonObject root
+                && root.TryGetPropertyValue("crmRoles", out var value)
             )
             {
-                return rolesEl.GetRawText();
+                rolesNode = value;
+                return true;
             }
         }
         catch (System.Text.Json.JsonException)
@@ -264,6 +315,6 @@ public sealed class UpdateCrmTenantSettingsCommandHandler
             // Ignore malformed JSON
         }
 
-        return null;
+        return false;
     }
 }

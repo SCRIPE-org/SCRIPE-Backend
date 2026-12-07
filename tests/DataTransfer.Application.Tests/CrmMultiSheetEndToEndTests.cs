@@ -11,6 +11,7 @@ using CRM.Application;
 using CRM.Infrastructure.DataExchange;
 using CRM.Infrastructure.Persistence;
 using CRM.Infrastructure.Persistence.Repositories;
+using CRM.Infrastructure.Services;
 using DataTransfer.Application.DTOs;
 using DataTransfer.Domain.Enums;
 using DataTransfer.Infrastructure.Persistence;
@@ -335,6 +336,7 @@ public sealed class CrmMultiSheetEndToEndTests
             PartyTypeSnapshot = CRM.Domain.Enums.PartyTypeSnapshot.Organization,
             CommercialTierCode = "Gold",
             IsActive = true,
+            OwnerUserId = currentUser.Id!.Value,
             CreatedAt = DateTime.UtcNow,
         };
         var contact1 = new CRM.Domain.Entities.CrmContactPartyRef
@@ -343,6 +345,7 @@ public sealed class CrmMultiSheetEndToEndTests
             TenantId = tenantId,
             PersonPartyId = contactParty1,
             IsActive = true,
+            OwnerUserId = currentUser.Id!.Value,
             CreatedAt = DateTime.UtcNow.AddMinutes(-5),
         };
         var contact2 = new CRM.Domain.Entities.CrmContactPartyRef
@@ -351,6 +354,7 @@ public sealed class CrmMultiSheetEndToEndTests
             TenantId = tenantId,
             PersonPartyId = contactParty2,
             IsActive = true,
+            OwnerUserId = currentUser.Id!.Value,
             CreatedAt = DateTime.UtcNow,
         };
         crmDb.AccountPartyRefs.Add(account);
@@ -436,7 +440,13 @@ public sealed class CrmMultiSheetEndToEndTests
             .GetRestrictedFieldsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(_ => Task.FromResult(new HashSet<string>(StringComparer.OrdinalIgnoreCase)));
 
-        var provider = new CrmEntityLookupProvider(crmDb, partyRead, flsResolver);
+        var provider = new CrmEntityLookupProvider(
+            crmDb,
+            partyRead,
+            flsResolver,
+            currentUser,
+            new CrmRecordVisibilityPolicy(crmDb)
+        );
         var scope = EntityLookupScope.ForTenants([tenantId]);
 
         var accRes = await provider.ResolveByNaturalKeysBatchAsync(
@@ -575,23 +585,53 @@ public sealed class CrmMultiSheetEndToEndTests
         var partyRead = new CrmPartyReadService(partyDb, currentUser);
         var partyWrite = new CrmPartyWriteFacade(partyDb, currentUser);
         var pipelineRepo = new CrmPipelineRepository(crmDb);
-
-        IEntityDataExchangeProvider[] providers =
-        [
-            new CrmAccountDataExchangeProvider(crmDb, partyRead, partyWrite),
-            new CrmContactDataExchangeProvider(crmDb, partyRead, partyWrite),
-            new CrmLeadDataExchangeProvider(crmDb),
-            new CrmOpportunityDataExchangeProvider(crmDb, pipelineRepo, partyRead),
-            new CrmActivityDataExchangeProvider(crmDb, partyRead),
-        ];
-
-        var entityTypes = new EntityTypeRegistry();
-        new CrmEntityTypeCatalog().Register(entityTypes);
+        var visibilityPolicy = new CrmRecordVisibilityPolicy(crmDb);
 
         var flsResolver = Substitute.For<IRestrictedFieldsResolver>();
         flsResolver
             .GetRestrictedFieldsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(_ => Task.FromResult(new HashSet<string>(StringComparer.OrdinalIgnoreCase)));
+
+        IEntityDataExchangeProvider[] providers =
+        [
+            new CrmAccountDataExchangeProvider(
+                crmDb,
+                partyRead,
+                partyWrite,
+                currentUser,
+                visibilityPolicy,
+                flsResolver
+            ),
+            new CrmContactDataExchangeProvider(
+                crmDb,
+                partyRead,
+                partyWrite,
+                currentUser,
+                visibilityPolicy,
+                flsResolver
+            ),
+            new CrmLeadDataExchangeProvider(crmDb, currentUser, visibilityPolicy, flsResolver),
+            new CrmOpportunityDataExchangeProvider(
+                crmDb,
+                pipelineRepo,
+                partyRead,
+                null,
+                currentUser,
+                visibilityPolicy,
+                flsResolver
+            ),
+            new CrmActivityDataExchangeProvider(
+                crmDb,
+                partyRead,
+                null,
+                currentUser,
+                visibilityPolicy,
+                flsResolver
+            ),
+        ];
+
+        var entityTypes = new EntityTypeRegistry();
+        new CrmEntityTypeCatalog().Register(entityTypes);
 
         var dataScope = Substitute.For<IDataScopeService>();
         dataScope
@@ -603,7 +643,13 @@ public sealed class CrmMultiSheetEndToEndTests
 
         IEntityLookupProvider[] lookupProviders =
         [
-            new CrmEntityLookupProvider(crmDb, partyRead, flsResolver),
+            new CrmEntityLookupProvider(
+                crmDb,
+                partyRead,
+                flsResolver,
+                currentUser,
+                visibilityPolicy
+            ),
         ];
         var lookupRegistry = new EntityLookupRegistry(
             lookupProviders,
