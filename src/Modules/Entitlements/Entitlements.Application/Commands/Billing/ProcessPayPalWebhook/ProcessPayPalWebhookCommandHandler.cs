@@ -3,6 +3,8 @@ using Core.Application.Abstractions;
 using Core.Application.Abstractions.Payment;
 using Core.Application.Common;
 using Core.Application.Idempotency;
+using Core.Application.RowLevelSecurity;
+using Core.Domain.RowLevelSecurity;
 using Entitlements.Application.Abstractions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -87,6 +89,12 @@ public sealed partial class ProcessPayPalWebhookCommandHandler
         );
 
         var eventKeyHash = ComputeEventKeyHash(verification.EventId);
+        using var _ = _services
+            .GetService<IRlsElevationScope>()
+            ?.Begin(
+                RlsElevationReason.WebhookIngress,
+                "ProcessPayPalWebhookCommandHandler.Handle"
+            );
         var receiptStore = _services.GetService<IDurableIdempotencyReceiptStore>();
         var cache = _services.GetService<ICacheService>();
 

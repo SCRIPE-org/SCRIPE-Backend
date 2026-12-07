@@ -11,6 +11,9 @@ public class DsrStatusHistory : AuditableEntity<Guid>
 {
     public Guid DataSubjectRequestId { get; set; }
 
+    /// <summary>Denormalized tenant identifier (mirrors parent <see cref="DataSubjectRequest.TenantId"/>) for direct Row-Level Security enforcement.</summary>
+    public Guid? TenantId { get; set; }
+
     public DsrStatus FromStatus { get; set; }
 
     public DsrStatus ToStatus { get; set; }

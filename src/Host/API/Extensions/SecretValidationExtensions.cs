@@ -152,6 +152,18 @@ public static class SecretValidationExtensions
             );
         }
 
+        if (
+            IsConfiguredInProductionAppSettings(
+                builder.Configuration,
+                "Database:MigrationConnectionString"
+            )
+        )
+        {
+            errors.Add(
+                "Database:MigrationConnectionString is present in appsettings.Production.json. Move it to an external secret provider and rotate credentials if shared."
+            );
+        }
+
         // ─── CSRF Secret ─────────────────────────────────────────────
         var csrfSecret = config["Csrf:Secret"];
         if (string.IsNullOrEmpty(csrfSecret))
@@ -571,14 +583,17 @@ public static class SecretValidationExtensions
                     .Distinct(StringComparer.OrdinalIgnoreCase)
             )
             {
-                var fullKey = $"Database:Modules:{moduleKey}:ConnectionString";
-                if (
-                    provider.TryGet(fullKey, out var value)
-                    && !string.IsNullOrWhiteSpace(value)
-                    && reported.Add(fullKey)
-                )
+                foreach (var suffix in new[] { "ConnectionString", "MigrationConnectionString" })
                 {
-                    yield return fullKey;
+                    var fullKey = $"Database:Modules:{moduleKey}:{suffix}";
+                    if (
+                        provider.TryGet(fullKey, out var value)
+                        && !string.IsNullOrWhiteSpace(value)
+                        && reported.Add(fullKey)
+                    )
+                    {
+                        yield return fullKey;
+                    }
                 }
             }
         }

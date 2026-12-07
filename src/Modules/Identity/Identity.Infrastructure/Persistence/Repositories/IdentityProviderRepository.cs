@@ -1,4 +1,6 @@
+using Core.Domain.RowLevelSecurity;
 using Core.Infrastructure.Persistence;
+using Core.Infrastructure.RowLevelSecurity;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 using Identity.Domain.Specifications;
@@ -43,6 +45,22 @@ public class IdentityProviderRepository
         return await Unfiltered().FirstOrDefaultAsync(ip => ip.Id == id, ct);
     }
 
+    /// <summary>
+    /// Retrieves an identity provider by ID under an explicit pre-authentication RLS elevation scope.
+    /// Must be invoked exclusively from unauthenticated SSO initiation/callback paths.
+    /// </summary>
+    public async Task<IdentityProvider?> GetByIdForPreAuthAsync(
+        Guid id,
+        CancellationToken ct = default
+    )
+    {
+        using var _ = RlsElevationScope.BeginAmbient(
+            RlsElevationReason.PreAuthLookup,
+            "IdentityProviderRepository.GetByIdForPreAuth"
+        );
+        return await Unfiltered().FirstOrDefaultAsync(ip => ip.Id == id, ct);
+    }
+
     /// <inheritdoc />
     public async Task<IdentityProvider?> GetBySlugAsync(
         string slug,
@@ -50,6 +68,10 @@ public class IdentityProviderRepository
         CancellationToken ct = default
     )
     {
+        using var _ = RlsElevationScope.BeginAmbient(
+            RlsElevationReason.PreAuthLookup,
+            "IdentityProviderRepository.GetBySlug"
+        );
         var query = Unfiltered().AsNoTracking().Where(ip => ip.Slug == slug);
         query = tenantId.HasValue
             ? query.Where(ip => ip.TenantId == tenantId.Value)
@@ -118,6 +140,10 @@ public class IdentityProviderRepository
         CancellationToken ct
     )
     {
+        using var _ = RlsElevationScope.BeginAmbient(
+            RlsElevationReason.PreAuthLookup,
+            "IdentityProviderRepository.GetEnabledProviders"
+        );
         var baseQuery = Unfiltered().AsNoTracking().Where(enabledFilter).Where(ip => ip.IsActive);
 
         if (!tenantId.HasValue)
@@ -188,6 +214,10 @@ public class IdentityProviderRepository
     /// <inheritdoc />
     public async Task<int> CountByTenantIdAsync(Guid tenantId, CancellationToken ct = default)
     {
+        using var rlsScope = RlsElevationScope.BeginAmbient(
+            RlsElevationReason.IdentityResolution,
+            "IdentityProviderRepository.CountByTenantId"
+        );
         return await Unfiltered().Where(ip => ip.TenantId == tenantId).CountAsync(ct);
     }
 }

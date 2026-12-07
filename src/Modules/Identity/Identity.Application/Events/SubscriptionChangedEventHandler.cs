@@ -2,6 +2,7 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Events;
+using Core.Application.RowLevelSecurity;
 using Core.Domain.Events;
 using Core.Domain.ReferenceData;
 using Identity.Domain.Entities;
@@ -30,6 +31,7 @@ public sealed partial class SubscriptionChangedEventHandler
     private readonly ICacheService? _cacheService;
     private readonly INavigationCacheStampService? _navCacheStampService;
     private readonly IStaticNavigationCatalogInvalidator? _staticCatalogInvalidator;
+    private readonly IRlsElevationScope? _rlsElevation;
 
     public SubscriptionChangedEventHandler(
         ITenantPermissionManager tenantPermissionManager,
@@ -43,7 +45,8 @@ public sealed partial class SubscriptionChangedEventHandler
         Core.Application.Abstractions.IPermissionCatalogCache? permissionCatalog = null,
         ICacheService? cacheService = null,
         INavigationCacheStampService? navCacheStampService = null,
-        IStaticNavigationCatalogInvalidator? staticCatalogInvalidator = null
+        IStaticNavigationCatalogInvalidator? staticCatalogInvalidator = null,
+        IRlsElevationScope? rlsElevation = null
     )
     {
         _tenantPermissionManager = tenantPermissionManager;
@@ -58,6 +61,7 @@ public sealed partial class SubscriptionChangedEventHandler
         _cacheService = cacheService;
         _navCacheStampService = navCacheStampService;
         _staticCatalogInvalidator = staticCatalogInvalidator;
+        _rlsElevation = rlsElevation;
     }
 
     public async Task Handle(
@@ -76,10 +80,9 @@ public sealed partial class SubscriptionChangedEventHandler
 
         try
         {
-            // Update cached Edition info and suspension state on the Tenant entity
+            using var rlsScope = BeginSubscriptionSyncScope();
             var tenant = await _tenantRepository.GetByIdAsync(@event.TenantId, cancellationToken);
             var isInternalTenant = tenant?.IsInternal == true;
-
             if (isInternalTenant)
             {
                 if (
@@ -105,7 +108,6 @@ public sealed partial class SubscriptionChangedEventHandler
                     );
                     return;
                 }
-
                 if (tenant != null)
                 {
                     tenant.EditionName = InternalTenantConstants.ScripeInternalEditionName;
@@ -118,7 +120,6 @@ public sealed partial class SubscriptionChangedEventHandler
             {
                 tenant.EditionName = @event.EditionName;
                 tenant.EditionEndDate = @event.EndDate;
-                // Sync IsSuspended so the Identity tenant list reflects true suspension state
                 tenant.IsSuspended = @event.SubscriptionStatus is "Suspended";
                 _tenantRepository.Update(tenant);
             }

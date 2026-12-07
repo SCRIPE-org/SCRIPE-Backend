@@ -18,7 +18,7 @@ namespace Compliance.Infrastructure.Migrations.SqlServer
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("compliance")
-                .HasAnnotation("ProductVersion", "10.0.14")
+                .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -729,7 +729,14 @@ namespace Compliance.Infrastructure.Migrations.SqlServer
                         .HasColumnType("datetime2")
                         .HasColumnName("StartedAt");
 
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("TenantId");
+
                     b.HasKey("Id");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("IX_dsr_mod_exec_tenant_id");
 
                     b.HasIndex("DataSubjectRequestId", "ModuleName")
                         .IsUnique();
@@ -797,6 +804,10 @@ namespace Compliance.Infrastructure.Migrations.SqlServer
                         .HasColumnType("datetime2")
                         .HasColumnName("OccurredAt");
 
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("TenantId");
+
                     b.Property<int>("ToStatus")
                         .HasColumnType("int")
                         .HasColumnName("ToStatus");
@@ -804,6 +815,9 @@ namespace Compliance.Infrastructure.Migrations.SqlServer
                     b.HasKey("Id");
 
                     b.HasIndex("DataSubjectRequestId");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("IX_dsr_status_hist_tenant_id");
 
                     b.ToTable("DsrStatusHistories", "compliance");
                 });

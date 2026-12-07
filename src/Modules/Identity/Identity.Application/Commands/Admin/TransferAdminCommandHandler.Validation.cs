@@ -4,6 +4,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
+using Core.Domain.RowLevelSecurity;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands;
 using Identity.Domain.Entities;
@@ -87,7 +88,16 @@ public sealed partial class TransferAdminCommandHandler
             );
         }
         var decryptedRoleId = decryptedRoleIdOrNull.Value;
-        var targetRole = await _roleRepository.GetByIdAsync(decryptedRoleId, ct);
+        Identity.Domain.Entities.Role? targetRole;
+        using (
+            _rlsElevation?.Begin(
+                RlsElevationReason.PlatformCrossTenant,
+                "TransferAdminCommandHandler.LoadTargetRole"
+            )
+        )
+        {
+            targetRole = await _roleRepository.GetByIdAsync(decryptedRoleId, ct);
+        }
 
         if (targetRole == null)
         {
@@ -139,11 +149,20 @@ public sealed partial class TransferAdminCommandHandler
 
         // Guardian validation: block transfer of protected or last super admin
         var targetTenantId = targetTenant?.Id ?? Guid.Empty;
-        var guardianResult = await _guardianService.ValidateAdminTransfer(
-            admin.Id,
-            targetTenantId,
-            ct
-        );
+        Result guardianResult;
+        using (
+            _rlsElevation?.Begin(
+                RlsElevationReason.PlatformCrossTenant,
+                "TransferAdminCommandHandler.ValidateGuardian"
+            )
+        )
+        {
+            guardianResult = await _guardianService.ValidateAdminTransfer(
+                admin.Id,
+                targetTenantId,
+                ct
+            );
+        }
         if (guardianResult.IsFailure)
         {
             return guardianResult.Error;

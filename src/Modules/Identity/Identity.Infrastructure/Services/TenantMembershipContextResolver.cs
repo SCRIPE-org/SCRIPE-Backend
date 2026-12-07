@@ -1,4 +1,5 @@
 using Core.Application.Abstractions;
+using Core.Application.RowLevelSecurity;
 using Identity.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -23,6 +24,7 @@ public sealed partial class TenantMembershipContextResolver : ITenantMembershipC
     private readonly IdentityDbContext _db;
     private readonly IFeatureChecker? _featureChecker;
     private readonly IPermissionCatalogCache? _permissionCatalog;
+    private readonly IRlsElevationScope? _rlsElevation;
 
     /// <summary>
     /// Initializes a new instance of <see cref="TenantMembershipContextResolver"/>.
@@ -30,12 +32,14 @@ public sealed partial class TenantMembershipContextResolver : ITenantMembershipC
     public TenantMembershipContextResolver(
         IdentityDbContext db,
         IFeatureChecker? featureChecker = null,
-        IPermissionCatalogCache? permissionCatalog = null
+        IPermissionCatalogCache? permissionCatalog = null,
+        IRlsElevationScope? rlsElevation = null
     )
     {
         _db = db;
         _featureChecker = featureChecker;
         _permissionCatalog = permissionCatalog;
+        _rlsElevation = rlsElevation;
     }
 
     /// <inheritdoc />
@@ -45,6 +49,7 @@ public sealed partial class TenantMembershipContextResolver : ITenantMembershipC
         CancellationToken ct = default
     )
     {
+        using var rlsScope = BeginIdentityResolution("TenantMembershipContextResolver.ResolveAsync");
         var now = DateTime.UtcNow;
 
         var membership = await _db

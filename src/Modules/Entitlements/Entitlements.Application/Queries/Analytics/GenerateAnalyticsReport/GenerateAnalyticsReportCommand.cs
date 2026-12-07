@@ -2,6 +2,7 @@ using AstraFlow.Mediator;
 using Core.Application.Common;
 using Entitlements.Application.DTOs;
 using Entitlements.Application.Queries.Analytics.GenerateAnalyticsReport;
+using Entitlements.Application.Abstractions;
 
 namespace Entitlements.Application.Queries.Analytics.GenerateAnalyticsReport;
 
@@ -14,4 +15,8 @@ public sealed record GenerateAnalyticsReportCommand(
     DateTime? To,
     Guid? TenantId,
     string Currency
-) : IQuery<Result<byte[]>>;
+) : IQuery<Result<byte[]>>,
+        IPlatformEntitlementsRlsRequest
+{
+    string IPlatformEntitlementsRlsRequest.RequiredPlatformPermission => "revenue_analytics.manage_reports";
+}

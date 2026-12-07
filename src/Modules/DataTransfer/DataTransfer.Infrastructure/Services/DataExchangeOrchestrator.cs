@@ -2,6 +2,9 @@ using System.Text.Json;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.DataExchange;
+using Core.Application.RowLevelSecurity;
+using Core.Domain.RowLevelSecurity;
+using Core.Infrastructure.RowLevelSecurity;
 using DataTransfer.Application.Abstractions;
 using DataTransfer.Infrastructure.Persistence;
 using Microsoft.Extensions.Logging;
@@ -40,6 +43,7 @@ public sealed partial class DataExchangeOrchestrator : IDataExchangeOrchestrator
     private readonly IAdminInfoResolver? _adminInfoResolver;
     private readonly IAdminPermissionCache? _adminPermissionCache;
     private readonly ITenantMembershipContextResolver? _membershipContextResolver;
+    private readonly IRlsElevationScope? _rlsElevation;
     private readonly ILogger<DataExchangeOrchestrator> _logger;
 
     /// <summary>
@@ -83,7 +87,8 @@ public sealed partial class DataExchangeOrchestrator : IDataExchangeOrchestrator
         IDataTransferCancellationRegistry? cancellationRegistry = null,
         IAdminInfoResolver? adminInfoResolver = null,
         IAdminPermissionCache? adminPermissionCache = null,
-        ITenantMembershipContextResolver? membershipContextResolver = null
+        ITenantMembershipContextResolver? membershipContextResolver = null,
+        IRlsElevationScope? rlsElevation = null
     )
     {
         _db = db;
@@ -105,7 +110,12 @@ public sealed partial class DataExchangeOrchestrator : IDataExchangeOrchestrator
         _adminInfoResolver = adminInfoResolver;
         _adminPermissionCache = adminPermissionCache;
         _membershipContextResolver = membershipContextResolver;
+        _rlsElevation = rlsElevation;
     }
+
+    private IDisposable BeginDataExchangeScope(string operation) =>
+        _rlsElevation?.Begin(RlsElevationReason.DataExchange, operation)
+        ?? RlsElevationScope.BeginAmbient(RlsElevationReason.DataExchange, operation);
 
     private Result<IEntityDataExchangeProvider> ResolveProviderResult(string entityKey) =>
         TryResolveProvider(entityKey, out var provider)

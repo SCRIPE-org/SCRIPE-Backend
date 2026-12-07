@@ -1,4 +1,5 @@
 using Core.Infrastructure.Architecture;
+using Core.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -32,7 +33,11 @@ public class VenueModuleSeeder : IModuleSeeder
         if (context.Database.IsRelational())
         {
             logger.LogInformation("Applying pending Venue migrations...");
-            await context.Database.MigrateAsync(ct);
+            await MigratorDbContextFactory.EnsureSchemaAndMigrateAsync(
+                scope.ServiceProvider,
+                context,
+                ct
+            );
         }
         logger.LogInformation("Venue seeding complete ✅");
     }

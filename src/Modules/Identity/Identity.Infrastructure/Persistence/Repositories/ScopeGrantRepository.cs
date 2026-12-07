@@ -1,4 +1,6 @@
+using Core.Domain.RowLevelSecurity;
 using Core.Infrastructure.Persistence;
+using Core.Infrastructure.RowLevelSecurity;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 using Microsoft.EntityFrameworkCore;
@@ -21,27 +23,43 @@ public class ScopeGrantRepository : Repository<ScopeGrant, Guid>, IScopeGrantRep
         Guid adminId,
         Guid permissionId,
         CancellationToken ct = default
-    ) =>
-        await AsNoTracking()
+    )
+    {
+        using var _ = RlsElevationScope.BeginAmbient(
+            RlsElevationReason.PreAuthLookup,
+            "ScopeGrantRepository.GetActiveGrantAsync"
+        );
+        return await AsNoTracking()
+            .IgnoreQueryFilters()
             .Where(g =>
-                g.AdminId == adminId
+                !g.IsDeleted
+                && g.AdminId == adminId
                 && g.PermissionId == permissionId
                 && !g.IsRevoked
                 && (g.ExpiresAt == null || g.ExpiresAt > DateTime.UtcNow)
             )
             .OrderByDescending(g => g.GrantedAt)
             .FirstOrDefaultAsync(ct);
+    }
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<ScopeGrant>> GetActiveForAdminAsync(
         Guid adminId,
         CancellationToken ct = default
-    ) =>
-        await AsNoTracking()
+    )
+    {
+        using var _ = RlsElevationScope.BeginAmbient(
+            RlsElevationReason.PreAuthLookup,
+            "ScopeGrantRepository.GetActiveForAdminAsync"
+        );
+        return await AsNoTracking()
+            .IgnoreQueryFilters()
             .Where(g =>
-                g.AdminId == adminId
+                !g.IsDeleted
+                && g.AdminId == adminId
                 && !g.IsRevoked
                 && (g.ExpiresAt == null || g.ExpiresAt > DateTime.UtcNow)
             )
             .ToListAsync(ct);
+    }
 }

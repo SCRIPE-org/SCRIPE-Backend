@@ -16,6 +16,7 @@ public sealed partial class SovereignAccountRepository
         CancellationToken ct = default
     )
     {
+        using var _ = BeginSovereignScope(nameof(GetClubMembershipsAsync));
         var now = DateTime.UtcNow;
         var memberships = await _db
             .TenantMemberships.IgnoreQueryFilters()
@@ -117,6 +118,7 @@ public sealed partial class SovereignAccountRepository
         CancellationToken ct = default
     )
     {
+        using var _ = BeginSovereignScope(nameof(GetTenantRolePersonasAsync));
         var roles = await _db
             .Roles.IgnoreQueryFilters()
             .AsNoTracking()
@@ -154,6 +156,7 @@ public sealed partial class SovereignAccountRepository
         CancellationToken ct = default
     )
     {
+        using var _ = BeginSovereignScope(nameof(GetResourceUsageCountsAsync));
         var activeAdmins = tenantId is null
             ? await _db
                 .Admins.IgnoreQueryFilters()
@@ -209,6 +212,7 @@ public sealed partial class SovereignAccountRepository
         CancellationToken ct = default
     )
     {
+        using var _ = BeginSovereignScope(nameof(ResolveAdminDisplayNameAsync));
         var admin = await _db
             .Admins.IgnoreQueryFilters()
             .AsNoTracking()

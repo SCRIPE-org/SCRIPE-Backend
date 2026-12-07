@@ -1,5 +1,6 @@
 using Core.Application.Abstractions.Seeding;
 using Core.Infrastructure.Architecture;
+using Core.Infrastructure.Database;
 using Core.Infrastructure.Persistence;
 using Identity.Application.Abstractions;
 using Identity.Infrastructure.Persistence.Seeding;
@@ -135,8 +136,11 @@ public partial class DatabaseSeeder : IHostedService
         var coreContext = scopedServices.GetService<CoreDbContext>();
         if (coreContext is not null && coreContext.Database.IsRelational())
         {
-            await coreContext.EnsureSchemaCreatedAsync(cancellationToken);
-            await coreContext.Database.MigrateAsync(cancellationToken);
+            await MigratorDbContextFactory.EnsureSchemaAndMigrateAsync(
+                scopedServices,
+                coreContext,
+                cancellationToken
+            );
         }
 
         var context = scopedServices.GetRequiredService<IdentityDbContext>();
@@ -148,29 +152,50 @@ public partial class DatabaseSeeder : IHostedService
 
         if (context.Database.IsRelational())
         {
-            // Ensure dedicated schema exists before applying migrations
-            await context.EnsureSchemaCreatedAsync(cancellationToken);
+            await using var identityMigrator = MigratorDbContextFactory.CreateForMigration(
+                scopedServices,
+                context,
+                out var hasDedicatedMigrationConnection
+            );
+            var migrationTarget = identityMigrator ?? context;
 
-            // Apply pending migrations — failures MUST propagate so broken schemas never silently continue
-            await context.Database.MigrateAsync(cancellationToken);
+            try
+            {
+                // Ensure dedicated schema exists before applying migrations
+                await migrationTarget.EnsureSchemaCreatedAsync(cancellationToken);
+
+                // Apply pending migrations — failures MUST propagate so broken schemas never silently continue
+                await migrationTarget.Database.MigrateAsync(cancellationToken);
+
+                // ── 1. Guardian triggers (idempotent — CREATE OR REPLACE) ──────────
+                await GuardianTriggerSeeder.EnsureAsync(
+                    migrationTarget,
+                    _logger,
+                    cancellationToken
+                );
+            }
+            catch (Exception ex) when (BaseDbContext.IsLeastPrivilegeDdlDenied(ex))
+            {
+                throw MigratorDbContextFactory.CreateActionableMigrationPermissionException(
+                    "Identity",
+                    hasDedicatedMigrationConnection,
+                    ex
+                );
+            }
         }
+        else
+        {
+            // Non-relational / in-memory tests still invoke GuardianTriggerSeeder no-op path cleanly
+            await GuardianTriggerSeeder.EnsureAsync(context, _logger, cancellationToken);
+        }
+
+        await IdentityTenantBackfillSeeder.EnsureAsync(context, _logger, cancellationToken);
 
         _logger.LogInformation(
             "Starting Identity core database seeding... ({PermissionProviders} permission providers, {MenuProviders} menu providers)",
             permissionProviders.Count,
             menuProviders.Count
         );
-
-        // ── 0. Outbox & Inbox Tables — ensure exist across all module schemas ──
-        var outboxInitializer =
-            scopedServices.GetService<Core.Infrastructure.Outbox.OutboxTableInitializer>();
-        if (outboxInitializer != null)
-        {
-            await outboxInitializer.EnsureAllTablesAsync(cancellationToken);
-        }
-
-        // ── 1. Guardian triggers (idempotent — CREATE OR REPLACE) ──────────
-        await GuardianTriggerSeeder.EnsureAsync(context, _logger, cancellationToken);
 
         // ── 2. Permissions — provider-based smart sync ──────────────────────
         List<Identity.Domain.Entities.Permission> allPermissions = new();

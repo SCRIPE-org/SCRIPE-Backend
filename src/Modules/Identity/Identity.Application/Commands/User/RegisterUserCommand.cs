@@ -1,3 +1,4 @@
+using Identity.Application.Abstractions;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
@@ -21,7 +22,8 @@ public sealed record RegisterUserCommand(
         IWebhookEmitter,
         IInvalidatesCache,
         IIdempotentCommand,
-        IContainsSecretsInResponse
+        IContainsSecretsInResponse,
+    IPreAuthRlsRequest
 {
     /// <summary>Gets the idempotency key for this request.</summary>
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();

@@ -22,120 +22,136 @@ public abstract partial class ReservationLifecycleActionCommandHandlerBase
     )
     {
         var correlationId = Guid.NewGuid();
-        await _unitOfWork.BeginTransactionAsync(ct);
-        try
-        {
-            // The guarded UPDATE is the linearization point. All later side effects share this RSB
-            // transaction, so a loser writes no history, idempotency, or capacity ledger entry.
-            var transitioned = await _reservationRepository.TryTransitionStatusAsync(
-                reservation.Id,
-                transition.FromStatus,
-                transition.ToStatus,
-                ct
-            );
+        var lostTransitionRace = false;
 
-            if (transitioned == 0)
+        var txResult = await _unitOfWork.ExecuteInTransactionAsync<
+            Result<ReservationLifecycleActionResult>
+        >(
+            async token =>
             {
-                await _unitOfWork.RollbackTransactionAsync(ct);
+                lostTransitionRace = false;
 
-                // Two simultaneous deliveries bearing the same key are one logical operation. The
-                // losing CAS has normally waited for the winner's transaction, so after rollback
-                // its success record is visible and can be replayed instead of misreported as a
-                // conflict. A different-key loser has no matching record and receives the explicit
-                // concurrency taxonomy below.
-                var winningRecord = await _idempotencyRepository.GetAsync(
-                    transition.OperationName,
-                    idempotencyKey,
-                    ct
+                // The guarded UPDATE is the linearization point. All later side effects share this RSB
+                // transaction, so a loser writes no history, idempotency, or capacity ledger entry.
+                var transitioned = await _reservationRepository.TryTransitionStatusAsync(
+                    reservation.Id,
+                    transition.FromStatus,
+                    transition.ToStatus,
+                    token
                 );
-                if (winningRecord is not null)
+
+                if (transitioned == 0)
                 {
-                    _logger.LogInformation(
-                        "Reservation {ActionName} concurrent delivery replayed committed result for "
-                            + "tenant {TenantId} (correlation {CorrelationId}).",
-                        transition.ActionName,
-                        tenantId,
-                        correlationId
+                    lostTransitionRace = true;
+                    return Error.Conflict(
+                        ErrorCodes.ConcurrencyConflict,
+                        _l[transition.ConcurrentUpdateResourceKey]
                     );
-                    return ReplayLifecycleAction(winningRecord, reservation.Id, requestFingerprint);
                 }
 
+                // ExecuteUpdate bypasses the change tracker. Realign the tracked aggregate through the
+                // canonical domain guard, never through a second mutable lifecycle authority.
+                reservation.TransitionTo(transition.ToStatus);
+
+                if (transition.CapacityReleaseReason.HasValue)
+                {
+                    var releaseResult = await ReleaseCapacityAsync(
+                        tenantId,
+                        reservation,
+                        transition.CapacityReleaseReason.Value,
+                        transition.ActionName,
+                        correlationId,
+                        token
+                    );
+                    if (!releaseResult.IsSuccess)
+                    {
+                        return Result.Failure<ReservationLifecycleActionResult>(
+                            releaseResult.Error
+                        );
+                    }
+                }
+
+                await _historyRepository.AddAsync(
+                    new BookingStatusHistory
+                    {
+                        Id = Guid.NewGuid(),
+                        TenantId = tenantId,
+                        ReservationId = reservation.Id,
+                        FromStatus = transition.FromStatus,
+                        ToStatus = transition.ToStatus,
+                        TransitionCode = transition.TransitionCode,
+                        ActorId = _currentUser.Id,
+                        ActorType = "Staff",
+                        Reason = transition.RequiresReason ? normalizedReason : null,
+                        CorrelationId = correlationId,
+                    },
+                    token
+                );
+
+                var successResult = Result.Success(
+                    new ReservationLifecycleActionResult(
+                        _idEncryption.Encrypt(reservation.Id),
+                        transition.ToStatus.ToString()
+                    )
+                );
+                var receipt = new LifecycleActionIdempotencyReceipt(
+                    IdempotencyFingerprintVersion,
+                    requestFingerprint,
+                    successResult.Value
+                );
+
+                await _idempotencyRepository.AddAsync(
+                    BookingIdempotencyRecordMapper.ToRecord(
+                        tenantId,
+                        transition.OperationName,
+                        idempotencyKey,
+                        Result.Success(receipt)
+                    ),
+                    token
+                );
+
+                return successResult;
+            },
+            ct
+        );
+
+        if (lostTransitionRace)
+        {
+            // Two simultaneous deliveries bearing the same key are one logical operation. The
+            // losing CAS has normally waited for the winner's transaction, so after rollback
+            // its success record is visible and can be replayed instead of misreported as a
+            // conflict. A different-key loser has no matching record and receives the explicit
+            // concurrency taxonomy below.
+            var winningRecord = await _idempotencyRepository.GetAsync(
+                transition.OperationName,
+                idempotencyKey,
+                ct
+            );
+            if (winningRecord is not null)
+            {
                 _logger.LogInformation(
-                    "Reservation {ActionName} lost lifecycle CAS for reservation {ReservationId} tenant "
-                        + "{TenantId} (correlation {CorrelationId}).",
+                    "Reservation {ActionName} concurrent delivery replayed committed result for "
+                        + "tenant {TenantId} (correlation {CorrelationId}).",
                     transition.ActionName,
-                    reservation.Id,
                     tenantId,
                     correlationId
                 );
-                return Error.Conflict(
-                    ErrorCodes.ConcurrencyConflict,
-                    _l[transition.ConcurrentUpdateResourceKey]
-                );
+                return ReplayLifecycleAction(winningRecord, reservation.Id, requestFingerprint);
             }
 
-            // ExecuteUpdate bypasses the change tracker. Realign the tracked aggregate through the
-            // canonical domain guard, never through a second mutable lifecycle authority.
-            reservation.TransitionTo(transition.ToStatus);
-
-            if (transition.CapacityReleaseReason.HasValue)
-            {
-                var releaseResult = await ReleaseCapacityAsync(
-                    tenantId,
-                    reservation,
-                    transition.CapacityReleaseReason.Value,
-                    transition.ActionName,
-                    correlationId,
-                    ct
-                );
-                if (!releaseResult.IsSuccess)
-                {
-                    await _unitOfWork.RollbackTransactionAsync(ct);
-                    return Result.Failure<ReservationLifecycleActionResult>(releaseResult.Error);
-                }
-            }
-
-            await _historyRepository.AddAsync(
-                new BookingStatusHistory
-                {
-                    Id = Guid.NewGuid(),
-                    TenantId = tenantId,
-                    ReservationId = reservation.Id,
-                    FromStatus = transition.FromStatus,
-                    ToStatus = transition.ToStatus,
-                    TransitionCode = transition.TransitionCode,
-                    ActorId = _currentUser.Id,
-                    ActorType = "Staff",
-                    Reason = transition.RequiresReason ? normalizedReason : null,
-                    CorrelationId = correlationId,
-                },
-                ct
+            _logger.LogInformation(
+                "Reservation {ActionName} lost lifecycle CAS for reservation {ReservationId} tenant "
+                    + "{TenantId} (correlation {CorrelationId}).",
+                transition.ActionName,
+                reservation.Id,
+                tenantId,
+                correlationId
             );
+            return txResult;
+        }
 
-            var successResult = Result.Success(
-                new ReservationLifecycleActionResult(
-                    _idEncryption.Encrypt(reservation.Id),
-                    transition.ToStatus.ToString()
-                )
-            );
-            var receipt = new LifecycleActionIdempotencyReceipt(
-                IdempotencyFingerprintVersion,
-                requestFingerprint,
-                successResult.Value
-            );
-
-            await _idempotencyRepository.AddAsync(
-                BookingIdempotencyRecordMapper.ToRecord(
-                    tenantId,
-                    transition.OperationName,
-                    idempotencyKey,
-                    Result.Success(receipt)
-                ),
-                ct
-            );
-
-            await _unitOfWork.CommitTransactionAsync(ct);
-
+        if (txResult.IsSuccess)
+        {
             _logger.LogInformation(
                 "Reservation {ActionName} committed transition {TransitionCode} from {FromStatus} to "
                     + "{ToStatus} for reservation {ReservationId} tenant {TenantId} actor {ActorId} "
@@ -149,14 +165,9 @@ public abstract partial class ReservationLifecycleActionCommandHandlerBase
                 _currentUser.Id,
                 correlationId
             );
+        }
 
-            return successResult;
-        }
-        catch
-        {
-            await _unitOfWork.RollbackTransactionAsync(ct);
-            throw;
-        }
+        return txResult;
     }
 
     /// <summary>

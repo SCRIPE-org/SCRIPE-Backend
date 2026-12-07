@@ -13,24 +13,30 @@ public partial class ExternalLoginRepository
         Guid identityProviderId,
         string providerKey,
         CancellationToken ct = default
-    ) =>
-        await AsNoTracking()
+    )
+    {
+        using var _ = BeginPreAuth(nameof(ListByIdentityProviderAndKeyAsync));
+        return await AsNoTracking()
             .Where(e => e.IdentityProviderId == identityProviderId && e.ProviderKey == providerKey)
             .ToListAsync(ct);
+    }
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<ExternalLogin>> ListLegacyBySlugAndKeyAsync(
         string providerName,
         string providerKey,
         CancellationToken ct = default
-    ) =>
-        await AsNoTracking()
+    )
+    {
+        using var _ = BeginPreAuth(nameof(ListLegacyBySlugAndKeyAsync));
+        return await AsNoTracking()
             .Where(e =>
                 e.IdentityProviderId == null
                 && e.ProviderName == providerName
                 && e.ProviderKey == providerKey
             )
             .ToListAsync(ct);
+    }
 
     /// <inheritdoc />
     public async Task<ExternalLogin?> GetByAdminAndIdentityProviderAsync(
@@ -38,8 +44,10 @@ public partial class ExternalLoginRepository
         Guid identityProviderId,
         string providerName,
         CancellationToken ct = default
-    ) =>
-        await AsNoTracking()
+    )
+    {
+        using var _ = BeginPreAuth(nameof(GetByAdminAndIdentityProviderAsync));
+        return await AsNoTracking()
             .FirstOrDefaultAsync(
                 e =>
                     e.AdminId == adminId
@@ -49,6 +57,7 @@ public partial class ExternalLoginRepository
                     ),
                 ct
             );
+    }
 
     /// <inheritdoc />
     public async Task<ExternalLogin?> GetByUserAndIdentityProviderAsync(
@@ -56,8 +65,10 @@ public partial class ExternalLoginRepository
         Guid identityProviderId,
         string providerName,
         CancellationToken ct = default
-    ) =>
-        await AsNoTracking()
+    )
+    {
+        using var _ = BeginPreAuth(nameof(GetByUserAndIdentityProviderAsync));
+        return await AsNoTracking()
             .FirstOrDefaultAsync(
                 e =>
                     e.UserId == userId
@@ -67,6 +78,7 @@ public partial class ExternalLoginRepository
                     ),
                 ct
             );
+    }
 
     /// <inheritdoc />
     public async Task MarkUsedAsync(
@@ -74,7 +86,9 @@ public partial class ExternalLoginRepository
         Guid identityProviderId,
         DateTime utcNow,
         CancellationToken ct = default
-    ) =>
+    )
+    {
+        using var _ = BeginPreAuth(nameof(MarkUsedAsync));
         await AsQueryable()
             .Where(e => e.Id == externalLoginId)
             .ExecuteUpdateAsync(
@@ -83,4 +97,5 @@ public partial class ExternalLoginRepository
                         .SetProperty(e => e.IdentityProviderId, (Guid?)identityProviderId),
                 ct
             );
+    }
 }

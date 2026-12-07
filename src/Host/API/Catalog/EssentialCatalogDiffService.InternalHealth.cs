@@ -1,4 +1,6 @@
 using Core.Domain.ReferenceData;
+using Core.Domain.RowLevelSecurity;
+using Core.Infrastructure.RowLevelSecurity;
 using Entitlements.Domain.Entities;
 using Identity.Domain.Entities;
 using Identity.Domain.Enums;
@@ -8,6 +10,29 @@ namespace API.Catalog;
 
 public sealed partial class EssentialCatalogDiffService
 {
+    private IDisposable BeginCatalogDiffScope()
+    {
+        if (
+            _currentUser is { IsAuthenticated: true }
+            && !_currentUser.IsSystemProtectedAdmin
+            && _currentUser.ClaimTenantId.HasValue
+        )
+        {
+            throw new UnauthorizedAccessException(
+                "Essential catalog drift inspection is restricted to platform administrators and CLI startup."
+            );
+        }
+
+        return _rlsElevation?.Begin(
+                RlsElevationReason.PlatformCrossTenant,
+                "EssentialCatalogDiffService.ComputeDiff"
+            )
+            ?? RlsElevationScope.BeginAmbient(
+                RlsElevationReason.PlatformCrossTenant,
+                "EssentialCatalogDiffService.ComputeDiff"
+            );
+    }
+
     private async Task<(CatalogDomainDiff RoleDiff, CatalogScripeInternalHealth Health)> DiffSystemRolesAndInternalAsync(
         IReadOnlyList<CatalogPermissionItem> codePerms,
         CancellationToken ct
@@ -138,5 +163,25 @@ public sealed partial class EssentialCatalogDiffService
             .ToListAsync(ct);
 
         return ids.Where(codeById.ContainsKey).Select(id => codeById[id]).ToHashSet(StringComparer.OrdinalIgnoreCase);
+    }
+
+    private static List<string> DescribePermissionDiff(Permission existing, CatalogPermissionItem item)
+    {
+        var diffs = new List<string>();
+        if (!existing.IsActive || existing.IsDeleted)
+            diffs.Add("inactive/deleted");
+        if (existing.PlatformOnly != item.PlatformOnly)
+            diffs.Add($"PlatformOnly:{existing.PlatformOnly}->{item.PlatformOnly}");
+        if (existing.RequiredModule != item.RequiredModule)
+            diffs.Add("RequiredModule");
+        if (existing.RequiredFeature != item.RequiredFeature)
+            diffs.Add("RequiredFeature");
+        if (existing.NameEn != item.NameEn || existing.NameAr != item.NameAr)
+            diffs.Add("Names");
+        if (existing.Category != item.Category)
+            diffs.Add("Category");
+        if (existing.DisplayOrder != item.DisplayOrder)
+            diffs.Add("DisplayOrder");
+        return diffs;
     }
 }

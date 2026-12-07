@@ -79,6 +79,7 @@ public sealed class WebhookDeliveryEngine : IWebhookDeliveryEngine
             return CreateLog(
                 logId,
                 subscription.Id,
+                subscription.TenantId,
                 eventDeliveryId,
                 eventType,
                 payloadJson,
@@ -148,6 +149,7 @@ public sealed class WebhookDeliveryEngine : IWebhookDeliveryEngine
             return CreateLog(
                 logId,
                 subscription.Id,
+                subscription.TenantId,
                 eventDeliveryId,
                 eventType,
                 payloadJson,
@@ -169,6 +171,7 @@ public sealed class WebhookDeliveryEngine : IWebhookDeliveryEngine
             return CreateLog(
                 logId,
                 subscription.Id,
+                subscription.TenantId,
                 eventDeliveryId,
                 eventType,
                 payloadJson,
@@ -190,6 +193,7 @@ public sealed class WebhookDeliveryEngine : IWebhookDeliveryEngine
             return CreateLog(
                 logId,
                 subscription.Id,
+                subscription.TenantId,
                 eventDeliveryId,
                 eventType,
                 payloadJson,
@@ -212,6 +216,7 @@ public sealed class WebhookDeliveryEngine : IWebhookDeliveryEngine
     private static WebhookDeliveryLog CreateLog(
         Guid id,
         Guid subscriptionId,
+        Guid? tenantId,
         Guid eventDeliveryId,
         string eventType,
         string payloadJson,
@@ -231,6 +236,7 @@ public sealed class WebhookDeliveryEngine : IWebhookDeliveryEngine
         {
             Id = id,
             SubscriptionId = subscriptionId,
+            TenantId = tenantId,
             EventDeliveryId = eventDeliveryId,
             EventTenantId = eventTenantId,
             EventType = eventType,

@@ -4,6 +4,7 @@ using Core.Application.Caching;
 using Core.Application.Common;
 using Core.Application.Idempotency;
 using Entitlements.Application.Commands.Connect.RefreshOnboardingLink;
+using Entitlements.Application.Abstractions;
 
 namespace Entitlements.Application.Commands.Connect.RefreshOnboardingLink;
 
@@ -12,7 +13,11 @@ namespace Entitlements.Application.Commands.Connect.RefreshOnboardingLink;
 /// </summary>
 public sealed record RefreshOnboardingLinkCommand(string TenantId)
     : ICommand<string>,
-        IIdempotentCommand
+        IIdempotentCommand,
+        IPlatformEntitlementsRlsRequest
 {
+    string IPlatformEntitlementsRlsRequest.RequiredPlatformPermission => "stripe_connect.update";
+    bool IPlatformEntitlementsRlsRequest.AllowDuringDrillDown => true;
+
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 }

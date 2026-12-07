@@ -10,6 +10,12 @@ public class ApiKeyDailyStats : Entity<Guid>
     public Guid ApiKeyId { get; set; }
     public virtual ApiKey ApiKey { get; set; } = default!;
 
+    /// <summary>
+    /// Denormalized owning tenant identifier mirrored from <see cref="ApiKey.TenantId"/>
+    /// for direct B-tree indexed Row-Level Security enforcement.
+    /// </summary>
+    public Guid TenantId { get; set; }
+
     public DateOnly Date { get; set; }
 
     public long TotalHits { get; set; }

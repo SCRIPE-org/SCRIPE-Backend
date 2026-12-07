@@ -1,6 +1,8 @@
 using Core.Application.Idempotency;
 using Core.Domain.Entities;
+using Core.Domain.RowLevelSecurity;
 using Core.Infrastructure.Database;
+using Core.Infrastructure.RowLevelSecurity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
@@ -41,6 +43,11 @@ public sealed class RegisteredModuleReceiptPurger : IIdempotencyReceiptPurger
         CancellationToken ct = default
     )
     {
+        using var _ = RlsElevationScope.BeginAmbient(
+            RlsElevationReason.BackgroundJob,
+            "RegisteredModuleReceiptPurger.PurgeExpiredReceipts",
+            _logger
+        );
         var totalPurged = 0;
 
         foreach (var (moduleName, contextType) in _registry.RegisteredContexts)

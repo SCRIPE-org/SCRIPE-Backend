@@ -195,10 +195,34 @@ public class TenantPlanPromotionsController : ControllerBase
         CancellationToken ct = default
     )
     {
+        string? encryptedTenantId;
+        string? tenantCode = null;
+
+        if (_currentUser.EffectiveTenantId.HasValue)
+        {
+            // Authenticated callers are locked to their effective tenant context.
+            encryptedTenantId = _enc.Encrypt(_currentUser.EffectiveTenantId.Value);
+        }
+        else if (
+            !string.IsNullOrWhiteSpace(request.TenantId)
+            || !string.IsNullOrWhiteSpace(request.TenantCode)
+        )
+        {
+            encryptedTenantId = request.TenantId;
+            tenantCode = request.TenantCode;
+        }
+        else
+        {
+            return this.BadRequestError(
+                "Tenant context (TenantId or TenantCode) is required to validate a promotion code."
+            );
+        }
+
         var command = new ValidateTenantPromotionCodeCommand(
-            GetEncryptedTenantId(),
+            encryptedTenantId,
             request.Code,
-            request.TenantPlanId
+            request.TenantPlanId,
+            tenantCode
         );
         var result = await _mediator.Send(command, ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);

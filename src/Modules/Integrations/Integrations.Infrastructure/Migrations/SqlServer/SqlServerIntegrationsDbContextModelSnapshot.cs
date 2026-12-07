@@ -18,7 +18,7 @@ namespace Integrations.Infrastructure.Migrations.SqlServer
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("integrations")
-                .HasAnnotation("ProductVersion", "10.0.14")
+                .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -181,6 +181,10 @@ namespace Integrations.Infrastructure.Migrations.SqlServer
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("SubscriptionId");
 
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("TenantId");
+
                     b.HasKey("Id");
 
                     b.HasIndex("CreatedAt");
@@ -190,6 +194,9 @@ namespace Integrations.Infrastructure.Migrations.SqlServer
                     b.HasIndex("EventTenantId");
 
                     b.HasIndex("SubscriptionId");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("IX_wh_dlv_logs_tenant_id");
 
                     b.HasIndex("Status", "NextRetryAt");
 
@@ -587,6 +594,10 @@ namespace Integrations.Infrastructure.Migrations.SqlServer
                         .HasColumnType("bigint")
                         .HasColumnName("SuccessHits");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("TenantId");
+
                     b.Property<long>("TotalHits")
                         .HasColumnType("bigint")
                         .HasColumnName("TotalHits");
@@ -594,6 +605,9 @@ namespace Integrations.Infrastructure.Migrations.SqlServer
                     b.HasKey("Id");
 
                     b.HasIndex("Date");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("IX_ak_daily_stats_tenant_id");
 
                     b.HasIndex("ApiKeyId", "Date")
                         .IsUnique();
@@ -661,7 +675,14 @@ namespace Integrations.Infrastructure.Migrations.SqlServer
                         .HasColumnType("nvarchar(2000)")
                         .HasColumnName("PreviousScopes");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("TenantId");
+
                     b.HasKey("Id");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("IX_ak_scope_chg_tenant_id");
 
                     b.HasIndex("ApiKeyId", "ChangedAt");
 
@@ -729,9 +750,16 @@ namespace Integrations.Infrastructure.Migrations.SqlServer
                         .HasColumnType("int")
                         .HasColumnName("StatusCode");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("TenantId");
+
                     b.HasKey("Id");
 
                     b.HasIndex("RequestedAt");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("IX_ak_usage_logs_tenant_id");
 
                     b.HasIndex("ApiKeyId", "RequestedAt");
 

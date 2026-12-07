@@ -85,6 +85,8 @@ public class PayPalWebhooksController : ControllerBase
 
         var signatureJson = System.Text.Json.JsonSerializer.Serialize(headers);
 
+        // WebhookIngress RLS elevation is opened strictly AFTER PayPal signature verification
+        // succeeds inside ProcessPayPalWebhookCommandHandler (matching Stripe and Paymob).
         var result = await _mediator.Send(new ProcessPayPalWebhookCommand(payload, signatureJson));
 
         if (result.IsSuccess)

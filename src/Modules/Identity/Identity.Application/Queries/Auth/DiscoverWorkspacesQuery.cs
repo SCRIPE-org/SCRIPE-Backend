@@ -1,3 +1,4 @@
+using Identity.Application.Abstractions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 
@@ -8,4 +9,5 @@ namespace Identity.Application.Queries.Auth;
 /// Used by the workspace picker on the login page for multi-tenant users.
 /// </summary>
 public sealed record DiscoverWorkspacesQuery(string Email)
-    : IQuery<Result<DiscoverWorkspacesResponse>>;
+    : IQuery<Result<DiscoverWorkspacesResponse>>,
+    IPreAuthRlsRequest;

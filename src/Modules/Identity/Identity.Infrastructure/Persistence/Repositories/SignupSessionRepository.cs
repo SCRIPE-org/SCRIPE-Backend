@@ -1,3 +1,5 @@
+using Core.Domain.RowLevelSecurity;
+using Core.Infrastructure.RowLevelSecurity;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 using Microsoft.EntityFrameworkCore;
@@ -30,32 +32,50 @@ public class SignupSessionRepository : ISignupSessionRepository
     }
 
     /// <inheritdoc />
-    public async Task<SignupSession?> GetByIdAsync(Guid id, CancellationToken ct = default) =>
-        await _db
+    public async Task<SignupSession?> GetByIdAsync(Guid id, CancellationToken ct = default)
+    {
+        using var _ = RlsElevationScope.BeginAmbient(
+            RlsElevationReason.PreAuthLookup,
+            "SignupSessionRepository.GetById"
+        );
+        return await _db
             .SignupSessions.IgnoreQueryFilters()
             .AsNoTracking()
             .FirstOrDefaultAsync(s => !s.IsDeleted && s.Id == id, ct);
+    }
 
     /// <inheritdoc />
     public async Task<SignupSession?> GetByRefAsync(
         string sessionRef,
         CancellationToken ct = default
-    ) =>
-        await _db
+    )
+    {
+        using var _ = RlsElevationScope.BeginAmbient(
+            RlsElevationReason.PreAuthLookup,
+            "SignupSessionRepository.GetByRef"
+        );
+        return await _db
             .SignupSessions.IgnoreQueryFilters()
             .FirstOrDefaultAsync(s => !s.IsDeleted && s.Ref == sessionRef, ct);
+    }
 
     /// <inheritdoc />
     public async Task<SignupSession?> GetByCheckoutSessionIdAsync(
         string stripeCheckoutSessionId,
         CancellationToken ct = default
-    ) =>
-        await _db
+    )
+    {
+        using var _ = RlsElevationScope.BeginAmbient(
+            RlsElevationReason.PreAuthLookup,
+            "SignupSessionRepository.GetByCheckoutSessionId"
+        );
+        return await _db
             .SignupSessions.IgnoreQueryFilters()
             .FirstOrDefaultAsync(
                 s => !s.IsDeleted && s.ActiveCheckoutSessionId == stripeCheckoutSessionId,
                 ct
             );
+    }
 
     // IgnoreQueryFilters: these three queries back hourly reaper/cleanup jobs that run in a
     // background DI scope with no HttpContext. ICurrentUser.TenantId always resolves to null
@@ -69,6 +89,10 @@ public class SignupSessionRepository : ISignupSessionRepository
         CancellationToken ct = default
     )
     {
+        using var _ = RlsElevationScope.BeginAmbient(
+            RlsElevationReason.BackgroundJob,
+            "SignupSessionRepository.GetStaleAwaitingPayment"
+        );
         return await _db
             .SignupSessions.IgnoreQueryFilters()
             .AsNoTracking()
@@ -83,6 +107,10 @@ public class SignupSessionRepository : ISignupSessionRepository
         CancellationToken ct = default
     )
     {
+        using var _ = RlsElevationScope.BeginAmbient(
+            RlsElevationReason.BackgroundJob,
+            "SignupSessionRepository.GetStaleByStatus"
+        );
         return await _db
             .SignupSessions.IgnoreQueryFilters()
             .AsNoTracking()
@@ -96,6 +124,10 @@ public class SignupSessionRepository : ISignupSessionRepository
         CancellationToken ct = default
     )
     {
+        using var _ = RlsElevationScope.BeginAmbient(
+            RlsElevationReason.BackgroundJob,
+            "SignupSessionRepository.GetTerminalOlderThan"
+        );
         var terminalStatuses = new[]
         {
             SignupSessionStatus.Consumed,
@@ -119,7 +151,11 @@ public class SignupSessionRepository : ISignupSessionRepository
     /// <inheritdoc />
     public async Task HardDeleteAsync(Guid id, CancellationToken ct = default)
     {
-        await _db.SignupSessions.Where(s => s.Id == id).ExecuteDeleteAsync(ct);
+        using var _ = RlsElevationScope.BeginAmbient(
+            RlsElevationReason.BackgroundJob,
+            "SignupSessionRepository.HardDelete"
+        );
+        await _db.SignupSessions.IgnoreQueryFilters().Where(s => s.Id == id).ExecuteDeleteAsync(ct);
     }
 
     /// <summary>
@@ -138,6 +174,10 @@ public class SignupSessionRepository : ISignupSessionRepository
         CancellationToken ct = default
     )
     {
+        using var _ = RlsElevationScope.BeginAmbient(
+            RlsElevationReason.PreAuthLookup,
+            "SignupSessionRepository.AtomicConsume"
+        );
         var now = DateTime.UtcNow;
         var rowsAffected = await _db
             .SignupSessions.Where(s =>

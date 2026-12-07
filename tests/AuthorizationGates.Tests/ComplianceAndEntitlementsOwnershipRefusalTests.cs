@@ -6,8 +6,11 @@ using Compliance.Domain.Entities;
 using Compliance.Domain.Interfaces;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.RowLevelSecurity;
+using Core.Domain.RowLevelSecurity;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.Commands.Commissions.RetryCommissionInvoiceCharge;
+using Entitlements.Application.Commands.Commissions.WaiveCommissionInvoice;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using NSubstitute;
@@ -383,6 +386,103 @@ public sealed class ComplianceAndEntitlementsOwnershipRefusalTests
 
         result.IsSuccess.Should().BeTrue();
         invoice.Status.Should().Be(CommissionInvoiceStatus.Pending);
+        invoices.Received(1).Update(invoice);
+        await unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    // ── WaiveCommissionInvoiceCommandHandler (Forbidden surface) ────────────────────
+
+    [Fact]
+    [AuthorizationRefusal(
+        typeof(WaiveCommissionInvoiceCommandHandler),
+        "IsAdmin and commissions.waive permission gate waiving commission invoices and cross-tenant RLS elevation"
+    )]
+    public async Task WaiveCommissionInvoice_ShouldRefuse_WhenAuthenticatedCallerIsNotAdminOrLacksWaivePermission()
+    {
+        var invoices = Substitute.For<ICommissionInvoiceRepository>();
+        var ledgerRepo = Substitute.For<ICommissionLedgerRepository>();
+        var unitOfWork = Substitute.For<IEntitlementsUnitOfWork>();
+        var idEncryption = Substitute.For<IIdEncryptionService>();
+        var rlsElevation = Substitute.For<IRlsElevationScope>();
+
+        idEncryption.TryDecrypt("enc-invoice").Returns(InvoiceId);
+
+        var callerWithoutPermission = Substitute.For<ICurrentUser>();
+        callerWithoutPermission.IsAuthenticated.Returns(true);
+        callerWithoutPermission.IsAdmin.Returns(true);
+        callerWithoutPermission.HasPermission("commissions.waive").Returns(false);
+
+        var handler = new WaiveCommissionInvoiceCommandHandler(
+            invoices,
+            ledgerRepo,
+            unitOfWork,
+            idEncryption,
+            callerWithoutPermission,
+            rlsElevation
+        );
+        var result = await handler.Handle(
+            new WaiveCommissionInvoiceCommand("enc-invoice", "goodwill waiver"),
+            CancellationToken.None
+        );
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be("Invoice.Forbidden");
+        result.Error.Type.Should().Be(ErrorType.Forbidden);
+        rlsElevation.DidNotReceive().Begin(Arg.Any<RlsElevationReason>(), Arg.Any<string>());
+        await invoices.DidNotReceive().GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        invoices.DidNotReceive().Update(Arg.Any<CommissionInvoice>());
+        await unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task WaiveCommissionInvoice_ShouldReachPastTheGate_WhenCallerIsAuthorizedPlatformAdmin()
+    {
+        var invoices = Substitute.For<ICommissionInvoiceRepository>();
+        var ledgerRepo = Substitute.For<ICommissionLedgerRepository>();
+        var unitOfWork = Substitute.For<IEntitlementsUnitOfWork>();
+        var idEncryption = Substitute.For<IIdEncryptionService>();
+        var rlsElevation = Substitute.For<IRlsElevationScope>();
+
+        idEncryption.TryDecrypt("enc-invoice").Returns(InvoiceId);
+
+        var platformAdmin = Substitute.For<ICurrentUser>();
+        platformAdmin.IsAuthenticated.Returns(true);
+        platformAdmin.IsAdmin.Returns(true);
+        platformAdmin.ClaimTenantId.Returns((Guid?)null);
+        platformAdmin.HasPermission("commissions.waive").Returns(true);
+
+        var invoice = new CommissionInvoice
+        {
+            Id = InvoiceId,
+            TenantId = Guid.NewGuid(),
+            Status = CommissionInvoiceStatus.Pending,
+        };
+        invoices.GetByIdAsync(InvoiceId, Arg.Any<CancellationToken>()).Returns(invoice);
+        ledgerRepo
+            .GetByInvoiceAsync(InvoiceId, Arg.Any<CancellationToken>())
+            .Returns(Array.Empty<CommissionLedgerEntry>());
+
+        var handler = new WaiveCommissionInvoiceCommandHandler(
+            invoices,
+            ledgerRepo,
+            unitOfWork,
+            idEncryption,
+            platformAdmin,
+            rlsElevation
+        );
+        var result = await handler.Handle(
+            new WaiveCommissionInvoiceCommand("enc-invoice", "goodwill waiver"),
+            CancellationToken.None
+        );
+
+        result.IsSuccess.Should().BeTrue();
+        invoice.Status.Should().Be(CommissionInvoiceStatus.Waived);
+        rlsElevation
+            .Received(1)
+            .Begin(
+                RlsElevationReason.PlatformCrossTenant,
+                "WaiveCommissionInvoiceCommandHandler.Handle"
+            );
         invoices.Received(1).Update(invoice);
         await unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }

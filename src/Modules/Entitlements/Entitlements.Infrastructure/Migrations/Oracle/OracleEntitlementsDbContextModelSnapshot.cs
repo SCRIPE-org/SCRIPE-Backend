@@ -18,7 +18,7 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("ENTITLEMENTS")
-                .HasAnnotation("ProductVersion", "10.0.14")
+                .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             OracleModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -2124,6 +2124,10 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                         .HasColumnType("NUMBER(10)")
                         .HasColumnName("QUANTITY");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANT_ID");
+
                     b.Property<decimal>("Total")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
@@ -2139,6 +2143,9 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                     b.HasIndex("InvoiceId");
 
                     b.HasIndex("IsDeleted");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("IX_inv_line_items_tenant_id");
 
                     b.ToTable("INVOICE_LINE_ITEMS", "ENTITLEMENTS");
                 });

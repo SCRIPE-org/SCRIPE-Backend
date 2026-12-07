@@ -5,6 +5,8 @@ using System.Text.RegularExpressions;
 using Core.Application.Common;
 using Core.Application.Constants;
 using Core.Application.Localization;
+using Core.Application.RowLevelSecurity;
+using Core.Domain.RowLevelSecurity;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.DependencyInjection;
@@ -160,6 +162,13 @@ public sealed partial class RequireMfaEnrollmentMiddleware
         );
         if (policy?.Mfa is not { Require2FA: true })
             return false;
+
+        using var _ = services
+            ?.GetService<IRlsElevationScope>()
+            ?.Begin(
+                RlsElevationReason.SovereignSelfAccount,
+                "RequireMfaEnrollmentMiddleware.CheckMembershipTargetMfa"
+            );
 
         var admin = await adminRepo.GetByIdTrackedIgnoreFiltersAsync(
             adminId,

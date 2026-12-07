@@ -22,6 +22,7 @@ public partial class DsrExecutionJob
                 {
                     Id = Guid.NewGuid(),
                     DataSubjectRequestId = dsr.Id,
+                    TenantId = dsr.TenantId,
                     ModuleName = provider.ModuleName,
                 };
 
@@ -90,6 +91,7 @@ public partial class DsrExecutionJob
                 {
                     Id = Guid.NewGuid(),
                     DataSubjectRequestId = dsr.Id,
+                    TenantId = dsr.TenantId,
                     ModuleName = anonymizer.ModuleName,
                 };
 

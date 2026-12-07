@@ -1,3 +1,4 @@
+using Identity.Application.Abstractions;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using Core.Application.Idempotency;
@@ -17,7 +18,8 @@ public sealed record ConsumeSignupSessionCommand(
     : ICommand<SignupCompleteResult>,
         IInvalidatesCache,
         IIdempotentCommand,
-        IContainsSecretsInResponse
+        IContainsSecretsInResponse,
+    IPreAuthRlsRequest
 {
     /// <summary>Gets or sets the idempotency key for deduplicating duplicate requests.</summary>
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();

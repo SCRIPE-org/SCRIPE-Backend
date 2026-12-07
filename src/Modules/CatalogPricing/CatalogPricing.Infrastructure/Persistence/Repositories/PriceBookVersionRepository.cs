@@ -30,7 +30,9 @@ public class PriceBookVersionRepository : Repository<Entity, Guid>, IPriceBookVe
         CancellationToken ct = default
     )
     {
-        var versions = await AsNoTrackingIgnoreFilters()
+        // Query DbSet directly (keeps global TenantId filter, includes soft-deleted versions for monotonic numbering).
+        var versions = await DbSet
+            .AsNoTracking()
             .Where(e => e.PriceBookId == priceBookId)
             .Select(e => (int?)e.VersionNumber)
             .ToListAsync(ct);

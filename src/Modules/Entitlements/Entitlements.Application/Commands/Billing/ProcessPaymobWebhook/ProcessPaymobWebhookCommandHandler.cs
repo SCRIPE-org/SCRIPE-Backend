@@ -6,7 +6,9 @@ using Core.Application.Abstractions;
 using Core.Application.Abstractions.Payment;
 using Core.Application.Common;
 using Core.Application.Helpers;
+using Core.Application.RowLevelSecurity;
 using Core.Domain.Enums;
+using Core.Domain.RowLevelSecurity;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.Commands.Billing.ProcessPaymobWebhook;
 using Entitlements.Application.Constants;
@@ -118,6 +120,13 @@ public sealed class ProcessPaymobWebhookCommandHandler
                 )
             );
         }
+
+        using var _ = _services
+            .GetService<IRlsElevationScope>()
+            ?.Begin(
+                RlsElevationReason.WebhookIngress,
+                "ProcessPaymobWebhookCommandHandler.Handle"
+            );
 
         var registration = await TryRegisterPaymobEventAsync(verification, ct);
         if (registration.Status == PaymobEventRegistrationStatus.DuplicateTerminal)

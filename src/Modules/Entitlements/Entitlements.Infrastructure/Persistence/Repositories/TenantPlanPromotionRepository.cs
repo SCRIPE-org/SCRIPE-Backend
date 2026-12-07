@@ -1,3 +1,5 @@
+using Core.Application.RowLevelSecurity;
+using Core.Domain.RowLevelSecurity;
 using Core.Infrastructure.Persistence;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
@@ -13,8 +15,16 @@ public sealed class TenantPlanPromotionRepository
     : Repository<TenantPlanPromotion, Guid>,
         ITenantPlanPromotionRepository
 {
-    public TenantPlanPromotionRepository(EntitlementsDbContext context)
-        : base(context) { }
+    private readonly IRlsElevationScope? _rlsElevation;
+
+    public TenantPlanPromotionRepository(
+        EntitlementsDbContext context,
+        IRlsElevationScope? rlsElevation = null
+    )
+        : base(context)
+    {
+        _rlsElevation = rlsElevation;
+    }
 
     public async Task<(IReadOnlyList<TenantPlanPromotion> Items, int TotalCount)> GetPagedAsync(
         Guid tenantId,
@@ -75,8 +85,18 @@ public sealed class TenantPlanPromotionRepository
         CancellationToken ct = default
     )
     {
-        return await AsNoTracking()
+        var isPreAuthStorefront = _rlsElevation?.CurrentReason == RlsElevationReason.PreAuthLookup;
+        var query = isPreAuthStorefront ? AsNoTrackingIgnoreFilters() : AsNoTracking();
+
+        return await query
             .Include(p => p.TenantPlan)
-            .FirstOrDefaultAsync(p => p.TenantId == tenantId && p.Code == code && !p.IsDeleted, ct);
+            .FirstOrDefaultAsync(
+                p =>
+                    p.TenantId == tenantId
+                    && p.Code == code
+                    && !p.IsDeleted
+                    && (!isPreAuthStorefront || p.IsActive),
+                ct
+            );
     }
 }

@@ -1,3 +1,5 @@
+using Core.Domain.RowLevelSecurity;
+using Core.Infrastructure.RowLevelSecurity;
 using Microsoft.Extensions.Logging;
 
 namespace Core.Infrastructure.BackgroundJobs;
@@ -33,6 +35,10 @@ public abstract partial class RecurringJobBase : IAutoRegisteredJob
 
         try
         {
+            using var _ = RlsElevationScope.BeginAmbient(
+                RlsElevationReason.BackgroundJob,
+                $"RecurringJobBase:{JobId}"
+            );
             await ExecuteJobAsync(ct);
 
             var duration = DateTime.UtcNow - startTime;

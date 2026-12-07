@@ -1,3 +1,5 @@
+using Core.Domain.RowLevelSecurity;
+using Core.Infrastructure.RowLevelSecurity;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 using Microsoft.EntityFrameworkCore;
@@ -33,6 +35,7 @@ public sealed class PasswordResetTokenRepository : IPasswordResetTokenRepository
         CancellationToken ct = default
     )
     {
+        using var _ = BeginPreAuth(nameof(FindByTokenHashAsync));
         return await _context
             .PasswordResetTokens.AsNoTracking()
             .Where(t => !t.IsDeleted && t.TokenHash == tokenHash && t.Purpose == purpose)
@@ -47,6 +50,7 @@ public sealed class PasswordResetTokenRepository : IPasswordResetTokenRepository
         CancellationToken ct = default
     )
     {
+        using var _ = BeginPreAuth(nameof(FindByEmailAndTokenHashAsync));
         var email = normalizedEmail.Trim().ToLowerInvariant();
         return await _context
             .PasswordResetTokens.AsNoTracking()
@@ -68,6 +72,7 @@ public sealed class PasswordResetTokenRepository : IPasswordResetTokenRepository
         CancellationToken ct = default
     )
     {
+        using var _ = BeginPreAuth(nameof(CountRecentByEmailAsync));
         var email = normalizedEmail.Trim().ToLowerInvariant();
         var query = _context
             .PasswordResetTokens.AsNoTracking()
@@ -93,6 +98,7 @@ public sealed class PasswordResetTokenRepository : IPasswordResetTokenRepository
         CancellationToken ct = default
     )
     {
+        using var _ = BeginPreAuth(nameof(TryIncrementFailedAttemptsAsync));
         var now = DateTime.UtcNow;
         if (IsInMemoryProvider())
         {
@@ -135,6 +141,7 @@ public sealed class PasswordResetTokenRepository : IPasswordResetTokenRepository
         CancellationToken ct = default
     )
     {
+        using var _ = BeginPreAuth(nameof(TryConsumeAsync));
         if (IsInMemoryProvider())
         {
             var token = await _context.PasswordResetTokens.FirstOrDefaultAsync(
@@ -185,6 +192,7 @@ public sealed class PasswordResetTokenRepository : IPasswordResetTokenRepository
         CancellationToken ct = default
     )
     {
+        using var _ = BeginPreAuth(nameof(InvalidateActiveByEmailAsync));
         var email = normalizedEmail.Trim().ToLowerInvariant();
         var query = _context.PasswordResetTokens.Where(t =>
             !t.IsDeleted && t.NormalizedEmail == email && t.Purpose == purpose && !t.IsConsumed
@@ -226,5 +234,11 @@ public sealed class PasswordResetTokenRepository : IPasswordResetTokenRepository
             _context.Database.ProviderName,
             "Microsoft.EntityFrameworkCore.InMemory",
             StringComparison.Ordinal
+        );
+
+    private static IDisposable BeginPreAuth(string operation) =>
+        RlsElevationScope.BeginAmbient(
+            RlsElevationReason.PreAuthLookup,
+            $"PasswordResetTokenRepository.{operation}"
         );
 }

@@ -1,3 +1,5 @@
+using Core.Application.Abstractions;
+using Core.Application.RowLevelSecurity;
 using Core.Domain.ReferenceData;
 using Entitlements.Domain.Enums;
 using Entitlements.Infrastructure.Persistence;
@@ -20,23 +22,30 @@ public sealed partial class EssentialCatalogDiffService
     private readonly IdentityDbContext _identityDb;
     private readonly EntitlementsDbContext _entitlementsDb;
     private readonly IHostEnvironment _environment;
+    private readonly IRlsElevationScope? _rlsElevation;
+    private readonly ICurrentUser? _currentUser;
 
     public EssentialCatalogDiffService(
         EssentialCatalogDiscoveryService discovery,
         IdentityDbContext identityDb,
         EntitlementsDbContext entitlementsDb,
-        IHostEnvironment environment
+        IHostEnvironment environment,
+        IRlsElevationScope? rlsElevation = null,
+        ICurrentUser? currentUser = null
     )
     {
         _discovery = discovery;
         _identityDb = identityDb;
         _entitlementsDb = entitlementsDb;
         _environment = environment;
+        _rlsElevation = rlsElevation;
+        _currentUser = currentUser;
     }
 
     /// <summary>Computes a complete non-destructive diff between code providers and database state.</summary>
     public async Task<CatalogDiffReport> ComputeDiffAsync(CancellationToken ct = default)
     {
+        using var rlsScope = BeginCatalogDiffScope();
         var snapshot = _discovery.Discover();
 
         var permDiff = await DiffPermissionsAsync(snapshot.Permissions, ct);
@@ -156,26 +165,6 @@ public sealed partial class EssentialCatalogDiffService
             renamed,
             orphaned
         );
-    }
-
-    private static List<string> DescribePermissionDiff(Permission existing, CatalogPermissionItem item)
-    {
-        var diffs = new List<string>();
-        if (!existing.IsActive || existing.IsDeleted)
-            diffs.Add("inactive/deleted");
-        if (existing.PlatformOnly != item.PlatformOnly)
-            diffs.Add($"PlatformOnly:{existing.PlatformOnly}->{item.PlatformOnly}");
-        if (existing.RequiredModule != item.RequiredModule)
-            diffs.Add("RequiredModule");
-        if (existing.RequiredFeature != item.RequiredFeature)
-            diffs.Add("RequiredFeature");
-        if (existing.NameEn != item.NameEn || existing.NameAr != item.NameAr)
-            diffs.Add("Names");
-        if (existing.Category != item.Category)
-            diffs.Add("Category");
-        if (existing.DisplayOrder != item.DisplayOrder)
-            diffs.Add("DisplayOrder");
-        return diffs;
     }
 
     private async Task<CatalogDomainDiff> DiffFeaturesAsync(

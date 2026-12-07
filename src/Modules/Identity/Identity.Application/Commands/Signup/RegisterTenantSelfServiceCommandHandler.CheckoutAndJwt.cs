@@ -206,6 +206,7 @@ public sealed partial class RegisterTenantSelfServiceCommandHandler
             {
                 Id = Guid.NewGuid(),
                 AdminId = adminId,
+                TenantId = tokenData.TenantId ?? superAdminUser.TenantId,
                 Token = refreshTokenValue,
                 CreatedAt = now,
                 ExpiresAt = now.AddHours(24),

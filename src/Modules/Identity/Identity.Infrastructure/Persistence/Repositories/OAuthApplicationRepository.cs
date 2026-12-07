@@ -1,4 +1,6 @@
+using Core.Domain.RowLevelSecurity;
 using Core.Infrastructure.Persistence;
+using Core.Infrastructure.RowLevelSecurity;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 using Identity.Domain.Specifications;
@@ -36,6 +38,10 @@ public class OAuthApplicationRepository
         // apply the scope explicitly here. Ignore the ambient EF filters only for this
         // exact client lookup; never let a tenant-specific client be used by another
         // tenant, and preserve soft-delete filtering explicitly.
+        using var _ = RlsElevationScope.BeginAmbient(
+            RlsElevationReason.PreAuthLookup,
+            "OAuthApplicationRepository.GetByClientIdForAuthorization"
+        );
         return await _context
             .OAuthApplications.IgnoreQueryFilters()
             .AsNoTracking()
@@ -54,6 +60,10 @@ public class OAuthApplicationRepository
         CancellationToken ct = default
     )
     {
+        using var _ = RlsElevationScope.BeginAmbient(
+            RlsElevationReason.PreAuthLookup,
+            "OAuthApplicationRepository.GetByClientIdIgnoreFilters"
+        );
         return await _context
             .OAuthApplications.IgnoreQueryFilters()
             .AsNoTracking()
@@ -66,6 +76,10 @@ public class OAuthApplicationRepository
         CancellationToken ct = default
     )
     {
+        using var _ = RlsElevationScope.BeginAmbient(
+            RlsElevationReason.PreAuthLookup,
+            "OAuthApplicationRepository.GetBySamlSpEntityId"
+        );
         return await _context
             .OAuthApplications.IgnoreQueryFilters()
             .AsNoTracking()
@@ -79,6 +93,10 @@ public class OAuthApplicationRepository
         CancellationToken ct = default
     )
     {
+        using var _ = RlsElevationScope.BeginAmbient(
+            RlsElevationReason.PreAuthLookup,
+            "OAuthApplicationRepository.GetBySamlSpEntityIdForAuthorization"
+        );
         return await _context
             .OAuthApplications.IgnoreQueryFilters()
             .AsNoTracking()
@@ -98,6 +116,10 @@ public class OAuthApplicationRepository
         CancellationToken ct = default
     )
     {
+        using var _ = RlsElevationScope.BeginAmbient(
+            RlsElevationReason.PreAuthLookup,
+            "OAuthApplicationRepository.SamlSpEntityIdExists"
+        );
         return await _context
             .OAuthApplications.IgnoreQueryFilters()
             .AsNoTracking()
@@ -113,6 +135,10 @@ public class OAuthApplicationRepository
     /// <inheritdoc />
     public async Task<bool> ClientIdExistsAsync(string clientId, CancellationToken ct = default)
     {
+        using var _ = RlsElevationScope.BeginAmbient(
+            RlsElevationReason.PreAuthLookup,
+            "OAuthApplicationRepository.ClientIdExists"
+        );
         return await _context
             .OAuthApplications.IgnoreQueryFilters()
             .AsNoTracking()
@@ -158,6 +184,10 @@ public class OAuthApplicationRepository
     /// <inheritdoc />
     public async Task<int> CountByTenantIdAsync(Guid tenantId, CancellationToken ct = default)
     {
+        using var rlsScope = RlsElevationScope.BeginAmbient(
+            RlsElevationReason.IdentityResolution,
+            "OAuthApplicationRepository.CountByTenantId"
+        );
         return await _context
             .OAuthApplications.IgnoreQueryFilters()
             .AsNoTracking()

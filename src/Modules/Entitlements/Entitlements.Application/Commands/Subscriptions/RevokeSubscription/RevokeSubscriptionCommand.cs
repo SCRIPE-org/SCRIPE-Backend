@@ -6,6 +6,7 @@ using Core.Application.Idempotency;
 using Core.Domain.Enums;
 using Entitlements.Application.Commands.Subscriptions.RevokeSubscription;
 using Entitlements.Domain.Entities;
+using Entitlements.Application.Abstractions;
 
 namespace Entitlements.Application.Commands.Subscriptions.RevokeSubscription;
 
@@ -17,8 +18,12 @@ public sealed record RevokeSubscriptionCommand(string SubscriptionId)
     : ICommand,
         IInvalidatesCache,
         IWebhookEmitter,
-        IIdempotentCommand
+        IIdempotentCommand,
+        IPlatformEntitlementsRlsRequest
 {
+    string IPlatformEntitlementsRlsRequest.RequiredPlatformPermission => "subscriptions.assign";
+    bool IPlatformEntitlementsRlsRequest.AllowDuringDrillDown => true;
+
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string[] CachePrefixesToInvalidate => ["Subscriptions:", "Features:"];
     public string WebhookEventType => "subscription.revoked";

@@ -207,6 +207,7 @@ public class IntegrationsDevDataSeeder : IModuleDevDataSeeder
                 new
                 {
                     ApiKeyId = ahlyApiKey.Id,
+                    TenantId = ahlyApiKey.TenantId,
                     Date = yesterday,
                     TotalHits = 450L,
                     SuccessHits = 445L,
@@ -217,6 +218,7 @@ public class IntegrationsDevDataSeeder : IModuleDevDataSeeder
                 new
                 {
                     ApiKeyId = falconApiKey.Id,
+                    TenantId = falconApiKey.TenantId,
                     Date = yesterday,
                     TotalHits = 920L,
                     SuccessHits = 918L,
@@ -237,6 +239,7 @@ public class IntegrationsDevDataSeeder : IModuleDevDataSeeder
                     {
                         Id = Guid.NewGuid(),
                         ApiKeyId = st.ApiKeyId,
+                        TenantId = st.TenantId,
                         Date = st.Date,
                         TotalHits = st.TotalHits,
                         SuccessHits = st.SuccessHits,
@@ -293,6 +296,7 @@ public class IntegrationsDevDataSeeder : IModuleDevDataSeeder
             {
                 Id = Guid.NewGuid(),
                 SubscriptionId = existingWebhook.Id,
+                TenantId = existingWebhook.TenantId,
                 EventDeliveryId = Guid.NewGuid(),
                 EventTenantId = DevSeedConstants.AhlyTenantId,
                 EventType = "facility.booking.created",
@@ -323,6 +327,7 @@ public class IntegrationsDevDataSeeder : IModuleDevDataSeeder
                 new
                 {
                     ApiKeyId = ahlyApiKey.Id,
+                    TenantId = ahlyApiKey.TenantId,
                     Endpoint = "/api/v1/facilities",
                     Method = "GET",
                     StatusCode = 200,
@@ -333,6 +338,7 @@ public class IntegrationsDevDataSeeder : IModuleDevDataSeeder
                 new
                 {
                     ApiKeyId = ahlyApiKey.Id,
+                    TenantId = ahlyApiKey.TenantId,
                     Endpoint = "/api/v1/bookings/availability",
                     Method = "GET",
                     StatusCode = 200,
@@ -343,6 +349,7 @@ public class IntegrationsDevDataSeeder : IModuleDevDataSeeder
                 new
                 {
                     ApiKeyId = falconApiKey.Id,
+                    TenantId = falconApiKey.TenantId,
                     Endpoint = "/api/v1/courts/status",
                     Method = "GET",
                     StatusCode = 200,
@@ -369,6 +376,7 @@ public class IntegrationsDevDataSeeder : IModuleDevDataSeeder
                     {
                         Id = Guid.NewGuid(),
                         ApiKeyId = ul.ApiKeyId,
+                        TenantId = ul.TenantId,
                         Endpoint = ul.Endpoint,
                         Method = ul.Method,
                         StatusCode = ul.StatusCode,
@@ -391,6 +399,7 @@ public class IntegrationsDevDataSeeder : IModuleDevDataSeeder
                 {
                     Id = Guid.NewGuid(),
                     ApiKeyId = ahlyApiKey.Id,
+                    TenantId = ahlyApiKey.TenantId,
                     PreviousScopes = "venue.read,facility.read",
                     NewScopes = "venue.read,facility.read,booking.create",
                     ChangedAt = DateTime.UtcNow.AddDays(-10),

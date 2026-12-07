@@ -10,7 +10,11 @@ public sealed class ValidateTenantPromotionCodeCommandValidator
 {
     public ValidateTenantPromotionCodeCommandValidator()
     {
-        RuleFor(v => v.TenantId).NotEmpty();
+        RuleFor(v => v)
+            .Must(v =>
+                !string.IsNullOrWhiteSpace(v.TenantId) || !string.IsNullOrWhiteSpace(v.TenantCode)
+            )
+            .WithMessage("Either TenantId or TenantCode must be provided.");
         RuleFor(v => v.Code).NotEmpty().MaximumLength(200);
     }
 }

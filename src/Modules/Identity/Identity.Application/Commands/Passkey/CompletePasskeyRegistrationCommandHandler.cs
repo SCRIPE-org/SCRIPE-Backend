@@ -163,10 +163,25 @@ public sealed partial class CompletePasskeyRegistrationHandler
             var publicKeyB64Url = WebAuthnChallengeHelper.ToBase64Url(verified.PublicKey);
             var aaguidString = verified.AaGuid.ToString("D");
 
+            Identity.Domain.Entities.Admin? owningAdmin = null;
+            if (_adminRepository is not null)
+            {
+                owningAdmin = await _adminRepository.GetByIdTrackedIgnoreFiltersAsync(
+                    adminId.Value,
+                    ct
+                );
+            }
+
+            var passkeyTenantId =
+                owningAdmin is not null
+                    ? owningAdmin.TenantId
+                    : (_currentUser.ClaimTenantId ?? _currentUser.TenantId);
+
             var passkey = new AdminPasskey
             {
                 Id = Guid.NewGuid(),
                 AdminId = adminId.Value,
+                TenantId = passkeyTenantId,
                 CredentialId = credentialIdB64Url,
                 PublicKey = publicKeyB64Url,
                 SignatureCounter = verified.SignCount,
@@ -185,16 +200,9 @@ public sealed partial class CompletePasskeyRegistrationHandler
             };
 
             await _passkeyRepository.AddAsync(passkey, ct);
-            if (_adminRepository is not null)
+            if (owningAdmin is { RequireMfaReEnrollment: true })
             {
-                var admin = await _adminRepository.GetByIdTrackedIgnoreFiltersAsync(
-                    adminId.Value,
-                    ct
-                );
-                if (admin is { RequireMfaReEnrollment: true })
-                {
-                    admin.RequireMfaReEnrollment = false;
-                }
+                owningAdmin.RequireMfaReEnrollment = false;
             }
             await _unitOfWork.SaveChangesAsync(ct);
 

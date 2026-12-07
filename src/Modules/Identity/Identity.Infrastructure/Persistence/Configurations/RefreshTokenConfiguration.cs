@@ -23,6 +23,7 @@ public class RefreshTokenConfiguration : IEntityTypeConfiguration<RefreshToken>
         builder.Property(rt => rt.RevokedReason).HasMaxLength(200);
 
         builder.HasIndex(rt => rt.Token);
+        builder.HasIndex(rt => rt.TenantId).HasDatabaseName("IX_refresh_tokens_tenant_id");
         builder.HasIndex(rt => rt.UserId);
         builder.HasIndex(rt => rt.AdminId);
         builder.HasIndex(rt => rt.ExpiresAt);

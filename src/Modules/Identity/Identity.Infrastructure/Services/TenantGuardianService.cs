@@ -1,5 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.RowLevelSecurity;
 using Core.Domain.Entities;
 using Identity.Application.Abstractions;
 using Identity.Infrastructure.Persistence;
@@ -17,6 +18,7 @@ public partial class TenantGuardianService : ITenantGuardianService
     private readonly IdentityDbContext _db;
     private readonly ILogger<TenantGuardianService> _logger;
     private readonly IAuditService _auditService;
+    private readonly IRlsElevationScope? _rlsElevation;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="TenantGuardianService"/> class.
@@ -24,20 +26,24 @@ public partial class TenantGuardianService : ITenantGuardianService
     /// <param name="db">Identity database context.</param>
     /// <param name="logger">Structured diagnostic logger.</param>
     /// <param name="auditService">Security audit logging service.</param>
+    /// <param name="rlsElevation">Optional RLS elevation scope for cross-tenant safety invariant checks.</param>
     public TenantGuardianService(
         IdentityDbContext db,
         ILogger<TenantGuardianService> logger,
-        IAuditService auditService
+        IAuditService auditService,
+        IRlsElevationScope? rlsElevation = null
     )
     {
         _db = db;
         _logger = logger;
         _auditService = auditService;
+        _rlsElevation = rlsElevation;
     }
 
     /// <inheritdoc />
     public async Task<Result> ValidateAdminDeletion(Guid adminId, CancellationToken ct = default)
     {
+        using var rlsScope = BeginGuardianReadScope("TenantGuardianService.ValidateAdminDeletion");
         var admin = await _db
             .Admins.AsNoTracking()
             .IgnoreQueryFilters()
@@ -90,6 +96,7 @@ public partial class TenantGuardianService : ITenantGuardianService
         CancellationToken ct = default
     )
     {
+        using var rlsScope = BeginGuardianReadScope("TenantGuardianService.ValidateAdminTransfer");
         var admin = await _db
             .Admins.AsNoTracking()
             .IgnoreQueryFilters()
@@ -142,6 +149,9 @@ public partial class TenantGuardianService : ITenantGuardianService
         CancellationToken ct = default
     )
     {
+        using var rlsScope = BeginGuardianReadScope(
+            "TenantGuardianService.ValidateAdminRoleRemoval"
+        );
         var adminInfo = await _db
             .Admins.AsNoTracking()
             .IgnoreQueryFilters()
@@ -191,6 +201,9 @@ public partial class TenantGuardianService : ITenantGuardianService
         CancellationToken ct = default
     )
     {
+        using var rlsScope = BeginGuardianReadScope(
+            "TenantGuardianService.ValidateAdminDeactivation"
+        );
         var admin = await _db
             .Admins.AsNoTracking()
             .IgnoreQueryFilters()

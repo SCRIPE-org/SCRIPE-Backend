@@ -233,6 +233,7 @@ public sealed class ConsumeSignupSessionCommandHandler
         {
             Id = Guid.NewGuid(),
             AdminId = admin.Id,
+            TenantId = admin.TenantId,
             Token = refreshTokenValue,
             CreatedAt = now,
             ExpiresAt = now.AddDays(7),

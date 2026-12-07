@@ -3,6 +3,8 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Core.Application.RowLevelSecurity;
+using Core.Domain.RowLevelSecurity;
 using Identity.Application.Abstractions;
 
 namespace Identity.Application.Behaviors;
@@ -21,6 +23,7 @@ public sealed class SovereignAccountSecurityBehavior<TRequest, TResponse>
     private readonly ICurrentUser _currentUser;
     private readonly ISovereignAccountSecurityEvaluator _securityEvaluator;
     private readonly ISudoService _sudoService;
+    private readonly IRlsElevationScope? _rlsElevation;
 
     /// <summary>
     /// Initializes a new instance of <see cref="SovereignAccountSecurityBehavior{TRequest, TResponse}"/>.
@@ -28,12 +31,14 @@ public sealed class SovereignAccountSecurityBehavior<TRequest, TResponse>
     public SovereignAccountSecurityBehavior(
         ICurrentUser currentUser,
         ISovereignAccountSecurityEvaluator securityEvaluator,
-        ISudoService sudoService
+        ISudoService sudoService,
+        IRlsElevationScope? rlsElevation = null
     )
     {
         _currentUser = currentUser;
         _securityEvaluator = securityEvaluator;
         _sudoService = sudoService;
+        _rlsElevation = rlsElevation;
     }
 
     /// <summary>
@@ -106,6 +111,15 @@ public sealed class SovereignAccountSecurityBehavior<TRequest, TResponse>
                 );
             }
         }
+
+        var isSovereignAccountRequest = request is ISovereignSelfAccountRequest;
+
+        using var _ = isSovereignAccountRequest
+            ? _rlsElevation?.Begin(
+                RlsElevationReason.SovereignSelfAccount,
+                $"SovereignAccount.{typeof(TRequest).Name}"
+            )
+            : null;
 
         return await next();
     }

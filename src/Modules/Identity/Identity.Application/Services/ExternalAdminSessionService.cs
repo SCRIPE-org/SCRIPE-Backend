@@ -180,6 +180,7 @@ public sealed class ExternalAdminSessionService : IExternalAdminSessionService
             {
                 Id = Guid.NewGuid(),
                 AdminId = admin.Id,
+                TenantId = admin.TenantId,
                 Token = refreshTokenValue,
                 CreatedAt = now,
                 ExpiresAt = refreshExpiry,

@@ -1,4 +1,6 @@
+using Core.Domain.RowLevelSecurity;
 using Core.Infrastructure.Persistence;
+using Core.Infrastructure.RowLevelSecurity;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 using Identity.Domain.Specifications;
@@ -18,13 +20,46 @@ public class OtpCodeRepository : Repository<OtpCode, Guid>, IOtpCodeRepository
         : base(context) { }
 
     /// <inheritdoc />
+    public override async Task<OtpCode> AddAsync(OtpCode entity, CancellationToken ct = default)
+    {
+        using var _ = BeginPreAuth(nameof(AddAsync));
+        if (!entity.TenantId.HasValue)
+        {
+            if (entity.AdminId.HasValue)
+            {
+                entity.TenantId = await Context
+                    .Set<Admin>()
+                    .AsNoTracking()
+                    .IgnoreQueryFilters()
+                    .Where(a => a.Id == entity.AdminId.Value)
+                    .Select(a => a.TenantId)
+                    .FirstOrDefaultAsync(ct);
+            }
+            else if (entity.UserId.HasValue)
+            {
+                entity.TenantId = await Context
+                    .Set<User>()
+                    .AsNoTracking()
+                    .IgnoreQueryFilters()
+                    .Where(u => u.Id == entity.UserId.Value)
+                    .Select(u => (Guid?)u.TenantId)
+                    .FirstOrDefaultAsync(ct);
+            }
+        }
+
+        return await base.AddAsync(entity, ct);
+    }
+
+    /// <inheritdoc />
     public async Task<OtpCode?> GetLatestValidAsync(
         string email,
         int purpose,
         CancellationToken ct = default
     )
     {
+        using var _ = BeginPreAuth(nameof(GetLatestValidAsync));
         return await AsQueryable()
+            .IgnoreQueryFilters()
             .AsNoTracking()
             .Where(new OtpValidByEmailSpec(email, purpose))
             .OrderByDescending(o => o.ExpiresAt)
@@ -41,9 +76,11 @@ public class OtpCodeRepository : Repository<OtpCode, Guid>, IOtpCodeRepository
         CancellationToken ct = default
     )
     {
+        using var _ = BeginPreAuth(nameof(TryIncrementAttemptsAsync));
         var normalizedEmail = expectedEmail.Trim().ToLowerInvariant();
         var changed = await Context
             .Set<OtpCode>()
+            .IgnoreQueryFilters()
             .Where(otp =>
                 otp.Id == otpId
                 && otp.Code == expectedCode
@@ -84,9 +121,11 @@ public class OtpCodeRepository : Repository<OtpCode, Guid>, IOtpCodeRepository
         CancellationToken ct = default
     )
     {
+        using var _ = BeginPreAuth(nameof(TryConsumeAsync));
         var normalizedEmail = expectedEmail.Trim().ToLowerInvariant();
         var changed = await Context
             .Set<OtpCode>()
+            .IgnoreQueryFilters()
             .Where(otp =>
                 otp.Id == otpId
                 && otp.Code == expectedCode
@@ -122,9 +161,11 @@ public class OtpCodeRepository : Repository<OtpCode, Guid>, IOtpCodeRepository
         CancellationToken ct = default
     )
     {
+        using var _ = BeginPreAuth(nameof(TryConsumeByIdAsync));
         var normalizedEmail = expectedEmail.Trim().ToLowerInvariant();
         var changed = await Context
             .Set<OtpCode>()
+            .IgnoreQueryFilters()
             .Where(otp =>
                 otp.Id == otpId
                 && otp.Email.ToLower() == normalizedEmail
@@ -164,6 +205,7 @@ public class OtpCodeRepository : Repository<OtpCode, Guid>, IOtpCodeRepository
 
         return await Context
             .Set<OtpCode>()
+            .IgnoreQueryFilters()
             .Where(otp => otp.Id == otpId && !otp.IsDeleted)
             .SingleOrDefaultAsync(ct);
     }
@@ -176,8 +218,10 @@ public class OtpCodeRepository : Repository<OtpCode, Guid>, IOtpCodeRepository
         CancellationToken ct = default
     )
     {
+        using var _ = BeginPreAuth(nameof(CountRecentAsync));
         var normalizedEmail = email.Trim().ToLowerInvariant();
         return await AsNoTracking()
+            .IgnoreQueryFilters()
             .Where(o => o.Email.ToLower() == normalizedEmail && o.Purpose == purpose)
             .Where(o => o.CreatedAt >= since)
             .CountAsync(ct);
@@ -186,7 +230,9 @@ public class OtpCodeRepository : Repository<OtpCode, Guid>, IOtpCodeRepository
     /// <inheritdoc />
     public async Task InvalidateAllAsync(string email, int purpose, CancellationToken ct = default)
     {
+        using var _ = BeginPreAuth(nameof(InvalidateAllAsync));
         var codes = await AsQueryable()
+            .IgnoreQueryFilters()
             .Where(new OtpUnusedByEmailSpec(email, purpose))
             .ToListAsync(ct);
 
@@ -199,7 +245,11 @@ public class OtpCodeRepository : Repository<OtpCode, Guid>, IOtpCodeRepository
     /// <inheritdoc />
     public async Task InvalidateAllForUserAsync(Guid userId, CancellationToken ct = default)
     {
-        var codes = await AsQueryable().Where(new OtpUnusedByUserSpec(userId)).ToListAsync(ct);
+        using var _ = BeginPreAuth(nameof(InvalidateAllForUserAsync));
+        var codes = await AsQueryable()
+            .IgnoreQueryFilters()
+            .Where(new OtpUnusedByUserSpec(userId))
+            .ToListAsync(ct);
 
         foreach (var code in codes)
         {
@@ -210,7 +260,11 @@ public class OtpCodeRepository : Repository<OtpCode, Guid>, IOtpCodeRepository
     /// <inheritdoc />
     public async Task InvalidateAllForAdminAsync(Guid adminId, CancellationToken ct = default)
     {
-        var codes = await AsQueryable().Where(new OtpUnusedByAdminSpec(adminId)).ToListAsync(ct);
+        using var _ = BeginPreAuth(nameof(InvalidateAllForAdminAsync));
+        var codes = await AsQueryable()
+            .IgnoreQueryFilters()
+            .Where(new OtpUnusedByAdminSpec(adminId))
+            .ToListAsync(ct);
 
         foreach (var code in codes)
         {
@@ -221,9 +275,16 @@ public class OtpCodeRepository : Repository<OtpCode, Guid>, IOtpCodeRepository
     /// <inheritdoc />
     public async Task CleanupExpiredAsync(CancellationToken ct = default)
     {
+        using var _ = RlsElevationScope.BeginAmbient(RlsElevationReason.BackgroundJob, "OtpCodeRepository.CleanupExpiredAsync");
         var cutoff = DateTime.UtcNow.AddDays(-7);
-        var expired = await AsQueryable().Where(new OtpExpiredBeforeSpec(cutoff)).ToListAsync(ct);
+        var expired = await AsQueryable()
+            .IgnoreQueryFilters()
+            .Where(new OtpExpiredBeforeSpec(cutoff))
+            .ToListAsync(ct);
 
         DeleteRange(expired);
     }
+
+    private static IDisposable BeginPreAuth(string op) =>
+        RlsElevationScope.BeginAmbient(RlsElevationReason.PreAuthLookup, $"OtpCodeRepository.{op}");
 }

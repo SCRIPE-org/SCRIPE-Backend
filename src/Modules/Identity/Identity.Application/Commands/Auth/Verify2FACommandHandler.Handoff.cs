@@ -119,6 +119,7 @@ public sealed partial class Verify2FACommandHandler
             {
                 Id = Guid.NewGuid(),
                 AdminId = admin.Id,
+                TenantId = admin.TenantId,
                 Token = refreshTokenValue,
                 CreatedAt = now,
                 ExpiresAt = staySignedIn ? now.AddDays(7) : now.AddHours(24),

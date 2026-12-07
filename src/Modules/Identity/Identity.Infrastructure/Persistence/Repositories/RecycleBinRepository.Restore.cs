@@ -144,8 +144,7 @@ public partial class RecycleBinRepository
                 var maxTime = groupDeletedAt.AddSeconds(5);
 
                 await _context
-                    .AdminUserGroups.IgnoreQueryFilters()
-                    .Where(aug =>
+                    .AdminUserGroups.Where(aug =>
                         aug.UserGroupId == id
                         && aug.IsDeleted
                         && aug.DeletedAt >= minTime
@@ -172,7 +171,11 @@ public partial class RecycleBinRepository
                 {
                     await _context
                         .Admins.IgnoreQueryFilters()
-                        .Where(a => a.IsDeleted && adminIdsInGroup.Contains(a.Id))
+                        .Where(a =>
+                            a.IsDeleted
+                            && adminIdsInGroup.Contains(a.Id)
+                            && (!tenantId.HasValue || a.TenantId == tenantId.Value)
+                        )
                         .ExecuteUpdateAsync(
                             setters =>
                                 setters

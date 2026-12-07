@@ -1,5 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Infrastructure.Architecture;
+using Core.Infrastructure.Database;
 using CustomFields.Infrastructure.Persistence.Seeding;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -31,7 +32,11 @@ public class CustomFieldsModuleSeeder : IModuleSeeder
         if (context.Database.IsRelational())
         {
             logger.LogInformation("Applying pending CustomFields migrations...");
-            await context.Database.MigrateAsync(ct);
+            await MigratorDbContextFactory.EnsureSchemaAndMigrateAsync(
+                scope.ServiceProvider,
+                context,
+                ct
+            );
         }
 
         var clock = scope.ServiceProvider.GetService<IDateTimeProvider>();

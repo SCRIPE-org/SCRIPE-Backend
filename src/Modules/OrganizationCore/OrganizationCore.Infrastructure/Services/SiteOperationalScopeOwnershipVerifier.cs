@@ -1,4 +1,7 @@
 using Core.Application.Abstractions;
+using Core.Application.RowLevelSecurity;
+using Core.Domain.RowLevelSecurity;
+using Core.Infrastructure.RowLevelSecurity;
 using Microsoft.EntityFrameworkCore;
 using OrganizationCore.Infrastructure.Persistence;
 
@@ -11,13 +14,18 @@ namespace OrganizationCore.Infrastructure.Services;
 public sealed class SiteOperationalScopeOwnershipVerifier : IOperationalScopeTargetOwnershipVerifier
 {
     private readonly OrganizationCoreDbContext _db;
+    private readonly IRlsElevationScope? _rlsElevation;
 
     /// <summary>
     /// Initializes a new instance of <see cref="SiteOperationalScopeOwnershipVerifier"/>.
     /// </summary>
-    public SiteOperationalScopeOwnershipVerifier(OrganizationCoreDbContext db)
+    public SiteOperationalScopeOwnershipVerifier(
+        OrganizationCoreDbContext db,
+        IRlsElevationScope? rlsElevation = null
+    )
     {
         _db = db;
+        _rlsElevation = rlsElevation;
     }
 
     /// <inheritdoc />
@@ -32,6 +40,16 @@ public sealed class SiteOperationalScopeOwnershipVerifier : IOperationalScopeTar
         {
             return null;
         }
+
+        using var rlsScope =
+            _rlsElevation?.Begin(
+                RlsElevationReason.IdentityResolution,
+                "SiteOperationalScopeOwnershipVerifier.Verify"
+            )
+            ?? RlsElevationScope.BeginAmbient(
+                RlsElevationReason.IdentityResolution,
+                "SiteOperationalScopeOwnershipVerifier.Verify"
+            );
 
         var owned = await _db
             .Sites.IgnoreQueryFilters()

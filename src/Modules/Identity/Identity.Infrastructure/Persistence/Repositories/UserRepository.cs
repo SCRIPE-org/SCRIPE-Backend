@@ -1,5 +1,7 @@
+using Core.Domain.RowLevelSecurity;
 using Core.Domain.Specifications;
 using Core.Infrastructure.Persistence;
+using Core.Infrastructure.RowLevelSecurity;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 using Identity.Domain.Specifications;
@@ -27,6 +29,7 @@ public partial class UserRepository : Repository<User, Guid>, IUserRepository
     )
     {
         // Tracked intentionally so login handlers can record FailedLoginAttempts.
+        using var _ = BeginPreAuthLookup("UserRepository.GetByUsernameOrEmail");
         var normalized = identifier.Trim().ToLowerInvariant();
         return await AsQueryable()
             .IgnoreQueryFilters()
@@ -51,6 +54,7 @@ public partial class UserRepository : Repository<User, Guid>, IUserRepository
         CancellationToken ct = default
     )
     {
+        using var _ = BeginPreAuthLookup("UserRepository.GetByEmail");
         var normalized = email.Trim().ToLowerInvariant();
         var query = AsNoTracking()
             .IgnoreQueryFilters()
@@ -71,6 +75,7 @@ public partial class UserRepository : Repository<User, Guid>, IUserRepository
         CancellationToken ct = default
     )
     {
+        using var _ = BeginPreAuthLookup("UserRepository.GetByEmailForPasswordReset");
         var normalized = email.Trim().ToLowerInvariant();
         var query = AsQueryable()
             .IgnoreQueryFilters()
@@ -108,6 +113,7 @@ public partial class UserRepository : Repository<User, Guid>, IUserRepository
     /// <inheritdoc />
     public async Task<User?> GetByIdTrackedWithTenantAsync(Guid id, CancellationToken ct = default)
     {
+        using var _ = BeginPreAuthLookup("UserRepository.GetByIdTrackedWithTenant");
         return await AsQueryableIgnoreFilters()
             .Include(u => u.Tenant)
             .FirstOrDefaultAsync(u => u.Id == id && !u.IsDeleted, ct);
@@ -119,6 +125,7 @@ public partial class UserRepository : Repository<User, Guid>, IUserRepository
         CancellationToken ct = default
     )
     {
+        using var _ = BeginPreAuthLookup("UserRepository.FindByEmailAcrossTenants");
         var normalized = email.Trim().ToLowerInvariant();
         return await AsQueryable()
             .IgnoreQueryFilters()
@@ -132,6 +139,7 @@ public partial class UserRepository : Repository<User, Guid>, IUserRepository
     /// </summary>
     public async Task<User?> GetByPhoneAsync(string phone, CancellationToken ct = default)
     {
+        using var _ = BeginPreAuthLookup("UserRepository.GetByPhone");
         return await AsNoTracking()
             .IgnoreQueryFilters()
             .FirstOrDefaultAsync(u => !u.IsDeleted && u.PhoneNumber == phone, ct);
@@ -154,6 +162,7 @@ public partial class UserRepository : Repository<User, Guid>, IUserRepository
         CancellationToken ct = default
     )
     {
+        using var _ = BeginPreAuthLookup("UserRepository.UsernameExists");
         return await AsNoTracking()
             .IgnoreQueryFilters()
             .AnyAsync(
@@ -174,6 +183,7 @@ public partial class UserRepository : Repository<User, Guid>, IUserRepository
         CancellationToken ct = default
     )
     {
+        using var _ = BeginPreAuthLookup("UserRepository.EmailExists");
         var normalized = email.Trim().ToLowerInvariant();
         return await AsNoTracking()
             .IgnoreQueryFilters()
@@ -238,4 +248,7 @@ public partial class UserRepository : Repository<User, Guid>, IUserRepository
             entry.Property(u => u.LockoutEnd).IsModified = true;
         }
     }
+
+    private static IDisposable BeginPreAuthLookup(string operation) =>
+        RlsElevationScope.BeginAmbient(RlsElevationReason.PreAuthLookup, operation);
 }

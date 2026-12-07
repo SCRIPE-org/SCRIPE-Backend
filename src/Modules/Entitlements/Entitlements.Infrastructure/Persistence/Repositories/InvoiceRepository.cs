@@ -1,5 +1,7 @@
 ﻿using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.RowLevelSecurity;
+using Core.Domain.RowLevelSecurity;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using Microsoft.EntityFrameworkCore;
@@ -32,29 +34,41 @@ public class InvoiceRepository : IInvoiceRepository
 {
     private readonly EntitlementsDbContext _db;
     private readonly ITenantInfoResolver? _tenantInfoResolver;
+    private readonly IRlsElevationScope? _rlsElevation;
 
     /// <summary>
     /// Initializes a new instance of <see cref="InvoiceRepository"/>.
     /// </summary>
     /// <param name="db">Entitlements database context.</param>
     /// <param name="tenantInfoResolver">Optional cross-module resolver used to exclude internal tenants from commercial invoice queries.</param>
+    /// <param name="rlsElevation">Optional RLS elevation scope used to lift ambient EF tenant filters strictly under authorized cross-tenant scopes.</param>
     public InvoiceRepository(
         EntitlementsDbContext db,
-        ITenantInfoResolver? tenantInfoResolver = null
+        ITenantInfoResolver? tenantInfoResolver = null,
+        IRlsElevationScope? rlsElevation = null
     )
     {
         _db = db;
         _tenantInfoResolver = tenantInfoResolver;
+        _rlsElevation = rlsElevation;
     }
+
+    private IQueryable<Invoice> InvoicesQuery() =>
+        _rlsElevation?.CurrentReason
+            is RlsElevationReason.PlatformCrossTenant
+                or RlsElevationReason.WebhookIngress
+                or RlsElevationReason.BackgroundJob
+            ? _db.Invoices.IgnoreQueryFilters()
+            : _db.Invoices;
 
     /// <summary>
     /// Loads an invoice with its line items and transactions, scoped to the
-    /// caller's tenant by the global query filter.
+    /// caller's tenant by the global query filter (or elevated platform scope).
     /// </summary>
     public async Task<Invoice?> GetByIdAsync(Guid id, CancellationToken ct = default)
     {
-        return await _db
-            .Invoices.Include(i => i.LineItems)
+        return await InvoicesQuery()
+            .Include(i => i.LineItems)
             .Include(i => i.Transactions)
             .FirstOrDefaultAsync(i => i.Id == id && !i.IsDeleted, ct);
     }
@@ -65,8 +79,8 @@ public class InvoiceRepository : IInvoiceRepository
         CancellationToken ct = default
     )
     {
-        return await _db
-            .Invoices.AsNoTracking()
+        return await InvoicesQuery()
+            .AsNoTracking()
             .Include(i => i.LineItems)
             .Where(i => i.TenantId == tenantId && !i.IsDeleted)
             .OrderByDescending(i => i.CreatedAt)
@@ -79,8 +93,8 @@ public class InvoiceRepository : IInvoiceRepository
         CancellationToken ct = default
     )
     {
-        return await _db
-            .Invoices.AsNoTracking()
+        return await InvoicesQuery()
+            .AsNoTracking()
             .Include(i => i.LineItems)
             .Where(i => i.SubscriptionId == subscriptionId && !i.IsDeleted)
             .OrderByDescending(i => i.CreatedAt)
@@ -113,10 +127,8 @@ public class InvoiceRepository : IInvoiceRepository
         CancellationToken ct = default
     )
     {
-        return await _db.Invoices.FirstOrDefaultAsync(
-            i => i.InvoiceNumber == invoiceNumber && !i.IsDeleted,
-            ct
-        );
+        return await InvoicesQuery()
+            .FirstOrDefaultAsync(i => i.InvoiceNumber == invoiceNumber && !i.IsDeleted, ct);
     }
 
     /// <summary>
@@ -171,10 +183,9 @@ public class InvoiceRepository : IInvoiceRepository
     )
     {
         PaginationBounds.Normalize(ref page, ref pageSize);
-        // The global tenant filter applies here. Without it, omitting tenantId
-        // left `!IsDeleted` as the only predicate and this returned every
-        // tenant's invoices to any caller holding `invoices.view`.
-        var query = _db.Invoices.AsNoTracking().Where(i => !i.IsDeleted);
+        // The global tenant filter applies unless an authorized PlatformCrossTenant / system
+        // elevation scope is active, ensuring tenant callers never see other tenants' invoices.
+        var query = InvoicesQuery().AsNoTracking().Where(i => !i.IsDeleted);
 
         if (tenantId.HasValue)
         {

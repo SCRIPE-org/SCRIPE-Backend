@@ -1,12 +1,16 @@
 // EF1002: only schema identifiers are interpolated; they are validated by SqlIdentifier.Require (DDL identifiers cannot be parameterized).
 #pragma warning disable EF1002
+using System.Data;
+using System.Data.Common;
 using Core.Infrastructure.Database;
+using Core.Infrastructure.RowLevelSecurity.Provisioning;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace Core.Infrastructure.Outbox;
 
@@ -22,16 +26,19 @@ public class OutboxTableInitializer : IHostedService
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly OutboxContextRegistry _registry;
     private readonly ILogger<OutboxTableInitializer> _logger;
+    private readonly DatabaseOptions? _databaseOptions;
 
     public OutboxTableInitializer(
         IServiceScopeFactory scopeFactory,
         OutboxContextRegistry registry,
-        ILogger<OutboxTableInitializer> logger
+        ILogger<OutboxTableInitializer> logger,
+        IOptions<DatabaseOptions>? databaseOptions = null
     )
     {
         _scopeFactory = scopeFactory;
         _registry = registry;
         _logger = logger;
+        _databaseOptions = databaseOptions?.Value;
     }
 
     public async Task StartAsync(CancellationToken cancellationToken)
@@ -68,6 +75,13 @@ public class OutboxTableInitializer : IHostedService
                 }
 
                 await EnsureTablesAsync(dbContext, contextType.Name, cancellationToken);
+            }
+            catch (Exception ex) when (BaseDbContext.IsLeastPrivilegeDdlDenied(ex))
+            {
+                _logger.LogInformation(
+                    "Skipping runtime outbox DDL for {ContextType}: runtime role is least-privilege and Database:MigrationConnectionString is not configured. Ensure outbox tables via migrations.",
+                    contextType.Name
+                );
             }
             catch (Exception ex)
             {
@@ -127,6 +141,39 @@ public class OutboxTableInitializer : IHostedService
         }
     }
 
+    private async Task ExecuteDdlAsync(
+        BaseDbContext db,
+        DatabaseProvider provider,
+        string sql,
+        CancellationToken ct
+    )
+    {
+        var moduleName = db.ResolvedModuleName;
+        var effectiveOptions = _databaseOptions ?? db.ResolvedDatabaseOptions;
+        var migrationConnStr = effectiveOptions.GetMigrationConnectionString(moduleName);
+        var runtimeConnStr =
+            db.Database.GetConnectionString() ?? effectiveOptions.GetConnectionString(moduleName);
+
+        if (
+            !string.IsNullOrWhiteSpace(migrationConnStr)
+            && !string.Equals(migrationConnStr, runtimeConnStr, StringComparison.Ordinal)
+        )
+        {
+            await using var conn = RlsPolicyProvisioner.CreatePrivilegedConnection(
+                provider,
+                migrationConnStr
+            );
+            await conn.OpenAsync(ct);
+            await using var cmd = conn.CreateCommand();
+            cmd.CommandType = CommandType.Text;
+            cmd.CommandText = sql;
+            await cmd.ExecuteNonQueryAsync(ct);
+            return;
+        }
+
+        await db.Database.ExecuteSqlRawAsync(sql, ct);
+    }
+
     private async Task EnsureSqlServerTablesAsync(
         BaseDbContext db,
         string ctx,
@@ -136,7 +183,9 @@ public class OutboxTableInitializer : IHostedService
     {
         var schemaName = SqlIdentifier.Require(schema ?? "dbo");
 
-        await db.Database.ExecuteSqlRawAsync(
+        await ExecuteDdlAsync(
+            db,
+            DatabaseProvider.SqlServer,
             $"""
             IF NOT EXISTS (SELECT 1 FROM sys.schemas WHERE name = '{schemaName}')
             BEGIN
@@ -146,7 +195,9 @@ public class OutboxTableInitializer : IHostedService
             ct
         );
 
-        await db.Database.ExecuteSqlRawAsync(
+        await ExecuteDdlAsync(
+            db,
+            DatabaseProvider.SqlServer,
             $"""
             IF OBJECT_ID('[{schemaName}].[OutboxMessages]', 'U') IS NULL
             BEGIN
@@ -166,7 +217,9 @@ public class OutboxTableInitializer : IHostedService
             ct
         );
 
-        await db.Database.ExecuteSqlRawAsync(
+        await ExecuteDdlAsync(
+            db,
+            DatabaseProvider.SqlServer,
             $"""
             IF OBJECT_ID('[{schemaName}].[InboxMessages]', 'U') IS NULL
             BEGIN
@@ -204,14 +257,18 @@ public class OutboxTableInitializer : IHostedService
 
         if (!string.IsNullOrWhiteSpace(schema))
         {
-            await db.Database.ExecuteSqlRawAsync(
+            await ExecuteDdlAsync(
+                db,
+                DatabaseProvider.PostgreSql,
                 $"CREATE SCHEMA IF NOT EXISTS \"{schemaName}\";",
                 ct
             );
         }
 
         // Rename legacy PascalCase tables/columns if they exist in the target schema
-        await db.Database.ExecuteSqlRawAsync(
+        await ExecuteDdlAsync(
+            db,
+            DatabaseProvider.PostgreSql,
             $"""
             DO $$
             BEGIN
@@ -299,7 +356,9 @@ public class OutboxTableInitializer : IHostedService
             ct
         );
 
-        await db.Database.ExecuteSqlRawAsync(
+        await ExecuteDdlAsync(
+            db,
+            DatabaseProvider.PostgreSql,
             $"""
             CREATE TABLE IF NOT EXISTS {tableQualifier}"outbox_messages" (
                 "id"           UUID            NOT NULL,
@@ -316,7 +375,9 @@ public class OutboxTableInitializer : IHostedService
             ct
         );
 
-        await db.Database.ExecuteSqlRawAsync(
+        await ExecuteDdlAsync(
+            db,
+            DatabaseProvider.PostgreSql,
             $"""
             CREATE TABLE IF NOT EXISTS {tableQualifier}"inbox_messages" (
                 "event_id"     UUID            NOT NULL,
@@ -348,7 +409,9 @@ public class OutboxTableInitializer : IHostedService
         var schemaPrefix = !string.IsNullOrWhiteSpace(schema) ? $"{schema}_" : string.Empty;
 
         // Oracle: use EXECUTE IMMEDIATE with exception handling for IF NOT EXISTS
-        await db.Database.ExecuteSqlRawAsync(
+        await ExecuteDdlAsync(
+            db,
+            DatabaseProvider.Oracle,
             $"""
             BEGIN
                 EXECUTE IMMEDIATE '
@@ -369,7 +432,9 @@ public class OutboxTableInitializer : IHostedService
             ct
         );
 
-        await db.Database.ExecuteSqlRawAsync(
+        await ExecuteDdlAsync(
+            db,
+            DatabaseProvider.Oracle,
             $"""
             BEGIN
                 EXECUTE IMMEDIATE '
@@ -381,7 +446,9 @@ public class OutboxTableInitializer : IHostedService
             ct
         );
 
-        await db.Database.ExecuteSqlRawAsync(
+        await ExecuteDdlAsync(
+            db,
+            DatabaseProvider.Oracle,
             $"""
             BEGIN
                 EXECUTE IMMEDIATE '
@@ -398,7 +465,9 @@ public class OutboxTableInitializer : IHostedService
             ct
         );
 
-        await db.Database.ExecuteSqlRawAsync(
+        await ExecuteDdlAsync(
+            db,
+            DatabaseProvider.Oracle,
             $"""
             BEGIN
                 EXECUTE IMMEDIATE '

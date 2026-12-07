@@ -1,5 +1,8 @@
 ﻿using AstraFlow.Mediator;
 using Core.Application.Events;
+using Core.Application.RowLevelSecurity;
+using Core.Domain.RowLevelSecurity;
+using Core.Infrastructure.RowLevelSecurity;
 using MassTransit;
 using Microsoft.Extensions.Logging;
 
@@ -19,14 +22,17 @@ public class IntegrationEventConsumer<TEvent> : IConsumer<TEvent>
 {
     private readonly IPublisher _publisher;
     private readonly ILogger<IntegrationEventConsumer<TEvent>> _logger;
+    private readonly IRlsElevationScope? _rlsElevation;
 
     public IntegrationEventConsumer(
         IPublisher publisher,
-        ILogger<IntegrationEventConsumer<TEvent>> logger
+        ILogger<IntegrationEventConsumer<TEvent>> logger,
+        IRlsElevationScope? rlsElevation = null
     )
     {
         _publisher = publisher;
         _logger = logger;
+        _rlsElevation = rlsElevation;
     }
 
     public async Task Consume(ConsumeContext<TEvent> context)
@@ -37,6 +43,16 @@ public class IntegrationEventConsumer<TEvent> : IConsumer<TEvent>
             message.EventType,
             message.EventId
         );
+
+        using var rlsScope =
+            _rlsElevation?.Begin(
+                RlsElevationReason.BackgroundJob,
+                $"IntegrationEventConsumer.{message.EventType}"
+            )
+            ?? RlsElevationScope.BeginAmbient(
+                RlsElevationReason.BackgroundJob,
+                $"IntegrationEventConsumer.{message.EventType}"
+            );
 
         var notification = new IntegrationEventNotification<TEvent>(message);
         await _publisher.Publish(notification, context.CancellationToken);

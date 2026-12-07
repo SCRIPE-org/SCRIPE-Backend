@@ -17,7 +17,7 @@ public static partial class GuardianTriggerSeeder
         );
         foreach (var sql in GetSqlServerTriggerStatements(schema))
         {
-            await context.Database.ExecuteSqlRawAsync(sql, ct);
+            await context.ExecutePrivilegedDdlAsync(sql, ct);
         }
     }
 

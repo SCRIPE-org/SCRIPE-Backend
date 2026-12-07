@@ -1,4 +1,6 @@
+using Core.Domain.RowLevelSecurity;
 using Core.Infrastructure.Persistence;
+using Core.Infrastructure.RowLevelSecurity;
 using Microsoft.EntityFrameworkCore;
 using Venue.Domain.Entities;
 using Venue.Domain.Interfaces;
@@ -28,6 +30,10 @@ public class GuestReservationAccessRepository
         if (string.IsNullOrWhiteSpace(tokenHash))
             return null;
 
+        using var _ = RlsElevationScope.BeginAmbient(
+            RlsElevationReason.PreAuthLookup,
+            "GuestReservationAccessRepository.GetByTokenHash"
+        );
         return await AsQueryableIgnoreFilters()
             .FirstOrDefaultAsync(x => x.TokenHash == tokenHash, ct);
     }

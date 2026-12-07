@@ -6,6 +6,7 @@ using Core.Application.Idempotency;
 using Core.Domain.Enums;
 using Entitlements.Application.Commands.Subscriptions.ResyncTenantPermissions;
 using Entitlements.Domain.Entities;
+using Entitlements.Application.Abstractions;
 
 namespace Entitlements.Application.Commands.Subscriptions.ResyncTenantPermissions;
 
@@ -16,8 +17,12 @@ namespace Entitlements.Application.Commands.Subscriptions.ResyncTenantPermission
 public sealed record ResyncTenantPermissionsCommand(string TenantId)
     : ICommand,
         IInvalidatesCache,
-        IIdempotentCommand
+        IIdempotentCommand,
+        IPlatformEntitlementsRlsRequest
 {
+    string IPlatformEntitlementsRlsRequest.RequiredPlatformPermission => "subscriptions.assign";
+    bool IPlatformEntitlementsRlsRequest.AllowDuringDrillDown => true;
+
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string[] CachePrefixesToInvalidate =>
         ["Permissions:", "Features:", "Roles:", "Tenant:", "AuthorizedNavigation:"];

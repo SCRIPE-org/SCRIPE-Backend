@@ -1,4 +1,7 @@
 using Core.Application.Abstractions.Compliance;
+using Core.Application.RowLevelSecurity;
+using Core.Domain.RowLevelSecurity;
+using Core.Infrastructure.RowLevelSecurity;
 using Identity.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -8,8 +11,10 @@ namespace Identity.Infrastructure.Compliance;
 /// Identity-backed verifier for DSR subject existence, home-tenant ownership,
 /// and protected-administrator safeguards.
 /// </summary>
-public sealed class IdentityDsrSubjectOwnershipVerifier(IdentityDbContext context)
-    : IDsrSubjectOwnershipVerifier
+public sealed class IdentityDsrSubjectOwnershipVerifier(
+    IdentityDbContext context,
+    IRlsElevationScope? rlsElevation = null
+) : IDsrSubjectOwnershipVerifier
 {
     /// <inheritdoc />
     public async Task<DsrSubjectOwnershipResult> VerifySubjectAsync(
@@ -26,6 +31,16 @@ public sealed class IdentityDsrSubjectOwnershipVerifier(IdentityDbContext contex
                 IsProtectedAdmin: false
             );
         }
+
+        using var rlsScope =
+            rlsElevation?.Begin(
+                RlsElevationReason.ComplianceDsr,
+                "IdentityDsrSubjectOwnershipVerifier.VerifySubject"
+            )
+            ?? RlsElevationScope.BeginAmbient(
+                RlsElevationReason.ComplianceDsr,
+                "IdentityDsrSubjectOwnershipVerifier.VerifySubject"
+            );
 
         if (subjectType == SubjectType.Admin)
         {

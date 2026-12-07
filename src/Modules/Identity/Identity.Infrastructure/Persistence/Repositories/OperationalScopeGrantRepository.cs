@@ -1,4 +1,6 @@
-﻿using Core.Infrastructure.Persistence;
+﻿using Core.Domain.RowLevelSecurity;
+using Core.Infrastructure.Persistence;
+using Core.Infrastructure.RowLevelSecurity;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 using Microsoft.EntityFrameworkCore;
@@ -34,14 +36,18 @@ public sealed class OperationalScopeGrantRepository
             .ToListAsync(ct);
 
     /// <inheritdoc />
-    public Task<bool> HasActiveTenantContextGrantAsync(
+    public async Task<bool> HasActiveTenantContextGrantAsync(
         Guid adminId,
         Guid tenantId,
         CancellationToken ct = default
     )
     {
+        using var rlsScope = RlsElevationScope.BeginAmbient(
+            RlsElevationReason.IdentityResolution,
+            "OperationalScopeGrantRepository.HasActiveTenantContextGrantAsync"
+        );
         var now = DateTime.UtcNow;
-        return DbSet
+        return await DbSet
             .IgnoreQueryFilters()
             .AsNoTracking()
             .AnyAsync(
@@ -69,6 +75,10 @@ public sealed class OperationalScopeGrantRepository
         CancellationToken ct = default
     )
     {
+        using var rlsScope = RlsElevationScope.BeginAmbient(
+            RlsElevationReason.IdentityResolution,
+            "OperationalScopeGrantRepository.GetActiveTenantContextTargetIdsAsync"
+        );
         var now = DateTime.UtcNow;
         return await DbSet
             .IgnoreQueryFilters()

@@ -2,6 +2,8 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Core.Application.RowLevelSecurity;
+using Core.Domain.RowLevelSecurity;
 using Identity.Application.Abstractions;
 using Identity.Application.Services;
 using Identity.Domain.Interfaces;
@@ -21,6 +23,7 @@ public sealed class RestoreDeletedItemCommandHandler
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
     private readonly IDataScopeService? _dataScopeService;
+    private readonly IRlsElevationScope? _rlsElevation;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="RestoreDeletedItemCommandHandler"/> class.
@@ -31,7 +34,8 @@ public sealed class RestoreDeletedItemCommandHandler
         IAdminPermissionCache permissionCache,
         ICurrentUser currentUser,
         ILocalizer localizer,
-        IDataScopeService? dataScopeService = null
+        IDataScopeService? dataScopeService = null,
+        IRlsElevationScope? rlsElevation = null
     )
     {
         _recycleBinRepository = recycleBinRepository;
@@ -40,6 +44,7 @@ public sealed class RestoreDeletedItemCommandHandler
         _currentUser = currentUser;
         _l = localizer;
         _dataScopeService = dataScopeService;
+        _rlsElevation = rlsElevation;
     }
 
     /// <summary>
@@ -82,6 +87,15 @@ public sealed class RestoreDeletedItemCommandHandler
 
             callerTenantId = accessibleTenantIds[0];
         }
+
+        // Elevate ONLY for verified platform super-admins operating across tenants.
+        using var rlsScope =
+            !callerTenantId.HasValue && isProtected
+                ? _rlsElevation?.Begin(
+                    RlsElevationReason.PlatformCrossTenant,
+                    "RestoreDeletedItem.PlatformScope"
+                )
+                : null;
 
         return entityType switch
         {

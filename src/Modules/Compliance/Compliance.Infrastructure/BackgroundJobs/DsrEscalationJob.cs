@@ -2,7 +2,9 @@ using Compliance.Domain.Entities;
 using Compliance.Domain.Enums;
 using Compliance.Domain.Interfaces;
 using Core.Application.Abstractions;
+using Core.Domain.RowLevelSecurity;
 using Core.Infrastructure.BackgroundJobs;
+using Core.Infrastructure.RowLevelSecurity;
 using Microsoft.Extensions.Logging;
 
 namespace Compliance.Infrastructure.BackgroundJobs;
@@ -28,6 +30,11 @@ public class DsrEscalationJob(
 
     public async Task ExecuteAsync(CancellationToken ct = default)
     {
+        using var _ = RlsElevationScope.BeginAmbient(
+            RlsElevationReason.ComplianceDsr,
+            "DsrEscalationJob.Execute",
+            logger
+        );
         var dsrs = await dsrRepo.GetApproachingDeadlineAsync(ct);
         var now = DateTime.UtcNow;
 
@@ -125,6 +132,7 @@ public class DsrEscalationJob(
             {
                 Id = Guid.NewGuid(),
                 DataSubjectRequestId = tracked.Id,
+                TenantId = tracked.TenantId,
                 FromStatus = tracked.Status,
                 ToStatus = tracked.Status, // Status unchanged — this is an audit note only
                 Notes = $"[SLA-ESCALATION-{tier}] {notes}",

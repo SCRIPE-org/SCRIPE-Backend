@@ -5,6 +5,7 @@ using Core.Application.Common;
 using Core.Application.Idempotency;
 using Entitlements.Application.Commands.Features.DirectApplyEditionFeatures;
 using Entitlements.Application.DTOs;
+using Entitlements.Application.Abstractions;
 
 namespace Entitlements.Application.Commands.Features.DirectApplyEditionFeatures;
 
@@ -33,8 +34,11 @@ public sealed record DirectApplyEditionFeaturesCommand(
     Dictionary<string, (string? En, string? Ar)>? DisplayLabelOverrides = null,
     /// <summary>Optional highlight overrides per feature name: featureName â†’ (isHighlight, highlightOrder).</summary>
     Dictionary<string, (bool IsHighlight, int HighlightOrder)>? HighlightOverrides = null
-) : ICommand, IInvalidatesCache, IBlanketRestrictedWrite, IIdempotentCommand
+) : ICommand, IInvalidatesCache, IBlanketRestrictedWrite, IIdempotentCommand,
+        IPlatformEntitlementsRlsRequest
 {
+    string IPlatformEntitlementsRlsRequest.RequiredPlatformPermission => "editions.update";
+
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string[] CachePrefixesToInvalidate =>
         ["Editions:", "EditionVersions:", "Features:", "AuthorizedNavigation:"];

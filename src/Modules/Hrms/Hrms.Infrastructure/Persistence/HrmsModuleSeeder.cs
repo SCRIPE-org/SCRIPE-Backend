@@ -2,6 +2,7 @@ using System.Globalization;
 using Core.Application.Abstractions;
 using Core.Domain.Enums;
 using Core.Infrastructure.Architecture;
+using Core.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -34,7 +35,11 @@ public class HrmsModuleSeeder : IModuleSeeder
         if (context.Database.IsRelational())
         {
             logger.LogInformation("Applying pending Hrms migrations...");
-            await context.Database.MigrateAsync(ct);
+            await MigratorDbContextFactory.EnsureSchemaAndMigrateAsync(
+                scope.ServiceProvider,
+                context,
+                ct
+            );
         }
 
         var sequenceGenerator = scope.ServiceProvider.GetService<ISequenceGenerator>();

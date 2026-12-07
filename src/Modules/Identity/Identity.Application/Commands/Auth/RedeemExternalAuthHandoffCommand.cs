@@ -1,3 +1,4 @@
+using Identity.Application.Abstractions;
 using AstraFlow.Mediator;
 using Core.Application.Caching;
 using Core.Application.Common;
@@ -23,7 +24,8 @@ public sealed record RedeemExternalAuthHandoffCommand(
     : ICommand<ExternalAuthHandoffResultDto>,
         IInvalidatesCache,
         IIdempotentCommand,
-        IContainsSecretsInResponse
+        IContainsSecretsInResponse,
+    IPreAuthRlsRequest
 {
     /// <summary>Gets the idempotency key for this request (single-use ticket never replays).</summary>
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();

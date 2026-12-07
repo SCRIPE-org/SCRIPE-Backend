@@ -205,6 +205,7 @@ public sealed class AnalyticsAndInvoiceExportFlsTests
                 new InvoiceLineItem
                 {
                     InvoiceId = InvoiceId,
+                    TenantId = TenantId,
                     Description = "Enterprise Tier Seat Pack",
                     Quantity = 10,
                     UnitPrice = 100m,

@@ -1,7 +1,9 @@
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
+using Core.Domain.RowLevelSecurity;
 using Core.Infrastructure.Persistence;
+using Core.Infrastructure.RowLevelSecurity;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 using Identity.Domain.Specifications;
@@ -28,8 +30,10 @@ public class RefreshTokenRepository : Repository<RefreshToken, Guid>, IRefreshTo
     /// <inheritdoc />
     public async Task<RefreshToken?> GetByTokenAsync(string token, CancellationToken ct = default)
     {
+        using var _ = BeginPreAuth(nameof(GetByTokenAsync));
         var hashedToken = HashToken(token);
         return await AsNoTracking()
+            .IgnoreQueryFilters()
             .Where(new RefreshTokenByTokenSpec(hashedToken))
             .FirstOrDefaultAsync(ct);
     }
@@ -45,7 +49,8 @@ public class RefreshTokenRepository : Repository<RefreshToken, Guid>, IRefreshTo
         var now = DateTime.UtcNow;
         var hashedReplacement = replacedByToken is null ? null : HashToken(replacedByToken);
         var changed = await _context
-            .RefreshTokens.Where(token =>
+            .RefreshTokens.IgnoreQueryFilters()
+            .Where(token =>
                 token.Id == tokenId && token.RevokedAt == null && token.ExpiresAt > now
             )
             .ExecuteUpdateAsync(
@@ -69,6 +74,7 @@ public class RefreshTokenRepository : Repository<RefreshToken, Guid>, IRefreshTo
     )
     {
         var tokens = await AsQueryable()
+            .IgnoreQueryFilters()
             .Where(new RefreshTokenNonRevokedByUserSpec(userId))
             .ToListAsync(ct);
 
@@ -86,6 +92,7 @@ public class RefreshTokenRepository : Repository<RefreshToken, Guid>, IRefreshTo
     )
     {
         var tokens = await AsQueryable()
+            .IgnoreQueryFilters()
             .Where(rt =>
                 (rt.AdminId == adminId || rt.ImpersonatorAdminId == adminId) && rt.RevokedAt == null
             )
@@ -100,8 +107,13 @@ public class RefreshTokenRepository : Repository<RefreshToken, Guid>, IRefreshTo
     /// <inheritdoc />
     public async Task CleanupExpiredAsync(CancellationToken ct = default)
     {
+        using var _ = RlsElevationScope.BeginAmbient(
+            RlsElevationReason.BackgroundJob,
+            "RefreshTokenRepository.CleanupExpiredAsync"
+        );
         var cutoff = DateTime.UtcNow.AddDays(-30);
         var expired = await AsQueryable()
+            .IgnoreQueryFilters()
             .Where(new RefreshTokenExpiredBeforeSpec(cutoff))
             .ToListAsync(ct);
 
@@ -115,6 +127,7 @@ public class RefreshTokenRepository : Repository<RefreshToken, Guid>, IRefreshTo
     )
     {
         return await AsNoTracking()
+            .IgnoreQueryFilters()
             .Where(new RefreshTokenActiveByAdminSpec(adminId))
             .OrderByDescending(rt => rt.CreatedAt)
             .ToListAsync(ct);
@@ -127,6 +140,7 @@ public class RefreshTokenRepository : Repository<RefreshToken, Guid>, IRefreshTo
     )
     {
         return await AsQueryable()
+            .IgnoreQueryFilters()
             .Where(new RefreshTokenActiveByAdminSpec(adminId))
             .OrderBy(rt => rt.CreatedAt)
             .ToListAsync(ct);
@@ -139,6 +153,7 @@ public class RefreshTokenRepository : Repository<RefreshToken, Guid>, IRefreshTo
     )
     {
         return await AsNoTracking()
+            .IgnoreQueryFilters()
             .Where(new RefreshTokenActiveByUserSpec(userId))
             .OrderByDescending(rt => rt.CreatedAt)
             .ToListAsync(ct);
@@ -151,6 +166,7 @@ public class RefreshTokenRepository : Repository<RefreshToken, Guid>, IRefreshTo
     )
     {
         return await AsQueryable()
+            .IgnoreQueryFilters()
             .Where(new RefreshTokenActiveByUserSpec(userId))
             .OrderBy(rt => rt.CreatedAt)
             .ToListAsync(ct);
@@ -166,6 +182,7 @@ public class RefreshTokenRepository : Repository<RefreshToken, Guid>, IRefreshTo
     {
         var hashedToken = HashToken(exceptToken);
         var tokens = await AsQueryable()
+            .IgnoreQueryFilters()
             .Where(new RefreshTokenNonRevokedByAdminSpec(adminId))
             .Where(rt => rt.Token != hashedToken)
             .ToListAsync(ct);
@@ -186,6 +203,7 @@ public class RefreshTokenRepository : Repository<RefreshToken, Guid>, IRefreshTo
     {
         var hashedToken = HashToken(exceptToken);
         var tokens = await AsQueryable()
+            .IgnoreQueryFilters()
             .Where(new RefreshTokenNonRevokedByUserSpec(userId))
             .Where(rt => rt.Token != hashedToken)
             .ToListAsync(ct);
@@ -212,4 +230,10 @@ public class RefreshTokenRepository : Repository<RefreshToken, Guid>, IRefreshTo
         var bytes = SHA256.HashData(Encoding.UTF8.GetBytes(token));
         return Convert.ToHexString(bytes).ToLowerInvariant();
     }
+
+    private static IDisposable BeginPreAuth(string operation) =>
+        RlsElevationScope.BeginAmbient(
+            RlsElevationReason.PreAuthLookup,
+            $"RefreshTokenRepository.{operation}"
+        );
 }

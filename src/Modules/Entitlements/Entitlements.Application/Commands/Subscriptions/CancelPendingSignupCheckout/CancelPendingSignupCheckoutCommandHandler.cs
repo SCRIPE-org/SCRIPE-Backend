@@ -3,7 +3,9 @@ using Core.Application.Abstractions;
 using Core.Application.Abstractions.Payment;
 using Core.Application.Common;
 using Core.Application.Idempotency;
+using Core.Application.RowLevelSecurity;
 using Core.Domain.Enums;
+using Core.Domain.RowLevelSecurity;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.Services;
 using Entitlements.Domain.Entities;
@@ -45,6 +47,8 @@ public sealed class CancelPendingSignupCheckoutCommandHandler
     private readonly IEntitlementsUnitOfWork _unitOfWork;
     private readonly ILogger<CancelPendingSignupCheckoutCommandHandler> _logger;
     private readonly ITenantInfoResolver? _tenantInfoResolver;
+    private readonly ICurrentUser? _currentUser;
+    private readonly IRlsElevationScope? _rlsElevation;
 
     public CancelPendingSignupCheckoutCommandHandler(
         ISubscriptionRepository subscriptionRepo,
@@ -52,7 +56,9 @@ public sealed class CancelPendingSignupCheckoutCommandHandler
         IIdEncryptionService idEncryption,
         IEntitlementsUnitOfWork unitOfWork,
         ILogger<CancelPendingSignupCheckoutCommandHandler> logger,
-        ITenantInfoResolver? tenantInfoResolver = null
+        ITenantInfoResolver? tenantInfoResolver = null,
+        ICurrentUser? currentUser = null,
+        IRlsElevationScope? rlsElevation = null
     )
     {
         _subscriptionRepo = subscriptionRepo;
@@ -61,6 +67,8 @@ public sealed class CancelPendingSignupCheckoutCommandHandler
         _unitOfWork = unitOfWork;
         _logger = logger;
         _tenantInfoResolver = tenantInfoResolver;
+        _currentUser = currentUser;
+        _rlsElevation = rlsElevation;
     }
 
     public async Task<Result> Handle(
@@ -74,6 +82,12 @@ public sealed class CancelPendingSignupCheckoutCommandHandler
             var subId = _idEncryption.TryDecrypt(request.SubscriptionId);
             if (subId.HasValue)
             {
+                using var rlsScope = _currentUser?.IsAuthenticated == true
+                    ? null
+                    : _rlsElevation?.Begin(
+                        RlsElevationReason.PreAuthLookup,
+                        "CancelPendingSignupCheckoutCommandHandler.Handle"
+                    );
                 var sub = await _subscriptionRepo.GetByIdAsync(subId.Value, ct);
                 if (
                     sub != null

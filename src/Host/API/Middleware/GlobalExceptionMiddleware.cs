@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json;
 using Core.Application.Common;
+using Core.Domain.Exceptions;
 using FluentValidation;
 
 namespace API.Middleware;
@@ -63,6 +64,11 @@ public class GlobalExceptionMiddleware
                 "Validation failed",
                 validationEx.Errors.Select(e => e.ErrorMessage)
             ),
+            TenantIsolationViolationException => new ErrorResponse(
+                (int)HttpStatusCode.Forbidden,
+                Core.Application.Localization.ErrorCodes.TenantIsolationViolation,
+                ResolveTenantIsolationMessage(context)
+            ),
             UnauthorizedAccessException => new ErrorResponse(
                 (int)HttpStatusCode.Unauthorized,
                 Core.Application.Localization.ErrorCodes.Unauthorized,
@@ -88,6 +94,28 @@ public class GlobalExceptionMiddleware
 
         context.Response.StatusCode = response.StatusCode;
         await context.Response.WriteAsync(JsonSerializer.Serialize(response, JsonOptions));
+    }
+
+    private static string ResolveTenantIsolationMessage(HttpContext context)
+    {
+        const string key = "errors.auth.tenantIsolationViolation";
+        const string defaultMessage =
+            "Access denied: tenant isolation policy prevented this action.";
+        var localizer =
+            context.RequestServices?.GetService<Core.Application.Localization.ILocalizer>();
+        if (localizer is not null)
+        {
+            var localized = localizer[key];
+            if (
+                !string.IsNullOrWhiteSpace(localized)
+                && !string.Equals(localized, key, StringComparison.Ordinal)
+            )
+            {
+                return localized;
+            }
+        }
+
+        return defaultMessage;
     }
 
     /// <summary>

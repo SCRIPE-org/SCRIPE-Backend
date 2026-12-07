@@ -2,6 +2,7 @@ using Core.Application.Abstractions;
 using Core.Application.Helpers;
 using Core.Domain.ReferenceData;
 using Core.Infrastructure.Architecture;
+using Core.Infrastructure.Database;
 using CRM.Infrastructure.Persistence.Seeding;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -40,7 +41,11 @@ public class CRMModuleSeeder : IModuleSeeder
         if (context.Database.IsRelational())
         {
             logger.LogInformation("Applying pending CRM migrations...");
-            await context.Database.MigrateAsync(ct);
+            await MigratorDbContextFactory.EnsureSchemaAndMigrateAsync(
+                scope.ServiceProvider,
+                context,
+                ct
+            );
         }
 
         var tenantResolver = scope.ServiceProvider.GetService<ITenantInfoResolver>();

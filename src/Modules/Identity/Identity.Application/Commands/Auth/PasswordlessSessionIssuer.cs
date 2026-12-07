@@ -154,6 +154,7 @@ internal sealed class PasswordlessSessionIssuer
             {
                 Id = Guid.NewGuid(),
                 AdminId = admin.Id,
+                TenantId = admin.TenantId,
                 Token = refreshTokenValue,
                 CreatedAt = now,
                 ExpiresAt = refreshExpiry,

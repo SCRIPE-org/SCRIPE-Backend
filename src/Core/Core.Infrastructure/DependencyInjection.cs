@@ -6,6 +6,7 @@ using Core.Application.Authorization;
 using Core.Application.DataExchange;
 using Core.Application.Events;
 using Core.Application.Idempotency;
+using Core.Application.RowLevelSecurity;
 using Core.Application.Services;
 using Core.Domain.Abstractions;
 using Core.Infrastructure.Architecture;
@@ -19,6 +20,8 @@ using Core.Infrastructure.Localization;
 using Core.Infrastructure.Locking;
 using Core.Infrastructure.Outbox;
 using Core.Infrastructure.Persistence;
+using Core.Infrastructure.RowLevelSecurity;
+using Core.Infrastructure.RowLevelSecurity.Provisioning;
 using Core.Infrastructure.Sagas;
 using Core.Infrastructure.Security;
 using Core.Infrastructure.Services;
@@ -62,6 +65,35 @@ public static class DependencyInjection
         // Safe because it resolves scoped IAuditService lazily via IServiceScopeFactory per invocation
         services.AddSingleton<AuditableEntityInterceptor>();
         services.AddSingleton<AuditableEntityTransactionInterceptor>();
+
+        // Register Multi-DB Row-Level Security options, scoped context/interceptors, provisioner, and startup role verifier
+        services.Configure<DatabaseOptions>(options =>
+        {
+            configuration.GetSection(DatabaseOptions.SectionName).Bind(options);
+            if (string.IsNullOrEmpty(options.ConnectionString))
+            {
+                options.ConnectionString =
+                    configuration.GetConnectionString("DefaultConnection") ?? "";
+            }
+        });
+        services.Configure<RowLevelSecurityOptions>(
+            configuration.GetSection(RowLevelSecurityOptions.SectionName)
+        );
+        services.TryAddSingleton<RlsDbContextRegistry>();
+        services.TryAddSingleton<RlsPolicyRegistry>();
+        services.TryAddSingleton<IRlsPolicyProvisioner, RlsPolicyProvisioner>();
+        services.TryAddSingleton<RlsVerificationProbe>();
+        services.TryAddSingleton<IRlsElevationScope, RlsElevationScope>();
+        services.TryAddScoped<IRlsContextAccessor, RlsSessionContextAccessor>();
+        services.TryAddScoped<RlsSessionStateTracker>();
+        services.TryAddScoped<TenantWriteGuardInterceptor>();
+        services.TryAddScoped<RlsDbConnectionInterceptor>();
+        services.TryAddScoped<RlsDbTransactionInterceptor>();
+        services.TryAddScoped<RlsDbCommandInterceptor>();
+        services.TryAddSingleton<RlsRuntimeRoleVerifier>();
+        services.AddHostedService<RlsRuntimeRoleVerifier>(sp =>
+            sp.GetRequiredService<RlsRuntimeRoleVerifier>()
+        );
 
         // Register ID Encryption Service
         services.Configure<IdEncryptionOptions>(
@@ -205,10 +237,15 @@ public static class DependencyInjection
             )
         );
 
-        // Register default DatabaseOptions from configuration.
+        // Register default DatabaseOptions from configuration (preserving ConnectionStrings:DefaultConnection fallback).
         // Module-specific AddModuleDatabase<T> registers keyed overrides.
         var defaultDbOptions = new DatabaseOptions();
         configuration.GetSection(DatabaseOptions.SectionName).Bind(defaultDbOptions);
+        if (string.IsNullOrEmpty(defaultDbOptions.ConnectionString))
+        {
+            defaultDbOptions.ConnectionString =
+                configuration.GetConnectionString("DefaultConnection") ?? "";
+        }
         services.AddSingleton(defaultDbOptions);
 
         // Register Data Scope Service (for permission-based data access control)
@@ -561,11 +598,9 @@ public static class DependencyInjection
         }
 
         // ── Outbox Pattern ──
+        // OutboxTableInitializer runs canonically once during PostBuildInitialization.InitializeDatabaseSchemasAsync().
         services.AddSingleton<OutboxContextRegistry>();
         services.AddSingleton<OutboxTableInitializer>();
-        services.AddHostedService<OutboxTableInitializer>(sp =>
-            sp.GetRequiredService<OutboxTableInitializer>()
-        );
         services.AddScoped<OutboxProcessorJob>();
         services.AddScoped<IAutoRegisteredJob>(sp => sp.GetRequiredService<OutboxProcessorJob>());
         services.AddScoped<OutboxCleanupJob>();

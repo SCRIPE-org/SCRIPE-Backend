@@ -2,6 +2,8 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Core.Application.RowLevelSecurity;
+using Core.Domain.RowLevelSecurity;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
 using OpenIddict.Abstractions;
@@ -21,6 +23,7 @@ public sealed class DeleteOAuthApplicationCommandHandler
     private readonly ILocalizer _l;
     private readonly IOAuthApplicationRepository _repository;
     private readonly IIdentityUnitOfWork _unitOfWork;
+    private readonly IRlsElevationScope? _rlsElevation;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="DeleteOAuthApplicationCommandHandler"/> class.
@@ -32,7 +35,8 @@ public sealed class DeleteOAuthApplicationCommandHandler
         IIdEncryptionService idEncryption,
         ILocalizer localizer,
         IOAuthApplicationRepository repository,
-        IIdentityUnitOfWork unitOfWork
+        IIdentityUnitOfWork unitOfWork,
+        IRlsElevationScope? rlsElevation = null
     )
     {
         _applicationManager = applicationManager;
@@ -42,6 +46,7 @@ public sealed class DeleteOAuthApplicationCommandHandler
         _l = localizer;
         _repository = repository;
         _unitOfWork = unitOfWork;
+        _rlsElevation = rlsElevation;
     }
 
     /// <summary>
@@ -64,27 +69,36 @@ public sealed class DeleteOAuthApplicationCommandHandler
         if (customApp == null)
             return Result.Failure(Error.NotFound("NotFound", _l.NotFound("oauthApplication")));
 
-        var application = await _applicationManager.FindByIdAsync(id.ToString(), ct);
-        if (application == null)
-            return Result.Failure(Error.NotFound("NotFound", _l.NotFound("oauthApplication")));
-
-        // Revoke all authorizations and tokens BEFORE deleting the application
-        var appId = await _applicationManager.GetIdAsync(application, ct);
-        if (!string.IsNullOrEmpty(appId))
-        {
-            await foreach (
-                var authorization in _authorizationManager.FindByApplicationIdAsync(appId, ct)
+        // OpenIddict's EF Core stores are classified as PlatformOnly. Elevate ONLY after
+        // tenant ownership on customApp has been verified above.
+        using (
+            _rlsElevation?.Begin(
+                RlsElevationReason.PlatformCrossTenant,
+                "DeleteOAuthApplication.OpenIddictStore"
             )
-            {
-                await _authorizationManager.DeleteAsync(authorization, ct);
-            }
-            await foreach (var token in _tokenManager.FindByApplicationIdAsync(appId, ct))
-            {
-                await _tokenManager.DeleteAsync(token, ct);
-            }
-        }
+        )
+        {
+            var application = await _applicationManager.FindByIdAsync(id.ToString(), ct);
+            if (application == null)
+                return Result.Failure(Error.NotFound("NotFound", _l.NotFound("oauthApplication")));
 
-        await _applicationManager.DeleteAsync(application, ct);
+            var appId = await _applicationManager.GetIdAsync(application, ct);
+            if (!string.IsNullOrEmpty(appId))
+            {
+                await foreach (
+                    var authorization in _authorizationManager.FindByApplicationIdAsync(appId, ct)
+                )
+                {
+                    await _authorizationManager.DeleteAsync(authorization, ct);
+                }
+                await foreach (var token in _tokenManager.FindByApplicationIdAsync(appId, ct))
+                {
+                    await _tokenManager.DeleteAsync(token, ct);
+                }
+            }
+
+            await _applicationManager.DeleteAsync(application, ct);
+        }
 
         _repository.Delete(customApp);
 

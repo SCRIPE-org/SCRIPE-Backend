@@ -3,6 +3,7 @@ using Academy.Infrastructure.Services;
 using Core.Application.Abstractions;
 using Core.Domain.Enums;
 using Core.Infrastructure.Architecture;
+using Core.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -27,8 +28,15 @@ public class AcademyModuleSeeder : IModuleSeeder
         using var scope = serviceProvider.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<AcademyDbContext>();
 
-        logger.LogInformation("Applying pending Academy migrations...");
-        await context.Database.MigrateAsync(ct);
+        if (context.Database.IsRelational())
+        {
+            logger.LogInformation("Applying pending Academy migrations...");
+            await MigratorDbContextFactory.EnsureSchemaAndMigrateAsync(
+                scope.ServiceProvider,
+                context,
+                ct
+            );
+        }
 
         var sequenceGenerator = scope.ServiceProvider.GetService<ISequenceGenerator>();
         if (sequenceGenerator is not null)

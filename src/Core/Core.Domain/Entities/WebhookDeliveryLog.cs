@@ -23,6 +23,13 @@ public class WebhookDeliveryLog
     public Guid SubscriptionId { get; set; }
 
     /// <summary>
+    /// Denormalized owning tenant identifier mirrored from <see cref="WebhookSubscription.TenantId"/>
+    /// for direct B-tree indexed Row-Level Security enforcement without joining subscriptions.
+    /// Null means a platform-owned subscription delivery log.
+    /// </summary>
+    public Guid? TenantId { get; set; }
+
+    /// <summary>
     /// Correlation ID — same for all retry attempts of a single event dispatch.
     /// Enables receivers to deduplicate retries. Sent as X-Webhook-Delivery header.
     /// Encrypted via IIdEncryptionService when exposed in API responses.

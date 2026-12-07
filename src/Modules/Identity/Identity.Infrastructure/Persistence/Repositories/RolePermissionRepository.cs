@@ -29,7 +29,6 @@ public class RolePermissionRepository : IRolePermissionRepository
     {
         return await _context
             .RolePermissions.AsNoTracking()
-            .IgnoreQueryFilters() // Get ALL (Active + Deleted) to manage state correctly
             .Where(new RolePermissionByRoleSpec(roleId))
             .ToListAsync(ct);
     }
@@ -42,8 +41,10 @@ public class RolePermissionRepository : IRolePermissionRepository
     )
     {
         return await _context
-            .RolePermissions.IgnoreQueryFilters()
-            .FirstOrDefaultAsync(rp => rp.RoleId == roleId && rp.PermissionId == permissionId, ct);
+            .RolePermissions.FirstOrDefaultAsync(
+                rp => rp.RoleId == roleId && rp.PermissionId == permissionId,
+                ct
+            );
     }
 
     /// <inheritdoc />

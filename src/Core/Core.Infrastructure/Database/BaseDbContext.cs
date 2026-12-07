@@ -86,6 +86,17 @@ public abstract class BaseDbContext : DbContext
     /// </summary>
     internal bool OwnsOutboxMigrations => IncludeOutboxInMigrations;
 
+    /// <summary>
+    /// Exposes the logical module name for internal infrastructure orchestration
+    /// (migrator DbContext factory, outbox initialization, and RLS write-guard lookups).
+    /// </summary>
+    internal string? ResolvedModuleName => ModuleName;
+
+    /// <summary>
+    /// Exposes the bound <see cref="DatabaseOptions"/> instance for internal infrastructure orchestration.
+    /// </summary>
+    internal DatabaseOptions ResolvedDatabaseOptions => _databaseOptions;
+
     // ══════════════════════════════════════════════════════════════
     // Provider & Schema Detection
     // ══════════════════════════════════════════════════════════════
@@ -405,27 +416,115 @@ public abstract class BaseDbContext : DbContext
         if (string.IsNullOrWhiteSpace(schema))
             return;
 
-#pragma warning disable EF1002 // schema validated by SqlIdentifier above
-        if (Provider == DatabaseProvider.PostgreSql)
+        string? ddlSql = Provider switch
         {
-            await Database.ExecuteSqlRawAsync(
-                $"CREATE SCHEMA IF NOT EXISTS \"{schema}\";",
-                cancellationToken
-            );
-        }
-        else if (Provider == DatabaseProvider.SqlServer)
-        {
-            await Database.ExecuteSqlRawAsync(
-                $"""
+            DatabaseProvider.PostgreSql => $"CREATE SCHEMA IF NOT EXISTS \"{schema}\";",
+            DatabaseProvider.SqlServer => $"""
                 IF NOT EXISTS (SELECT * FROM sys.schemas WHERE name = '{schema}')
                 BEGIN
                     EXEC('CREATE SCHEMA [{schema}]')
                 END
                 """,
-                cancellationToken
-            );
+            _ => null,
+        };
+
+        if (string.IsNullOrWhiteSpace(ddlSql))
+            return;
+
+        // Prefer privileged MigrationConnectionString for DDL when configured so least-privilege
+        // runtime roles (e.g., scripe_app) never need CREATE privilege on the database.
+        var migrationConnStr = _databaseOptions.GetMigrationConnectionString(ModuleName);
+        var runtimeConnStr = _databaseOptions.GetConnectionString(ModuleName);
+        if (
+            !string.IsNullOrWhiteSpace(migrationConnStr)
+            && !string.Equals(migrationConnStr, runtimeConnStr, StringComparison.Ordinal)
+        )
+        {
+            await using var conn =
+                RowLevelSecurity.Provisioning.RlsPolicyProvisioner.CreatePrivilegedConnection(
+                    Provider,
+                    migrationConnStr
+                );
+            await conn.OpenAsync(cancellationToken);
+            await using var cmd = conn.CreateCommand();
+            cmd.CommandText = ddlSql;
+            await cmd.ExecuteNonQueryAsync(cancellationToken);
+            return;
         }
+
+        try
+        {
+#pragma warning disable EF1002 // schema validated by SqlIdentifier above
+            await Database.ExecuteSqlRawAsync(ddlSql, cancellationToken);
 #pragma warning restore EF1002
+        }
+        catch (Exception ex) when (IsLeastPrivilegeDdlDenied(ex))
+        {
+            // Runtime connects as a least-privilege RLS role without MigrationConnectionString;
+            // schemas are expected to be pre-provisioned via migrations / DBA runbook.
+        }
+    }
+
+    /// <summary>
+    /// Executes an idempotent DDL statement using the module's privileged
+    /// <see cref="DatabaseOptions.GetMigrationConnectionString"/> when configured and distinct from
+    /// the runtime connection string, falling back to this context's database connection otherwise.
+    /// </summary>
+    public async Task ExecutePrivilegedDdlAsync(
+        string ddlSql,
+        CancellationToken cancellationToken = default
+    )
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(ddlSql);
+
+        var migrationConnStr = _databaseOptions.GetMigrationConnectionString(ModuleName);
+        var runtimeConnStr = Database.IsRelational()
+            ? Database.GetConnectionString() ?? _databaseOptions.GetConnectionString(ModuleName)
+            : _databaseOptions.GetConnectionString(ModuleName);
+
+        if (
+            Database.IsRelational()
+            && !string.IsNullOrWhiteSpace(migrationConnStr)
+            && !string.Equals(migrationConnStr, runtimeConnStr, StringComparison.Ordinal)
+            && !(Database.ProviderName?.Contains("Sqlite", StringComparison.OrdinalIgnoreCase) == true)
+        )
+        {
+            await using var conn =
+                RowLevelSecurity.Provisioning.RlsPolicyProvisioner.CreatePrivilegedConnection(
+                    Provider,
+                    migrationConnStr
+                );
+            await conn.OpenAsync(cancellationToken);
+            await using var cmd = conn.CreateCommand();
+            cmd.CommandText = ddlSql;
+            await cmd.ExecuteNonQueryAsync(cancellationToken);
+            return;
+        }
+
+#pragma warning disable EF1002 // Callers supply vetted internal DDL statements (triggers, schemas, outbox tables)
+        await Database.ExecuteSqlRawAsync(ddlSql, cancellationToken);
+#pragma warning restore EF1002
+    }
+
+    public static bool IsLeastPrivilegeDdlDenied(Exception ex)
+    {
+        var current = ex;
+        while (current is not null)
+        {
+            var msg = current.Message;
+            if (
+                msg.Contains("42501", StringComparison.OrdinalIgnoreCase)
+                || msg.Contains("permission denied", StringComparison.OrdinalIgnoreCase)
+                || msg.Contains("ORA-01031", StringComparison.OrdinalIgnoreCase)
+                || msg.Contains("CREATE SCHEMA permission denied", StringComparison.OrdinalIgnoreCase)
+                || msg.Contains("CREATE TABLE permission denied", StringComparison.OrdinalIgnoreCase)
+            )
+            {
+                return true;
+            }
+            current = current.InnerException;
+        }
+        return false;
     }
 
     /// <summary>

@@ -33,6 +33,12 @@ public static class DependencyInjection
         // Required for AssignEditionSelfServiceCommandHandler composition pattern
         services.AddScoped<AssignEditionCommandHandler>();
 
+        // Explicit Platform-Admin RLS elevation pipeline behavior for StrictTenant Entitlements CRUD
+        services.AddTransient(
+            typeof(AstraFlow.Mediator.IPipelineBehavior<,>),
+            typeof(Entitlements.Application.Behaviors.PlatformEntitlementsRlsElevationBehavior<,>)
+        );
+
         // Webhook Orchestrator — shared post-verification processing pipeline for all gateways
         // NOTE: Also registered in Infrastructure DI. This ensures it's available even in
         // application-layer tests that don't load the Infrastructure layer.

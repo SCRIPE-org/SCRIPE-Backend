@@ -4,7 +4,9 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Events;
 using Core.Application.Localization;
+using Core.Application.RowLevelSecurity;
 using Core.Domain.Events;
+using Core.Domain.RowLevelSecurity;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.Commands.Connect.ProcessConnectWebhook;
 using Entitlements.Application.Constants;
@@ -35,6 +37,7 @@ public sealed class ProcessConnectWebhookCommandHandler
 
     private readonly ILocalizer _localizer;
     private readonly ILogger<ProcessConnectWebhookCommandHandler> _logger;
+    private readonly IRlsElevationScope? _rlsElevation;
 
     public ProcessConnectWebhookCommandHandler(
         ITenantStripeAccountRepository accountRepo,
@@ -47,7 +50,8 @@ public sealed class ProcessConnectWebhookCommandHandler
         IEntitlementsUnitOfWork unitOfWork,
         IPublisher publisher,
         ILocalizer localizer,
-        ILogger<ProcessConnectWebhookCommandHandler> logger
+        ILogger<ProcessConnectWebhookCommandHandler> logger,
+        IRlsElevationScope? rlsElevation = null
     )
     {
         _accountRepo = accountRepo;
@@ -61,6 +65,7 @@ public sealed class ProcessConnectWebhookCommandHandler
         _publisher = publisher;
         _localizer = localizer;
         _logger = logger;
+        _rlsElevation = rlsElevation;
     }
 
     public async Task<Result> Handle(ProcessConnectWebhookCommand request, CancellationToken ct)
@@ -72,6 +77,12 @@ public sealed class ProcessConnectWebhookCommandHandler
 
         if (webhookEvent == null)
             return Error.Validation(_localizer["stripeConnect.invalidWebhookSignature"]);
+
+        // Elevate strictly AFTER HMAC signature verification succeeds (parity with Stripe & Paymob).
+        using var rlsScope = _rlsElevation?.Begin(
+            RlsElevationReason.WebhookIngress,
+            "ProcessConnectWebhookCommandHandler.Handle"
+        );
 
         _logger.LogInformation(
             "Processing Connect webhook: {EventType} ({EventId})",
