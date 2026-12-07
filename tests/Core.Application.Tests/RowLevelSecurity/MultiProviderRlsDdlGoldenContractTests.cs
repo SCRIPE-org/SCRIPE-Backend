@@ -50,8 +50,16 @@ public sealed partial class MultiProviderRlsDdlGoldenContractTests
             Assert.Contains("STABLE", stmt.Sql, StringComparison.Ordinal);
             Assert.Contains("PARALLEL SAFE", stmt.Sql, StringComparison.Ordinal);
             Assert.Contains("SET search_path = ''", stmt.Sql, StringComparison.Ordinal);
-            Assert.DoesNotContain("pg_catalog.nullif", stmt.Sql, StringComparison.OrdinalIgnoreCase);
-            Assert.DoesNotContain("pg_catalog.coalesce", stmt.Sql, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain(
+                "pg_catalog.nullif",
+                stmt.Sql,
+                StringComparison.OrdinalIgnoreCase
+            );
+            Assert.DoesNotContain(
+                "pg_catalog.coalesce",
+                stmt.Sql,
+                StringComparison.OrdinalIgnoreCase
+            );
 
             if (helperTarget != "core.rls_bypass_active()")
             {
@@ -70,13 +78,24 @@ public sealed partial class MultiProviderRlsDdlGoldenContractTests
             StringComparison.Ordinal
         );
         Assert.True(revokePublicIdx >= 0, "Bootstrap grants must revoke core.rls_*() from PUBLIC.");
-        Assert.True(grantExecIdx > revokePublicIdx, "REVOKE FROM PUBLIC must precede GRANT EXECUTE.");
+        Assert.True(
+            grantExecIdx > revokePublicIdx,
+            "REVOKE FROM PUBLIC must precede GRANT EXECUTE."
+        );
         Assert.Contains("ARRAY['anon', 'authenticated']", grantsStmt.Sql, StringComparison.Ordinal);
 
         // Verify public."__EFMigrationsHistory" lockdown statement is present
         var efHistStmt = Assert.Single(bootstrap, s => s.Category == "MigrationsLockdown");
-        Assert.Contains("public.\"__EFMigrationsHistory\"", efHistStmt.Sql, StringComparison.Ordinal);
-        Assert.Contains("REVOKE ALL ON TABLE public.\"__EFMigrationsHistory\"", efHistStmt.Sql, StringComparison.Ordinal);
+        Assert.Contains(
+            "public.\"__EFMigrationsHistory\"",
+            efHistStmt.Sql,
+            StringComparison.Ordinal
+        );
+        Assert.Contains(
+            "REVOKE ALL ON TABLE public.\"__EFMigrationsHistory\"",
+            efHistStmt.Sql,
+            StringComparison.Ordinal
+        );
         Assert.Contains("ENABLE ROW LEVEL SECURITY", efHistStmt.Sql, StringComparison.Ordinal);
 
         // Verify all 22 modules on PostgreSQL generate ENABLE + FORCE + 4 per-operation policies with InitPlan scalar subselects
@@ -112,8 +131,16 @@ public sealed partial class MultiProviderRlsDdlGoldenContractTests
                 Assert.Contains("CREATE POLICY \"rls_insert\"", stmt.Sql, StringComparison.Ordinal);
                 Assert.Contains("CREATE POLICY \"rls_update\"", stmt.Sql, StringComparison.Ordinal);
                 Assert.Contains("CREATE POLICY \"rls_delete\"", stmt.Sql, StringComparison.Ordinal);
-                Assert.Contains("(SELECT \"core\".rls_is_bypass())", stmt.Sql, StringComparison.Ordinal);
-                Assert.DoesNotContain("= ANY((SELECT", stmt.Sql, StringComparison.OrdinalIgnoreCase);
+                Assert.Contains(
+                    "(SELECT \"core\".rls_is_bypass())",
+                    stmt.Sql,
+                    StringComparison.Ordinal
+                );
+                Assert.DoesNotContain(
+                    "= ANY((SELECT",
+                    stmt.Sql,
+                    StringComparison.OrdinalIgnoreCase
+                );
             }
         }
 
@@ -129,7 +156,11 @@ public sealed partial class MultiProviderRlsDdlGoldenContractTests
         // Check CustomFields (CustomField has IsGloballyAvailable flag) and Identity (Role has tenant_id IS NULL)
         using (
             var cfCtx = RlsTableTaxonomyCoverageTests.CreateDbContextFromFactory(
-                RlsTableTaxonomyCoverageTests.ResolveFactoryType(factories, "CustomFields", "PostgreSql")!
+                RlsTableTaxonomyCoverageTests.ResolveFactoryType(
+                    factories,
+                    "CustomFields",
+                    "PostgreSql"
+                )!
             )
         )
         {
@@ -140,29 +171,56 @@ public sealed partial class MultiProviderRlsDdlGoldenContractTests
                 RlsEnforcementMode.Enforce
             );
 
-            var customFieldStmt = Assert.Single(
-                plan.Statements,
-                s => s.TargetObject.EndsWith(".\"custom_fields\"", StringComparison.OrdinalIgnoreCase)
+            var customFieldStmt = Assert.Single(plan.Statements, s =>
+                s.TargetObject.EndsWith(".\"custom_fields\"", StringComparison.OrdinalIgnoreCase)
             );
 
             // SELECT allows global rows (tenant_id IS NULL AND is_globally_available = TRUE)
-            var selectSection = ExtractPolicyClause(customFieldStmt.Sql, "CREATE POLICY \"rls_select\"", "CREATE POLICY \"rls_insert\"");
-            var insertSection = ExtractPolicyClause(customFieldStmt.Sql, "CREATE POLICY \"rls_insert\"", "CREATE POLICY \"rls_update\"");
-            var updateSection = ExtractPolicyClause(customFieldStmt.Sql, "CREATE POLICY \"rls_update\"", "CREATE POLICY \"rls_delete\"");
-            var deleteSection = ExtractPolicyClause(customFieldStmt.Sql, "CREATE POLICY \"rls_delete\"", "END IF");
+            var selectSection = ExtractPolicyClause(
+                customFieldStmt.Sql,
+                "CREATE POLICY \"rls_select\"",
+                "CREATE POLICY \"rls_insert\""
+            );
+            var insertSection = ExtractPolicyClause(
+                customFieldStmt.Sql,
+                "CREATE POLICY \"rls_insert\"",
+                "CREATE POLICY \"rls_update\""
+            );
+            var updateSection = ExtractPolicyClause(
+                customFieldStmt.Sql,
+                "CREATE POLICY \"rls_update\"",
+                "CREATE POLICY \"rls_delete\""
+            );
+            var deleteSection = ExtractPolicyClause(
+                customFieldStmt.Sql,
+                "CREATE POLICY \"rls_delete\"",
+                "END IF"
+            );
 
-            Assert.Contains("IS NULL AND \"is_globally_available\" = TRUE", selectSection, StringComparison.Ordinal);
+            Assert.Contains(
+                "IS NULL AND \"is_globally_available\" = TRUE",
+                selectSection,
+                StringComparison.Ordinal
+            );
             Assert.DoesNotContain("is_globally_available", insertSection, StringComparison.Ordinal);
             Assert.DoesNotContain("is_globally_available", updateSection, StringComparison.Ordinal);
             Assert.DoesNotContain("is_globally_available", deleteSection, StringComparison.Ordinal);
 
             // Writes require either tenant match OR (IS NULL AND platform scope)
-            Assert.Contains("IS NULL AND (SELECT \"core\".rls_is_platform_scope())", insertSection, StringComparison.Ordinal);
+            Assert.Contains(
+                "IS NULL AND (SELECT \"core\".rls_is_platform_scope())",
+                insertSection,
+                StringComparison.Ordinal
+            );
         }
 
         using (
             var commCtx = RlsTableTaxonomyCoverageTests.CreateDbContextFromFactory(
-                RlsTableTaxonomyCoverageTests.ResolveFactoryType(factories, "Communication", "PostgreSql")!
+                RlsTableTaxonomyCoverageTests.ResolveFactoryType(
+                    factories,
+                    "Communication",
+                    "PostgreSql"
+                )!
             )
         )
         {
@@ -173,17 +231,35 @@ public sealed partial class MultiProviderRlsDdlGoldenContractTests
                 RlsEnforcementMode.Enforce
             );
 
-            var templateStmt = Assert.Single(
-                plan.Statements,
-                s => s.TargetObject.EndsWith(".\"message_templates\"", StringComparison.OrdinalIgnoreCase)
+            var templateStmt = Assert.Single(plan.Statements, s =>
+                s.TargetObject.EndsWith(
+                    ".\"message_templates\"",
+                    StringComparison.OrdinalIgnoreCase
+                )
             );
 
-            var selectSection = ExtractPolicyClause(templateStmt.Sql, "CREATE POLICY \"rls_select\"", "CREATE POLICY \"rls_insert\"");
-            var insertSection = ExtractPolicyClause(templateStmt.Sql, "CREATE POLICY \"rls_insert\"", "CREATE POLICY \"rls_update\"");
+            var selectSection = ExtractPolicyClause(
+                templateStmt.Sql,
+                "CREATE POLICY \"rls_select\"",
+                "CREATE POLICY \"rls_insert\""
+            );
+            var insertSection = ExtractPolicyClause(
+                templateStmt.Sql,
+                "CREATE POLICY \"rls_insert\"",
+                "CREATE POLICY \"rls_update\""
+            );
 
             Assert.Contains("(\"tenant_id\" IS NULL)", selectSection, StringComparison.Ordinal);
-            Assert.DoesNotContain("(\"tenant_id\" IS NULL)", insertSection, StringComparison.Ordinal);
-            Assert.Contains("(\"tenant_id\" IS NULL AND (SELECT \"core\".rls_is_platform_scope()))", insertSection, StringComparison.Ordinal);
+            Assert.DoesNotContain(
+                "(\"tenant_id\" IS NULL)",
+                insertSection,
+                StringComparison.Ordinal
+            );
+            Assert.Contains(
+                "(\"tenant_id\" IS NULL AND (SELECT \"core\".rls_is_platform_scope()))",
+                insertSection,
+                StringComparison.Ordinal
+            );
         }
     }
 
@@ -196,7 +272,11 @@ public sealed partial class MultiProviderRlsDdlGoldenContractTests
         foreach (var stmt in statements)
         {
             Assert.Contains("CREATE OR REPLACE FUNCTION", stmt, StringComparison.Ordinal);
-            Assert.Contains("LANGUAGE plpgsql SET search_path = '';", stmt, StringComparison.Ordinal);
+            Assert.Contains(
+                "LANGUAGE plpgsql SET search_path = '';",
+                stmt,
+                StringComparison.Ordinal
+            );
         }
     }
 
@@ -205,7 +285,9 @@ public sealed partial class MultiProviderRlsDdlGoldenContractTests
     {
         var provisioner = CreateProvisioner();
         var bootstrap = provisioner.BuildBootstrapStatements(DatabaseProvider.SqlServer);
-        Assert.Contains(bootstrap, s => s.Sql.Contains("CREATE SCHEMA [rls]", StringComparison.Ordinal));
+        Assert.Contains(bootstrap, s =>
+            s.Sql.Contains("CREATE SCHEMA [rls]", StringComparison.Ordinal)
+        );
 
         var factories = RlsTableTaxonomyCoverageTests.DiscoverAllModuleDesignTimeFactories();
         var boundTableCount = 0;
@@ -227,11 +309,14 @@ public sealed partial class MultiProviderRlsDdlGoldenContractTests
                 RlsEnforcementMode.Enforce
             );
 
-            var policyCreate = Assert.Single(
-                plan.Statements,
-                s => s.Sql.StartsWith("CREATE SECURITY POLICY", StringComparison.Ordinal)
+            var policyCreate = Assert.Single(plan.Statements, s =>
+                s.Sql.StartsWith("CREATE SECURITY POLICY", StringComparison.Ordinal)
             );
-            Assert.Contains("WITH (STATE = ON, SCHEMABINDING = ON)", policyCreate.Sql, StringComparison.Ordinal);
+            Assert.Contains(
+                "WITH (STATE = ON, SCHEMABINDING = ON)",
+                policyCreate.Sql,
+                StringComparison.Ordinal
+            );
 
             var tvfStatements = plan.Statements.Where(s => s.Category == "TablePolicy").ToList();
             Assert.NotEmpty(tvfStatements);
@@ -243,18 +328,32 @@ public sealed partial class MultiProviderRlsDdlGoldenContractTests
 
                 var isUnrestrictedCatalogRead =
                     tvf.TargetObject.Contains("[fn_rls_r_", StringComparison.Ordinal)
-                    && tvf.Description.Contains("PlatformGlobalWriteFenced", StringComparison.Ordinal);
+                    && tvf.Description.Contains(
+                        "PlatformGlobalWriteFenced",
+                        StringComparison.Ordinal
+                    );
 
                 if (isUnrestrictedCatalogRead)
                 {
-                    Assert.Contains("SELECT 1 AS fn_result;", unescapedSql, StringComparison.Ordinal);
+                    Assert.Contains(
+                        "SELECT 1 AS fn_result;",
+                        unescapedSql,
+                        StringComparison.Ordinal
+                    );
                 }
                 else
                 {
-                    Assert.Contains("SESSION_CONTEXT(N'scripe_rls_bypass')", unescapedSql, StringComparison.Ordinal);
+                    Assert.Contains(
+                        "SESSION_CONTEXT(N'scripe_rls_bypass')",
+                        unescapedSql,
+                        StringComparison.Ordinal
+                    );
                     if (
                         !tvf.Description.Contains("PlatformOnly", StringComparison.Ordinal)
-                        && !tvf.Description.Contains("PlatformGlobalWriteFenced", StringComparison.Ordinal)
+                        && !tvf.Description.Contains(
+                            "PlatformGlobalWriteFenced",
+                            StringComparison.Ordinal
+                        )
                         && !tvf.Description.Contains("OutboxWriteAppend", StringComparison.Ordinal)
                     )
                     {
@@ -267,8 +366,10 @@ public sealed partial class MultiProviderRlsDdlGoldenContractTests
                 }
             }
 
-            var bindStatements = plan.Statements
-                .Where(s => s.Sql.Contains("ALTER SECURITY POLICY", StringComparison.Ordinal))
+            var bindStatements = plan
+                .Statements.Where(s =>
+                    s.Sql.Contains("ALTER SECURITY POLICY", StringComparison.Ordinal)
+                )
                 .ToList();
 
             Assert.Equal(plan.ProtectedTableCount, bindStatements.Count);
@@ -294,21 +395,26 @@ public sealed partial class MultiProviderRlsDdlGoldenContractTests
         var provisioner = CreateProvisioner();
         var bootstrap = provisioner.BuildBootstrapStatements(DatabaseProvider.Oracle);
 
-        Assert.Contains(
-            bootstrap,
-            s => s.Sql.Contains("CREATE OR REPLACE CONTEXT SCRIPE_RLS_CTX USING SCRIPE_RLS_PKG", StringComparison.Ordinal)
+        Assert.Contains(bootstrap, s =>
+            s.Sql.Contains(
+                "CREATE OR REPLACE CONTEXT SCRIPE_RLS_CTX USING SCRIPE_RLS_PKG",
+                StringComparison.Ordinal
+            )
         );
-        Assert.Contains(
-            bootstrap,
-            s => s.Sql.Contains("CREATE OR REPLACE PACKAGE SCRIPE_RLS_PKG", StringComparison.Ordinal)
+        Assert.Contains(bootstrap, s =>
+            s.Sql.Contains("CREATE OR REPLACE PACKAGE SCRIPE_RLS_PKG", StringComparison.Ordinal)
         );
-        Assert.Contains(
-            bootstrap,
-            s => s.Sql.Contains("DBMS_SESSION.SET_CONTEXT('SCRIPE_RLS_CTX', 'TENANT_ID_HEX'", StringComparison.Ordinal)
+        Assert.Contains(bootstrap, s =>
+            s.Sql.Contains(
+                "DBMS_SESSION.SET_CONTEXT('SCRIPE_RLS_CTX', 'TENANT_ID_HEX'",
+                StringComparison.Ordinal
+            )
         );
-        Assert.Contains(
-            bootstrap,
-            s => s.Sql.Contains("CREATE OR REPLACE PUBLIC SYNONYM SCRIPE_RLS_PKG", StringComparison.Ordinal)
+        Assert.Contains(bootstrap, s =>
+            s.Sql.Contains(
+                "CREATE OR REPLACE PUBLIC SYNONYM SCRIPE_RLS_PKG",
+                StringComparison.Ordinal
+            )
         );
 
         // Verify all generated Oracle context, package, policy, and function identifiers are <= 30 characters
@@ -338,7 +444,9 @@ public sealed partial class MultiProviderRlsDdlGoldenContractTests
             );
 
             var funcStatements = plan.Statements.Where(s => s.Category == "TablePolicy").ToList();
-            var policyStatements = plan.Statements.Where(s => s.Category == "SecurityPolicy").ToList();
+            var policyStatements = plan
+                .Statements.Where(s => s.Category == "SecurityPolicy")
+                .ToList();
 
             Assert.Equal(plan.ProtectedTableCount, policyStatements.Count);
 
@@ -347,11 +455,18 @@ public sealed partial class MultiProviderRlsDdlGoldenContractTests
                 var unescapedSql = fnStmt.Sql.Replace("''", "'", StringComparison.Ordinal);
 
                 // Bypass MUST be evaluated inline via SYS_CONTEXT (never via PL/SQL IF SCRIPE_RLS_PKG.IS_BYPASS)
-                Assert.DoesNotContain("IF SCRIPE_RLS_PKG.IS_BYPASS", unescapedSql, StringComparison.OrdinalIgnoreCase);
+                Assert.DoesNotContain(
+                    "IF SCRIPE_RLS_PKG.IS_BYPASS",
+                    unescapedSql,
+                    StringComparison.OrdinalIgnoreCase
+                );
 
                 var isUnrestrictedCatalogRead =
                     fnStmt.TargetObject.StartsWith("F_RLR_", StringComparison.Ordinal)
-                    && fnStmt.Description.Contains("PlatformGlobalWriteFenced", StringComparison.Ordinal);
+                    && fnStmt.Description.Contains(
+                        "PlatformGlobalWriteFenced",
+                        StringComparison.Ordinal
+                    );
 
                 if (isUnrestrictedCatalogRead)
                 {
@@ -367,8 +482,14 @@ public sealed partial class MultiProviderRlsDdlGoldenContractTests
 
                     if (
                         !fnStmt.Description.Contains("PlatformOnly", StringComparison.Ordinal)
-                        && !fnStmt.Description.Contains("PlatformGlobalWriteFenced", StringComparison.Ordinal)
-                        && !fnStmt.Description.Contains("OutboxWriteAppend", StringComparison.Ordinal)
+                        && !fnStmt.Description.Contains(
+                            "PlatformGlobalWriteFenced",
+                            StringComparison.Ordinal
+                        )
+                        && !fnStmt.Description.Contains(
+                            "OutboxWriteAppend",
+                            StringComparison.Ordinal
+                        )
                     )
                     {
                         Assert.Contains(
@@ -380,7 +501,10 @@ public sealed partial class MultiProviderRlsDdlGoldenContractTests
                 }
 
                 var match = oracleFuncRegex.Match(fnStmt.Sql);
-                Assert.True(match.Success, $"Could not extract Oracle function name from: {fnStmt.TargetObject}");
+                Assert.True(
+                    match.Success,
+                    $"Could not extract Oracle function name from: {fnStmt.TargetObject}"
+                );
                 var fnName = match.Groups[1].Value;
                 Assert.True(
                     fnName.Length <= 30,
@@ -391,10 +515,22 @@ public sealed partial class MultiProviderRlsDdlGoldenContractTests
             foreach (var polStmt in policyStatements)
             {
                 Assert.Contains("DBMS_RLS.ADD_POLICY", polStmt.Sql, StringComparison.Ordinal);
-                Assert.Contains("policy_type     => DBMS_RLS.CONTEXT_SENSITIVE", polStmt.Sql, StringComparison.Ordinal);
+                Assert.Contains(
+                    "policy_type     => DBMS_RLS.CONTEXT_SENSITIVE",
+                    polStmt.Sql,
+                    StringComparison.Ordinal
+                );
                 Assert.Contains("update_check    => TRUE", polStmt.Sql, StringComparison.Ordinal);
-                Assert.Contains("RAISE_APPLICATION_ERROR(-20404", polStmt.Sql, StringComparison.Ordinal);
-                Assert.DoesNotContain("IF v_exists = 0 THEN\n                    RETURN;", polStmt.Sql, StringComparison.Ordinal);
+                Assert.Contains(
+                    "RAISE_APPLICATION_ERROR(-20404",
+                    polStmt.Sql,
+                    StringComparison.Ordinal
+                );
+                Assert.DoesNotContain(
+                    "IF v_exists = 0 THEN\n                    RETURN;",
+                    polStmt.Sql,
+                    StringComparison.Ordinal
+                );
 
                 var matches = oraclePolicyRegex.Matches(polStmt.Sql);
                 Assert.NotEmpty(matches);
@@ -433,7 +569,11 @@ public sealed partial class MultiProviderRlsDdlGoldenContractTests
             // 1. PostgreSQL: rls_insert / rls_update / rls_delete MUST NOT reference rls_allowed_tenant_ids
             using (
                 var pgCtx = RlsTableTaxonomyCoverageTests.CreateDbContextFromFactory(
-                    RlsTableTaxonomyCoverageTests.ResolveFactoryType(factories, moduleName, "PostgreSql")!
+                    RlsTableTaxonomyCoverageTests.ResolveFactoryType(
+                        factories,
+                        moduleName,
+                        "PostgreSql"
+                    )!
                 )
             )
             {
@@ -469,16 +609,35 @@ public sealed partial class MultiProviderRlsDdlGoldenContractTests
 
                     var isNonTenantTier =
                         stmt.Description.Contains("PlatformOnly", StringComparison.Ordinal)
-                        || stmt.Description.Contains("PlatformGlobalWriteFenced", StringComparison.Ordinal)
+                        || stmt.Description.Contains(
+                            "PlatformGlobalWriteFenced",
+                            StringComparison.Ordinal
+                        )
                         || stmt.Description.Contains("OutboxWriteAppend", StringComparison.Ordinal);
 
                     if (!isNonTenantTier)
                     {
-                        Assert.Contains("rls_allowed_tenant_ids", selectClause, StringComparison.OrdinalIgnoreCase);
+                        Assert.Contains(
+                            "rls_allowed_tenant_ids",
+                            selectClause,
+                            StringComparison.OrdinalIgnoreCase
+                        );
                     }
-                    Assert.DoesNotContain("rls_allowed_tenant_ids", insertClause, StringComparison.OrdinalIgnoreCase);
-                    Assert.DoesNotContain("rls_allowed_tenant_ids", updateClause, StringComparison.OrdinalIgnoreCase);
-                    Assert.DoesNotContain("rls_allowed_tenant_ids", deleteClause, StringComparison.OrdinalIgnoreCase);
+                    Assert.DoesNotContain(
+                        "rls_allowed_tenant_ids",
+                        insertClause,
+                        StringComparison.OrdinalIgnoreCase
+                    );
+                    Assert.DoesNotContain(
+                        "rls_allowed_tenant_ids",
+                        updateClause,
+                        StringComparison.OrdinalIgnoreCase
+                    );
+                    Assert.DoesNotContain(
+                        "rls_allowed_tenant_ids",
+                        deleteClause,
+                        StringComparison.OrdinalIgnoreCase
+                    );
                 }
             }
 
@@ -486,7 +645,11 @@ public sealed partial class MultiProviderRlsDdlGoldenContractTests
             //    BLOCK PREDICATEs MUST bind fn_rls_w_* (or fn_rls_i_* for OutboxWriteAppend AFTER INSERT) while FILTER binds fn_rls_r_*.
             using (
                 var sqlCtx = RlsTableTaxonomyCoverageTests.CreateDbContextFromFactory(
-                    RlsTableTaxonomyCoverageTests.ResolveFactoryType(factories, moduleName, "SqlServer")!
+                    RlsTableTaxonomyCoverageTests.ResolveFactoryType(
+                        factories,
+                        moduleName,
+                        "SqlServer"
+                    )!
                 )
             )
             {
@@ -497,14 +660,23 @@ public sealed partial class MultiProviderRlsDdlGoldenContractTests
                     RlsEnforcementMode.Enforce
                 );
 
-                var readTvfs = sqlPlan.Statements
-                    .Where(s => s.Category == "TablePolicy" && s.TargetObject.Contains("[fn_rls_r_", StringComparison.Ordinal))
+                var readTvfs = sqlPlan
+                    .Statements.Where(s =>
+                        s.Category == "TablePolicy"
+                        && s.TargetObject.Contains("[fn_rls_r_", StringComparison.Ordinal)
+                    )
                     .ToList();
-                var writeTvfs = sqlPlan.Statements
-                    .Where(s => s.Category == "TablePolicy" && s.TargetObject.Contains("[fn_rls_w_", StringComparison.Ordinal))
+                var writeTvfs = sqlPlan
+                    .Statements.Where(s =>
+                        s.Category == "TablePolicy"
+                        && s.TargetObject.Contains("[fn_rls_w_", StringComparison.Ordinal)
+                    )
                     .ToList();
-                var insertTvfs = sqlPlan.Statements
-                    .Where(s => s.Category == "TablePolicy" && s.TargetObject.Contains("[fn_rls_i_", StringComparison.Ordinal))
+                var insertTvfs = sqlPlan
+                    .Statements.Where(s =>
+                        s.Category == "TablePolicy"
+                        && s.TargetObject.Contains("[fn_rls_i_", StringComparison.Ordinal)
+                    )
                     .ToList();
 
                 Assert.Equal(sqlPlan.ProtectedTableCount, readTvfs.Count);
@@ -515,34 +687,66 @@ public sealed partial class MultiProviderRlsDdlGoldenContractTests
                 {
                     var isNonTenantTier =
                         readTvf.Description.Contains("PlatformOnly", StringComparison.Ordinal)
-                        || readTvf.Description.Contains("PlatformGlobalWriteFenced", StringComparison.Ordinal)
-                        || readTvf.Description.Contains("OutboxWriteAppend", StringComparison.Ordinal);
+                        || readTvf.Description.Contains(
+                            "PlatformGlobalWriteFenced",
+                            StringComparison.Ordinal
+                        )
+                        || readTvf.Description.Contains(
+                            "OutboxWriteAppend",
+                            StringComparison.Ordinal
+                        );
                     if (!isNonTenantTier)
                     {
-                        Assert.Contains("scripe_allowed_tenant_ids", readTvf.Sql, StringComparison.OrdinalIgnoreCase);
+                        Assert.Contains(
+                            "scripe_allowed_tenant_ids",
+                            readTvf.Sql,
+                            StringComparison.OrdinalIgnoreCase
+                        );
                     }
                 }
 
                 foreach (var writeTvf in writeTvfs.Concat(insertTvfs))
                 {
-                    Assert.DoesNotContain("scripe_allowed_tenant_ids", writeTvf.Sql, StringComparison.OrdinalIgnoreCase);
+                    Assert.DoesNotContain(
+                        "scripe_allowed_tenant_ids",
+                        writeTvf.Sql,
+                        StringComparison.OrdinalIgnoreCase
+                    );
                 }
 
-                var binds = sqlPlan.Statements
-                    .Where(s => s.Sql.Contains("ALTER SECURITY POLICY", StringComparison.Ordinal))
+                var binds = sqlPlan
+                    .Statements.Where(s =>
+                        s.Sql.Contains("ALTER SECURITY POLICY", StringComparison.Ordinal)
+                    )
                     .ToList();
                 foreach (var bind in binds)
                 {
-                    Assert.Contains("ADD FILTER PREDICATE [rls].[fn_rls_r_", bind.Sql, StringComparison.Ordinal);
-                    Assert.Contains("ADD BLOCK PREDICATE [rls].[fn_rls_w_", bind.Sql, StringComparison.Ordinal);
-                    Assert.DoesNotContain("ADD BLOCK PREDICATE [rls].[fn_rls_r_", bind.Sql, StringComparison.Ordinal);
+                    Assert.Contains(
+                        "ADD FILTER PREDICATE [rls].[fn_rls_r_",
+                        bind.Sql,
+                        StringComparison.Ordinal
+                    );
+                    Assert.Contains(
+                        "ADD BLOCK PREDICATE [rls].[fn_rls_w_",
+                        bind.Sql,
+                        StringComparison.Ordinal
+                    );
+                    Assert.DoesNotContain(
+                        "ADD BLOCK PREDICATE [rls].[fn_rls_r_",
+                        bind.Sql,
+                        StringComparison.Ordinal
+                    );
                 }
             }
 
             // 3. Oracle: F_RLW_* / F_RLI_* / F_RLS_* write VPD functions MUST NOT reference ALLOWED_TENANT_IDS_HEX
             using (
                 var oraCtx = RlsTableTaxonomyCoverageTests.CreateDbContextFromFactory(
-                    RlsTableTaxonomyCoverageTests.ResolveFactoryType(factories, moduleName, "Oracle")!
+                    RlsTableTaxonomyCoverageTests.ResolveFactoryType(
+                        factories,
+                        moduleName,
+                        "Oracle"
+                    )!
                 )
             )
             {
@@ -553,11 +757,14 @@ public sealed partial class MultiProviderRlsDdlGoldenContractTests
                     RlsEnforcementMode.Enforce
                 );
 
-                var readFuncs = oraPlan.Statements
-                    .Where(s => s.Category == "TablePolicy" && s.TargetObject.StartsWith("F_RLR_", StringComparison.Ordinal))
+                var readFuncs = oraPlan
+                    .Statements.Where(s =>
+                        s.Category == "TablePolicy"
+                        && s.TargetObject.StartsWith("F_RLR_", StringComparison.Ordinal)
+                    )
                     .ToList();
-                var writeOrCombinedFuncs = oraPlan.Statements
-                    .Where(s =>
+                var writeOrCombinedFuncs = oraPlan
+                    .Statements.Where(s =>
                         s.Category == "TablePolicy"
                         && (
                             s.TargetObject.StartsWith("F_RLW_", StringComparison.Ordinal)
@@ -571,17 +778,31 @@ public sealed partial class MultiProviderRlsDdlGoldenContractTests
                 {
                     var isNonTenantTier =
                         readFn.Description.Contains("PlatformOnly", StringComparison.Ordinal)
-                        || readFn.Description.Contains("PlatformGlobalWriteFenced", StringComparison.Ordinal)
-                        || readFn.Description.Contains("OutboxWriteAppend", StringComparison.Ordinal);
+                        || readFn.Description.Contains(
+                            "PlatformGlobalWriteFenced",
+                            StringComparison.Ordinal
+                        )
+                        || readFn.Description.Contains(
+                            "OutboxWriteAppend",
+                            StringComparison.Ordinal
+                        );
                     if (!isNonTenantTier)
                     {
-                        Assert.Contains("ALLOWED_TENANT_IDS_HEX", readFn.Sql, StringComparison.OrdinalIgnoreCase);
+                        Assert.Contains(
+                            "ALLOWED_TENANT_IDS_HEX",
+                            readFn.Sql,
+                            StringComparison.OrdinalIgnoreCase
+                        );
                     }
                 }
 
                 foreach (var writeFn in writeOrCombinedFuncs)
                 {
-                    Assert.DoesNotContain("ALLOWED_TENANT_IDS_HEX", writeFn.Sql, StringComparison.OrdinalIgnoreCase);
+                    Assert.DoesNotContain(
+                        "ALLOWED_TENANT_IDS_HEX",
+                        writeFn.Sql,
+                        StringComparison.OrdinalIgnoreCase
+                    );
                 }
             }
         }
@@ -596,34 +817,93 @@ public sealed partial class MultiProviderRlsDdlGoldenContractTests
         // PostgreSQL: check Identity (Tenant = PlatformGlobalWriteFenced, OutboxMessage = OutboxWriteAppend, InboxMessage & OpenIddictToken = PlatformOnly)
         using (
             var pgCtx = RlsTableTaxonomyCoverageTests.CreateDbContextFromFactory(
-                RlsTableTaxonomyCoverageTests.ResolveFactoryType(factories, "Identity", "PostgreSql")!
+                RlsTableTaxonomyCoverageTests.ResolveFactoryType(
+                    factories,
+                    "Identity",
+                    "PostgreSql"
+                )!
             )
         )
         {
-            var plan = provisioner.BuildModulePlan(pgCtx.Model, "Identity", DatabaseProvider.PostgreSql, RlsEnforcementMode.Enforce);
+            var plan = provisioner.BuildModulePlan(
+                pgCtx.Model,
+                "Identity",
+                DatabaseProvider.PostgreSql,
+                RlsEnforcementMode.Enforce
+            );
 
             // 1. OutboxWriteAppend: SELECT/UPDATE/DELETE require platform/bypass; INSERT allows authenticated tenant (curTid IS NOT NULL)
-            var outboxStmt = Assert.Single(plan.Statements, s => s.Description.Contains("OutboxWriteAppend", StringComparison.Ordinal));
-            var outboxSelect = ExtractPolicyClause(outboxStmt.Sql, "CREATE POLICY \"rls_select\"", "CREATE POLICY \"rls_insert\"");
-            var outboxInsert = ExtractPolicyClause(outboxStmt.Sql, "CREATE POLICY \"rls_insert\"", "CREATE POLICY \"rls_update\"");
-            var outboxUpdate = ExtractPolicyClause(outboxStmt.Sql, "CREATE POLICY \"rls_update\"", "CREATE POLICY \"rls_delete\"");
-            var outboxDelete = ExtractPolicyClause(outboxStmt.Sql, "CREATE POLICY \"rls_delete\"", "END IF");
+            var outboxStmt = Assert.Single(plan.Statements, s =>
+                s.Description.Contains("OutboxWriteAppend", StringComparison.Ordinal)
+            );
+            var outboxSelect = ExtractPolicyClause(
+                outboxStmt.Sql,
+                "CREATE POLICY \"rls_select\"",
+                "CREATE POLICY \"rls_insert\""
+            );
+            var outboxInsert = ExtractPolicyClause(
+                outboxStmt.Sql,
+                "CREATE POLICY \"rls_insert\"",
+                "CREATE POLICY \"rls_update\""
+            );
+            var outboxUpdate = ExtractPolicyClause(
+                outboxStmt.Sql,
+                "CREATE POLICY \"rls_update\"",
+                "CREATE POLICY \"rls_delete\""
+            );
+            var outboxDelete = ExtractPolicyClause(
+                outboxStmt.Sql,
+                "CREATE POLICY \"rls_delete\"",
+                "END IF"
+            );
             Assert.Contains("rls_is_platform_scope()", outboxSelect, StringComparison.Ordinal);
-            Assert.DoesNotContain("rls_current_tenant_id()", outboxSelect, StringComparison.Ordinal);
-            Assert.Contains("rls_current_tenant_id()) IS NOT NULL", outboxInsert, StringComparison.Ordinal);
-            Assert.DoesNotContain("rls_current_tenant_id()", outboxUpdate, StringComparison.Ordinal);
-            Assert.DoesNotContain("rls_current_tenant_id()", outboxDelete, StringComparison.Ordinal);
+            Assert.DoesNotContain(
+                "rls_current_tenant_id()",
+                outboxSelect,
+                StringComparison.Ordinal
+            );
+            Assert.Contains(
+                "rls_current_tenant_id()) IS NOT NULL",
+                outboxInsert,
+                StringComparison.Ordinal
+            );
+            Assert.DoesNotContain(
+                "rls_current_tenant_id()",
+                outboxUpdate,
+                StringComparison.Ordinal
+            );
+            Assert.DoesNotContain(
+                "rls_current_tenant_id()",
+                outboxDelete,
+                StringComparison.Ordinal
+            );
 
             // 2. PlatformOnly (InboxMessage / OpenIddictToken): ALL 4 ops require bypass OR platform scope
-            var inboxStmt = Assert.Single(plan.Statements, s => s.TargetObject.Contains("inbox_messages", StringComparison.OrdinalIgnoreCase));
+            var inboxStmt = Assert.Single(plan.Statements, s =>
+                s.TargetObject.Contains("inbox_messages", StringComparison.OrdinalIgnoreCase)
+            );
             Assert.Contains("PlatformOnly", inboxStmt.Description, StringComparison.Ordinal);
             Assert.DoesNotContain("USING (true)", inboxStmt.Sql, StringComparison.Ordinal);
-            Assert.DoesNotContain("rls_current_tenant_id()", inboxStmt.Sql, StringComparison.Ordinal);
+            Assert.DoesNotContain(
+                "rls_current_tenant_id()",
+                inboxStmt.Sql,
+                StringComparison.Ordinal
+            );
 
             // 3. PlatformGlobalWriteFenced (Tenant): SELECT = true, INSERT/UPDATE/DELETE require bypass OR platform scope
-            var tenantStmt = Assert.Single(plan.Statements, s => s.TargetObject.EndsWith(".\"tenants\"", StringComparison.OrdinalIgnoreCase));
-            var tenantSelect = ExtractPolicyClause(tenantStmt.Sql, "CREATE POLICY \"rls_select\"", "CREATE POLICY \"rls_insert\"");
-            var tenantInsert = ExtractPolicyClause(tenantStmt.Sql, "CREATE POLICY \"rls_insert\"", "CREATE POLICY \"rls_update\"");
+            var tenantStmt = Assert.Single(plan.Statements, s =>
+                s.TargetObject.EndsWith(".\"tenants\"", StringComparison.OrdinalIgnoreCase)
+            );
+            var tenantSelect = ExtractPolicyClause(
+                tenantStmt.Sql,
+                "CREATE POLICY \"rls_select\"",
+                "CREATE POLICY \"rls_insert\""
+            );
+            var tenantInsert = ExtractPolicyClause(
+                tenantStmt.Sql,
+                "CREATE POLICY \"rls_insert\"",
+                "CREATE POLICY \"rls_update\""
+            );
             Assert.Contains("USING (true)", tenantSelect, StringComparison.Ordinal);
             Assert.Contains("rls_is_platform_scope()", tenantInsert, StringComparison.Ordinal);
             Assert.DoesNotContain("WITH CHECK (true)", tenantInsert, StringComparison.Ordinal);
@@ -636,12 +916,28 @@ public sealed partial class MultiProviderRlsDdlGoldenContractTests
             )
         )
         {
-            var plan = provisioner.BuildModulePlan(oraCtx.Model, "Core", DatabaseProvider.Oracle, RlsEnforcementMode.Enforce);
-            var outboxPol = Assert.Single(plan.Statements, s => s.Category == "SecurityPolicy" && s.TargetObject.Contains("RLS_PI_", StringComparison.Ordinal));
+            var plan = provisioner.BuildModulePlan(
+                oraCtx.Model,
+                "Core",
+                DatabaseProvider.Oracle,
+                RlsEnforcementMode.Enforce
+            );
+            var outboxPol = Assert.Single(plan.Statements, s =>
+                s.Category == "SecurityPolicy"
+                && s.TargetObject.Contains("RLS_PI_", StringComparison.Ordinal)
+            );
             Assert.Contains("statement_types => 'SELECT'", outboxPol.Sql, StringComparison.Ordinal);
             Assert.Contains("statement_types => 'INSERT'", outboxPol.Sql, StringComparison.Ordinal);
-            Assert.Contains("statement_types => 'UPDATE,DELETE'", outboxPol.Sql, StringComparison.Ordinal);
-            Assert.Contains("policy_type     => DBMS_RLS.CONTEXT_SENSITIVE", outboxPol.Sql, StringComparison.Ordinal);
+            Assert.Contains(
+                "statement_types => 'UPDATE,DELETE'",
+                outboxPol.Sql,
+                StringComparison.Ordinal
+            );
+            Assert.Contains(
+                "policy_type     => DBMS_RLS.CONTEXT_SENSITIVE",
+                outboxPol.Sql,
+                StringComparison.Ordinal
+            );
         }
     }
 
@@ -654,15 +950,38 @@ public sealed partial class MultiProviderRlsDdlGoldenContractTests
         // 1. RetentionExecution (Compliance) MUST NOT inherit global RetentionPolicy NULL reads
         using (
             var compCtx = RlsTableTaxonomyCoverageTests.CreateDbContextFromFactory(
-                RlsTableTaxonomyCoverageTests.ResolveFactoryType(factories, "Compliance", "PostgreSql")!
+                RlsTableTaxonomyCoverageTests.ResolveFactoryType(
+                    factories,
+                    "Compliance",
+                    "PostgreSql"
+                )!
             )
         )
         {
-            var plan = provisioner.BuildModulePlan(compCtx.Model, "Compliance", DatabaseProvider.PostgreSql, RlsEnforcementMode.Enforce);
-            var retExecStmt = Assert.Single(plan.Statements, s => s.TargetObject.Contains("retention_executions", StringComparison.OrdinalIgnoreCase));
-            var selectClause = ExtractPolicyClause(retExecStmt.Sql, "CREATE POLICY \"rls_select\"", "CREATE POLICY \"rls_insert\"");
-            Assert.DoesNotContain("(p0.\"tenant_id\" IS NULL)", selectClause, StringComparison.Ordinal);
-            Assert.Contains("(p0.\"tenant_id\" IS NULL AND (SELECT \"core\".rls_is_platform_scope()))", selectClause, StringComparison.Ordinal);
+            var plan = provisioner.BuildModulePlan(
+                compCtx.Model,
+                "Compliance",
+                DatabaseProvider.PostgreSql,
+                RlsEnforcementMode.Enforce
+            );
+            var retExecStmt = Assert.Single(plan.Statements, s =>
+                s.TargetObject.Contains("retention_executions", StringComparison.OrdinalIgnoreCase)
+            );
+            var selectClause = ExtractPolicyClause(
+                retExecStmt.Sql,
+                "CREATE POLICY \"rls_select\"",
+                "CREATE POLICY \"rls_insert\""
+            );
+            Assert.DoesNotContain(
+                "(p0.\"tenant_id\" IS NULL)",
+                selectClause,
+                StringComparison.Ordinal
+            );
+            Assert.Contains(
+                "(p0.\"tenant_id\" IS NULL AND (SELECT \"core\".rls_is_platform_scope()))",
+                selectClause,
+                StringComparison.Ordinal
+            );
         }
 
         // 2. WebAuthnChallenge (Identity) MUST guard nullable AdminId IS NOT NULL and forbid unscoped/platform access without bypass
@@ -672,54 +991,137 @@ public sealed partial class MultiProviderRlsDdlGoldenContractTests
             )
         )
         {
-            var plan = provisioner.BuildModulePlan(idCtx.Model, "Identity", DatabaseProvider.Oracle, RlsEnforcementMode.Enforce);
-            var webAuthnFn = Assert.Single(
-                plan.Statements,
-                s => s.Category == "TablePolicy" && s.Description.Contains("WEB_AUTHN_CHALLENGES", StringComparison.OrdinalIgnoreCase) && s.TargetObject.StartsWith("F_RLR_", StringComparison.Ordinal)
+            var plan = provisioner.BuildModulePlan(
+                idCtx.Model,
+                "Identity",
+                DatabaseProvider.Oracle,
+                RlsEnforcementMode.Enforce
+            );
+            var webAuthnFn = Assert.Single(plan.Statements, s =>
+                s.Category == "TablePolicy"
+                && s.Description.Contains(
+                    "WEB_AUTHN_CHALLENGES",
+                    StringComparison.OrdinalIgnoreCase
+                )
+                && s.TargetObject.StartsWith("F_RLR_", StringComparison.Ordinal)
             );
             // Outer FK column MUST be schema+table qualified and IS NOT NULL guarded
-            Assert.Contains("\"IDENTITY\".\"WEB_AUTHN_CHALLENGES\".\"ADMIN_ID\" IS NOT NULL AND EXISTS", webAuthnFn.Sql, StringComparison.OrdinalIgnoreCase);
-            Assert.Contains("p0.\"ID\" = \"IDENTITY\".\"WEB_AUTHN_CHALLENGES\".\"ADMIN_ID\"", webAuthnFn.Sql, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains(
+                "\"IDENTITY\".\"WEB_AUTHN_CHALLENGES\".\"ADMIN_ID\" IS NOT NULL AND EXISTS",
+                webAuthnFn.Sql,
+                StringComparison.OrdinalIgnoreCase
+            );
+            Assert.Contains(
+                "p0.\"ID\" = \"IDENTITY\".\"WEB_AUTHN_CHALLENGES\".\"ADMIN_ID\"",
+                webAuthnFn.Sql,
+                StringComparison.OrdinalIgnoreCase
+            );
         }
 
         // 3. PluginDefinition & PluginVersion (Plugins): published Status=4 readable, writes strictly DeveloperTenantId or platform
         using (
             var plugCtx = RlsTableTaxonomyCoverageTests.CreateDbContextFromFactory(
-                RlsTableTaxonomyCoverageTests.ResolveFactoryType(factories, "Plugins", "PostgreSql")!
+                RlsTableTaxonomyCoverageTests.ResolveFactoryType(
+                    factories,
+                    "Plugins",
+                    "PostgreSql"
+                )!
             )
         )
         {
-            var plan = provisioner.BuildModulePlan(plugCtx.Model, "Plugins", DatabaseProvider.PostgreSql, RlsEnforcementMode.Enforce);
-            var defStmt = Assert.Single(plan.Statements, s => s.TargetObject.Contains("plugin_definitions", StringComparison.OrdinalIgnoreCase));
-            var defSelect = ExtractPolicyClause(defStmt.Sql, "CREATE POLICY \"rls_select\"", "CREATE POLICY \"rls_insert\"");
-            var defInsert = ExtractPolicyClause(defStmt.Sql, "CREATE POLICY \"rls_insert\"", "CREATE POLICY \"rls_update\"");
+            var plan = provisioner.BuildModulePlan(
+                plugCtx.Model,
+                "Plugins",
+                DatabaseProvider.PostgreSql,
+                RlsEnforcementMode.Enforce
+            );
+            var defStmt = Assert.Single(plan.Statements, s =>
+                s.TargetObject.Contains("plugin_definitions", StringComparison.OrdinalIgnoreCase)
+            );
+            var defSelect = ExtractPolicyClause(
+                defStmt.Sql,
+                "CREATE POLICY \"rls_select\"",
+                "CREATE POLICY \"rls_insert\""
+            );
+            var defInsert = ExtractPolicyClause(
+                defStmt.Sql,
+                "CREATE POLICY \"rls_insert\"",
+                "CREATE POLICY \"rls_update\""
+            );
             Assert.Contains("(\"status\" = 4)", defSelect, StringComparison.Ordinal);
             Assert.DoesNotContain("status", defInsert, StringComparison.OrdinalIgnoreCase);
-            Assert.Contains("\"developer_tenant_id\" = (SELECT \"core\".rls_current_tenant_id())", defInsert, StringComparison.Ordinal);
+            Assert.Contains(
+                "\"developer_tenant_id\" = (SELECT \"core\".rls_current_tenant_id())",
+                defInsert,
+                StringComparison.Ordinal
+            );
         }
 
         // 4. AppListing & AppPricing (Marketplace): IsPublished readable, writes fenced to DeveloperProfile owner or platform
         using (
             var mpCtx = RlsTableTaxonomyCoverageTests.CreateDbContextFromFactory(
-                RlsTableTaxonomyCoverageTests.ResolveFactoryType(factories, "Marketplace", "PostgreSql")!
+                RlsTableTaxonomyCoverageTests.ResolveFactoryType(
+                    factories,
+                    "Marketplace",
+                    "PostgreSql"
+                )!
             )
         )
         {
-            var plan = provisioner.BuildModulePlan(mpCtx.Model, "Marketplace", DatabaseProvider.PostgreSql, RlsEnforcementMode.Enforce);
-            var listingStmt = Assert.Single(plan.Statements, s => s.TargetObject.Contains("app_listings", StringComparison.OrdinalIgnoreCase));
-            var listingSelect = ExtractPolicyClause(listingStmt.Sql, "CREATE POLICY \"rls_select\"", "CREATE POLICY \"rls_insert\"");
-            var listingInsert = ExtractPolicyClause(listingStmt.Sql, "CREATE POLICY \"rls_insert\"", "CREATE POLICY \"rls_update\"");
+            var plan = provisioner.BuildModulePlan(
+                mpCtx.Model,
+                "Marketplace",
+                DatabaseProvider.PostgreSql,
+                RlsEnforcementMode.Enforce
+            );
+            var listingStmt = Assert.Single(plan.Statements, s =>
+                s.TargetObject.Contains("app_listings", StringComparison.OrdinalIgnoreCase)
+            );
+            var listingSelect = ExtractPolicyClause(
+                listingStmt.Sql,
+                "CREATE POLICY \"rls_select\"",
+                "CREATE POLICY \"rls_insert\""
+            );
+            var listingInsert = ExtractPolicyClause(
+                listingStmt.Sql,
+                "CREATE POLICY \"rls_insert\"",
+                "CREATE POLICY \"rls_update\""
+            );
             Assert.Contains("(\"is_published\" = TRUE)", listingSelect, StringComparison.Ordinal);
-            Assert.DoesNotContain("is_published", listingInsert, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain(
+                "is_published",
+                listingInsert,
+                StringComparison.OrdinalIgnoreCase
+            );
 
-            var pricingStmt = Assert.Single(plan.Statements, s => s.TargetObject.Contains("app_pricings", StringComparison.OrdinalIgnoreCase));
-            var pricingSelect = ExtractPolicyClause(pricingStmt.Sql, "CREATE POLICY \"rls_select\"", "CREATE POLICY \"rls_insert\"");
-            var pricingInsert = ExtractPolicyClause(pricingStmt.Sql, "CREATE POLICY \"rls_insert\"", "CREATE POLICY \"rls_update\"");
-            Assert.Contains("(p0.\"is_published\" = TRUE)", pricingSelect, StringComparison.Ordinal);
-            Assert.DoesNotContain("is_published", pricingInsert, StringComparison.OrdinalIgnoreCase);
+            var pricingStmt = Assert.Single(plan.Statements, s =>
+                s.TargetObject.Contains("app_pricings", StringComparison.OrdinalIgnoreCase)
+            );
+            var pricingSelect = ExtractPolicyClause(
+                pricingStmt.Sql,
+                "CREATE POLICY \"rls_select\"",
+                "CREATE POLICY \"rls_insert\""
+            );
+            var pricingInsert = ExtractPolicyClause(
+                pricingStmt.Sql,
+                "CREATE POLICY \"rls_insert\"",
+                "CREATE POLICY \"rls_update\""
+            );
+            Assert.Contains(
+                "(p0.\"is_published\" = TRUE)",
+                pricingSelect,
+                StringComparison.Ordinal
+            );
+            Assert.DoesNotContain(
+                "is_published",
+                pricingInsert,
+                StringComparison.OrdinalIgnoreCase
+            );
 
             // Private AppSubmission MUST NOT inherit AppListing.IsPublished
-            var subStmt = Assert.Single(plan.Statements, s => s.TargetObject.Contains("app_submissions", StringComparison.OrdinalIgnoreCase));
+            var subStmt = Assert.Single(plan.Statements, s =>
+                s.TargetObject.Contains("app_submissions", StringComparison.OrdinalIgnoreCase)
+            );
             Assert.DoesNotContain("is_published", subStmt.Sql, StringComparison.OrdinalIgnoreCase);
         }
     }
@@ -737,19 +1139,43 @@ public sealed partial class MultiProviderRlsDdlGoldenContractTests
         Assert.DoesNotContain("NOSUPERUSER", pgCreateSql, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("NOBYPASSRLS", pgCreateSql, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("NOREPLICATION", pgCreateSql, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("IF v_app_super OR v_app_bypass THEN", pgCreateSql, StringComparison.Ordinal);
+        Assert.Contains(
+            "IF v_app_super OR v_app_bypass THEN",
+            pgCreateSql,
+            StringComparison.Ordinal
+        );
         Assert.Contains("IF v_caller_is_super THEN", pgCreateSql, StringComparison.Ordinal);
         Assert.Contains("'hangfire'", pgGrantsSql, StringComparison.Ordinal);
-        Assert.Contains("CREATE SCHEMA IF NOT EXISTS %I AUTHORIZATION %I", pgGrantsSql, StringComparison.Ordinal);
-        Assert.Contains("ALTER DEFAULT PRIVILEGES FOR ROLE %I IN SCHEMA %I", pgGrantsSql, StringComparison.Ordinal);
+        Assert.Contains(
+            "CREATE SCHEMA IF NOT EXISTS %I AUTHORIZATION %I",
+            pgGrantsSql,
+            StringComparison.Ordinal
+        );
+        Assert.Contains(
+            "ALTER DEFAULT PRIVILEGES FOR ROLE %I IN SCHEMA %I",
+            pgGrantsSql,
+            StringComparison.Ordinal
+        );
         Assert.Contains("ALTER TABLE %I.%I OWNER TO %I", pgGrantsSql, StringComparison.Ordinal);
-        Assert.DoesNotContain("GRANT USAGE ON SCHEMA public TO", pgGrantsSql, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(
+            "GRANT USAGE ON SCHEMA public TO",
+            pgGrantsSql,
+            StringComparison.OrdinalIgnoreCase
+        );
 
         // Oracle dev-role setup must grant DML on module tables + PUBLIC SYNONYM SCRIPE_RLS_PKG
         var oraStmts = provisioner.BuildDevRoleSetupSql(DatabaseProvider.Oracle);
         var oraSql = Assert.Single(oraStmts).Sql;
-        Assert.Contains("GRANT SELECT, INSERT, UPDATE, DELETE ON", oraSql, StringComparison.Ordinal);
-        Assert.Contains("CREATE OR REPLACE PUBLIC SYNONYM SCRIPE_RLS_PKG", oraSql, StringComparison.Ordinal);
+        Assert.Contains(
+            "GRANT SELECT, INSERT, UPDATE, DELETE ON",
+            oraSql,
+            StringComparison.Ordinal
+        );
+        Assert.Contains(
+            "CREATE OR REPLACE PUBLIC SYNONYM SCRIPE_RLS_PKG",
+            oraSql,
+            StringComparison.Ordinal
+        );
         Assert.Contains("REVOKE EXEMPT ACCESS POLICY FROM", oraSql, StringComparison.Ordinal);
     }
 
@@ -758,10 +1184,34 @@ public sealed partial class MultiProviderRlsDdlGoldenContractTests
     {
         var tenantId = Guid.NewGuid();
 
-        var auditSnap = new RlsSessionContextSnapshot(tenantId, tenantId, [], false, RlsElevationReason.AuditWrite);
-        var idResSnap = new RlsSessionContextSnapshot(tenantId, tenantId, [], false, RlsElevationReason.IdentityResolution);
-        var hierarchySnap = new RlsSessionContextSnapshot(tenantId, tenantId, [tenantId], false, RlsElevationReason.HierarchyRead);
-        var noneSnap = new RlsSessionContextSnapshot(tenantId, tenantId, [], false, RlsElevationReason.None);
+        var auditSnap = new RlsSessionContextSnapshot(
+            tenantId,
+            tenantId,
+            [],
+            false,
+            RlsElevationReason.AuditWrite
+        );
+        var idResSnap = new RlsSessionContextSnapshot(
+            tenantId,
+            tenantId,
+            [],
+            false,
+            RlsElevationReason.IdentityResolution
+        );
+        var hierarchySnap = new RlsSessionContextSnapshot(
+            tenantId,
+            tenantId,
+            [tenantId],
+            false,
+            RlsElevationReason.HierarchyRead
+        );
+        var noneSnap = new RlsSessionContextSnapshot(
+            tenantId,
+            tenantId,
+            [],
+            false,
+            RlsElevationReason.None
+        );
 
         Assert.True(auditSnap.IsBypassActive);
         Assert.True(RlsProviderSqlAdapter.ShouldStampBypass(auditSnap));
@@ -804,8 +1254,15 @@ public sealed partial class MultiProviderRlsDdlGoldenContractTests
     {
         var startIdx = sql.IndexOf(startMarker, StringComparison.Ordinal);
         Assert.True(startIdx >= 0, $"Marker '{startMarker}' not found in SQL.");
-        var endIdx = sql.IndexOf(endMarker, startIdx + startMarker.Length, StringComparison.Ordinal);
-        Assert.True(endIdx > startIdx, $"End marker '{endMarker}' not found after '{startMarker}'.");
+        var endIdx = sql.IndexOf(
+            endMarker,
+            startIdx + startMarker.Length,
+            StringComparison.Ordinal
+        );
+        Assert.True(
+            endIdx > startIdx,
+            $"End marker '{endMarker}' not found after '{startMarker}'."
+        );
         return sql[startIdx..endIdx];
     }
 
