@@ -108,8 +108,9 @@ public sealed record ResolvedRlsTableSpec(
 }
 
 /// <summary>
-/// Central declarative Row-Level Security manifest classifying all 377 EF Core mapped entities across
-/// all 22 SCRIPE DbContexts (Core + 21 Modules) and resolving physical table/column identifiers
+/// Central declarative Row-Level Security manifest classifying all 378 EF Core mapped physical tables
+/// across all 22 SCRIPE DbContexts (Core + 21 Modules), including separate-table owned entities
+/// (<c>OwnsMany</c> and <c>OwnsOne().ToTable(...)</c>), and resolving physical table/column identifiers
 /// directly from compiled provider EF Core <see cref="IModel"/> metadata.
 /// </summary>
 public sealed class RlsPolicyRegistry
@@ -147,18 +148,19 @@ public sealed class RlsPolicyRegistry
         BuildAllSpecs
     );
 
-    private static readonly Lazy<Dictionary<(string Module, string Entity), RlsEntityPolicySpec>> LazyByModuleAndEntity =
-        new(() =>
+    private static readonly Lazy<
+        Dictionary<(string Module, string Entity), RlsEntityPolicySpec>
+    > LazyByModuleAndEntity = new(() =>
+    {
+        var dict = new Dictionary<(string Module, string Entity), RlsEntityPolicySpec>(
+            ModuleEntityKeyComparer.Instance
+        );
+        foreach (var spec in LazyAllSpecs.Value)
         {
-            var dict = new Dictionary<(string Module, string Entity), RlsEntityPolicySpec>(
-                ModuleEntityKeyComparer.Instance
-            );
-            foreach (var spec in LazyAllSpecs.Value)
-            {
-                dict[(spec.ModuleName, spec.EntityClrName)] = spec;
-            }
-            return dict;
-        });
+            dict[(spec.ModuleName, spec.EntityClrName)] = spec;
+        }
+        return dict;
+    });
 
     private static readonly Lazy<Dictionary<string, RlsEntityPolicySpec>> LazyByEntity = new(() =>
     {
@@ -171,8 +173,8 @@ public sealed class RlsPolicyRegistry
     });
 
     /// <summary>
-    /// Gets the complete declarative manifest of all 377 mapped entity RLS specifications
-    /// across all 22 DbContexts (including per-module shared infrastructure entities).
+    /// Gets the complete declarative manifest of all 378 mapped physical table RLS specifications
+    /// across all 22 DbContexts (including per-module shared infrastructure and separate-table owned entities).
     /// </summary>
     public IReadOnlyList<RlsEntityPolicySpec> AllSpecs => LazyAllSpecs.Value;
 
@@ -212,6 +214,11 @@ public sealed class RlsPolicyRegistry
             return spec;
         }
 
+        if (IsSeparateTableOwnedEntity(entityType, entityType.Model))
+        {
+            return BuildOwnershipInheritedSpec(entityType, moduleName);
+        }
+
         throw new InvalidOperationException(
             $"Entity '{clrName}' (CLR: '{entityType.ClrType.FullName}') in module '{moduleName ?? "Unknown"}' "
                 + "is not registered in RlsPolicyRegistry. Every EF-mapped entity must have an explicit RlsTableTier classification."
@@ -221,11 +228,7 @@ public sealed class RlsPolicyRegistry
     /// <summary>
     /// Attempts to find a policy spec by simple CLR name and optional module name.
     /// </summary>
-    public bool TryGetSpec(
-        string entityClrName,
-        string? moduleName,
-        out RlsEntityPolicySpec? spec
-    )
+    public bool TryGetSpec(string entityClrName, string? moduleName, out RlsEntityPolicySpec? spec)
     {
         if (
             !string.IsNullOrWhiteSpace(moduleName)
@@ -253,13 +256,11 @@ public sealed class RlsPolicyRegistry
 
         var allMapped = model
             .GetEntityTypes()
-            .Where(et =>
-                !et.IsOwned()
-                && et.BaseType is null
-                && !string.IsNullOrWhiteSpace(et.GetTableName())
+            .Where(et => IsMappedPhysicalTableEntity(et, model))
+            .GroupBy(et =>
+                (et.GetSchema() ?? model.GetDefaultSchema() ?? "public", et.GetTableName()!)
             )
-            .GroupBy(et => (et.GetSchema() ?? model.GetDefaultSchema() ?? "public", et.GetTableName()!))
-            .Select(g => g.First())
+            .Select(g => g.OrderBy(et => et.IsOwned()).First())
             .ToList();
 
         var bySimpleName = allMapped
@@ -324,8 +325,7 @@ public sealed class RlsPolicyRegistry
                 publicReadColumnStoreType = publicProp.GetColumnType(storeObject);
             }
 
-            var pkProp =
-                entityType.FindPrimaryKey()?.Properties.FirstOrDefault()
+            var pkProp = entityType.FindPrimaryKey()?.Properties.FirstOrDefault()
                 ?? entityType.GetProperties().FirstOrDefault();
             var primaryKeyColumnName = pkProp?.GetColumnName(storeObject);
             var primaryKeyColumnStoreType = pkProp?.GetColumnType(storeObject);
@@ -518,6 +518,231 @@ public sealed class RlsPolicyRegistry
         return tickIndex >= 0 ? name[..tickIndex] : name;
     }
 
+    /// <summary>
+    /// Returns <see langword="true"/> when <paramref name="entityType"/> is an EF Core owned entity
+    /// (<c>OwnsMany</c> or <c>OwnsOne().ToTable(...)</c>) mapped to its own distinct physical relational
+    /// table rather than table-split onto its owner's table.
+    /// </summary>
+    public static bool IsSeparateTableOwnedEntity(IEntityType entityType, IModel model)
+    {
+        ArgumentNullException.ThrowIfNull(entityType);
+        ArgumentNullException.ThrowIfNull(model);
+
+        if (!entityType.IsOwned() || entityType.BaseType is not null)
+        {
+            return false;
+        }
+
+        var tableName = entityType.GetTableName();
+        if (string.IsNullOrWhiteSpace(tableName))
+        {
+            return false;
+        }
+
+        var ownership = entityType.FindOwnership();
+        if (ownership is null)
+        {
+            return false;
+        }
+
+        var schema = entityType.GetSchema() ?? model.GetDefaultSchema() ?? "public";
+        var owner = ownership.PrincipalEntityType;
+        var ownerTableName = owner.GetTableName();
+        var ownerSchema = owner.GetSchema() ?? model.GetDefaultSchema() ?? "public";
+
+        return string.IsNullOrWhiteSpace(ownerTableName)
+            || !string.Equals(schema, ownerSchema, StringComparison.OrdinalIgnoreCase)
+            || !string.Equals(tableName, ownerTableName, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// Returns <see langword="true"/> when <paramref name="entityType"/> maps to a distinct physical
+    /// relational table requiring Row-Level Security classification: either a non-owned root entity or
+    /// a separate-table owned entity (<see cref="IsSeparateTableOwnedEntity"/>).
+    /// </summary>
+    public static bool IsMappedPhysicalTableEntity(IEntityType entityType, IModel model)
+    {
+        ArgumentNullException.ThrowIfNull(entityType);
+        ArgumentNullException.ThrowIfNull(model);
+
+        if (entityType.BaseType is not null || string.IsNullOrWhiteSpace(entityType.GetTableName()))
+        {
+            return false;
+        }
+
+        return !entityType.IsOwned() || IsSeparateTableOwnedEntity(entityType, model);
+    }
+
+    private RlsEntityPolicySpec BuildOwnershipInheritedSpec(
+        IEntityType entityType,
+        string? moduleName
+    )
+    {
+        var clrName = GetSimpleEntityClrName(entityType);
+        var effectiveModule = string.IsNullOrWhiteSpace(moduleName) ? "Unknown" : moduleName;
+        var model = entityType.Model;
+
+        var hops = new List<RlsParentHopSpec>();
+        var visited = new HashSet<IEntityType> { entityType };
+        var current = entityType;
+
+        while (true)
+        {
+            var ownership = current.FindOwnership()
+                ?? throw new InvalidOperationException(
+                    $"Separate-table owned entity '{GetSimpleEntityClrName(current)}' in module '{effectiveModule}' "
+                        + "has no EF Core ownership foreign key and cannot be auto-classified for RLS."
+                );
+
+            if (ownership.Properties.Count != 1 || ownership.PrincipalKey.Properties.Count != 1)
+            {
+                throw new InvalidOperationException(
+                    $"Separate-table owned entity '{clrName}' in module '{effectiveModule}' uses a composite ownership key "
+                        + "and must be registered explicitly in RlsPolicyRegistry."
+                );
+            }
+
+            var fkClrName = ownership.Properties[0].Name;
+            var immediatePrincipal = ownership.PrincipalEntityType;
+            var physicalPrincipal = immediatePrincipal;
+            var skippedTableSplitOwner = false;
+
+            while (
+                physicalPrincipal.IsOwned() && !IsSeparateTableOwnedEntity(physicalPrincipal, model)
+            )
+            {
+                skippedTableSplitOwner = true;
+                physicalPrincipal = physicalPrincipal.FindOwnership()?.PrincipalEntityType
+                    ?? throw new InvalidOperationException(
+                        $"Table-split intermediate owner '{GetSimpleEntityClrName(physicalPrincipal)}' for '{clrName}' "
+                            + $"in module '{effectiveModule}' has no principal owner."
+                    );
+            }
+
+            string parentKeyClrName;
+            if (skippedTableSplitOwner)
+            {
+                var physicalPk = physicalPrincipal.FindPrimaryKey();
+                if (physicalPk is null || physicalPk.Properties.Count != 1)
+                {
+                    throw new InvalidOperationException(
+                        $"Physical owner '{GetSimpleEntityClrName(physicalPrincipal)}' of '{clrName}' in module '{effectiveModule}' "
+                            + "does not have a single-column primary key and must be registered explicitly in RlsPolicyRegistry."
+                    );
+                }
+
+                parentKeyClrName = physicalPk.Properties[0].Name;
+            }
+            else
+            {
+                parentKeyClrName = ownership.PrincipalKey.Properties[0].Name;
+            }
+
+            var principalClrName = GetSimpleEntityClrName(physicalPrincipal);
+            hops.Add(new RlsParentHopSpec(principalClrName, fkClrName, parentKeyClrName));
+
+            if (!visited.Add(physicalPrincipal))
+            {
+                throw new InvalidOperationException(
+                    $"Cyclic EF Core ownership chain detected while resolving RLS policy for '{clrName}' in module '{effectiveModule}'."
+                );
+            }
+
+            var principalIsExplicit = TryGetSpec(principalClrName, moduleName, out var ownerSpec);
+            if (!principalIsExplicit && IsSeparateTableOwnedEntity(physicalPrincipal, model))
+            {
+                current = physicalPrincipal;
+                continue;
+            }
+
+            ownerSpec ??= GetSpec(physicalPrincipal, moduleName);
+
+            switch (ownerSpec.Tier)
+            {
+                case RlsTableTier.ChildParentScoped:
+                {
+                    if (
+                        string.IsNullOrWhiteSpace(ownerSpec.ParentTableEntityClrName)
+                        || string.IsNullOrWhiteSpace(ownerSpec.ForeignKeyClrName)
+                    )
+                    {
+                        throw new InvalidOperationException(
+                            $"Owner entity '{ownerSpec.EntityClrName}' of owned entity '{clrName}' in module '{effectiveModule}' "
+                                + "is ChildParentScoped without a valid parent hop."
+                        );
+                    }
+
+                    hops.Add(
+                        new RlsParentHopSpec(
+                            ownerSpec.ParentTableEntityClrName,
+                            ownerSpec.ForeignKeyClrName,
+                            ownerSpec.ParentKeyClrName ?? "Id"
+                        )
+                    );
+                    if (ownerSpec.AdditionalParentHops is { Count: > 0 })
+                    {
+                        hops.AddRange(ownerSpec.AdditionalParentHops);
+                    }
+
+                    return new RlsEntityPolicySpec(
+                        EntityClrName: clrName,
+                        ModuleName: effectiveModule,
+                        Tier: RlsTableTier.ChildParentScoped,
+                        TenantIdColumnClrName: null,
+                        ParentTableEntityClrName: hops[0].ParentEntityClrName,
+                        ForeignKeyClrName: hops[0].ForeignKeyClrName,
+                        ParentKeyClrName: hops[0].ParentKeyClrName,
+                        AdditionalParentHops: hops.Count > 1 ? hops.Skip(1).ToList() : null,
+                        AllowPlatformScope: ownerSpec.AllowPlatformScope,
+                        Notes: $"Auto-derived from EF Core ownership chain rooted at '{ownerSpec.EntityClrName}'.",
+                        InheritParentGlobalRead: ownerSpec.InheritParentGlobalRead
+                    );
+                }
+
+                case RlsTableTier.StrictTenant:
+                case RlsTableTier.HybridStrict:
+                case RlsTableTier.HybridGlobalInheritedRead:
+                case RlsTableTier.PlatformInfraTenantScoped:
+                case RlsTableTier.CrossTenantIdentity:
+                {
+                    return new RlsEntityPolicySpec(
+                        EntityClrName: clrName,
+                        ModuleName: effectiveModule,
+                        Tier: RlsTableTier.ChildParentScoped,
+                        TenantIdColumnClrName: null,
+                        ParentTableEntityClrName: hops[0].ParentEntityClrName,
+                        ForeignKeyClrName: hops[0].ForeignKeyClrName,
+                        ParentKeyClrName: hops[0].ParentKeyClrName,
+                        AdditionalParentHops: hops.Count > 1 ? hops.Skip(1).ToList() : null,
+                        AllowPlatformScope: ownerSpec.AllowPlatformScope,
+                        Notes: $"Auto-derived from EF Core ownership chain rooted at '{ownerSpec.EntityClrName}'.",
+                        InheritParentGlobalRead: ownerSpec.Tier
+                            == RlsTableTier.HybridGlobalInheritedRead
+                    );
+                }
+
+                case RlsTableTier.PlatformOnly:
+                case RlsTableTier.PlatformGlobalWriteFenced:
+                case RlsTableTier.OutboxWriteAppend:
+                {
+                    return new RlsEntityPolicySpec(
+                        EntityClrName: clrName,
+                        ModuleName: effectiveModule,
+                        Tier: ownerSpec.Tier,
+                        TenantIdColumnClrName: null,
+                        Notes: $"Auto-derived {ownerSpec.Tier} tier from EF Core owner '{ownerSpec.EntityClrName}'."
+                    );
+                }
+
+                default:
+                    throw new InvalidOperationException(
+                        $"Cannot auto-derive RLS policy for separate-table owned entity '{clrName}' in module '{effectiveModule}' "
+                            + $"from owner '{ownerSpec.EntityClrName}' with tier '{ownerSpec.Tier}'. Register an explicit spec in RlsPolicyRegistry."
+                    );
+            }
+        }
+    }
+
     private static IReadOnlyList<RlsEntityPolicySpec> BuildAllSpecs()
     {
         var specs = new List<RlsEntityPolicySpec>(380);
@@ -527,7 +752,9 @@ public sealed class RlsPolicyRegistry
         {
             foreach (var e in entities)
             {
-                specs.Add(new RlsEntityPolicySpec(e, module, RlsTableTier.StrictTenant, "TenantId"));
+                specs.Add(
+                    new RlsEntityPolicySpec(e, module, RlsTableTier.StrictTenant, "TenantId")
+                );
             }
         }
 
@@ -535,7 +762,9 @@ public sealed class RlsPolicyRegistry
         {
             foreach (var e in entities)
             {
-                specs.Add(new RlsEntityPolicySpec(e, module, RlsTableTier.HybridStrict, "TenantId"));
+                specs.Add(
+                    new RlsEntityPolicySpec(e, module, RlsTableTier.HybridStrict, "TenantId")
+                );
             }
         }
 
@@ -851,12 +1080,7 @@ public sealed class RlsPolicyRegistry
             "UserSubscription"
         );
         Hybrid("Entitlements", "QuotaReservationLease");
-        Child(
-            "Entitlements",
-            "OverrideCostAdjustment",
-            "TenantFeatureOverride",
-            "OverrideId"
-        );
+        Child("Entitlements", "OverrideCostAdjustment", "TenantFeatureOverride", "OverrideId");
         Child("Entitlements", "TenantPlanFeature", "TenantPlan", "TenantPlanId");
         Child("Entitlements", "TenantPlanPrice", "TenantPlan", "TenantPlanId");
         Child("Entitlements", "TenantPlanVersion", "TenantPlan", "TenantPlanId");
@@ -1168,11 +1392,7 @@ public sealed class RlsPolicyRegistry
             notes: "Private marketplace review tasks: strictly owning developer or platform moderation scope."
         );
         Child("Marketplace", "AppReviewReply", "AppReview", "AppReviewId");
-        PlatformGlobalWriteFenced(
-            "Marketplace",
-            "AppCategory",
-            "MarketplaceCommissionSettings"
-        );
+        PlatformGlobalWriteFenced("Marketplace", "AppCategory", "MarketplaceCommissionSettings");
 
         // ═══════════════════════════════════════════════════════════════════════
         // 17. MEDIA (4 domain entities + 3 shared = 7)
@@ -1258,7 +1478,7 @@ public sealed class RlsPolicyRegistry
         PlatformGlobalWriteFenced("SportsCore", "Sport", "Discipline");
 
         // ═══════════════════════════════════════════════════════════════════════
-        // 22. VENUE (17 domain entities + 3 shared = 20)
+        // 22. VENUE (18 domain entities + 3 shared = 21)
         // ═══════════════════════════════════════════════════════════════════════
         Hybrid(
             "Venue",
@@ -1279,6 +1499,13 @@ public sealed class RlsPolicyRegistry
             "ResourceCapacityBucket",
             "SchedulableResource",
             "VenueProfile"
+        );
+        Child(
+            "Venue",
+            "FacilityResourceUsageType",
+            "FacilityResourceProfile",
+            "FacilityResourceProfileId",
+            notes: "OwnsMany separate-table owned collection of FacilityResourceProfile."
         );
 
         // ═══════════════════════════════════════════════════════════════════════
