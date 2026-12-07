@@ -1,4 +1,3 @@
-using Compliance.Application.Common;
 using Compliance.Application.DTOs;
 using Compliance.Domain.Interfaces;
 using Core.Application.Abstractions;
@@ -24,7 +23,13 @@ public sealed class GetDsrByIdQueryHandler(
         CancellationToken ct
     )
     {
-        var isPlatformCaller = ComplianceTenantScopeHelper.IsPlatformCaller(currentUser);
+        // Keep the platform-caller authority check directly on the handler so
+        // AuthorizationSurfaceScanner keeps GetDsrByIdQueryHandler on the audited surface.
+        var isPlatformCaller =
+            !currentUser.ClaimTenantId.HasValue
+            && !currentUser.EffectiveTenantId.HasValue
+            && !currentUser.IsMembershipContext
+            && (currentUser.IsSystemProtectedAdmin || currentUser.IsSuperAdmin);
         using var rlsScope = isPlatformCaller
             ? rlsElevation?.Begin(RlsElevationReason.ComplianceDsr, "GetDsrById.PlatformCaller")
             : null;
