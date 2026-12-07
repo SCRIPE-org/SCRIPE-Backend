@@ -1,3 +1,6 @@
+using Core.Application.Abstractions;
+using Core.Application.RowLevelSecurity;
+using Core.Domain.RowLevelSecurity;
 using Entitlements.Application.DTOs;
 using Entitlements.Domain.Interfaces;
 
@@ -11,10 +14,18 @@ public sealed class GetSignupCheckoutStatusQueryHandler
     : IRequestHandler<GetSignupCheckoutStatusQuery, Result<SignupCheckoutStatusResponse>>
 {
     private readonly IPendingSignupSessionRepository _pendingSessions;
+    private readonly ICurrentUser? _currentUser;
+    private readonly IRlsElevationScope? _rlsElevation;
 
-    public GetSignupCheckoutStatusQueryHandler(IPendingSignupSessionRepository pendingSessions)
+    public GetSignupCheckoutStatusQueryHandler(
+        IPendingSignupSessionRepository pendingSessions,
+        ICurrentUser? currentUser = null,
+        IRlsElevationScope? rlsElevation = null
+    )
     {
         _pendingSessions = pendingSessions;
+        _currentUser = currentUser;
+        _rlsElevation = rlsElevation;
     }
 
     public async Task<Result<SignupCheckoutStatusResponse>> Handle(
@@ -26,6 +37,15 @@ public sealed class GetSignupCheckoutStatusQueryHandler
             return Error.Validation(
                 "checkout.invalidSession",
                 "Invalid checkout session reference."
+            );
+
+        // PendingSignupSession is PlatformOnly under DB-RLS; elevate strictly for anonymous
+        // checkout status polling keyed by opaque gateway SessionId.
+        using var rlsScope = _currentUser?.IsAuthenticated == true
+            ? null
+            : _rlsElevation?.Begin(
+                RlsElevationReason.PreAuthLookup,
+                "GetSignupCheckoutStatusQueryHandler.Handle"
             );
 
         var session = await _pendingSessions.GetBySessionIdAsync(request.SessionId.Trim(), ct);

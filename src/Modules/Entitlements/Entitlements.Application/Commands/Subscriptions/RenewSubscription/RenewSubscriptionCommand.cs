@@ -6,6 +6,7 @@ using Core.Application.Idempotency;
 using Core.Domain.Enums;
 using Entitlements.Application.Commands.Subscriptions.RenewSubscription;
 using Entitlements.Domain.Entities;
+using Entitlements.Application.Abstractions;
 
 namespace Entitlements.Application.Commands.Subscriptions.RenewSubscription;
 
@@ -17,8 +18,12 @@ public sealed record RenewSubscriptionCommand(
     string TenantId,
     SubscriptionType NewType,
     string? IdempotencyKey = null
-) : ICommand, IInvalidatesCache, IWebhookEmitter, Core.Application.Idempotency.IIdempotentCommand
+) : ICommand, IInvalidatesCache, IWebhookEmitter, Core.Application.Idempotency.IIdempotentCommand,
+        IPlatformEntitlementsRlsRequest
 {
+    string IPlatformEntitlementsRlsRequest.RequiredPlatformPermission => "subscriptions.assign";
+    bool IPlatformEntitlementsRlsRequest.AllowDuringDrillDown => true;
+
     public string? IdempotencyKey { get; init; } =
         Core.Application.Idempotency.IdempotencyContext.ResolveAmbientKey(IdempotencyKey);
     public string[] CachePrefixesToInvalidate => ["Subscriptions:", "Features:"];

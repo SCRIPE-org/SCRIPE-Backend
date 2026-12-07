@@ -33,6 +33,7 @@ public class AdminPasskeyConfiguration : IEntityTypeConfiguration<AdminPasskey>
 
         // Index for admin lookups (list passkeys, exclude during registration)
         builder.HasIndex(p => p.AdminId);
+        builder.HasIndex(p => p.TenantId).HasDatabaseName("IX_admin_passkeys_tenant_id");
 
         builder
             .HasOne(p => p.Admin)

@@ -1,3 +1,5 @@
+using Core.Application.RowLevelSecurity;
+using Core.Domain.RowLevelSecurity;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using Microsoft.Extensions.DependencyInjection;
@@ -52,27 +54,44 @@ public sealed partial class FeatureChecker
                 scope.ServiceProvider.GetRequiredService<IFeatureOverrideRepository>();
             var subscriptionRepo =
                 scope.ServiceProvider.GetRequiredService<ISubscriptionRepository>();
+            var rlsElevation = scope.ServiceProvider.GetService<IRlsElevationScope>();
 
-            // Load all feature definitions (for defaults)
-            var allFeatures = await featureRepo.GetAllAsync(ct);
+            IReadOnlyList<Feature> allFeatures;
+            IReadOnlyList<TenantFeatureOverride> overrides;
+            List<TenantSubscription> subscriptions;
 
-            // Load tenant overrides
-            var overrides = await overrideRepo.GetByTenantAsync(tenantId, ct);
+            // Elevate strictly around the explicit-tenantId DB reads so cold cache misses from
+            // anonymous, platform, drill-down, or internal-service callers never read empty RLS
+            // result sets and poison FeatureCache with default/disabled feature values.
+            using (
+                rlsElevation?.Begin(
+                    RlsElevationReason.IdentityResolution,
+                    "FeatureChecker.LoadAndCacheAllFeaturesAsync"
+                )
+            )
+            {
+                // Load all feature definitions (for defaults)
+                allFeatures = await featureRepo.GetAllAsync(ct);
+
+                // Load tenant overrides
+                overrides = await overrideRepo.GetByTenantAsync(tenantId, ct);
+
+                // Load active subscriptions ordered Base > Trial > AddOn for deterministic precedence
+                subscriptions = (await subscriptionRepo.GetActiveForTenantAsync(tenantId, ct))
+                    .OrderBy(s =>
+                        s.Type == SubscriptionType.AddOn ? 2
+                        : s.Type == SubscriptionType.Trial ? 1
+                        : 0
+                    )
+                    .ThenBy(s => s.StartDate)
+                    .ToList();
+            }
+
             var overrideMap = overrides.ToDictionary(
                 o => o.Feature.Name,
                 o => o.Value,
                 StringComparer.OrdinalIgnoreCase
             );
-
-            // Load active subscriptions ordered Base > Trial > AddOn for deterministic precedence
-            var subscriptions = (await subscriptionRepo.GetActiveForTenantAsync(tenantId, ct))
-                .OrderBy(s =>
-                    s.Type == SubscriptionType.AddOn ? 2
-                    : s.Type == SubscriptionType.Trial ? 1
-                    : 0
-                )
-                .ThenBy(s => s.StartDate)
-                .ToList();
 
             // Build merged edition features from all active subscriptions and apply canonical pack defaults
             // Merge rule: Boolean = OR (true wins), Numeric = MAX, String = first subscription wins

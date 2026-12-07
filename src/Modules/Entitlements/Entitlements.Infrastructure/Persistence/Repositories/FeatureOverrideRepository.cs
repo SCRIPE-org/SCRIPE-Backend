@@ -1,3 +1,5 @@
+using Core.Application.RowLevelSecurity;
+using Core.Domain.RowLevelSecurity;
 using Core.Infrastructure.Persistence;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
@@ -14,8 +16,30 @@ public class FeatureOverrideRepository
     : Repository<TenantFeatureOverride, Guid>,
         IFeatureOverrideRepository
 {
-    public FeatureOverrideRepository(EntitlementsDbContext context)
-        : base(context) { }
+    private readonly IRlsElevationScope? _rlsElevation;
+
+    public FeatureOverrideRepository(
+        EntitlementsDbContext context,
+        IRlsElevationScope? rlsElevation = null
+    )
+        : base(context)
+    {
+        _rlsElevation = rlsElevation;
+    }
+
+    public override async Task<TenantFeatureOverride?> GetByIdAsync(
+        Guid id,
+        CancellationToken ct = default
+    )
+    {
+        var isElevated = _rlsElevation?.CurrentReason
+            is RlsElevationReason.PlatformCrossTenant
+                or RlsElevationReason.WebhookIngress
+                or RlsElevationReason.BackgroundJob;
+
+        var query = isElevated ? DbSet.IgnoreQueryFilters() : DbSet;
+        return await query.Where(o => !o.IsDeleted).FirstOrDefaultAsync(o => o.Id == id, ct);
+    }
 
     public async Task<IReadOnlyList<TenantFeatureOverride>> GetByTenantAsync(
         Guid tenantId,

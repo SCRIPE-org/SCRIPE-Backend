@@ -1,6 +1,8 @@
 using AstraFlow.Mediator;
 using Core.Application.Abstractions.Payment;
 using Core.Application.Common;
+using Core.Application.RowLevelSecurity;
+using Core.Domain.RowLevelSecurity;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.Commands.Billing.ProcessStripeWebhook;
 using Entitlements.Application.Commands.Billing.ProcessStripeWebhook.SubHandlers;
@@ -17,7 +19,8 @@ public sealed class StripeWebhookEventProcessor(
     IStripeEventLogRepository stripeEventLogRepo,
     IEntitlementsUnitOfWork unitOfWork,
     ISender mediator,
-    ILogger<StripeWebhookEventProcessor> logger
+    ILogger<StripeWebhookEventProcessor> logger,
+    IRlsElevationScope? rlsElevation = null
 ) : IStripeWebhookEventProcessor
 {
     public async Task<Result> ProcessAsync(
@@ -26,6 +29,10 @@ public sealed class StripeWebhookEventProcessor(
         CancellationToken ct = default
     )
     {
+        using var _ = rlsElevation?.Begin(
+            RlsElevationReason.WebhookIngress,
+            "StripeWebhookEventProcessor.Process"
+        );
         try
         {
             var result = verification.EventType switch

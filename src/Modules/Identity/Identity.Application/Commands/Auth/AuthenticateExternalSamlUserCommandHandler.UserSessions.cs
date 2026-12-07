@@ -195,6 +195,7 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
             {
                 Id = Guid.NewGuid(),
                 UserId = user.Id,
+                TenantId = user.TenantId,
                 Token = refreshTokenValue,
                 CreatedAt = now,
                 ExpiresAt = now.AddDays(7),

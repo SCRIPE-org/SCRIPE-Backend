@@ -28,7 +28,7 @@ public static partial class GuardianTriggerSeeder
 
             foreach (var sql in GetOracleTriggerStatements(schema))
             {
-                await context.Database.ExecuteSqlRawAsync(sql, ct);
+                await context.ExecutePrivilegedDdlAsync(sql, ct);
             }
         }
         catch (Exception ex) when (ex.Message.Contains("ORA-01031"))

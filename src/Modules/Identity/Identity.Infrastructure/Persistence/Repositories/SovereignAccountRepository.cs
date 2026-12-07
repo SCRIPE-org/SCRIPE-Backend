@@ -1,3 +1,5 @@
+using Core.Domain.RowLevelSecurity;
+using Core.Infrastructure.RowLevelSecurity;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 using Microsoft.EntityFrameworkCore;
@@ -28,6 +30,7 @@ public sealed partial class SovereignAccountRepository : ISovereignAccountReposi
         CancellationToken ct = default
     )
     {
+        using var _ = BeginSovereignScope(nameof(GetOrCreateSecurityProfileAsync));
         var existing = await _db
             .AdminSecurityProfiles.IgnoreQueryFilters()
             .FirstOrDefaultAsync(x => x.AdminId == adminId && !x.IsDeleted, ct);
@@ -77,6 +80,7 @@ public sealed partial class SovereignAccountRepository : ISovereignAccountReposi
         CancellationToken ct = default
     )
     {
+        using var _ = BeginSovereignScope(nameof(GetSecurityProfileReadOnlyAsync));
         return await _db
             .AdminSecurityProfiles.IgnoreQueryFilters()
             .AsNoTracking()
@@ -90,6 +94,7 @@ public sealed partial class SovereignAccountRepository : ISovereignAccountReposi
         CancellationToken ct = default
     )
     {
+        using var _ = BeginSovereignScope(nameof(GetOrCreatePreferenceAsync));
         var existing = await _db
             .AdminPreferences.IgnoreQueryFilters()
             .FirstOrDefaultAsync(x => x.AdminId == adminId && !x.IsDeleted, ct);
@@ -133,6 +138,7 @@ public sealed partial class SovereignAccountRepository : ISovereignAccountReposi
         CancellationToken ct = default
     )
     {
+        using var _ = BeginSovereignScope(nameof(GetPreferenceReadOnlyAsync));
         return await _db
             .AdminPreferences.IgnoreQueryFilters()
             .AsNoTracking()
@@ -146,11 +152,14 @@ public sealed partial class SovereignAccountRepository : ISovereignAccountReposi
         CancellationToken ct = default
     )
     {
+        using var _ = BeginSovereignScope(nameof(GetDelegationsAsync));
         return await _db
             .AdminDelegations.IgnoreQueryFilters()
             .AsNoTracking()
             .Where(x =>
-                (x.PrincipalAdminId == adminId || x.DelegateAdminId == adminId) && !x.IsDeleted
+                (x.PrincipalAdminId == adminId || x.DelegateAdminId == adminId)
+                && !x.IsDeleted
+                && x.TenantId == tenantId
             )
             .OrderByDescending(x => x.StartsAtUtc)
             .Take(50)
@@ -174,6 +183,7 @@ public sealed partial class SovereignAccountRepository : ISovereignAccountReposi
         CancellationToken ct = default
     )
     {
+        using var _ = BeginSovereignScope(nameof(RevokeDelegationAsync));
         var item = await _db
             .AdminDelegations.IgnoreQueryFilters()
             .FirstOrDefaultAsync(
@@ -193,6 +203,7 @@ public sealed partial class SovereignAccountRepository : ISovereignAccountReposi
         CancellationToken ct = default
     )
     {
+        using var _ = BeginSovereignScope(nameof(GetPersonalAccessTokensAsync));
         return await _db
             .PersonalAccessTokens.IgnoreQueryFilters()
             .AsNoTracking()
@@ -219,6 +230,7 @@ public sealed partial class SovereignAccountRepository : ISovereignAccountReposi
         CancellationToken ct = default
     )
     {
+        using var _ = BeginSovereignScope(nameof(RevokePersonalAccessTokenAsync));
         var item = await _db
             .PersonalAccessTokens.IgnoreQueryFilters()
             .FirstOrDefaultAsync(x => x.Id == patId && x.AdminId == adminId && !x.IsDeleted, ct);
@@ -229,4 +241,10 @@ public sealed partial class SovereignAccountRepository : ISovereignAccountReposi
         item.RevokedReason = "Revoked via Enterprise Account Integrations";
         return true;
     }
+
+    private static IDisposable BeginSovereignScope(string operation) =>
+        RlsElevationScope.BeginAmbient(
+            RlsElevationReason.SovereignSelfAccount,
+            $"SovereignAccountRepository.{operation}"
+        );
 }

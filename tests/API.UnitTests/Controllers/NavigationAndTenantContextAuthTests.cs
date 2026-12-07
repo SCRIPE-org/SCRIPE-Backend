@@ -112,7 +112,7 @@ public sealed class NavigationAndTenantContextAuthTests
     }
 
     [Fact]
-    public async Task Middleware_AllowsTenantlessAdmin_WithActiveAllTenantsScopeGrantForDrillDown()
+    public async Task Middleware_DeniesTenantlessNonProtectedAdmin_WithWildcardAllTenantsScopeGrant_WithoutExplicitTargetGrant()
     {
         var adminId = Guid.NewGuid();
         var targetTenantId = Guid.NewGuid();
@@ -125,9 +125,61 @@ public sealed class NavigationAndTenantContextAuthTests
             .GetActiveGrantAsync(adminId, "tenants.drill_down", Arg.Any<CancellationToken>())
             .Returns(new ActiveScopeGrant(DataScope.AllTenants, DateTime.UtcNow.AddHours(1)));
 
+        var grantRepo = Substitute.For<IOperationalScopeGrantRepository>();
+        grantRepo
+            .HasActiveTenantContextGrantAsync(adminId, targetTenantId, Arg.Any<CancellationToken>())
+            .Returns(false);
+
         var services = new ServiceCollection()
             .AddSingleton(tenantRepo)
             .AddSingleton(scopeResolver)
+            .AddSingleton(grantRepo)
+            .BuildServiceProvider();
+
+        var currentUser = Substitute.For<ICurrentUser>();
+        currentUser.Id.Returns(adminId);
+        currentUser.ClaimTenantId.Returns((Guid?)null);
+        currentUser.IsSystemProtectedAdmin.Returns(false);
+        currentUser.HasPermission("tenants.drill_down").Returns(true);
+
+        var next = Substitute.For<Func<HttpContext, Task>>();
+        var middleware = new TenantContextMiddleware(
+            ctx => next(ctx),
+            NullLogger<TenantContextMiddleware>.Instance
+        );
+
+        var context = new DefaultHttpContext { RequestServices = services };
+        context.Request.Headers["X-Tenant-Context"] = _idEncryption.Encrypt(targetTenantId);
+
+        await middleware.InvokeAsync(
+            context,
+            currentUser,
+            _idEncryption,
+            Substitute.For<ITenantHierarchyService>(),
+            Substitute.For<ITenantContextGrantVerifier>()
+        );
+
+        context.Response.StatusCode.Should().Be(StatusCodes.Status403Forbidden);
+        await next.DidNotReceive().Invoke(Arg.Any<HttpContext>());
+    }
+
+    [Fact]
+    public async Task Middleware_AllowsTenantlessNonProtectedAdmin_WithExplicitTargetOperationalScopeGrant()
+    {
+        var adminId = Guid.NewGuid();
+        var targetTenantId = Guid.NewGuid();
+
+        var tenantRepo = Substitute.For<ITenantRepository>();
+        tenantRepo.IsActiveTenantAsync(targetTenantId, Arg.Any<CancellationToken>()).Returns(true);
+
+        var grantRepo = Substitute.For<IOperationalScopeGrantRepository>();
+        grantRepo
+            .HasActiveTenantContextGrantAsync(adminId, targetTenantId, Arg.Any<CancellationToken>())
+            .Returns(true);
+
+        var services = new ServiceCollection()
+            .AddSingleton(tenantRepo)
+            .AddSingleton(grantRepo)
             .BuildServiceProvider();
 
         var currentUser = Substitute.For<ICurrentUser>();

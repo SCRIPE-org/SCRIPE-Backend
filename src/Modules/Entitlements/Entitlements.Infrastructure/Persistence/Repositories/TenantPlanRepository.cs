@@ -82,7 +82,9 @@ public sealed class TenantPlanRepository : Repository<Entity, Guid>, ITenantPlan
         CancellationToken ct = default
     )
     {
-        return await AsNoTracking()
+        // Public storefront endpoint: anonymous callers have CurrentTenantId == null, so bypass
+        // the ambient EF filter while enforcing strict tenant + published + public + active predicates.
+        return await AsNoTrackingIgnoreFilters()
             .Include(p => p.Features)
                 .ThenInclude(f => f.TenantFeatureDefinition)
             .Include(p => p.Prices)

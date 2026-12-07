@@ -8,6 +8,7 @@ using Entitlements.Application.Commands.Billing.SendInvoiceEmail;
 using Entitlements.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
 using static Core.Application.Emails.ScripeEmailTheme;
+using Entitlements.Application.Abstractions;
 
 namespace Entitlements.Application.Commands.Billing.SendInvoiceEmail;
 
@@ -17,7 +18,11 @@ namespace Entitlements.Application.Commands.Billing.SendInvoiceEmail;
 /// </summary>
 public sealed record SendInvoiceEmailCommand(string InvoiceId, string? OverrideEmail = null)
     : ICommand,
-        IIdempotentCommand
+        IIdempotentCommand,
+        IPlatformEntitlementsRlsRequest
 {
+    string IPlatformEntitlementsRlsRequest.RequiredPlatformPermission => "invoices.manage";
+    bool IPlatformEntitlementsRlsRequest.AllowDuringDrillDown => true;
+
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 }

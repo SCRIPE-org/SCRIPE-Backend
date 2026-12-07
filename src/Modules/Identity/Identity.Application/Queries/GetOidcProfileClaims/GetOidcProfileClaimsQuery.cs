@@ -1,4 +1,5 @@
 using Core.Application.Common;
+using Identity.Application.Abstractions;
 
 namespace Identity.Application.Queries.GetOidcProfileClaims;
 
@@ -10,4 +11,4 @@ public sealed record GetOidcProfileClaimsQuery(
     Guid UserId,
     bool IsAdmin,
     IEnumerable<string> Scopes
-) : IQuery<Result<OidcProfileDto>>;
+) : IQuery<Result<OidcProfileDto>>, IPreAuthRlsRequest;

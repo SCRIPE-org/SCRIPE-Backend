@@ -44,7 +44,8 @@ public sealed record AuthenticateExternalSamlUserCommand(
     string? TargetTenantCode = null,
     bool DeferLinkCommit = false,
     string? BrowserBindingHash = null
-) : ICommand<SamlAuthResult>, IInvalidatesCache, IIdempotentCommand, IContainsSecretsInResponse
+) : ICommand<SamlAuthResult>, IInvalidatesCache, IIdempotentCommand, IContainsSecretsInResponse,
+    IPreAuthRlsRequest
 {
     /// <summary>Gets the idempotency key for this request.</summary>
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();

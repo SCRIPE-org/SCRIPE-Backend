@@ -2550,7 +2550,9 @@ public sealed class CrmSecurityAndWorkflowHardeningTests
         var provider = new CrmEntityLookupProvider(
             db,
             Substitute.For<ICrmPartyReadService>(),
-            leadFls
+            leadFls,
+            caller,
+            new CRM.Infrastructure.Services.CrmRecordVisibilityPolicy(db)
         );
         var scope = EntityLookupScope.ForTenants([_tenantId]);
 

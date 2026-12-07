@@ -18,7 +18,7 @@ namespace Identity.Infrastructure.Migrations.SqlServer
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("identity")
-                .HasAnnotation("ProductVersion", "10.0.14")
+                .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -1043,6 +1043,10 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         .HasColumnType("bigint")
                         .HasColumnName("SignatureCounter");
 
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("TenantId");
+
                     b.Property<string>("Transports")
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)")
@@ -1060,6 +1064,9 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                     b.HasIndex("CredentialId")
                         .IsUnique()
                         .HasFilter("\"IsDeleted\" = 0");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("IX_admin_passkeys_tenant_id");
 
                     b.ToTable("AdminPasskeys", "identity");
                 });
@@ -1852,6 +1859,10 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         .HasColumnType("datetime2")
                         .HasColumnName("RevokedAt");
 
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("TenantId");
+
                     b.Property<Guid?>("UserId")
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("UserId");
@@ -1861,11 +1872,21 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                     b.HasIndex("AdminId");
 
                     b.HasIndex("DeviceIdentifier")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasDatabaseName("IX_dev_regs_platform_device")
+                        .HasFilter("[TenantId] IS NULL");
 
                     b.HasIndex("IsDeleted");
 
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("IX_dev_regs_tenant_id");
+
                     b.HasIndex("UserId");
+
+                    b.HasIndex("TenantId", "DeviceIdentifier")
+                        .IsUnique()
+                        .HasDatabaseName("IX_dev_regs_tenant_device")
+                        .HasFilter("[TenantId] IS NOT NULL");
 
                     b.ToTable("DeviceRegistrations", "identity");
                 });
@@ -2966,6 +2987,10 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         .HasColumnType("int")
                         .HasColumnName("Purpose");
 
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("TenantId");
+
                     b.Property<Guid?>("UserId")
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("UserId");
@@ -2975,6 +3000,9 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                     b.HasIndex("AdminId");
 
                     b.HasIndex("ExpiresAt");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("IX_otp_codes_tenant_id");
 
                     b.HasIndex("UserId");
 
@@ -3620,6 +3648,10 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         .HasColumnType("bit")
                         .HasColumnName("StaySignedIn");
 
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("TenantId");
+
                     b.Property<string>("Token")
                         .IsRequired()
                         .HasMaxLength(500)
@@ -3635,6 +3667,9 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                     b.HasIndex("AdminId");
 
                     b.HasIndex("ExpiresAt");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("IX_refresh_tokens_tenant_id");
 
                     b.HasIndex("Token")
                         .IsUnique();
@@ -4096,6 +4131,10 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         .HasColumnType("nvarchar(50)")
                         .HasColumnName("Scope");
 
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("TenantId");
+
                     b.HasKey("Id");
 
                     b.HasIndex("AdminId");
@@ -4105,6 +4144,9 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                     b.HasIndex("IsDeleted");
 
                     b.HasIndex("PermissionId");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("IX_scope_grants_tenant_id");
 
                     b.HasIndex("AdminId", "PermissionId", "IsRevoked");
 

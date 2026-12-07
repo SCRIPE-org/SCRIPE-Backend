@@ -2,6 +2,7 @@
 using Core.Application.Common;
 using Entitlements.Application.Queries.Connect;
 using Entitlements.Application.Queries.Connect.GetConnectAccount;
+using Entitlements.Application.Abstractions;
 
 namespace Entitlements.Application.Queries.Connect.GetConnectAccount;
 
@@ -10,4 +11,9 @@ namespace Entitlements.Application.Queries.Connect.GetConnectAccount;
 /// Represents the GetConnectAccountQuery type.
 /// </summary>
 public sealed record GetConnectAccountQuery(string TenantId)
-    : IQuery<Result<ConnectAccountResponse>>;
+    : IQuery<Result<ConnectAccountResponse>>,
+        IPlatformEntitlementsRlsRequest
+{
+    string IPlatformEntitlementsRlsRequest.RequiredPlatformPermission => "stripe_connect.view";
+    bool IPlatformEntitlementsRlsRequest.AllowDuringDrillDown => true;
+}

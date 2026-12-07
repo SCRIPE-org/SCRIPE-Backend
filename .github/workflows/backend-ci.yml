@@ -176,3 +176,307 @@ jobs:
           file: ./Dockerfile
           push: false
           tags: scripe-backend:test
+
+  rls-postgresql-verification:
+    name: PostgreSQL DB-RLS Adversarial Verification
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    needs: [build-and-test]
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ci_postgres_superuser_pwd
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Free Disk Space on Runner
+        shell: bash
+        run: |
+          echo "Freeing disk space on runner..."
+          sudo rm -rf /usr/local/lib/android /opt/ghc /usr/local/share/boost /usr/local/share/powershell /usr/share/swift || true
+          sudo docker image prune --all --force || true
+          df -h
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: BE-044 & BE-045 Static RLS Architecture Security Gate
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json, os, re, sys
+
+          ROOT = os.getcwd()
+          SRC = os.path.join(ROOT, "src")
+          SKIP_DIRS = {"bin", "obj", ".git", "Migrations", "node_modules"}
+
+          APPROVED_RAW_SQL = {
+              "src/core/core.infrastructure/database/basedbcontext.cs",
+              "src/core/core.infrastructure/outbox/outboxtableinitializer.cs",
+              "src/core/core.infrastructure/rowlevelsecurity/rlsprovidersqladapter.cs",
+              "src/core/core.infrastructure/rowlevelsecurity/rlsruntimeroleverifier.cs",
+              "src/core/core.infrastructure/rowlevelsecurity/provisioning/rlspolicyprovisioner.cs",
+              "src/core/core.infrastructure/rowlevelsecurity/provisioning/rlspolicyprovisioner.postgres.cs",
+              "src/core/core.infrastructure/rowlevelsecurity/provisioning/rlspolicyprovisioner.sqlserver.cs",
+              "src/core/core.infrastructure/rowlevelsecurity/provisioning/rlspolicyprovisioner.oracle.cs",
+              "src/core/core.infrastructure/rowlevelsecurity/provisioning/rlsverificationprobe.cs",
+              "src/core/core.infrastructure/services/sequencegenerator.cs",
+              "src/host/api/seeding/academyuatenvironmentprovisioner.cs",
+              "src/modules/identity/identity.infrastructure/persistence/repositories/tenantrepository.hierarchyandquota.cs",
+              "src/modules/identity/identity.infrastructure/persistence/seeding/guardiantriggerseeder.cs",
+              "src/modules/identity/identity.infrastructure/persistence/seeding/guardiantriggerseeder.postgres.cs",
+              "src/modules/identity/identity.infrastructure/persistence/seeding/guardiantriggerseeder.sqlserver.cs",
+              "src/modules/identity/identity.infrastructure/persistence/seeding/guardiantriggerseeder.oracle.cs",
+              "src/modules/identity/identity.infrastructure/persistence/seeding/guardiantriggerseeder.sqliteandmysql.cs",
+          }
+
+          def strip_comments(src: str) -> str:
+              out = []
+              i, n = 0, len(src)
+              while i < n:
+                  ch = src[i]
+                  nxt = src[i + 1] if i + 1 < n else ""
+                  if ch == "@" and nxt == '"':
+                      out.append('@"')
+                      i += 2
+                      while i < n:
+                          if src[i] == '"' and i + 1 < n and src[i + 1] == '"':
+                              out.append('""'); i += 2
+                          elif src[i] == '"':
+                              out.append('"'); i += 1; break
+                          else:
+                              out.append(src[i]); i += 1
+                      continue
+                  if ch == '"':
+                      out.append('"'); i += 1
+                      while i < n:
+                          if src[i] == "\\" and i + 1 < n:
+                              out.append(src[i:i+2]); i += 2
+                          elif src[i] == '"':
+                              out.append('"'); i += 1; break
+                          else:
+                              out.append(src[i]); i += 1
+                      continue
+                  if ch == "'":
+                      out.append("'"); i += 1
+                      while i < n:
+                          if src[i] == "\\" and i + 1 < n:
+                              out.append(src[i:i+2]); i += 2
+                          elif src[i] == "'":
+                              out.append("'"); i += 1; break
+                          else:
+                              out.append(src[i]); i += 1
+                      continue
+                  if ch == "/" and nxt == "/":
+                      i += 2
+                      while i < n and src[i] != "\n":
+                          i += 1
+                      continue
+                  if ch == "/" and nxt == "*":
+                      i += 2
+                      while i < n and not (src[i] == "*" and i + 1 < n and src[i + 1] == "/"):
+                          if src[i] == "\n":
+                              out.append("\n")
+                          i += 1
+                      i += 2
+                      continue
+                  out.append(ch); i += 1
+              return "".join(out)
+
+          violations = []
+          pool_re = re.compile(r"\b(?:AddDbContextPool|AddPooledDbContextFactory)\s*[<(]")
+          raw_sql_re = re.compile(
+              r"\b(?:FromSqlRaw|FromSqlInterpolated|FromSql|SqlQueryRaw|SqlQuery|"
+              r"ExecuteSqlRaw(?:Async)?|ExecuteSqlInterpolated(?:Async)?|ExecuteSql(?:Async)?)\s*(?:<[^>]+>)?\s*\(|"
+              r"\b(?:GetDbConnection|CreateCommand)\s*\(|"
+              r"\bnew\s+(?:NpgsqlConnection|SqlConnection|OracleConnection)\s*\("
+          )
+          test_fixture_re = re.compile(r"\bRlsElevationReason\.TestFixture\b")
+
+          for dirpath, dirnames, filenames in os.walk(SRC):
+              dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS]
+              for fn in filenames:
+                  full = os.path.join(dirpath, fn)
+                  rel = os.path.relpath(full, ROOT).replace("\\", "/")
+                  if fn.endswith(".cs"):
+                      text = open(full, encoding="utf-8").read()
+                      stripped = strip_comments(text)
+                      approved = rel.lower() in APPROVED_RAW_SQL
+                      for lineno, line in enumerate(stripped.splitlines(), 1):
+                          if pool_re.search(line):
+                              violations.append(f"BE-044 {rel}:{lineno}: Forbidden pooled DbContext: {line.strip()}")
+                          if not approved and raw_sql_re.search(line):
+                              violations.append(f"BE-045 {rel}:{lineno}: Unapproved raw SQL / ADO.NET bypass: {line.strip()}")
+                          if test_fixture_re.search(line):
+                              violations.append(f"BE-045 {rel}:{lineno}: Forbidden TestFixture reference in src/: {line.strip()}")
+                  elif rel.startswith("src/Host/") and re.match(
+                      r"^appsettings(?:\.(?:Production|Staging)(?:\..+)?)?\.json$", fn, re.I
+                  ):
+                      is_prod_or_staging = bool(re.match(r"^appsettings\.(?:Production|Staging)(?:\..+)?\.json$", fn, re.I))
+                      stripped = strip_comments(open(full, encoding="utf-8").read())
+                      for lineno, line in enumerate(stripped.splitlines(), 1):
+                          if is_prod_or_staging and re.search(r'"MigrationConnectionString"\s*:', line, re.I):
+                              violations.append(f"BE-045 {rel}:{lineno}: MigrationConnectionString forbidden in {fn}")
+                          elif (not is_prod_or_staging) and re.search(r'"MigrationConnectionString"\s*:\s*"[^"\s]+', line, re.I):
+                              violations.append(f"BE-045 {rel}:{lineno}: Non-empty MigrationConnectionString in {fn}")
+                          if re.search(r"(?:Username|User\s*Id|User|UID)\s*=\s*(?:postgres|scripe_migrator|supabase_admin|sa)\b", line, re.I) or \
+                             re.search(r"postgres(?:ql)?://(?:postgres|scripe_migrator|supabase_admin)(?:[:@]|$)", line, re.I):
+                              violations.append(f"BE-045 {rel}:{lineno}: Privileged DB credential in {fn}")
+                      try:
+                          cleaned = re.sub(r",\s*([}\]])", r"\1", stripped)
+                          cfg = json.loads(cleaned)
+                          rls = (cfg.get("Database") or {}).get("RowLevelSecurity") or {}
+                          if rls.get("Enabled") is False:
+                              violations.append(f"BE-045 {rel}: Database:RowLevelSecurity:Enabled is false")
+                          if str(rls.get("EnforcementMode", "")).strip().lower() in {"off", "audit"}:
+                              violations.append(f"BE-045 {rel}: Database:RowLevelSecurity:EnforcementMode weakened to {rls.get('EnforcementMode')}")
+                          if rls.get("VerifyRuntimeRoleOnStartup") is False:
+                              violations.append(f"BE-045 {rel}: VerifyRuntimeRoleOnStartup is false")
+                          if rls.get("AllowUnrestrictedRuntimeRoleInDevelopment") is True:
+                              violations.append(f"BE-045 {rel}: AllowUnrestrictedRuntimeRoleInDevelopment is true")
+                      except Exception as exc:
+                          violations.append(f"BE-045 {rel}: Failed to parse config JSON for RLS validation: {exc}")
+
+          if violations:
+              for v in violations:
+                  print(f"::error::{v}")
+              sys.exit(1)
+          print("BE-044 & BE-045 static RLS security gate passed: 0 violations.")
+          PY
+
+      - name: Provision Dual-Role PostgreSQL RLS Verification Database
+        shell: bash
+        env:
+          PGPASSWORD: ci_postgres_superuser_pwd
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client >/dev/null
+          psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 <<'SQL'
+          DO $$
+          BEGIN
+              IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'scripe_migrator') THEN
+                  CREATE ROLE scripe_migrator LOGIN PASSWORD 'ci_migrator_pwd' NOSUPERUSER CREATEDB BYPASSRLS;
+              ELSE
+                  ALTER ROLE scripe_migrator WITH LOGIN PASSWORD 'ci_migrator_pwd' NOSUPERUSER CREATEDB BYPASSRLS;
+              END IF;
+              IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'scripe_app') THEN
+                  CREATE ROLE scripe_app LOGIN PASSWORD 'ci_app_pwd' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS;
+              ELSE
+                  ALTER ROLE scripe_app WITH LOGIN PASSWORD 'ci_app_pwd' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS;
+              END IF;
+          END
+          $$;
+          DROP DATABASE IF EXISTS scripe_rls_verify_pg_test;
+          CREATE DATABASE scripe_rls_verify_pg_test OWNER scripe_migrator;
+          GRANT CONNECT ON DATABASE scripe_rls_verify_pg_test TO scripe_app;
+          SQL
+
+          # Fail-fast verification that scripe_app is strictly non-superuser and NOBYPASSRLS
+          ROLE_CHECK=$(PGPASSWORD=ci_app_pwd psql -h 127.0.0.1 -U scripe_app -d scripe_rls_verify_pg_test -tAc "SELECT rolsuper::text || ',' || rolbypassrls::text FROM pg_roles WHERE rolname = current_user;")
+          if [[ "$ROLE_CHECK" != "false,false" ]]; then
+            echo "::error::scripe_app role posture check failed (expected false,false; got '$ROLE_CHECK')"
+            exit 1
+          fi
+          echo "Verified scripe_app posture: rolsuper=false, rolbypassrls=false"
+
+      - name: Run Zero-Mock PostgreSQL DB-RLS Adversarial Verification Suite (Zero Skips Enforced)
+        shell: bash
+        env:
+          SCRIPE_RLS_MIGRATOR_POSTGRESQL_TEST: "Host=127.0.0.1;Port=5432;Database=scripe_rls_verify_pg_test;Username=scripe_migrator;Password=ci_migrator_pwd"
+          SCRIPE_RLS_APP_POSTGRESQL_TEST: "Host=127.0.0.1;Port=5432;Database=scripe_rls_verify_pg_test;Username=scripe_app;Password=ci_app_pwd"
+        run: |
+          rm -rf ./TestResults
+          dotnet test tests/API.IntegrationTests/API.IntegrationTests.csproj \
+            --configuration Release \
+            --filter "Category=RlsVerification&FullyQualifiedName!~SqlServer" \
+            --logger "trx;LogFileName=rls-verification.trx" \
+            --results-directory ./TestResults \
+            --verbosity normal
+
+          python3 - <<'PY'
+          import sys, xml.etree.ElementTree as ET
+
+          trx = "./TestResults/rls-verification.trx"
+          root = ET.parse(trx).getroot()
+          ns = {"t": root.tag.split("}")[0].strip("{")} if "}" in root.tag else {}
+          counters = root.find(".//t:ResultSummary/t:Counters", ns) if ns else root.find(".//ResultSummary/Counters")
+          if counters is None:
+              print("::error::Could not find VSTest Counters element in rls-verification.trx")
+              sys.exit(1)
+
+          total = int(counters.attrib.get("total", "0"))
+          executed = int(counters.attrib.get("executed", "0"))
+          passed = int(counters.attrib.get("passed", "0"))
+          failed = int(counters.attrib.get("failed", "0"))
+          not_executed = total - executed
+
+          print(f"RLS Verification TRX summary: total={total}, executed={executed}, passed={passed}, failed={failed}, skipped={not_executed}")
+          if passed <= 0:
+              print("::error::Expected Passed > 0 for Category=RlsVerification suite.")
+              sys.exit(1)
+          if failed > 0:
+              print(f"::error::RLS verification suite reported {failed} failed test(s).")
+              sys.exit(1)
+          if not_executed > 0:
+              print(f"::error::Zero-skip policy violated: {not_executed} RLS verification test(s) were skipped.")
+              sys.exit(1)
+          PY
+
+      - name: Host CLI --rls-apply & --rls-verify Live Probe Check
+        shell: bash
+        working-directory: src/Host/API
+        env:
+          ASPNETCORE_ENVIRONMENT: Development
+          Database__Mode: Single
+          Database__Provider: PostgreSql
+          Database__ConnectionString: "Host=127.0.0.1;Port=5432;Database=scripe_rls_verify_pg_test;Username=scripe_app;Password=ci_app_pwd"
+          Database__MigrationConnectionString: "Host=127.0.0.1;Port=5432;Database=scripe_rls_verify_pg_test;Username=scripe_migrator;Password=ci_migrator_pwd"
+          Database__RowLevelSecurity__Enabled: "true"
+          Database__RowLevelSecurity__EnforcementMode: "Enforce"
+          Database__RowLevelSecurity__VerifyRuntimeRoleOnStartup: "true"
+          Database__RowLevelSecurity__AllowUnrestrictedRuntimeRoleInDevelopment: "false"
+          BackgroundJobs__Enabled: "false"
+          SeedDatabase__Enabled: "false"
+        run: |
+          dotnet build API.csproj --configuration Release --nologo
+          dotnet run --no-build --no-launch-profile --configuration Release -- --rls-apply --all --mode=enforce --env=Development
+          dotnet run --no-build --no-launch-profile --configuration Release -- --rls-verify --all --env=Development --json > rls-verify-all.json
+          python3 - rls-verify-all.json <<'PY'
+          import json, sys
+
+          raw = open(sys.argv[1], encoding="utf-8").read().strip()
+          start = raw.rfind("\n{")
+          candidate = raw[start + 1:] if start != -1 else raw[raw.find("{"):]
+          data = json.loads(candidate)
+          if not data.get("ok"):
+              print(f"::error::Host CLI --rls-verify --all failed: {json.dumps(data)}")
+              sys.exit(1)
+          modules = data.get("modules") or []
+          if len(modules) != 22:
+              print(f"::error::Expected 22 modules in --rls-verify --all, got {len(modules)}")
+              sys.exit(1)
+          if float(data.get("coveragePercent", 0)) < 100.0:
+              print(f"::error::Expected 100% RLS coverage, got {data.get('coveragePercent')}")
+              sys.exit(1)
+          role = data.get("role") or {}
+          if role.get("isSuperuser") is not False or role.get("canBypassRls") is not False:
+              print(f"::error::Host CLI --rls-verify role posture unsafe: {role}")
+              sys.exit(1)
+          if data.get("canaryIsolationPassed") is not True:
+              print(f"::error::Host CLI --rls-verify canary failed: {data}")
+              sys.exit(1)
+          print(f"Verified all {len(modules)} modules: ok=True, coverage={data.get('coveragePercent')}%, canary=True, role={role.get('roleName')}")
+          PY

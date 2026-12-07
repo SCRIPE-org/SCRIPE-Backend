@@ -159,6 +159,22 @@ public sealed class Tier2PluginGatewayTenantOwnershipTests
                 {
                     Id = installationId,
                     TenantId = tenantId,
+                    Status = Plugins.Domain.Enums.InstallationStatus.Active,
+                    PermissionGrants =
+                    [
+                        new PluginPermissionGrant
+                        {
+                            Id = Guid.NewGuid(),
+                            PluginInstallationId = installationId,
+                            TenantId = tenantId,
+                            Permission = Plugins
+                                .Application
+                                .Abstractions
+                                .PluginRuntimePermissions
+                                .GatewayInvoke,
+                            GrantedByUserId = Guid.NewGuid(),
+                        },
+                    ],
                     PluginDefinition = new Plugins.Domain.Entities.PluginDefinition
                     {
                         Id = Guid.NewGuid(),

@@ -34,7 +34,8 @@ public static partial class CrmAccountDtoMapper
         CrmPartyMaskedSummaryDto? partySummary = null,
         int linkedContactsCount = 0,
         int activeOpportunitiesCount = 0,
-        bool isReplay = false
+        bool isReplay = false,
+        IReadOnlySet<string>? restrictedFields = null
     )
     {
         var baseModel = account.ToModel(
@@ -64,7 +65,7 @@ public static partial class CrmAccountDtoMapper
             IsReplay = isReplay,
         }.ToDtoProjection();
 
-        return new CrmAccountDto(
+        var mapped = new CrmAccountDto(
             Id: dto.Id,
             PartyId: dto.PartyId,
             PartyTypeSnapshot: dto.PartyTypeSnapshot,
@@ -82,5 +83,7 @@ public static partial class CrmAccountDtoMapper
             ModifiedAt: dto.ModifiedAt,
             IsReplay: dto.IsReplay
         );
+
+        return Common.CrmAccountFlsHelper.ApplyDtoMask(mapped, account.Id, restrictedFields);
     }
 }

@@ -327,6 +327,9 @@ public sealed partial class DataExchangeOrchestrator
         {
             try
             {
+                using var rlsScope = BeginDataExchangeScope(
+                    "DataExchangeOrchestrator.ExecuteSyncImport"
+                );
                 var (executedResult, ephemeralCredentials) = await ExecuteJobCoreAsync(job, ct);
                 return Result.Success(
                     executedResult with

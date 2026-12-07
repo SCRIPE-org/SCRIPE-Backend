@@ -1,7 +1,9 @@
 // FILE-EXCEPTION: file length
 using System.Reflection;
 using Academy.Infrastructure.BackgroundJobs;
+using Core.Domain.RowLevelSecurity;
 using Core.Infrastructure.BackgroundJobs;
+using Core.Infrastructure.Database;
 using CRM.Infrastructure.BackgroundJobs;
 using DataTransfer.Infrastructure.BackgroundJobs;
 using Finance.Infrastructure.BackgroundJobs;
@@ -77,6 +79,7 @@ public static class BackgroundJobsConfiguration
                 new DashboardOptions
                 {
                     Authorization = [new HangfireDashboardAuthorizationFilter()],
+                    IsReadOnlyFunc = HangfireDashboardAuthorizationFilter.IsReadOnly,
                     DashboardTitle =
                         $"{configuration["Branding:PlatformName"] ?? "SCRIPE"} Background Jobs",
                     DisplayStorageConnectionString = false,
@@ -115,14 +118,124 @@ public static class BackgroundJobsConfiguration
         services.AddHostedService<NativeRecurringJobService>();
     }
 
+    /// <summary>
+    /// Ensures Hangfire database tables exist using the privileged
+    /// <c>Database:MigrationConnectionString</c> when Hangfire persistent storage is enabled and
+    /// a dedicated migrator connection is configured (so least-privilege runtime roles like
+    /// <c>scripe_app</c> never execute Hangfire DDL on startup).
+    /// </summary>
+    public static void EnsureHangfireSchemaIfConfigured(
+        IConfiguration configuration,
+        ILogger logger
+    )
+    {
+        var settings = configuration
+            .GetSection(BackgroundJobsSettings.SectionName)
+            .Get<BackgroundJobsSettings>()
+            ?? new BackgroundJobsSettings();
+
+        if (
+            !settings.Enabled
+            || !settings.ResolvedProvider.Equals("Hangfire", StringComparison.OrdinalIgnoreCase)
+            || configuration.GetValue("BackgroundJobs:Hangfire:UseInMemoryStorage", false)
+        )
+        {
+            return;
+        }
+
+        var dbOptions = BindDatabaseOptions(configuration);
+        var runtimeConnStr = dbOptions.GetConnectionString("Core");
+        var migrationConnStr = dbOptions.GetMigrationConnectionString("Core");
+        if (
+            string.IsNullOrWhiteSpace(migrationConnStr)
+            || string.Equals(migrationConnStr, runtimeConnStr, StringComparison.Ordinal)
+        )
+        {
+            return;
+        }
+
+        var dbProvider = dbOptions.GetModuleProvider("Core");
+        try
+        {
+            switch (dbProvider)
+            {
+                case DatabaseProvider.PostgreSql:
+                    _ = new PostgreSqlStorage(
+                        migrationConnStr,
+                        new PostgreSqlStorageOptions { PrepareSchemaIfNecessary = true }
+                    );
+                    break;
+
+                case DatabaseProvider.SqlServer:
+                    _ = new SqlServerStorage(
+                        migrationConnStr,
+                        new SqlServerStorageOptions
+                        {
+                            SchemaName = "HangFire",
+                            PrepareSchemaIfNecessary = true,
+                        }
+                    );
+                    break;
+
+                case DatabaseProvider.Oracle:
+                    using (
+                        var _ = new OracleStorage(
+                            migrationConnStr,
+                            new OracleStorageOptions { PrepareSchemaIfNecessary = true }
+                        )
+                    )
+                    {
+                        // Constructor executes OracleObjectsInstaller when PrepareSchemaIfNecessary = true.
+                    }
+                    break;
+            }
+
+            logger.LogInformation(
+                "Ensured Hangfire storage schema ({Provider}) using Database:MigrationConnectionString.",
+                dbProvider
+            );
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(
+                ex,
+                "Could not pre-initialize Hangfire storage schema ({Provider}) using Database:MigrationConnectionString.",
+                dbProvider
+            );
+        }
+    }
+
     private static void ConfigureHangfire(IServiceCollection services, IConfiguration configuration)
     {
         GlobalJobFilters.Filters.Add(
             new AutomaticRetryAttribute { Attempts = 3, DelaysInSeconds = [60, 300, 900] }
         );
+        GlobalJobFilters.Filters.Add(new HangfireRlsElevationServerFilter());
 
-        var connectionString = configuration.GetValue<string>("Database:ConnectionString");
-        var dbProvider = configuration.GetValue<string>("Database:Provider") ?? "SqlServer";
+        var dbOptions = BindDatabaseOptions(configuration);
+        var connectionString = dbOptions.GetConnectionString("Core");
+        var migrationConnectionString = dbOptions.GetMigrationConnectionString("Core");
+        var hasDedicatedMigrationConnection =
+            !string.IsNullOrWhiteSpace(migrationConnectionString)
+            && !string.Equals(
+                migrationConnectionString,
+                connectionString,
+                StringComparison.Ordinal
+            );
+        var dbProvider = dbOptions.GetModuleProvider("Core");
+
+        // Never let a least-privilege runtime role (or a host configured with a separate
+        // Database:MigrationConnectionString) execute Hangfire schema DDL at runtime.
+        var runtimePrepareSchema =
+            !hasDedicatedMigrationConnection
+            && !(
+                dbOptions.RowLevelSecurity.Enabled
+                && dbOptions.RowLevelSecurity.EnforcementMode == RlsEnforcementMode.Enforce
+                && (
+                    !dbOptions.RowLevelSecurity.AllowUnrestrictedRuntimeRoleInDevelopment
+                    || IsLeastPrivilegeRoleConnection(connectionString)
+                )
+            );
 
         if (configuration.GetValue("BackgroundJobs:Hangfire:UseInMemoryStorage", false))
         {
@@ -134,7 +247,7 @@ public static class BackgroundJobsConfiguration
             );
         }
         else if (
-            dbProvider.Equals("SqlServer", StringComparison.OrdinalIgnoreCase)
+            dbProvider == DatabaseProvider.SqlServer
             && !string.IsNullOrEmpty(connectionString)
         )
         {
@@ -153,12 +266,13 @@ public static class BackgroundJobsConfiguration
                             UseRecommendedIsolationLevel = true,
                             DisableGlobalLocks = true,
                             SchemaName = "HangFire",
+                            PrepareSchemaIfNecessary = runtimePrepareSchema,
                         }
                     )
             );
         }
         else if (
-            dbProvider.Equals("PostgreSql", StringComparison.OrdinalIgnoreCase)
+            dbProvider == DatabaseProvider.PostgreSql
             && !string.IsNullOrEmpty(connectionString)
         )
         {
@@ -167,20 +281,31 @@ public static class BackgroundJobsConfiguration
                     .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
                     .UseSimpleAssemblyNameTypeSerializer()
                     .UseRecommendedSerializerSettings()
-                    .UsePostgreSqlStorage(c => c.UseNpgsqlConnection(connectionString))
+                    .UsePostgreSqlStorage(
+                        c => c.UseNpgsqlConnection(connectionString),
+                        new PostgreSqlStorageOptions
+                        {
+                            PrepareSchemaIfNecessary = runtimePrepareSchema,
+                        }
+                    )
             );
         }
-        else if (
-            dbProvider.Equals("Oracle", StringComparison.OrdinalIgnoreCase)
-            && !string.IsNullOrEmpty(connectionString)
-        )
+        else if (dbProvider == DatabaseProvider.Oracle && !string.IsNullOrEmpty(connectionString))
         {
             services.AddHangfire(config =>
                 config
                     .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
                     .UseSimpleAssemblyNameTypeSerializer()
                     .UseRecommendedSerializerSettings()
-                    .UseStorage(new OracleStorage(connectionString))
+                    .UseStorage(
+                        new OracleStorage(
+                            connectionString,
+                            new OracleStorageOptions
+                            {
+                                PrepareSchemaIfNecessary = runtimePrepareSchema,
+                            }
+                        )
+                    )
             );
         }
         else
@@ -199,6 +324,23 @@ public static class BackgroundJobsConfiguration
             options.Queues = ["critical", "emails", "default"];
         });
     }
+
+    private static DatabaseOptions BindDatabaseOptions(IConfiguration configuration)
+    {
+        var dbOptions = new DatabaseOptions();
+        configuration.GetSection(DatabaseOptions.SectionName).Bind(dbOptions);
+        if (string.IsNullOrEmpty(dbOptions.ConnectionString))
+        {
+            dbOptions.ConnectionString = configuration.GetConnectionString("DefaultConnection")
+                ?? "";
+        }
+
+        return dbOptions;
+    }
+
+    private static bool IsLeastPrivilegeRoleConnection(string? connectionString) =>
+        !string.IsNullOrWhiteSpace(connectionString)
+        && connectionString.Contains("scripe_app", StringComparison.OrdinalIgnoreCase);
 
     private static void ConfigureQuartz(IServiceCollection services)
     {

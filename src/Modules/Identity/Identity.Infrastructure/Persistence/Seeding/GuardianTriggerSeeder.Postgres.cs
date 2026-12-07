@@ -18,7 +18,7 @@ public static partial class GuardianTriggerSeeder
         );
         foreach (var sql in GetPostgreSqlTriggerStatements(schema))
         {
-            await context.Database.ExecuteSqlRawAsync(sql, ct);
+            await context.ExecutePrivilegedDdlAsync(sql, ct);
         }
     }
 
@@ -46,7 +46,7 @@ BEGIN
     END IF;
     RETURN OLD;
 END;
-$$ LANGUAGE plpgsql;
+$$ LANGUAGE plpgsql SET search_path = '';
 
 DROP TRIGGER IF EXISTS tr_guardian_admin_delete ON {tablePrefix}admins;
 CREATE TRIGGER tr_guardian_admin_delete
@@ -67,7 +67,7 @@ BEGIN
     END IF;
     RETURN OLD;
 END;
-$$ LANGUAGE plpgsql;
+$$ LANGUAGE plpgsql SET search_path = '';
 
 DROP TRIGGER IF EXISTS tr_guardian_role_delete ON {tablePrefix}roles;
 CREATE TRIGGER tr_guardian_role_delete
@@ -84,7 +84,7 @@ BEGIN
     END IF;
     RETURN NEW;
 END;
-$$ LANGUAGE plpgsql;
+$$ LANGUAGE plpgsql SET search_path = '';
 
 DROP TRIGGER IF EXISTS tr_guardian_roleperm_insert ON {tablePrefix}role_permissions;
 CREATE TRIGGER tr_guardian_roleperm_insert
@@ -101,7 +101,7 @@ BEGIN
     END IF;
     RETURN OLD;
 END;
-$$ LANGUAGE plpgsql;
+$$ LANGUAGE plpgsql SET search_path = '';
 
 DROP TRIGGER IF EXISTS tr_guardian_roleperm_delete ON {tablePrefix}role_permissions;
 CREATE TRIGGER tr_guardian_roleperm_delete
@@ -116,7 +116,7 @@ BEGIN
     END IF;
     RETURN OLD;
 END;
-$$ LANGUAGE plpgsql;
+$$ LANGUAGE plpgsql SET search_path = '';
 
 DROP TRIGGER IF EXISTS tr_guardian_tenant_delete ON {tablePrefix}tenants;
 CREATE TRIGGER tr_guardian_tenant_delete
@@ -148,7 +148,7 @@ BEGIN
     END IF;
     RETURN NEW;
 END;
-$$ LANGUAGE plpgsql;
+$$ LANGUAGE plpgsql SET search_path = '';
 
 DROP TRIGGER IF EXISTS tr_guardian_tenant_update ON {tablePrefix}tenants;
 CREATE TRIGGER tr_guardian_tenant_update

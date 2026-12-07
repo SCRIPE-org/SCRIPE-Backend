@@ -114,6 +114,7 @@ public sealed partial class ExternalLoginCommandHandler
                 Id = Guid.NewGuid(),
                 Token = refreshTokenValue,
                 UserId = user.Id,
+                TenantId = user.TenantId,
                 ExpiresAt = now.AddDays(7),
                 AbsoluteExpiresAt = now.AddDays(7),
                 DeviceInfo = request.DeviceInfo,

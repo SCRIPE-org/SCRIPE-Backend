@@ -1,4 +1,6 @@
 using Core.Application.DataExchange;
+using CRM.Application.Abstractions;
+using CRM.Application.Authorization;
 using CRM.Domain.Entities;
 using CRM.Domain.Enums;
 using CRM.Infrastructure.Persistence;
@@ -220,7 +222,7 @@ internal static partial class CrmOpportunityImportChunkExecutor
         return map;
     }
 
-    private static async Task<Dictionary<Guid, Guid>> LoadAccountPartyMapAsync(
+    private static async Task<Dictionary<Guid, CrmAccountPartyRef>> LoadAccountMapAsync(
         CRMDbContext db,
         IReadOnlyList<DataExchangeRowPayload> rows,
         DataExchangeExecutionContext context
@@ -232,7 +234,7 @@ internal static partial class CrmOpportunityImportChunkExecutor
             .Where(id => id != Guid.Empty)
             .Distinct()
             .ToList();
-        var map = new Dictionary<Guid, Guid>();
+        var map = new Dictionary<Guid, CrmAccountPartyRef>();
         foreach (var chunk in accIds.Chunk(200))
         {
             foreach (
@@ -241,10 +243,37 @@ internal static partial class CrmOpportunityImportChunkExecutor
                     .Where(a =>
                         !a.IsDeleted && a.TenantId == context.TenantId && chunk.Contains(a.Id)
                     )
-                    .Select(a => new { a.Id, a.PartyId })
                     .ToListAsync(context.CancellationToken)
             )
-                map[a.Id] = a.PartyId;
+                map[a.Id] = a;
+        }
+        return map;
+    }
+
+    private static async Task<Dictionary<Guid, CrmLead>> LoadLeadMapAsync(
+        CRMDbContext db,
+        IReadOnlyList<DataExchangeRowPayload> rows,
+        DataExchangeExecutionContext context
+    )
+    {
+        var leadIds = rows.Select(r =>
+                r.ResolvedLookups.TryGetValue("Lead", out var lid) ? lid : Guid.Empty
+            )
+            .Where(id => id != Guid.Empty)
+            .Distinct()
+            .ToList();
+        var map = new Dictionary<Guid, CrmLead>();
+        foreach (var chunk in leadIds.Chunk(200))
+        {
+            foreach (
+                var l in await db
+                    .Leads.AsNoTracking()
+                    .Where(l =>
+                        !l.IsDeleted && l.TenantId == context.TenantId && chunk.Contains(l.Id)
+                    )
+                    .ToListAsync(context.CancellationToken)
+            )
+                map[l.Id] = l;
         }
         return map;
     }

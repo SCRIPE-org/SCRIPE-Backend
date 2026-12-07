@@ -3,6 +3,8 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Core.Application.RowLevelSecurity;
+using Core.Domain.RowLevelSecurity;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
 using OpenIddict.Abstractions;
@@ -22,6 +24,7 @@ public sealed class RegenerateOAuthSecretCommandHandler
     private readonly ILocalizer _l;
     private readonly IOAuthApplicationRepository _repository;
     private readonly IIdentityUnitOfWork _unitOfWork;
+    private readonly IRlsElevationScope? _rlsElevation;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="RegenerateOAuthSecretCommandHandler"/> class.
@@ -31,7 +34,8 @@ public sealed class RegenerateOAuthSecretCommandHandler
         IIdEncryptionService idEncryption,
         ILocalizer localizer,
         IOAuthApplicationRepository repository,
-        IIdentityUnitOfWork unitOfWork
+        IIdentityUnitOfWork unitOfWork,
+        IRlsElevationScope? rlsElevation = null
     )
     {
         _applicationManager = applicationManager;
@@ -39,6 +43,7 @@ public sealed class RegenerateOAuthSecretCommandHandler
         _l = localizer;
         _repository = repository;
         _unitOfWork = unitOfWork;
+        _rlsElevation = rlsElevation;
     }
 
     /// <summary>
@@ -70,33 +75,46 @@ public sealed class RegenerateOAuthSecretCommandHandler
                 Error.NotFound("NotFound", _l.NotFound("oauthApplication"))
             );
 
-        var application = await _applicationManager.FindByIdAsync(id.ToString(), ct);
-        if (application == null)
-            return Result.Failure<RegenerateOAuthSecretResult>(
-                Error.NotFound("NotFound", _l.NotFound("oauthApplication"))
-            );
+        // OpenIddict's EF Core application store is classified as PlatformOnly. Elevate ONLY
+        // OpenIddict store calls strictly AFTER tenant ownership on customApp is verified, and
+        // update customApp OUTSIDE the elevation scope so HybridStrict RLS protects the mirror write.
+        string clientId;
+        string newSecret;
+        using (
+            _rlsElevation?.Begin(
+                RlsElevationReason.PlatformCrossTenant,
+                "RegenerateOAuthSecret.OpenIddictStore"
+            )
+        )
+        {
+            var application = await _applicationManager.FindByIdAsync(id.ToString(), ct);
+            if (application == null)
+                return Result.Failure<RegenerateOAuthSecretResult>(
+                    Error.NotFound("NotFound", _l.NotFound("oauthApplication"))
+                );
 
-        // We must fetch the descriptor to check the client type and update the secret
-        var descriptor = new OpenIddictApplicationDescriptor();
-        await _applicationManager.PopulateAsync(descriptor, application, ct);
+            var descriptor = new OpenIddictApplicationDescriptor();
+            await _applicationManager.PopulateAsync(descriptor, application, ct);
 
-        if (descriptor.ClientType != "confidential")
-            return Result.Failure<RegenerateOAuthSecretResult>(
-                Error.Validation("InvalidOperation", _l["oauthApplication.publicClientNoSecret"])
-            );
+            if (descriptor.ClientType != "confidential")
+                return Result.Failure<RegenerateOAuthSecretResult>(
+                    Error.Validation("InvalidOperation", _l["oauthApplication.publicClientNoSecret"])
+                );
 
-        var newSecret = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
-        descriptor.ClientSecret = newSecret; // OpenIddict hashes this automatically
+            newSecret = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+            descriptor.ClientSecret = newSecret; // OpenIddict hashes this automatically
+            clientId = descriptor.ClientId!;
+
+            await _applicationManager.UpdateAsync(application, descriptor, ct);
+        }
 
         // Sync with domain entity (already loaded and tenant-verified above) — store only a
         // masked hint (OpenIddict handles the actual hash)
         customApp.ClientSecretHash = $"****{newSecret[^8..]}"; // Last 8 chars for display hint
         _repository.Update(customApp);
 
-        await _applicationManager.UpdateAsync(application, descriptor, ct);
-
         await _unitOfWork.SaveChangesAsync(ct);
 
-        return new RegenerateOAuthSecretResult(descriptor.ClientId!, newSecret);
+        return new RegenerateOAuthSecretResult(clientId, newSecret);
     }
 }

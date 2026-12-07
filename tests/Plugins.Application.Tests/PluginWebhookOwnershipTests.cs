@@ -87,6 +87,17 @@ public sealed class PluginWebhookOwnershipTests
                     Id = installationId,
                     TenantId = tenantId,
                     Status = InstallationStatus.Active,
+                    PermissionGrants =
+                    [
+                        new PluginPermissionGrant
+                        {
+                            Id = Guid.NewGuid(),
+                            PluginInstallationId = installationId,
+                            TenantId = tenantId,
+                            Permission = PluginRuntimePermissions.WebhooksSubscribe,
+                            GrantedByUserId = Guid.NewGuid(),
+                        },
+                    ],
                 }
             );
 
@@ -134,7 +145,11 @@ public sealed class PluginWebhookOwnershipTests
                 }
             );
 
-        var handler = new UnsubscribePluginWebhookCommandHandler(_subscriptionRepo, _uow);
+        var handler = new UnsubscribePluginWebhookCommandHandler(
+            _subscriptionRepo,
+            _installationRepo,
+            _uow
+        );
         var command = new UnsubscribePluginWebhookCommand(
             subscriptionId,
             tenantId,
@@ -172,7 +187,11 @@ public sealed class PluginWebhookOwnershipTests
                 }
             );
 
-        var handler = new UnsubscribePluginWebhookCommandHandler(_subscriptionRepo, _uow);
+        var handler = new UnsubscribePluginWebhookCommandHandler(
+            _subscriptionRepo,
+            _installationRepo,
+            _uow
+        );
         var command = new UnsubscribePluginWebhookCommand(
             subscriptionId,
             callerTenantId,
@@ -205,8 +224,33 @@ public sealed class PluginWebhookOwnershipTests
         _subscriptionRepo
             .GetByIdAsync(subscriptionId, Arg.Any<CancellationToken>())
             .Returns(subscription);
+        _installationRepo
+            .GetByIdAsync(installationId, Arg.Any<CancellationToken>())
+            .Returns(
+                new PluginInstallation
+                {
+                    Id = installationId,
+                    TenantId = tenantId,
+                    Status = InstallationStatus.Active,
+                    PermissionGrants =
+                    [
+                        new PluginPermissionGrant
+                        {
+                            Id = Guid.NewGuid(),
+                            PluginInstallationId = installationId,
+                            TenantId = tenantId,
+                            Permission = PluginRuntimePermissions.WebhooksSubscribe,
+                            GrantedByUserId = Guid.NewGuid(),
+                        },
+                    ],
+                }
+            );
 
-        var handler = new UnsubscribePluginWebhookCommandHandler(_subscriptionRepo, _uow);
+        var handler = new UnsubscribePluginWebhookCommandHandler(
+            _subscriptionRepo,
+            _installationRepo,
+            _uow
+        );
         var command = new UnsubscribePluginWebhookCommand(subscriptionId, tenantId, installationId);
 
         var result = await handler.Handle(command, CancellationToken.None);

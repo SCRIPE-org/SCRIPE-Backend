@@ -38,6 +38,7 @@ public sealed partial class SessionIssuerService
             );
         }
 
+        using var rlsScope = BeginPreAuthScope("SessionIssuerService.IssueUserSessionAsync");
         var policyTenantId = user.TenantId != Guid.Empty ? user.TenantId : (Guid?)null;
         var policy = await _securityPolicyService.GetEffectivePolicyAsync(policyTenantId, ct);
         var issuedAtOffset = request.IssuedAtUtc ?? DateTimeOffset.UtcNow;
@@ -98,6 +99,7 @@ public sealed partial class SessionIssuerService
         {
             Id = Guid.NewGuid(),
             UserId = user.Id,
+            TenantId = user.TenantId,
             Token = refreshTokenValue,
             CreatedAt = now,
             ExpiresAt = refreshExpiresAt,

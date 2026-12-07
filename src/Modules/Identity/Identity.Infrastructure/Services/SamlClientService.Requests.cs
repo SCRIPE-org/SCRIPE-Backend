@@ -78,7 +78,7 @@ public sealed partial class SamlClientService
             );
         }
 
-        var provider = await _idpRepository.GetByIdAsync(providerId, ct);
+        var provider = await GetProviderForPreAuthAsync(providerId, ct);
         if (provider is null || !provider.IsActive)
         {
             return Result.Failure<string>(

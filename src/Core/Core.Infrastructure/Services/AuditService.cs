@@ -2,8 +2,11 @@ using System.Text.Json;
 using Core.Application.Abstractions;
 using Core.Application.Constants;
 using Core.Application.DTOs;
+using Core.Application.RowLevelSecurity;
 using Core.Domain.Entities;
+using Core.Domain.RowLevelSecurity;
 using Core.Infrastructure.Hubs;
+using Core.Infrastructure.RowLevelSecurity;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -147,6 +150,10 @@ public class AuditService : IAuditService
 
         using (var scope = _scopeFactory.CreateScope())
         {
+            using var rlsScope = BeginAuditWriteScope(
+                scope.ServiceProvider,
+                "AuditService.WriteCommittedEntityChangeAsync"
+            );
             var context = scope.ServiceProvider.GetService<IAuditDbContext>()
                 ?? throw new InvalidOperationException(
                     "Committed entity audit delivery requires an audit database context."
@@ -173,6 +180,10 @@ public class AuditService : IAuditService
                 // Two outbox workers may deliver the same event concurrently. A fresh context is
                 // required because a failed provider transaction cannot safely issue this check.
                 using var verifyScope = _scopeFactory.CreateScope();
+                using var verifyRlsScope = BeginAuditWriteScope(
+                    verifyScope.ServiceProvider,
+                    "AuditService.WriteCommittedEntityChangeAsync.Verify"
+                );
                 var verificationContext = verifyScope.ServiceProvider.GetService<IAuditDbContext>()
                     ?? throw new InvalidOperationException(
                         "Committed entity audit delivery requires an audit database context."
@@ -255,6 +266,10 @@ public class AuditService : IAuditService
         {
             // Use a new scope to get a fresh DbContext (avoid concurrency issues)
             using var scope = _scopeFactory.CreateScope();
+            using var rlsScope = BeginAuditWriteScope(
+                scope.ServiceProvider,
+                "AuditService.WriteLogAsync"
+            );
             var context = scope.ServiceProvider.GetService<IAuditDbContext>();
 
             if (context is null)
@@ -305,6 +320,10 @@ public class AuditService : IAuditService
             );
         }
     }
+
+    private static IDisposable BeginAuditWriteScope(IServiceProvider sp, string operation) =>
+        sp.GetService<IRlsElevationScope>()?.Begin(RlsElevationReason.AuditWrite, operation)
+        ?? RlsElevationScope.BeginAmbient(RlsElevationReason.AuditWrite, operation);
 
     /// <summary>
     /// Broadcast audit event to connected SignalR clients.

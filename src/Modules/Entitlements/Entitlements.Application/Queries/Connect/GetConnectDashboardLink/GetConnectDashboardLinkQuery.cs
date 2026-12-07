@@ -1,6 +1,7 @@
 ﻿using AstraFlow.Mediator;
 using Core.Application.Common;
 using Entitlements.Application.Queries.Connect.GetConnectDashboardLink;
+using Entitlements.Application.Abstractions;
 
 namespace Entitlements.Application.Queries.Connect.GetConnectDashboardLink;
 
@@ -8,4 +9,9 @@ namespace Entitlements.Application.Queries.Connect.GetConnectDashboardLink;
 /// <summary>
 /// Represents the GetConnectDashboardLinkQuery type.
 /// </summary>
-public sealed record GetConnectDashboardLinkQuery(string TenantId) : IQuery<Result<string>>;
+public sealed record GetConnectDashboardLinkQuery(string TenantId) : IQuery<Result<string>>,
+        IPlatformEntitlementsRlsRequest
+{
+    string IPlatformEntitlementsRlsRequest.RequiredPlatformPermission => "stripe_connect.view";
+    bool IPlatformEntitlementsRlsRequest.AllowDuringDrillDown => true;
+}

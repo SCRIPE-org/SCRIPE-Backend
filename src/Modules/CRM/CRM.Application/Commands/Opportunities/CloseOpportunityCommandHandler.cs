@@ -95,8 +95,7 @@ public sealed partial class CloseOpportunityCommandHandler
 
         var isPlatformOrHq =
             _currentUser.IsSystemProtectedAdmin
-            || _currentUser.HasPermission("provider.sales.fulfillment.request")
-            || !_currentUser.ClaimTenantId.HasValue;
+            || _currentUser.HasPermission("provider.sales.fulfillment.request");
 
         if (
             !isPlatformOrHq

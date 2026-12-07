@@ -5,6 +5,7 @@ using Core.Domain.Enums;
 using Entitlements.Application.DTOs;
 using Entitlements.Application.Queries.Subscriptions.GetSubscriptionDashboard;
 using Entitlements.Domain.Entities;
+using Entitlements.Application.Abstractions;
 
 namespace Entitlements.Application.Queries.Subscriptions.GetSubscriptionDashboard;
 
@@ -14,8 +15,11 @@ namespace Entitlements.Application.Queries.Subscriptions.GetSubscriptionDashboar
 /// </summary>
 public sealed record GetSubscriptionDashboardQuery()
     : IQuery<Result<SubscriptionDashboardResponse>>,
-        IRequireFeature
+        IRequireFeature,
+        IPlatformEntitlementsRlsRequest
 {
+    string IPlatformEntitlementsRlsRequest.RequiredPlatformPermission => "dashboard.view_system";
+
     /// <inheritdoc />
     public string RequiredFeatureName => "Identity.Dashboard.Enabled";
 }

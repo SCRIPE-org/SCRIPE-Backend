@@ -1,8 +1,11 @@
+using Compliance.Application.Common;
 using Compliance.Application.DTOs;
 using Compliance.Domain.Interfaces;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Core.Application.RowLevelSecurity;
+using Core.Domain.RowLevelSecurity;
 
 namespace Compliance.Application.Queries.Dsr;
 
@@ -14,7 +17,8 @@ public sealed class GetDsrListQueryHandler(
     IDataSubjectRequestRepository dsrRepo,
     IIdEncryptionService enc,
     ITenantInfoResolver tenantInfoResolver,
-    ICurrentUser? currentUser = null
+    ICurrentUser? currentUser = null,
+    IRlsElevationScope? rlsElevation = null
 ) : IRequestHandler<GetDsrListQuery, Result<PagedResult<DsrListResponse>>>
 {
     public async Task<Result<PagedResult<DsrListResponse>>> Handle(
@@ -66,6 +70,10 @@ public sealed class GetDsrListQueryHandler(
         }
 
         var scopedTenantId = isPlatformCaller ? request.TenantId : callerTenantId;
+
+        using var rlsScope = isPlatformCaller
+            ? rlsElevation?.Begin(RlsElevationReason.ComplianceDsr, "GetDsrList.PlatformCaller")
+            : null;
 
         var allItems = await dsrRepo.FindAsync(
             dsr =>

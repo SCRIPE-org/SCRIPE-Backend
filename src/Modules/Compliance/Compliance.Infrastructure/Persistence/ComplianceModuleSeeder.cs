@@ -1,5 +1,6 @@
 using Compliance.Infrastructure.Persistence.Seeding;
 using Core.Infrastructure.Architecture;
+using Core.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -25,7 +26,11 @@ public class ComplianceStartupSeeder(ILogger<ComplianceStartupSeeder> logger) : 
         if (context.Database.IsRelational())
         {
             logger.LogInformation("Applying pending Compliance migrations...");
-            await context.Database.MigrateAsync(ct);
+            await MigratorDbContextFactory.EnsureSchemaAndMigrateAsync(
+                scope.ServiceProvider,
+                context,
+                ct
+            );
         }
 
         ct.ThrowIfCancellationRequested();
@@ -37,6 +42,8 @@ public class ComplianceStartupSeeder(ILogger<ComplianceStartupSeeder> logger) : 
 
     private async Task SeedFoundationalDataAsync(ComplianceDbContext context, CancellationToken ct)
     {
+        await ComplianceTenantBackfillSeeder.EnsureAsync(context, logger, ct);
+
         // 1. Seed Regulations
         await RegulationProfileSeeder.EnsureAsync(context, logger, ct);
 

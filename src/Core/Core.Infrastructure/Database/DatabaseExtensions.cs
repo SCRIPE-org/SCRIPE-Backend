@@ -1,5 +1,7 @@
+using Core.Application.RowLevelSecurity;
 using Core.Infrastructure.Outbox;
 using Core.Infrastructure.Persistence;
+using Core.Infrastructure.RowLevelSecurity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -36,27 +38,23 @@ public static class DatabaseExtensions
 
         var provider = options.GetProvider();
 
+        EnsureRowLevelSecurityRegistrations(services, configuration);
+
         // Register DbContext with scoped lifetime.
         // NOTE: AddDbContext (not Pool) is used because BaseDbContext constructor depends on
         // ICurrentUser (scoped). AddDbContextPool resolves ALL constructor params from the root
         // provider, which cannot resolve scoped services. ADO.NET connection pooling still provides
         // the main performance benefit (connection reuse). Context pooling is a micro-optimization
-        // that is incompatible with scoped constructor dependencies.
+        // that is incompatible with scoped constructor dependencies and per-scope RLS state.
         services.AddDbContext<TContext>(
             (sp, dbOptions) =>
             {
                 ConfigureProvider(
                     dbOptions,
+                    sp,
                     options,
                     provider,
                     migrationAssembly ?? typeof(TContext).Assembly.GetName().Name
-                );
-
-                // Capture audit events in this module's transactional outbox. The outbox
-                // processor forwards committed events to the centralized Identity audit store.
-                dbOptions.AddInterceptors(
-                    sp.GetRequiredService<AuditableEntityInterceptor>(),
-                    sp.GetRequiredService<AuditableEntityTransactionInterceptor>()
                 );
             }
         );
@@ -100,9 +98,13 @@ public static class DatabaseExtensions
         // Create module-specific options with resolved values
         var resolvedOptions = new DatabaseOptions
         {
+            Mode = options.Mode,
             Provider = provider.ToString(),
             ConnectionString = connectionString,
+            MigrationConnectionString = options.GetMigrationConnectionString(moduleName),
+            RowLevelSecurity = options.RowLevelSecurity,
             Schema = schema,
+            Modules = options.Modules,
             EnableRetryOnFailure = options.EnableRetryOnFailure,
             MaxRetryCount = options.MaxRetryCount,
             CommandTimeout = options.CommandTimeout,
@@ -110,6 +112,8 @@ public static class DatabaseExtensions
             AllowSensitiveDataLoggingInProduction = options.AllowSensitiveDataLoggingInProduction,
             EnableDetailedErrors = options.EnableDetailedErrors,
         };
+
+        EnsureRowLevelSecurityRegistrations(services, configuration);
 
         // Register the module-specific DatabaseOptions so BaseDbContext gets the correct
         // schema/provider when THIS context is being resolved
@@ -119,16 +123,10 @@ public static class DatabaseExtensions
             {
                 ConfigureProvider(
                     dbOptions,
+                    sp,
                     resolvedOptions,
                     provider,
                     migrationAssembly ?? typeof(TContext).Assembly.GetName().Name
-                );
-
-                // Capture audit events in this module's transactional outbox. The outbox
-                // processor forwards committed events to the centralized Identity audit store.
-                dbOptions.AddInterceptors(
-                    sp.GetRequiredService<AuditableEntityInterceptor>(),
-                    sp.GetRequiredService<AuditableEntityTransactionInterceptor>()
                 );
             }
         );
@@ -138,6 +136,9 @@ public static class DatabaseExtensions
 
         // Register DbContext alias
         services.AddScoped<DbContext>(sp => sp.GetRequiredService<TContext>());
+
+        // Register module DbContext for multi-DB RLS policy provisioning & verification
+        services.AddSingleton(new RlsDbContextRegistration(moduleName, typeof(TContext)));
 
         return services;
     }
@@ -172,6 +173,8 @@ public static class DatabaseExtensions
         }
 
         var provider = options.GetProvider();
+
+        EnsureRowLevelSecurityRegistrations(services, configuration);
 
         // 1. Register the appropriate derived DbContext
         RegisterDerivedDbContext<TBase, TSqlServer, TOracle, TPostgres>(
@@ -234,9 +237,13 @@ public static class DatabaseExtensions
         // Create module-specific options with resolved values
         var resolvedOptions = new DatabaseOptions
         {
+            Mode = options.Mode,
             Provider = provider.ToString(),
             ConnectionString = connectionString,
+            MigrationConnectionString = options.GetMigrationConnectionString(moduleName),
+            RowLevelSecurity = options.RowLevelSecurity,
             Schema = schema,
+            Modules = options.Modules,
             EnableRetryOnFailure = options.EnableRetryOnFailure,
             MaxRetryCount = options.MaxRetryCount,
             CommandTimeout = options.CommandTimeout,
@@ -244,6 +251,8 @@ public static class DatabaseExtensions
             AllowSensitiveDataLoggingInProduction = options.AllowSensitiveDataLoggingInProduction,
             EnableDetailedErrors = options.EnableDetailedErrors,
         };
+
+        EnsureRowLevelSecurityRegistrations(services, configuration);
 
         // 1. Register the appropriate derived DbContext
         RegisterDerivedDbContext<TBase, TSqlServer, TOracle, TPostgres>(
@@ -268,6 +277,9 @@ public static class DatabaseExtensions
         // 4. Register DbContext alias
         services.AddScoped<DbContext>(sp => sp.GetRequiredService<TBase>());
 
+        // 5. Register module DbContext for multi-DB RLS policy provisioning & verification
+        services.AddSingleton(new RlsDbContextRegistration(moduleName, typeof(TBase)));
+
         return services;
     }
 
@@ -285,7 +297,7 @@ public static class DatabaseExtensions
         where TOracle : TBase
         where TPostgres : TBase
     {
-        // AddDbContext is used (not Pool) to support scoping in BaseDbContext
+        // AddDbContext is used (not Pool) to support scoped BaseDbContext dependencies and per-scope RLS state
         switch (provider)
         {
             case DatabaseProvider.SqlServer:
@@ -294,13 +306,10 @@ public static class DatabaseExtensions
                     {
                         ConfigureProvider(
                             dbOptions,
+                            sp,
                             options,
                             provider,
                             migrationAssembly ?? typeof(TSqlServer).Assembly.GetName().Name
-                        );
-                        dbOptions.AddInterceptors(
-                            sp.GetRequiredService<AuditableEntityInterceptor>(),
-                            sp.GetRequiredService<AuditableEntityTransactionInterceptor>()
                         );
                     }
                 );
@@ -311,13 +320,10 @@ public static class DatabaseExtensions
                     {
                         ConfigureProvider(
                             dbOptions,
+                            sp,
                             options,
                             provider,
                             migrationAssembly ?? typeof(TOracle).Assembly.GetName().Name
-                        );
-                        dbOptions.AddInterceptors(
-                            sp.GetRequiredService<AuditableEntityInterceptor>(),
-                            sp.GetRequiredService<AuditableEntityTransactionInterceptor>()
                         );
                     }
                 );
@@ -328,13 +334,10 @@ public static class DatabaseExtensions
                     {
                         ConfigureProvider(
                             dbOptions,
+                            sp,
                             options,
                             provider,
                             migrationAssembly ?? typeof(TPostgres).Assembly.GetName().Name
-                        );
-                        dbOptions.AddInterceptors(
-                            sp.GetRequiredService<AuditableEntityInterceptor>(),
-                            sp.GetRequiredService<AuditableEntityTransactionInterceptor>()
                         );
                     }
                 );
@@ -366,10 +369,32 @@ public static class DatabaseExtensions
     }
 
     /// <summary>
-    /// Configure the appropriate database provider
+    /// Ensures scoped Row-Level Security interceptors and accessors are registered even if a host
+    /// invokes <c>AddDatabase</c> before <c>AddCoreInfrastructure</c>.
+    /// </summary>
+    private static void EnsureRowLevelSecurityRegistrations(
+        IServiceCollection services,
+        IConfiguration configuration
+    )
+    {
+        services.Configure<RowLevelSecurityOptions>(
+            configuration.GetSection(RowLevelSecurityOptions.SectionName)
+        );
+        services.TryAddSingleton<IRlsElevationScope, RlsElevationScope>();
+        services.TryAddScoped<IRlsContextAccessor, RlsSessionContextAccessor>();
+        services.TryAddScoped<RlsSessionStateTracker>();
+        services.TryAddScoped<TenantWriteGuardInterceptor>();
+        services.TryAddScoped<RlsDbConnectionInterceptor>();
+        services.TryAddScoped<RlsDbTransactionInterceptor>();
+        services.TryAddScoped<RlsDbCommandInterceptor>();
+    }
+
+    /// <summary>
+    /// Configure the appropriate database provider and attach Row-Level Security and audit interceptors.
     /// </summary>
     private static void ConfigureProvider(
         DbContextOptionsBuilder options,
+        IServiceProvider serviceProvider,
         DatabaseOptions dbOptions,
         DatabaseProvider provider,
         string? migrationAssembly
@@ -420,6 +445,75 @@ public static class DatabaseExtensions
         );
 
         // Configuration-driven (never compile-time): off by default, guarded in Production.
+        if (dbOptions.IsSensitiveDataLoggingEffective)
+        {
+            options.EnableSensitiveDataLogging();
+        }
+
+        // Attach scoped RLS interceptors (TenantWriteGuardInterceptor runs before AuditableEntityInterceptor
+        // so cross-tenant write violations fail fast before outbox audit capture) alongside audit interceptors.
+        options.AddInterceptors(
+            serviceProvider.GetRequiredService<TenantWriteGuardInterceptor>(),
+            serviceProvider.GetRequiredService<RlsDbConnectionInterceptor>(),
+            serviceProvider.GetRequiredService<RlsDbTransactionInterceptor>(),
+            serviceProvider.GetRequiredService<RlsDbCommandInterceptor>(),
+            serviceProvider.GetRequiredService<AuditableEntityInterceptor>(),
+            serviceProvider.GetRequiredService<AuditableEntityTransactionInterceptor>()
+        );
+    }
+
+    /// <summary>
+    /// Configures the database provider for privileged migration/DDL execution without runtime
+    /// Row-Level Security or audit interceptors.
+    /// </summary>
+    internal static void ConfigureProviderForMigration(
+        DbContextOptionsBuilder options,
+        DatabaseOptions dbOptions,
+        DatabaseProvider provider,
+        string? migrationAssembly
+    )
+    {
+        switch (provider)
+        {
+            case DatabaseProvider.SqlServer:
+                ConfigureSqlServer(options, dbOptions, migrationAssembly);
+                break;
+
+            case DatabaseProvider.Oracle:
+                ConfigureOracle(options, dbOptions, migrationAssembly);
+                break;
+
+            case DatabaseProvider.PostgreSql:
+                ConfigurePostgreSql(options, dbOptions, migrationAssembly);
+                break;
+
+            default:
+                throw new NotSupportedException($"Database provider '{provider}' is not supported");
+        }
+
+        if (dbOptions.EnableDetailedErrors)
+        {
+            options.EnableDetailedErrors();
+        }
+
+        options.ConfigureWarnings(warnings =>
+            warnings
+                .Ignore(
+                    Microsoft
+                        .EntityFrameworkCore
+                        .Diagnostics
+                        .CoreEventId
+                        .PossibleIncorrectRequiredNavigationWithQueryFilterInteractionWarning
+                )
+                .Log(
+                    Microsoft
+                        .EntityFrameworkCore
+                        .Diagnostics
+                        .RelationalEventId
+                        .PendingModelChangesWarning
+                )
+        );
+
         if (dbOptions.IsSensitiveDataLoggingEffective)
         {
             options.EnableSensitiveDataLogging();

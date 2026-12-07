@@ -1,4 +1,5 @@
 using Core.Infrastructure.Architecture;
+using Core.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -31,7 +32,11 @@ public class PartyKernelModuleSeeder : IModuleSeeder
         if (context.Database.IsRelational())
         {
             logger.LogInformation("Applying pending PartyKernel migrations...");
-            await context.Database.MigrateAsync(ct);
+            await MigratorDbContextFactory.EnsureSchemaAndMigrateAsync(
+                scope.ServiceProvider,
+                context,
+                ct
+            );
         }
 
         // Add custom seeding logic here:

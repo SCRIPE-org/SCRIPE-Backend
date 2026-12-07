@@ -1,3 +1,6 @@
+using Core.Application.RowLevelSecurity;
+using Core.Domain.RowLevelSecurity;
+using Core.Infrastructure.RowLevelSecurity;
 using Identity.Application.Abstractions;
 using Identity.Application.Services;
 using Identity.Domain.Interfaces;
@@ -143,6 +146,15 @@ public sealed partial class AdminPermissionCache
         {
             // Create a scope since this service is singleton while repositories are scoped.
             using var scope = _serviceProvider.CreateScope();
+            using var rlsScope =
+                scope.ServiceProvider.GetService<IRlsElevationScope>()?.Begin(
+                    RlsElevationReason.IdentityResolution,
+                    "AdminPermissionCache.LoadAndCacheAsync"
+                )
+                ?? RlsElevationScope.BeginAmbient(
+                    RlsElevationReason.IdentityResolution,
+                    "AdminPermissionCache.LoadAndCacheAsync"
+                );
             var adminRepository = scope.ServiceProvider.GetRequiredService<IAdminRepository>();
             var securityService = scope.ServiceProvider.GetRequiredService<IAdminSecurityService>();
 

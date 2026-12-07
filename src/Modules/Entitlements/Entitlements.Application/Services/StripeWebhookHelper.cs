@@ -10,9 +10,11 @@ using Core.Application.Abstractions.Payment;
 using Core.Application.Common;
 using Core.Application.Emails;
 using Core.Application.Events;
+using Core.Application.RowLevelSecurity;
 using Core.Application.Settings;
 using Core.Domain.Enums;
 using Core.Domain.Events;
+using Core.Domain.RowLevelSecurity;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.Commands.Billing.ProcessStripeWebhook;
 using Entitlements.Application.Constants;
@@ -48,6 +50,7 @@ public sealed class StripeWebhookHelper : IStripeWebhookHelper
     private readonly ILogger<StripeWebhookHelper> _logger;
     private readonly IFeatureOverrideRepository? _overrideRepo;
     private readonly IFeatureRepository? _featureRepo;
+    private readonly IRlsElevationScope? _rlsElevation;
 
     public StripeWebhookHelper(
         ISubscriptionRepository subscriptionRepo,
@@ -67,7 +70,8 @@ public sealed class StripeWebhookHelper : IStripeWebhookHelper
         IOptions<BrandingSettings> branding,
         ILogger<StripeWebhookHelper> logger,
         IFeatureOverrideRepository? overrideRepo = null,
-        IFeatureRepository? featureRepo = null
+        IFeatureRepository? featureRepo = null,
+        IRlsElevationScope? rlsElevation = null
     )
     {
         _subscriptionRepo = subscriptionRepo;
@@ -88,7 +92,11 @@ public sealed class StripeWebhookHelper : IStripeWebhookHelper
         _logger = logger;
         _overrideRepo = overrideRepo;
         _featureRepo = featureRepo;
+        _rlsElevation = rlsElevation;
     }
+
+    private IDisposable? BeginWebhookScope(string operation) =>
+        _rlsElevation?.Begin(RlsElevationReason.WebhookIngress, operation);
 
     public async Task<Invoice> CreateInvoiceAsync(
         TenantSubscription subscription,
@@ -98,6 +106,7 @@ public sealed class StripeWebhookHelper : IStripeWebhookHelper
         decimal? gatewayActualTotal = null
     )
     {
+        using var rlsScope = BeginWebhookScope("StripeWebhookHelper.CreateInvoice");
         if (!string.IsNullOrWhiteSpace(stripeInvoiceId))
         {
             var existing = await _invoiceRepo.GetByStripeInvoiceIdAsync(stripeInvoiceId, ct);
@@ -130,6 +139,7 @@ public sealed class StripeWebhookHelper : IStripeWebhookHelper
                 new()
                 {
                     Id = Guid.NewGuid(),
+                    TenantId = subscription.TenantId,
                     Description =
                         $"{subscription.Edition?.Name ?? "Subscription"} — {subscription.Type}",
                     Quantity = 1,
@@ -152,6 +162,7 @@ public sealed class StripeWebhookHelper : IStripeWebhookHelper
         string? failureReason = null
     )
     {
+        using var rlsScope = BeginWebhookScope("StripeWebhookHelper.CreateTransaction");
         var gatewayTransactionId = StripeWebhookTransactionIds.Resolve(verification);
         if (
             await _transactionRepo.GetByGatewayTransactionIdAsync(gatewayTransactionId, ct)
@@ -185,6 +196,7 @@ public sealed class StripeWebhookHelper : IStripeWebhookHelper
         CancellationToken ct
     )
     {
+        using var rlsScope = BeginWebhookScope("StripeWebhookHelper.CreateStandaloneTransaction");
         var gatewayTransactionId = StripeWebhookTransactionIds.Resolve(verification);
         if (
             await _transactionRepo.GetByGatewayTransactionIdAsync(gatewayTransactionId, ct)
@@ -228,6 +240,7 @@ public sealed class StripeWebhookHelper : IStripeWebhookHelper
     {
         try
         {
+            using var rlsScope = BeginWebhookScope("StripeWebhookHelper.SendPaymentFailedEmail");
             var alreadySent = await _dunningRepo.ExistsAsync(subscription.Id, "PaymentFailed", ct);
             if (alreadySent)
                 return;
@@ -307,6 +320,7 @@ public sealed class StripeWebhookHelper : IStripeWebhookHelper
         CancellationToken ct
     )
     {
+        using var rlsScope = BeginWebhookScope("StripeWebhookHelper.PublishSubscriptionChanged");
         if (status is "Canceled" or "Expired")
         {
             var remainingSnapshot =
@@ -390,6 +404,7 @@ public sealed class StripeWebhookHelper : IStripeWebhookHelper
         CancellationToken ct
     )
     {
+        using var rlsScope = BeginWebhookScope("StripeWebhookHelper.FailPendingSignupSession");
         pendingSession.Status = "Failed";
         pendingSession.Notes = SanitizeFailure(reason);
         _pendingSignupSessionRepo.Update(pendingSession);
@@ -413,6 +428,7 @@ public sealed class StripeWebhookHelper : IStripeWebhookHelper
         CancellationToken ct
     )
     {
+        using var rlsScope = BeginWebhookScope("StripeWebhookHelper.MarkPendingSignupSessionRecoveryPending");
         pendingSession.Status = "RecoveryPending";
         pendingSession.Notes = SanitizeFailure(reason);
         _pendingSignupSessionRepo.Update(pendingSession);

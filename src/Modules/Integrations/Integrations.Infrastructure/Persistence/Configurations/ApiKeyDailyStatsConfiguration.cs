@@ -15,6 +15,8 @@ public class ApiKeyDailyStatsConfiguration : IEntityTypeConfiguration<ApiKeyDail
 
         builder.Property(x => x.AvgResponseTimeMs).HasPrecision(10, 2);
 
+        // Index for direct RLS tenant filtering
+        builder.HasIndex(x => x.TenantId).HasDatabaseName("IX_ak_daily_stats_tenant_id");
         // Unique constraint: one record per key per day
         builder.HasIndex(x => new { x.ApiKeyId, x.Date }).IsUnique();
         // Index for cleanup job

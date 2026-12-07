@@ -1,3 +1,5 @@
+using Core.Domain.RowLevelSecurity;
+using Core.Infrastructure.RowLevelSecurity;
 using Identity.Domain.Entities;
 using Identity.Domain.Enums;
 using Identity.Domain.Interfaces;
@@ -31,6 +33,7 @@ public sealed class PasswordHistoryRepository : IPasswordHistoryRepository
         if (count <= 0)
             return [];
 
+        using var _ = BeginPreAuth(nameof(GetRecentHashesAsync));
         return await _context
             .PasswordHistories.AsNoTracking()
             .Where(h =>
@@ -57,6 +60,7 @@ public sealed class PasswordHistoryRepository : IPasswordHistoryRepository
         CancellationToken ct = default
     )
     {
+        using var _ = BeginPreAuth(nameof(PruneExcessAsync));
         var keep = Math.Max(0, retainCount);
         var toDelete = await _context
             .PasswordHistories.Where(h =>
@@ -72,4 +76,10 @@ public sealed class PasswordHistoryRepository : IPasswordHistoryRepository
             _context.PasswordHistories.RemoveRange(toDelete);
         }
     }
+
+    private static IDisposable BeginPreAuth(string operation) =>
+        RlsElevationScope.BeginAmbient(
+            RlsElevationReason.PreAuthLookup,
+            $"PasswordHistoryRepository.{operation}"
+        );
 }

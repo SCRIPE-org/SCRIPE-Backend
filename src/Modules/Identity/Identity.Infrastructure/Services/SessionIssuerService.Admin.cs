@@ -43,6 +43,7 @@ public sealed partial class SessionIssuerService
             );
         }
 
+        using var rlsScope = BeginPreAuthScope("SessionIssuerService.IssueAdminSessionAsync");
         var adminWithRoles = request.PreloadedAdminWithRoles
             ?? await _adminRepository.GetWithRolesAsync(admin.Id, ct);
         if (adminWithRoles is null)
@@ -140,6 +141,7 @@ public sealed partial class SessionIssuerService
         {
             Id = Guid.NewGuid(),
             AdminId = admin.Id,
+            TenantId = admin.TenantId,
             ImpersonatorAdminId = request.ImpersonatorAdminId,
             Token = refreshTokenValue,
             CreatedAt = now,

@@ -1,6 +1,10 @@
+using Core.Application.Abstractions;
 using Core.Application.Abstractions.Crm;
 using Core.Application.DataExchange;
+using CRM.Application.Abstractions;
+using CRM.Application.Authorization;
 using CRM.Domain.Entities;
+using CRM.Domain.Enums;
 using CRM.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -9,7 +13,7 @@ namespace CRM.Infrastructure.DataExchange;
 /// <summary>
 /// Chunk import executor for <see cref="CrmContactDataExchangeProvider"/>.
 /// </summary>
-internal static class CrmContactImportChunkExecutor
+internal static partial class CrmContactImportChunkExecutor
 {
     public static async ValueTask<DataExchangeChunkResult> ExecuteChunkAsync(
         CRMDbContext db,
@@ -17,9 +21,34 @@ internal static class CrmContactImportChunkExecutor
         ICrmPartyWriteFacade? partyWriteFacade,
         string entityKey,
         IReadOnlyList<DataExchangeRowPayload> rows,
-        DataExchangeExecutionContext context
+        DataExchangeExecutionContext context,
+        ICurrentUser? currentUser = null,
+        ICrmRecordVisibilityPolicy? visibilityPolicy = null,
+        IRestrictedFieldsResolver? restrictedFieldsResolver = null
     )
     {
+        if (
+            !CrmDataExchangeSecurityHelper.TryValidateImportContext(
+                context,
+                currentUser,
+                visibilityPolicy,
+                restrictedFieldsResolver,
+                out var enforceVisibility,
+                out var callerUserId
+            )
+        )
+            return CrmDataExchangeSecurityHelper.CreateChunkForbiddenResult(rows);
+
+        var expandedRestricted =
+            await CrmDataExchangeSecurityHelper.ResolveExpandedRestrictedFieldsAsync(
+                restrictedFieldsResolver,
+                currentUser,
+                "crm.contacts",
+                CrmDataExchangeSecurityHelper.ContactAliases,
+                context.CancellationToken
+            );
+        var grantCache = new Dictionary<CrmGrantEntityType, CrmActiveGrants>();
+
         var outcomes = new List<DataExchangeRowOutcome>(rows.Count);
         if (partyWriteFacade is null)
         {
@@ -39,15 +68,35 @@ internal static class CrmContactImportChunkExecutor
             return new DataExchangeChunkResult(outcomes, 0);
         }
 
+        var eligibleRows = CrmDataExchangeSecurityHelper.FilterEligibleRowsByWriteFls(
+            rows,
+            context,
+            expandedRestricted,
+            CrmDataExchangeSecurityHelper.ContactWriteFieldRules,
+            "crm.contacts",
+            outcomes
+        );
+
         var (existingByContactId, existingByPersonId, preValidated, failedRows, batchItems) =
             await CrmContactImportPreValidator.PrepareChunkAsync(
                 db,
                 partyReadService,
-                rows,
+                eligibleRows,
                 context,
                 entityKey,
                 outcomes
             );
+
+        var primaryAccountMap = enforceVisibility
+            ? await CrmDataExchangeSecurityHelper.LoadVisibleAccountMapAsync(
+                db,
+                context.TenantId,
+                preValidated
+                    .Values.Where(v => v.PrimaryAccountId.HasValue)
+                    .Select(v => v.PrimaryAccountId!.Value),
+                context.CancellationToken
+            )
+            : null;
 
         IReadOnlyDictionary<int, BatchPartyEnsureResultItem> ensured =
             new Dictionary<int, BatchPartyEnsureResultItem>();
@@ -82,13 +131,40 @@ internal static class CrmContactImportChunkExecutor
         var partyUpdates = new List<BatchPartyUpdateRequestItem>();
         var contactUpserts = new List<BatchPartyContactPointRequestItem>();
 
-        foreach (var row in rows)
+        foreach (var row in eligibleRows)
         {
             if (
                 failedRows.Contains(row.RowNumber)
                 || !preValidated.TryGetValue(row.RowNumber, out var valid)
             )
                 continue;
+
+            if (
+                enforceVisibility
+                && valid.PrimaryAccountId.HasValue
+                && (
+                    !primaryAccountMap!.TryGetValue(valid.PrimaryAccountId.Value, out var pAcc)
+                    || !await CrmDataExchangeSecurityHelper.IsRecordVisibleAsync(
+                        pAcc,
+                        context.TenantId,
+                        callerUserId,
+                        visibilityPolicy!,
+                        CrmGrantEntityType.Account,
+                        grantCache,
+                        context.CancellationToken
+                    )
+                )
+            )
+            {
+                outcomes.Add(
+                    CrmDataExchangeSecurityHelper.CreateVisibilityDeniedOutcome(
+                        row,
+                        "PrimaryAccount",
+                        "Referenced commercial account is outside caller visibility scope."
+                    )
+                );
+                continue;
+            }
 
             var existing = valid.DirectMatch;
             if (existing is null)
@@ -208,60 +284,28 @@ internal static class CrmContactImportChunkExecutor
             if (existing is not null)
             {
                 if (
-                    CrmDataExchangeHelpers.HasMappedField(context, "PrimaryAccount")
-                    && valid.PrimaryAccountId.HasValue
-                )
-                    existing.PrimaryAccountId = valid.PrimaryAccountId;
-                if (CrmDataExchangeHelpers.HasMappedField(context, "JobTitleSnapshot"))
-                    existing.JobTitleSnapshot = CrmDataExchangeHelpers.GetValue(
-                        row.Values,
-                        "JobTitleSnapshot"
-                    );
-                if (CrmDataExchangeHelpers.HasMappedField(context, "DepartmentName"))
-                    existing.DepartmentName = CrmDataExchangeHelpers.GetValue(
-                        row.Values,
-                        "DepartmentName"
-                    );
-                if (CrmDataExchangeHelpers.HasMappedField(context, "CommercialNotes"))
-                    existing.CommercialNotes = CrmDataExchangeHelpers.GetValue(
-                        row.Values,
-                        "CommercialNotes"
-                    );
-                if (
-                    CrmDataExchangeHelpers.HasMappedField(context, "IsActive")
-                    && valid.ParsedIsActive.HasValue
-                )
-                    existing.IsActive = valid.ParsedIsActive.Value;
-
-                if (
-                    (
-                        CrmDataExchangeHelpers.HasMappedField(context, "FullNameEn")
-                        && !string.IsNullOrWhiteSpace(valid.FullNameEn)
-                    )
-                    || (
-                        CrmDataExchangeHelpers.HasMappedField(context, "FullNameAr")
-                        && valid.FullNameAr is not null
-                    )
+                    await CrmDataExchangeSecurityHelper.CheckExistingUpdateAllowedAsync(
+                        existing,
+                        row,
+                        context,
+                        enforceVisibility,
+                        callerUserId,
+                        visibilityPolicy,
+                        CrmGrantEntityType.Contact,
+                        grantCache,
+                        expandedRestricted,
+                        CrmDataExchangeSecurityHelper.ContactWriteFieldRules,
+                        "crm.contacts",
+                        "Email",
+                        "Target contact is outside caller visibility scope."
+                    ) is
+                    { } denyOutcome
                 )
                 {
-                    partyUpdates.Add(
-                        new BatchPartyUpdateRequestItem(
-                            existing.PersonPartyId,
-                            "Person",
-                            valid.FullNameEn,
-                            valid.FullNameAr
-                        )
-                    );
+                    outcomes.Add(denyOutcome);
+                    continue;
                 }
-
-                CrmDataExchangeHelpers.CollectContactPointUpdates(
-                    contactUpserts,
-                    existing.PersonPartyId,
-                    context,
-                    row.Values
-                );
-                existing.ModifiedAt = DateTime.UtcNow;
-                existing.ModifiedBy = context.ActorUserId;
+                ApplyFieldMaskUpdate(existing, valid, row, context, partyUpdates, contactUpserts);
                 outcomes.Add(
                     new DataExchangeRowOutcome(
                         row.RowNumber,

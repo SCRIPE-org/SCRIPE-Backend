@@ -4,6 +4,7 @@ using Core.Application.Caching;
 using Core.Application.Common;
 using Core.Application.Idempotency;
 using Entitlements.Application.Commands.Overrides.RemoveFeatureOverride;
+using Entitlements.Application.Abstractions;
 
 namespace Entitlements.Application.Commands.Overrides.RemoveFeatureOverride;
 
@@ -15,8 +16,12 @@ public sealed record RemoveFeatureOverrideCommand(string TenantId, string Featur
     : ICommand,
         IInvalidatesCache,
         IWebhookEmitter,
-        IIdempotentCommand
+        IIdempotentCommand,
+        IPlatformEntitlementsRlsRequest
 {
+    string IPlatformEntitlementsRlsRequest.RequiredPlatformPermission => "features.override";
+    bool IPlatformEntitlementsRlsRequest.AllowDuringDrillDown => true;
+
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string[] CachePrefixesToInvalidate => ["Features:"];
     public string WebhookEventType => "tenant_feature.override_removed";

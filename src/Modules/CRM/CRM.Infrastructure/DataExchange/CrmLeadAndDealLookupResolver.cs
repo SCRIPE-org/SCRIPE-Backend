@@ -1,5 +1,7 @@
 using Core.Application.Abstractions;
 using Core.Application.DataExchange;
+using CRM.Application.Abstractions;
+using CRM.Domain.Enums;
 using CRM.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -13,22 +15,34 @@ internal static class CrmLeadAndDealLookupResolver
     public static async Task ResolveLeadsAsync(
         CRMDbContext db,
         IRestrictedFieldsResolver restrictedFields,
+        ICurrentUser? currentUser,
+        ICrmRecordVisibilityPolicy? visibilityPolicy,
         IReadOnlyList<string> cleanKeys,
         List<string> caseVariants,
-        IReadOnlyList<Guid>? tenantIds,
+        EntityLookupScope scope,
         Dictionary<string, EntityLookupRow> result,
         CancellationToken ct
     )
     {
-        var fls = await restrictedFields.GetRestrictedFieldsAsync("crm.leads", ct);
+        var fls = CrmExportVisibilityHelper.ExpandRestrictedFields(
+            await restrictedFields.GetRestrictedFieldsAsync("crm.leads", ct),
+            CrmDataExchangeSecurityHelper.LeadAliases
+        );
         var canSearchEmail = !fls.Contains("Email");
         var canSearchTitle = !fls.Contains("Title");
         if (!canSearchEmail && !canSearchTitle)
             return;
 
-        var q = db.Leads.AsNoTracking().Where(x => !x.IsDeleted && x.TenantId != null);
-        if (tenantIds is not null)
-            q = q.Where(x => tenantIds.Contains(x.TenantId!.Value));
+        var q = await CrmDataExchangeSecurityHelper.TryApplyLookupVisibilityAsync(
+            db.Leads.AsNoTracking().Where(x => !x.IsDeleted && x.TenantId != null),
+            scope,
+            CrmGrantEntityType.Lead,
+            currentUser,
+            visibilityPolicy,
+            ct
+        );
+        if (q is null)
+            return;
 
         var matches =
             new List<(
@@ -117,20 +131,33 @@ internal static class CrmLeadAndDealLookupResolver
     public static async Task ResolveOpportunitiesAsync(
         CRMDbContext db,
         IRestrictedFieldsResolver restrictedFields,
+        ICurrentUser? currentUser,
+        ICrmRecordVisibilityPolicy? visibilityPolicy,
         IReadOnlyList<string> cleanKeys,
         List<string> caseVariants,
-        IReadOnlyList<Guid>? tenantIds,
+        EntityLookupScope scope,
         Dictionary<string, EntityLookupRow> result,
         CancellationToken ct
     )
     {
-        var fls = await restrictedFields.GetRestrictedFieldsAsync("crm.opportunities", ct);
+        var fls = CrmExportVisibilityHelper.ExpandRestrictedFields(
+            await restrictedFields.GetRestrictedFieldsAsync("crm.opportunities", ct),
+            CrmDataExchangeSecurityHelper.OpportunityAliases
+        );
         if (fls.Contains("Title"))
             return;
 
-        var q = db.Opportunities.AsNoTracking().Where(x => !x.IsDeleted && x.TenantId != null);
-        if (tenantIds is not null)
-            q = q.Where(x => tenantIds.Contains(x.TenantId!.Value));
+        var canShowStage = !fls.Contains("StageKey") && !fls.Contains("StageLabelEnSnapshot");
+        var q = await CrmDataExchangeSecurityHelper.TryApplyLookupVisibilityAsync(
+            db.Opportunities.AsNoTracking().Where(x => !x.IsDeleted && x.TenantId != null),
+            scope,
+            CrmGrantEntityType.Opportunity,
+            currentUser,
+            visibilityPolicy,
+            ct
+        );
+        if (q is null)
+            return;
 
         var matches =
             new List<(
@@ -160,7 +187,7 @@ internal static class CrmLeadAndDealLookupResolver
                 );
         }
 
-        MapOpportunityKeys(cleanKeys, matches, result);
+        MapOpportunityKeys(cleanKeys, matches, canShowStage, result);
 
         var unresolvedOpps = cleanKeys.Where(k => !result.ContainsKey(k)).ToList();
         if (unresolvedOpps.Count > 0)
@@ -197,7 +224,7 @@ internal static class CrmLeadAndDealLookupResolver
                         (row.Id, row.Title, row.StageLabelEnSnapshot, row.Status, row.TenantId)
                     );
             }
-            MapOpportunityKeys(unresolvedOpps, fallbackMatches, result);
+            MapOpportunityKeys(unresolvedOpps, fallbackMatches, canShowStage, result);
         }
     }
 
@@ -272,6 +299,7 @@ internal static class CrmLeadAndDealLookupResolver
             Domain.Enums.OpportunityStatus Status,
             Guid? TenantId
         )> matches,
+        bool canShowStage,
         Dictionary<string, EntityLookupRow> result
     )
     {
@@ -286,7 +314,7 @@ internal static class CrmLeadAndDealLookupResolver
                     new EntityLookupItem(
                         found.Id,
                         found.Title,
-                        found.StageLabelEnSnapshot,
+                        canShowStage ? found.StageLabelEnSnapshot : null,
                         found.Status == Domain.Enums.OpportunityStatus.Open
                     ),
                     found.TenantId

@@ -271,13 +271,18 @@ public sealed partial class CreateAccountCommandHandler
             request.OrganizationNameAr,
             ct
         );
+        var accountRestrictedFields =
+            _restrictedFieldsResolver is not null && !_currentUser.IsSystemProtectedAdmin
+                ? await _restrictedFieldsResolver.GetRestrictedFieldsAsync("crm.accounts", ct)
+                : null;
         var dto = CrmAccountDtoMapper.MapToDto(
             account,
             _idEncryption,
             partySummary,
             0,
             0,
-            isReplay: false
+            isReplay: false,
+            restrictedFields: accountRestrictedFields
         );
 
         if (_idempotencyStore is not null)

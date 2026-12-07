@@ -1,3 +1,4 @@
+using Identity.Application.Abstractions;
 using AstraFlow.Mediator;
 using Core.Application.Caching;
 using Core.Application.Common;
@@ -13,7 +14,8 @@ public sealed record SendEmailVerificationCommand(
     string Email,
     string? TenantId = null,
     string? TenantCode = null
-) : ICommand<OtpSendResponse>, IInvalidatesCache, IIdempotentCommand
+) : ICommand<OtpSendResponse>, IInvalidatesCache, IIdempotentCommand,
+    IPreAuthRlsRequest
 {
     /// <summary>Gets the idempotency key for this request.</summary>
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();

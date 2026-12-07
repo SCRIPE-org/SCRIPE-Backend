@@ -244,6 +244,7 @@ public sealed partial class ProcessOidcCallbackCommandHandler
         {
             Id = Guid.NewGuid(),
             UserId = user.Id,
+            TenantId = user.TenantId,
             Token = refreshTokenValue,
             CreatedAt = now,
             ExpiresAt = refreshExpiry,

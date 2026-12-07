@@ -1,5 +1,8 @@
 using Core.Application.Abstractions;
+using Core.Application.RowLevelSecurity;
 using Core.Domain.Abstractions;
+using Core.Domain.RowLevelSecurity;
+using Core.Infrastructure.RowLevelSecurity;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
@@ -18,6 +21,7 @@ public sealed class TenantPermissionManager : ITenantPermissionManager
     private readonly IUnitOfWork _unitOfWork;
     private readonly ILogger<TenantPermissionManager> _logger;
     private readonly Core.Application.Abstractions.IPermissionCatalogCache? _permissionCatalog;
+    private readonly IRlsElevationScope? _rlsElevation;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="TenantPermissionManager"/> class.
@@ -28,7 +32,8 @@ public sealed class TenantPermissionManager : ITenantPermissionManager
         IRolePermissionRepository rolePermissionRepo,
         IUnitOfWork unitOfWork,
         ILogger<TenantPermissionManager> logger,
-        Core.Application.Abstractions.IPermissionCatalogCache? permissionCatalog = null
+        Core.Application.Abstractions.IPermissionCatalogCache? permissionCatalog = null,
+        IRlsElevationScope? rlsElevation = null
     )
     {
         _tenantPermRepo = tenantPermRepo;
@@ -37,7 +42,12 @@ public sealed class TenantPermissionManager : ITenantPermissionManager
         _unitOfWork = unitOfWork;
         _logger = logger;
         _permissionCatalog = permissionCatalog;
+        _rlsElevation = rlsElevation;
     }
+
+    private IDisposable BeginPermissionSyncScope(string operation) =>
+        _rlsElevation?.Begin(RlsElevationReason.PlatformCrossTenant, operation)
+        ?? RlsElevationScope.BeginAmbient(RlsElevationReason.PlatformCrossTenant, operation);
 
     /// <inheritdoc />
     public async Task<(int Added, int Removed)> SyncPermissionsForModulesAsync(
@@ -48,6 +58,9 @@ public sealed class TenantPermissionManager : ITenantPermissionManager
         CancellationToken ct = default
     )
     {
+        using var rlsScope = BeginPermissionSyncScope(
+            "TenantPermissionManager.SyncPermissionsForModules"
+        );
         var moduleList = enabledModules
             .Where(m => !string.IsNullOrWhiteSpace(m))
             .Distinct(StringComparer.OrdinalIgnoreCase)
@@ -161,6 +174,9 @@ public sealed class TenantPermissionManager : ITenantPermissionManager
         CancellationToken ct = default
     )
     {
+        using var rlsScope = BeginPermissionSyncScope(
+            "TenantPermissionManager.SyncBundlePermissions"
+        );
         var grantIds =
             grantCodes.Count > 0
                 ? new HashSet<Guid>(await _permissionRepo.GetIdsByCodesAsync(grantCodes, ct))

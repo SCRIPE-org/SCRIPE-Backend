@@ -1,4 +1,7 @@
 ﻿using System.Text.Json;
+using Core.Application.RowLevelSecurity;
+using Core.Domain.RowLevelSecurity;
+using Core.Infrastructure.RowLevelSecurity;
 using Media.Application.Abstractions;
 using Media.Application.Commands;
 using Microsoft.EntityFrameworkCore;
@@ -8,10 +11,23 @@ namespace Media.Infrastructure.Persistence.Repositories;
 /// <summary>
 /// Computes active tenant storage consumption from persisted media files and in-flight upload staging.
 /// </summary>
-public sealed class MediaStorageUsageReader(MediaDbContext context) : IMediaStorageUsageReader
+public sealed class MediaStorageUsageReader(
+    MediaDbContext context,
+    IRlsElevationScope? rlsElevation = null
+) : IMediaStorageUsageReader
 {
     public async Task<long> GetUsedStorageBytesAsync(Guid tenantId, CancellationToken ct = default)
     {
+        using var rlsScope =
+            rlsElevation?.Begin(
+                RlsElevationReason.IdentityResolution,
+                "MediaStorageUsageReader.GetUsedStorageBytes"
+            )
+            ?? RlsElevationScope.BeginAmbient(
+                RlsElevationReason.IdentityResolution,
+                "MediaStorageUsageReader.GetUsedStorageBytes"
+            );
+
         var persistedBytes = await context
             .MediaFiles.IgnoreQueryFilters()
             .AsNoTracking()

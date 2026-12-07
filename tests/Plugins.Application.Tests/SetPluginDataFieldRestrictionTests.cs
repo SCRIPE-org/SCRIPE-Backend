@@ -60,7 +60,25 @@ public sealed class SetPluginDataFieldRestrictionTests
 
         _installationRepo
             .GetByIdAsync(_installationId, Arg.Any<CancellationToken>())
-            .Returns(new PluginInstallation { Id = _installationId, TenantId = _tenantId });
+            .Returns(
+                new PluginInstallation
+                {
+                    Id = _installationId,
+                    TenantId = _tenantId,
+                    Status = Plugins.Domain.Enums.InstallationStatus.Active,
+                    PermissionGrants =
+                    [
+                        new PluginPermissionGrant
+                        {
+                            Id = Guid.NewGuid(),
+                            PluginInstallationId = _installationId,
+                            TenantId = _tenantId,
+                            Permission = PluginRuntimePermissions.DataStoreWrite,
+                            GrantedByUserId = Guid.NewGuid(),
+                        },
+                    ],
+                }
+            );
 
         _entry = new PluginDataStore
         {

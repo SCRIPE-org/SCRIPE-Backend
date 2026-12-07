@@ -4,6 +4,7 @@ using Core.Application.Idempotency;
 using Core.Domain.Enums;
 using Entitlements.Application.Commands.Billing.CreateCheckoutSession;
 using Entitlements.Application.DTOs;
+using Entitlements.Application.Abstractions;
 
 namespace Entitlements.Application.Commands.Billing.CreateCheckoutSession;
 
@@ -39,8 +40,12 @@ public sealed record CreateCheckoutSessionCommand(
     PaymentGatewayType? GatewayOverride = null,
     /// <summary>Optional caller-supplied idempotency key forwarded to the payment gateway.</summary>
     string? IdempotencyKey = null
-) : ICommand<CheckoutSessionResponse>, IIdempotentCommand, IContainsSecretsInResponse
+) : ICommand<CheckoutSessionResponse>, IIdempotentCommand, IContainsSecretsInResponse,
+        IPlatformEntitlementsRlsRequest
 {
+    string IPlatformEntitlementsRlsRequest.RequiredPlatformPermission => "billing.manage";
+    bool IPlatformEntitlementsRlsRequest.AllowDuringDrillDown => true;
+
     public string? IdempotencyKey { get; init; } =
         IdempotencyContext.ResolveAmbientKey(IdempotencyKey);
 }

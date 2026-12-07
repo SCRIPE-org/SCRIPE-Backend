@@ -278,6 +278,17 @@ public static class CrmDisplayNameResolutionHelper
     public static Expression<Func<T, bool>> CombineAnd<T>(
         Expression<Func<T, bool>> first,
         Expression<Func<T, bool>>? second
+    ) => CombineBinary(first, second, Expression.AndAlso);
+
+    public static Expression<Func<T, bool>> CombineOr<T>(
+        Expression<Func<T, bool>> first,
+        Expression<Func<T, bool>>? second
+    ) => CombineBinary(first, second, Expression.OrElse);
+
+    private static Expression<Func<T, bool>> CombineBinary<T>(
+        Expression<Func<T, bool>> first,
+        Expression<Func<T, bool>>? second,
+        Func<Expression, Expression, BinaryExpression> combiner
     )
     {
         if (second == null)
@@ -285,7 +296,7 @@ public static class CrmDisplayNameResolutionHelper
         var param = Expression.Parameter(typeof(T), first.Parameters[0].Name ?? "x");
         var left = new ParameterReplaceVisitor(first.Parameters[0], param).Visit(first.Body);
         var right = new ParameterReplaceVisitor(second.Parameters[0], param).Visit(second.Body);
-        return Expression.Lambda<Func<T, bool>>(Expression.AndAlso(left, right), param);
+        return Expression.Lambda<Func<T, bool>>(combiner(left, right), param);
     }
 
     private sealed class ParameterReplaceVisitor : ExpressionVisitor

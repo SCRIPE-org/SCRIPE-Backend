@@ -86,6 +86,7 @@ public partial class AdminLoginCommandHandler
         {
             Id = Guid.NewGuid(),
             AdminId = admin.Id,
+            TenantId = admin.TenantId,
             Token = refreshTokenValue,
             CreatedAt = DateTime.UtcNow,
             ExpiresAt = request.StaySignedIn

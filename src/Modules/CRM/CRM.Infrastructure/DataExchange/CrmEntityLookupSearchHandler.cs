@@ -2,13 +2,15 @@ using Core.Application.Abstractions;
 using Core.Application.Abstractions.Crm;
 using Core.Application.Common;
 using Core.Application.DataExchange;
+using CRM.Application.Abstractions;
+using CRM.Domain.Enums;
 using CRM.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
 namespace CRM.Infrastructure.DataExchange;
 
 /// <summary>
-/// Search dispatcher for <see cref="CrmEntityLookupProvider"/> enforcing FLS and tenant scope.
+/// Search dispatcher for <see cref="CrmEntityLookupProvider"/> enforcing FLS, D4/B record visibility, and tenant scope.
 /// </summary>
 internal static partial class CrmEntityLookupSearchHandler
 {
@@ -16,6 +18,8 @@ internal static partial class CrmEntityLookupSearchHandler
         CRMDbContext db,
         ICrmPartyReadService partyReadService,
         IRestrictedFieldsResolver restrictedFields,
+        ICurrentUser? currentUser,
+        ICrmRecordVisibilityPolicy? visibilityPolicy,
         EntityLookupRequest request,
         EntityLookupScope scope,
         CancellationToken ct
@@ -24,15 +28,16 @@ internal static partial class CrmEntityLookupSearchHandler
         var page = Math.Max(1, request.Page);
         var pageSize = Math.Clamp(request.PageSize, 1, PagedResult<EntityLookupRow>.MaxPageSize);
         var search = string.IsNullOrWhiteSpace(request.Search) ? null : request.Search.Trim();
-        var tenantIds = scope.TenantIds;
 
         return request.EntityTypeKey.ToLowerInvariant() switch
         {
             "crm.lead" => await SearchLeadsAsync(
                 db,
                 restrictedFields,
+                currentUser,
+                visibilityPolicy,
                 search,
-                tenantIds,
+                scope,
                 page,
                 pageSize,
                 ct
@@ -40,8 +45,10 @@ internal static partial class CrmEntityLookupSearchHandler
             "crm.opportunity" => await SearchOpportunitiesAsync(
                 db,
                 restrictedFields,
+                currentUser,
+                visibilityPolicy,
                 search,
-                tenantIds,
+                scope,
                 page,
                 pageSize,
                 ct
@@ -50,8 +57,10 @@ internal static partial class CrmEntityLookupSearchHandler
                 db,
                 partyReadService,
                 restrictedFields,
+                currentUser,
+                visibilityPolicy,
                 search,
-                tenantIds,
+                scope,
                 page,
                 pageSize,
                 ct
@@ -60,16 +69,21 @@ internal static partial class CrmEntityLookupSearchHandler
                 db,
                 partyReadService,
                 restrictedFields,
+                currentUser,
+                visibilityPolicy,
                 search,
-                tenantIds,
+                scope,
                 page,
                 pageSize,
                 ct
             ),
             "crm.activity" => await SearchActivitiesAsync(
                 db,
+                restrictedFields,
+                currentUser,
+                visibilityPolicy,
                 search,
-                tenantIds,
+                scope,
                 page,
                 pageSize,
                 ct
@@ -81,23 +95,35 @@ internal static partial class CrmEntityLookupSearchHandler
     private static async Task<PagedResult<EntityLookupRow>> SearchLeadsAsync(
         CRMDbContext db,
         IRestrictedFieldsResolver restrictedFields,
+        ICurrentUser? currentUser,
+        ICrmRecordVisibilityPolicy? visibilityPolicy,
         string? search,
-        IReadOnlyList<Guid>? tenantIds,
+        EntityLookupScope scope,
         int page,
         int pageSize,
         CancellationToken ct
     )
     {
-        var fls = await restrictedFields.GetRestrictedFieldsAsync("crm.leads", ct);
-        if (fls.Contains("Title", StringComparer.OrdinalIgnoreCase))
+        var fls = CrmExportVisibilityHelper.ExpandRestrictedFields(
+            await restrictedFields.GetRestrictedFieldsAsync("crm.leads", ct),
+            CrmDataExchangeSecurityHelper.LeadAliases
+        );
+        if (fls.Contains("Title"))
             return PagedResult<EntityLookupRow>.Empty(page, pageSize);
 
-        var canSearchEmail = !fls.Contains("Email", StringComparer.OrdinalIgnoreCase);
-        var canSearchCompany = !fls.Contains("CompanyName", StringComparer.OrdinalIgnoreCase);
+        var canSearchEmail = !fls.Contains("Email");
+        var canSearchCompany = !fls.Contains("CompanyName");
 
-        var q = db.Leads.AsNoTracking().Where(x => !x.IsDeleted && x.TenantId != null);
-        if (tenantIds is not null)
-            q = q.Where(x => tenantIds.Contains(x.TenantId!.Value));
+        var q = await CrmDataExchangeSecurityHelper.TryApplyLookupVisibilityAsync(
+            db.Leads.AsNoTracking().Where(x => !x.IsDeleted && x.TenantId != null),
+            scope,
+            CrmGrantEntityType.Lead,
+            currentUser,
+            visibilityPolicy,
+            ct
+        );
+        if (q is null)
+            return PagedResult<EntityLookupRow>.Empty(page, pageSize);
         if (search is not null)
         {
             q = (canSearchEmail, canSearchCompany) switch
@@ -142,20 +168,33 @@ internal static partial class CrmEntityLookupSearchHandler
     private static async Task<PagedResult<EntityLookupRow>> SearchOpportunitiesAsync(
         CRMDbContext db,
         IRestrictedFieldsResolver restrictedFields,
+        ICurrentUser? currentUser,
+        ICrmRecordVisibilityPolicy? visibilityPolicy,
         string? search,
-        IReadOnlyList<Guid>? tenantIds,
+        EntityLookupScope scope,
         int page,
         int pageSize,
         CancellationToken ct
     )
     {
-        var fls = await restrictedFields.GetRestrictedFieldsAsync("crm.opportunities", ct);
+        var fls = CrmExportVisibilityHelper.ExpandRestrictedFields(
+            await restrictedFields.GetRestrictedFieldsAsync("crm.opportunities", ct),
+            CrmDataExchangeSecurityHelper.OpportunityAliases
+        );
         if (fls.Contains("Title"))
             return PagedResult<EntityLookupRow>.Empty(page, pageSize);
 
-        var q = db.Opportunities.AsNoTracking().Where(x => !x.IsDeleted && x.TenantId != null);
-        if (tenantIds is not null)
-            q = q.Where(x => tenantIds.Contains(x.TenantId!.Value));
+        var canShowStage = !fls.Contains("StageKey") && !fls.Contains("StageLabelEnSnapshot");
+        var q = await CrmDataExchangeSecurityHelper.TryApplyLookupVisibilityAsync(
+            db.Opportunities.AsNoTracking().Where(x => !x.IsDeleted && x.TenantId != null),
+            scope,
+            CrmGrantEntityType.Opportunity,
+            currentUser,
+            visibilityPolicy,
+            ct
+        );
+        if (q is null)
+            return PagedResult<EntityLookupRow>.Empty(page, pageSize);
         if (search is not null)
             q = q.Where(x => x.Title.Contains(search));
 
@@ -167,7 +206,7 @@ internal static partial class CrmEntityLookupSearchHandler
                 new EntityLookupItem(
                     x.Id,
                     x.Title,
-                    x.StageLabelEnSnapshot,
+                    canShowStage ? x.StageLabelEnSnapshot : null,
                     x.Status == Domain.Enums.OpportunityStatus.Open
                 ),
                 x.TenantId
@@ -178,16 +217,34 @@ internal static partial class CrmEntityLookupSearchHandler
 
     private static async Task<PagedResult<EntityLookupRow>> SearchActivitiesAsync(
         CRMDbContext db,
+        IRestrictedFieldsResolver restrictedFields,
+        ICurrentUser? currentUser,
+        ICrmRecordVisibilityPolicy? visibilityPolicy,
         string? search,
-        IReadOnlyList<Guid>? tenantIds,
+        EntityLookupScope scope,
         int page,
         int pageSize,
         CancellationToken ct
     )
     {
-        var q = db.SalesActivities.AsNoTracking().Where(x => !x.IsDeleted && x.TenantId != null);
-        if (tenantIds is not null)
-            q = q.Where(x => tenantIds.Contains(x.TenantId!.Value));
+        var fls = CrmExportVisibilityHelper.ExpandRestrictedFields(
+            await restrictedFields.GetRestrictedFieldsAsync("crm.activities", ct),
+            CrmExportVisibilityHelper.ActivityAliases
+        );
+        if (fls.Contains("Summary"))
+            return PagedResult<EntityLookupRow>.Empty(page, pageSize);
+
+        var canShowKind = !fls.Contains("Kind");
+        var q = await CrmDataExchangeSecurityHelper.TryApplyLookupActivityVisibilityAsync(
+            db,
+            db.SalesActivities.AsNoTracking().Where(x => !x.IsDeleted && x.TenantId != null),
+            scope,
+            currentUser,
+            visibilityPolicy,
+            ct
+        );
+        if (q is null)
+            return PagedResult<EntityLookupRow>.Empty(page, pageSize);
         if (search is not null)
             q = q.Where(x => x.Summary.Contains(search));
 
@@ -196,7 +253,12 @@ internal static partial class CrmEntityLookupSearchHandler
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .Select(x => new EntityLookupRow(
-                new EntityLookupItem(x.Id, x.Summary, x.ActivityKind.ToString(), x.IsActive),
+                new EntityLookupItem(
+                    x.Id,
+                    x.Summary,
+                    canShowKind ? x.ActivityKind.ToString() : null,
+                    x.IsActive
+                ),
                 x.TenantId
             ))
             .ToListAsync(ct);

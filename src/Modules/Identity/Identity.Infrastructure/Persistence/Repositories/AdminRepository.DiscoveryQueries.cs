@@ -17,6 +17,7 @@ public partial class AdminRepository
         CancellationToken ct = default
     )
     {
+        using var _ = BeginPreAuthLookup("AdminRepository.GetBySetupTokenHash");
         return await AsQueryable()
             .IgnoreQueryFilters()
             .Include(a => a.Tenant)
@@ -32,6 +33,7 @@ public partial class AdminRepository
         CancellationToken ct = default
     )
     {
+        using var _ = BeginPreAuthLookup("AdminRepository.GetByMagicLinkTokenHash");
         return await AsQueryable()
             .IgnoreQueryFilters()
             .Include(a => a.Tenant)
@@ -47,6 +49,7 @@ public partial class AdminRepository
         CancellationToken ct = default
     )
     {
+        using var _ = BeginPreAuthLookup("AdminRepository.GetAllByMagicLinkTokenHash");
         var now = DateTime.UtcNow;
         return await AsQueryable()
             .IgnoreQueryFilters()
@@ -71,6 +74,7 @@ public partial class AdminRepository
         CancellationToken ct = default
     )
     {
+        using var _ = BeginPreAuthLookup("AdminRepository.FindByEmailAcrossTenants");
         var normalized = email.Trim().ToLowerInvariant();
         return await AsQueryable()
             .IgnoreQueryFilters()
@@ -92,6 +96,7 @@ public partial class AdminRepository
         CancellationToken ct = default
     )
     {
+        using var _ = BeginPreAuthLookup("AdminRepository.GetByEmailForPasswordReset");
         var normalized = email.Trim().ToLowerInvariant();
         var query = AsQueryable()
             .IgnoreQueryFilters()
@@ -123,6 +128,7 @@ public partial class AdminRepository
         CancellationToken ct = default
     )
     {
+        using var _ = BeginPreAuthLookup("AdminRepository.GetAllByEmailForPasswordReset");
         var normalized = email.Trim().ToLowerInvariant();
         return await AsQueryable()
             .IgnoreQueryFilters()
@@ -153,6 +159,7 @@ public partial class AdminRepository
         CancellationToken ct = default
     )
     {
+        using var _ = BeginPreAuthLookup("AdminRepository.UpdateMagicLinkToken");
         await AsQueryable()
             .IgnoreQueryFilters()
             .Where(a => adminIds.Contains(a.Id))
@@ -173,6 +180,7 @@ public partial class AdminRepository
         CancellationToken ct = default
     )
     {
+        using var _ = BeginPreAuthLookup("AdminRepository.GetByIdsWithTenant");
         return await AsQueryable()
             .IgnoreQueryFilters()
             .AsNoTracking()
@@ -190,6 +198,7 @@ public partial class AdminRepository
     /// </summary>
     public async Task<Admin?> GetByIdTrackedWithTenantAsync(Guid id, CancellationToken ct = default)
     {
+        using var _ = BeginPreAuthLookup("AdminRepository.GetByIdTrackedWithTenant");
         return await AsQueryableIgnoreFilters()
             .Include(a => a.Tenant)
             .FirstOrDefaultAsync(a => a.Id == id && !a.IsDeleted, ct);
@@ -205,6 +214,7 @@ public partial class AdminRepository
         CancellationToken ct = default
     )
     {
+        using var _ = BeginPreAuthLookup("AdminRepository.TryConsumeMagicLinkToken");
         var now = DateTime.UtcNow;
         return await AsQueryable()
             .IgnoreQueryFilters()
@@ -230,6 +240,7 @@ public partial class AdminRepository
         CancellationToken ct = default
     )
     {
+        using var _ = BeginPreAuthLookup("AdminRepository.GetAllByEmailForLoginDiscovery");
         var normalized = email.Trim().ToLowerInvariant();
         return await AsQueryable()
             .IgnoreQueryFilters()
@@ -249,6 +260,7 @@ public partial class AdminRepository
         CancellationToken ct = default
     )
     {
+        using var _ = BeginPreAuthLookup("AdminRepository.FindByIdentifierAcrossTenants");
         var normalized = identifier.Trim().ToLowerInvariant();
         return await AsQueryable()
             .IgnoreQueryFilters()

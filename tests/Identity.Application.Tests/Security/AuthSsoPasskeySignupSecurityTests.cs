@@ -1163,20 +1163,35 @@ public sealed class AuthSsoPasskeySignupSecurityTests
         );
         replayCode.IsSuccess.Should().BeFalse();
 
-        // 3. RegisterDeviceCommandHandler returns Forbidden on cross-principal device hijack
+        // 3. RegisterDeviceCommandHandler returns Forbidden on same-tenant cross-principal device hijack
+        //    and scopes lookup by caller TenantId to prevent cross-tenant existence oracles.
+        var tenantA = Guid.NewGuid();
+        var tenantB = Guid.NewGuid();
         var devices = Substitute.For<IDeviceRegistrationRepository>();
         devices
-            .GetByDeviceIdentifierAsync("dev-1", Arg.Any<CancellationToken>())
-            .Returns(new DeviceRegistration { Id = Guid.NewGuid(), UserId = Guid.NewGuid() });
+            .GetByDeviceIdentifierAsync("dev-1", tenantA, Arg.Any<CancellationToken>())
+            .Returns(
+                new DeviceRegistration
+                {
+                    Id = Guid.NewGuid(),
+                    UserId = Guid.NewGuid(),
+                    TenantId = tenantA,
+                }
+            );
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.Id.Returns(Guid.NewGuid());
+        currentUser.TenantId.Returns(tenantA);
+        currentUser.ClaimTenantId.Returns(tenantA);
         currentUser.IsAdmin.Returns(false);
+
+        var idEnc = Substitute.For<IIdEncryptionService>();
+        idEnc.Encrypt(Arg.Any<Guid>()).Returns(ci => ci.Arg<Guid>().ToString());
 
         var regDevice = new RegisterDeviceCommandHandler(
             devices,
             Substitute.For<IIdentityUnitOfWork>(),
             currentUser,
-            Substitute.For<IIdEncryptionService>()
+            idEnc
         );
 
         var hijack = await regDevice.Handle(
@@ -1185,5 +1200,32 @@ public sealed class AuthSsoPasskeySignupSecurityTests
         );
         hijack.IsSuccess.Should().BeFalse();
         hijack.Error.Code.Should().Be(ErrorCodes.Forbidden);
+
+        // Tenant B registering the same DeviceIdentifier must not observe Tenant A's registration
+        var tenantBUser = Substitute.For<ICurrentUser>();
+        tenantBUser.Id.Returns(Guid.NewGuid());
+        tenantBUser.TenantId.Returns(tenantB);
+        tenantBUser.ClaimTenantId.Returns(tenantB);
+        tenantBUser.IsAdmin.Returns(false);
+
+        var regDeviceTenantB = new RegisterDeviceCommandHandler(
+            devices,
+            Substitute.For<IIdentityUnitOfWork>(),
+            tenantBUser,
+            idEnc
+        );
+        var tenantBResult = await regDeviceTenantB.Handle(
+            new RegisterDeviceCommand("dev-1", "Phone B", "ios", "push-b"),
+            CancellationToken.None
+        );
+        tenantBResult.IsSuccess.Should().BeTrue();
+        await devices
+            .Received(1)
+            .AddAsync(
+                Arg.Is<DeviceRegistration>(d =>
+                    d.DeviceIdentifier == "dev-1" && d.TenantId == tenantB
+                ),
+                Arg.Any<CancellationToken>()
+            );
     }
 }

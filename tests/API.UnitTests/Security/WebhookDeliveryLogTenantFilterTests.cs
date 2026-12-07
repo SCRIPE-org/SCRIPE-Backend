@@ -139,6 +139,7 @@ public sealed class WebhookDeliveryLogTenantFilterTests
             {
                 Id = Guid.NewGuid(),
                 SubscriptionId = platformSubId,
+                TenantId = platformSub.TenantId,
                 EventDeliveryId = Guid.NewGuid(),
                 EventType = "tenant.created",
                 PayloadJson = "{\"secret\":\"platform\"}",
@@ -149,6 +150,7 @@ public sealed class WebhookDeliveryLogTenantFilterTests
             {
                 Id = Guid.NewGuid(),
                 SubscriptionId = tenantASubId,
+                TenantId = tenantASub.TenantId,
                 EventDeliveryId = Guid.NewGuid(),
                 EventType = "invoice.paid",
                 PayloadJson = "{\"tenant\":\"A\"}",
@@ -159,6 +161,7 @@ public sealed class WebhookDeliveryLogTenantFilterTests
             {
                 Id = Guid.NewGuid(),
                 SubscriptionId = tenantBSubId,
+                TenantId = tenantBSub.TenantId,
                 EventDeliveryId = Guid.NewGuid(),
                 EventType = "invoice.paid",
                 PayloadJson = "{\"tenant\":\"B\"}",

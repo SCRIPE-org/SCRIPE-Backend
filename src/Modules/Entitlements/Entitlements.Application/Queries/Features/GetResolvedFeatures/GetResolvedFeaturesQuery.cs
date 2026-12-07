@@ -2,6 +2,7 @@
 using Core.Application.Common;
 using Entitlements.Application.DTOs;
 using Entitlements.Application.Queries.Features.GetResolvedFeatures;
+using Entitlements.Application.Abstractions;
 
 namespace Entitlements.Application.Queries.Features.GetResolvedFeatures;
 
@@ -10,4 +11,9 @@ namespace Entitlements.Application.Queries.Features.GetResolvedFeatures;
 /// Represents the GetResolvedFeaturesQuery type.
 /// </summary>
 public sealed record GetResolvedFeaturesQuery(string TenantId)
-    : IQuery<Result<List<ResolvedFeatureDto>>>;
+    : IQuery<Result<List<ResolvedFeatureDto>>>,
+        IPlatformEntitlementsRlsRequest
+{
+    string IPlatformEntitlementsRlsRequest.RequiredPlatformPermission => "features.view";
+    bool IPlatformEntitlementsRlsRequest.AllowDuringDrillDown => true;
+}

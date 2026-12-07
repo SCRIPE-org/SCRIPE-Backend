@@ -8,6 +8,7 @@ using Core.Infrastructure.Architecture;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using Plugins.Application.Abstractions;
 using Plugins.Application.Commands.PluginDataStore;
 using Plugins.Application.DTOs;
 using Plugins.Application.Queries;
@@ -54,6 +55,13 @@ public class PluginDataStoreController(
             );
         if (currentUser.Id is null)
             return this.UnauthorizedError("Caller identity is required.");
+        if (!PluginRuntimePermissions.IsPluginTokenPrincipal(currentUser))
+            return this.ForbiddenError("A valid plugin-scoped access token is required.");
+        var callerInstallationId = PluginRuntimePermissions.ResolvePluginInstallationId(
+            currentUser
+        );
+        if (callerInstallationId is null)
+            return this.ForbiddenError("Plugin installation identity is required.");
         var tenantId = currentUser.EffectiveTenantId.Value;
         var decryptedInstallationId = idEncryption.TryDecrypt(installationId);
         if (decryptedInstallationId is null || decryptedInstallationId == Guid.Empty)
@@ -65,7 +73,7 @@ public class PluginDataStoreController(
                 ns,
                 page,
                 pageSize,
-                currentUser.Id.Value
+                callerInstallationId.Value
             ),
             ct
         );
@@ -93,6 +101,13 @@ public class PluginDataStoreController(
             );
         if (currentUser.Id is null)
             return this.UnauthorizedError("Caller identity is required.");
+        if (!PluginRuntimePermissions.IsPluginTokenPrincipal(currentUser))
+            return this.ForbiddenError("A valid plugin-scoped access token is required.");
+        var callerInstallationId = PluginRuntimePermissions.ResolvePluginInstallationId(
+            currentUser
+        );
+        if (callerInstallationId is null)
+            return this.ForbiddenError("Plugin installation identity is required.");
         var tenantId = currentUser.EffectiveTenantId.Value;
         var decryptedInstallationId = idEncryption.TryDecrypt(installationId);
         if (decryptedInstallationId is null || decryptedInstallationId == Guid.Empty)
@@ -104,7 +119,7 @@ public class PluginDataStoreController(
                 ns,
                 key,
                 request.ValueJson,
-                currentUser.Id.Value
+                callerInstallationId.Value
             ),
             ct
         );
@@ -133,6 +148,13 @@ public class PluginDataStoreController(
             );
         if (currentUser.Id is null)
             return this.UnauthorizedError("Caller identity is required.");
+        if (!PluginRuntimePermissions.IsPluginTokenPrincipal(currentUser))
+            return this.ForbiddenError("A valid plugin-scoped access token is required.");
+        var callerInstallationId = PluginRuntimePermissions.ResolvePluginInstallationId(
+            currentUser
+        );
+        if (callerInstallationId is null)
+            return this.ForbiddenError("Plugin installation identity is required.");
         var tenantId = currentUser.EffectiveTenantId.Value;
         var decryptedInstallationId = idEncryption.TryDecrypt(installationId);
         if (decryptedInstallationId is null || decryptedInstallationId == Guid.Empty)
@@ -143,7 +165,7 @@ public class PluginDataStoreController(
                 tenantId,
                 ns,
                 key,
-                currentUser.Id.Value
+                callerInstallationId.Value
             ),
             ct
         );

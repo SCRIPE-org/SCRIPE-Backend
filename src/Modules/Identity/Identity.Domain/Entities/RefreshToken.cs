@@ -14,6 +14,9 @@ public class RefreshToken : AuditableEntity<Guid>
     /// <summary>Identifier of the administrator that owns this token, if admin-scoped.</summary>
     public Guid? AdminId { get; set; }
 
+    /// <summary>Denormalized tenant identifier (mirrors owning Admin/User TenantId; null for platform-level admins) for direct Row-Level Security enforcement.</summary>
+    public Guid? TenantId { get; set; }
+
     /// <summary>
     /// If set, this token represents an impersonation session.
     /// Points to the admin who initiated the impersonation.

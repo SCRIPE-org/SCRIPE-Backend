@@ -1,5 +1,7 @@
 using Core.Application.Abstractions;
+using Core.Domain.RowLevelSecurity;
 using Core.Infrastructure.Persistence;
+using Core.Infrastructure.RowLevelSecurity;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 using Microsoft.EntityFrameworkCore;
@@ -32,6 +34,7 @@ public partial class AdminRepository : Repository<Admin, Guid>, IAdminRepository
     {
         // Tracked intentionally so login handlers can record FailedLoginAttempts;
         // bypasses ambient tenant filter during pre-auth lookups while excluding soft-deleted rows.
+        using var _ = BeginPreAuthLookup("AdminRepository.GetByUsernameOrEmail");
         var trimmed = identifier.Trim();
         var normalized = trimmed.ToLowerInvariant();
         return await AsQueryable()
@@ -55,6 +58,7 @@ public partial class AdminRepository : Repository<Admin, Guid>, IAdminRepository
     )
     {
         // Bypasses global filter during unauthenticated login and applies explicit domain isolation.
+        using var _ = BeginPreAuthLookup("AdminRepository.GetByIdentifierForLogin");
         var normalized = identifier.Trim().ToLowerInvariant();
         var query = AsQueryable()
             .IgnoreQueryFilters()
@@ -81,6 +85,7 @@ public partial class AdminRepository : Repository<Admin, Guid>, IAdminRepository
         CancellationToken ct = default
     )
     {
+        using var _ = BeginPreAuthLookup("AdminRepository.GetByEmail");
         var normalized = email.Trim().ToLowerInvariant();
         var query = AsQueryable()
             .IgnoreQueryFilters()
@@ -104,6 +109,7 @@ public partial class AdminRepository : Repository<Admin, Guid>, IAdminRepository
         CancellationToken ct = default
     )
     {
+        using var _ = BeginPreAuthLookup("AdminRepository.UpdateLastLoginAt");
         await DbSet
             .IgnoreQueryFilters()
             .Where(a => a.Id == adminId && !a.IsDeleted)
@@ -120,6 +126,7 @@ public partial class AdminRepository : Repository<Admin, Guid>, IAdminRepository
     )
     {
         // IX_Admins_Username is globally unique across tenants; bypass ambient tenant filters.
+        using var _ = BeginPreAuthLookup("AdminRepository.UsernameExists");
         return await DbSet
             .IgnoreQueryFilters()
             .AsNoTracking()
@@ -206,4 +213,7 @@ public partial class AdminRepository : Repository<Admin, Guid>, IAdminRepository
 
         return await query.Select(a => a.Id).ToListAsync(ct);
     }
+
+    private static IDisposable BeginPreAuthLookup(string operation) =>
+        RlsElevationScope.BeginAmbient(RlsElevationReason.PreAuthLookup, operation);
 }

@@ -2,6 +2,8 @@ using Compliance.Application.DTOs;
 using Compliance.Domain.Interfaces;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.RowLevelSecurity;
+using Core.Domain.RowLevelSecurity;
 
 namespace Compliance.Application.Queries.Dsr;
 
@@ -12,7 +14,8 @@ namespace Compliance.Application.Queries.Dsr;
 public sealed class GetDsrByIdQueryHandler(
     IDataSubjectRequestRepository dsrRepo,
     IIdEncryptionService enc,
-    ICurrentUser currentUser
+    ICurrentUser currentUser,
+    IRlsElevationScope? rlsElevation = null
 ) : IRequestHandler<GetDsrByIdQuery, Result<DsrDetailResponse>>
 {
     public async Task<Result<DsrDetailResponse>> Handle(
@@ -20,20 +23,20 @@ public sealed class GetDsrByIdQueryHandler(
         CancellationToken ct
     )
     {
-        var dsr = await dsrRepo.GetWithHistoryAsync(request.DsrId, ct);
-        if (dsr is null)
-            return Result.Failure<DsrDetailResponse>(Error.NotFound("DSR not found"));
-
-        // NotFound (not Forbidden) for a cross-tenant hit -- same as ConfirmErasureCommandHandler
-        // -- so a wrong-tenant caller can't distinguish "doesn't exist" from "exists, not yours".
-        // request.TenantId collapses to null both for a true super admin AND for an ordinary
-        // null-tenant admin (see ComplianceDsrController's `IsSuperAdmin ? null : TenantId`), so
-        // the null branch has to re-check the caller directly rather than trust that collapse.
+        // Keep the platform-caller authority check directly on the handler so
+        // AuthorizationSurfaceScanner keeps GetDsrByIdQueryHandler on the audited surface.
         var isPlatformCaller =
             !currentUser.ClaimTenantId.HasValue
             && !currentUser.EffectiveTenantId.HasValue
             && !currentUser.IsMembershipContext
             && (currentUser.IsSystemProtectedAdmin || currentUser.IsSuperAdmin);
+        using var rlsScope = isPlatformCaller
+            ? rlsElevation?.Begin(RlsElevationReason.ComplianceDsr, "GetDsrById.PlatformCaller")
+            : null;
+
+        var dsr = await dsrRepo.GetWithHistoryAsync(request.DsrId, ct);
+        if (dsr is null)
+            return Result.Failure<DsrDetailResponse>(Error.NotFound("DSR not found"));
 
         if (request.TenantId.HasValue)
         {

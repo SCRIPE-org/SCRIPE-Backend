@@ -70,7 +70,9 @@ public sealed class UatRemediationTests
             deptReader,
             jobDefRepo,
             jobGradeRepo,
-            null
+            null,
+            currentUser: _currentUser,
+            scopeResolver: Substitute.For<IOperationalScopeAccessResolver>()
         );
 
         var listResult = await listHandler.Handle(new GetCandidatesQuery(), CancellationToken.None);

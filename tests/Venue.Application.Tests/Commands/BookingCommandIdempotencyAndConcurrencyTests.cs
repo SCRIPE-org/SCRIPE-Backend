@@ -209,6 +209,7 @@ public sealed class BookingCommandIdempotencyAndConcurrencyTests
 
         public ConcurrencyHarness()
         {
+            UnitOfWork.ConfigureExecuteInTransaction<Result<ReservationLifecycleActionResult>>();
             _currentUser.EffectiveTenantId.Returns(_tenantId);
             _currentUser.Id.Returns(Guid.NewGuid());
             _currentUser.HasPermission(Arg.Any<string>()).Returns(true);

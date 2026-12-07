@@ -1,6 +1,8 @@
 using Core.Application.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Application.Options;
+using Core.Domain.RowLevelSecurity;
+using Core.Infrastructure.RowLevelSecurity;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Configuration;
@@ -138,6 +140,10 @@ public sealed partial class OidcClientService : IOidcClientService
         CancellationToken ct
     )
     {
+        using var rlsScope = RlsElevationScope.BeginAmbient(
+            RlsElevationReason.PreAuthLookup,
+            "OidcClientService.LoadAndValidateProvider"
+        );
         var idp = await _idpRepository.GetByIdAsync(identityProviderId, ct)
             ?? throw new InvalidOperationException(
                 $"Identity provider {identityProviderId} not found"

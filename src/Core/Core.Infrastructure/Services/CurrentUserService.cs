@@ -215,8 +215,22 @@ public class CurrentUserService : ICurrentUser
         }
     }
 
+    private bool IsApiKeyAuthenticated =>
+        string.Equals(
+            User?.FindFirst("auth_method")?.Value,
+            "api_key",
+            StringComparison.OrdinalIgnoreCase
+        )
+        || string.Equals(
+            User?.Identity?.AuthenticationType,
+            "ApiKeyAuthentication",
+            StringComparison.Ordinal
+        );
+
     public bool IsSuperAdmin =>
-        !IsMembershipContext && (HasRole("SUPER_ADMIN") || HasRole("SYSTEM_SUPER_ADMIN"));
+        !IsMembershipContext
+        && !IsApiKeyAuthenticated
+        && (HasRole("SUPER_ADMIN") || HasRole("SYSTEM_SUPER_ADMIN"));
 
     public bool IsMembershipContext =>
         Ambient?.IsMembershipContext
@@ -247,7 +261,7 @@ public class CurrentUserService : ICurrentUser
             if (Ambient is { } ambient)
                 return ambient.IsSystemProtectedAdmin;
 
-            if (IsPersonalAccessToken)
+            if (IsPersonalAccessToken || IsApiKeyAuthenticated)
                 return false;
 
             if (!Id.HasValue)

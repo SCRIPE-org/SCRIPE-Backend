@@ -277,7 +277,19 @@ public sealed partial class UpdateAccountCommandHandler
             // Graceful fallback
         }
 
-        var responseDto = CrmAccountDtoMapper.MapToDto(account, _idEncryption, partySummary, 0, 0);
+        var accountRestrictedFields =
+            _restrictedFieldsResolver is not null && !_currentUser.IsSystemProtectedAdmin
+                ? await _restrictedFieldsResolver.GetRestrictedFieldsAsync("crm.accounts", ct)
+                : null;
+        var responseDto = CrmAccountDtoMapper.MapToDto(
+            account,
+            _idEncryption,
+            partySummary,
+            0,
+            0,
+            isReplay: false,
+            restrictedFields: accountRestrictedFields
+        );
 
         if (!string.IsNullOrEmpty(keyHash) && _idempotencyStore is not null)
         {

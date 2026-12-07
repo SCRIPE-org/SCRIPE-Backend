@@ -47,7 +47,12 @@ public sealed class SweepOrphanedFieldDefinitionTwinsCommandHandler
         // but a dangerous one-shot data operation re-checks server-side
         // authority in the handler too -- same idiom every prior ops command
         // in this module uses.
-        if (!_currentUser.IsSuperAdmin)
+        if (
+            !(
+                _currentUser.IsSystemProtectedAdmin
+                || (_currentUser.IsSuperAdmin && _currentUser.ClaimTenantId is null)
+            )
+        )
         {
             return Error.Forbidden(
                 ErrorCodes.Forbidden,

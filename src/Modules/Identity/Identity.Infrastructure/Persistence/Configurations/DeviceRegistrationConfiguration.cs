@@ -19,7 +19,14 @@ public class DeviceRegistrationConfiguration : IEntityTypeConfiguration<DeviceRe
         builder.Property(d => d.Platform).HasMaxLength(20);
         builder.Property(d => d.PushToken).HasMaxLength(1000);
 
-        builder.HasIndex(d => d.DeviceIdentifier).IsUnique();
+        builder
+            .HasIndex(d => new { d.TenantId, d.DeviceIdentifier })
+            .IsUnique()
+            .HasDatabaseName("IX_dev_regs_tenant_device");
+        // Platform-scoped (TenantId IS NULL) device uniqueness is configured via EF Core in
+        // IdentityDbContext.ApplyProviderSpecificIndexFilters (filtered unique index on SQL Server
+        // & PostgreSQL; Oracle relies on IX_dev_regs_tenant_device plus application uniqueness checks).
+        builder.HasIndex(d => d.TenantId).HasDatabaseName("IX_dev_regs_tenant_id");
         builder.HasIndex(d => d.AdminId);
         builder.HasIndex(d => d.UserId);
         builder.HasIndex(d => d.IsDeleted);

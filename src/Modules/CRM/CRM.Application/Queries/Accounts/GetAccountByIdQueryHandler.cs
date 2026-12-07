@@ -311,30 +311,17 @@ public sealed class GetAccountByIdQueryHandler
             );
         }
 
-        var dto = new CrmAccount360Dto(
-            Id: _idEncryption.Encrypt(account.Id),
-            PartyId: _idEncryption.Encrypt(account.PartyId),
-            PartyTypeSnapshot: account.PartyTypeSnapshot,
-            PartyLegalNameEn: partySummary?.LegalNameEn ?? $"Account #{account.Id.ToString()[..8]}",
-            PartyLegalNameAr: partySummary?.LegalNameAr,
-            CommercialTierCode: account.CommercialTierCode,
-            PreferredCurrencyCode: account.PreferredCurrencyCode ?? "SAR",
-            OwnerUserId: account.OwnerUserId.HasValue
-                ? _idEncryption.Encrypt(account.OwnerUserId.Value)
-                : null,
-            OwnerTeamId: account.OwnerTeamId.HasValue
-                ? _idEncryption.Encrypt(account.OwnerTeamId.Value)
-                : null,
-            CommercialNotes: account.CommercialNotes,
-            RowVersion: account.RowVersion != null
-                ? Convert.ToBase64String(account.RowVersion)
-                : string.Empty,
-            CreatedAt: account.CreatedAt,
-            ModifiedAt: account.ModifiedAt,
-            Contacts: contactsDtoList,
-            Opportunities: oppsDtoList
-        );
+        var accountRestrictedFields = !_currentUser.IsSystemProtectedAdmin
+            ? await _restrictedFieldsResolver.GetRestrictedFieldsAsync("crm.accounts", ct)
+            : new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-        return dto;
+        return CrmAccountFlsHelper.BuildAccount360Dto(
+            account,
+            partySummary,
+            _idEncryption,
+            accountRestrictedFields,
+            contactsDtoList,
+            oppsDtoList
+        );
     }
 }

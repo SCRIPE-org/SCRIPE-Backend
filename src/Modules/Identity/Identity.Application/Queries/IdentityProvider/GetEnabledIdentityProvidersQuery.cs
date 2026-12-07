@@ -1,3 +1,4 @@
+using Identity.Application.Abstractions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 
@@ -11,4 +12,5 @@ public sealed record GetEnabledIdentityProvidersQuery(
     Guid? TenantId,
     bool IsAdminFlow,
     string Mode = "inherit"
-) : IQuery<Result<IReadOnlyList<EnabledIdentityProviderDto>>>;
+) : IQuery<Result<IReadOnlyList<EnabledIdentityProviderDto>>>,
+    IPreAuthRlsRequest;

@@ -2,6 +2,7 @@ using Core.Infrastructure.Security;
 using Identity.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -70,6 +71,7 @@ public static partial class DependencyInjection
             );
 
         services.AddIdentityFallbackAuthorization();
+        services.AddTransient<IStartupFilter, Security.OpenIddictRlsStartupFilter>();
 
         services
             .AddOpenIddict()

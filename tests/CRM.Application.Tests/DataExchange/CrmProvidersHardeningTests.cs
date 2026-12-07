@@ -11,6 +11,7 @@ using CRM.Domain.Enums;
 using CRM.Domain.Interfaces;
 using CRM.Infrastructure.DataExchange;
 using CRM.Infrastructure.Persistence;
+using CRM.Infrastructure.Services;
 using Microsoft.EntityFrameworkCore;
 using NSubstitute;
 
@@ -18,14 +19,32 @@ namespace CRM.Application.Tests.DataExchange;
 
 public sealed class CrmProvidersHardeningTests
 {
-    private static PostgreSqlCRMDbContext CreateCrmDb(Guid tenantId)
+    private static ICurrentUser CreateActor(Guid tenantId, Guid? userId = null)
     {
         var currentUser = Substitute.For<ICurrentUser>();
+        currentUser.Id.Returns(userId ?? Guid.NewGuid());
         currentUser.TenantId.Returns(tenantId);
         currentUser.ContextTenantId.Returns(tenantId);
         currentUser.EffectiveTenantId.Returns(tenantId);
         currentUser.IsAuthenticated.Returns(true);
         currentUser.IsSuperAdmin.Returns(true);
+        return currentUser;
+    }
+
+    private static IRestrictedFieldsResolver CreateEmptyFls()
+    {
+        var fls = Substitute.For<IRestrictedFieldsResolver>();
+        fls.GetRestrictedFieldsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(_ => Task.FromResult(new HashSet<string>(StringComparer.OrdinalIgnoreCase)));
+        return fls;
+    }
+
+    private static PostgreSqlCRMDbContext CreateCrmDb(
+        Guid tenantId,
+        ICurrentUser? currentUser = null
+    )
+    {
+        var actor = currentUser ?? CreateActor(tenantId);
 
         var options = new DbContextOptionsBuilder<PostgreSqlCRMDbContext>()
             .UseInMemoryDatabase(Guid.NewGuid().ToString("N"))
@@ -34,18 +53,19 @@ public sealed class CrmProvidersHardeningTests
         return new PostgreSqlCRMDbContext(
             options,
             new DatabaseOptions { Mode = "Single", Provider = "PostgreSql" },
-            currentUser
+            actor
         );
     }
 
     private static DataExchangeExecutionContext CreateContext(
         Guid tenantId,
         DataExchangeImportMode mode,
-        IEnumerable<string> mappedFields
+        IEnumerable<string> mappedFields,
+        Guid? actorUserId = null
     ) =>
         new(
             TenantId: tenantId,
-            ActorUserId: Guid.NewGuid(),
+            ActorUserId: actorUserId ?? Guid.NewGuid(),
             JobId: Guid.NewGuid(),
             Mode: mode,
             MappedFields: mappedFields.ToHashSet(StringComparer.OrdinalIgnoreCase),
@@ -59,7 +79,8 @@ public sealed class CrmProvidersHardeningTests
     public async Task CrmAccountProvider_UpdateAndDuplicateInsert_NeverCallEnsurePartiesBatch_AndSupportPartialUpdate()
     {
         var tenantId = Guid.NewGuid();
-        await using var db = CreateCrmDb(tenantId);
+        var actor = CreateActor(tenantId);
+        await using var db = CreateCrmDb(tenantId, actor);
 
         var existingPartyId = Guid.NewGuid();
         var existingAccount = new CrmAccountPartyRef
@@ -69,6 +90,7 @@ public sealed class CrmProvidersHardeningTests
             PartyId = existingPartyId,
             CommercialTierCode = "Standard",
             PreferredCurrencyCode = "EGP",
+            OwnerUserId = actor.Id!.Value,
         };
         db.AccountPartyRefs.Add(existingAccount);
         await db.SaveChangesAsync();
@@ -92,13 +114,21 @@ public sealed class CrmProvidersHardeningTests
                 )
             );
 
-        var provider = new CrmAccountDataExchangeProvider(db, partyRead, partyWrite);
+        var provider = new CrmAccountDataExchangeProvider(
+            db,
+            partyRead,
+            partyWrite,
+            actor,
+            new CrmRecordVisibilityPolicy(db),
+            CreateEmptyFls()
+        );
 
         // 1. Duplicate Insert fails BEFORE EnsurePartiesBatchAsync
         var dupInsertCtx = CreateContext(
             tenantId,
             DataExchangeImportMode.Insert,
-            ["OrganizationNameEn", "CommercialTierCode"]
+            ["OrganizationNameEn", "CommercialTierCode"],
+            actor.Id
         );
         var dupRow = new DataExchangeRowPayload(
             "Accounts",
@@ -120,7 +150,8 @@ public sealed class CrmProvidersHardeningTests
         var updateCtx = CreateContext(
             tenantId,
             DataExchangeImportMode.Update,
-            ["ExternalKey", "CommercialTierCode", "OrganizationNameAr"]
+            ["ExternalKey", "CommercialTierCode", "OrganizationNameAr"],
+            actor.Id
         );
         var updateRow = new DataExchangeRowPayload(
             "Accounts",
@@ -161,7 +192,8 @@ public sealed class CrmProvidersHardeningTests
     public async Task CrmLeadProvider_PreservesBlankSource_GuardsQualificationStatus_CountsUnconverted_AndExcludesRestrictedSearch()
     {
         var tenantId = Guid.NewGuid();
-        await using var db = CreateCrmDb(tenantId);
+        var actor = CreateActor(tenantId);
+        await using var db = CreateCrmDb(tenantId, actor);
 
         var activeLead = new CrmLead
         {
@@ -171,6 +203,7 @@ public sealed class CrmProvidersHardeningTests
             Email = "vip@sponsor.test",
             Source = "Referral",
             Status = LeadStatus.New,
+            OwnerUserId = actor.Id!.Value,
         };
         var convertedLead = new CrmLead
         {
@@ -180,11 +213,17 @@ public sealed class CrmProvidersHardeningTests
             Email = "converted@sponsor.test",
             Source = "Website",
             Status = LeadStatus.Converted,
+            OwnerUserId = actor.Id!.Value,
         };
         db.Leads.AddRange(activeLead, convertedLead);
         await db.SaveChangesAsync();
 
-        var provider = new CrmLeadDataExchangeProvider(db);
+        var provider = new CrmLeadDataExchangeProvider(
+            db,
+            actor,
+            new CrmRecordVisibilityPolicy(db),
+            CreateEmptyFls()
+        );
 
         // Only active un-converted leads count toward CRM.MaxLeads
         (await provider.GetCurrentUsageCountAsync(tenantId)).Should().Be(1);
@@ -193,7 +232,8 @@ public sealed class CrmProvidersHardeningTests
         var conflictCtx = CreateContext(
             tenantId,
             DataExchangeImportMode.Update,
-            ["ExternalKey", "Status", "QualificationDecision"]
+            ["ExternalKey", "Status", "QualificationDecision"],
+            actor.Id
         );
         var conflictRow = new DataExchangeRowPayload(
             "Leads",
@@ -218,7 +258,8 @@ public sealed class CrmProvidersHardeningTests
         var updateCtx = CreateContext(
             tenantId,
             DataExchangeImportMode.Update,
-            ["ExternalKey", "Source", "QualificationDecision"]
+            ["ExternalKey", "Source", "QualificationDecision"],
+            actor.Id
         );
         var updateRow = new DataExchangeRowPayload(
             "Leads",
@@ -267,7 +308,8 @@ public sealed class CrmProvidersHardeningTests
     public async Task CrmOpportunityAndActivityProviders_SupportCustomPipeline_PartialUpdate_FeatureGate_AndRejectFailedExplicitParent()
     {
         var tenantId = Guid.NewGuid();
-        await using var db = CreateCrmDb(tenantId);
+        var actor = CreateActor(tenantId);
+        await using var db = CreateCrmDb(tenantId, actor);
 
         var customPipelineId = Guid.NewGuid();
         var customPipeline = new CrmPipeline
@@ -324,6 +366,7 @@ public sealed class CrmProvidersHardeningTests
             Id = Guid.NewGuid(),
             TenantId = tenantId,
             PartyId = Guid.NewGuid(),
+            OwnerUserId = actor.Id!.Value,
         };
         db.AccountPartyRefs.Add(account);
         await db.SaveChangesAsync();
@@ -341,16 +384,22 @@ public sealed class CrmProvidersHardeningTests
             .IsEnabledAsync(tenantId, "CRM.Activities.Enabled", Arg.Any<CancellationToken>())
             .Returns(true);
 
+        var visibilityPolicy = new CrmRecordVisibilityPolicy(db);
+        var emptyFls = CreateEmptyFls();
         var oppProvider = new CrmOpportunityDataExchangeProvider(
             db,
             pipelineRepo,
             partyRead,
-            features
+            features,
+            actor,
+            visibilityPolicy,
+            emptyFls
         );
         var oppInsertCtx = CreateContext(
             tenantId,
             DataExchangeImportMode.Insert,
-            ["Title", "Account", "StageKey", "EstimatedAmount"]
+            ["Title", "Account", "StageKey", "EstimatedAmount"],
+            actor.Id
         );
         var oppInsertRow = new DataExchangeRowPayload(
             "Opps",
@@ -379,7 +428,8 @@ public sealed class CrmProvidersHardeningTests
         var oppUpdCtx = CreateContext(
             tenantId,
             DataExchangeImportMode.Update,
-            ["ExternalKey", "EstimatedAmount"]
+            ["ExternalKey", "EstimatedAmount"],
+            actor.Id
         );
         var oppUpdRow = new DataExchangeRowPayload(
             "Opps",
@@ -402,7 +452,14 @@ public sealed class CrmProvidersHardeningTests
             .Be(750000m);
 
         // Activity provider gates on CRM.Activities.Enabled & rejects failed explicit Lead lookup even if Account resolved
-        var actProvider = new CrmActivityDataExchangeProvider(db, partyRead, features);
+        var actProvider = new CrmActivityDataExchangeProvider(
+            db,
+            partyRead,
+            features,
+            actor,
+            visibilityPolicy,
+            emptyFls
+        );
         (await actProvider.GetDescriptorAsync(tenantId))
             .RequiredFeatureKey.Should()
             .Be("CRM.Activities.Enabled");
@@ -410,7 +467,8 @@ public sealed class CrmProvidersHardeningTests
         var actCtx = CreateContext(
             tenantId,
             DataExchangeImportMode.Insert,
-            ["ActivityKind", "Summary", "Account", "Lead"]
+            ["ActivityKind", "Summary", "Account", "Lead"],
+            actor.Id
         );
         var actBadParentRow = new DataExchangeRowPayload(
             "Activities",
@@ -489,7 +547,8 @@ public sealed class CrmProvidersHardeningTests
     public async Task CrmLookupAndProviders_ResolveMixedCaseAcronymsFromLowercase_AndScalePast2000ViaBatchPartyResolution()
     {
         var tenantId = Guid.NewGuid();
-        await using var db = CreateCrmDb(tenantId);
+        var actor = CreateActor(tenantId);
+        await using var db = CreateCrmDb(tenantId, actor);
 
         var lead = new CrmLead
         {
@@ -499,6 +558,7 @@ public sealed class CrmProvidersHardeningTests
             Email = "VIP.Sponsor@AlAhly.com",
             Source = "Website",
             Status = LeadStatus.New,
+            OwnerUserId = actor.Id!.Value,
             CreatedAt = DateTime.UtcNow,
         };
         var opportunity = new CrmOpportunity
@@ -511,6 +571,7 @@ public sealed class CrmProvidersHardeningTests
             StageLabelArSnapshot = "استكشاف",
             Status = OpportunityStatus.Open,
             EstimatedAmount = 100_000m,
+            OwnerUserId = actor.Id!.Value,
             CreatedAt = DateTime.UtcNow,
         };
         db.Leads.Add(lead);
@@ -530,6 +591,7 @@ public sealed class CrmProvidersHardeningTests
                     PartyId = accPartyId,
                     CommercialTierCode = "Gold",
                     IsActive = true,
+                    OwnerUserId = actor.Id!.Value,
                     CreatedAt = baseTime.AddMinutes(i == 2049 ? -10 : i),
                 }
             );
@@ -542,6 +604,7 @@ public sealed class CrmProvidersHardeningTests
                     TenantId = tenantId,
                     PersonPartyId = conPartyId,
                     IsActive = true,
+                    OwnerUserId = actor.Id!.Value,
                     CreatedAt = baseTime.AddMinutes(i == 2049 ? -10 : i),
                 }
             );
@@ -642,7 +705,14 @@ public sealed class CrmProvidersHardeningTests
                 return Task.FromResult(map);
             });
 
-        var lookupProvider = new CrmEntityLookupProvider(db, partyRead, fls);
+        var visibilityPolicy = new CrmRecordVisibilityPolicy(db);
+        var lookupProvider = new CrmEntityLookupProvider(
+            db,
+            partyRead,
+            fls,
+            actor,
+            visibilityPolicy
+        );
         var scope = EntityLookupScope.ForTenants([tenantId]);
 
         var leadLookups = await lookupProvider.ResolveByNaturalKeysBatchAsync(
@@ -697,11 +767,12 @@ public sealed class CrmProvidersHardeningTests
         conLookups["dr. vip contact"].Item.Id.Should().Be(expectedConId);
 
         // Update by lowercased Email/Title against mixed-case DB records
-        var leadProvider = new CrmLeadDataExchangeProvider(db);
+        var leadProvider = new CrmLeadDataExchangeProvider(db, actor, visibilityPolicy, fls);
         var leadUpdCtx = CreateContext(
             tenantId,
             DataExchangeImportMode.Update,
-            ["Email", "Source"]
+            ["Email", "Source"],
+            actor.Id
         );
         var leadUpdRes = await leadProvider.ExecuteChunkAsync(
             [
@@ -747,11 +818,20 @@ public sealed class CrmProvidersHardeningTests
                     ],
                 }
             );
-        var oppProvider = new CrmOpportunityDataExchangeProvider(db, pipelineRepo, partyRead);
+        var oppProvider = new CrmOpportunityDataExchangeProvider(
+            db,
+            pipelineRepo,
+            partyRead,
+            null,
+            actor,
+            visibilityPolicy,
+            fls
+        );
         var oppUpdCtx = CreateContext(
             tenantId,
             DataExchangeImportMode.Update,
-            ["Title", "EstimatedAmount"]
+            ["Title", "EstimatedAmount"],
+            actor.Id
         );
         var oppUpdRes = await oppProvider.ExecuteChunkAsync(
             [

@@ -3,6 +3,7 @@ using Core.Application.Common;
 using Core.Application.Idempotency;
 using Entitlements.Application.Commands.Billing.CreatePaymentLink;
 using Entitlements.Application.DTOs;
+using Entitlements.Application.Abstractions;
 
 namespace Entitlements.Application.Commands.Billing.CreatePaymentLink;
 
@@ -17,7 +18,11 @@ public sealed record CreatePaymentLinkCommand(
     string EditionId,
     string SubscriptionType,
     string? Currency
-) : ICommand<PaymentLinkResponse>, IIdempotentCommand, IContainsSecretsInResponse
+) : ICommand<PaymentLinkResponse>, IIdempotentCommand, IContainsSecretsInResponse,
+        IPlatformEntitlementsRlsRequest
 {
+    string IPlatformEntitlementsRlsRequest.RequiredPlatformPermission => "billing.manage";
+    bool IPlatformEntitlementsRlsRequest.AllowDuringDrillDown => true;
+
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 }

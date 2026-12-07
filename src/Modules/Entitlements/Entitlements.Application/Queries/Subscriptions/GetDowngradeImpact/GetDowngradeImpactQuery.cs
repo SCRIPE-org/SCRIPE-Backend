@@ -12,4 +12,9 @@ namespace Entitlements.Application.Queries.Subscriptions.GetDowngradeImpact;
 /// Returns which resources would overflow if the tenant switches to the target edition.
 /// </summary>
 public sealed record GetDowngradeImpactQuery(string TenantId, string TargetEditionId)
-    : IQuery<Result<DowngradeImpactReport>>;
+    : IQuery<Result<DowngradeImpactReport>>,
+        IPlatformEntitlementsRlsRequest
+{
+    string IPlatformEntitlementsRlsRequest.RequiredPlatformPermission => "editions.view";
+    bool IPlatformEntitlementsRlsRequest.AllowDuringDrillDown => true;
+}

@@ -12,4 +12,5 @@ namespace Identity.Application.Queries.Auth;
 public sealed record GetPublicPasswordPolicyQuery(
     string? EncryptedTenantId = null,
     string? TenantCode = null
-) : IQuery<Result<PasswordPolicyDto>>;
+) : IQuery<Result<PasswordPolicyDto>>,
+    IPreAuthRlsRequest;

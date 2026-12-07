@@ -155,6 +155,7 @@ public sealed partial class DataExchangeOrchestrator
             ) quotaSnapshot;
             try
             {
+                using var rlsScope = BeginDataExchangeScope("DataExchangeOrchestrator.DryRun");
                 (summary, quotaDenial, quotaSnapshot) = await EvaluateDryRunSheetAsync(
                     tenantId,
                     request,

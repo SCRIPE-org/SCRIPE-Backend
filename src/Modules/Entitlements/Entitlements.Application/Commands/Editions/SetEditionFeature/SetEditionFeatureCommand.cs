@@ -5,6 +5,7 @@ using Core.Application.Common;
 using Core.Application.Idempotency;
 using Entitlements.Application.Commands.Editions.SetEditionFeature;
 using Entitlements.Application.DTOs;
+using Entitlements.Application.Abstractions;
 
 namespace Entitlements.Application.Commands.Editions.SetEditionFeature;
 
@@ -38,8 +39,11 @@ public sealed record SetEditionFeatureCommand(
     string? DisplayLabelAr = null,
     bool? IsHighlight = null,
     int? HighlightOrder = null
-) : ICommand, IInvalidatesCache, IWebhookEmitter, IBlanketRestrictedWrite, IIdempotentCommand
+) : ICommand, IInvalidatesCache, IWebhookEmitter, IBlanketRestrictedWrite, IIdempotentCommand,
+        IPlatformEntitlementsRlsRequest
 {
+    string IPlatformEntitlementsRlsRequest.RequiredPlatformPermission => "editions.update";
+
     public byte[]? RowVersion { get; set; }
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string[] CachePrefixesToInvalidate => ["Editions:", "Features:"];

@@ -4,6 +4,7 @@ using Core.Application.Caching;
 using Core.Application.Common;
 using Core.Application.Idempotency;
 using Entitlements.Application.Commands.Connect.CreateConnectAccount;
+using Entitlements.Application.Abstractions;
 
 namespace Entitlements.Application.Commands.Connect.CreateConnectAccount;
 
@@ -14,8 +15,12 @@ namespace Entitlements.Application.Commands.Connect.CreateConnectAccount;
 public sealed record CreateConnectAccountCommand(string TenantId)
     : ICommand<ConnectAccountResult>,
         IRequireFeature,
-        IIdempotentCommand
+        IIdempotentCommand,
+        IPlatformEntitlementsRlsRequest
 {
+    string IPlatformEntitlementsRlsRequest.RequiredPlatformPermission => "stripe_connect.create";
+    bool IPlatformEntitlementsRlsRequest.AllowDuringDrillDown => true;
+
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Entitlements.StripeConnect.Enabled";
 }

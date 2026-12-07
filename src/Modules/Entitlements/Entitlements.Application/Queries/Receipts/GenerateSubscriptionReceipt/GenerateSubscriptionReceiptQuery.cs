@@ -2,6 +2,7 @@ using AstraFlow.Mediator;
 using Core.Application.Common;
 using Core.Application.DTOs;
 using Entitlements.Application.Queries.Receipts.GenerateSubscriptionReceipt;
+using Entitlements.Application.Abstractions;
 
 namespace Entitlements.Application.Queries.Receipts.GenerateSubscriptionReceipt;
 
@@ -9,4 +10,9 @@ namespace Entitlements.Application.Queries.Receipts.GenerateSubscriptionReceipt;
 /// Generate a professional subscription receipt/invoice PDF for a tenant.
 /// </summary>
 public sealed record GenerateSubscriptionReceiptQuery(string TenantId)
-    : IQuery<Result<ExportResult>>;
+    : IQuery<Result<ExportResult>>,
+        IPlatformEntitlementsRlsRequest
+{
+    string IPlatformEntitlementsRlsRequest.RequiredPlatformPermission => "subscriptions.view";
+    bool IPlatformEntitlementsRlsRequest.AllowDuringDrillDown => true;
+}

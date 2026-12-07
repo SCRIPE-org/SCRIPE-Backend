@@ -13,9 +13,10 @@ namespace Entitlements.Application.Commands.Promotions.ValidateTenantPromotionCo
 /// Represents the ValidateTenantPromotionCodeCommand type.
 /// </summary>
 public sealed record ValidateTenantPromotionCodeCommand(
-    string TenantId,
+    string? TenantId,
     string Code,
-    string? TenantPlanId
+    string? TenantPlanId,
+    string? TenantCode = null
 ) : ICommand<TenantPlanPromotionResponse>, IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();

@@ -1,9 +1,12 @@
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.RowLevelSecurity;
+using Core.Domain.RowLevelSecurity;
 using Plugins.Application.Abstractions;
 using Plugins.Domain.Enums;
 using Plugins.Domain.Interfaces;
@@ -22,6 +25,7 @@ public sealed class ExchangePluginTokenCommandHandler
     private readonly IPluginsUnitOfWork _unitOfWork;
     private readonly ITenantInfoResolver? _tenantInfoResolver;
     private readonly IPluginInstallationRepository? _installationRepository;
+    private readonly IRlsElevationScope? _rlsElevation;
 
     /// <summary>
     /// Initializes a new instance of <see cref="ExchangePluginTokenCommandHandler"/>.
@@ -31,7 +35,8 @@ public sealed class ExchangePluginTokenCommandHandler
         IPluginTokenService pluginTokenService,
         IPluginsUnitOfWork unitOfWork,
         ITenantInfoResolver? tenantInfoResolver = null,
-        IPluginInstallationRepository? installationRepository = null
+        IPluginInstallationRepository? installationRepository = null,
+        IRlsElevationScope? rlsElevation = null
     )
     {
         _apiKeyRepository = apiKeyRepository;
@@ -39,6 +44,7 @@ public sealed class ExchangePluginTokenCommandHandler
         _unitOfWork = unitOfWork;
         _tenantInfoResolver = tenantInfoResolver;
         _installationRepository = installationRepository;
+        _rlsElevation = rlsElevation;
     }
 
     /// <inheritdoc />
@@ -47,57 +53,94 @@ public sealed class ExchangePluginTokenCommandHandler
         CancellationToken ct
     )
     {
-        var apiKey = await _apiKeyRepository.GetActiveByHashAsync(
-            ComputeHash(request.ApiKey),
-            request.InstallationId,
-            ct
-        );
+        Guid installationId;
+        Guid tenantId;
+        Guid pluginDefinitionId;
+        IReadOnlyList<string> grantedPermissions;
 
-        if (apiKey is null || !apiKey.IsActive || apiKey.IsDeleted)
-            return Error.Unauthorized("Invalid or expired plugin API key.");
-
-        if (apiKey.ExpiresAt.HasValue && apiKey.ExpiresAt < DateTime.UtcNow)
-            return Error.Unauthorized("Plugin API key has expired.");
-
-        var installation = apiKey.PluginInstallation
-            ?? (
-                _installationRepository is not null
-                    ? await _installationRepository.GetByIdAsync(apiKey.PluginInstallationId, ct)
-                    : null
-            );
-
-        if (
-            installation is null
-            || installation.IsDeleted
-            || installation.Status != InstallationStatus.Active
-            || installation.TenantId != apiKey.TenantId
+        using (
+            var rlsScope = _rlsElevation?.Begin(
+                RlsElevationReason.PreAuthLookup,
+                "ExchangePluginTokenCommandHandler.Handle"
+            )
         )
         {
-            return Error.Unauthorized("Plugin installation is inactive or invalid.");
-        }
+            var apiKey = await _apiKeyRepository.GetActiveByHashAsync(
+                ComputeHash(request.ApiKey),
+                request.InstallationId,
+                ct
+            );
 
-        if (_tenantInfoResolver is not null)
-        {
-            var tenant = await _tenantInfoResolver.GetByIdAsync(apiKey.TenantId, ct);
-            if (tenant is null || tenant.IsDeleted || !tenant.IsActive || tenant.IsSuspended)
+            if (apiKey is null || !apiKey.IsActive || apiKey.IsDeleted)
+                return Error.Unauthorized("Invalid or expired plugin API key.");
+
+            if (apiKey.ExpiresAt.HasValue && apiKey.ExpiresAt < DateTime.UtcNow)
+                return Error.Unauthorized("Plugin API key has expired.");
+
+            var installation = apiKey.PluginInstallation
+                ?? (
+                    _installationRepository is not null
+                        ? await _installationRepository.GetByIdAsync(
+                            apiKey.PluginInstallationId,
+                            ct
+                        )
+                        : null
+                );
+
+            if (
+                installation is null
+                || installation.IsDeleted
+                || installation.Status != InstallationStatus.Active
+                || installation.TenantId != apiKey.TenantId
+            )
             {
-                return Error.Unauthorized("Tenant is inactive or suspended.");
+                return Error.Unauthorized("Plugin installation is inactive or invalid.");
             }
-        }
 
-        apiKey.LastUsedAt = DateTime.UtcNow;
-        await _unitOfWork.SaveChangesAsync(ct);
+            if (_tenantInfoResolver is not null)
+            {
+                var tenant = await _tenantInfoResolver.GetByIdAsync(apiKey.TenantId, ct);
+                if (tenant is null || tenant.IsDeleted || !tenant.IsActive || tenant.IsSuspended)
+                {
+                    return Error.Unauthorized("Tenant is inactive or suspended.");
+                }
+            }
+
+            grantedPermissions = PluginRuntimePermissions.GetActiveGrantedPermissions(
+                installation,
+                apiKey.TenantId
+            );
+            if (grantedPermissions.Count == 0 && _installationRepository is not null)
+            {
+                var hydrated = await _installationRepository.GetByIdAsync(
+                    apiKey.PluginInstallationId,
+                    ct
+                );
+                grantedPermissions = PluginRuntimePermissions.GetActiveGrantedPermissions(
+                    hydrated,
+                    apiKey.TenantId
+                );
+            }
+
+            apiKey.LastUsedAt = DateTime.UtcNow;
+            await _unitOfWork.SaveChangesAsync(ct);
+
+            installationId = apiKey.PluginInstallationId;
+            tenantId = apiKey.TenantId;
+            pluginDefinitionId = installation.PluginDefinitionId;
+        }
 
         var accessToken = _pluginTokenService.GeneratePluginToken(
-            installationId: apiKey.PluginInstallationId,
-            tenantId: apiKey.TenantId,
-            pluginDefinitionId: installation.PluginDefinitionId
+            installationId: installationId,
+            tenantId: tenantId,
+            pluginDefinitionId: pluginDefinitionId,
+            permissions: grantedPermissions.Count > 0 ? grantedPermissions : null
         );
 
         return new TokenExchangeResult(
             AccessToken: accessToken,
-            TenantId: apiKey.TenantId,
-            PluginInstallationId: apiKey.PluginInstallationId
+            TenantId: tenantId,
+            PluginInstallationId: installationId
         );
     }
 

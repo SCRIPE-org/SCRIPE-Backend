@@ -85,16 +85,20 @@ public sealed partial class DataExchangeOrchestrator
         var ext = FormatToExtension(fmt);
         var contentType = FormatToContentType(fmt);
         using var ms = new MemoryStream();
-        var rowCount = await WriteExportArtifactAsync(
-            ms,
-            tenantId,
-            provider,
-            effectiveDesc,
-            restrictedFields,
-            request,
-            fmt,
-            ct
-        );
+        int rowCount;
+        using (BeginDataExchangeScope("DataExchangeOrchestrator.ExecuteSyncExport"))
+        {
+            rowCount = await WriteExportArtifactAsync(
+                ms,
+                tenantId,
+                provider,
+                effectiveDesc,
+                restrictedFields,
+                request,
+                fmt,
+                ct
+            );
+        }
         var artifactBytes = ms.ToArray();
 
         var actorSnapshot = DataExchangeAmbientContext.Capture(_currentUser);

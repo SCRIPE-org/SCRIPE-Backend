@@ -1,3 +1,5 @@
+using Core.Application.RowLevelSecurity;
+using Core.Domain.RowLevelSecurity;
 using Core.Infrastructure.Persistence;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
@@ -16,8 +18,29 @@ public sealed class UserSubscriptionRepository
     : Repository<Entity, Guid>,
         IUserSubscriptionRepository
 {
-    public UserSubscriptionRepository(EntitlementsDbContext context)
-        : base(context) { }
+    private readonly IRlsElevationScope? _rlsElevation;
+
+    public UserSubscriptionRepository(
+        EntitlementsDbContext context,
+        IRlsElevationScope? rlsElevation = null
+    )
+        : base(context)
+    {
+        _rlsElevation = rlsElevation;
+    }
+
+    public override async Task<Entity?> GetByIdAsync(Guid id, CancellationToken ct = default)
+    {
+        // Only lift the ambient EF tenant filter during verified webhook or background job scopes
+        // (e.g., Stripe Connect payment_intent.succeeded activating a PendingPayment UserSubscription).
+        var query = _rlsElevation?.CurrentReason
+            is RlsElevationReason.WebhookIngress
+                or RlsElevationReason.BackgroundJob
+            ? DbSet.IgnoreQueryFilters()
+            : DbSet;
+
+        return await query.Where(s => !s.IsDeleted).FirstOrDefaultAsync(s => s.Id == id, ct);
+    }
 
     public async Task<(IReadOnlyList<Entity> Items, int TotalCount)> GetPagedAsync(
         Guid tenantId,

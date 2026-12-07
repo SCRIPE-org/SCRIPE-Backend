@@ -59,12 +59,15 @@ public sealed class GetDepartmentsQueryHandler
                 );
             }
 
-            if (
-                _scopeResolver is not null
-                && _currentUser is not null
-                && !_currentUser.IsSystemProtectedAdmin
-                && !_currentUser.IsSuperAdmin
-            )
+            if (_scopeResolver is null || _currentUser is null)
+            {
+                return Error.Forbidden(
+                    ErrorCodes.TenantAccessDenied,
+                    _l["entity.accessDenied", new { entity = _l.Entity("department") }]
+                );
+            }
+
+            if (!_currentUser.IsSystemProtectedAdmin)
             {
                 if (
                     _currentUser.TenantId is not { } tid
@@ -116,16 +119,9 @@ public sealed class GetDepartmentsQueryHandler
 
         IReadOnlyCollection<Guid>? allowedBranchIds = null;
         var postFilterFallback = false;
-        if (
-            !branchId.HasValue
-            && _scopeResolver is not null
-            && _currentUser is not null
-            && !_currentUser.IsSystemProtectedAdmin
-            && !_currentUser.IsSuperAdmin
-            && !_currentUser.HasPermission("branches.scope-override")
-        )
+        if (!branchId.HasValue)
         {
-            if (_currentUser.TenantId is not { } tid || tid == Guid.Empty)
+            if (_scopeResolver is null || _currentUser is null)
             {
                 return new PagedResult<DepartmentListResponse>(
                     Array.Empty<DepartmentListResponse>(),
@@ -135,20 +131,12 @@ public sealed class GetDepartmentsQueryHandler
                 );
             }
 
-            var distinctBranches = await _repository.GetDistinctBranchIdsAsync(ct);
-            if (distinctBranches is null)
+            if (
+                !_currentUser.IsSystemProtectedAdmin
+                && !_currentUser.HasPermission("branches.scope-override")
+            )
             {
-                postFilterFallback = true;
-            }
-            else if (distinctBranches.Count > 0)
-            {
-                var allowed = await _scopeResolver.GetAccessibleBranchIdsAsync(
-                    tid,
-                    distinctBranches,
-                    "branches.scope-override",
-                    ct
-                );
-                if (allowed.Count == 0)
+                if (_currentUser.TenantId is not { } tid || tid == Guid.Empty)
                 {
                     return new PagedResult<DepartmentListResponse>(
                         Array.Empty<DepartmentListResponse>(),
@@ -158,9 +146,33 @@ public sealed class GetDepartmentsQueryHandler
                     );
                 }
 
-                if (allowed.Count < distinctBranches.Count)
+                var distinctBranches = await _repository.GetDistinctBranchIdsAsync(ct);
+                if (distinctBranches is null)
                 {
-                    allowedBranchIds = allowed;
+                    postFilterFallback = true;
+                }
+                else if (distinctBranches.Count > 0)
+                {
+                    var allowed = await _scopeResolver.GetAccessibleBranchIdsAsync(
+                        tid,
+                        distinctBranches,
+                        "branches.scope-override",
+                        ct
+                    );
+                    if (allowed.Count == 0)
+                    {
+                        return new PagedResult<DepartmentListResponse>(
+                            Array.Empty<DepartmentListResponse>(),
+                            0,
+                            request.Page,
+                            request.PageSize
+                        );
+                    }
+
+                    if (allowed.Count < distinctBranches.Count)
+                    {
+                        allowedBranchIds = allowed;
+                    }
                 }
             }
         }

@@ -65,6 +65,11 @@ public sealed class BookingSlotPolicyLifecycleTests
 
     public BookingSlotPolicyLifecycleTests()
     {
+        _uow.ConfigureExecuteInTransaction<Result<CreateHoldResult>>()
+            .ConfigureExecuteInTransaction<Result<ConfirmReservationResult>>()
+            .ConfigureExecuteInTransaction<Result<ReservationLifecycleActionResult>>()
+            .ConfigureExecuteInTransaction<Result<string>>();
+
         _l[Arg.Any<string>()].Returns(ci => ci.Arg<string>());
         _l[Arg.Any<string>(), Arg.Any<object>()].Returns(ci => ci.Arg<string>());
 

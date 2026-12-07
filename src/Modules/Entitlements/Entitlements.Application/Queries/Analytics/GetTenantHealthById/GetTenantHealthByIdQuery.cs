@@ -2,6 +2,7 @@ using AstraFlow.Mediator;
 using Core.Application.Common;
 using Entitlements.Application.DTOs;
 using Entitlements.Application.Queries.Analytics.GetTenantHealthById;
+using Entitlements.Application.Abstractions;
 
 namespace Entitlements.Application.Queries.Analytics.GetTenantHealthById;
 
@@ -9,4 +10,9 @@ namespace Entitlements.Application.Queries.Analytics.GetTenantHealthById;
 /// Get detailed health breakdown for a single tenant.
 /// </summary>
 public sealed record GetTenantHealthByIdQuery(Guid TenantId)
-    : IQuery<Result<TenantHealthScoreResponse>>;
+    : IQuery<Result<TenantHealthScoreResponse>>,
+        IPlatformEntitlementsRlsRequest
+{
+    string IPlatformEntitlementsRlsRequest.RequiredPlatformPermission => "revenue_analytics.view_health";
+    bool IPlatformEntitlementsRlsRequest.AllowDuringDrillDown => true;
+}

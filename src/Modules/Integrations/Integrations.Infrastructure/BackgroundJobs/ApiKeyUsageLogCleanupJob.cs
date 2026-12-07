@@ -1,3 +1,5 @@
+using Core.Application.RowLevelSecurity;
+using Core.Domain.RowLevelSecurity;
 using Core.Infrastructure.BackgroundJobs;
 using Integrations.Domain.Entities;
 using Integrations.Infrastructure.Persistence;
@@ -14,7 +16,8 @@ namespace Integrations.Infrastructure.BackgroundJobs;
 [JobOwnership("Integrations")]
 public class ApiKeyUsageLogCleanupJob(
     IntegrationsDbContext db,
-    ILogger<ApiKeyUsageLogCleanupJob> logger
+    ILogger<ApiKeyUsageLogCleanupJob> logger,
+    IRlsElevationScope? rlsElevation = null
 ) : IAutoRegisteredJob
 {
     public string JobId => "integrations-usage-log-cleanup";
@@ -22,14 +25,20 @@ public class ApiKeyUsageLogCleanupJob(
 
     public async Task ExecuteAsync(CancellationToken ct = default)
     {
+        using var _ = rlsElevation?.Begin(
+            RlsElevationReason.BackgroundJob,
+            "ApiKeyUsageLogCleanupJob retention purge across all tenants"
+        );
         var logCutoff = DateTime.UtcNow.AddDays(-30);
         var statsCutoff = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-90));
 
         var logsDeleted = await db.Set<ApiKeyUsageLog>()
+            .IgnoreQueryFilters()
             .Where(l => l.RequestedAt < logCutoff)
             .ExecuteDeleteAsync(ct);
 
         var statsDeleted = await db.Set<ApiKeyDailyStats>()
+            .IgnoreQueryFilters()
             .Where(s => s.Date < statsCutoff)
             .ExecuteDeleteAsync(ct);
 

@@ -84,9 +84,6 @@ internal static class CrmExportVisibilityHelper
     )
         where TEntity : class, ICrmScopedRecord
     {
-        if (currentUser is null && visibilityPolicy is null)
-            return baseQuery;
-
         if (!TryValidateActorContext(tenantId, currentUser, visibilityPolicy, out var callerUserId))
             return null;
 
@@ -117,9 +114,6 @@ internal static class CrmExportVisibilityHelper
         CancellationToken ct
     )
     {
-        if (currentUser is null && visibilityPolicy is null)
-            return baseQuery;
-
         if (!TryValidateActorContext(tenantId, currentUser, visibilityPolicy, out var callerUserId))
             return null;
 

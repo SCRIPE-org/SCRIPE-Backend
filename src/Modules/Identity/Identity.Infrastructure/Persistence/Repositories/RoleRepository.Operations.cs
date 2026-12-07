@@ -86,7 +86,6 @@ public partial class RoleRepository
         var context = (IdentityDbContext)Context;
         return await context
             .RolePermissions.AsNoTracking()
-            .IgnoreQueryFilters()
             .Where(new RolePermissionByRoleSpec(roleId))
             .ToListAsync(ct);
     }
@@ -101,8 +100,7 @@ public partial class RoleRepository
     {
         var context = (IdentityDbContext)Context;
         return await context
-            .RolePermissions.IgnoreQueryFilters()
-            .Where(new RolePermissionByRoleSpec(roleId))
+            .RolePermissions.Where(new RolePermissionByRoleSpec(roleId))
             .ExecuteDeleteAsync(ct);
     }
 

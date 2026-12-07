@@ -2,7 +2,9 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Core.Application.RowLevelSecurity;
 using Core.Domain.Abstractions;
+using Core.Domain.RowLevelSecurity;
 using Identity.Application.Abstractions;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
@@ -24,6 +26,7 @@ public sealed class UploadTenantLogoCommandHandler
     private readonly IMediaFileRegistrar _mediaFileRegistrar;
     private readonly ICurrentUser _currentUser;
     private readonly IDataScopeService _dataScopeService;
+    private readonly IRlsElevationScope? _rlsElevation;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="UploadTenantLogoCommandHandler"/> class.
@@ -36,7 +39,8 @@ public sealed class UploadTenantLogoCommandHandler
         ILocalizer localizer,
         IMediaFileRegistrar mediaFileRegistrar,
         ICurrentUser currentUser,
-        IDataScopeService dataScopeService
+        IDataScopeService dataScopeService,
+        IRlsElevationScope? rlsElevation = null
     )
     {
         _tenantRepository = tenantRepository;
@@ -47,6 +51,7 @@ public sealed class UploadTenantLogoCommandHandler
         _mediaFileRegistrar = mediaFileRegistrar;
         _currentUser = currentUser;
         _dataScopeService = dataScopeService;
+        _rlsElevation = rlsElevation;
     }
 
     /// <summary>
@@ -126,18 +131,26 @@ public sealed class UploadTenantLogoCommandHandler
             // to see it, which BaseDbContext's tenant filter only does for a
             // null TenantId. This does not expose anything the login page
             // wasn't already showing to any visitor by design.
-            await _mediaFileRegistrar.RegisterAsync(
-                new MediaFileRegistration(
-                    Name: $"{tenant.Code}_logo",
-                    FileName: storedFileName,
-                    ContentType: _fileService.GetContentType($".{extension}"),
-                    Size: request.FileSize,
-                    StoragePath: logoUrl,
-                    PublicUrl: logoUrl,
-                    TenantId: null
-                ),
-                cancellationToken
-            );
+            using (
+                var rlsScope = _rlsElevation?.Begin(
+                    RlsElevationReason.PlatformCrossTenant,
+                    "UploadTenantLogoCommandHandler.RegisterPublicLogo"
+                )
+            )
+            {
+                await _mediaFileRegistrar.RegisterAsync(
+                    new MediaFileRegistration(
+                        Name: $"{tenant.Code}_logo",
+                        FileName: storedFileName,
+                        ContentType: _fileService.GetContentType($".{extension}"),
+                        Size: request.FileSize,
+                        StoragePath: logoUrl,
+                        PublicUrl: logoUrl,
+                        TenantId: null
+                    ),
+                    cancellationToken
+                );
+            }
 
             // Update Tenant Settings
             if (tenant.Settings == null)

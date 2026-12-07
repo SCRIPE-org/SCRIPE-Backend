@@ -5,6 +5,7 @@ using Core.Application.Common;
 using Core.Application.Idempotency;
 using Entitlements.Application.Commands.EditionVersions.PublishEditionVersion;
 using Entitlements.Application.DTOs;
+using Entitlements.Application.Abstractions;
 
 namespace Entitlements.Application.Commands.EditionVersions.PublishEditionVersion;
 
@@ -18,8 +19,11 @@ public sealed record PublishEditionVersionCommand(
     string RolloutStrategy,
     DateTime? ScheduledAt,
     int? CanaryPercentage
-) : ICommand, IInvalidatesCache, IWebhookEmitter, IIdempotentCommand
+) : ICommand, IInvalidatesCache, IWebhookEmitter, IIdempotentCommand,
+        IPlatformEntitlementsRlsRequest
 {
+    string IPlatformEntitlementsRlsRequest.RequiredPlatformPermission => "editions.update";
+
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string[] CachePrefixesToInvalidate =>
         ["Editions:", "EditionVersions:", "Features:", "AuthorizedNavigation:"];

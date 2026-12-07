@@ -1,3 +1,4 @@
+using Identity.Application.Abstractions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 
@@ -7,4 +8,5 @@ namespace Identity.Application.Queries.Auth;
 /// Get custom fields and existing values for an account being set up (public endpoint, no auth required).
 /// </summary>
 public sealed record GetSetupAccountCustomFieldsQuery(string Token)
-    : IQuery<Result<IReadOnlyList<SetupCustomFieldDto>>>;
+    : IQuery<Result<IReadOnlyList<SetupCustomFieldDto>>>,
+    IPreAuthRlsRequest;

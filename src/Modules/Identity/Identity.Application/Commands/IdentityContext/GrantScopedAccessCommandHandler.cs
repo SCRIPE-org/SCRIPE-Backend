@@ -103,6 +103,7 @@ public sealed class GrantScopedAccessCommandHandler
             );
         }
 
+        Guid? targetTenantId = _currentUser.TenantId;
         if (_adminRepository != null)
         {
             var targetAdmin = await _adminRepository.GetWithRolesAsync(adminId, ct);
@@ -110,6 +111,8 @@ public sealed class GrantScopedAccessCommandHandler
             {
                 return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
             }
+
+            targetTenantId = targetAdmin.TenantId;
 
             if (!isProtected)
             {
@@ -205,6 +208,7 @@ public sealed class GrantScopedAccessCommandHandler
         var grant = new ScopeGrant
         {
             AdminId = adminId,
+            TenantId = targetTenantId,
             PermissionId = permission.Id,
             Scope = request.Scope,
             Reason = request.Reason,

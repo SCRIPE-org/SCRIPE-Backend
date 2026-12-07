@@ -1,5 +1,7 @@
 using Core.Application.Abstractions;
 using Core.Application.DataExchange;
+using CRM.Application.Abstractions;
+using CRM.Application.Authorization;
 using CRM.Domain.Entities;
 using CRM.Domain.Enums;
 using CRM.Infrastructure.Persistence;
@@ -17,9 +19,36 @@ internal static class CrmActivityImportChunkExecutor
         IFeatureChecker? featureChecker,
         HashSet<SalesActivityKind> allowedImportKinds,
         IReadOnlyList<DataExchangeRowPayload> rows,
-        DataExchangeExecutionContext context
+        DataExchangeExecutionContext context,
+        ICurrentUser? currentUser = null,
+        ICrmRecordVisibilityPolicy? visibilityPolicy = null,
+        IRestrictedFieldsResolver? restrictedFieldsResolver = null
     )
     {
+        if (
+            !CrmDataExchangeSecurityHelper.TryValidateImportContext(
+                context,
+                currentUser,
+                visibilityPolicy,
+                restrictedFieldsResolver,
+                out var enforceVisibility,
+                out var callerUserId
+            )
+        )
+        {
+            return CrmDataExchangeSecurityHelper.CreateChunkForbiddenResult(rows);
+        }
+
+        var expandedRestricted =
+            await CrmDataExchangeSecurityHelper.ResolveExpandedRestrictedFieldsAsync(
+                restrictedFieldsResolver,
+                currentUser,
+                "crm.activities",
+                CrmExportVisibilityHelper.ActivityAliases,
+                context.CancellationToken
+            );
+        var grantCache = new Dictionary<CrmGrantEntityType, CrmActiveGrants>();
+
         var outcomes = new List<DataExchangeRowOutcome>(rows.Count);
         if (
             featureChecker is not null
@@ -46,28 +75,37 @@ internal static class CrmActivityImportChunkExecutor
             return new DataExchangeChunkResult(outcomes, 0);
         }
 
-        var resolvedAccountIds = rows.Select(r =>
-                r.ResolvedLookups.TryGetValue("Account", out var aid) ? aid : Guid.Empty
-            )
-            .Where(id => id != Guid.Empty)
-            .Distinct()
-            .ToList();
-
-        var accountPartyMap = new Dictionary<Guid, Guid>();
-        foreach (var chunk in resolvedAccountIds.Chunk(200))
-        {
-            var found = await db
-                .AccountPartyRefs.AsNoTracking()
-                .Where(a => a.TenantId == context.TenantId && !a.IsDeleted && chunk.Contains(a.Id))
-                .Select(a => new { a.Id, a.PartyId })
-                .ToListAsync(context.CancellationToken);
-            foreach (var a in found)
-                accountPartyMap[a.Id] = a.PartyId;
-        }
+        var (accounts, leads, opps) =
+            await CrmDataExchangeSecurityHelper.LoadActivityParentMapsAsync(
+                db,
+                rows,
+                context.TenantId,
+                context.CancellationToken
+            );
 
         var createdCount = 0;
         foreach (var row in rows)
         {
+            if (
+                CrmDataExchangeSecurityHelper.FindRestrictedWriteColumn(
+                    row,
+                    context,
+                    isExistingRecord: false,
+                    expandedRestricted,
+                    CrmDataExchangeSecurityHelper.ActivityWriteFieldRules
+                ) is
+                { } restrictedCol
+            )
+            {
+                outcomes.Add(
+                    CrmDataExchangeSecurityHelper.CreateFieldRestrictedOutcome(
+                        row,
+                        restrictedCol,
+                        "crm.activities"
+                    )
+                );
+                continue;
+            }
             var summary = CrmDataExchangeHelpers.GetValue(row.Values, "Summary");
             var kindStr = CrmDataExchangeHelpers.GetValue(row.Values, "ActivityKind");
             if (
@@ -173,6 +211,27 @@ internal static class CrmActivityImportChunkExecutor
                 continue;
             }
 
+            var parentOutcome = await CrmDataExchangeSecurityHelper.ValidateActivityParentsAsync(
+                row,
+                context.TenantId,
+                enforceVisibility,
+                callerUserId,
+                visibilityPolicy,
+                grantCache,
+                accounts,
+                leads,
+                opps,
+                accountId,
+                leadId,
+                oppId,
+                context.CancellationToken
+            );
+            if (parentOutcome is not null)
+            {
+                outcomes.Add(parentOutcome);
+                continue;
+            }
+
             var occurredAt = DateTime.UtcNow;
             if (CrmDataExchangeHelpers.GetValue(row.Values, "OccurredAtUtc") is { } dtRaw)
             {
@@ -224,8 +283,8 @@ internal static class CrmActivityImportChunkExecutor
             }
 
             Guid? partyId =
-                accountId.HasValue && accountPartyMap.TryGetValue(accountId.Value, out var pid)
-                    ? pid
+                accountId.HasValue && accounts.TryGetValue(accountId.Value, out var accRef)
+                    ? accRef.PartyId
                     : null;
             var activity = new CrmSalesActivity
             {

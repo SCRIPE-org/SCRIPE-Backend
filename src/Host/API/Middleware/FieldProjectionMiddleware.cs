@@ -2,6 +2,8 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using API.Filters;
 using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
 
 namespace API.Middleware;
 
@@ -116,9 +118,31 @@ public partial class FieldProjectionMiddleware
                     }
                     catch (JsonException ex)
                     {
-                        _logger.LogWarning(ex, "Failed to parse response body for field filtering");
-                        newBodyStream.Seek(0, SeekOrigin.Begin);
-                        await newBodyStream.CopyToAsync(originalBodyStream);
+                        // Fail closed: never copy unredacted response bytes when FLS JSON projection fails.
+                        _logger.LogError(
+                            ex,
+                            "FLS: Failed closed due to unparseable JSON response body for resource '{Resource}'.",
+                            resourceLabel ?? "unknown"
+                        );
+
+                        if (!context.Response.HasStarted)
+                        {
+                            context.Response.Headers.Remove("ETag");
+                            context.Response.Headers.ContentLength = null;
+                            context.Response.StatusCode = StatusCodes.Status500InternalServerError;
+                            context.Response.ContentType = "application/json";
+
+                            var errorBytes = JsonSerializer.SerializeToUtf8Bytes(
+                                new ErrorResponse(
+                                    StatusCodes.Status500InternalServerError,
+                                    ErrorCodes.InternalError,
+                                    "Response field security projection failed."
+                                ),
+                                s_jsonOptions
+                            );
+                            context.Response.ContentLength = errorBytes.Length;
+                            await originalBodyStream.WriteAsync(errorBytes);
+                        }
                     }
                 }
                 else

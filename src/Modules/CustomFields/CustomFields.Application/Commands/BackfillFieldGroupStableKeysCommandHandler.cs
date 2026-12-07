@@ -59,7 +59,12 @@ public sealed class BackfillFieldGroupStableKeysCommandHandler
         // one-shot data operation re-checks server-side authority anyway -- the same idiom every prior
         // ops command in this module uses, and the reason ReconcileEntityFieldValuesQueryHandler had
         // to be retrofitted with one.
-        if (!_currentUser.IsSuperAdmin)
+        if (
+            !(
+                _currentUser.IsSystemProtectedAdmin
+                || (_currentUser.IsSuperAdmin && _currentUser.ClaimTenantId is null)
+            )
+        )
         {
             return Error.Forbidden(
                 ErrorCodes.Forbidden,

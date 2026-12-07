@@ -188,7 +188,19 @@ public sealed class StaffAndLeaveConvergenceTests
                 }
             );
 
-        var handler = new GetStaffMembersQueryHandler(repo, _enc, _ids, branchReader, deptReader);
+        var scopeUser = Substitute.For<ICurrentUser>();
+        scopeUser.TenantId.Returns(tenantId);
+        scopeUser.HasPermission("branches.scope-override").Returns(true);
+
+        var handler = new GetStaffMembersQueryHandler(
+            repo,
+            _enc,
+            _ids,
+            branchReader,
+            deptReader,
+            currentUser: scopeUser,
+            scopeResolver: Substitute.For<IOperationalScopeAccessResolver>()
+        );
         var result = await handler.Handle(new GetStaffMembersQuery(), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();

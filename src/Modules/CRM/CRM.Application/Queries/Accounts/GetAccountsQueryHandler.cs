@@ -27,6 +27,7 @@ public sealed class GetAccountsQueryHandler
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ICrmPartyReadService _partyReadService;
+    private readonly IRestrictedFieldsResolver? _restrictedFieldsResolver;
 
     public GetAccountsQueryHandler(
         ICrmAccountPartyRefRepository accountRepository,
@@ -35,7 +36,8 @@ public sealed class GetAccountsQueryHandler
         ICrmRecordVisibilityPolicy visibilityPolicy,
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
-        ICrmPartyReadService partyReadService
+        ICrmPartyReadService partyReadService,
+        IRestrictedFieldsResolver? restrictedFieldsResolver = null
     )
     {
         _accountRepository = accountRepository;
@@ -45,6 +47,7 @@ public sealed class GetAccountsQueryHandler
         _currentUser = currentUser;
         _idEncryption = idEncryption;
         _partyReadService = partyReadService;
+        _restrictedFieldsResolver = restrictedFieldsResolver;
     }
 
     public async Task<Result<PagedResult<CrmAccountDto>>> Handle(
@@ -142,17 +145,35 @@ public sealed class GetAccountsQueryHandler
             oppVisibilityPred
         );
 
+        var restrictedFields =
+            _restrictedFieldsResolver is not null && !_currentUser.IsSystemProtectedAdmin
+                ? await _restrictedFieldsResolver.GetRestrictedFieldsAsync("crm.accounts", ct)
+                : new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var flsFlags = CrmAccountFlsHelper.ResolveFlags(restrictedFields);
+
+        if (flsFlags.MaskTier && !string.IsNullOrWhiteSpace(request.TierCode))
+        {
+            return new PagedResult<CrmAccountDto>(Array.Empty<CrmAccountDto>(), 0, page, pageSize);
+        }
+
         IReadOnlyCollection<Guid>? matchedPartyIds = null;
-        if (!string.IsNullOrWhiteSpace(request.Search) && _partyReadService is not null)
+        var includeDisplayNameInSearch = !flsFlags.MaskNameEn && !flsFlags.MaskNameAr;
+        var includeEmailInSearch = !flsFlags.MaskEmail;
+        var includePhoneInSearch = !flsFlags.MaskPhone;
+        if (
+            !string.IsNullOrWhiteSpace(request.Search)
+            && _partyReadService is not null
+            && (includeDisplayNameInSearch || includeEmailInSearch || includePhoneInSearch)
+        )
         {
             try
             {
                 matchedPartyIds = await _partyReadService.SearchPartyIdsAsync(
                     request.Search.Trim(),
                     "Organization",
-                    includeDisplayName: true,
-                    includeEmail: true,
-                    includePhone: true,
+                    includeDisplayName: includeDisplayNameInSearch,
+                    includeEmail: includeEmailInSearch,
+                    includePhone: includePhoneInSearch,
                     maxResults: 500,
                     ct
                 );
@@ -163,13 +184,29 @@ public sealed class GetAccountsQueryHandler
             }
         }
 
+        var includeTierInSearch = !flsFlags.MaskTier;
+        var includeNotesInSearch = !flsFlags.MaskNotes;
+        var includeCurrencyInSearch = !flsFlags.MaskCurrency;
+        if (
+            !string.IsNullOrWhiteSpace(request.Search)
+            && matchedPartyIds is not { Count: > 0 }
+            && !includeTierInSearch
+            && !includeNotesInSearch
+            && !includeCurrencyInSearch
+        )
+        {
+            return new PagedResult<CrmAccountDto>(Array.Empty<CrmAccountDto>(), 0, page, pageSize);
+        }
+
+        var effectiveSortBy = CrmAccountFlsHelper.NeutralizeSortBy(request.SortBy, flsFlags);
+
         IReadOnlyList<CrmAccountPartyRef> items;
         int totalCount;
         IReadOnlyDictionary<Guid, CrmPartyMaskedSummaryDto>? preResolvedSummaries = null;
         IReadOnlyDictionary<Guid, int>? preComputedContactCounts = null;
         IReadOnlyDictionary<Guid, int>? preComputedOppCounts = null;
 
-        if (CrmAccountCountSortingHelper.IsCountSortKey(request.SortBy))
+        if (CrmAccountCountSortingHelper.IsCountSortKey(effectiveSortBy))
         {
             (items, totalCount, preComputedContactCounts, preComputedOppCounts) =
                 await CrmAccountCountSortingHelper.FetchSortedByVisibleCountAsync(
@@ -184,9 +221,12 @@ public sealed class GetAccountsQueryHandler
                     matchedPartyIds,
                     combinedContactFilter,
                     combinedOppFilter,
-                    request.SortBy,
+                    effectiveSortBy,
                     request.SortDirection,
-                    ct
+                    ct,
+                    includeTierInSearch,
+                    includeNotesInSearch,
+                    includeCurrencyInSearch
                 );
         }
         else
@@ -201,9 +241,12 @@ public sealed class GetAccountsQueryHandler
                     request.Search,
                     request.TierCode,
                     matchedPartyIds,
-                    request.SortBy,
+                    effectiveSortBy,
                     request.SortDirection,
-                    ct
+                    ct,
+                    includeTierInSearch,
+                    includeNotesInSearch,
+                    includeCurrencyInSearch
                 );
         }
 
@@ -270,7 +313,9 @@ public sealed class GetAccountsQueryHandler
                     _idEncryption,
                     partySummary,
                     contactCount,
-                    oppCount
+                    oppCount,
+                    isReplay: false,
+                    restrictedFields: restrictedFields
                 )
             );
         }

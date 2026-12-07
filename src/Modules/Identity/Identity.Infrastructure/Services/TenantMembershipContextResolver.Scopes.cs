@@ -1,4 +1,6 @@
 using Core.Application.Abstractions;
+using Core.Domain.RowLevelSecurity;
+using Core.Infrastructure.RowLevelSecurity;
 using Microsoft.EntityFrameworkCore;
 
 namespace Identity.Infrastructure.Services;
@@ -9,6 +11,10 @@ namespace Identity.Infrastructure.Services;
 /// </summary>
 public sealed partial class TenantMembershipContextResolver
 {
+    private IDisposable BeginIdentityResolution(string operation) =>
+        _rlsElevation?.Begin(RlsElevationReason.IdentityResolution, operation)
+        ?? RlsElevationScope.BeginAmbient(RlsElevationReason.IdentityResolution, operation);
+
     private async Task<TenantMembershipSecurityContext> ResolveExplicitRoleAsync(
         string effectiveRoleCode,
         Guid targetTenantId,

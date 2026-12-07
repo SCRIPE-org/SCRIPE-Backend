@@ -82,6 +82,9 @@ public sealed partial class PasswordMutationService
             );
         }
 
+        using var rlsScope = BeginPreAuthScopeIfUnauthenticated(
+            "PasswordMutationService.MutateUserPasswordAsync"
+        );
         if (options.RevokeAllSessions)
         {
             await _refreshTokenRepository.RevokeAllForUserAsync(
@@ -191,6 +194,14 @@ public sealed partial class PasswordMutationService
             TenantName: overrideContext?.TenantName ?? admin.Tenant?.Name,
             TenantCode: overrideContext?.TenantCode ?? admin.Tenant?.Code
         );
+
+    private IDisposable? BeginPreAuthScopeIfUnauthenticated(string operation) =>
+        _currentUser.IsAuthenticated
+            ? null
+            : Core.Infrastructure.RowLevelSecurity.RlsElevationScope.BeginAmbient(
+                Core.Domain.RowLevelSecurity.RlsElevationReason.PreAuthLookup,
+                operation
+            );
 
     private static PasswordValidationContext BuildUserValidationContext(
         User user,

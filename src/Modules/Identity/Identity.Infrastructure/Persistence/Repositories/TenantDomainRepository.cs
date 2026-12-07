@@ -1,4 +1,6 @@
+using Core.Domain.RowLevelSecurity;
 using Core.Infrastructure.Persistence;
+using Core.Infrastructure.RowLevelSecurity;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 using Identity.Domain.Specifications;
@@ -24,6 +26,10 @@ public class TenantDomainRepository : Repository<TenantDomain, Guid>, ITenantDom
         if (string.IsNullOrWhiteSpace(domain))
             return null;
 
+        using var _ = RlsElevationScope.BeginAmbient(
+            RlsElevationReason.PreAuthLookup,
+            "TenantDomainRepository.GetByDomain"
+        );
         return await AsNoTrackingIgnoreFilters()
             .Include(d => d.Tenant)
                 .ThenInclude(t => t.Settings)
@@ -41,6 +47,10 @@ public class TenantDomainRepository : Repository<TenantDomain, Guid>, ITenantDom
         if (string.IsNullOrWhiteSpace(domain))
             return null;
 
+        using var _ = RlsElevationScope.BeginAmbient(
+            RlsElevationReason.PreAuthLookup,
+            "TenantDomainRepository.GetActiveVerifiedByDomain"
+        );
         return await AsNoTrackingIgnoreFilters()
             .Include(d => d.Tenant)
                 .ThenInclude(t => t.Settings)
@@ -68,6 +78,10 @@ public class TenantDomainRepository : Repository<TenantDomain, Guid>, ITenantDom
         CancellationToken ct = default
     )
     {
+        using var _ = RlsElevationScope.BeginAmbient(
+            RlsElevationReason.PreAuthLookup,
+            "TenantDomainRepository.DomainExists"
+        );
         var query = AsNoTrackingIgnoreFilters().Where(new TenantDomainByDomainSpec(domain));
 
         if (excludeId.HasValue)
@@ -84,6 +98,10 @@ public class TenantDomainRepository : Repository<TenantDomain, Guid>, ITenantDom
         CancellationToken ct = default
     )
     {
+        using var _ = RlsElevationScope.BeginAmbient(
+            RlsElevationReason.PreAuthLookup,
+            "TenantDomainRepository.GetAnyByDomain"
+        );
         var normalized = domain.Trim().ToLowerInvariant();
         return await DbSet
             .IgnoreQueryFilters()
@@ -127,6 +145,10 @@ public class TenantDomainRepository : Repository<TenantDomain, Guid>, ITenantDom
         CancellationToken ct = default
     )
     {
+        using var _ = RlsElevationScope.BeginAmbient(
+            RlsElevationReason.BackgroundJob,
+            "TenantDomainRepository.GetActiveVerifiedCustomDomains"
+        );
         return await DbSet
             .IgnoreQueryFilters()
             .Include(d => d.Tenant)

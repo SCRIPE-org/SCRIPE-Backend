@@ -44,6 +44,7 @@ public sealed class RecruitmentTests
         _currentUser.TenantId.Returns(_tenantId);
         _currentUser.Id.Returns(_userId);
         _currentUser.Username.Returns("hr.admin");
+        _currentUser.HasPermission("branches.scope-override").Returns(true);
         _featureChecker
             .GetLimitAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(-1);
@@ -299,7 +300,9 @@ public sealed class RecruitmentTests
             _departmentReader,
             _jobDefRepo,
             _jobGradeRepo,
-            _staffRepo
+            _staffRepo,
+            currentUser: _currentUser,
+            scopeResolver: Substitute.For<IOperationalScopeAccessResolver>()
         );
 
         var result = await handler.Handle(new GetCandidatesQuery(), CancellationToken.None);

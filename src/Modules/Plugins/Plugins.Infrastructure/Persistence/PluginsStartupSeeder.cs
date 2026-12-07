@@ -1,4 +1,5 @@
 using Core.Infrastructure.Architecture;
+using Core.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -24,7 +25,11 @@ public class PluginsStartupSeeder(ILogger<PluginsStartupSeeder> logger) : IModul
         if (context.Database.IsRelational())
         {
             logger.LogInformation("Applying pending Plugins migrations...");
-            await context.Database.MigrateAsync(ct);
+            await MigratorDbContextFactory.EnsureSchemaAndMigrateAsync(
+                scope.ServiceProvider,
+                context,
+                ct
+            );
         }
         logger.LogInformation(
             "Plugins schema migration complete ✅ (module business data deferred)"

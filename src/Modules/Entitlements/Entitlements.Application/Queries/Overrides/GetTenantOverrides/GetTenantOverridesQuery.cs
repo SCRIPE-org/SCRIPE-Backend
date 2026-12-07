@@ -2,6 +2,7 @@
 using Core.Application.Common;
 using Entitlements.Application.DTOs;
 using Entitlements.Application.Queries.Overrides.GetTenantOverrides;
+using Entitlements.Application.Abstractions;
 
 namespace Entitlements.Application.Queries.Overrides.GetTenantOverrides;
 
@@ -10,4 +11,9 @@ namespace Entitlements.Application.Queries.Overrides.GetTenantOverrides;
 /// Represents the GetTenantOverridesQuery type.
 /// </summary>
 public sealed record GetTenantOverridesQuery(string TenantId)
-    : IQuery<Result<List<FeatureOverrideResponse>>>;
+    : IQuery<Result<List<FeatureOverrideResponse>>>,
+        IPlatformEntitlementsRlsRequest
+{
+    string IPlatformEntitlementsRlsRequest.RequiredPlatformPermission => "features.view";
+    bool IPlatformEntitlementsRlsRequest.AllowDuringDrillDown => true;
+}

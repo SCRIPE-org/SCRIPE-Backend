@@ -52,6 +52,7 @@ public class AttendancePolicyAndReportTests
         _currentUser.TenantId.Returns(_tenantId);
         _currentUser.Id.Returns(_userId);
         _currentUser.Username.Returns("supervisor.admin");
+        _currentUser.HasPermission("branches.scope-override").Returns(true);
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns(ci => $"enc-{ci.Arg<Guid>()}");
         _idEncryption
             .TryDecrypt(Arg.Any<string>())
@@ -601,7 +602,8 @@ public class AttendancePolicyAndReportTests
             _scheduleAssignmentRepo,
             _shiftAssignmentRepo,
             _currentUser,
-            _idEncryption
+            _idEncryption,
+            Substitute.For<IOperationalScopeAccessResolver>()
         );
 
         var query = new GetPeriodAttendanceSummaryQuery(startDate, endDate);

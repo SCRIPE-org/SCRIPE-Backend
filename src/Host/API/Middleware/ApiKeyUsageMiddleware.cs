@@ -1,9 +1,14 @@
 ﻿using System.Diagnostics;
 using System.Security.Claims;
 using Core.Application.Abstractions;
+using Core.Application.RowLevelSecurity;
+using Core.Domain.RowLevelSecurity;
+using Identity.Application.Abstractions;
+using Identity.Domain.Interfaces;
 using Integrations.Domain.Entities;
 using Integrations.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace API.Middleware;
 
@@ -35,17 +40,29 @@ public class ApiKeyUsageMiddleware(RequestDelegate next, IServiceProvider servic
         var hashedBytes = sha256.ComputeHash(System.Text.Encoding.UTF8.GetBytes(apiKeyHeader));
         var keyHash = Convert.ToBase64String(hashedBytes);
 
-        var apiKey = await db.Set<ApiKey>()
-            .IgnoreQueryFilters()
-            .AsNoTracking()
-            .FirstOrDefaultAsync(k => k.KeyHash == keyHash && !k.IsDeleted);
+        var rlsElevation = context.RequestServices?.GetService<IRlsElevationScope>();
+
+        ApiKey? apiKey;
+        using (
+            rlsElevation?.Begin(
+                RlsElevationReason.PreAuthLookup,
+                "ApiKeyUsageMiddleware.ResolveApiKeyByHash"
+            )
+        )
+        {
+            apiKey = await db.Set<ApiKey>()
+                .IgnoreQueryFilters()
+                .AsNoTracking()
+                .FirstOrDefaultAsync(k => k.KeyHash == keyHash && !k.IsDeleted);
+        }
 
         if (apiKey == null || !apiKey.IsCurrentlyActive)
         {
-            context.Response.StatusCode = 401;
-            context.Response.ContentType = "application/json";
-            await context.Response.WriteAsJsonAsync(
-                new { error = "Unauthorized", message = "Invalid, expired, or revoked API key." }
+            await WriteErrorResponseAsync(
+                context,
+                StatusCodes.Status401Unauthorized,
+                "Unauthorized",
+                "Invalid, expired, or revoked API key."
             );
             return;
         }
@@ -57,10 +74,11 @@ public class ApiKeyUsageMiddleware(RequestDelegate next, IServiceProvider servic
             var whitelist = apiKey.IpWhitelist.Split(",").Select(s => s.Trim()).ToArray();
             if (!IsIpAllowed(callerIp, whitelist))
             {
-                context.Response.StatusCode = 403;
-                context.Response.ContentType = "application/json";
-                await context.Response.WriteAsJsonAsync(
-                    new { error = "Forbidden", message = "Client IP is not whitelisted." }
+                await WriteErrorResponseAsync(
+                    context,
+                    StatusCodes.Status403Forbidden,
+                    "Forbidden",
+                    "Client IP is not whitelisted."
                 );
                 return;
             }
@@ -136,13 +154,23 @@ public class ApiKeyUsageMiddleware(RequestDelegate next, IServiceProvider servic
                         DateTimeKind.Utc
                     );
                     var monthEnd = monthStart.AddMonths(1);
-                    return await db.Set<ApiKeyUsageLog>()
-                        .Where(l =>
-                            l.ApiKeyId == apiKey.Id
-                            && l.RequestedAt >= monthStart
-                            && l.RequestedAt < monthEnd
+                    using (
+                        rlsElevation?.Begin(
+                            RlsElevationReason.PreAuthLookup,
+                            "ApiKeyUsageMiddleware.CountMonthlyUsage"
                         )
-                        .CountAsync(context.RequestAborted);
+                    )
+                    {
+                        return await db.Set<ApiKeyUsageLog>()
+                            .IgnoreQueryFilters()
+                            .Where(l =>
+                                l.ApiKeyId == apiKey.Id
+                                && l.TenantId == apiKey.TenantId
+                                && l.RequestedAt >= monthStart
+                                && l.RequestedAt < monthEnd
+                            )
+                            .CountAsync(context.RequestAborted);
+                    }
                 },
                 TimeSpan.FromDays(32),
                 context.RequestAborted
@@ -194,6 +222,103 @@ public class ApiKeyUsageMiddleware(RequestDelegate next, IServiceProvider servic
             }
         }
 
+        // --- Resolve & Intersect Creator Principal Security (Fail-Closed) ---
+        var requestedScopes = apiKey
+            .Scopes.Split(
+                ',',
+                StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
+            )
+            .Where(s =>
+                !string.Equals(s, "*", StringComparison.Ordinal)
+                && !s.EndsWith(".*", StringComparison.Ordinal)
+            )
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        if (requestedScopes.Count == 0)
+        {
+            await WriteErrorResponseAsync(
+                context,
+                StatusCodes.Status403Forbidden,
+                "Forbidden",
+                "API key has no actionable permission scopes."
+            );
+            return;
+        }
+
+        var (creatorSecurity, failureStatus, failureError, failureMessage) =
+            await ResolveCreatorSecurityAsync(context, apiKey, permissionCache);
+
+        if (creatorSecurity is null)
+        {
+            await WriteErrorResponseAsync(
+                context,
+                failureStatus ?? StatusCodes.Status401Unauthorized,
+                failureError ?? "Unauthorized",
+                failureMessage ?? "API key creator principal could not be verified."
+            );
+            return;
+        }
+
+        IReadOnlySet<string> platformOnlyCodes;
+        using (
+            rlsElevation?.Begin(
+                RlsElevationReason.PreAuthLookup,
+                "ApiKeyUsageMiddleware.ResolvePlatformOnlyPermissions"
+            )
+        )
+        {
+            platformOnlyCodes = await permissionCache.GetPlatformOnlyPermissionCodesAsync(
+                context.RequestAborted
+            ) ?? new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        }
+
+        var creatorPermissionSet = new HashSet<string>(
+            creatorSecurity.Permissions,
+            StringComparer.OrdinalIgnoreCase
+        );
+
+        var effectivePermissions = requestedScopes
+            .Where(scope =>
+                !platformOnlyCodes.Contains(scope) && creatorPermissionSet.Contains(scope)
+            )
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        if (effectivePermissions.Count == 0)
+        {
+            await WriteErrorResponseAsync(
+                context,
+                StatusCodes.Status403Forbidden,
+                "Forbidden",
+                "API key scopes are not permitted for the creator principal."
+            );
+            return;
+        }
+
+        var effectivePermissionSet = new HashSet<string>(
+            effectivePermissions,
+            StringComparer.OrdinalIgnoreCase
+        );
+        var effectiveScopes = creatorSecurity
+            .PermissionScopes.Where(kvp => effectivePermissionSet.Contains(kvp.Key))
+            .ToDictionary(kvp => kvp.Key, kvp => kvp.Value, StringComparer.OrdinalIgnoreCase);
+
+        var effectiveRestrictedFields = creatorSecurity.RestrictedFields.ToDictionary(
+            kvp => kvp.Key,
+            kvp => new List<string>(kvp.Value),
+            StringComparer.OrdinalIgnoreCase
+        );
+
+        var effectiveRoles = creatorSecurity
+            .Roles.Where(r =>
+                !string.IsNullOrWhiteSpace(r)
+                && !string.Equals(r, "SUPER_ADMIN", StringComparison.OrdinalIgnoreCase)
+                && !string.Equals(r, "SYSTEM_SUPER_ADMIN", StringComparison.OrdinalIgnoreCase)
+            )
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
         // --- Authenticate the Request ---
         var claims = new List<Claim>
         {
@@ -206,14 +331,15 @@ public class ApiKeyUsageMiddleware(RequestDelegate next, IServiceProvider servic
         var identity = new ClaimsIdentity(claims, "ApiKeyAuthentication");
         context.User = new ClaimsPrincipal(identity);
 
-        // Prime the permission cache for downstream PermissionAuthorizationHandler
-        var scopeList = apiKey
-            .Scopes.Split(
-                ',',
-                StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
-            )
-            .ToList();
-        permissionCache.PrimeCache(apiKey.Id, new List<string>(), scopeList);
+        // Prime the permission cache with intersected scopes, creator roles, real FLS, and real scope overrides.
+        permissionCache.PrimeCache(
+            apiKey.Id,
+            effectiveRoles,
+            effectivePermissions,
+            effectiveRestrictedFields,
+            effectiveScopes,
+            isSystemProtectedAdmin: false
+        );
 
         // Record the request
         var sw = Stopwatch.StartNew();
@@ -232,6 +358,11 @@ public class ApiKeyUsageMiddleware(RequestDelegate next, IServiceProvider servic
             {
                 using var scope = serviceProvider.CreateScope();
                 var scopedDb = scope.ServiceProvider.GetRequiredService<IntegrationsDbContext>();
+                var scopedElevation = scope.ServiceProvider.GetService<IRlsElevationScope>();
+                using var _ = scopedElevation?.Begin(
+                    RlsElevationReason.BackgroundJob,
+                    "ApiKeyUsageMiddleware.RecordUsage"
+                );
 
                 // Update Redis total hit counters (initializing from DB baseline on cache miss)
                 await IncrementAsync(cache, $"hits:apikey:{apiKey.Id}:total", apiKey.TotalHits);
@@ -256,7 +387,12 @@ public class ApiKeyUsageMiddleware(RequestDelegate next, IServiceProvider servic
                         {
                             return await scopedDb
                                 .Set<ApiKeyUsageLog>()
-                                .Where(l => l.ApiKeyId == apiKey.Id && l.StatusCode == 429)
+                                .IgnoreQueryFilters()
+                                .Where(l =>
+                                    l.ApiKeyId == apiKey.Id
+                                    && l.TenantId == apiKey.TenantId
+                                    && l.StatusCode == 429
+                                )
                                 .CountAsync();
                         });
                     }
@@ -270,6 +406,7 @@ public class ApiKeyUsageMiddleware(RequestDelegate next, IServiceProvider servic
                         {
                             Id = Guid.NewGuid(),
                             ApiKeyId = apiKey.Id,
+                            TenantId = apiKey.TenantId,
                             Endpoint = requestPath,
                             Method = requestMethod,
                             StatusCode = responseStatusCode,
@@ -456,9 +593,17 @@ public class ApiKeyUsageMiddleware(RequestDelegate next, IServiceProvider servic
         {
             using var scope = serviceProvider.CreateScope();
             var scopedDb = scope.ServiceProvider.GetRequiredService<IntegrationsDbContext>();
+            var scopedElevation = scope.ServiceProvider.GetService<IRlsElevationScope>();
+            using var _ = scopedElevation?.Begin(
+                RlsElevationReason.PreAuthLookup,
+                "ApiKeyUsageMiddleware.CountBlockedUsage"
+            );
             return await scopedDb
                 .Set<ApiKeyUsageLog>()
-                .Where(l => l.ApiKeyId == apiKey.Id && l.StatusCode == 429)
+                .IgnoreQueryFilters()
+                .Where(l =>
+                    l.ApiKeyId == apiKey.Id && l.TenantId == apiKey.TenantId && l.StatusCode == 429
+                )
                 .CountAsync();
         });
 
@@ -477,6 +622,11 @@ public class ApiKeyUsageMiddleware(RequestDelegate next, IServiceProvider servic
             {
                 using var scope = serviceProvider.CreateScope();
                 var scopedDb = scope.ServiceProvider.GetRequiredService<IntegrationsDbContext>();
+                var scopedElevation = scope.ServiceProvider.GetService<IRlsElevationScope>();
+                using var _ = scopedElevation?.Begin(
+                    RlsElevationReason.BackgroundJob,
+                    "ApiKeyUsageMiddleware.RecordBlockedUsage"
+                );
 
                 scopedDb
                     .Set<ApiKeyUsageLog>()
@@ -485,6 +635,7 @@ public class ApiKeyUsageMiddleware(RequestDelegate next, IServiceProvider servic
                         {
                             Id = Guid.NewGuid(),
                             ApiKeyId = apiKey.Id,
+                            TenantId = apiKey.TenantId,
                             Endpoint = requestPath,
                             Method = requestMethod,
                             StatusCode = statusCode,
@@ -516,5 +667,166 @@ public class ApiKeyUsageMiddleware(RequestDelegate next, IServiceProvider servic
                 catch { }
             }
         });
+    }
+
+    private sealed record CreatorSecurityContext(
+        IReadOnlyList<string> Roles,
+        IReadOnlyCollection<string> Permissions,
+        IReadOnlyDictionary<string, List<string>> RestrictedFields,
+        IReadOnlyDictionary<string, string> PermissionScopes
+    );
+
+    private async Task<(
+        CreatorSecurityContext? Context,
+        int? FailureStatus,
+        string? FailureError,
+        string? FailureMessage
+    )> ResolveCreatorSecurityAsync(
+        HttpContext context,
+        ApiKey apiKey,
+        IAdminPermissionCache permissionCache
+    )
+    {
+        if (!apiKey.CreatedBy.HasValue || apiKey.CreatedBy.Value == Guid.Empty)
+        {
+            return (
+                null,
+                StatusCodes.Status401Unauthorized,
+                "Unauthorized",
+                "API key is not bound to an active creator principal."
+            );
+        }
+
+        var creatorId = apiKey.CreatedBy.Value;
+        using var fallbackScope = context.RequestServices is null
+            ? serviceProvider.CreateScope()
+            : null;
+        var scopedProvider = context.RequestServices ?? fallbackScope?.ServiceProvider;
+        var rlsElevation = scopedProvider?.GetService<IRlsElevationScope>();
+
+        using var _ = rlsElevation?.Begin(
+            RlsElevationReason.PreAuthLookup,
+            "ApiKeyUsageMiddleware.ResolveCreatorSecurity"
+        );
+
+        var tenantRepo = scopedProvider?.GetService<ITenantRepository>();
+        if (
+            tenantRepo is not null
+            && !await tenantRepo.IsActiveTenantAsync(apiKey.TenantId, context.RequestAborted)
+        )
+        {
+            return (
+                null,
+                StatusCodes.Status403Forbidden,
+                "Forbidden",
+                "API key tenant is inactive or suspended."
+            );
+        }
+
+        var adminRepo = scopedProvider?.GetService<IAdminRepository>();
+        var securityService = scopedProvider?.GetService<IAdminSecurityService>();
+        if (adminRepo is not null && securityService is not null)
+        {
+            var creator = await adminRepo.GetWithRolesAsync(creatorId, context.RequestAborted);
+            if (creator is null || creator.IsDeleted || !creator.IsActive)
+            {
+                return (
+                    null,
+                    StatusCodes.Status401Unauthorized,
+                    "Unauthorized",
+                    "API key creator principal is inactive or missing."
+                );
+            }
+
+            if (creator.TenantId.HasValue)
+            {
+                if (creator.TenantId.Value != apiKey.TenantId)
+                {
+                    return (
+                        null,
+                        StatusCodes.Status403Forbidden,
+                        "Forbidden",
+                        "API key creator is not authorized for the target tenant."
+                    );
+                }
+
+                if (
+                    creator.Tenant is null
+                    || !creator.Tenant.IsActive
+                    || creator.Tenant.IsDeleted
+                    || creator.Tenant.IsSuspended
+                )
+                {
+                    return (
+                        null,
+                        StatusCodes.Status403Forbidden,
+                        "Forbidden",
+                        "API key tenant is inactive or suspended."
+                    );
+                }
+            }
+
+            var tokenData = securityService.ExtractTokenData(creator);
+            return (
+                new CreatorSecurityContext(
+                    tokenData.Roles,
+                    tokenData.Permissions,
+                    tokenData.RestrictedFields,
+                    tokenData.PermissionScopes
+                ),
+                null,
+                null,
+                null
+            );
+        }
+
+        var cachedPermissions = await permissionCache.GetPermissionsAsync(
+            creatorId,
+            context.RequestAborted
+        );
+        if (cachedPermissions is null || cachedPermissions.Count == 0)
+        {
+            return (
+                null,
+                StatusCodes.Status401Unauthorized,
+                "Unauthorized",
+                "API key creator principal permissions could not be resolved."
+            );
+        }
+
+        var cachedRoles = await permissionCache.GetRolesAsync(creatorId, context.RequestAborted)
+            ?? [];
+        var cachedRestrictedFields = await permissionCache.GetRestrictedFieldsAsync(
+            creatorId,
+            context.RequestAborted
+        ) ?? new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+        var cachedPermissionScopes = await permissionCache.GetPermissionScopesAsync(
+            creatorId,
+            context.RequestAborted
+        ) ?? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+        return (
+            new CreatorSecurityContext(
+                cachedRoles,
+                cachedPermissions,
+                cachedRestrictedFields,
+                cachedPermissionScopes
+            ),
+            null,
+            null,
+            null
+        );
+    }
+
+    private static async Task WriteErrorResponseAsync(
+        HttpContext context,
+        int statusCode,
+        string error,
+        string message
+    )
+    {
+        context.Response.StatusCode = statusCode;
+        context.Response.ContentType = "application/json";
+        await context.Response.WriteAsJsonAsync(new { error, message }, context.RequestAborted);
     }
 }

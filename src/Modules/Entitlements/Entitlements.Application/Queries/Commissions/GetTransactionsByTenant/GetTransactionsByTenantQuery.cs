@@ -2,6 +2,7 @@ using AstraFlow.Mediator;
 using Core.Application.Common;
 using Entitlements.Application.DTOs;
 using Entitlements.Application.Queries.Commissions.GetTransactionsByTenant;
+using Entitlements.Application.Abstractions;
 
 namespace Entitlements.Application.Queries.Commissions.GetTransactionsByTenant;
 
@@ -10,4 +11,9 @@ namespace Entitlements.Application.Queries.Commissions.GetTransactionsByTenant;
 /// TenantId = null means "all tenants" (super-admin only).
 /// </summary>
 public sealed record GetTransactionsByTenantQuery(string? TenantId, int Page, int PageSize)
-    : IQuery<Result<PagedResult<PaymentTransactionResponse>>>;
+    : IQuery<Result<PagedResult<PaymentTransactionResponse>>>,
+        IPlatformEntitlementsRlsRequest
+{
+    string IPlatformEntitlementsRlsRequest.RequiredPlatformPermission => "transactions.view";
+    bool IPlatformEntitlementsRlsRequest.AllowDuringDrillDown => true;
+}

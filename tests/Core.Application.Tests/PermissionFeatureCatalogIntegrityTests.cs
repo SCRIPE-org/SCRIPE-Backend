@@ -156,8 +156,6 @@ public sealed partial class PermissionFeatureCatalogIntegrityTests
         ["security.manage_settings"] =
             UnreferencedPermissionCategory.ConsolidatedIntoSiblingPermission,
         ["system.impersonate"] = UnreferencedPermissionCategory.ConsolidatedIntoSiblingPermission,
-        ["system.manage_settings"] =
-            UnreferencedPermissionCategory.ConsolidatedIntoSiblingPermission,
         ["users.reset_password"] = UnreferencedPermissionCategory.ConsolidatedIntoSiblingPermission,
         ["users.impersonate"] = UnreferencedPermissionCategory.ConsolidatedIntoSiblingPermission,
         ["users.assign_group"] = UnreferencedPermissionCategory.ConsolidatedIntoSiblingPermission,

@@ -15,7 +15,8 @@ public sealed class CrmContactDataExchangeProvider(
     ICrmPartyReadService partyReadService,
     ICrmPartyWriteFacade? partyWriteFacade = null,
     ICurrentUser? currentUser = null,
-    ICrmRecordVisibilityPolicy? visibilityPolicy = null
+    ICrmRecordVisibilityPolicy? visibilityPolicy = null,
+    IRestrictedFieldsResolver? restrictedFieldsResolver = null
 ) : IEntityDataExchangeProvider
 {
     public string EntityKey => "crm.contact";
@@ -244,7 +245,10 @@ public sealed class CrmContactDataExchangeProvider(
             partyWriteFacade,
             EntityKey,
             rows,
-            context
+            context,
+            currentUser,
+            visibilityPolicy,
+            restrictedFieldsResolver
         );
 
     public IAsyncEnumerable<IReadOnlyDictionary<string, string?>> ExportRowsAsync(

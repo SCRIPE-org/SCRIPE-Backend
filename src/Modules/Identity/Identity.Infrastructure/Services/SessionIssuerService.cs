@@ -1,6 +1,8 @@
 using AstraFlow.Mapper;
 using Core.Application.Abstractions;
 using Core.Application.Localization;
+using Core.Domain.RowLevelSecurity;
+using Core.Infrastructure.RowLevelSecurity;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
@@ -70,4 +72,7 @@ public sealed partial class SessionIssuerService : ISessionIssuerService
         _subscriptionStatusProvider = subscriptionStatusProvider;
         _accountRevocationCache = accountRevocationCache;
     }
+
+    private static IDisposable BeginPreAuthScope(string operation) =>
+        RlsElevationScope.BeginAmbient(RlsElevationReason.PreAuthLookup, operation);
 }
