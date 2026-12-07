@@ -79,6 +79,7 @@ public static class BackgroundJobsConfiguration
                 new DashboardOptions
                 {
                     Authorization = [new HangfireDashboardAuthorizationFilter()],
+                    IsReadOnlyFunc = HangfireDashboardAuthorizationFilter.IsReadOnly,
                     DashboardTitle =
                         $"{configuration["Branding:PlatformName"] ?? "SCRIPE"} Background Jobs",
                     DisplayStorageConnectionString = false,
@@ -216,7 +217,11 @@ public static class BackgroundJobsConfiguration
         var migrationConnectionString = dbOptions.GetMigrationConnectionString("Core");
         var hasDedicatedMigrationConnection =
             !string.IsNullOrWhiteSpace(migrationConnectionString)
-            && !string.Equals(migrationConnectionString, connectionString, StringComparison.Ordinal);
+            && !string.Equals(
+                migrationConnectionString,
+                connectionString,
+                StringComparison.Ordinal
+            );
         var dbProvider = dbOptions.GetModuleProvider("Core");
 
         // Never let a least-privilege runtime role (or a host configured with a separate
@@ -285,10 +290,7 @@ public static class BackgroundJobsConfiguration
                     )
             );
         }
-        else if (
-            dbProvider == DatabaseProvider.Oracle
-            && !string.IsNullOrEmpty(connectionString)
-        )
+        else if (dbProvider == DatabaseProvider.Oracle && !string.IsNullOrEmpty(connectionString))
         {
             services.AddHangfire(config =>
                 config
@@ -329,8 +331,8 @@ public static class BackgroundJobsConfiguration
         configuration.GetSection(DatabaseOptions.SectionName).Bind(dbOptions);
         if (string.IsNullOrEmpty(dbOptions.ConnectionString))
         {
-            dbOptions.ConnectionString =
-                configuration.GetConnectionString("DefaultConnection") ?? "";
+            dbOptions.ConnectionString = configuration.GetConnectionString("DefaultConnection")
+                ?? "";
         }
 
         return dbOptions;

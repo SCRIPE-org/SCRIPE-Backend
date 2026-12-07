@@ -311,7 +311,11 @@ public class ApiKeyUsageMiddleware(RequestDelegate next, IServiceProvider servic
         );
 
         var effectiveRoles = creatorSecurity
-            .Roles.Where(r => !string.IsNullOrWhiteSpace(r))
+            .Roles.Where(r =>
+                !string.IsNullOrWhiteSpace(r)
+                && !string.Equals(r, "SUPER_ADMIN", StringComparison.OrdinalIgnoreCase)
+                && !string.Equals(r, "SYSTEM_SUPER_ADMIN", StringComparison.OrdinalIgnoreCase)
+            )
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
 

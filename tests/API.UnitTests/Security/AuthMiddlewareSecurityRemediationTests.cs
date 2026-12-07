@@ -11,6 +11,8 @@ using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Application.Constants;
 using Core.Application.Localization;
+using Core.Application.RowLevelSecurity;
+using Core.Domain.RowLevelSecurity;
 using Core.Infrastructure.Database;
 using Core.Infrastructure.Services;
 using Hangfire;
@@ -622,6 +624,232 @@ public sealed class AuthMiddlewareSecurityRemediationTests
         }
     }
 
+    [Fact]
+    public async Task ApiKeyUsageMiddleware_StripsSuperAdminRoles_AndCurrentUserServiceRejectsApiKeySuperAdmin()
+    {
+        var tenantId = Guid.NewGuid();
+        var creatorId = Guid.NewGuid();
+        var rawKey = "sc_live_super_admin_creator_key";
+
+        var creator = BuildCreatorAdminGraph(
+            creatorId,
+            tenantId,
+            isActive: true,
+            isDeleted: false,
+            isProtectedSuperAdmin: false,
+            permCode: "branches.view",
+            scopeOverride: null,
+            restrictedFieldsJson: null
+        );
+        var superAdminRole = new Role
+        {
+            Id = Guid.NewGuid(),
+            NameEn = "Super Admin",
+            NameAr = "مدير عام",
+            Code = "SUPER_ADMIN",
+            Priority = 1,
+            IsActive = true,
+            IsDeleted = false,
+        };
+        var systemSuperAdminRole = new Role
+        {
+            Id = Guid.NewGuid(),
+            NameEn = "System Super Admin",
+            NameAr = "مدير النظام العام",
+            Code = "SYSTEM_SUPER_ADMIN",
+            Priority = 0,
+            IsActive = true,
+            IsDeleted = false,
+        };
+        creator.AdminRoles.Add(
+            new AdminRole
+            {
+                Id = Guid.NewGuid(),
+                AdminId = creatorId,
+                RoleId = superAdminRole.Id,
+                TenantId = tenantId,
+                Admin = creator,
+                Role = superAdminRole,
+                Tenant = creator.Tenant,
+                IsActive = true,
+                IsDeleted = false,
+            }
+        );
+        creator.AdminRoles.Add(
+            new AdminRole
+            {
+                Id = Guid.NewGuid(),
+                AdminId = creatorId,
+                RoleId = systemSuperAdminRole.Id,
+                TenantId = tenantId,
+                Admin = creator,
+                Role = systemSuperAdminRole,
+                Tenant = creator.Tenant,
+                IsActive = true,
+                IsDeleted = false,
+            }
+        );
+
+        var adminRepo = Substitute.For<IAdminRepository>();
+        adminRepo.GetWithRolesAsync(creatorId, Arg.Any<CancellationToken>()).Returns(creator);
+
+        var (db, services, cache, permCache) = await CreateApiKeyTestContextAsync(
+            tenantId: tenantId,
+            createdBy: creatorId,
+            rawKey: rawKey,
+            scopes: "branches.view",
+            configureServices: sc =>
+            {
+                sc.AddSingleton(adminRepo);
+                sc.AddSingleton<IAdminSecurityService>(new AdminSecurityService());
+            }
+        );
+        permCache
+            .GetPlatformOnlyPermissionCodesAsync(Arg.Any<CancellationToken>())
+            .Returns(new HashSet<string>(StringComparer.OrdinalIgnoreCase));
+
+        await using (db)
+        {
+            var middleware = new ApiKeyUsageMiddleware(
+                ctx =>
+                {
+                    ctx.Response.StatusCode = StatusCodes.Status200OK;
+                    return Task.CompletedTask;
+                },
+                services
+            );
+
+            var httpCtx = CreateApiKeyHttpContext(rawKey);
+            await middleware.InvokeAsync(httpCtx, db, cache, permCache);
+
+            httpCtx.Response.StatusCode.Should().Be(StatusCodes.Status200OK);
+            permCache
+                .Received(1)
+                .PrimeCache(
+                    Arg.Any<Guid>(),
+                    Arg.Is<IReadOnlyList<string>>(r =>
+                        r.Contains("CRM_SALES_REP")
+                        && !r.Any(role =>
+                            role.Equals("SUPER_ADMIN", StringComparison.OrdinalIgnoreCase)
+                            || role.Equals("SYSTEM_SUPER_ADMIN", StringComparison.OrdinalIgnoreCase)
+                        )
+                    ),
+                    Arg.Is<IReadOnlyList<string>>(p => p.Count == 1 && p[0] == "branches.view"),
+                    Arg.Any<IReadOnlyDictionary<string, List<string>>?>(),
+                    Arg.Any<IReadOnlyDictionary<string, string>?>(),
+                    false
+                );
+
+            // Belt-and-braces: even if super-admin roles were cached directly, CurrentUserService refuses IsSuperAdmin/IsSystemProtectedAdmin for API-key auth.
+            var apiKeyId = Guid.NewGuid();
+            var apiHttpContext = new DefaultHttpContext
+            {
+                User = new ClaimsPrincipal(
+                    new ClaimsIdentity(
+                        [
+                            new Claim(ClaimTypes.NameIdentifier, apiKeyId.ToString()),
+                            new Claim("admin", "true"),
+                            new Claim("tenantId", tenantId.ToString()),
+                            new Claim("auth_method", "api_key"),
+                        ],
+                        "ApiKeyAuthentication"
+                    )
+                ),
+            };
+            var accessor = Substitute.For<IHttpContextAccessor>();
+            accessor.HttpContext.Returns(apiHttpContext);
+            var spoofedPermCache = Substitute.For<IAdminPermissionCache>();
+            spoofedPermCache
+                .TryGetCachedRoles(apiKeyId, out Arg.Any<IReadOnlyList<string>>())
+                .Returns(call =>
+                {
+                    call[1] = new List<string> { "SUPER_ADMIN", "SYSTEM_SUPER_ADMIN" };
+                    return true;
+                });
+            spoofedPermCache
+                .TryGetCachedIsSystemProtectedAdmin(apiKeyId, out Arg.Any<bool>())
+                .Returns(call =>
+                {
+                    call[1] = true;
+                    return true;
+                });
+
+            var currentUserService = new CurrentUserService(
+                accessor,
+                NullLogger<CurrentUserService>.Instance,
+                Substitute.For<IIdEncryptionService>(),
+                spoofedPermCache
+            );
+
+            currentUserService.IsSuperAdmin.Should().BeFalse();
+            currentUserService.IsSystemProtectedAdmin.Should().BeFalse();
+        }
+    }
+
+    [Fact]
+    public async Task ApiKeyUsageMiddleware_UsesAndDisposesPreAuthRlsElevation_AcrossCreatorAndPlatformLookups()
+    {
+        var tenantId = Guid.NewGuid();
+        var creatorId = Guid.NewGuid();
+        var rawKey = "sc_live_rls_preauth_scope_test";
+
+        var elevation = Substitute.For<IRlsElevationScope>();
+        var disp = Substitute.For<IDisposable>();
+        elevation.Begin(Arg.Any<RlsElevationReason>(), Arg.Any<string>()).Returns(disp);
+
+        var (db, services, cache, permCache) = await CreateApiKeyTestContextAsync(
+            tenantId: tenantId,
+            createdBy: creatorId,
+            rawKey: rawKey,
+            scopes: "crm.leads.view",
+            configureServices: sc => sc.AddSingleton(elevation)
+        );
+
+        permCache
+            .GetPermissionsAsync(creatorId, Arg.Any<CancellationToken>())
+            .Returns(new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "crm.leads.view" });
+        permCache
+            .GetPlatformOnlyPermissionCodesAsync(Arg.Any<CancellationToken>())
+            .Returns(new HashSet<string>(StringComparer.OrdinalIgnoreCase));
+
+        await using (db)
+        {
+            var middleware = new ApiKeyUsageMiddleware(
+                ctx =>
+                {
+                    ctx.Response.StatusCode = StatusCodes.Status200OK;
+                    return Task.CompletedTask;
+                },
+                services
+            );
+
+            var httpCtx = CreateApiKeyHttpContext(rawKey);
+            httpCtx.RequestServices = services;
+            await middleware.InvokeAsync(httpCtx, db, cache, permCache);
+
+            httpCtx.Response.StatusCode.Should().Be(StatusCodes.Status200OK);
+            elevation
+                .Received(1)
+                .Begin(
+                    RlsElevationReason.PreAuthLookup,
+                    "ApiKeyUsageMiddleware.ResolveApiKeyByHash"
+                );
+            elevation
+                .Received(1)
+                .Begin(
+                    RlsElevationReason.PreAuthLookup,
+                    "ApiKeyUsageMiddleware.ResolveCreatorSecurity"
+                );
+            elevation
+                .Received(1)
+                .Begin(
+                    RlsElevationReason.PreAuthLookup,
+                    "ApiKeyUsageMiddleware.ResolvePlatformOnlyPermissions"
+                );
+            disp.Received(3).Dispose();
+        }
+    }
+
     // ═══════════════════════════════════════════════════════════════════════
     // 4. HangfireDashboardAuthorizationFilter — Fail-Closed All Environments
     // ═══════════════════════════════════════════════════════════════════════
@@ -821,6 +1049,86 @@ public sealed class AuthMiddlewareSecurityRemediationTests
                 .Should()
                 .BeTrue();
         }
+    }
+
+    [Theory]
+    [InlineData("Development")]
+    [InlineData("Production")]
+    public void HangfireDashboardAuthFilter_EnforcesReadOnlyForViewOnlyPermissions_AndWriteOnlyForManagersOrProtectedAdmins(
+        string environmentName
+    )
+    {
+        // Unauthenticated / tenant-bound / API-key callers stay read-only as defense-in-depth.
+        HangfireDashboardAuthorizationFilter
+            .IsReadOnly(
+                CreateDashboardContext(
+                    CreateDashboardHttpContext(environmentName, authenticated: false, null)
+                )
+            )
+            .Should()
+            .BeTrue();
+
+        var tenantViewer = CreateDashboardCurrentUser(
+            isAdmin: true,
+            isProtected: false,
+            claimTenantId: Guid.NewGuid(),
+            permissions: ["system.manage_settings"]
+        );
+        HangfireDashboardAuthorizationFilter
+            .IsReadOnly(
+                CreateDashboardContext(
+                    CreateDashboardHttpContext(environmentName, true, tenantViewer)
+                )
+            )
+            .Should()
+            .BeTrue();
+
+        // View-only platform admins can open the dashboard, but remain strictly read-only.
+        foreach (var viewPerm in new[] { "observability.view", "system_settings.view" })
+        {
+            var viewOnlyAdmin = CreateDashboardCurrentUser(
+                isAdmin: true,
+                isProtected: false,
+                permissions: [viewPerm]
+            );
+            HangfireDashboardAuthorizationFilter
+                .IsReadOnly(
+                    CreateDashboardContext(
+                        CreateDashboardHttpContext(environmentName, true, viewOnlyAdmin)
+                    )
+                )
+                .Should()
+                .BeTrue();
+        }
+
+        // System protected admins and explicit system.manage_settings holders get write access.
+        var managerAdmin = CreateDashboardCurrentUser(
+            isAdmin: true,
+            isProtected: false,
+            permissions: ["system.manage_settings"]
+        );
+        HangfireDashboardAuthorizationFilter
+            .IsReadOnly(
+                CreateDashboardContext(
+                    CreateDashboardHttpContext(environmentName, true, managerAdmin)
+                )
+            )
+            .Should()
+            .BeFalse();
+
+        var protectedAdmin = CreateDashboardCurrentUser(
+            isAdmin: true,
+            isProtected: true,
+            permissions: []
+        );
+        HangfireDashboardAuthorizationFilter
+            .IsReadOnly(
+                CreateDashboardContext(
+                    CreateDashboardHttpContext(environmentName, true, protectedAdmin)
+                )
+            )
+            .Should()
+            .BeFalse();
     }
 
     // ═══════════════════════════════════════════════════════════════════════
