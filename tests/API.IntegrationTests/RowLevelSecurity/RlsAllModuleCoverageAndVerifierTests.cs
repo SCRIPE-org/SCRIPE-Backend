@@ -17,9 +17,9 @@ using Npgsql;
 namespace API.IntegrationTests.RowLevelSecurity;
 
 /// <summary>
-/// Live PostgreSQL 18.6 verification covering all 22 SCRIPE DbContexts (377/377 protected tables),
-/// startup <see cref="RlsRuntimeRoleVerifier"/> fail-closed guards, and <see cref="RlsVerificationProbe"/>
-/// enforcement checks (including detection of Audit-mode downgrades).
+/// Live PostgreSQL 18.6 verification covering all 22 SCRIPE DbContexts (378/378 protected physical tables,
+/// including separate-table owned entities), startup <see cref="RlsRuntimeRoleVerifier"/> fail-closed guards,
+/// and <see cref="RlsVerificationProbe"/> enforcement checks (including detection of Audit-mode downgrades).
 /// </summary>
 [Collection(RlsPostgreSqlCollection.Name)]
 [Trait("Category", "RlsVerification")]
@@ -33,7 +33,7 @@ public sealed class RlsAllModuleCoverageAndVerifierTests
     }
 
     [RlsPostgreSqlFact]
-    public async Task All22Modules_All377ProtectedTables_HaveEnableForceAnd4Policies_AndHistoryLockedDown()
+    public async Task All22Modules_All378ProtectedTables_HaveEnableForceAnd4Policies_AndHistoryLockedDown()
     {
         var specsByTable = new Dictionary<(string Schema, string Table), RlsEntityPolicySpec>();
 
@@ -53,7 +53,7 @@ public sealed class RlsAllModuleCoverageAndVerifierTests
             }
         }
 
-        specsByTable.Count.Should().Be(377);
+        specsByTable.Count.Should().Be(378);
         specsByTable
             .Keys.Select(k => k.Schema)
             .Distinct()
@@ -126,6 +126,14 @@ public sealed class RlsAllModuleCoverageAndVerifierTests
             .Where(s => s is not null)
             .ToList();
         missingOrUnforced.Should().BeEmpty();
+
+        // Guard the converse: no physical table in any module schema may escape RlsPolicyRegistry discovery.
+        var untrackedDbTables = dbCatalogState
+            .Keys.Where(k => !specsByTable.ContainsKey(k))
+            .Select(k => $"{k.Schema}.{k.Table}")
+            .OrderBy(s => s, StringComparer.Ordinal)
+            .ToList();
+        untrackedDbTables.Should().BeEmpty();
 
         // Verify all 6 core.rls_* helper functions exist with SECURITY INVOKER + pinned search_path.
         await using (var fnCmd = migConn.CreateCommand())

@@ -197,6 +197,24 @@ public static class RlsProviderSqlAdapter
     }
 
     /// <summary>
+    /// Creates a parameterized <see cref="DbCommand"/> bound to the supplied connection and optional
+    /// transaction. Centralizes ADO.NET command instantiation inside the audited RLS SQL adapter.
+    /// </summary>
+    internal static DbCommand CreateTextCommand(
+        DbConnection connection,
+        string commandText,
+        DbTransaction? transaction = null
+    )
+    {
+        ArgumentNullException.ThrowIfNull(connection);
+        var cmd = connection.CreateCommand();
+        cmd.Transaction = transaction;
+        cmd.CommandType = CommandType.Text;
+        cmd.CommandText = commandText;
+        return cmd;
+    }
+
+    /// <summary>
     /// Synchronously stamps the RLS session context onto <paramref name="connection"/>
     /// (and <paramref name="transaction"/> when present) for the given provider.
     /// </summary>
@@ -213,7 +231,12 @@ public static class RlsProviderSqlAdapter
         _reentrancyDepth.Value++;
         try
         {
-            using var cmd = BuildApplyCommand(connection, transaction, provider, snapshot);
+            using var cmd = RlsProviderCommandFactory.BuildApplyCommand(
+                connection,
+                transaction,
+                provider,
+                snapshot
+            );
             cmd.ExecuteNonQuery();
         }
         finally
@@ -240,7 +263,12 @@ public static class RlsProviderSqlAdapter
         _reentrancyDepth.Value++;
         try
         {
-            await using var cmd = BuildApplyCommand(connection, transaction, provider, snapshot);
+            await using var cmd = RlsProviderCommandFactory.BuildApplyCommand(
+                connection,
+                transaction,
+                provider,
+                snapshot
+            );
             await cmd.ExecuteNonQueryAsync(cancellationToken);
         }
         finally
@@ -264,7 +292,7 @@ public static class RlsProviderSqlAdapter
         _reentrancyDepth.Value++;
         try
         {
-            using var cmd = BuildClearCommand(connection, provider);
+            using var cmd = RlsProviderCommandFactory.BuildClearCommand(connection, provider);
             if (cmd is not null)
             {
                 cmd.ExecuteNonQuery();
@@ -295,7 +323,7 @@ public static class RlsProviderSqlAdapter
         _reentrancyDepth.Value++;
         try
         {
-            await using var cmd = BuildClearCommand(connection, provider);
+            await using var cmd = RlsProviderCommandFactory.BuildClearCommand(connection, provider);
             if (cmd is not null)
             {
                 await cmd.ExecuteNonQueryAsync(cancellationToken);
@@ -304,142 +332,6 @@ public static class RlsProviderSqlAdapter
         finally
         {
             _reentrancyDepth.Value--;
-        }
-    }
-
-    private static DbCommand BuildApplyCommand(
-        DbConnection connection,
-        DbTransaction? transaction,
-        DatabaseProvider provider,
-        RlsSessionContextSnapshot snapshot
-    )
-    {
-        var cmd = connection.CreateCommand();
-        cmd.Transaction = transaction;
-        cmd.CommandType = CommandType.Text;
-
-        var platStr = snapshot.IsPlatformScope ? "true" : "false";
-        var isBypass = ShouldStampBypass(snapshot);
-        var bypassStr = isBypass ? "true" : "false";
-
-        switch (provider)
-        {
-            case DatabaseProvider.PostgreSql:
-                cmd.CommandText = PostgreSqlApplySql;
-                AddStringParameter(
-                    cmd,
-                    "@tid",
-                    snapshot.EffectiveTenantId?.ToString("D") ?? string.Empty
-                );
-                AddStringParameter(
-                    cmd,
-                    "@htid",
-                    snapshot.HomeTenantId?.ToString("D") ?? string.Empty
-                );
-                AddStringParameter(
-                    cmd,
-                    "@atids",
-                    FormatAllowedTenantIdsCsv(snapshot.AllowedTenantIds)
-                );
-                AddStringParameter(cmd, "@plat", platStr);
-                AddStringParameter(cmd, "@bypass", bypassStr);
-                break;
-
-            case DatabaseProvider.SqlServer:
-                cmd.CommandText = SqlServerApplySql;
-                AddNullableStringParameter(cmd, "@tid", snapshot.EffectiveTenantId?.ToString("D"));
-                AddNullableStringParameter(cmd, "@htid", snapshot.HomeTenantId?.ToString("D"));
-                var sqlAllowed = FormatAllowedTenantIdsCsv(snapshot.AllowedTenantIds);
-                AddNullableStringParameter(
-                    cmd,
-                    "@atids",
-                    string.IsNullOrEmpty(sqlAllowed) ? null : sqlAllowed
-                );
-                AddStringParameter(cmd, "@plat", platStr);
-                AddStringParameter(cmd, "@bypass", bypassStr);
-                break;
-
-            case DatabaseProvider.Oracle:
-                cmd.CommandText = OracleApplySql;
-                EnableOracleBindByName(cmd);
-                AddNullableStringParameter(
-                    cmd,
-                    "tid_hex",
-                    snapshot.EffectiveTenantId.HasValue
-                        ? ToOracleRaw16Hex(snapshot.EffectiveTenantId.Value)
-                        : null
-                );
-                AddNullableStringParameter(
-                    cmd,
-                    "htid_hex",
-                    snapshot.HomeTenantId.HasValue
-                        ? ToOracleRaw16Hex(snapshot.HomeTenantId.Value)
-                        : null
-                );
-                var oracleAllowed = FormatAllowedTenantIdsOracleHexCsv(snapshot.AllowedTenantIds);
-                AddNullableStringParameter(
-                    cmd,
-                    "atids_hex",
-                    string.IsNullOrEmpty(oracleAllowed) ? null : oracleAllowed
-                );
-                AddStringParameter(cmd, "plat", platStr);
-                AddStringParameter(cmd, "bypass", bypassStr);
-                break;
-
-            default:
-                throw new NotSupportedException($"Unsupported RLS database provider '{provider}'.");
-        }
-
-        return cmd;
-    }
-
-    private static DbCommand? BuildClearCommand(
-        DbConnection connection,
-        DatabaseProvider provider
-    )
-    {
-        var sql = provider switch
-        {
-            DatabaseProvider.SqlServer => SqlServerClearSql,
-            DatabaseProvider.Oracle => OracleClearSql,
-            _ => null,
-        };
-
-        if (sql is null)
-            return null;
-
-        var cmd = connection.CreateCommand();
-        cmd.CommandType = CommandType.Text;
-        cmd.CommandText = sql;
-        return cmd;
-    }
-
-    private static void AddStringParameter(DbCommand cmd, string name, string value)
-    {
-        var param = cmd.CreateParameter();
-        param.ParameterName = name;
-        param.DbType = DbType.String;
-        param.Size = Math.Max(value.Length, 1);
-        param.Value = value;
-        cmd.Parameters.Add(param);
-    }
-
-    private static void AddNullableStringParameter(DbCommand cmd, string name, string? value)
-    {
-        var param = cmd.CreateParameter();
-        param.ParameterName = name;
-        param.DbType = DbType.String;
-        param.Size = value is not null ? Math.Max(value.Length, 1) : 1;
-        param.Value = (object?)value ?? DBNull.Value;
-        cmd.Parameters.Add(param);
-    }
-
-    private static void EnableOracleBindByName(DbCommand cmd)
-    {
-        var prop = cmd.GetType().GetProperty("BindByName");
-        if (prop is not null && prop.CanWrite && prop.PropertyType == typeof(bool))
-        {
-            prop.SetValue(cmd, true);
         }
     }
 }

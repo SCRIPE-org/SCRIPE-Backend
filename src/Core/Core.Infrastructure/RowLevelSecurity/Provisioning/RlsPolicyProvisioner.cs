@@ -1,9 +1,9 @@
-using System.Data;
 using System.Data.Common;
-using System.Security.Cryptography;
-using System.Text;
 using Core.Domain.RowLevelSecurity;
 using Core.Infrastructure.Database;
+using Core.Infrastructure.RowLevelSecurity.Provisioning.Providers.Oracle;
+using Core.Infrastructure.RowLevelSecurity.Provisioning.Providers.Postgres;
+using Core.Infrastructure.RowLevelSecurity.Provisioning.Providers.SqlServer;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
@@ -21,10 +21,8 @@ namespace Core.Infrastructure.RowLevelSecurity.Provisioning;
 /// <see cref="IModel"/> metadata via <see cref="RlsPolicyRegistry"/> and executes DDL over the
 /// privileged <see cref="DatabaseOptions.MigrationConnectionString"/>.
 /// </summary>
-public sealed partial class RlsPolicyProvisioner : IRlsPolicyProvisioner
+public sealed class RlsPolicyProvisioner : IRlsPolicyProvisioner
 {
-    private const string EmptyGuidLiteral = "00000000-0000-0000-0000-000000000000";
-
     private readonly RlsPolicyRegistry _registry;
     private readonly RlsDbContextRegistry _contextRegistry;
     private readonly IOptions<DatabaseOptions> _databaseOptions;
@@ -41,10 +39,10 @@ public sealed partial class RlsPolicyProvisioner : IRlsPolicyProvisioner
     )
     {
         _registry = registry ?? throw new ArgumentNullException(nameof(registry));
-        _contextRegistry =
-            contextRegistry ?? throw new ArgumentNullException(nameof(contextRegistry));
-        _databaseOptions =
-            databaseOptions ?? throw new ArgumentNullException(nameof(databaseOptions));
+        _contextRegistry = contextRegistry
+            ?? throw new ArgumentNullException(nameof(contextRegistry));
+        _databaseOptions = databaseOptions
+            ?? throw new ArgumentNullException(nameof(databaseOptions));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
     }
 
@@ -52,9 +50,10 @@ public sealed partial class RlsPolicyProvisioner : IRlsPolicyProvisioner
     public IReadOnlyList<RlsDdlStatement> BuildBootstrapStatements(DatabaseProvider provider) =>
         provider switch
         {
-            DatabaseProvider.PostgreSql => BuildPostgresBootstrapStatements(),
-            DatabaseProvider.SqlServer => BuildSqlServerBootstrapStatements(),
-            DatabaseProvider.Oracle => BuildOracleBootstrapStatements(),
+            DatabaseProvider.PostgreSql => PostgresRlsBootstrapBuilder.BuildBootstrapStatements(),
+            DatabaseProvider.SqlServer =>
+                SqlServerRlsBootstrapAndRoleBuilder.BuildBootstrapStatements(),
+            DatabaseProvider.Oracle => OracleRlsBootstrapAndRoleBuilder.BuildBootstrapStatements(),
             _ => throw new NotSupportedException($"Unsupported RLS provider '{provider}'."),
         };
 
@@ -70,24 +69,27 @@ public sealed partial class RlsPolicyProvisioner : IRlsPolicyProvisioner
         ArgumentException.ThrowIfNullOrWhiteSpace(moduleName);
 
         var resolvedTables = _registry.ResolveAllFromModel(model, moduleName);
-        var defaultSchema =
-            resolvedTables.FirstOrDefault()?.Schema
+        var defaultSchema = resolvedTables.FirstOrDefault()?.Schema
             ?? _databaseOptions.Value.GetSchema(moduleName)
-            ?? (provider == DatabaseProvider.Oracle ? moduleName.ToUpperInvariant() : moduleName.ToLowerInvariant());
+            ?? (
+                provider == DatabaseProvider.Oracle
+                    ? moduleName.ToUpperInvariant()
+                    : moduleName.ToLowerInvariant()
+            );
 
         IReadOnlyList<RlsDdlStatement> statements = provider switch
         {
-            DatabaseProvider.PostgreSql => BuildPostgresModuleStatements(
+            DatabaseProvider.PostgreSql => PostgresRlsModuleDdlBuilder.BuildModuleStatements(
                 moduleName,
                 resolvedTables,
                 mode
             ),
-            DatabaseProvider.SqlServer => BuildSqlServerModuleStatements(
+            DatabaseProvider.SqlServer => SqlServerRlsModuleDdlBuilder.BuildModuleStatements(
                 moduleName,
                 resolvedTables,
                 mode
             ),
-            DatabaseProvider.Oracle => BuildOracleModuleStatements(
+            DatabaseProvider.Oracle => OracleRlsModuleDdlBuilder.BuildModuleStatements(
                 moduleName,
                 resolvedTables,
                 mode
@@ -119,19 +121,19 @@ public sealed partial class RlsPolicyProvisioner : IRlsPolicyProvisioner
 
         return provider switch
         {
-            DatabaseProvider.PostgreSql => BuildPostgresDevRoleSetupSql(
+            DatabaseProvider.PostgreSql => PostgresRlsDevRoleBuilder.BuildDevRoleSetupSql(
                 safeAppRole,
                 safeMigratorRole,
                 appRolePassword,
                 migratorRolePassword
             ),
-            DatabaseProvider.SqlServer => BuildSqlServerDevRoleSetupSql(
+            DatabaseProvider.SqlServer => SqlServerRlsBootstrapAndRoleBuilder.BuildDevRoleSetupSql(
                 safeAppRole,
                 safeMigratorRole,
                 appRolePassword,
                 migratorRolePassword
             ),
-            DatabaseProvider.Oracle => BuildOracleDevRoleSetupSql(
+            DatabaseProvider.Oracle => OracleRlsBootstrapAndRoleBuilder.BuildDevRoleSetupSql(
                 safeAppRole,
                 safeMigratorRole,
                 appRolePassword,
@@ -159,108 +161,21 @@ public sealed partial class RlsPolicyProvisioner : IRlsPolicyProvisioner
         var bootstrapStatements = BuildBootstrapStatements(primaryProvider);
         var errors = new List<string>();
         var moduleResults = new List<RlsModuleApplyResult>(targets.Count);
-
-        // Track which physical connection strings have already received bootstrap DDL
         var bootstrappedConnections = new HashSet<string>(StringComparer.Ordinal);
 
         foreach (var target in targets)
         {
-            var provider = dbOptions.GetModuleProvider(target.ModuleName);
-            var migrationConnStr = dbOptions.GetMigrationConnectionString(target.ModuleName);
-
-            try
-            {
-                await using var scope = serviceProvider.CreateAsyncScope();
-                var contextObj = scope.ServiceProvider.GetRequiredService(target.ContextType);
-                if (contextObj is not DbContext dbContext)
-                {
-                    throw new InvalidOperationException(
-                        $"Registered RLS context type '{target.ContextType.FullName}' for module '{target.ModuleName}' is not a DbContext."
-                    );
-                }
-
-                var plan = BuildModulePlan(dbContext.Model, target.ModuleName, provider, mode);
-
-                if (!dryRun)
-                {
-                    if (string.IsNullOrWhiteSpace(migrationConnStr))
-                    {
-                        throw new InvalidOperationException(
-                            $"No connection string or MigrationConnectionString configured for module '{target.ModuleName}'."
-                        );
-                    }
-
-                    await using var conn = CreatePrivilegedConnection(provider, migrationConnStr);
-                    await conn.OpenAsync(cancellationToken);
-
-                    if (bootstrappedConnections.Add(migrationConnStr))
-                    {
-                        var providerBootstrap = BuildBootstrapStatements(provider);
-                        await ExecuteStatementsAsync(
-                            conn,
-                            providerBootstrap,
-                            dbOptions.CommandTimeout,
-                            cancellationToken
-                        );
-                    }
-
-                    await ExecuteStatementsAsync(
-                        conn,
-                        plan.Statements,
-                        dbOptions.CommandTimeout,
-                        cancellationToken
-                    );
-                }
-
-                _logger.LogInformation(
-                    "RLS {Action} succeeded for module '{Module}' ({Provider}, Mode={Mode}): {Protected}/{Total} tables, {Statements} statements.",
-                    dryRun ? "dry-run plan" : "apply",
-                    target.ModuleName,
-                    provider,
-                    mode,
-                    plan.ProtectedTableCount,
-                    plan.ResolvedTables.Count,
-                    plan.Statements.Count
-                );
-
-                moduleResults.Add(
-                    new RlsModuleApplyResult(
-                        ModuleName: target.ModuleName,
-                        Schema: plan.Schema,
-                        Provider: provider,
-                        Mode: mode,
-                        TotalTables: plan.ResolvedTables.Count,
-                        ProtectedTables: plan.ProtectedTableCount,
-                        StatementCount: plan.Statements.Count,
-                        DryRun: dryRun,
-                        Succeeded: true,
-                        Error: null,
-                        Statements: plan.Statements
-                    )
-                );
-            }
-            catch (Exception ex)
-            {
-                var errMsg = $"[{target.ModuleName}] {ex.Message}";
-                errors.Add(errMsg);
-                _logger.LogError(ex, "RLS apply failed for module '{Module}'.", target.ModuleName);
-
-                moduleResults.Add(
-                    new RlsModuleApplyResult(
-                        ModuleName: target.ModuleName,
-                        Schema: dbOptions.GetSchema(target.ModuleName) ?? target.ModuleName.ToLowerInvariant(),
-                        Provider: provider,
-                        Mode: mode,
-                        TotalTables: 0,
-                        ProtectedTables: 0,
-                        StatementCount: 0,
-                        DryRun: dryRun,
-                        Succeeded: false,
-                        Error: ex.Message,
-                        Statements: []
-                    )
-                );
-            }
+            var result = await ApplyModuleTargetAsync(
+                serviceProvider,
+                dbOptions,
+                target,
+                mode,
+                dryRun,
+                bootstrappedConnections,
+                errors,
+                cancellationToken
+            );
+            moduleResults.Add(result);
         }
 
         return new RlsApplyResult(
@@ -344,7 +259,7 @@ public sealed partial class RlsPolicyProvisioner : IRlsPolicyProvisioner
 
             await using var conn = CreatePrivilegedConnection(provider, migrationConnStr);
             await conn.OpenAsync(cancellationToken);
-            await ExecuteStatementsAsync(
+            await RlsDdlIdentifierHelper.ExecuteStatementsAsync(
                 conn,
                 statements,
                 Math.Max(dbOptions.CommandTimeout, 60),
@@ -381,77 +296,107 @@ public sealed partial class RlsPolicyProvisioner : IRlsPolicyProvisioner
             _ => throw new NotSupportedException($"Unsupported database provider '{provider}'."),
         };
 
-    private static async Task ExecuteStatementsAsync(
-        DbConnection connection,
-        IReadOnlyList<RlsDdlStatement> statements,
-        int commandTimeoutSeconds,
+    private async Task<RlsModuleApplyResult> ApplyModuleTargetAsync(
+        IServiceProvider serviceProvider,
+        DatabaseOptions dbOptions,
+        RlsDbContextRegistration target,
+        RlsEnforcementMode mode,
+        bool dryRun,
+        HashSet<string> bootstrappedConnections,
+        List<string> errors,
         CancellationToken cancellationToken
     )
     {
-        foreach (var stmt in statements)
-        {
-            await using var cmd = connection.CreateCommand();
-            cmd.CommandType = CommandType.Text;
-            cmd.CommandText = stmt.Sql;
-            cmd.CommandTimeout = Math.Max(commandTimeoutSeconds, 60);
-            await cmd.ExecuteNonQueryAsync(cancellationToken);
-        }
-    }
+        var provider = dbOptions.GetModuleProvider(target.ModuleName);
+        var migrationConnStr = dbOptions.GetMigrationConnectionString(target.ModuleName);
 
-    /// <summary>
-    /// Computes a deterministic 8-character uppercase hexadecimal SHA-256 hash suffix for generating
-    /// compact, collision-resistant SQL Server TVF and Oracle (<c>&lt;= 30</c>-char) identifiers.
-    /// </summary>
-    internal static string ComputeDeterministicHash8(string input)
-    {
-        var bytes = SHA256.HashData(Encoding.UTF8.GetBytes(input.ToUpperInvariant()));
-        return Convert.ToHexString(bytes, 0, 4);
-    }
-
-    /// <summary>
-    /// Validates an EF Core physical SQL identifier (allowing standard letters, digits, underscores,
-    /// and up to 128 chars for SQL Server/Oracle/PostgreSQL physical names).
-    /// </summary>
-    internal static string ValidateIdentifier(string identifier, string paramName)
-    {
-        if (string.IsNullOrWhiteSpace(identifier) || identifier.Length > 128)
+        try
         {
-            throw new ArgumentException(
-                $"Invalid SQL identifier '{identifier}' (empty or exceeds 128 characters).",
-                paramName
-            );
-        }
-
-        foreach (var ch in identifier)
-        {
-            if (!(char.IsLetterOrDigit(ch) || ch == '_' || ch == '$'))
+            await using var scope = serviceProvider.CreateAsyncScope();
+            var contextObj = scope.ServiceProvider.GetRequiredService(target.ContextType);
+            if (contextObj is not DbContext dbContext)
             {
-                throw new ArgumentException(
-                    $"Unsafe character '{ch}' in SQL identifier '{identifier}'.",
-                    paramName
+                throw new InvalidOperationException(
+                    $"Registered RLS context type '{target.ContextType.FullName}' for module '{target.ModuleName}' is not a DbContext."
                 );
             }
-        }
 
-        if (char.IsDigit(identifier[0]))
-        {
-            throw new ArgumentException(
-                $"SQL identifier '{identifier}' cannot start with a digit.",
-                paramName
+            var plan = BuildModulePlan(dbContext.Model, target.ModuleName, provider, mode);
+
+            if (!dryRun)
+            {
+                if (string.IsNullOrWhiteSpace(migrationConnStr))
+                {
+                    throw new InvalidOperationException(
+                        $"No connection string or MigrationConnectionString configured for module '{target.ModuleName}'."
+                    );
+                }
+
+                await using var conn = CreatePrivilegedConnection(provider, migrationConnStr);
+                await conn.OpenAsync(cancellationToken);
+
+                if (bootstrappedConnections.Add(migrationConnStr))
+                {
+                    await RlsDdlIdentifierHelper.ExecuteStatementsAsync(
+                        conn,
+                        BuildBootstrapStatements(provider),
+                        dbOptions.CommandTimeout,
+                        cancellationToken
+                    );
+                }
+
+                await RlsDdlIdentifierHelper.ExecuteStatementsAsync(
+                    conn,
+                    plan.Statements,
+                    dbOptions.CommandTimeout,
+                    cancellationToken
+                );
+            }
+
+            _logger.LogInformation(
+                "RLS {Action} succeeded for module '{Module}' ({Provider}, Mode={Mode}): {Protected}/{Total} tables, {Statements} statements.",
+                dryRun ? "dry-run plan" : "apply",
+                target.ModuleName,
+                provider,
+                mode,
+                plan.ProtectedTableCount,
+                plan.ResolvedTables.Count,
+                plan.Statements.Count
+            );
+
+            return new RlsModuleApplyResult(
+                ModuleName: target.ModuleName,
+                Schema: plan.Schema,
+                Provider: provider,
+                Mode: mode,
+                TotalTables: plan.ResolvedTables.Count,
+                ProtectedTables: plan.ProtectedTableCount,
+                StatementCount: plan.Statements.Count,
+                DryRun: dryRun,
+                Succeeded: true,
+                Error: null,
+                Statements: plan.Statements
             );
         }
+        catch (Exception ex)
+        {
+            errors.Add($"[{target.ModuleName}] {ex.Message}");
+            _logger.LogError(ex, "RLS apply failed for module '{Module}'.", target.ModuleName);
 
-        return identifier;
+            return new RlsModuleApplyResult(
+                ModuleName: target.ModuleName,
+                Schema: dbOptions.GetSchema(target.ModuleName)
+                    ?? target.ModuleName.ToLowerInvariant(),
+                Provider: provider,
+                Mode: mode,
+                TotalTables: 0,
+                ProtectedTables: 0,
+                StatementCount: 0,
+                DryRun: dryRun,
+                Succeeded: false,
+                Error: ex.Message,
+                Statements: []
+            );
+        }
     }
-
-    internal static string QuotePg(string identifier) =>
-        $"\"{ValidateIdentifier(identifier, nameof(identifier))}\"";
-
-    internal static string QuoteSqlServer(string identifier) =>
-        $"[{ValidateIdentifier(identifier, nameof(identifier))}]";
-
-    internal static string QuoteOracle(string identifier) =>
-        $"\"{ValidateIdentifier(identifier, nameof(identifier))}\"";
-
-    internal static string EscapeSqlLiteral(string value) => value.Replace("'", "''", StringComparison.Ordinal);
 }

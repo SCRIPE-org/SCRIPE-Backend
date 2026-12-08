@@ -32,7 +32,9 @@ public sealed class RlsSessionContextAccessor : IRlsContextAccessor
     /// <inheritdoc />
     public RlsSessionContextSnapshot Capture()
     {
-        var effectiveTenantId = NormalizeGuid(_currentUser?.EffectiveTenantId ?? _currentUser?.TenantId);
+        var effectiveTenantId = NormalizeGuid(
+            _currentUser?.EffectiveTenantId ?? _currentUser?.TenantId
+        );
         var homeTenantId = NormalizeGuid(_currentUser?.ClaimTenantId);
 
         var elevationReason = _elevationScope?.CurrentReason ?? RlsElevationScope.AmbientReason;
