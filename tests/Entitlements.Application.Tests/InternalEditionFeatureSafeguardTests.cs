@@ -781,6 +781,121 @@ public sealed partial class InternalEditionFeatureSafeguardTests
         }
     }
 
+    [Fact]
+    public async Task EditionSeeder_SeedAsync_SeedsNeutralEnterpriseAndSportsEditionsIdempotently()
+    {
+        var connStr = $"Data Source=file:ed-neutral-{Guid.NewGuid():N}?mode=memory&cache=shared";
+        await using var keepAlive = new SqliteConnection(connStr);
+        await keepAlive.OpenAsync();
+
+        var options = new DbContextOptionsBuilder<PostgreSqlEntitlementsDbContext>()
+            .UseSqlite(connStr)
+            .Options;
+
+        await using (var setupDb = CreateDb(options))
+        {
+            await setupDb.Database.EnsureCreatedAsync();
+            var features = BuildAllProviderFeatureCatalog();
+            await setupDb.Features.AddRangeAsync(features.Values);
+            await setupDb.SaveChangesAsync();
+        }
+
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddScoped<EntitlementsDbContext>(_ => CreateDb(options));
+        services.AddScoped<IEntitlementsUnitOfWork, EntitlementsUnitOfWork>();
+        services.AddScoped<IEditionRepository, EditionRepository>();
+        services.AddScoped<IFeatureRepository, FeatureRepository>();
+        services.AddScoped<IEditionPriceRepository, EditionPriceRepository>();
+        services.AddScoped<IEditionCategoryRepository, EditionCategoryRepository>();
+        await using var sp = services.BuildServiceProvider();
+
+        // Double-seed to verify idempotency and preservation of sports editions
+        await EditionSeeder.SeedAsync(sp);
+        await EditionSeeder.SeedAsync(sp);
+
+        await using var verifyDb = CreateDb(options);
+        var categories = await verifyDb
+            .EditionCategories.AsNoTracking()
+            .Where(c => !c.IsDeleted)
+            .ToListAsync();
+        categories
+            .Select(c => c.Name)
+            .OrderBy(n => n, StringComparer.OrdinalIgnoreCase)
+            .Should()
+            .BeEquivalentTo(["general", "sports"]);
+
+        var editions = await verifyDb
+            .Editions.AsNoTracking()
+            .Include(e => e.EditionCategory)
+            .Include(e => e.Prices)
+            .Include(e => e.Features)
+                .ThenInclude(ef => ef.Feature)
+            .Where(e => !e.IsDeleted)
+            .ToListAsync();
+
+        editions
+            .Select(e => e.Name)
+            .OrderBy(n => n, StringComparer.OrdinalIgnoreCase)
+            .Should()
+            .BeEquivalentTo([
+                "enterprise-commerce",
+                "enterprise-core",
+                InternalTenantConstants.ScripeInternalEditionName,
+                "sports-enterprise",
+                "sports-pro",
+                "sports-starter",
+                "sports-ultra",
+            ]);
+
+        var eCore = editions.Single(e => e.Name == "enterprise-core");
+        eCore.EditionCategory?.Name.Should().Be("general");
+        eCore.IsContactSalesOnly.Should().BeTrue();
+        eCore.IsSelfServiceEnabled.Should().BeFalse();
+        eCore.AllowMonthly.Should().BeFalse();
+        eCore.AllowYearly.Should().BeFalse();
+        eCore.AllowLifetime.Should().BeFalse();
+        eCore.AllowTrial.Should().BeFalse();
+        eCore.RecommendationLabels.Should().BeNull();
+        eCore.Prices.Should().BeEmpty();
+        eCore.Features.First(f => f.Feature.Name == "CRM.Enabled").Value.Should().Be("true");
+        eCore.Features.First(f => f.Feature.Name == "Venue.Enabled").Value.Should().Be("false");
+        eCore
+            .Features.First(f => f.Feature.Name == "SportsCore.Enabled")
+            .Value.Should()
+            .Be("false");
+        eCore.Features.First(f => f.Feature.Name == "Finance.Enabled").Value.Should().Be("false");
+        eCore
+            .Features.First(f => f.Feature.Name == "CatalogPricing.Enabled")
+            .Value.Should()
+            .Be("false");
+
+        var eCommerce = editions.Single(e => e.Name == "enterprise-commerce");
+        eCommerce.EditionCategory?.Name.Should().Be("general");
+        eCommerce.FallbackEditionId.Should().Be(eCore.Id);
+        eCommerce.IsContactSalesOnly.Should().BeTrue();
+        eCommerce.IsSelfServiceEnabled.Should().BeFalse();
+        eCommerce.AllowMonthly.Should().BeFalse();
+        eCommerce.AllowYearly.Should().BeFalse();
+        eCommerce.AllowLifetime.Should().BeFalse();
+        eCommerce.AllowTrial.Should().BeFalse();
+        eCommerce.RecommendationLabels.Should().BeNull();
+        eCommerce.Prices.Should().BeEmpty();
+        eCommerce
+            .Features.First(f => f.Feature.Name == "Finance.Enabled")
+            .Value.Should()
+            .Be("true");
+        eCommerce
+            .Features.First(f => f.Feature.Name == "CatalogPricing.Enabled")
+            .Value.Should()
+            .Be("true");
+        eCommerce.Features.First(f => f.Feature.Name == "Venue.Enabled").Value.Should().Be("false");
+        eCommerce
+            .Features.First(f => f.Feature.Name == "SportsCore.Enabled")
+            .Value.Should()
+            .Be("false");
+    }
+
     private static PostgreSqlEntitlementsDbContext CreateDb(
         DbContextOptions<PostgreSqlEntitlementsDbContext> options
     ) =>

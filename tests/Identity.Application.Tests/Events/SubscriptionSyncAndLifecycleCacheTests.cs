@@ -172,7 +172,7 @@ public sealed class SubscriptionSyncAndLifecycleCacheTests
     }
 
     [Fact]
-    public async Task SubscriptionChangedEventHandler_AppliesVenuePackWithTryAdd_RespectsFalseOverrides_AndSyncsSuperAdmin()
+    public async Task SubscriptionChangedEventHandler_DoesNotSilentlyExpandVenueIntoCatalogPricingOrFinance_AndSyncsSuperAdmin()
     {
         var tenantId = Guid.NewGuid();
         var superAdminRoleId = Guid.NewGuid();
@@ -266,11 +266,11 @@ public sealed class SubscriptionSyncAndLifecycleCacheTests
 
         capturedModules.Should().NotBeNull();
         capturedModules!.Should().Contain("Venue");
-        capturedModules.Should().Contain("CatalogPricing");
+        capturedModules.Should().NotContain("CatalogPricing");
         capturedModules.Should().Contain("Identity");
         capturedModules.Should().NotContain("Finance");
         capturedFeatures!["Finance.Enabled"].Should().Be("false");
-        capturedFeatures["CatalogPricing.Enabled"].Should().Be("true");
+        capturedFeatures.Should().NotContainKey("CatalogPricing.Enabled");
 
         await roleRepo
             .Received(1)

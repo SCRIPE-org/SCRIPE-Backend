@@ -98,10 +98,8 @@ public static partial class EffectiveFeatureMapBuilder
             }
         }
 
-        // Apply canonical product-pack defaults with TryAdd AFTER edition merge and BEFORE
-        // layering TenantFeatureOverride values so explicit overrides always win.
-        FeaturePackExpansion.ApplyVenuePackDefaults(editionMerged);
-
+        // Apply explicit edition values before layering TenantFeatureOverride values so
+        // explicit overrides always retain precedence and commercial capabilities stay opt-in.
         foreach (var (name, value) in editionMerged)
             effective[name] = value;
 

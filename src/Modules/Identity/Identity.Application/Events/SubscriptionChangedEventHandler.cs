@@ -174,13 +174,10 @@ public sealed partial class SubscriptionChangedEventHandler
             }
 
             // ── GRANT PATH: Active / Trialing subscriptions ──
-            // Apply canonical pack defaults using TryAdd ONLY so explicit TenantFeatureOverrides
-            // ("false") and explicit EditionFeatures are never overwritten.
             var effectiveFeatures = new Dictionary<string, string>(
                 @event.EffectiveFeatures,
                 StringComparer.OrdinalIgnoreCase
             );
-            Core.Application.Common.FeaturePackExpansion.ApplyVenuePackDefaults(effectiveFeatures);
 
             var enabledModuleSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var kvp in effectiveFeatures)

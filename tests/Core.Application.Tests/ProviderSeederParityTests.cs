@@ -113,6 +113,10 @@ public sealed class ProviderSeederParityTests
             ["SportsEnterprise"] = EditionSeeder.GetSportsEnterpriseFeatureValues(
                 dummyFeatureLookup
             ),
+            ["EnterpriseCore"] = EditionSeeder.GetEnterpriseCoreFeatureValues(dummyFeatureLookup),
+            ["EnterpriseCommerce"] = EditionSeeder.GetEnterpriseCommerceFeatureValues(
+                dummyFeatureLookup
+            ),
             ["InternalSovereign"] = EditionSeeder.GetInternalSovereignFeatureValues(
                 dummyFeatureLookup
             ),
@@ -254,6 +258,60 @@ public sealed class ProviderSeederParityTests
                 .Should()
                 .Be("false", $"{sportsEditionKey} does not allow manager delegation grants");
         }
+    }
+
+    [Theory]
+    [InlineData("enterprise-core", false)]
+    [InlineData("enterprise-commerce", true)]
+    public void NeutralEnterpriseEditions_MustEnableHorizontalOperationsWithoutSportsOrVenue(
+        string editionKey,
+        bool expectCommerceAndFinance
+    )
+    {
+        var definedFeatures = GetAllDefinedFeatures();
+        var dummyFeatureLookup = BuildDummyFeatureLookup(definedFeatures);
+
+        var features = editionKey switch
+        {
+            "enterprise-core" => EditionSeeder.GetEnterpriseCoreFeatureValues(dummyFeatureLookup),
+            "enterprise-commerce" => EditionSeeder.GetEnterpriseCommerceFeatureValues(
+                dummyFeatureLookup
+            ),
+            _ => throw new ArgumentOutOfRangeException(nameof(editionKey)),
+        };
+
+        foreach (var ef in features)
+        {
+            ef.Feature = dummyFeatureLookup.Values.First(f => f.Id == ef.FeatureId);
+        }
+
+        var map = features.ToDictionary(f => f.Feature.Name, f => f.Value);
+
+        // Horizontal foundations + CRM remain fully active
+        map["Identity.Admins.Enabled"].Should().Be("true");
+        map["OrganizationCore.Enabled"].Should().Be("true");
+        map["PartyKernel.Enabled"].Should().Be("true");
+        map["Hrms.Enabled"].Should().Be("true");
+        map["WorkManagement.Enabled"].Should().Be("true");
+        map["CustomFields.Enabled"].Should().Be("true");
+        map["Compliance.Enabled"].Should().Be("true");
+        map["Analytics.Enabled"].Should().Be("true");
+        map["DataTransfer.Access"].Should().Be("true");
+        map["CRM.Enabled"].Should().Be("true");
+
+        // Sports & Venue remain strictly disabled
+        map["Venue.Enabled"].Should().Be("false");
+        map["Venue.GuestExperience.Enabled"].Should().Be("false");
+        map["Academy.Enabled"].Should().Be("false");
+        map["SportsCore.Enabled"].Should().Be("false");
+        map["FootballIntelligence.Enabled"].Should().Be("false");
+
+        var expectedCommerce = expectCommerceAndFinance ? "true" : "false";
+        map["CatalogPricing.Enabled"].Should().Be(expectedCommerce);
+        map["CatalogPricing.DynamicRules.Enabled"].Should().Be(expectedCommerce);
+        map["CatalogPricing.TaxesDiscounts.Enabled"].Should().Be(expectedCommerce);
+        map["Finance.Enabled"].Should().Be(expectedCommerce);
+        map["Finance.OnlineGateways.Enabled"].Should().Be(expectedCommerce);
     }
 
     [Fact]

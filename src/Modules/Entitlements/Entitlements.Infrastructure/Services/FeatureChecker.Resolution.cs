@@ -93,10 +93,9 @@ public sealed partial class FeatureChecker
                 StringComparer.OrdinalIgnoreCase
             );
 
-            // Build merged edition features from all active subscriptions and apply canonical pack defaults
+            // Build merged edition features from all active subscriptions without implicit cross-module pack expansion
             // Merge rule: Boolean = OR (true wins), Numeric = MAX, String = first subscription wins
             var editionFeatureMap = MergeSubscriptionFeatures(subscriptions);
-            Core.Application.Common.FeaturePackExpansion.ApplyVenuePackDefaults(editionFeatureMap);
 
             // Apply resolution chain for each feature
             foreach (var feature in allFeatures)
