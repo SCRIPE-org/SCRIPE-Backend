@@ -332,4 +332,20 @@ public static class ErrorCodes
 
     /// <summary>Stripe subscription cancellation failed</summary>
     public const string BillingCancelFailed = "BILLING_CANCEL_FAILED";
+
+    // ──────────────────────────────────────────────
+    //  Commercial Settlement
+    // ──────────────────────────────────────────────
+
+    /// <summary>Native SCRIPE Finance settlement is not deployed or enabled for this tenant</summary>
+    public const string CommercialNativeFinanceUnavailable =
+        "COMMERCIAL_NATIVE_FINANCE_UNAVAILABLE";
+
+    /// <summary>External settlement cannot be used while native SCRIPE Finance is active for this tenant</summary>
+    public const string CommercialExternalSettlementConflict =
+        "COMMERCIAL_EXTERNAL_SETTLEMENT_CONFLICT";
+
+    /// <summary>Free non-commercial settlement is only permitted when the total amount is zero</summary>
+    public const string CommercialFreeSettlementRequiresZeroTotal =
+        "COMMERCIAL_FREE_SETTLEMENT_REQUIRES_ZERO_TOTAL";
 }
