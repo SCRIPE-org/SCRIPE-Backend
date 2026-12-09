@@ -55,5 +55,19 @@ public class PriceQuoteConfiguration : IEntityTypeConfiguration<PriceQuote>
         builder.Property(e => e.ExpiresAtUtc).IsRequired();
         // Architecture Map Â§13.1: PriceQuote index (ExpiresAtUtc, Status) — the quote-expiry sweep.
         builder.HasIndex(e => new { e.ExpiresAtUtc, e.Status });
+
+        builder.Property(e => e.BranchId).IsRequired(false);
+        builder.Property(e => e.SiteId).IsRequired(false);
+        builder.Property(e => e.DepartmentId).IsRequired(false);
+        builder.Property(e => e.FacilityResourceProfileId).IsRequired(false);
+        builder.Property(e => e.SourceEntityTypeKey).HasMaxLength(128).IsRequired(false);
+        builder.Property(e => e.SourceEntityId).IsRequired(false);
+        builder.HasIndex(e => new { e.TenantId, e.BranchId });
+        builder.HasIndex(e => new
+        {
+            e.TenantId,
+            e.SourceEntityTypeKey,
+            e.SourceEntityId,
+        });
     }
 }

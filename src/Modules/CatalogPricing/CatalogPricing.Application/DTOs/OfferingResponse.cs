@@ -14,5 +14,12 @@ public sealed record OfferingResponse(
     DateTime? PublishedAtUtc,
     DateTime? RetiredAtUtc,
     DateTime CreatedAt,
-    DateTime? ModifiedAt
+    DateTime? ModifiedAt,
+    decimal? ActiveUnitPrice = null,
+    string? ActiveCurrencyCode = null,
+    string? TaxCategoryId = null,
+    string? BranchId = null,
+    string? SiteId = null,
+    string? DepartmentId = null,
+    string? SchedulableResourceId = null
 );

@@ -13,14 +13,19 @@ namespace CatalogPricing.Application.Commands;
 /// </summary>
 public sealed record CalculatePriceQuoteCommand(
     string OfferingId,
-    string SchedulableResourceId,
+    string? SchedulableResourceId,
     string PartyId,
     int Quantity,
     DateTime RequestedStartUtc,
     DateTime RequestedEndUtc,
     string CurrencyCode,
     DateTime ExpiresAtUtc,
-    string IdempotencyKey = ""
+    string IdempotencyKey = "",
+    string? BranchId = null,
+    string? SiteId = null,
+    string? DepartmentId = null,
+    string? SourceEntityTypeKey = null,
+    string? SourceEntityId = null
 ) : ICommand<PriceQuoteResponse>, IRequireFeature, IIdempotentCommand
 {
     public string IdempotencyKey { get; init; } =

@@ -144,15 +144,6 @@ public static class ModuleRegistration
             );
         }
 
-        if (catalogPricingActive && !venueActive)
-        {
-            throw new InvalidOperationException(
-                "FATAL: CatalogPricing module is active but Venue is not. "
-                    + "CatalogPricingOperationalScopeGuard requires Venue's IFacilityResourceProfileReader. "
-                    + $"Add \"Venue\" to Architecture:ServerRoles:{rawModuleName}:Services, or run monolith."
-            );
-        }
-
         if (financeActive && !catalogPricingActive)
         {
             throw new InvalidOperationException(
@@ -444,11 +435,6 @@ public class DynamicModuleName
                 _activeServices.Add("PartyKernel");
                 // CreateVenueProfileCommandHandler requires OrganizationCore's ISiteReader.
                 _activeServices.Add("OrganizationCore");
-            }
-            else if (rawName.Equals("CatalogPricing", StringComparison.OrdinalIgnoreCase))
-            {
-                // CatalogPricingOperationalScopeGuard requires Venue's IFacilityResourceProfileReader.
-                _activeServices.Add("Venue");
             }
             else if (rawName.Equals("Finance", StringComparison.OrdinalIgnoreCase))
             {

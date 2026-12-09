@@ -1,5 +1,4 @@
 using System.Reflection;
-using AstraFlow.Mapper;
 using CatalogPricing.Application.Authorization;
 using CatalogPricing.Application.Services;
 using Core.Application.Abstractions;
@@ -8,7 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace CatalogPricing.Application;
 
 /// <summary>
-/// CatalogPricing Application layer DI registration
+/// CatalogPricing Application layer DI registration.
 /// </summary>
 public static class DependencyInjection
 {
@@ -25,12 +24,14 @@ public static class DependencyInjection
             sp.GetRequiredService<PriceSnapshotCaptureService>()
         );
         services.AddScoped<CatalogPricingOperationalScopeGuard>();
+        services.AddSingleton<IEntityTypeCatalog, CatalogPricingEntityTypeCatalog>();
+        services.AddScoped<IEntityExistenceChecker, CatalogPricingEntityExistenceChecker>();
 
         return services;
     }
 
     /// <summary>
-    /// Get assembly for SCRIPE mediator registration
+    /// Get assembly for AstraFlow mediator registration.
     /// </summary>
     public static Assembly GetAssembly() => typeof(DependencyInjection).Assembly;
 }

@@ -34,4 +34,11 @@ public class PriceSnapshot : AuditableEntity<Guid>, ITenantAwareEntity
     public DateTime CapturedAtUtc { get; set; }
     public DateTime? BoundAtUtc { get; set; }
     public Guid? BoundByActorId { get; set; }
+
+    public Guid? BranchId { get; set; }
+    public Guid? SiteId { get; set; }
+    public Guid? DepartmentId { get; set; }
+    public Guid? FacilityResourceProfileId { get; set; }
+    public string? SourceEntityTypeKey { get; set; }
+    public Guid? SourceEntityId { get; set; }
 }

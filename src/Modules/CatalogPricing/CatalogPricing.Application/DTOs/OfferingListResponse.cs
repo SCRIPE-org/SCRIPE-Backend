@@ -9,5 +9,11 @@ public sealed record OfferingListResponse(
     string Name,
     string Status,
     string DefaultCurrencyCode,
-    string PricingUnit
+    string PricingUnit,
+    decimal? ActiveUnitPrice = null,
+    string? ActiveCurrencyCode = null,
+    string? BranchId = null,
+    string? SiteId = null,
+    string? DepartmentId = null,
+    string? SchedulableResourceId = null
 );

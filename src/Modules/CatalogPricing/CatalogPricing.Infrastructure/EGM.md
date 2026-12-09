@@ -8,7 +8,7 @@ Multi-provider EF Core persistence (`catalogpricing` schema), `ICatalogPricingCo
 - **Persistence (`./Persistence/`)**: `CatalogPricingDbContext` (`ModuleName = "CatalogPricing"`, `Schema = "catalogpricing"`, `IncludeOutboxInMigrations = true`, `ApplyTenantFilters`), `ProviderDbContexts.cs`, `CatalogPricingUnitOfWork`, 15 repositories under `./Persistence/Repositories/`, entity configurations under `./Persistence/Configurations/`, seeders
 - **Cross-Module Contract (`./Services/`)**: `CatalogPricingContract` (implements `Core.Application.Abstractions.ICatalogPricingContract`)
 - **Background Jobs (`./BackgroundJobs/`)**: `CatalogPricingSoftDeleteCleanupJob`, `PriceQuoteExpiryJob`
-- **Providers (`./Providers/`)**: `CatalogPricingFeatureProvider` (`CatalogPricing.Enabled`, `CatalogPricing.DynamicRules.Enabled`, `CatalogPricing.TaxesDiscounts.Enabled`), `CatalogPricingPermissionProvider`, `CatalogPricingMenuProvider`
+- **Providers (`./Providers/`)**: `CatalogPricingFeatureProvider` (`CatalogPricing.Enabled`, `CatalogPricing.DynamicRules.Enabled`, `CatalogPricing.TaxesDiscounts.Enabled`), `CatalogPricingPermissionProvider`, `CatalogPricingMenuProvider` (sovereign `"catalog-pricing"` workspace `/catalog-pricing`, `/catalog-pricing/offerings`, `/catalog-pricing/quotes`)
 
 ## Invariants
 - **Multi-Tenant DB-RLS Isolation Contract (`catalogpricing` schema, `CatalogPricingDbContext`, 18/18 RLS-protected)**:

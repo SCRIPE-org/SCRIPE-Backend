@@ -4,12 +4,13 @@
 AstraFlow CQRS commands, queries, operational scope guard, and price snapshot capture services for CatalogPricing (`net10.0`).
 
 ## Interface
-- **DI Registration (`./DependencyInjection.cs`)**: `AddCatalogPricingApplication` (registers `PriceSnapshotCaptureService` as both `IPriceSnapshotCaptureService` and `IPriceSnapshotFinanceReader`, plus `CatalogPricingOperationalScopeGuard`), `GetAssembly()`
+- **DI Registration (`./DependencyInjection.cs`)**: `AddCatalogPricingApplication` (registers `PriceSnapshotCaptureService` as both `IPriceSnapshotCaptureService` and `IPriceSnapshotFinanceReader`, `CatalogPricingOperationalScopeGuard`, `CatalogPricingEntityTypeCatalog` as `IEntityTypeCatalog`, and `CatalogPricingEntityExistenceChecker` as `IEntityExistenceChecker`), `GetAssembly()`
 - **Abstractions (`./Abstractions/`)**: `ICatalogPricingUnitOfWork`
-- **Authorization (`./Authorization/`)**: `CatalogPricingOperationalScopeGuard`
-- **Commands (`./Commands/`)**: `CalculatePriceQuoteCommand` (+ handler/validator), `OverridePriceQuoteCommand` (+ handler/validator), `ConfigureResourceRentalPriceCommand` (+ handler/validator), `CreateTaxCategoryCommand` (+ handler/validator)
-- **Queries (`./Queries/`)**: `GetResourceRentalPriceConfigurationQuery` (+ handler), `GetTaxCategoriesQuery` (+ handler)
-- **Services (`./Services/`)**: `PriceSnapshotCaptureService`
+- **Authorization (`./Authorization/`)**: `CatalogPricingOperationalScopeGuard` (primary OrganizationCore `BranchId`/`SiteId`/`DepartmentId`, optional Venue `IFacilityResourceProfileReader?`, fail-closed null scope unless `HasTenantWideScopeAsync`)
+- **Commands (`./Commands/`)**: `CreateOfferingCommand`, `PublishOfferingCommand`, `CalculatePriceQuoteCommand`, `OverridePriceQuoteCommand`, `ConfigureResourceRentalPriceCommand`, `CreateTaxCategoryCommand`
+- **Queries (`./Queries/`)**: `GetOfferingsQuery`, `GetOfferingByIdQuery`, `GetPriceQuotesQuery`, `GetPriceQuoteByIdQuery`, `GetResourceRentalPriceConfigurationQuery`, `GetTaxCategoriesQuery`
+- **Services (`./Services/`)**: `PriceSnapshotCaptureService`, `CatalogPricingEntityExistenceChecker`
+- **Entity Catalog (`./CatalogPricingEntityTypeCatalog.cs`)**: Registers `catalog-pricing.offering`, `catalog-pricing.price-quote`, and `catalog-pricing.price-snapshot` in `IEntityTypeRegistry`
 - **DTOs (`./DTOs/`)**: 13 request/response contracts for quotes, overrides, resource rental pricing, and tax categories
 
 ## Invariants
