@@ -195,9 +195,10 @@ public sealed partial class OperationalScopeAccessResolver
             .Select(g => g.TargetId)
             .ToHashSet();
 
-        // Empty CompositePersonnelDirectoryReader registered by Core before Slice 3.3 must not
-        // shadow IStaffReader in live DI; once any IPersonnelDirectorySource exists, never fall
-        // back to IStaffReader so Hrms.Enabled=false cannot bypass feature gating.
+        // Empty CompositePersonnelDirectoryReader registered by Core without registered personnel
+        // directory sources must not shadow IStaffReader in live DI; once any
+        // IPersonnelDirectorySource exists, never fall back to IStaffReader so Hrms.Enabled=false
+        // cannot bypass feature gating.
         var activePersonnelReader =
             _personnelReader is not null
             && (
