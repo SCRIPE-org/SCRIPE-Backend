@@ -122,7 +122,7 @@ public sealed partial class MoveLeadStageCommandHandler
         var hasManagerApproval =
             _currentUser.IsSystemProtectedAdmin
             || _currentUser.HasPermission("crm.opportunities.stage.override")
-            || _currentUser.HasPermission("crm.leads.approve");
+            || _currentUser.HasPermission("crm.approvals.decide");
 
         var evalContext = new WorkflowEvaluationContext(
             CurrentStageKey: currentStageKey,

@@ -16,7 +16,9 @@ public sealed partial class MoveOpportunityStageCommandHandler
         CrmPipelineStage? currentStage,
         CrmPipelineStage targetStage,
         bool hasConfiguredTransitions = false,
-        bool hasDealContactRole = false
+        bool hasDealContactRole = false,
+        bool requireVerifiedPartyOnProposal = true,
+        bool allowAdvisoryGateBypass = false
     )
     {
         var isTargetLost = string.Equals(
@@ -30,6 +32,12 @@ public sealed partial class MoveOpportunityStageCommandHandler
             return null;
         }
 
+        var isTargetDone = string.Equals(
+            targetStage.StatusCategory,
+            "done",
+            StringComparison.OrdinalIgnoreCase
+        );
+
         var requiresVerifiedParty = hasConfiguredTransitions
             ? targetStage.RequiresVerifiedParty()
             : targetStage.RequiresVerifiedParty(
@@ -39,12 +47,21 @@ public sealed partial class MoveOpportunityStageCommandHandler
                     ?.SortOrder
             );
 
-        if (requiresVerifiedParty && !opportunity.PartyId.HasValue)
+        if (
+            requiresVerifiedParty
+            && (isTargetDone || requireVerifiedPartyOnProposal)
+            && !opportunity.PartyId.HasValue
+        )
         {
             return Error.Validation(
                 "CRM_OPPORTUNITY_PARTY_REQUIRED",
                 "A verified Customer Account or Contact must be linked before advancing to Proposal, closing Won, or requesting fulfillment."
             );
+        }
+
+        if (allowAdvisoryGateBypass && !isTargetDone)
+        {
+            return null;
         }
 
         var isForwardToDone =

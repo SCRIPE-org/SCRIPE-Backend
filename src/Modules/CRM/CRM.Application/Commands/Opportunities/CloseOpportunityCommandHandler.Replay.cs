@@ -44,7 +44,12 @@ public sealed partial class CloseOpportunityCommandHandler
                 );
             }
 
-            if (string.IsNullOrWhiteSpace(request.CloseNotes))
+            var tenantSettings =
+                _settingsRepository != null
+                    ? await _settingsRepository.GetOrCreateTenantSettingsAsync(tenantId, ct)
+                    : null;
+            var requireCloseNotes = tenantSettings?.RequireCloseNotesOnWin ?? true;
+            if (requireCloseNotes && string.IsNullOrWhiteSpace(request.CloseNotes))
             {
                 return Error.Validation(
                     "CRM_VALIDATION_FAILED",
@@ -66,7 +71,9 @@ public sealed partial class CloseOpportunityCommandHandler
                 targetExistingTenantId = decryptedTenant.Value;
             }
 
-            var closeNotes = request.CloseNotes.Trim();
+            var closeNotes = string.IsNullOrWhiteSpace(request.CloseNotes)
+                ? string.Empty
+                : request.CloseNotes.Trim();
 
             if (_activityRepository != null)
             {

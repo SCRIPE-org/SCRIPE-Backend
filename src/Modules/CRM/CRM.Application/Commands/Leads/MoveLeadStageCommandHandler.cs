@@ -89,7 +89,6 @@ public sealed partial class MoveLeadStageCommandHandler
             !_currentUser.IsSystemProtectedAdmin
             && !_currentUser.HasPermission("crm.leads.update")
             && !_currentUser.HasPermission("crm.leads.qualify")
-            && !_currentUser.HasPermission("crm.leads.convert")
         )
         {
             return Error.Forbidden(

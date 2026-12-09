@@ -82,6 +82,7 @@ public partial class IdentityDevDataSeeder
                     RoleId = role.Id,
                     PermissionId = x.Id,
                     ScopeOverride = "own_tenant",
+                    RecordScope = ResolveTemplateRecordScope(persona.RoleSuffix, x),
                     RestrictedFieldsJson =
                         isSalesRep
                         && x.Resource.Equals(
@@ -101,33 +102,51 @@ public partial class IdentityDevDataSeeder
                 await context.SaveChangesAsync(ct);
             }
 
-            if (isSalesRep)
+            if (
+                isSalesRep
+                || persona.RoleSuffix.StartsWith("CRM_", StringComparison.OrdinalIgnoreCase)
+            )
             {
-                var existingSalesPerms = await context
+                var existingRolePerms = await context
                     .RolePermissions.IgnoreQueryFilters()
                     .Where(rp => rp.RoleId == role.Id)
                     .ToListAsync(ct);
                 var modified = false;
-                foreach (var rp in existingSalesPerms)
+                foreach (var rp in existingRolePerms)
                 {
                     var perm = eligible.FirstOrDefault(p => p.Id == rp.PermissionId);
+                    if (perm == null)
+                    {
+                        continue;
+                    }
+
+                    var targetScope = ResolveTemplateRecordScope(persona.RoleSuffix, perm);
                     if (
-                        perm != null
-                        && perm.Resource.Equals(
-                            "crm.opportunities",
+                        targetScope != null
+                        && !string.Equals(
+                            rp.RecordScope,
+                            targetScope,
                             StringComparison.OrdinalIgnoreCase
                         )
                     )
                     {
-                        if (
-                            rp.RestrictedFieldsJson
-                            != "[\"estimatedAmount\",\"closeNotes\",\"approvalEvidenceRef\"]"
+                        rp.RecordScope = targetScope;
+                        modified = true;
+                    }
+
+                    if (
+                        isSalesRep
+                        && perm.Resource.Equals(
+                            "crm.opportunities",
+                            StringComparison.OrdinalIgnoreCase
                         )
-                        {
-                            rp.RestrictedFieldsJson =
-                                "[\"estimatedAmount\",\"closeNotes\",\"approvalEvidenceRef\"]";
-                            modified = true;
-                        }
+                        && rp.RestrictedFieldsJson
+                            != "[\"estimatedAmount\",\"closeNotes\",\"approvalEvidenceRef\"]"
+                    )
+                    {
+                        rp.RestrictedFieldsJson =
+                            "[\"estimatedAmount\",\"closeNotes\",\"approvalEvidenceRef\"]";
+                        modified = true;
                     }
                 }
                 if (modified)
@@ -209,5 +228,26 @@ public partial class IdentityDevDataSeeder
                 await context.SaveChangesAsync(ct);
             }
         }
+    }
+
+    private static string? ResolveTemplateRecordScope(string roleSuffix, Permission perm)
+    {
+        var isRead =
+            perm.Action.Equals("read", StringComparison.OrdinalIgnoreCase)
+            || perm.Action.Equals("view", StringComparison.OrdinalIgnoreCase);
+
+        return roleSuffix switch
+        {
+            "CRM_MANAGER" or "CRM_OPS_ADMIN" or "CRM_EXEC_VIEWER" => "tenant_all",
+            "CRM_SALES_MANAGER" => "managed_teams",
+            "CRM_SALES_REP_COLLAB" => isRead ? "tenant_all" : "own",
+            "CRM_SALES_REP_TEAM" => isRead ? "team" : "own",
+            "CRM_SALES_REP_PRIVATE" or "CRM_SALES_REP" =>
+                perm.Resource.Equals("crm.accounts", StringComparison.OrdinalIgnoreCase)
+                || perm.Resource.Equals("crm.contacts", StringComparison.OrdinalIgnoreCase)
+                    ? (isRead ? "team" : "own")
+                    : "own",
+            _ => null,
+        };
     }
 }

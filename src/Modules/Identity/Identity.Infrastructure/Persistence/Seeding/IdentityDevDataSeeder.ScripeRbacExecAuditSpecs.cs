@@ -13,8 +13,8 @@ public partial class IdentityDevDataSeeder
             analytics.view_children audit.view branches.view business-units.view
             catalog-pricing.calculate-quote.view catalog-pricing.view-commercials.view
             compliance_dashboard.view compliance_regulations.view compliance_reports.view
-            crm.accounts.read crm.contacts.read crm.leads.read crm.opportunities.close
-            crm.opportunities.read crm.opportunities.reopen crm.opportunities.stage.override
+            crm.accounts.read crm.activities.read crm.approvals.decide crm.contacts.read
+            crm.leads.read crm.opportunities.read
             crm.overview.read crm.pipelines.read crm.reports.export crm.reports.read
             dashboard.view departments.view facilities.view finance.payments.view
             finance.receivables.view legal-entities.view notifications.view parties.view

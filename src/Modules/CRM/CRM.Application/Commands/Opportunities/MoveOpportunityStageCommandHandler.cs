@@ -39,6 +39,7 @@ public sealed partial class MoveOpportunityStageCommandHandler
     private readonly ICrmContactPartyRefRepository? _contactPartyRefRepository;
     private readonly ICrmTenantUserLookupReader? _tenantUserLookupReader;
     private readonly ICrmFollowUpTaskService? _followUpTaskService;
+    private readonly ICrmSettingsRepository? _settingsRepository;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="MoveOpportunityStageCommandHandler"/> class.
@@ -58,7 +59,8 @@ public sealed partial class MoveOpportunityStageCommandHandler
         ICrmPartyReadService? partyReadService = null,
         ICrmContactPartyRefRepository? contactPartyRefRepository = null,
         ICrmTenantUserLookupReader? tenantUserLookupReader = null,
-        ICrmFollowUpTaskService? followUpTaskService = null
+        ICrmFollowUpTaskService? followUpTaskService = null,
+        ICrmSettingsRepository? settingsRepository = null
     )
     {
         _opportunityRepository = opportunityRepository;
@@ -76,6 +78,7 @@ public sealed partial class MoveOpportunityStageCommandHandler
         _contactPartyRefRepository = contactPartyRefRepository;
         _tenantUserLookupReader = tenantUserLookupReader;
         _followUpTaskService = followUpTaskService;
+        _settingsRepository = settingsRepository;
     }
 
     /// <summary>
@@ -235,13 +238,32 @@ public sealed partial class MoveOpportunityStageCommandHandler
             opportunity.Id,
             ct
         );
+        var tenantSettings =
+            _settingsRepository != null
+                ? await _settingsRepository.GetOrCreateTenantSettingsAsync(tenantId.Value, ct)
+                : null;
+        var requireVerifiedPartyOnProposal =
+            tenantSettings?.RequireVerifiedPartyOnProposal ?? true;
+        var isAdvisoryStageGates = string.Equals(
+            tenantSettings?.StageGateStrictness,
+            "advisory",
+            StringComparison.OrdinalIgnoreCase
+        );
+        var canBypassAdvisoryGates =
+            isAdvisoryStageGates
+            && (
+                _currentUser.IsSystemProtectedAdmin
+                || _currentUser.HasPermission("crm.opportunities.stage.override")
+            );
         var gateError = ValidateStageExitGates(
             opportunity,
             stages,
             currentStage,
             targetStage,
             hasConfiguredTransitions,
-            hasDealContactRole: dealContactRoles.Count > 0
+            hasDealContactRole: dealContactRoles.Count > 0,
+            requireVerifiedPartyOnProposal: requireVerifiedPartyOnProposal,
+            allowAdvisoryGateBypass: canBypassAdvisoryGates
         );
         if (gateError is not null)
         {
