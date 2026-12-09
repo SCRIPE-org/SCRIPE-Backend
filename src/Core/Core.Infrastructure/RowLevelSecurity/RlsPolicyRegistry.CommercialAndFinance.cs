@@ -115,15 +115,17 @@ internal static class RlsCommercialAndFinanceManifest
             "SignupWelcomeContent"
         );
 
-        // FINANCE (7 domain entities + 3 shared = 10)
+        // FINANCE (9 domain entities + 3 shared = 12)
         builder.Hybrid(
             "Finance",
             "CustomerInvoice",
             "CustomerInvoiceAdjustment",
             "CustomerInvoiceLine",
             "PaymentAllocation",
+            "PaymentAllocationLine",
             "PaymentReceipt",
             "PaymentRefund",
+            "PaymentRefundLine",
             "RecordedPayment"
         );
 

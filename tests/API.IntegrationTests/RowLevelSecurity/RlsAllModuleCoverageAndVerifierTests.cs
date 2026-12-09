@@ -17,7 +17,7 @@ using Npgsql;
 namespace API.IntegrationTests.RowLevelSecurity;
 
 /// <summary>
-/// Live PostgreSQL 18.6 verification covering all 22 SCRIPE DbContexts (378/378 protected physical tables,
+/// Live PostgreSQL 18.6 verification covering all 22 SCRIPE DbContexts (380/380 protected physical tables,
 /// including separate-table owned entities), startup <see cref="RlsRuntimeRoleVerifier"/> fail-closed guards,
 /// and <see cref="RlsVerificationProbe"/> enforcement checks (including detection of Audit-mode downgrades).
 /// </summary>
@@ -33,7 +33,7 @@ public sealed class RlsAllModuleCoverageAndVerifierTests
     }
 
     [RlsPostgreSqlFact]
-    public async Task All22Modules_All378ProtectedTables_HaveEnableForceAnd4Policies_AndHistoryLockedDown()
+    public async Task All22Modules_All380ProtectedTables_HaveEnableForceAnd4Policies_AndHistoryLockedDown()
     {
         var specsByTable = new Dictionary<(string Schema, string Table), RlsEntityPolicySpec>();
 
@@ -53,7 +53,7 @@ public sealed class RlsAllModuleCoverageAndVerifierTests
             }
         }
 
-        specsByTable.Count.Should().Be(378);
+        specsByTable.Count.Should().Be(380);
         specsByTable
             .Keys.Select(k => k.Schema)
             .Distinct()

@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore.Metadata;
 namespace Core.Infrastructure.RowLevelSecurity;
 
 /// <summary>
-/// Central declarative Row-Level Security manifest classifying all 378 EF Core mapped physical tables
+/// Central declarative Row-Level Security manifest classifying all 380 EF Core mapped physical tables
 /// across all 22 SCRIPE DbContexts (Core + 21 Modules), including separate-table owned entities
 /// (<c>OwnsMany</c> and <c>OwnsOne().ToTable(...)</c>), and resolving physical table/column identifiers
 /// directly from compiled provider EF Core <see cref="IModel"/> metadata.
@@ -69,7 +69,7 @@ public sealed class RlsPolicyRegistry
     });
 
     /// <summary>
-    /// Gets the complete declarative manifest of all 378 mapped physical table RLS specifications
+    /// Gets the complete declarative manifest of all 380 mapped physical table RLS specifications
     /// across all 22 DbContexts (including per-module shared infrastructure and separate-table owned entities).
     /// </summary>
     public IReadOnlyList<RlsEntityPolicySpec> AllSpecs => LazyAllSpecs.Value;

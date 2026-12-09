@@ -10,7 +10,7 @@ Multi-provider EF Core persistence (`finance` schema), `IFinanceContract` and `I
 - **Background Jobs (`./BackgroundJobs/`)**: `FinanceSoftDeleteCleanupJob`
 
 ## Invariants
-- **Multi-Tenant DB-RLS Isolation Contract (`finance` schema, `FinanceDbContext`, 12 mapped entities total, 10/12 DB-RLS protected pending `PaymentAllocationLine` and `PaymentRefundLine` policy registration)**:
+- **Multi-Tenant DB-RLS Isolation Contract (`finance` schema, `FinanceDbContext`, 12 mapped entities total, 12/12 DB-RLS protected)**:
   - **`HybridStrict` (9, nullable `Guid? TenantId`)**: `CustomerInvoice` (`customer_invoices`), `CustomerInvoiceLine` (`customer_invoice_lines`), `CustomerInvoiceAdjustment` (`customer_invoice_adjustments`), `RecordedPayment` (`recorded_payments`), `PaymentAllocation` (`payment_allocations`), `PaymentAllocationLine` (`payment_allocation_lines`), `PaymentReceipt` (`payment_receipts`), `PaymentRefund` (`payment_refunds`), `PaymentRefundLine` (`payment_refund_lines`) — DB-RLS enforces `(is_platform AND tenant_id IS NULL) OR (current_tenant_id IS NOT NULL AND tenant_id = current_tenant_id)` on `USING` and `WITH CHECK`.
   - **Shared Infrastructure (3)**: `OutboxMessage` (`outbox_messages`, `OutboxWriteAppend`), `InboxMessage` (`inbox_messages`, `PlatformOnly`), `ModuleIdempotencyReceipt` (`idempotency_receipts`, `PlatformInfraTenantScoped` with `Guid.Empty` platform sentinel).
   - **Pre-Auth Lookup Surface**: `finance.customer_invoices` and `finance.recorded_payments` are read during token-authenticated guest booking lookups (`GuestBookingsController` / `GetGuestReservationViewQueryHandler` via `FinanceReservationSummaryReader`) under scoped `RlsElevationReason.PreAuthLookup`.

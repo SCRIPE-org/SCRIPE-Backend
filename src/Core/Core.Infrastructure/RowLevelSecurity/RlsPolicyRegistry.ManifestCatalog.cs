@@ -3,7 +3,7 @@ using Core.Domain.RowLevelSecurity;
 namespace Core.Infrastructure.RowLevelSecurity.Manifest;
 
 /// <summary>
-/// Composes the complete 378-table declarative RLS policy manifest across all 22 SCRIPE DbContexts
+/// Composes the complete 380-table declarative RLS policy manifest across all 22 SCRIPE DbContexts
 /// from bounded domain manifest catalogs and per-module shared infrastructure entities.
 /// </summary>
 internal static class RlsPolicyManifestCatalog
