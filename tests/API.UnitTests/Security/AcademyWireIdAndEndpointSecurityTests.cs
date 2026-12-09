@@ -27,6 +27,7 @@ using AstraFlow.Mapper;
 using AstraFlow.Mediator;
 using AstraFlow.Security;
 using Core.Application.Abstractions;
+using Core.Application.Abstractions.Personnel;
 using Core.Application.Abstractions.Seeding;
 using Core.Application.Abstractions.Sports;
 using Core.Application.Authorization;
@@ -2253,7 +2254,7 @@ public sealed class AcademyWireIdAndEndpointSecurityTests
         var expectedEncryptedBranch = idEncryption.Encrypt(branchId);
 
         var notificationService = Substitute.For<INotificationService>();
-        var staffReader = Substitute.For<IStaffReader>();
+        var staffReader = Substitute.For<IPersonnelDirectoryReader>();
         var adminReader = Substitute.For<IAdminReader>();
         adminReader
             .GetAdminsWithPermissionAsync(

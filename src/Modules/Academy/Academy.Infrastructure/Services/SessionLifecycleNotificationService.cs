@@ -4,6 +4,7 @@ using Academy.Domain.Entities;
 using Academy.Domain.Enums;
 using Academy.Infrastructure.Persistence;
 using Core.Application.Abstractions;
+using Core.Application.Abstractions.Personnel;
 using Core.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -19,7 +20,7 @@ public sealed class SessionLifecycleNotificationService : ISessionLifecycleNotif
 {
     private readonly AcademyDbContext _dbContext;
     private readonly INotificationService _notificationService;
-    private readonly IStaffReader _staffReader;
+    private readonly IPersonnelDirectoryReader _personnelDirectory;
     private readonly IAdminReader _adminReader;
     private readonly ILogger<SessionLifecycleNotificationService> _logger;
     private readonly IIdEncryptionService _idEncryption;
@@ -28,7 +29,7 @@ public sealed class SessionLifecycleNotificationService : ISessionLifecycleNotif
     public SessionLifecycleNotificationService(
         AcademyDbContext dbContext,
         INotificationService notificationService,
-        IStaffReader staffReader,
+        IPersonnelDirectoryReader personnelDirectory,
         IAdminReader adminReader,
         ILogger<SessionLifecycleNotificationService> logger,
         IIdEncryptionService idEncryption,
@@ -37,7 +38,7 @@ public sealed class SessionLifecycleNotificationService : ISessionLifecycleNotif
     {
         _dbContext = dbContext;
         _notificationService = notificationService;
-        _staffReader = staffReader;
+        _personnelDirectory = personnelDirectory;
         _adminReader = adminReader;
         _logger = logger;
         _idEncryption = idEncryption ?? throw new ArgumentNullException(nameof(idEncryption));
@@ -287,7 +288,11 @@ public sealed class SessionLifecycleNotificationService : ISessionLifecycleNotif
 
         foreach (var coach in coaches)
         {
-            var staffResult = await _staffReader.GetByIdAsync(tenantId, coach.StaffMemberId, ct);
+            var staffResult = await _personnelDirectory.GetByIdAsync(
+                tenantId,
+                coach.StaffMemberId,
+                ct
+            );
             if (
                 staffResult.IsSuccess
                 && staffResult.Value.IsActive

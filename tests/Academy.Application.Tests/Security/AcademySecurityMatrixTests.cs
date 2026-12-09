@@ -8,6 +8,7 @@ using Academy.Infrastructure.Providers;
 using Academy.Infrastructure.Security;
 using AstraFlow.Assertions;
 using Core.Application.Abstractions;
+using Core.Application.Abstractions.Personnel;
 using Core.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
 using NSubstitute;
@@ -194,7 +195,7 @@ public class AcademySecurityMatrixTests
 
         // Cross-tenant access is strictly denied fail-closed by scope guard
         await using var db = CreateInMemoryDb(admin);
-        var staffReader = Substitute.For<IStaffReader>();
+        var staffReader = Substitute.For<IPersonnelDirectoryReader>();
         var guard = new AcademyAssignmentScopeGuard(db, admin, staffReader);
         (await guard.GetCurrentStaffMemberIdAsync(foreignTenantId))
             .Should()
@@ -256,9 +257,9 @@ public class AcademySecurityMatrixTests
         );
 
         await using var db = CreateInMemoryDb(director);
-        var staffReader = Substitute.For<IStaffReader>();
+        var staffReader = Substitute.For<IPersonnelDirectoryReader>();
         staffReader
-            .GetActiveStaffIdForUserAsync(Arg.Any<Guid>(), userId, Arg.Any<CancellationToken>())
+            .GetActivePersonnelIdForUserAsync(Arg.Any<Guid>(), userId, Arg.Any<CancellationToken>())
             .Returns(Guid.NewGuid());
         var guard = new AcademyAssignmentScopeGuard(db, director, staffReader);
 
@@ -294,9 +295,9 @@ public class AcademySecurityMatrixTests
         );
         await db.SaveChangesAsync();
 
-        var staffReader = Substitute.For<IStaffReader>();
+        var staffReader = Substitute.For<IPersonnelDirectoryReader>();
         staffReader
-            .GetActiveStaffIdForUserAsync(tenantId, userId, Arg.Any<CancellationToken>())
+            .GetActivePersonnelIdForUserAsync(tenantId, userId, Arg.Any<CancellationToken>())
             .Returns(staffId);
         var guard = new AcademyAssignmentScopeGuard(db, coach, staffReader);
 
@@ -326,7 +327,11 @@ public class AcademySecurityMatrixTests
         );
 
         using var db = CreateInMemoryDb(headCoach);
-        var guard = new AcademyAssignmentScopeGuard(db, headCoach, Substitute.For<IStaffReader>());
+        var guard = new AcademyAssignmentScopeGuard(
+            db,
+            headCoach,
+            Substitute.For<IPersonnelDirectoryReader>()
+        );
 
         guard
             .IsAssignmentRestricted("academy-sessions.view", SessionAccessPolicy.ViewAll)
@@ -338,7 +343,11 @@ public class AcademySecurityMatrixTests
             tenantId,
             Guid.NewGuid()
         );
-        var coachGuard = new AcademyAssignmentScopeGuard(db, coach, Substitute.For<IStaffReader>());
+        var coachGuard = new AcademyAssignmentScopeGuard(
+            db,
+            coach,
+            Substitute.For<IPersonnelDirectoryReader>()
+        );
         coachGuard
             .IsAssignmentRestricted("academy-sessions.view", SessionAccessPolicy.ViewAll)
             .Should()
@@ -350,7 +359,7 @@ public class AcademySecurityMatrixTests
     {
         var tenantId = Guid.NewGuid();
         using var db = CreateInMemoryDb();
-        var staffReader = Substitute.For<IStaffReader>();
+        var staffReader = Substitute.For<IPersonnelDirectoryReader>();
 
         var scopeMaps = new IReadOnlyDictionary<string, string>[]
         {
@@ -512,9 +521,9 @@ public class AcademySecurityMatrixTests
         );
         await db.SaveChangesAsync();
 
-        var staffReader = Substitute.For<IStaffReader>();
+        var staffReader = Substitute.For<IPersonnelDirectoryReader>();
         staffReader
-            .GetActiveStaffIdForUserAsync(tenantId, userId, Arg.Any<CancellationToken>())
+            .GetActivePersonnelIdForUserAsync(tenantId, userId, Arg.Any<CancellationToken>())
             .Returns(staffId);
         var guard = new AcademyAssignmentScopeGuard(db, coach, staffReader);
 
@@ -534,7 +543,7 @@ public class AcademySecurityMatrixTests
         var coach = CreateStaffPersonaUser(AcademyRoleTemplateCatalog.Coach, tenantId, userId);
 
         await using var db = CreateInMemoryDb(coach);
-        var staffReader = Substitute.For<IStaffReader>();
+        var staffReader = Substitute.For<IPersonnelDirectoryReader>();
         var guard = new AcademyAssignmentScopeGuard(db, coach, staffReader);
 
         (await guard.IsAssignedCoachForGroupAsync(tenantId, Guid.Empty))

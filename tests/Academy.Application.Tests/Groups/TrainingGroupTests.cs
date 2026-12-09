@@ -6,6 +6,7 @@ using Academy.Domain.Entities;
 using Academy.Domain.Enums;
 using AstraFlow.Assertions;
 using Core.Application.Abstractions;
+using Core.Application.Abstractions.Personnel;
 using Core.Application.Abstractions.Sports;
 using Core.Application.Common;
 using NSubstitute;
@@ -35,7 +36,8 @@ public class TrainingGroupTests
     private readonly IAcademyRepository<AcademyProgram> _programRepository = Substitute.For<
         IAcademyRepository<AcademyProgram>
     >();
-    private readonly IStaffReader _staffReader = Substitute.For<IStaffReader>();
+    private readonly IPersonnelDirectoryReader _staffReader =
+        Substitute.For<IPersonnelDirectoryReader>();
     private readonly ISportsCoreContract _sportsCoreContract =
         AcademyTestDoubles.DefaultSportsContract();
     private readonly IAcademyUnitOfWork _unitOfWork = Substitute.For<IAcademyUnitOfWork>();
@@ -521,12 +523,13 @@ public class TrainingGroupTests
             .GetByIdAsync(_tenantId, staffMemberId, Arg.Any<CancellationToken>())
             .Returns(
                 Result.Success(
-                    new StaffSummary(
+                    new PersonnelSummary(
                         staffMemberId,
                         _tenantId,
                         "Coach Ziyad",
                         "ziyad@scripe.com",
-                        true
+                        true,
+                        PersonnelSource.Hrms
                     )
                 )
             );
@@ -593,12 +596,13 @@ public class TrainingGroupTests
             .GetByIdAsync(_tenantId, staffMemberId, Arg.Any<CancellationToken>())
             .Returns(
                 Result.Success(
-                    new StaffSummary(
+                    new PersonnelSummary(
                         staffMemberId,
                         _tenantId,
                         "Staff Member",
                         "staff@scripe.com",
-                        true
+                        true,
+                        PersonnelSource.Hrms
                     )
                 )
             );
@@ -661,12 +665,13 @@ public class TrainingGroupTests
             .GetByIdAsync(_tenantId, staffMemberId, Arg.Any<CancellationToken>())
             .Returns(
                 Result.Success(
-                    new StaffSummary(
+                    new PersonnelSummary(
                         staffMemberId,
                         _tenantId,
                         "Coach Expired",
                         "expired@scripe.com",
-                        true
+                        true,
+                        PersonnelSource.Hrms
                     )
                 )
             );
@@ -723,7 +728,7 @@ public class TrainingGroupTests
 
         _staffReader
             .GetByIdAsync(_tenantId, staffMemberId, Arg.Any<CancellationToken>())
-            .Returns(Result.Failure<StaffSummary>(Error.NotFound("Staff member not found.")));
+            .Returns(Result.Failure<PersonnelSummary>(Error.NotFound("Staff member not found.")));
 
         var handler = new AssignGroupCoachCommandHandler(
             _groupRepository,
