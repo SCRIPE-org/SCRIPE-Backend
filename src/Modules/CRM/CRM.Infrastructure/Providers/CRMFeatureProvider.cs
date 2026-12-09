@@ -25,7 +25,7 @@ public sealed class CRMFeatureProvider : IModuleFeatureProvider
                 "CRM.Enabled",
                 "CRM Module Access",
                 "نظام إدارة علاقات العملاء (CRM)",
-                "Master license enabling sports operations commercial CRM and pipeline management.",
+                "Master license enabling commercial CRM, sales pipelines, and account operations.",
                 "الترخيص الأساسي لتشغيل نظام إدارة علاقات العملاء والعمليات التجارية وإدارة الصفقات.",
                 "Boolean",
                 "false",

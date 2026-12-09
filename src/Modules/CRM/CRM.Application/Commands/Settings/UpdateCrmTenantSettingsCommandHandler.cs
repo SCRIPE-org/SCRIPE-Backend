@@ -1,5 +1,6 @@
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
+using Core.Application.Abstractions.Commercial;
 using Core.Application.Common;
 using CRM.Application.DTOs.Settings;
 using CRM.Application.Queries.Settings;
@@ -10,7 +11,7 @@ namespace CRM.Application.Commands.Settings;
 /// <summary>
 /// Handler for UpdateCrmTenantSettingsCommand. Persists tenant-wide CRM configuration changes across all 4 domains.
 /// </summary>
-public sealed class UpdateCrmTenantSettingsCommandHandler
+public sealed partial class UpdateCrmTenantSettingsCommandHandler
     : IRequestHandler<UpdateCrmTenantSettingsCommand, Result<CrmSettingsResponseDto>>
 {
     private static readonly HashSet<string> SupportedCurrencies = new(
@@ -32,6 +33,7 @@ public sealed class UpdateCrmTenantSettingsCommandHandler
     private readonly ICrmSettingsRepository _settingsRepository;
     private readonly ICurrentUser _currentUser;
     private readonly ICurrencyExchangeService? _currencyExchangeService;
+    private readonly ICommercialCapabilityResolver? _capabilityResolver;
 
     /// <summary>
     /// Initializes a new instance of UpdateCrmTenantSettingsCommandHandler.
@@ -39,12 +41,14 @@ public sealed class UpdateCrmTenantSettingsCommandHandler
     public UpdateCrmTenantSettingsCommandHandler(
         ICrmSettingsRepository settingsRepository,
         ICurrentUser currentUser,
-        ICurrencyExchangeService? currencyExchangeService = null
+        ICurrencyExchangeService? currencyExchangeService = null,
+        ICommercialCapabilityResolver? capabilityResolver = null
     )
     {
         _settingsRepository = settingsRepository;
         _currentUser = currentUser;
         _currencyExchangeService = currencyExchangeService;
+        _capabilityResolver = capabilityResolver;
     }
 
     /// <summary>
@@ -230,91 +234,10 @@ public sealed class UpdateCrmTenantSettingsCommandHandler
         return await GetCrmSettingsQueryHandler.BuildResponseAsync(
             tenantSettings,
             userPrefs,
-            _currencyExchangeService
+            _currencyExchangeService,
+            _capabilityResolver,
+            tenantId.Value,
+            ct
         );
-    }
-
-    private static Result<(
-        string Json,
-        bool CrmRolesPreserved
-    )> ResolveAndProtectCustomFieldsConfigJson(string? currentJson, string incomingJson)
-    {
-        try
-        {
-            var node = System.Text.Json.Nodes.JsonNode.Parse(incomingJson);
-            if (node is not System.Text.Json.Nodes.JsonObject incomingObj)
-            {
-                return Error.Validation(
-                    "CRM_VALIDATION_FAILED",
-                    "CustomFieldsConfigJson must be a valid JSON object."
-                );
-            }
-
-            if (!incomingObj.ContainsKey("crmRoles"))
-            {
-                if (TryExtractCrmRolesNode(currentJson, out var currentRolesNode))
-                {
-                    incomingObj["crmRoles"] = currentRolesNode?.DeepClone();
-                    return (incomingObj.ToJsonString(), CrmRolesPreserved: true);
-                }
-
-                return (incomingJson, CrmRolesPreserved: true);
-            }
-
-            return (incomingJson, CrmRolesPreserved: false);
-        }
-        catch (System.Text.Json.JsonException)
-        {
-            return Error.Validation(
-                "CRM_VALIDATION_FAILED",
-                "CustomFieldsConfigJson must be valid JSON."
-            );
-        }
-    }
-
-    private static bool HasCrmRolesChanged(string? currentJson, string incomingJson)
-    {
-        if (!TryExtractCrmRolesNode(incomingJson, out var incomingRoles))
-        {
-            return false;
-        }
-
-        if (!TryExtractCrmRolesNode(currentJson, out var currentRoles))
-        {
-            return true;
-        }
-
-        return !System.Text.Json.Nodes.JsonNode.DeepEquals(currentRoles, incomingRoles);
-    }
-
-    private static bool TryExtractCrmRolesNode(
-        string? json,
-        out System.Text.Json.Nodes.JsonNode? rolesNode
-    )
-    {
-        rolesNode = null;
-        if (string.IsNullOrWhiteSpace(json))
-        {
-            return false;
-        }
-
-        try
-        {
-            if (
-                System.Text.Json.Nodes.JsonNode.Parse(json)
-                    is System.Text.Json.Nodes.JsonObject root
-                && root.TryGetPropertyValue("crmRoles", out var value)
-            )
-            {
-                rolesNode = value;
-                return true;
-            }
-        }
-        catch (System.Text.Json.JsonException)
-        {
-            // Ignore malformed JSON
-        }
-
-        return false;
     }
 }

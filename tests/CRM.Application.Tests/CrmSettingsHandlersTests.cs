@@ -1,4 +1,5 @@
 using Core.Application.Abstractions;
+using Core.Application.Abstractions.Commercial;
 using Core.Domain.Enums;
 using CRM.Application.Commands.Settings;
 using CRM.Application.Queries.Settings;
@@ -356,5 +357,108 @@ public class CrmSettingsHandlersTests
             .Contain(e =>
                 e.PropertyName == nameof(UpdateCrmUserPreferencesCommand.OverrideCurrencyCode)
             );
+    }
+
+    [Theory]
+    [InlineData(false, false, false)]
+    [InlineData(true, false, false)]
+    [InlineData(false, true, false)]
+    [InlineData(true, true, true)]
+    public async Task SettingsHandlers_ShouldExposeIsSportsCoreAvailable_AndWorkWithoutSportsCore(
+        bool sportsCoreDeployed,
+        bool sportsCoreEnabled,
+        bool expectedAvailable
+    )
+    {
+        var repo = Substitute.For<ICrmSettingsRepository>();
+        var currentUser = Substitute.For<ICurrentUser>();
+        currentUser.EffectiveTenantId.Returns(TestTenantId);
+        currentUser.Id.Returns(TestUserId);
+        currentUser.HasPermission("crm.overview.read").Returns(true);
+        currentUser.HasPermission("crm.settings.manage").Returns(true);
+
+        var capabilities = Substitute.For<ICommercialCapabilityResolver>();
+        capabilities
+            .ResolveAsync(TestTenantId, Arg.Any<CancellationToken>())
+            .Returns(
+                new CommercialCapabilities(
+                    TenantId: TestTenantId,
+                    CatalogPricingDeployed: false,
+                    CatalogPricingEnabled: false,
+                    FinanceDeployed: false,
+                    FinanceEnabled: false,
+                    VenueDeployed: false,
+                    VenueEnabled: false,
+                    SportsCoreDeployed: sportsCoreDeployed,
+                    SportsCoreEnabled: sportsCoreEnabled
+                )
+            );
+
+        repo.GetOrCreateTenantSettingsAsync(TestTenantId, Arg.Any<CancellationToken>())
+            .Returns(
+                new CrmTenantSettings
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = TestTenantId,
+                    BaseCurrencyCode = "USD",
+                    DefaultDealCurrencyCode = "USD",
+                }
+            );
+        repo.GetOrCreateUserPreferencesAsync(TestTenantId, TestUserId, Arg.Any<CancellationToken>())
+            .Returns(
+                new CrmUserPreferenceSettings
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = TestTenantId,
+                    UserId = TestUserId,
+                }
+            );
+
+        var queryRes = await new GetCrmSettingsQueryHandler(
+            repo,
+            currentUser,
+            capabilityResolver: capabilities
+        ).Handle(new GetCrmSettingsQuery(), CancellationToken.None);
+
+        queryRes.IsSuccess.Should().BeTrue();
+        queryRes.Value.IsSportsCoreAvailable.Should().Be(expectedAvailable);
+
+        var updateTenantRes = await new UpdateCrmTenantSettingsCommandHandler(
+            repo,
+            currentUser,
+            capabilityResolver: capabilities
+        ).Handle(
+            new UpdateCrmTenantSettingsCommand(
+                BaseCurrencyCode: "USD",
+                DefaultDealCurrencyCode: "USD",
+                AutoConvertAmountsToBase: true,
+                ShowDualCurrencyBadges: false,
+                StageGateStrictness: "strict",
+                RequireVerifiedPartyOnProposal: true,
+                RequireCloseNotesOnWin: true,
+                DefaultLeadSource: "Referral",
+                SlaLeadResponseHours: 24,
+                StalledDealThresholdDays: 10
+            ),
+            CancellationToken.None
+        );
+
+        updateTenantRes.IsSuccess.Should().BeTrue();
+        updateTenantRes.Value.IsSportsCoreAvailable.Should().Be(expectedAvailable);
+
+        var updateUserRes = await new UpdateCrmUserPreferencesCommandHandler(
+            repo,
+            currentUser,
+            capabilityResolver: capabilities
+        ).Handle(
+            new UpdateCrmUserPreferencesCommand(
+                OverrideCurrencyCode: "SAR",
+                DefaultDealViewMode: "Kanban"
+            ),
+            CancellationToken.None
+        );
+
+        updateUserRes.IsSuccess.Should().BeTrue();
+        updateUserRes.Value.IsSportsCoreAvailable.Should().Be(expectedAvailable);
     }
 }

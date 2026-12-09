@@ -1,5 +1,6 @@
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
+using Core.Application.Abstractions.Commercial;
 using Core.Application.Common;
 using CRM.Application.DTOs.Settings;
 using CRM.Application.Queries.Settings;
@@ -32,6 +33,7 @@ public sealed class UpdateCrmUserPreferencesCommandHandler
     private readonly ICrmSettingsRepository _settingsRepository;
     private readonly ICurrentUser _currentUser;
     private readonly ICurrencyExchangeService? _currencyExchangeService;
+    private readonly ICommercialCapabilityResolver? _capabilityResolver;
 
     /// <summary>
     /// Initializes a new instance of UpdateCrmUserPreferencesCommandHandler.
@@ -39,12 +41,14 @@ public sealed class UpdateCrmUserPreferencesCommandHandler
     public UpdateCrmUserPreferencesCommandHandler(
         ICrmSettingsRepository settingsRepository,
         ICurrentUser currentUser,
-        ICurrencyExchangeService? currencyExchangeService = null
+        ICurrencyExchangeService? currencyExchangeService = null,
+        ICommercialCapabilityResolver? capabilityResolver = null
     )
     {
         _settingsRepository = settingsRepository;
         _currentUser = currentUser;
         _currencyExchangeService = currencyExchangeService;
+        _capabilityResolver = capabilityResolver;
     }
 
     /// <summary>
@@ -182,7 +186,10 @@ public sealed class UpdateCrmUserPreferencesCommandHandler
         return await GetCrmSettingsQueryHandler.BuildResponseAsync(
             tenantSettings,
             userPrefs,
-            _currencyExchangeService
+            _currencyExchangeService,
+            _capabilityResolver,
+            tenantId.Value,
+            ct
         );
     }
 }
