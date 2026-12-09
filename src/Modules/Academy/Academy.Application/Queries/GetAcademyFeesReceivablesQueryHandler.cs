@@ -1,18 +1,23 @@
 using Academy.Application.Abstractions;
 using Academy.Application.DTOs;
 using Academy.Application.Security;
+using Academy.Application.Services;
 using Academy.Domain.Entities;
 using Academy.Domain.Enums;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
+using Core.Application.Abstractions.Commercial;
 using Core.Application.Common;
+using Core.Domain.Enums;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Academy.Application.Queries;
 
 /// <summary>
 /// Authoritative handler for Academy Fees and Receivables.
 /// Preserves Finance as single financial source of truth: Academy consumes Finance read projections
-/// and never infers payment from operational status or computes rogue ledger totals.
+/// when native Finance is available and reports non-commercial / external / unavailable states
+/// transparently without ever inferring payment or computing rogue ledger totals.
 /// </summary>
 public sealed class GetAcademyFeesReceivablesQueryHandler
     : IRequestHandler<GetAcademyFeesReceivablesQuery, Result<AcademyFeesReceivablesResponse>>
@@ -21,7 +26,8 @@ public sealed class GetAcademyFeesReceivablesQueryHandler
     private readonly IAcademyRepository<ProgramOffering> _offeringRepository;
     private readonly IAcademyRepository<AcademyProgram> _programRepository;
     private readonly IAcademyRepository<AcademyAthlete> _athleteRepository;
-    private readonly IFinanceContract _financeContract;
+    private readonly IFinanceContract? _financeContract;
+    private readonly ICommercialCapabilityResolver? _capabilityResolver;
     private readonly ICurrentUser _currentUser;
     private readonly IOperationalScopeAccessResolver _scopeResolver;
     private readonly IAcademyAssignmentScopeGuard _assignmentScopeGuard;
@@ -31,10 +37,34 @@ public sealed class GetAcademyFeesReceivablesQueryHandler
         IAcademyRepository<ProgramOffering> offeringRepository,
         IAcademyRepository<AcademyProgram> programRepository,
         IAcademyRepository<AcademyAthlete> athleteRepository,
-        IFinanceContract financeContract,
+        IFinanceContract? financeContract,
         ICurrentUser currentUser,
         IOperationalScopeAccessResolver scopeResolver,
         IAcademyAssignmentScopeGuard assignmentScopeGuard
+    )
+        : this(
+            enrollmentRepository,
+            offeringRepository,
+            programRepository,
+            athleteRepository,
+            currentUser,
+            scopeResolver,
+            assignmentScopeGuard,
+            financeContract,
+            capabilityResolver: null
+        ) { }
+
+    [ActivatorUtilitiesConstructor]
+    public GetAcademyFeesReceivablesQueryHandler(
+        IAcademyRepository<AcademyEnrollment> enrollmentRepository,
+        IAcademyRepository<ProgramOffering> offeringRepository,
+        IAcademyRepository<AcademyProgram> programRepository,
+        IAcademyRepository<AcademyAthlete> athleteRepository,
+        ICurrentUser currentUser,
+        IOperationalScopeAccessResolver scopeResolver,
+        IAcademyAssignmentScopeGuard assignmentScopeGuard,
+        IFinanceContract? financeContract = null,
+        ICommercialCapabilityResolver? capabilityResolver = null
     )
     {
         _enrollmentRepository = enrollmentRepository;
@@ -42,6 +72,7 @@ public sealed class GetAcademyFeesReceivablesQueryHandler
         _programRepository = programRepository;
         _athleteRepository = athleteRepository;
         _financeContract = financeContract;
+        _capabilityResolver = capabilityResolver;
         _currentUser = currentUser;
         _scopeResolver = scopeResolver;
         _assignmentScopeGuard = assignmentScopeGuard;
@@ -144,10 +175,26 @@ public sealed class GetAcademyFeesReceivablesQueryHandler
         }
 
         var asOfUtc = DateTime.UtcNow;
-        var blockedCapabilities = new[]
+        var capabilities = await EnrollmentCommercialHelper.ResolveCapabilitiesAsync(
+            tenantId,
+            _capabilityResolver,
+            hasCatalogPricingService: true,
+            hasFinanceService: _financeContract is not null,
+            ct
+        );
+        var canUseNativeFinance = capabilities.CanUseNativeFinance && _financeContract is not null;
+
+        var blockedCapabilitiesList = new List<string>
         {
             "InstallmentSchedules: Pending Finance aggregate implementation (ADR-ACAD-A7-01)",
         };
+        if (!canUseNativeFinance)
+        {
+            blockedCapabilitiesList.Add(
+                "Finance.NativeBilling: Native Finance is unavailable or disabled for this tenant"
+            );
+        }
+        var blockedCapabilities = blockedCapabilitiesList.ToArray();
 
         if (accessibleOfferings.Count == 0)
         {
@@ -221,34 +268,48 @@ public sealed class GetAcademyFeesReceivablesQueryHandler
             )
         ).ToDictionary(a => a.Id);
 
-        // 5. Query Finance truth for invoiced references
-        var invoiceReferences = enrollments
-            .Where(e => !string.IsNullOrWhiteSpace(e.FinanceInvoiceReference))
-            .Select(e => e.FinanceInvoiceReference!)
-            .Distinct()
-            .ToList();
-
+        // 5. Query Finance truth for invoiced / native-settlement references when Finance is available
         var financeReceivablesMap = new Dictionary<string, FinanceReceivableDetailsDto>(
             StringComparer.OrdinalIgnoreCase
         );
-        if (invoiceReferences.Count > 0)
+        if (canUseNativeFinance && _financeContract is not null)
         {
-            var financeResult = await _financeContract.GetReceivablesBySourceReferencesAsync(
-                tenantId,
-                invoiceReferences,
-                ct
-            );
-            if (financeResult.IsSuccess && financeResult.Value != null)
-            {
-                foreach (var rec in financeResult.Value)
-                {
-                    if (!string.IsNullOrWhiteSpace(rec.InvoiceNumber))
+            var invoiceReferences = enrollments
+                .Where(e =>
+                    e.SettlementMode == CommercialSettlementMode.NativeFinance
+                    || !string.IsNullOrWhiteSpace(e.FinanceInvoiceReference)
+                )
+                .SelectMany(e =>
+                    new[]
                     {
-                        financeReceivablesMap[rec.InvoiceNumber] = rec;
+                        e.FinanceInvoiceReference,
+                        EnrollmentCommercialHelper.FormatSourceReference(e.Id),
                     }
-                    if (!string.IsNullOrWhiteSpace(rec.SourceReference))
+                )
+                .Where(r => !string.IsNullOrWhiteSpace(r))
+                .Select(r => r!)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            if (invoiceReferences.Count > 0)
+            {
+                var financeResult = await _financeContract.GetReceivablesBySourceReferencesAsync(
+                    tenantId,
+                    invoiceReferences,
+                    ct
+                );
+                if (financeResult.IsSuccess && financeResult.Value != null)
+                {
+                    foreach (var rec in financeResult.Value)
                     {
-                        financeReceivablesMap[rec.SourceReference] = rec;
+                        if (!string.IsNullOrWhiteSpace(rec.InvoiceNumber))
+                        {
+                            financeReceivablesMap[rec.InvoiceNumber] = rec;
+                        }
+                        if (!string.IsNullOrWhiteSpace(rec.SourceReference))
+                        {
+                            financeReceivablesMap[rec.SourceReference] = rec;
+                        }
                     }
                 }
             }
@@ -267,17 +328,22 @@ public sealed class GetAcademyFeesReceivablesQueryHandler
             athletes.TryGetValue(enrollment.AthleteId, out var athlete);
 
             FinanceReceivableDetailsDto? financeDetails = null;
-            if (!string.IsNullOrWhiteSpace(enrollment.FinanceInvoiceReference))
+            if (canUseNativeFinance)
             {
-                financeReceivablesMap.TryGetValue(
-                    enrollment.FinanceInvoiceReference,
-                    out financeDetails
-                );
-                if (financeDetails == null)
+                if (!string.IsNullOrWhiteSpace(enrollment.FinanceInvoiceReference))
                 {
-                    var sourceKey = $"enrollment_{enrollment.Id}";
-                    financeReceivablesMap.TryGetValue(sourceKey, out financeDetails);
+                    financeReceivablesMap.TryGetValue(
+                        enrollment.FinanceInvoiceReference,
+                        out financeDetails
+                    );
                 }
+
+                financeDetails ??= financeReceivablesMap.GetValueOrDefault(
+                    EnrollmentCommercialHelper.FormatSourceReference(enrollment.Id)
+                );
+                financeDetails ??= financeReceivablesMap.GetValueOrDefault(
+                    $"enrollment_{enrollment.Id}"
+                );
             }
 
             decimal totalInvoiced;
@@ -307,44 +373,96 @@ public sealed class GetAcademyFeesReceivablesQueryHandler
                     financeDetails
                 );
             }
+            else if (enrollment.SettlementMode == CommercialSettlementMode.FreeNonCommercial)
+            {
+                reconciledBillingStatus = "FreeNonCommercial";
+                totalInvoiced = 0m;
+                paidAmount = 0m;
+                outstandingAmount = 0m;
+                issuedAt = null;
+                dueAt = null;
+                isOverdue = false;
+                daysOverdue = 0;
+                financeInvoiceStatus = null;
+            }
+            else if (
+                enrollment.SettlementMode == CommercialSettlementMode.ExternalSettlement
+                && enrollment.ExternalSettlementStatus
+                    == ExternalSettlementStatus.ExternallyConfirmed
+                && !string.IsNullOrWhiteSpace(enrollment.ExternalSettlementReference)
+            )
+            {
+                reconciledBillingStatus = "ExternallyConfirmed";
+                totalInvoiced = 0m;
+                paidAmount = 0m;
+                outstandingAmount = 0m;
+                issuedAt = enrollment.ExternalSettlementConfirmedAtUtc;
+                dueAt = null;
+                isOverdue = false;
+                daysOverdue = 0;
+                financeInvoiceStatus = "ExternallyConfirmed";
+            }
+            else if (enrollment.SettlementMode == CommercialSettlementMode.ExternalSettlement)
+            {
+                reconciledBillingStatus = "PendingExternalReference";
+                totalInvoiced = 0m;
+                paidAmount = 0m;
+                outstandingAmount = enrollment.PriceAmount;
+                issuedAt = null;
+                dueAt = null;
+                isOverdue = false;
+                daysOverdue = 0;
+                financeInvoiceStatus = "PendingExternalReference";
+            }
+            else if (enrollment.BillingStatus == BillingStatus.Waived)
+            {
+                reconciledBillingStatus = "Waived";
+                totalInvoiced = 0m;
+                paidAmount = 0m;
+                outstandingAmount = 0m;
+                issuedAt = null;
+                dueAt = null;
+                isOverdue = false;
+                daysOverdue = 0;
+                financeInvoiceStatus = null;
+            }
+            else if (!canUseNativeFinance)
+            {
+                reconciledBillingStatus = "FinanceUnavailable";
+                totalInvoiced = !string.IsNullOrWhiteSpace(enrollment.FinanceInvoiceReference)
+                    ? enrollment.PriceAmount
+                    : 0m;
+                paidAmount = 0m;
+                outstandingAmount = enrollment.PriceAmount;
+                issuedAt = enrollment.InvoicedAt?.UtcDateTime;
+                dueAt = null;
+                isOverdue = false;
+                daysOverdue = 0;
+                financeInvoiceStatus = "Unavailable";
+            }
+            else if (!string.IsNullOrWhiteSpace(enrollment.FinanceInvoiceReference))
+            {
+                reconciledBillingStatus = "PendingFinanceSync";
+                totalInvoiced = 0m;
+                paidAmount = 0m;
+                outstandingAmount = enrollment.PriceAmount;
+                issuedAt = enrollment.InvoicedAt?.UtcDateTime;
+                dueAt = null;
+                isOverdue = false;
+                daysOverdue = 0;
+                financeInvoiceStatus = "Unsynchronized";
+            }
             else
             {
-                if (enrollment.BillingStatus == BillingStatus.Waived)
-                {
-                    reconciledBillingStatus = "Waived";
-                    totalInvoiced = 0m;
-                    paidAmount = 0m;
-                    outstandingAmount = 0m;
-                    issuedAt = null;
-                    dueAt = null;
-                    isOverdue = false;
-                    daysOverdue = 0;
-                    financeInvoiceStatus = null;
-                }
-                else if (!string.IsNullOrWhiteSpace(enrollment.FinanceInvoiceReference))
-                {
-                    reconciledBillingStatus = "PendingFinanceSync";
-                    totalInvoiced = 0m;
-                    paidAmount = 0m;
-                    outstandingAmount = enrollment.PriceAmount;
-                    issuedAt = enrollment.InvoicedAt?.UtcDateTime;
-                    dueAt = null;
-                    isOverdue = false;
-                    daysOverdue = 0;
-                    financeInvoiceStatus = "Unsynchronized";
-                }
-                else
-                {
-                    reconciledBillingStatus = "Unbilled";
-                    totalInvoiced = 0m;
-                    paidAmount = 0m;
-                    outstandingAmount = 0m;
-                    issuedAt = null;
-                    dueAt = null;
-                    isOverdue = false;
-                    daysOverdue = 0;
-                    financeInvoiceStatus = null;
-                }
+                reconciledBillingStatus = "Unbilled";
+                totalInvoiced = 0m;
+                paidAmount = 0m;
+                outstandingAmount = 0m;
+                issuedAt = null;
+                dueAt = null;
+                isOverdue = false;
+                daysOverdue = 0;
+                financeInvoiceStatus = null;
             }
 
             var item = new AcademyFeeReceivableItemDto(
@@ -375,7 +493,11 @@ public sealed class GetAcademyFeesReceivablesQueryHandler
                 enrollment.PayerPartyId,
                 enrollment.Notes,
                 allocations,
-                ProgramNameAr: program?.NameAr
+                ProgramNameAr: program?.NameAr,
+                SettlementMode: enrollment.SettlementMode,
+                ExternalSettlementStatus: enrollment.ExternalSettlementStatus,
+                ExternalSettlementReference: enrollment.ExternalSettlementReference,
+                ExternalSettlementConfirmedAtUtc: enrollment.ExternalSettlementConfirmedAtUtc
             );
 
             allItems.Add(item);

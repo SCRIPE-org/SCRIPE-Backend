@@ -1,6 +1,7 @@
 using Academy.Application.Abstractions;
 using Academy.Application.DTOs;
 using Academy.Application.Security;
+using Academy.Application.Services;
 using Academy.Domain.Entities;
 using Academy.Domain.Enums;
 using AstraFlow.Mediator;
@@ -179,31 +180,7 @@ public sealed class GetEnrollmentsQueryHandler
                 continue;
             }
 
-            list.Add(
-                new EnrollmentDto(
-                    e.Id,
-                    e.AthleteId,
-                    athlete != null ? $"{athlete.FirstNameEn} {athlete.LastNameEn}" : null,
-                    athlete != null ? $"{athlete.FirstNameAr} {athlete.LastNameAr}" : null,
-                    e.OfferingId,
-                    offering.NameEn,
-                    offering.NameAr,
-                    e.EnrollmentDate,
-                    e.Status.ToString(),
-                    e.CatalogPriceId,
-                    e.PriceAmount,
-                    e.PriceCurrency,
-                    e.BillingStatus.ToString(),
-                    e.FinanceInvoiceReference,
-                    e.Notes,
-                    e.PayerPartyId,
-                    e.TrialId,
-                    athlete?.DateOfBirth,
-                    athlete != null ? AgePolicy.ExactAge(athlete.DateOfBirth, today) : null,
-                    null,
-                    e.IsAgeOverride
-                )
-            );
+            list.Add(EnrollmentCommercialHelper.ToDto(e, athlete, offering));
         }
 
         IReadOnlyList<EnrollmentDto> dtos = list;
@@ -309,32 +286,8 @@ public sealed class GetEnrollmentByIdQueryHandler
         }
 
         var athlete = await _athleteRepository.GetByIdAsync(enrollment.AthleteId, ct);
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
-
-        var dto = new EnrollmentDto(
-            enrollment.Id,
-            enrollment.AthleteId,
-            athlete != null ? $"{athlete.FirstNameEn} {athlete.LastNameEn}" : null,
-            athlete != null ? $"{athlete.FirstNameAr} {athlete.LastNameAr}" : null,
-            enrollment.OfferingId,
-            offering.NameEn,
-            offering.NameAr,
-            enrollment.EnrollmentDate,
-            enrollment.Status.ToString(),
-            enrollment.CatalogPriceId,
-            enrollment.PriceAmount,
-            enrollment.PriceCurrency,
-            enrollment.BillingStatus.ToString(),
-            enrollment.FinanceInvoiceReference,
-            enrollment.Notes,
-            enrollment.PayerPartyId,
-            enrollment.TrialId,
-            athlete?.DateOfBirth,
-            athlete != null ? AgePolicy.ExactAge(athlete.DateOfBirth, today) : null,
-            null,
-            enrollment.IsAgeOverride
+        return Result<EnrollmentDto>.Success(
+            EnrollmentCommercialHelper.ToDto(enrollment, athlete, offering)
         );
-
-        return Result<EnrollmentDto>.Success(dto);
     }
 }

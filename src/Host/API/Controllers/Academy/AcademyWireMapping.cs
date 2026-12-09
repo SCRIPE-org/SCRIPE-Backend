@@ -8,6 +8,7 @@ using Core.Application.Abstractions;
 using Core.Application.Abstractions.Sports;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Core.Domain.Enums;
 
 namespace API.Controllers;
 
@@ -370,7 +371,11 @@ internal static class AcademyWireMapping
             dto.AthleteDateOfBirth,
             dto.AthleteExactAge,
             dto.AthleteCompetitionAge,
-            dto.IsAgeOverride
+            dto.IsAgeOverride,
+            dto.SettlementMode,
+            dto.ExternalSettlementStatus,
+            dto.ExternalSettlementReference,
+            dto.ExternalSettlementConfirmedAtUtc
         );
 
     public static AcademyFeesReceivablesWireResponse MapFeesReceivables(
@@ -414,7 +419,11 @@ internal static class AcademyWireMapping
                             a.AllocatedAtUtc,
                             a.ReceiptNumber
                         ))
-                        .ToList()
+                        .ToList(),
+                    item.SettlementMode,
+                    item.ExternalSettlementStatus,
+                    item.ExternalSettlementReference,
+                    item.ExternalSettlementConfirmedAtUtc
                 ))
                 .ToList(),
             dto.Summaries,
@@ -919,7 +928,11 @@ public sealed record EnrollmentWireResponse(
     DateOnly? AthleteDateOfBirth,
     int? AthleteExactAge,
     int? AthleteCompetitionAge,
-    bool IsAgeOverride
+    bool IsAgeOverride,
+    CommercialSettlementMode SettlementMode = CommercialSettlementMode.NativeFinance,
+    ExternalSettlementStatus ExternalSettlementStatus = ExternalSettlementStatus.NotApplicable,
+    string? ExternalSettlementReference = null,
+    DateTime? ExternalSettlementConfirmedAtUtc = null
 );
 
 public sealed record AcademyFeeReceivableItemWireResponse(
@@ -950,7 +963,11 @@ public sealed record AcademyFeeReceivableItemWireResponse(
     int DaysOverdue,
     string? PayerPartyId,
     string? Notes,
-    IReadOnlyList<AcademyPaymentAllocationDto> Allocations
+    IReadOnlyList<AcademyPaymentAllocationDto> Allocations,
+    CommercialSettlementMode SettlementMode = CommercialSettlementMode.NativeFinance,
+    ExternalSettlementStatus ExternalSettlementStatus = ExternalSettlementStatus.NotApplicable,
+    string? ExternalSettlementReference = null,
+    DateTime? ExternalSettlementConfirmedAtUtc = null
 );
 
 public sealed record AcademyFeesReceivablesWireResponse(

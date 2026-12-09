@@ -4,7 +4,7 @@
 Sovereign domain entities, lifecycle enums, and pure domain calculation policies for SCRIPE Academy (`net10.0`).
 
 ## Interface
-- **Entities (`./Entities/`)**: `AcademySeason`, `AcademyProgram`, `ProgramOffering`, `ExternalLocation`, `AcademyAthlete`, `AcademyTenantSport`, `AthleteNumberSequence`, `AcademyTrial`, `AcademyEnrollment`, `TrainingGroup`, `GroupMembership`, `TrainingGroupCoach`, `TrainingSession`, `TrainingSessionCoach`, `TrainingSessionSchedulingFence`, `SessionAttendance`, `AttendanceCorrection`
+- **Entities (`./Entities/`)**: `AcademySeason`, `AcademyProgram`, `ProgramOffering`, `ExternalLocation`, `AcademyAthlete`, `AcademyTenantSport`, `AthleteNumberSequence`, `AcademyTrial`, `AcademyEnrollment` (+ `AcademyEnrollment.CommercialSettlement.cs` raising `EnrollmentBillingRequestedEvent`), `TrainingGroup`, `GroupMembership`, `TrainingGroupCoach`, `TrainingSession`, `TrainingSessionCoach`, `TrainingSessionSchedulingFence`, `SessionAttendance`, `AttendanceCorrection`
 - **Enums (`./Enums/`)**:
   - `./Enums/AcademyEnums.cs`: `SeasonStatus`, `ProgramStatus`, `ProgramLevel`, `GenderCriteria`, `OfferingStatus`, `TrialStatus`, `EnrollmentStatus`, `AttendanceStatus`, `BillingStatus`, `TrainingGroupStatus`, `GroupMembershipStatus`, `GroupCoachRole`
   - `./Enums/TrainingSessionEnums.cs`: `TrainingSessionStatus`, `TrainingSessionLocationMode`

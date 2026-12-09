@@ -18,7 +18,7 @@ namespace Academy.Infrastructure.Migrations.PostgreSql
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("academy")
-                .HasAnnotation("ProductVersion", "10.0.14")
+                .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -250,6 +250,25 @@ namespace Academy.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("date")
                         .HasColumnName("enrollment_date");
 
+                    b.Property<DateTime?>("ExternalSettlementConfirmedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("external_settlement_confirmed_at_utc");
+
+                    b.Property<Guid?>("ExternalSettlementConfirmedByActorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("external_settlement_confirmed_by_actor_id");
+
+                    b.Property<string>("ExternalSettlementReference")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("external_settlement_reference");
+
+                    b.Property<int>("ExternalSettlementStatus")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("external_settlement_status");
+
                     b.Property<string>("FinanceInvoiceReference")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)")
@@ -308,6 +327,12 @@ namespace Academy.Infrastructure.Migrations.PostgreSql
                         .HasMaxLength(10)
                         .HasColumnType("character varying(10)")
                         .HasColumnName("price_currency");
+
+                    b.Property<int>("SettlementMode")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("settlement_mode");
 
                     b.Property<int>("Status")
                         .HasColumnType("integer")
