@@ -19,5 +19,6 @@ public record CreatePipelineRequestDto(
     string? CloneFromIdOrCode = null,
     IReadOnlyList<UpdatePipelineStageItemDto>? Stages = null,
     string? TransitionsJson = null,
-    string? PropertiesJson = null
+    string? PropertiesJson = null,
+    string? AccessMode = null
 );

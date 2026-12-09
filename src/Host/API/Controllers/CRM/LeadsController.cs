@@ -49,6 +49,9 @@ public class LeadsController : ControllerBase
         [FromQuery] LeadStatus? status = null,
         [FromQuery] string? sortBy = null,
         [FromQuery] string? sortDirection = null,
+        [FromQuery] string? scope = null,
+        [FromQuery] string? ownerUserId = null,
+        [FromQuery] string? ownerTeamId = null,
         CancellationToken ct = default
     )
     {
@@ -60,7 +63,10 @@ public class LeadsController : ControllerBase
                 Search: search,
                 Status: status,
                 SortBy: sortBy,
-                SortDirection: sortDirection
+                SortDirection: sortDirection,
+                Scope: scope,
+                OwnerUserId: ownerUserId,
+                OwnerTeamId: ownerTeamId
             ),
             ct
         );
@@ -288,6 +294,21 @@ public class LeadsController : ControllerBase
             NextStepSummary: request.NextStepSummary
         );
         var result = await _mediator.Send(command, ct);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+    }
+
+    /// <summary>
+    /// Atomically claims an unassigned CRM lead for the authenticated user.
+    /// </summary>
+    [HttpPost("{id}/claim")]
+    [PermissionRequired("crm.leads.triage_unassigned")]
+    public async Task<IActionResult> ClaimUnassignedLead(
+        [FromRoute] string id,
+        [FromQuery] string? expectedRowVersion = null,
+        CancellationToken ct = default
+    )
+    {
+        var result = await _mediator.Send(new ClaimUnassignedLeadCommand(id, expectedRowVersion), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 }

@@ -189,6 +189,48 @@ public sealed partial class GetSalesActivitiesQueryHandler
                 oppGrants
             );
 
+            if (leadVisibility != null)
+            {
+                leadVisibility = CrmViewNarrowingComposer.ApplyNarrowing(
+                    leadVisibility,
+                    callerUserId.Value,
+                    callerTeamIds,
+                    leadGrants,
+                    _idEncryption,
+                    request.Scope,
+                    request.OwnerUserId,
+                    request.OwnerTeamId
+                );
+            }
+
+            if (accountVisibility != null)
+            {
+                accountVisibility = CrmViewNarrowingComposer.ApplyNarrowing(
+                    accountVisibility,
+                    callerUserId.Value,
+                    callerTeamIds,
+                    accountGrants,
+                    _idEncryption,
+                    request.Scope,
+                    request.OwnerUserId,
+                    request.OwnerTeamId
+                );
+            }
+
+            if (oppVisibility != null)
+            {
+                oppVisibility = CrmViewNarrowingComposer.ApplyNarrowing(
+                    oppVisibility,
+                    callerUserId.Value,
+                    callerTeamIds,
+                    oppGrants,
+                    _idEncryption,
+                    request.Scope,
+                    request.OwnerUserId,
+                    request.OwnerTeamId
+                );
+            }
+
             (activities, totalCount) =
                 leadVisibility != null && accountVisibility != null && oppVisibility != null
                     ? await FetchVisibleActivitiesPageAsync(

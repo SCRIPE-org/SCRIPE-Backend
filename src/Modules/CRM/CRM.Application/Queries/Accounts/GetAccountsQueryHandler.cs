@@ -89,7 +89,7 @@ public sealed class GetAccountsQueryHandler
             tenantId.Value,
             callerUserId.Value,
             DateTime.UtcNow,
-            null,
+            CrmGrantEntityType.Account,
             ct
         );
 
@@ -98,6 +98,16 @@ public sealed class GetAccountsQueryHandler
             callerUserId.Value,
             callerTeamIds,
             activeGrants
+        );
+        visibilityPredicate = CrmViewNarrowingComposer.ApplyNarrowing(
+            visibilityPredicate,
+            callerUserId.Value,
+            callerTeamIds,
+            activeGrants,
+            _idEncryption,
+            request.Scope,
+            request.OwnerUserId,
+            request.OwnerTeamId
         );
 
         var page = Math.Max(1, request.Page);

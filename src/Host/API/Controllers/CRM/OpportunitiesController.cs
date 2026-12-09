@@ -49,6 +49,10 @@ public class OpportunitiesController : ControllerBase
         [FromQuery] OpportunityStatus? status = null,
         [FromQuery] string? sortBy = null,
         [FromQuery] string? sortDirection = null,
+        [FromQuery] string? scope = null,
+        [FromQuery] string? ownerUserId = null,
+        [FromQuery] string? ownerTeamId = null,
+        [FromQuery] string? pipelineId = null,
         CancellationToken ct = default
     )
     {
@@ -61,7 +65,11 @@ public class OpportunitiesController : ControllerBase
             Status: status,
             StageKey: stageKey,
             SortBy: sortBy,
-            SortDirection: sortDirection
+            SortDirection: sortDirection,
+            Scope: scope,
+            OwnerUserId: ownerUserId,
+            OwnerTeamId: ownerTeamId,
+            PipelineId: pipelineId
         );
         var result = await _mediator.Send(query, ct);
 
@@ -258,5 +266,44 @@ public class OpportunitiesController : ControllerBase
 
         var result = await _mediator.Send(command, ct);
         return this.ToIdempotentOkResult(result, dto => dto.IsReplay);
+    }
+
+    /// <summary>
+    /// Lists recorded commercial approval decisions for an opportunity.
+    /// </summary>
+    [HttpGet("{id}/approvals")]
+    [PermissionRequired("crm.opportunities.read")]
+    [ProducesResponseType(typeof(IReadOnlyList<CrmApprovalDecisionDto>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetOpportunityApprovals(
+        [FromRoute] string id,
+        CancellationToken ct = default
+    )
+    {
+        var result = await _mediator.Send(new GetOpportunityApprovalsQuery(id), ct);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+    }
+
+    /// <summary>
+    /// Records an explicit approval or rejection decision for an opportunity stage transition.
+    /// </summary>
+    [HttpPost("{id}/approvals")]
+    [PermissionRequired("crm.approvals.decide")]
+    [ProducesResponseType(typeof(CrmApprovalDecisionDto), StatusCodes.Status200OK)]
+    public async Task<IActionResult> RecordOpportunityApproval(
+        [FromRoute] string id,
+        [FromBody] RecordOpportunityApprovalRequestDto request,
+        CancellationToken ct = default
+    )
+    {
+        var command = new RecordOpportunityApprovalCommand(
+            OpportunityId: id,
+            ToStageKey: request.ToStageKey,
+            RoleKey: request.RoleKey,
+            Status: request.Status,
+            TransitionId: request.TransitionId,
+            DecisionNotes: request.DecisionNotes
+        );
+        var result = await _mediator.Send(command, ct);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 }

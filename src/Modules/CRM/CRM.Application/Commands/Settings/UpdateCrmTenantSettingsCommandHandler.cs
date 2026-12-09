@@ -1,6 +1,7 @@
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Commercial;
+using Core.Application.Abstractions.Crm;
 using Core.Application.Common;
 using CRM.Application.DTOs.Settings;
 using CRM.Application.Queries.Settings;
@@ -30,10 +31,21 @@ public sealed partial class UpdateCrmTenantSettingsCommandHandler
         "OMR",
     };
 
+    private static readonly HashSet<string> AllowedVisibilityDefaults = new(
+        StringComparer.OrdinalIgnoreCase
+    )
+    {
+        "own",
+        "team",
+        "tenant_all",
+    };
+
     private readonly ICrmSettingsRepository _settingsRepository;
     private readonly ICurrentUser _currentUser;
     private readonly ICurrencyExchangeService? _currencyExchangeService;
     private readonly ICommercialCapabilityResolver? _capabilityResolver;
+    private readonly IIdEncryptionService? _idEncryption;
+    private readonly ICrmTenantTeamLookupReader? _tenantTeamLookupReader;
 
     /// <summary>
     /// Initializes a new instance of UpdateCrmTenantSettingsCommandHandler.
@@ -42,13 +54,17 @@ public sealed partial class UpdateCrmTenantSettingsCommandHandler
         ICrmSettingsRepository settingsRepository,
         ICurrentUser currentUser,
         ICurrencyExchangeService? currencyExchangeService = null,
-        ICommercialCapabilityResolver? capabilityResolver = null
+        ICommercialCapabilityResolver? capabilityResolver = null,
+        IIdEncryptionService? idEncryption = null,
+        ICrmTenantTeamLookupReader? tenantTeamLookupReader = null
     )
     {
         _settingsRepository = settingsRepository;
         _currentUser = currentUser;
         _currencyExchangeService = currencyExchangeService;
         _capabilityResolver = capabilityResolver;
+        _idEncryption = idEncryption;
+        _tenantTeamLookupReader = tenantTeamLookupReader;
     }
 
     /// <summary>
@@ -192,6 +208,89 @@ public sealed partial class UpdateCrmTenantSettingsCommandHandler
             ? "Compact"
             : "Comfortable";
 
+        if (!string.IsNullOrWhiteSpace(request.LeadVisibilityDefault))
+        {
+            var normalized = request.LeadVisibilityDefault.Trim().ToLowerInvariant();
+            if (!AllowedVisibilityDefaults.Contains(normalized))
+                return Error.Validation("CRM_INVALID_VISIBILITY_DEFAULT", $"Unsupported lead visibility default '{normalized}'.");
+            tenantSettings.LeadVisibilityDefault = normalized;
+        }
+
+        if (!string.IsNullOrWhiteSpace(request.OpportunityVisibilityDefault))
+        {
+            var normalized = request.OpportunityVisibilityDefault.Trim().ToLowerInvariant();
+            if (!AllowedVisibilityDefaults.Contains(normalized))
+                return Error.Validation("CRM_INVALID_VISIBILITY_DEFAULT", $"Unsupported opportunity visibility default '{normalized}'.");
+            tenantSettings.OpportunityVisibilityDefault = normalized;
+        }
+
+        if (!string.IsNullOrWhiteSpace(request.AccountVisibilityDefault))
+        {
+            var normalized = request.AccountVisibilityDefault.Trim().ToLowerInvariant();
+            if (!AllowedVisibilityDefaults.Contains(normalized))
+                return Error.Validation("CRM_INVALID_VISIBILITY_DEFAULT", $"Unsupported account visibility default '{normalized}'.");
+            tenantSettings.AccountVisibilityDefault = normalized;
+        }
+
+        if (!string.IsNullOrWhiteSpace(request.ContactVisibilityDefault))
+        {
+            var normalized = request.ContactVisibilityDefault.Trim().ToLowerInvariant();
+            if (!AllowedVisibilityDefaults.Contains(normalized))
+                return Error.Validation("CRM_INVALID_VISIBILITY_DEFAULT", $"Unsupported contact visibility default '{normalized}'.");
+            tenantSettings.ContactVisibilityDefault = normalized;
+        }
+
+        if (!string.IsNullOrWhiteSpace(request.ActivityVisibilityDefault))
+        {
+            var normalized = request.ActivityVisibilityDefault.Trim().ToLowerInvariant();
+            if (!AllowedVisibilityDefaults.Contains(normalized))
+                return Error.Validation("CRM_INVALID_VISIBILITY_DEFAULT", $"Unsupported activity visibility default '{normalized}'.");
+            tenantSettings.ActivityVisibilityDefault = normalized;
+        }
+
+        if (request.DefaultInboundTeamId is not null)
+        {
+            if (string.IsNullOrWhiteSpace(request.DefaultInboundTeamId))
+            {
+                tenantSettings.DefaultInboundTeamId = null;
+            }
+            else
+            {
+                Guid resolvedTeamId;
+                var decryptedTeamId = _idEncryption?.TryDecrypt(request.DefaultInboundTeamId.Trim());
+                if (decryptedTeamId.HasValue && decryptedTeamId.Value != Guid.Empty)
+                {
+                    resolvedTeamId = decryptedTeamId.Value;
+                }
+                else if (Guid.TryParse(request.DefaultInboundTeamId.Trim(), out var parsedTeamId) && parsedTeamId != Guid.Empty)
+                {
+                    resolvedTeamId = parsedTeamId;
+                }
+                else
+                {
+                    return Error.Validation("CRM_INVALID_TEAM_ID", "Invalid DefaultInboundTeamId format.");
+                }
+
+                if (_tenantTeamLookupReader is not null)
+                {
+                    var exists = await _tenantTeamLookupReader.IsActiveTeamInTenantAsync(
+                        tenantId.Value,
+                        resolvedTeamId,
+                        ct
+                    );
+                    if (!exists)
+                    {
+                        return Error.Validation(
+                            "CRM_INVALID_TEAM_ID",
+                            "DefaultInboundTeamId does not reference an active team in this tenant."
+                        );
+                    }
+                }
+
+                tenantSettings.DefaultInboundTeamId = resolvedTeamId;
+            }
+        }
+
         if (request.CustomFieldsConfigJson is not null)
         {
             var mergedConfigResult = ResolveAndProtectCustomFieldsConfigJson(
@@ -237,7 +336,8 @@ public sealed partial class UpdateCrmTenantSettingsCommandHandler
             _currencyExchangeService,
             _capabilityResolver,
             tenantId.Value,
-            ct
+            ct,
+            _idEncryption
         );
     }
 }

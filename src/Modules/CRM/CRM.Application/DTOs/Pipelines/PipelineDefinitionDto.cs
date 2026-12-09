@@ -15,5 +15,6 @@ public record PipelineDefinitionDto(
     string? TransitionsJson = null,
     string EntityType = "deal",
     bool IsDefault = true,
-    string? PropertiesJson = null
+    string? PropertiesJson = null,
+    string AccessMode = "Standard"
 );

@@ -8,6 +8,7 @@ using CRM.Application.DTOs.Pipelines;
 using CRM.Application.Queries.Pipelines;
 using CRM.Domain.Constants;
 using CRM.Domain.Entities;
+using CRM.Domain.Enums;
 using CRM.Domain.Interfaces;
 
 namespace CRM.Application.Commands.Pipelines;
@@ -95,6 +96,16 @@ public sealed class UpdatePipelineCommandHandler
         if (request.IsActive == true)
         {
             pipeline.IsDefault = true;
+        }
+        if (!string.IsNullOrWhiteSpace(request.AccessMode))
+        {
+            pipeline.AccessMode = string.Equals(
+                request.AccessMode.Trim(),
+                "Restricted",
+                StringComparison.OrdinalIgnoreCase
+            )
+                ? CrmPipelineAccessMode.Restricted
+                : CrmPipelineAccessMode.Standard;
         }
         pipeline.NameEn = request.NameEn.Trim();
         if (

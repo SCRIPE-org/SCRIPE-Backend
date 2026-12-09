@@ -5,6 +5,7 @@ using AstraFlow.Mediator;
 using Core.Application.Authorization;
 using Core.Infrastructure.Architecture;
 using CRM.Application.Commands.Settings;
+using CRM.Application.DTOs;
 using CRM.Application.DTOs.Settings;
 using CRM.Application.Queries.Settings;
 using Microsoft.AspNetCore.Authorization;
@@ -45,6 +46,21 @@ public class SettingsController : ControllerBase
     public async Task<IActionResult> GetSettings(CancellationToken ct = default)
     {
         var result = await _mediator.Send(new GetCrmSettingsQuery(), ct);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+    }
+
+    /// <summary>
+    /// Gets the caller's server-authoritative CRM record access scope summary (Option D Bound Grant ceiling).
+    /// </summary>
+    [HttpGet("access-scope")]
+    [PermissionRequired("crm.overview.read")]
+    [ProducesResponseType(typeof(CrmAccessScopeSummaryDto), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetAccessScope(
+        [FromQuery] string? entityType = null,
+        CancellationToken ct = default
+    )
+    {
+        var result = await _mediator.Send(new GetCrmAccessScopeQuery(entityType), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
@@ -110,7 +126,13 @@ public class SettingsController : ControllerBase
             DefaultDealViewMode: request.DefaultDealViewMode,
             DefaultPipelineCode: request.DefaultPipelineCode,
             CardDensity: request.CardDensity,
-            ExchangeRatesJson: request.ExchangeRatesJson
+            ExchangeRatesJson: request.ExchangeRatesJson,
+            LeadVisibilityDefault: request.LeadVisibilityDefault,
+            OpportunityVisibilityDefault: request.OpportunityVisibilityDefault,
+            AccountVisibilityDefault: request.AccountVisibilityDefault,
+            ContactVisibilityDefault: request.ContactVisibilityDefault,
+            ActivityVisibilityDefault: request.ActivityVisibilityDefault,
+            DefaultInboundTeamId: request.DefaultInboundTeamId
         );
 
         var result = await _mediator.Send(command, ct);

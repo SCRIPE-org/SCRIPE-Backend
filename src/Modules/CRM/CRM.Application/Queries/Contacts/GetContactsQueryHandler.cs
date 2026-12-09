@@ -8,6 +8,7 @@ using CRM.Application.Common;
 using CRM.Application.DTOs.Contacts;
 using CRM.Application.Mapping;
 using CRM.Domain.Entities;
+using CRM.Domain.Enums;
 using CRM.Domain.Interfaces;
 
 namespace CRM.Application.Queries.Contacts;
@@ -84,7 +85,7 @@ public sealed class GetContactsQueryHandler
             tenantId.Value,
             callerUserId.Value,
             DateTime.UtcNow,
-            null,
+            CrmGrantEntityType.Contact,
             ct
         );
 
@@ -126,6 +127,16 @@ public sealed class GetContactsQueryHandler
             callerUserId.Value,
             callerTeamIds,
             activeGrants
+        );
+        visibilityPredicate = CrmViewNarrowingComposer.ApplyNarrowing(
+            visibilityPredicate,
+            callerUserId.Value,
+            callerTeamIds,
+            activeGrants,
+            _idEncryption,
+            request.Scope,
+            request.OwnerUserId,
+            request.OwnerTeamId
         );
 
         var page = Math.Max(1, request.Page);

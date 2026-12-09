@@ -19,5 +19,6 @@ public record UpdatePipelineByIdRequestDto(
     string? TransitionsJson = null,
     string? PropertiesJson = null,
     string? EntityType = null,
-    bool? IsActive = null
+    bool? IsActive = null,
+    string? AccessMode = null
 );

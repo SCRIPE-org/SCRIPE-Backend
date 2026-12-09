@@ -22,7 +22,8 @@ public sealed record UpdatePipelineCommand(
     string? PropertiesJson = null,
     string? IdempotencyKey = null,
     string? EntityType = null,
-    bool? IsActive = null
+    bool? IsActive = null,
+    string? AccessMode = null
 ) : ICommand<PipelineDefinitionDto>, IInvalidatesCache, IRequireFeature, IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } =
