@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Core.Application.Abstractions;
+using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Application.Constants;
 using Core.Application.DataExchange;
@@ -51,6 +52,8 @@ public class CurrentUserService : ICurrentUser
     private HashSet<string>? _cachedPermissions;
     private IReadOnlyDictionary<string, List<string>>? _cachedRestrictedFields;
     private IReadOnlyDictionary<string, string>? _cachedPermissionScopes;
+    private IReadOnlyDictionary<string, string>? _cachedPermissionRecordScopes;
+    private IReadOnlyList<BoundGrant>? _cachedBoundGrants;
     private DataTransferActorSnapshot? _cachedAmbientSnapshot;
     private bool? _cachedIsSystemProtected;
     private bool _isResolvingPermissions;
@@ -567,6 +570,8 @@ public class CurrentUserService : ICurrentUser
             _cachedPermissions = null;
             _cachedRestrictedFields = null;
             _cachedPermissionScopes = null;
+            _cachedPermissionRecordScopes = null;
+            _cachedBoundGrants = null;
         }
     }
 
@@ -776,6 +781,93 @@ public class CurrentUserService : ICurrentUser
                     .GetAwaiter()
                     .GetResult();
                 return _cachedPermissionScopes;
+            }
+            finally
+            {
+                _isResolvingPermissions = false;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Gets intra-tenant per-action record scopes (Option D Axis 2) from server-side cache or membership context.
+    /// </summary>
+    public IReadOnlyDictionary<string, string> PermissionRecordScopes
+    {
+        get
+        {
+            if (IsMembershipContext)
+            {
+                if (
+                    _httpContextAccessor.HttpContext?.Items.TryGetValue(
+                        TenantContextRequestItemKeys.EffectivePermissionRecordScopes,
+                        out var effectiveRecordScopesObj
+                    ) == true
+                    && effectiveRecordScopesObj
+                        is IReadOnlyDictionary<string, string> effectiveRecordScopes
+                )
+                {
+                    return effectiveRecordScopes;
+                }
+
+                return new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            }
+
+            if (!Id.HasValue || Id.Value == Guid.Empty)
+                return new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            if (_isResolvingPermissions)
+                return new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            _isResolvingPermissions = true;
+            try
+            {
+                _cachedPermissionRecordScopes ??= _permissionCache
+                    .GetPermissionRecordScopesAsync(Id.Value)
+                    .GetAwaiter()
+                    .GetResult();
+                return _cachedPermissionRecordScopes;
+            }
+            finally
+            {
+                _isResolvingPermissions = false;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Gets indivisible 8-tuple <see cref="BoundGrant"/> records for DNF evaluation via <see cref="IBoundGrantEvaluator"/>.
+    /// </summary>
+    public IReadOnlyList<BoundGrant> BoundGrants
+    {
+        get
+        {
+            if (IsMembershipContext)
+            {
+                if (
+                    _httpContextAccessor.HttpContext?.Items.TryGetValue(
+                        TenantContextRequestItemKeys.EffectiveBoundGrants,
+                        out var effectiveGrantsObj
+                    ) == true
+                    && effectiveGrantsObj is IReadOnlyList<BoundGrant> effectiveGrants
+                )
+                {
+                    return effectiveGrants;
+                }
+
+                return Array.Empty<BoundGrant>();
+            }
+
+            if (!Id.HasValue || Id.Value == Guid.Empty)
+                return Array.Empty<BoundGrant>();
+            if (_isResolvingPermissions)
+                return Array.Empty<BoundGrant>();
+            _isResolvingPermissions = true;
+            try
+            {
+                _cachedBoundGrants ??= _permissionCache
+                    .GetBoundGrantsAsync(Id.Value)
+                    .GetAwaiter()
+                    .GetResult();
+                return _cachedBoundGrants;
             }
             finally
             {

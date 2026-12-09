@@ -253,6 +253,9 @@ public static class DependencyInjection
         // Register Data Scope Service (for permission-based data access control)
         services.AddScoped<IDataScopeService, DataScopeService>();
 
+        // Register Option D 4-Axis Bound Grant Evaluator (pure, stateless DNF evaluator)
+        services.AddSingleton<Core.Application.Authorization.IBoundGrantEvaluator, Core.Application.Authorization.BoundGrantEvaluator>();
+
         // Register default (no-op) or HTTP-based Feature Checker for edition-based feature gating.
         if (isMonolith || activeServices.Contains("Entitlements", StringComparer.OrdinalIgnoreCase))
         {

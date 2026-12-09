@@ -151,7 +151,9 @@ public class DataScopeService : IDataScopeService
             DataScope.ContextTenant when _currentUser.ContextTenantId.HasValue =>
                 await GetContextTenantWithChildrenAsync(ct),
             DataScope.Hierarchy => await GetHierarchyTenantIdsAsync(ct),
-            DataScope.OwnTenant when _currentUser.TenantId.HasValue => new[]
+            // Option D Axis 1 vs Axis 2 separation: legacy ScopeOverride="own" restricts intra-tenant
+            // record visibility (Axis 2), NEVER inter-tenant reachability for a valid tenant principal.
+            DataScope.OwnTenant or DataScope.Own when _currentUser.TenantId.HasValue => new[]
             {
                 _currentUser.TenantId.Value,
             },

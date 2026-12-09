@@ -1,3 +1,5 @@
+using Core.Application.Authorization;
+
 namespace Core.Application.Abstractions;
 
 /// <summary>
@@ -137,10 +139,24 @@ public interface ICurrentUser
     IReadOnlyDictionary<string, List<string>> RestrictedFields { get; }
 
     /// <summary>
-    /// Gets permission scope overrides for Permission-Level Scoping.
-    /// Dictionary key is the permission code (e.g., "products.view"), value is the scope override (e.g., "all_tenants").
+    /// Gets permission scope overrides for inter-tenant Permission-Level Scoping.
+    /// Dictionary key is the permission code (e.g., "products.view"), value is the tenant scope override (e.g., "all_tenants").
     /// </summary>
     IReadOnlyDictionary<string, string> PermissionScopes { get; }
+
+    /// <summary>
+    /// Gets canonical intra-tenant per-action record scopes (Option D Axis 2, e.g. "own", "team", "managed_teams", "tenant_all").
+    /// Dictionary key is the permission code (e.g., "crm.opportunities.view").
+    /// </summary>
+    IReadOnlyDictionary<string, string> PermissionRecordScopes =>
+        new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Gets indivisible 8-tuple <see cref="BoundGrant"/> records resolved for the authenticated principal.
+    /// Consumers MUST evaluate these via <see cref="IBoundGrantEvaluator"/> in Disjunctive Normal Form (DNF)
+    /// rather than flattening scopes across tenant/org/resource boundaries.
+    /// </summary>
+    IReadOnlyList<BoundGrant> BoundGrants => Array.Empty<BoundGrant>();
 
     /// <summary>
     /// Client IP address from HttpContext.Connection.RemoteIpAddress.
@@ -153,11 +169,6 @@ public interface ICurrentUser
     /// Useful for DeviceInfo on RefreshToken and audit trails.
     /// </summary>
     string? UserAgent { get; }
-
-    /// <summary>
-    /// Organizational Department ID resolved from the user's claims (when present).
-    /// </summary>
-    Guid? DepartmentId => Guid.TryParse(GetClaim("department_id"), out var deptId) ? deptId : null;
 
     /// <summary>
     /// Identifier of the administrator currently impersonating this session, parsed from the signed <c>imp</c> JWT claim.
