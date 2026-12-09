@@ -66,11 +66,7 @@ public partial class IdentityDevDataSeeder
             })
             .ToList();
 
-        if (missingSuperRolePerms.Count > 0)
-        {
-            await context.RolePermissions.AddRangeAsync(missingSuperRolePerms, ct);
-            await context.SaveChangesAsync(ct);
-        }
+        await AddRolePermissionsRespectingLockAsync(context, superRole, missingSuperRolePerms, ct);
 
         var venueMgrCode = $"T_{tc.Code}_VM";
         var venueMgrRole = await context
@@ -130,11 +126,49 @@ public partial class IdentityDevDataSeeder
             })
             .ToList();
 
-        if (missingVenueRolePerms.Count > 0)
-        {
-            await context.RolePermissions.AddRangeAsync(missingVenueRolePerms, ct);
-            await context.SaveChangesAsync(ct);
-        }
+        await AddRolePermissionsRespectingLockAsync(
+            context,
+            venueMgrRole,
+            missingVenueRolePerms,
+            ct
+        );
         return (superRole.Id, venueMgrRole.Id);
+    }
+
+    private static async Task AddRolePermissionsRespectingLockAsync(
+        IdentityDbContext context,
+        Role role,
+        List<RolePermission> missingRolePerms,
+        CancellationToken ct
+    )
+    {
+        if (missingRolePerms.Count == 0)
+        {
+            return;
+        }
+
+        var isInMemory =
+            context.Database.ProviderName?.EndsWith("InMemory", StringComparison.OrdinalIgnoreCase)
+            == true;
+        var wasLocked = role.IsPermissionLocked;
+        if (wasLocked)
+        {
+            await SetScripeRoleLockAsync(context, role.Id, false, isInMemory, ct);
+        }
+
+        try
+        {
+            await context.RolePermissions.AddRangeAsync(missingRolePerms, ct);
+            await context.SaveChangesAsync(ct);
+            context.ChangeTracker.Clear();
+        }
+        finally
+        {
+            if (wasLocked)
+            {
+                await SetScripeRoleLockAsync(context, role.Id, true, isInMemory, ct);
+                context.ChangeTracker.Clear();
+            }
+        }
     }
 }
