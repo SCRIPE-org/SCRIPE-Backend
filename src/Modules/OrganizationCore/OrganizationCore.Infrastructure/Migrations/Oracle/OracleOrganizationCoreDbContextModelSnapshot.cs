@@ -647,6 +647,98 @@ namespace OrganizationCore.Infrastructure.Migrations.Oracle
                     b.ToTable("TEAMS", "ORGANIZATIONCORE");
                 });
 
+            modelBuilder.Entity("OrganizationCore.Domain.Entities.TeamMembership", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
+
+                    b.Property<Guid>("AdminId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ADMIN_ID");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATED_BY");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ACTIVE");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
+
+                    b.Property<bool>("IsLead")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_LEAD");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIED_AT");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIED_BY");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
+
+                    b.Property<DateTime?>("RevokedAtUtc")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("REVOKED_AT_UTC");
+
+                    b.Property<Guid?>("StaffMemberId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("STAFF_MEMBER_ID");
+
+                    b.Property<Guid>("TeamId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TEAM_ID");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANT_ID");
+
+                    b.Property<DateTime>("ValidFromUtc")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("VALID_FROM_UTC");
+
+                    b.Property<DateTime?>("ValidToUtc")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("VALID_TO_UTC");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IsDeleted");
+
+                    b.HasIndex("TeamId");
+
+                    b.HasIndex("TenantId", "AdminId");
+
+                    b.HasIndex("TenantId", "TeamId");
+
+                    b.HasIndex("TenantId", "TeamId", "AdminId")
+                        .IsUnique();
+
+                    b.ToTable("TEAM_MEMBERSHIPS", "ORGANIZATIONCORE");
+                });
+
             modelBuilder.Entity("OrganizationCore.Infrastructure.Persistence.Entities.BranchSearchTerm", b =>
                 {
                     b.Property<Guid>("BranchId")
@@ -740,6 +832,17 @@ namespace OrganizationCore.Infrastructure.Migrations.Oracle
                         .IsRequired();
 
                     b.Navigation("DepartmentNavigation");
+                });
+
+            modelBuilder.Entity("OrganizationCore.Domain.Entities.TeamMembership", b =>
+                {
+                    b.HasOne("OrganizationCore.Domain.Entities.Team", "TeamNavigation")
+                        .WithMany()
+                        .HasForeignKey("TeamId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("TeamNavigation");
                 });
 
             modelBuilder.Entity("OrganizationCore.Infrastructure.Persistence.Entities.BranchSearchTerm", b =>

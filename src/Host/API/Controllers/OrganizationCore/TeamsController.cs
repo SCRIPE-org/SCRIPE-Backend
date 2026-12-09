@@ -127,4 +127,55 @@ public class TeamsController : ControllerBase
 
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
+
+    /// <summary>
+    /// List active members of a team.
+    /// </summary>
+    [HttpGet("{id}/members")]
+    [PermissionRequired("teams.view")]
+    public async Task<IActionResult> GetMembers(string id, CancellationToken ct = default)
+    {
+        var result = await _mediator.Send(new GetTeamMembersQuery(id), ct);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+    }
+
+    /// <summary>
+    /// Add or update a team member (including team lead flag and optional temporal bounds).
+    /// </summary>
+    [HttpPost("{id}/members")]
+    [PermissionRequired("teams.update")]
+    public async Task<IActionResult> UpsertMember(
+        string id,
+        [FromBody] UpsertTeamMemberRequest request,
+        CancellationToken ct = default
+    )
+    {
+        var result = await _mediator.Send(
+            new UpsertTeamMemberCommand(
+                id,
+                request.AdminId,
+                request.StaffMemberId,
+                request.IsLead,
+                request.ValidFromUtc,
+                request.ValidToUtc
+            ),
+            ct
+        );
+        return result.IsSuccess ? Ok(new { id = result.Value }) : this.ErrorResult(result.Error);
+    }
+
+    /// <summary>
+    /// Revoke an admin's membership from a team.
+    /// </summary>
+    [HttpDelete("{id}/members/{adminId}")]
+    [PermissionRequired("teams.update")]
+    public async Task<IActionResult> RevokeMember(
+        string id,
+        string adminId,
+        CancellationToken ct = default
+    )
+    {
+        var result = await _mediator.Send(new RevokeTeamMemberCommand(id, adminId), ct);
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
+    }
 }
