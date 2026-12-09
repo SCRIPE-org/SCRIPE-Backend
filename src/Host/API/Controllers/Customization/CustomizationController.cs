@@ -231,6 +231,7 @@ public sealed partial class CustomizationController : ControllerBase
             request.DraftAuthPagesBrandingJson,
             request.TermsOfServiceUrl,
             request.PrivacyPolicyUrl,
+            VenueOperatorScopeMode: request.ResolveOperationalScopeMode(),
             PasswordRequireLowercase: request.PasswordRequireLowercase,
             PasswordHistoryCount: request.PasswordHistoryCount,
             CheckBreachedPasswords: request.CheckBreachedPasswords,

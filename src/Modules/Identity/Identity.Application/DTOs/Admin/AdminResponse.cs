@@ -72,4 +72,8 @@ public sealed record AdminResponse(
     bool IsAvailableForOperations = true,
     int SecurityScore = 85,
     string? AdminSettingsJson = null
-);
+)
+{
+    /// <summary>Domain-neutral JSON alias for <see cref="ClubAffiliation"/>.</summary>
+    public string? OrganizationAffiliation => ClubAffiliation;
+}

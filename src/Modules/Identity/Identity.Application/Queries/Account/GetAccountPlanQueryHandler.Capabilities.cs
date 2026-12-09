@@ -17,18 +17,17 @@ public sealed partial class GetAccountPlanQueryHandler
         CancellationToken ct
     )
     {
-        bool HasPermPrefix(string prefix) =>
+        bool HasPermAnyPrefix(string[] prefixes) =>
             isPlatformSovereign
             || isSuperAdmin
-            || permissions.Any(p => p.StartsWith(prefix, StringComparison.OrdinalIgnoreCase));
+            || prefixes.Any(prefix =>
+                permissions.Any(p => p.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            );
 
-        static string ResolveState(bool featureEnabled, bool hasPermission)
-        {
-            if (!featureEnabled)
-                return "LockedUpgradeRequired";
-
-            return hasPermission ? "AllowedAndActive" : "OrgOwnsRequestRole";
-        }
+        static string ResolveState(bool featureEnabled, bool hasPermission) =>
+            !featureEnabled ? "LockedUpgradeRequired"
+            : hasPermission ? "AllowedAndActive"
+            : "OrgOwnsRequestRole";
 
         var integrationsEnabled =
             isPlatformSovereign
@@ -37,55 +36,6 @@ public sealed partial class GetAccountPlanQueryHandler
                 tenantId,
                 ct
             );
-        var venueEnabled = await IsModuleFeatureEnabledAsync(
-            tenantId,
-            isPlatformSovereign,
-            "Venue.Enabled",
-            ct
-        );
-        var crmEnabled = await IsModuleFeatureEnabledAsync(
-            tenantId,
-            isPlatformSovereign,
-            "CRM.Enabled",
-            ct
-        );
-        var analyticsEnabled = await IsModuleFeatureEnabledAsync(
-            tenantId,
-            isPlatformSovereign,
-            "Analytics.Enabled",
-            ct
-        );
-        var complianceEnabled = await IsModuleFeatureEnabledAsync(
-            tenantId,
-            isPlatformSovereign,
-            "Compliance.Enabled",
-            ct
-        );
-        var dataTransferEnabled =
-            await IsModuleFeatureEnabledAsync(
-                tenantId,
-                isPlatformSovereign,
-                "DataTransfer.Access",
-                ct
-            )
-            || await IsModuleFeatureEnabledAsync(
-                tenantId,
-                isPlatformSovereign,
-                "DataTransfer.Enabled",
-                ct
-            );
-        var customFieldsEnabled = await IsModuleFeatureEnabledAsync(
-            tenantId,
-            isPlatformSovereign,
-            "CustomFields.Enabled",
-            ct
-        );
-        var academyEnabled = await IsModuleFeatureEnabledAsync(
-            tenantId,
-            isPlatformSovereign,
-            "Academy.Enabled",
-            ct
-        );
 
         var capabilities = new List<AccountModuleCapabilityDto>
         {
@@ -103,91 +53,36 @@ public sealed partial class GetAccountPlanQueryHandler
                 "Integrations",
                 "Personal Access Tokens, Webhooks & Automation Scopes",
                 "Developer Integrations",
-                ResolveState(
-                    integrationsEnabled,
-                    HasPermPrefix("integrations") || HasPermPrefix("apikeys")
-                ),
+                ResolveState(integrationsEnabled, HasPermAnyPrefix(["integrations", "apikeys"])),
                 integrationsEnabled ? null : "SCRIPE Professional Operations Edition",
                 "integrations.read"
             ),
-            new(
-                "Venue.ResourceEngine",
-                "Venue",
-                "Multi-Branch Facility Topology & Conflict Scheduling",
-                "Venue Operations",
-                ResolveState(
-                    venueEnabled,
-                    HasPermPrefix("venue")
-                        || HasPermPrefix("booking")
-                        || HasPermPrefix("facilities")
-                        || HasPermPrefix("reservations")
-                ),
-                venueEnabled ? null : "SCRIPE Venue Operations Add-On",
-                "venue.bookings.read"
-            ),
-            new(
-                "CRM.CommercialPipeline",
-                "CRM",
-                "B2B Commercial Leads, Accounts & Deal Pipelines",
-                "Revenue Operations",
-                ResolveState(crmEnabled, HasPermPrefix("crm") || HasPermPrefix("lead")),
-                crmEnabled ? null : "SCRIPE Commercial CRM Edition",
-                "crm.pipelines.read"
-            ),
-            new(
-                "Analytics.OperationsIntelligence",
-                "Analytics",
-                "Operational Telemetry, Dashboards & Executive Insights",
-                "Analytics & BI",
-                ResolveState(analyticsEnabled, HasPermPrefix("analytics")),
-                analyticsEnabled ? null : "SCRIPE Professional Operations Edition",
-                "analytics.read"
-            ),
-            new(
-                "Compliance.GovernanceSuite",
-                "Compliance",
-                "Consent Management, DSR Workflows & Audit Retention",
-                "Governance & Privacy",
-                ResolveState(
-                    complianceEnabled,
-                    HasPermPrefix("compliance") || HasPermPrefix("gdpr") || HasPermPrefix("audit")
-                ),
-                complianceEnabled ? null : "SCRIPE Professional Operations Edition",
-                "compliance.read"
-            ),
-            new(
-                "DataTransfer.PortabilityEngine",
-                "DataTransfer",
-                "Structured Multi-Entity Data Import & Export Pipelines",
-                "Data Portability",
-                ResolveState(
-                    dataTransferEnabled,
-                    HasPermPrefix("datatransfer")
-                        || HasPermPrefix("import")
-                        || HasPermPrefix("export")
-                ),
-                dataTransferEnabled ? null : "SCRIPE Professional Operations Edition",
-                "datatransfer.export"
-            ),
-            new(
-                "CustomFields.SchemaEngine",
-                "CustomFields",
-                "Dynamic Entity Schema Extension & Custom Attributes",
-                "Platform Extensibility",
-                ResolveState(customFieldsEnabled, HasPermPrefix("customfields")),
-                customFieldsEnabled ? null : "SCRIPE Professional Operations Edition",
-                "customfields.read"
-            ),
-            new(
-                "Academy.EnrollmentEngine",
-                "Academy",
-                "Multi-Sport Term Schedules & Roster Administration",
-                "Academy Operations",
-                ResolveState(academyEnabled, HasPermPrefix("academy")),
-                academyEnabled ? null : "SCRIPE Sports Pro Edition",
-                "academy-programs.view"
-            ),
         };
+
+        foreach (var spec in ModularCapabilitySpecs)
+        {
+            var featureEnabled = false;
+            foreach (var flag in spec.RequiredAnyFeatures)
+            {
+                if (await IsModuleFeatureEnabledAsync(tenantId, isPlatformSovereign, flag, ct))
+                {
+                    featureEnabled = true;
+                    break;
+                }
+            }
+
+            capabilities.Add(
+                new AccountModuleCapabilityDto(
+                    spec.Key,
+                    spec.ModuleName,
+                    spec.Description,
+                    spec.Category,
+                    ResolveState(featureEnabled, HasPermAnyPrefix(spec.PermissionPrefixes)),
+                    featureEnabled ? null : spec.UpgradeEditionHint,
+                    spec.RequiredPermissionCode
+                )
+            );
+        }
 
         // Omit unshipped modules (FootballIntelligence) unless explicitly enabled for the tenant.
         if (
@@ -195,22 +90,20 @@ public sealed partial class GetAccountPlanQueryHandler
             && _featureChecker is not null
             && tenantId is Guid tid
             && tid != Guid.Empty
+            && await _featureChecker.IsEnabledAsync(tid, "FootballIntelligence.Enabled", ct)
         )
         {
-            if (await _featureChecker.IsEnabledAsync(tid, "FootballIntelligence.Enabled", ct))
-            {
-                capabilities.Add(
-                    new(
-                        "FootballIntelligence.TacticsEngine",
-                        "FootballIntelligence",
-                        "Match Tactics, Pitch Builder & Position Trials",
-                        "Football Intelligence",
-                        HasPermPrefix("football") ? "AllowedAndActive" : "OrgOwnsRequestRole",
-                        null,
-                        "football.tactics.read"
-                    )
-                );
-            }
+            capabilities.Add(
+                new AccountModuleCapabilityDto(
+                    "FootballIntelligence.TacticsEngine",
+                    "FootballIntelligence",
+                    "Match Tactics, Pitch Builder & Position Trials",
+                    "Football Intelligence",
+                    HasPermAnyPrefix(["football"]) ? "AllowedAndActive" : "OrgOwnsRequestRole",
+                    null,
+                    "football.tactics.read"
+                )
+            );
         }
 
         return capabilities;

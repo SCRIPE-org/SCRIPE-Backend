@@ -79,7 +79,7 @@ public sealed partial class TenantsController
             request.SlotConfigJson,
             request.TermsOfServiceUrl,
             request.PrivacyPolicyUrl,
-            VenueOperatorScopeMode: request.VenueOperatorScopeMode,
+            VenueOperatorScopeMode: request.ResolveOperationalScopeMode(),
             PasswordRequireLowercase: request.PasswordRequireLowercase,
             PasswordHistoryCount: request.PasswordHistoryCount,
             CheckBreachedPasswords: request.CheckBreachedPasswords,

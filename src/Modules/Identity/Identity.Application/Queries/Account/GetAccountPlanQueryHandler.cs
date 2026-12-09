@@ -4,6 +4,7 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Core.Domain.ReferenceData;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Account;
 using Identity.Application.DTOs.Admin;
@@ -235,9 +236,14 @@ public sealed partial class GetAccountPlanQueryHandler
     private static string FormatEditionName(string editionId) =>
         editionId.ToLowerInvariant() switch
         {
-            "sports-ultra" => "SCRIPE Enterprise Ultra Edition",
-            "sports-enterprise" => "SCRIPE B2B Enterprise Edition",
-            "sports-professional" => "SCRIPE Professional Operations Edition",
+            "sports-starter" => "SCRIPE Club Starter",
+            "sports-pro" or "sports-professional" => "SCRIPE Club Pro",
+            "sports-ultra" => "SCRIPE Arena Ultra",
+            "sports-enterprise" => "SCRIPE Enterprise Stadium",
+            "enterprise-core" => "SCRIPE Enterprise Core",
+            "enterprise-commerce" => "SCRIPE Enterprise Commerce",
+            var id when id == InternalTenantConstants.ScripeInternalEditionName =>
+                "SCRIPE Internal",
             _ => $"SCRIPE {editionId}",
         };
 }

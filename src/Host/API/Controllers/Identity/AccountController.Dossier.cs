@@ -45,7 +45,7 @@ public sealed partial class AccountController
             request.Bio,
             request.IsAvailableForOperations,
             request.StaffCode,
-            request.ClubAffiliation,
+            request.ResolveOrganizationAffiliation(),
             request.ActiveBranchName,
             request.AdminSettingsJson,
             request.CustomFields,

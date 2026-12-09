@@ -146,17 +146,24 @@ public sealed partial class AdminDataExchangeProvider(
                 "السيرة الذاتية",
                 DataExchangeColumnType.String,
                 MaxLength: 1000,
-                SampleValueEn: "Senior venue operations supervisor",
+                SampleValueEn: "Senior operations supervisor",
                 Aliases: ["biography", "summary"]
             ),
             new(
                 "ClubAffiliation",
-                "Club Affiliation",
-                "الانتماء للنادي",
+                "Organization Affiliation",
+                "الانتماء للمؤسسة أو النادي",
                 DataExchangeColumnType.String,
                 MaxLength: 150,
-                SampleValueEn: "Al-Ahly Sporting Club",
-                Aliases: ["club", "club_affiliation", "affiliation", "organization"]
+                SampleValueEn: "Apex Operations Group",
+                Aliases:
+                [
+                    "organization_affiliation",
+                    "organization",
+                    "affiliation",
+                    "club_affiliation",
+                    "club",
+                ]
             ),
             new(
                 "ActiveBranchName",
@@ -164,7 +171,7 @@ public sealed partial class AdminDataExchangeProvider(
                 "الفرع النشط",
                 DataExchangeColumnType.String,
                 MaxLength: 150,
-                SampleValueEn: "Main Stadium Branch",
+                SampleValueEn: "Main Operations Branch",
                 Aliases: ["branch", "branch_name", "active_branch"]
             ),
             new(

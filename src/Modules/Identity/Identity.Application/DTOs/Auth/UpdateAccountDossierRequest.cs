@@ -21,6 +21,13 @@ public sealed record UpdateAccountDossierRequest(
     [MaxLength(16)] string? VerificationOtpCode = null
 )
 {
+    /// <summary>Gets or sets the domain-neutral organization affiliation alias (preferred over <see cref="ClubAffiliation"/>).</summary>
+    [MaxLength(150)]
+    public string? OrganizationAffiliation { get; init; }
+
     /// <summary>Gets or sets the optimistic concurrency token for concurrent update protection.</summary>
     public byte[]? RowVersion { get; set; }
+
+    /// <summary>Resolves the effective affiliation value from neutral or legacy fields.</summary>
+    public string? ResolveOrganizationAffiliation() => OrganizationAffiliation ?? ClubAffiliation;
 }
