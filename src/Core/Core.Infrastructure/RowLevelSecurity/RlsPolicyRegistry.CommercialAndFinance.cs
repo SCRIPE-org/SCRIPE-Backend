@@ -27,10 +27,11 @@ internal static class RlsCommercialAndFinanceManifest
             "TaxCategory"
         );
 
-        // CRM (17 domain entities + 3 shared = 20)
+        // CRM (19 domain entities + 3 shared = 22)
         builder.Strict(
             "CRM",
             "CrmAccountPartyRef",
+            "CrmApprovalDecision",
             "CrmContactPartyRef",
             "CrmDealContactRole",
             "CrmIdempotencyReceipt",
@@ -40,6 +41,7 @@ internal static class RlsCommercialAndFinanceManifest
             "CrmOpportunityStageHistory",
             "CrmPartyOperationCorrelation",
             "CrmPipeline",
+            "CrmPipelineAccess",
             "CrmPipelineRule",
             "CrmPipelineStage",
             "CrmPipelineTransition",

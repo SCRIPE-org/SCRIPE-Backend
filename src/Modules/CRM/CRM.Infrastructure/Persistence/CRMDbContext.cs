@@ -30,9 +30,9 @@ public abstract class CRMDbContext : BaseDbContext
     protected override string? ModuleName => "CRM";
 
     /// <summary>
-    /// Dedicated schema for the CRM module (always lowercase "crm").
+    /// Dedicated schema for the CRM module (default: "crm", honoring provider uppercase override on Oracle).
     /// </summary>
-    protected override string? Schema => "crm";
+    protected override string? Schema => base.Schema ?? "crm";
 
     /// <summary>
     /// ADR-011 assigns module provider migrations ownership of the shared Outbox/Inbox entities
@@ -51,6 +51,8 @@ public abstract class CRMDbContext : BaseDbContext
     public DbSet<CrmPipelineStage> PipelineStages => Set<CrmPipelineStage>();
     public DbSet<CrmPipelineTransition> PipelineTransitions => Set<CrmPipelineTransition>();
     public DbSet<CrmPipelineRule> PipelineRules => Set<CrmPipelineRule>();
+    public DbSet<CrmPipelineAccess> PipelineAccessEntries => Set<CrmPipelineAccess>();
+    public DbSet<CrmApprovalDecision> ApprovalDecisions => Set<CrmApprovalDecision>();
     public DbSet<CrmDealContactRole> DealContactRoles => Set<CrmDealContactRole>();
     public DbSet<CrmRecordManagerGrant> RecordManagerGrants => Set<CrmRecordManagerGrant>();
     public new DbSet<CrmIdempotencyReceipt> IdempotencyReceipts => Set<CrmIdempotencyReceipt>();
@@ -66,6 +68,5 @@ public abstract class CRMDbContext : BaseDbContext
         base.OnModelCreating(modelBuilder);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(CRMDbContext).Assembly);
         ApplyTenantFilters(modelBuilder);
-        ApplyRowSecurityFilters(modelBuilder);
     }
 }

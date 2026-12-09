@@ -1,25 +1,21 @@
 using System.Linq.Expressions;
 using CRM.Application.Authorization;
-using CRM.Domain.Entities;
+using CRM.Application.DTOs;
 using CRM.Domain.Enums;
 using CRM.Domain.Interfaces;
 
 namespace CRM.Application.Abstractions;
 
 /// <summary>
-/// Core enforcement contract for D4/B object, team, and manager grant record visibility.
-/// Applied uniformly across leads, accounts, contacts, and opportunities.
-/// Zero read_all or tenant-wide escape paths exist.
+/// Server-authoritative enforcement contract for Option D (D4/B-v2) Bound Grant record visibility
+/// combined with Section 2B Mandatory Restricted Pipeline ACL gates.
+/// Applied uniformly across leads, opportunities, accounts, contacts, and activities.
 /// </summary>
 public interface ICrmRecordVisibilityPolicy
 {
     /// <summary>
-    /// Builds a SQL-composable LINQ expression enforcing D4/B 3-scope visibility on IQueryable.
-    /// Row r is visible iff:
-    /// 1. r.OwnerUserId == callerUserId (Owner)
-    /// 2. r.OwnerTeamId != null && (callerAssignedTeamIds.Contains(r.OwnerTeamId.Value) || grantedTeamIds.Contains(r.OwnerTeamId.Value)) (Team / Manager Team Grant)
-    /// 3. r.OwnerUserId != null && grantedOwnerUserIds.Contains(r.OwnerUserId.Value) (Manager OwnerUser Grant)
-    /// 4. grantedRecordIds.Contains(r.Id) (Manager Individual Record Grant)
+    /// Builds a SQL-composable LINQ expression enforcing Bound Grant DNF visibility and mandatory
+    /// restricted-pipeline gates on <see cref="IQueryable{TEntity}"/>.
     /// </summary>
     Expression<Func<TEntity, bool>> BuildVisibilityPredicate<TEntity>(
         Guid tenantId,
@@ -30,7 +26,8 @@ public interface ICrmRecordVisibilityPolicy
         where TEntity : class, ICrmScopedRecord;
 
     /// <summary>
-    /// In-memory evaluation of D4/B 3-scope visibility for a single record.
+    /// In-memory evaluation of Bound Grant visibility and mandatory restricted-pipeline gates
+    /// for a single CRM record.
     /// </summary>
     bool IsVisible<TEntity>(
         TEntity record,
@@ -42,14 +39,15 @@ public interface ICrmRecordVisibilityPolicy
         where TEntity : class, ICrmScopedRecord;
 
     /// <summary>
-    /// Resolves active non-expired, non-revoked CrmRecordManagerGrant sets for the caller.
-    /// Filters individual Record grants by targetEntityType when provided.
+    /// Resolves effective Bound Grants, OrganizationCore team memberships, HRMS reporting lines,
+    /// active non-expired <c>CrmRecordManagerGrant</c> rows, and mandatory restricted pipeline ACLs
+    /// for the caller within the bound tenant.
     /// </summary>
     Task<CrmActiveGrants> ResolveActiveGrantsAsync(
         Guid tenantId,
         Guid callerUserId,
         DateTime utcNow,
-        CRM.Domain.Enums.CrmGrantEntityType? targetEntityType = null,
+        CrmGrantEntityType? targetEntityType = null,
         CancellationToken ct = default
     );
 
@@ -62,8 +60,19 @@ public interface ICrmRecordVisibilityPolicy
         Guid callerUserId,
         IReadOnlyCollection<Guid> callerAssignedTeamIds,
         DateTime utcNow,
-        CRM.Domain.Enums.CrmGrantEntityType? targetEntityType = null,
+        CrmGrantEntityType? targetEntityType = null,
         CancellationToken ct = default
     )
         where TEntity : class, ICrmScopedRecord;
+
+    /// <summary>
+    /// Resolves the caller's effective access scope summary for workspace UI badges and adaptive filters.
+    /// </summary>
+    Task<CrmAccessScopeSummaryDto> ResolveAccessScopeSummaryAsync(
+        Guid tenantId,
+        Guid callerUserId,
+        DateTime utcNow,
+        CrmGrantEntityType? targetEntityType = null,
+        CancellationToken ct = default
+    );
 }
