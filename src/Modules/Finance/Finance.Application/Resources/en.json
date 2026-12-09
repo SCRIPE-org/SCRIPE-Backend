@@ -60,6 +60,7 @@
     "scopeDepartmentNotFound": "The specified department was not found.",
     "unknownSourceEntityType": "The specified source entity type is not registered.",
     "lineAttributionInvalid": "One or more line settlement attributions are invalid.",
-    "lineAttributionExceedsBalance": "Line settlement amount exceeds the eligible line balance."
+    "lineAttributionExceedsBalance": "Line settlement amount exceeds the eligible line balance.",
+    "snapshotReaderUnavailable": "Commercial price snapshot verification is unavailable because CatalogPricing is not deployed."
   }
 }

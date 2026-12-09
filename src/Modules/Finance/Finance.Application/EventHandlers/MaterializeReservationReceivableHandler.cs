@@ -6,6 +6,7 @@ using Finance.Application.Abstractions;
 using Finance.Application.Commands;
 using Finance.Domain.Entities;
 using Finance.Domain.Interfaces;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 namespace Finance.Application.EventHandlers;
@@ -15,16 +16,45 @@ namespace Finance.Application.EventHandlers;
 /// RSB has durably completed T06, gating side effects on <c>Finance.Enabled</c> and native
 /// settlement mode so disabled or external commitments never create shadow receivables.
 /// </summary>
-public sealed class MaterializeReservationReceivableHandler(
-    ICustomerInvoiceRepository invoices,
-    ICustomerInvoiceLineRepository lines,
-    IFinanceUnitOfWork unitOfWork,
-    IPriceSnapshotFinanceReader priceSnapshots,
-    ILogger<MaterializeReservationReceivableHandler> logger,
-    IFeatureChecker? featureChecker = null
-) : IDomainEventHandler<ReservationCommercialSnapshotBoundEvent>
+public sealed partial class MaterializeReservationReceivableHandler
+    : IDomainEventHandler<ReservationCommercialSnapshotBoundEvent>
 {
     private const string ConsumerName = "finance.reservation-receivable.v1";
+
+    private readonly ICustomerInvoiceRepository _invoices;
+    private readonly ICustomerInvoiceLineRepository _lines;
+    private readonly IFinanceUnitOfWork _unitOfWork;
+    private readonly ILogger<MaterializeReservationReceivableHandler> _logger;
+    private readonly IPriceSnapshotFinanceReader? _priceSnapshots;
+    private readonly IFeatureChecker? _featureChecker;
+
+    [ActivatorUtilitiesConstructor]
+    public MaterializeReservationReceivableHandler(
+        ICustomerInvoiceRepository invoices,
+        ICustomerInvoiceLineRepository lines,
+        IFinanceUnitOfWork unitOfWork,
+        ILogger<MaterializeReservationReceivableHandler> logger,
+        IPriceSnapshotFinanceReader? priceSnapshots = null,
+        IFeatureChecker? featureChecker = null
+    )
+    {
+        _invoices = invoices;
+        _lines = lines;
+        _unitOfWork = unitOfWork;
+        _logger = logger;
+        _priceSnapshots = priceSnapshots;
+        _featureChecker = featureChecker;
+    }
+
+    public MaterializeReservationReceivableHandler(
+        ICustomerInvoiceRepository invoices,
+        ICustomerInvoiceLineRepository lines,
+        IFinanceUnitOfWork unitOfWork,
+        IPriceSnapshotFinanceReader? priceSnapshots,
+        ILogger<MaterializeReservationReceivableHandler> logger,
+        IFeatureChecker? featureChecker = null
+    )
+        : this(invoices, lines, unitOfWork, logger, priceSnapshots, featureChecker) { }
 
     public async Task Handle(
         DomainEventNotification<ReservationCommercialSnapshotBoundEvent> notification,
@@ -33,11 +63,11 @@ public sealed class MaterializeReservationReceivableHandler(
     {
         var @event = notification.Event;
         if (
-            featureChecker is not null
-            && !await featureChecker.IsEnabledAsync(@event.TenantId, "Finance.Enabled", ct)
+            _featureChecker is not null
+            && !await _featureChecker.IsEnabledAsync(@event.TenantId, "Finance.Enabled", ct)
         )
         {
-            logger.LogDebug(
+            _logger.LogDebug(
                 "Finance.Enabled is disabled for tenant {TenantId}; skipping receivable materialization for reservation {ReservationId}.",
                 @event.TenantId,
                 @event.ReservationId
@@ -47,7 +77,7 @@ public sealed class MaterializeReservationReceivableHandler(
 
         if (@event.SettlementMode != CommercialSettlementMode.NativeFinance)
         {
-            logger.LogDebug(
+            _logger.LogDebug(
                 "Reservation {ReservationId} uses settlement mode {SettlementMode}; skipping native Finance receivable materialization.",
                 @event.ReservationId,
                 @event.SettlementMode
@@ -55,15 +85,24 @@ public sealed class MaterializeReservationReceivableHandler(
             return;
         }
 
-        if (await unitOfWork.HasConsumedEventAsync(@event.EventId, ConsumerName, ct))
+        if (_priceSnapshots is null)
         {
-            logger.LogDebug(
+            _logger.LogWarning(
+                "CatalogPricing snapshot reader is unavailable; skipping receivable materialization for reservation {ReservationId} with 0 DB writes.",
+                @event.ReservationId
+            );
+            return;
+        }
+
+        if (await _unitOfWork.HasConsumedEventAsync(@event.EventId, ConsumerName, ct))
+        {
+            _logger.LogDebug(
                 "Reservation receivable event receipt already exists; skipping delivery."
             );
             return;
         }
 
-        var existing = await invoices.GetByReservationIdForTenantAsync(
+        var existing = await _invoices.GetByReservationIdForTenantAsync(
             @event.TenantId,
             @event.ReservationId,
             ct
@@ -82,10 +121,10 @@ public sealed class MaterializeReservationReceivableHandler(
                 );
             }
 
-            unitOfWork.RecordConsumedEvent(@event.EventId, ConsumerName);
-            await unitOfWork.SaveChangesAsync(ct);
+            _unitOfWork.RecordConsumedEvent(@event.EventId, ConsumerName);
+            await _unitOfWork.SaveChangesAsync(ct);
 
-            logger.LogInformation(
+            _logger.LogInformation(
                 "Finance receivable materialization replay ignored. TenantId={TenantId} ReservationId={ReservationId} InvoiceId={InvoiceId}",
                 @event.TenantId,
                 @event.ReservationId,
@@ -94,7 +133,7 @@ public sealed class MaterializeReservationReceivableHandler(
             return;
         }
 
-        var snapshotResult = await priceSnapshots.GetConfirmedDetailAsync(
+        var snapshotResult = await _priceSnapshots.GetConfirmedDetailAsync(
             @event.TenantId,
             @event.PriceSnapshotId,
             ct
@@ -142,7 +181,7 @@ public sealed class MaterializeReservationReceivableHandler(
         {
             Id = Guid.NewGuid(),
             TenantId = @event.TenantId,
-            InvoiceNumber = await FinanceHandlerSupport.GenerateInvoiceNumberAsync(invoices, ct),
+            InvoiceNumber = await FinanceHandlerSupport.GenerateInvoiceNumberAsync(_invoices, ct),
             Status = InvoiceStatus.Issued,
             CustomerPartyId = @event.CustomerPartyId,
             PayerPartyId = @event.PayerPartyId,
@@ -167,7 +206,7 @@ public sealed class MaterializeReservationReceivableHandler(
             SourceReference = @event.PriceSnapshotId.ToString("N"),
         };
 
-        await invoices.AddAsync(invoice, ct);
+        await _invoices.AddAsync(invoice, ct);
         foreach (var sourceLine in snapshot.Lines.OrderBy(line => line.SortOrder))
         {
             var line = ToInvoiceLine(
@@ -182,13 +221,13 @@ public sealed class MaterializeReservationReceivableHandler(
                 sourceEntityTypeKey,
                 sourceEntityId
             );
-            await lines.AddAsync(line, ct);
+            await _lines.AddAsync(line, ct);
         }
 
-        unitOfWork.RecordConsumedEvent(@event.EventId, ConsumerName);
-        await unitOfWork.SaveChangesAsync(ct);
+        _unitOfWork.RecordConsumedEvent(@event.EventId, ConsumerName);
+        await _unitOfWork.SaveChangesAsync(ct);
 
-        logger.LogInformation(
+        _logger.LogInformation(
             "Finance receivable materialized from confirmed booking snapshot. TenantId={TenantId} ReservationId={ReservationId} SnapshotId={SnapshotId} InvoiceId={InvoiceId} Currency={Currency} TotalAmount={TotalAmount}",
             @event.TenantId,
             @event.ReservationId,
@@ -197,70 +236,5 @@ public sealed class MaterializeReservationReceivableHandler(
             invoice.CurrencyCode,
             invoice.TotalAmount
         );
-    }
-
-    private static CustomerInvoiceLine ToInvoiceLine(
-        ConfirmedPriceSnapshotLine source,
-        CustomerInvoice invoice,
-        Guid tenantId,
-        OperationalScopeLevel scopeLevel,
-        Guid? branchId,
-        Guid? siteId,
-        Guid? departmentId,
-        Guid? profileId,
-        string sourceEntityTypeKey,
-        Guid sourceEntityId
-    )
-    {
-        var lineType = source.Kind switch
-        {
-            CommercialSnapshotLineKind.Discount => InvoiceLineType.Discount,
-            CommercialSnapshotLineKind.Tax => InvoiceLineType.Tax,
-            CommercialSnapshotLineKind.RoundingAdjustment => InvoiceLineType.Adjustment,
-            CommercialSnapshotLineKind.ManualAdjustment => InvoiceLineType.Adjustment,
-            _ => InvoiceLineType.Charge,
-        };
-
-        var unitAmount = 0m;
-        var discountAmount = 0m;
-        var taxAmount = 0m;
-        switch (source.Kind)
-        {
-            case CommercialSnapshotLineKind.Discount:
-                discountAmount = Math.Abs(source.Amount);
-                break;
-            case CommercialSnapshotLineKind.Tax:
-                taxAmount = source.Amount;
-                break;
-            default:
-                if (source.Amount >= 0m)
-                    unitAmount = source.Amount;
-                else
-                    discountAmount = Math.Abs(source.Amount);
-                break;
-        }
-
-        return new CustomerInvoiceLine
-        {
-            Id = Guid.NewGuid(),
-            TenantId = tenantId,
-            InvoiceId = invoice.Id,
-            Description = source.Description,
-            LineType = lineType,
-            Quantity = 1m,
-            UnitAmount = unitAmount,
-            DiscountAmount = discountAmount,
-            TaxAmount = taxAmount,
-            TotalAmount = source.Amount,
-            SortOrder = source.SortOrder,
-            PriceSnapshotLineId = source.PriceSnapshotLineId,
-            ScopeLevel = scopeLevel,
-            BranchId = branchId,
-            SiteId = siteId,
-            DepartmentId = departmentId,
-            FacilityResourceProfileId = profileId,
-            SourceEntityTypeKey = sourceEntityTypeKey,
-            SourceEntityId = sourceEntityId,
-        };
     }
 }

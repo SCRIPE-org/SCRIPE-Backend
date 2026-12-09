@@ -144,24 +144,6 @@ public static class ModuleRegistration
             );
         }
 
-        if (financeActive && !catalogPricingActive)
-        {
-            throw new InvalidOperationException(
-                "FATAL: Finance module is active but CatalogPricing is not. "
-                    + "MaterializeReservationReceivableHandler requires CatalogPricing's IPriceSnapshotFinanceReader. "
-                    + $"Add \"CatalogPricing\" to Architecture:ServerRoles:{rawModuleName}:Services, or run monolith."
-            );
-        }
-
-        if (financeActive && !venueActive)
-        {
-            throw new InvalidOperationException(
-                "FATAL: Finance module is active but Venue is not. "
-                    + "FinanceOperationalScopeGuard requires Venue's IFacilityResourceProfileReader. "
-                    + $"Add \"Venue\" to Architecture:ServerRoles:{rawModuleName}:Services, or run monolith."
-            );
-        }
-
         if (crmActive && !partyKernelActive)
         {
             throw new InvalidOperationException(
@@ -204,33 +186,6 @@ public static class ModuleRegistration
                 "FATAL: Hrms module is active but OrganizationCore is not. "
                     + "Hrms requires OrganizationCore's IBranchReader and IDepartmentReader fail-closed. "
                     + $"Add \"OrganizationCore\" to Architecture:ServerRoles:{rawModuleName}:Services, or run monolith."
-            );
-        }
-
-        if (academyActive && !hrmsActive)
-        {
-            throw new InvalidOperationException(
-                "FATAL: Academy module is active but Hrms is not. "
-                    + "Academy coaching/roster/session workflows require Hrms's IStaffReader fail-closed. "
-                    + $"Add \"Hrms\" to Architecture:ServerRoles:{rawModuleName}:Services, or run monolith."
-            );
-        }
-
-        if (academyActive && !catalogPricingActive)
-        {
-            throw new InvalidOperationException(
-                "FATAL: Academy module is active but CatalogPricing is not. "
-                    + "Academy governed enrollment requires CatalogPricing's ICatalogPricingContract fail-closed. "
-                    + $"Add \"CatalogPricing\" to Architecture:ServerRoles:{rawModuleName}:Services, or run monolith."
-            );
-        }
-
-        if (academyActive && !financeActive)
-        {
-            throw new InvalidOperationException(
-                "FATAL: Academy module is active but Finance is not. "
-                    + "Academy enrollment billing and fee receivables require Finance's IFinanceContract fail-closed. "
-                    + $"Add \"Finance\" to Architecture:ServerRoles:{rawModuleName}:Services, or run monolith."
             );
         }
 
@@ -436,12 +391,16 @@ public class DynamicModuleName
                 // CreateVenueProfileCommandHandler requires OrganizationCore's ISiteReader.
                 _activeServices.Add("OrganizationCore");
             }
-            else if (rawName.Equals("Finance", StringComparison.OrdinalIgnoreCase))
+            else if (
+                rawName.Equals("CatalogPricing", StringComparison.OrdinalIgnoreCase)
+                || rawName.Equals("Finance", StringComparison.OrdinalIgnoreCase)
+            )
             {
-                // MaterializeReservationReceivableHandler requires CatalogPricing's IPriceSnapshotFinanceReader.
-                _activeServices.Add("CatalogPricing");
-                // FinanceOperationalScopeGuard requires Venue's IFacilityResourceProfileReader.
-                _activeServices.Add("Venue");
+                // Both CatalogPricing and Finance rely on PartyKernel (IPartyReader) and
+                // OrganizationCore (IBranchReader/ISiteReader/IDepartmentReader) as horizontal
+                // foundations, with zero dependency on Venue or peer commercial modules.
+                _activeServices.Add("PartyKernel");
+                _activeServices.Add("OrganizationCore");
             }
         }
     }

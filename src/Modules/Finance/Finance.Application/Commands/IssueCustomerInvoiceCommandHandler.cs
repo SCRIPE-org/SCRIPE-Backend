@@ -27,7 +27,7 @@ public sealed partial class IssueCustomerInvoiceCommandHandler
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _ids;
     private readonly IPartyReader _parties;
-    private readonly IPriceSnapshotFinanceReader _priceSnapshots;
+    private readonly IPriceSnapshotFinanceReader? _priceSnapshots;
     private readonly FinanceOperationalScopeGuard _scope;
     private readonly ILocalizer _l;
     private readonly ILogger<IssueCustomerInvoiceCommandHandler> _logger;
@@ -44,10 +44,10 @@ public sealed partial class IssueCustomerInvoiceCommandHandler
         ICurrentUser currentUser,
         IIdEncryptionService ids,
         IPartyReader parties,
-        IPriceSnapshotFinanceReader priceSnapshots,
         FinanceOperationalScopeGuard scope,
         ILocalizer localizer,
         ILogger<IssueCustomerInvoiceCommandHandler> logger,
+        IPriceSnapshotFinanceReader? priceSnapshots = null,
         IEntityTypeRegistry? entityTypes = null,
         IBranchReader? branches = null,
         ISiteReader? sites = null,
@@ -69,35 +69,6 @@ public sealed partial class IssueCustomerInvoiceCommandHandler
         _sites = sites;
         _departments = departments;
     }
-
-    public IssueCustomerInvoiceCommandHandler(
-        ICustomerInvoiceRepository invoices,
-        ICustomerInvoiceLineRepository lines,
-        IFinanceUnitOfWork unitOfWork,
-        ICurrentUser currentUser,
-        IIdEncryptionService ids,
-        IPartyReader parties,
-        IPriceSnapshotFinanceReader priceSnapshots,
-        FinanceOperationalScopeGuard scope,
-        ILocalizer localizer,
-        ILogger<IssueCustomerInvoiceCommandHandler> logger
-    )
-        : this(
-            invoices,
-            lines,
-            unitOfWork,
-            currentUser,
-            ids,
-            parties,
-            priceSnapshots,
-            scope,
-            localizer,
-            logger,
-            null,
-            null,
-            null,
-            null
-        ) { }
 
     public async Task<Result<string>> Handle(
         IssueCustomerInvoiceCommand request,
@@ -224,6 +195,14 @@ public sealed partial class IssueCustomerInvoiceCommandHandler
 
         if (references.Value.PriceSnapshotId.HasValue)
         {
+            if (_priceSnapshots is null)
+            {
+                return Error.Conflict(
+                    ErrorCodes.OperationConflict,
+                    _l["finance.snapshotReaderUnavailable"]
+                );
+            }
+
             var snapshot = await _priceSnapshots.GetConfirmedAsync(
                 tenant.Value,
                 references.Value.PriceSnapshotId.Value,

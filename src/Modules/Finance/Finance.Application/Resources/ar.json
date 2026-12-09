@@ -60,6 +60,7 @@
     "scopeDepartmentNotFound": "القسم المحدد غير موجود.",
     "unknownSourceEntityType": "نوع الكيان المصدر المحدد غير مسجل.",
     "lineAttributionInvalid": "واحد أو أكثر من تخصيصات بنود التسوية غير صالح.",
-    "lineAttributionExceedsBalance": "يتجاوز مبلغ تسوية البند الرصيد المتاح للبند."
+    "lineAttributionExceedsBalance": "يتجاوز مبلغ تسوية البند الرصيد المتاح للبند.",
+    "snapshotReaderUnavailable": "التحقق من لقطة السعر التجارية غير متاح لأن وحدة الكتالوج والتسعير غير منشورة."
   }
 }
