@@ -2,6 +2,7 @@ using System.Reflection;
 using AstraFlow.Mapper;
 using Core.Application.Abstractions;
 using Finance.Application.Authorization;
+using Finance.Application.Services;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Finance.Application;
@@ -18,6 +19,7 @@ public static class DependencyInjection
     {
         services.AddScoped<FinanceOperationalScopeGuard>();
         services.AddSingleton<IEntityTypeCatalog, FinanceEntityTypeCatalog>();
+        services.AddScoped<IEntityExistenceChecker, FinanceEntityExistenceChecker>();
 
         return services;
     }

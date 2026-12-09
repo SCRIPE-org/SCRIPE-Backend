@@ -1,5 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Events;
+using Core.Domain.Enums;
 using Core.Domain.Events;
 using Finance.Application.Abstractions;
 using Finance.Application.Commands;
@@ -11,20 +12,16 @@ namespace Finance.Application.EventHandlers;
 
 /// <summary>
 /// Materializes the initial Finance receivable from the immutable CatalogPricing snapshot after
-/// RSB has durably completed T06. The handler consumes RSB's transactional outbox event; it never
-/// receives an RSB DbContext, repository, or entity.
-///
-/// Delivery is at least once. The event receipt is persisted in the Finance context with the
-/// invoice and lines; the tenant/reservation unique index remains a separate business invariant.
-/// A temporarily unavailable or not-yet-bound Catalog snapshot is deliberately rethrown so the
-/// outbox retries instead of creating invented commercial data.
+/// RSB has durably completed T06, gating side effects on <c>Finance.Enabled</c> and native
+/// settlement mode so disabled or external commitments never create shadow receivables.
 /// </summary>
 public sealed class MaterializeReservationReceivableHandler(
     ICustomerInvoiceRepository invoices,
     ICustomerInvoiceLineRepository lines,
     IFinanceUnitOfWork unitOfWork,
     IPriceSnapshotFinanceReader priceSnapshots,
-    ILogger<MaterializeReservationReceivableHandler> logger
+    ILogger<MaterializeReservationReceivableHandler> logger,
+    IFeatureChecker? featureChecker = null
 ) : IDomainEventHandler<ReservationCommercialSnapshotBoundEvent>
 {
     private const string ConsumerName = "finance.reservation-receivable.v1";
@@ -35,6 +32,29 @@ public sealed class MaterializeReservationReceivableHandler(
     )
     {
         var @event = notification.Event;
+        if (
+            featureChecker is not null
+            && !await featureChecker.IsEnabledAsync(@event.TenantId, "Finance.Enabled", ct)
+        )
+        {
+            logger.LogDebug(
+                "Finance.Enabled is disabled for tenant {TenantId}; skipping receivable materialization for reservation {ReservationId}.",
+                @event.TenantId,
+                @event.ReservationId
+            );
+            return;
+        }
+
+        if (@event.SettlementMode != CommercialSettlementMode.NativeFinance)
+        {
+            logger.LogDebug(
+                "Reservation {ReservationId} uses settlement mode {SettlementMode}; skipping native Finance receivable materialization.",
+                @event.ReservationId,
+                @event.SettlementMode
+            );
+            return;
+        }
+
         if (await unitOfWork.HasConsumedEventAsync(@event.EventId, ConsumerName, ct))
         {
             logger.LogDebug(
@@ -62,8 +82,6 @@ public sealed class MaterializeReservationReceivableHandler(
                 );
             }
 
-            // Preserve event-level dedup for deliveries whose business effect predates the inbox
-            // receipt (for example, events committed before this consumer receipt was introduced).
             unitOfWork.RecordConsumedEvent(@event.EventId, ConsumerName);
             await unitOfWork.SaveChangesAsync(ct);
 
@@ -103,6 +121,23 @@ public sealed class MaterializeReservationReceivableHandler(
             );
         }
 
+        var branchId = @event.BranchId ?? snapshot.Summary.BranchId;
+        var siteId = @event.SiteId ?? snapshot.Summary.SiteId;
+        var departmentId = @event.DepartmentId ?? snapshot.Summary.DepartmentId;
+        var profileId =
+            @event.FacilityResourceProfileId != Guid.Empty
+                ? @event.FacilityResourceProfileId
+                : snapshot.Summary.FacilityResourceProfileId;
+        var sourceEntityTypeKey = snapshot.Summary.SourceEntityTypeKey ?? "venue.reservation";
+        var sourceEntityId = snapshot.Summary.SourceEntityId ?? @event.ReservationId;
+        var scopeLevel = FinanceHandlerSupport.ResolveEffectiveScopeLevel(
+            OperationalScopeLevel.Tenant,
+            branchId,
+            siteId,
+            departmentId,
+            profileId
+        );
+
         var invoice = new CustomerInvoice
         {
             Id = Guid.NewGuid(),
@@ -114,7 +149,13 @@ public sealed class MaterializeReservationReceivableHandler(
             ReservationId = @event.ReservationId,
             PriceSnapshotId = @event.PriceSnapshotId,
             SchedulableResourceId = @event.SchedulableResourceId,
-            FacilityResourceProfileId = @event.FacilityResourceProfileId,
+            FacilityResourceProfileId = profileId,
+            ScopeLevel = scopeLevel,
+            BranchId = branchId,
+            SiteId = siteId,
+            DepartmentId = departmentId,
+            SourceEntityTypeKey = sourceEntityTypeKey,
+            SourceEntityId = sourceEntityId,
             CurrencyCode = snapshot.Summary.CurrencyCode,
             SubtotalAmount = snapshot.SubtotalAmount,
             DiscountAmount = snapshot.DiscountAmount,
@@ -129,14 +170,21 @@ public sealed class MaterializeReservationReceivableHandler(
         await invoices.AddAsync(invoice, ct);
         foreach (var sourceLine in snapshot.Lines.OrderBy(line => line.SortOrder))
         {
-            var line = ToInvoiceLine(sourceLine, invoice.Id, @event.TenantId);
+            var line = ToInvoiceLine(
+                sourceLine,
+                invoice,
+                @event.TenantId,
+                scopeLevel,
+                branchId,
+                siteId,
+                departmentId,
+                profileId,
+                sourceEntityTypeKey,
+                sourceEntityId
+            );
             await lines.AddAsync(line, ct);
         }
 
-        // The Inbox receipt and receivable share this Finance DbContext and SaveChanges transaction.
-        // No catch here: a unique-index collision or temporary provider failure must leave the
-        // source outbox message unprocessed for retry; a fresh delivery observes the committed
-        // receipt and becomes a no-op.
         unitOfWork.RecordConsumedEvent(@event.EventId, ConsumerName);
         await unitOfWork.SaveChangesAsync(ct);
 
@@ -153,8 +201,15 @@ public sealed class MaterializeReservationReceivableHandler(
 
     private static CustomerInvoiceLine ToInvoiceLine(
         ConfirmedPriceSnapshotLine source,
-        Guid invoiceId,
-        Guid tenantId
+        CustomerInvoice invoice,
+        Guid tenantId,
+        OperationalScopeLevel scopeLevel,
+        Guid? branchId,
+        Guid? siteId,
+        Guid? departmentId,
+        Guid? profileId,
+        string sourceEntityTypeKey,
+        Guid sourceEntityId
     )
     {
         var lineType = source.Kind switch
@@ -162,6 +217,7 @@ public sealed class MaterializeReservationReceivableHandler(
             CommercialSnapshotLineKind.Discount => InvoiceLineType.Discount,
             CommercialSnapshotLineKind.Tax => InvoiceLineType.Tax,
             CommercialSnapshotLineKind.RoundingAdjustment => InvoiceLineType.Adjustment,
+            CommercialSnapshotLineKind.ManualAdjustment => InvoiceLineType.Adjustment,
             _ => InvoiceLineType.Charge,
         };
 
@@ -188,7 +244,7 @@ public sealed class MaterializeReservationReceivableHandler(
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId,
-            InvoiceId = invoiceId,
+            InvoiceId = invoice.Id,
             Description = source.Description,
             LineType = lineType,
             Quantity = 1m,
@@ -198,6 +254,13 @@ public sealed class MaterializeReservationReceivableHandler(
             TotalAmount = source.Amount,
             SortOrder = source.SortOrder,
             PriceSnapshotLineId = source.PriceSnapshotLineId,
+            ScopeLevel = scopeLevel,
+            BranchId = branchId,
+            SiteId = siteId,
+            DepartmentId = departmentId,
+            FacilityResourceProfileId = profileId,
+            SourceEntityTypeKey = sourceEntityTypeKey,
+            SourceEntityId = sourceEntityId,
         };
     }
 }

@@ -89,4 +89,27 @@ public interface ICustomerInvoiceRepository : IRepository<CustomerInvoice, Guid>
     Task<IReadOnlyList<Guid>> GetDistinctFacilityResourceProfileIdsAsync(
         CancellationToken ct = default
     );
+
+    Task<FinanceScopeCandidates> GetDistinctScopeCandidatesAsync(CancellationToken ct = default) =>
+        Task.FromResult(new FinanceScopeCandidates([], [], [], []));
+
+    Task<(IReadOnlyList<CustomerInvoice> Items, int TotalCount)> GetScopedPagedAsync(
+        int page,
+        int pageSize,
+        Guid? reservationId,
+        Guid? payerPartyId,
+        FinanceScopeQueryFilter scope,
+        string? sortBy,
+        string? sortDirection,
+        CancellationToken ct = default
+    ) =>
+        Task.FromResult<(IReadOnlyList<CustomerInvoice>, int)>((Array.Empty<CustomerInvoice>(), 0));
+
+    Task<IReadOnlyList<CustomerInvoice>> GetScopedBoundedMatchingAsync(
+        Guid? reservationId,
+        Guid? payerPartyId,
+        FinanceScopeQueryFilter scope,
+        int maxRows,
+        CancellationToken ct = default
+    ) => Task.FromResult<IReadOnlyList<CustomerInvoice>>(Array.Empty<CustomerInvoice>());
 }

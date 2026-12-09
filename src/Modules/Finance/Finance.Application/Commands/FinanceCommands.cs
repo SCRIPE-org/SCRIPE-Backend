@@ -2,6 +2,7 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using Core.Application.Idempotency;
+using Core.Domain.Enums;
 using Finance.Application.DTOs;
 using Finance.Domain.Entities;
 
@@ -22,7 +23,13 @@ public sealed record IssueCustomerInvoiceCommand(
     string? Source,
     string? SourceReference,
     IReadOnlyList<FinanceInvoiceLineInput> Lines,
-    string? IdempotencyKey = null
+    string? IdempotencyKey = null,
+    OperationalScopeLevel ScopeLevel = OperationalScopeLevel.Tenant,
+    string? BranchId = null,
+    string? SiteId = null,
+    string? DepartmentId = null,
+    string? SourceEntityTypeKey = null,
+    string? SourceEntityId = null
 ) : ICommand<string>, IRequireFeature, IInvalidatesCache, IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } =
@@ -44,7 +51,13 @@ public sealed record RecordExternalPaymentCommand(
     decimal Amount,
     string IdempotencyKey,
     string? ExternalReference,
-    string? Reason
+    string? Reason,
+    OperationalScopeLevel ScopeLevel = OperationalScopeLevel.Tenant,
+    string? BranchId = null,
+    string? SiteId = null,
+    string? DepartmentId = null,
+    string? SourceEntityTypeKey = null,
+    string? SourceEntityId = null
 ) : ICommand<RecordedPaymentResponse>, IRequireFeature, IInvalidatesCache, IIdempotentCommand
 {
     public RecordExternalPaymentCommand(
@@ -84,7 +97,8 @@ public sealed record AllocatePaymentCommand(
     string PaymentId,
     string InvoiceId,
     decimal Amount,
-    string IdempotencyKey = ""
+    string IdempotencyKey = "",
+    IReadOnlyList<PaymentLineAttributionInput>? LineAllocations = null
 ) : ICommand<PaymentAllocationResponse>, IRequireFeature, IInvalidatesCache, IIdempotentCommand
 {
     public string IdempotencyKey { get; init; } =
@@ -120,7 +134,8 @@ public sealed record RefundPaymentCommand(
     decimal Amount,
     string IdempotencyKey,
     string Reason,
-    string? ExternalReference
+    string? ExternalReference,
+    IReadOnlyList<PaymentLineAttributionInput>? LineRefunds = null
 ) : ICommand<PaymentRefundResponse>, IRequireFeature, IInvalidatesCache, IIdempotentCommand
 {
     public RefundPaymentCommand(
@@ -130,7 +145,7 @@ public sealed record RefundPaymentCommand(
         string reason,
         string? externalReference
     )
-        : this(paymentId, invoiceId, amount, string.Empty, reason, externalReference) { }
+        : this(paymentId, invoiceId, amount, string.Empty, reason, externalReference, null) { }
 
     public string IdempotencyKey { get; init; } =
         IdempotencyContext.ResolveAmbientKeyOrEmpty(IdempotencyKey);

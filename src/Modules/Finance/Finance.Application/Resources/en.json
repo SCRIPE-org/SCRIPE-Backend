@@ -53,6 +53,13 @@
     ,"refundExceedsCollectedAmount": "Refund exceeds the collected amount allocated from this payment to this invoice."
     ,"refundIdempotencyConflict": "This refund idempotency key belongs to a different refund or amount."
     ,"refundStale": "Another operation changed this payment or invoice. Refresh and retry."
-    ,"refundConflict": "The refund could not be completed because settlement balances changed. Refresh and retry."
+    ,"refundConflict": "The refund could not be completed because settlement balances changed. Refresh and retry.",
+    "otherBranchesRestricted": "Other branches (restricted)",
+    "scopeBranchNotFound": "The specified branch was not found.",
+    "scopeSiteNotFound": "The specified site was not found.",
+    "scopeDepartmentNotFound": "The specified department was not found.",
+    "unknownSourceEntityType": "The specified source entity type is not registered.",
+    "lineAttributionInvalid": "One or more line settlement attributions are invalid.",
+    "lineAttributionExceedsBalance": "Line settlement amount exceeds the eligible line balance."
   }
 }

@@ -1,8 +1,8 @@
-﻿using System.Collections.ObjectModel;
-using AstraFlow.Mediator;
+﻿using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Core.Domain.Enums;
 using Finance.Application.Authorization;
 using Finance.Application.Commands;
 using Finance.Application.DTOs;
@@ -12,7 +12,7 @@ using Finance.Domain.Interfaces;
 namespace Finance.Application.Queries;
 
 /// <summary>
-/// Represents the GetCustomerInvoicesQueryHandler type.
+/// Queries paginated tenant customer invoices constrained by caller operational scope.
 /// </summary>
 public sealed class GetCustomerInvoicesQueryHandler
     : IRequestHandler<GetCustomerInvoicesQuery, Result<PagedResult<CustomerInvoiceListResponse>>>
@@ -55,18 +55,26 @@ public sealed class GetCustomerInvoicesQueryHandler
         var filters = FinanceQuerySupport.ResolveFilters(
             request.ReservationId,
             request.PayerPartyId,
+            request.BranchId,
+            request.SiteId,
+            request.DepartmentId,
             _ids,
             _l
         );
         if (!filters.IsSuccess)
             return filters.Error;
 
-        var profileIds = await _invoices.GetDistinctFacilityResourceProfileIdsAsync(ct);
-        var accessibleProfileIds = await _scope.GetAccessibleProfileIdsAsync(
+        var candidates = await _invoices.GetDistinctScopeCandidatesAsync(ct);
+        var scopeFilter = await _scope.ResolveAccessibleScopeAsync(
             tenant.Value,
-            profileIds,
-            ct
+            candidates,
+            filters.Value.BranchId,
+            filters.Value.SiteId,
+            filters.Value.DepartmentId,
+            ct: ct
         );
+        if (!scopeFilter.IsSuccess)
+            return scopeFilter.Error;
 
         IReadOnlyList<CustomerInvoice> items;
         int totalCount;
@@ -74,12 +82,14 @@ public sealed class GetCustomerInvoicesQueryHandler
 
         if (FinanceQuerySupport.IsPayerDisplayNameSort(request.SortBy))
         {
-            (items, totalCount) = await _invoices.GetPagedAsync(
+            (items, totalCount) = await _invoices.GetScopedPagedAsync(
                 request.Page,
                 request.PageSize,
                 filters.Value.ReservationId,
                 filters.Value.PayerPartyId,
-                accessibleProfileIds,
+                scopeFilter.Value,
+                sortBy: null,
+                sortDirection: null,
                 ct
             );
 
@@ -101,10 +111,10 @@ public sealed class GetCustomerInvoicesQueryHandler
                     request.PageSize,
                     request.SortDirection,
                     () =>
-                        _invoices.GetBoundedMatchingAsync(
+                        _invoices.GetScopedBoundedMatchingAsync(
                             filters.Value.ReservationId,
                             filters.Value.PayerPartyId,
-                            accessibleProfileIds,
+                            scopeFilter.Value,
                             FinanceQuerySupport.MaxPayerSortRows,
                             ct
                         ),
@@ -117,27 +127,16 @@ public sealed class GetCustomerInvoicesQueryHandler
         }
         else
         {
-            (items, totalCount) =
-                string.IsNullOrWhiteSpace(request.SortBy)
-                && string.IsNullOrWhiteSpace(request.SortDirection)
-                    ? await _invoices.GetPagedAsync(
-                        request.Page,
-                        request.PageSize,
-                        filters.Value.ReservationId,
-                        filters.Value.PayerPartyId,
-                        accessibleProfileIds,
-                        ct
-                    )
-                    : await _invoices.GetPagedAsync(
-                        request.Page,
-                        request.PageSize,
-                        filters.Value.ReservationId,
-                        filters.Value.PayerPartyId,
-                        accessibleProfileIds,
-                        request.SortBy,
-                        request.SortDirection,
-                        ct
-                    );
+            (items, totalCount) = await _invoices.GetScopedPagedAsync(
+                request.Page,
+                request.PageSize,
+                filters.Value.ReservationId,
+                filters.Value.PayerPartyId,
+                scopeFilter.Value,
+                request.SortBy,
+                request.SortDirection,
+                ct
+            );
 
             payerDisplayNames = await FinanceQuerySupport.ResolvePartyDisplayNamesAsync(
                 _parties,
@@ -145,6 +144,17 @@ public sealed class GetCustomerInvoicesQueryHandler
                 items.Select(invoice => invoice.PayerPartyId),
                 ct
             );
+        }
+
+        var headerVisibility = new Dictionary<Guid, bool>(items.Count);
+        foreach (var invoice in items)
+        {
+            headerVisibility[invoice.Id] =
+                scopeFilter.Value.IsTenantWide
+                || invoice.ScopeLevel != OperationalScopeLevel.Consolidated
+                || (
+                    await _scope.EnsureCanAccessInvoiceHeaderAsync(tenant.Value, invoice, ct)
+                ).IsSuccess;
         }
 
         return new PagedResult<CustomerInvoiceListResponse>(
@@ -156,7 +166,8 @@ public sealed class GetCustomerInvoicesQueryHandler
                         FinanceQuerySupport.GetDisplayNameOrDefault(
                             payerDisplayNames,
                             invoice.PayerPartyId
-                        )
+                        ),
+                        headerVisibility[invoice.Id]
                     )
                 )
                 .ToList(),
@@ -168,7 +179,8 @@ public sealed class GetCustomerInvoicesQueryHandler
 }
 
 /// <summary>
-/// Represents the GetCustomerInvoiceByIdQueryHandler type.
+/// Queries one customer invoice detail with line-level scope checks and single redacted rollup
+/// for unauthorized lines on consolidated invoices.
 /// </summary>
 public sealed class GetCustomerInvoiceByIdQueryHandler
     : IRequestHandler<GetCustomerInvoiceByIdQuery, Result<CustomerInvoiceResponse>>
@@ -216,580 +228,66 @@ public sealed class GetCustomerInvoiceByIdQueryHandler
             return Error.NotFound(ErrorCodes.NotFound, _l["finance.recordNotFound"]);
 
         var invoice = await _invoices.GetByIdAsync(id.Value, ct);
-        if (invoice is null || invoice.IsDeleted)
+        if (invoice is null || invoice.IsDeleted || invoice.TenantId != tenant.Value)
             return Error.NotFound(ErrorCodes.NotFound, _l["finance.recordNotFound"]);
 
-        var scopeResult = await _scope.EnsureCanAccessAsync(
+        var headerResult = await _scope.EnsureCanAccessInvoiceHeaderAsync(
             tenant.Value,
-            invoice.FacilityResourceProfileId,
+            invoice,
             ct
         );
-        if (!scopeResult.IsSuccess)
-            return scopeResult.Error;
+        var headerAccessible = headerResult.IsSuccess;
+        var isTenantWide = await _scope.HasTenantWideScopeAsync(tenant.Value, ct);
 
-        var lines = await _lines.GetByInvoiceIdAsync(invoice.Id, ct);
+        var allLines = (await _lines.GetByInvoiceIdAsync(invoice.Id, ct))
+            .Where(l => !l.IsDeleted && l.TenantId == tenant.Value)
+            .OrderBy(l => l.SortOrder)
+            .ThenBy(l => l.Id)
+            .ToList();
+
+        if (!headerAccessible && invoice.ScopeLevel != OperationalScopeLevel.Consolidated)
+            return Error.NotFound(ErrorCodes.NotFound, _l["finance.recordNotFound"]);
+
+        var visibleLines = new List<CustomerInvoiceLine>(allLines.Count);
+        var redactedLines = new List<CustomerInvoiceLine>();
+        if (isTenantWide)
+        {
+            visibleLines.AddRange(allLines);
+        }
+        else
+        {
+            foreach (var line in allLines)
+            {
+                var lineAccess = await _scope.EnsureCanAccessLineAsync(
+                    tenant.Value,
+                    invoice,
+                    line,
+                    ct
+                );
+                if (lineAccess.IsSuccess)
+                    visibleLines.Add(line);
+                else
+                    redactedLines.Add(line);
+            }
+        }
+
+        if (!headerAccessible && visibleLines.Count == 0)
+            return Error.NotFound(ErrorCodes.NotFound, _l["finance.recordNotFound"]);
+
         var payerDisplayName = await FinanceQuerySupport.ResolvePartyDisplayNameAsync(
             _parties,
             tenant.Value,
             invoice.PayerPartyId,
             ct
         );
-        return FinanceQueryMapper.ToInvoice(invoice, lines, _ids, payerDisplayName);
-    }
-}
-
-/// <summary>
-/// Represents the GetRecordedPaymentsQueryHandler type.
-/// </summary>
-public sealed class GetRecordedPaymentsQueryHandler
-    : IRequestHandler<GetRecordedPaymentsQuery, Result<PagedResult<RecordedPaymentResponse>>>
-{
-    private const string Permission = "finance.payments.view";
-
-    private readonly IRecordedPaymentRepository _payments;
-    private readonly FinanceOperationalScopeGuard _scope;
-    private readonly ICurrentUser _currentUser;
-    private readonly IIdEncryptionService _ids;
-    private readonly IPartyReader _parties;
-    private readonly ILocalizer _l;
-
-    public GetRecordedPaymentsQueryHandler(
-        IRecordedPaymentRepository payments,
-        FinanceOperationalScopeGuard scope,
-        ICurrentUser currentUser,
-        IIdEncryptionService ids,
-        IPartyReader parties,
-        ILocalizer localizer
-    )
-    {
-        _payments = payments;
-        _scope = scope;
-        _currentUser = currentUser;
-        _ids = ids;
-        _parties = parties;
-        _l = localizer;
-    }
-
-    public async Task<Result<PagedResult<RecordedPaymentResponse>>> Handle(
-        GetRecordedPaymentsQuery request,
-        CancellationToken ct
-    )
-    {
-        var tenant = FinanceHandlerSupport.RequireTenantAndPermission(_currentUser, Permission, _l);
-        if (!tenant.IsSuccess)
-            return tenant.Error;
-
-        var filters = FinanceQuerySupport.ResolveFilters(
-            request.ReservationId,
-            request.PayerPartyId,
+        return FinanceQueryMapper.ToInvoice(
+            invoice,
+            visibleLines,
+            redactedLines,
+            headerAccessible,
             _ids,
-            _l
-        );
-        if (!filters.IsSuccess)
-            return filters.Error;
-
-        var profileIds = await _payments.GetDistinctFacilityResourceProfileIdsAsync(ct);
-        var accessibleProfileIds = await _scope.GetAccessibleProfileIdsAsync(
-            tenant.Value,
-            profileIds,
-            ct
-        );
-
-        IReadOnlyList<RecordedPayment> items;
-        int totalCount;
-        IReadOnlyDictionary<Guid, string> payerDisplayNames;
-
-        if (FinanceQuerySupport.IsPayerDisplayNameSort(request.SortBy))
-        {
-            (items, totalCount) = await _payments.GetPagedAsync(
-                request.Page,
-                request.PageSize,
-                filters.Value.ReservationId,
-                filters.Value.PayerPartyId,
-                accessibleProfileIds,
-                ct
-            );
-
-            if (totalCount == 0 || items.Count == 0)
-            {
-                return new PagedResult<RecordedPaymentResponse>(
-                    [],
-                    totalCount,
-                    request.Page,
-                    request.PageSize
-                );
-            }
-
-            (items, payerDisplayNames) =
-                await FinanceQuerySupport.SortWithOptionalBoundedLookupAsync(
-                    items,
-                    totalCount,
-                    request.Page,
-                    request.PageSize,
-                    request.SortDirection,
-                    () =>
-                        _payments.GetBoundedMatchingAsync(
-                            filters.Value.ReservationId,
-                            filters.Value.PayerPartyId,
-                            accessibleProfileIds,
-                            FinanceQuerySupport.MaxPayerSortRows,
-                            ct
-                        ),
-                    payment => payment.PayerPartyId,
-                    payment => payment.Id,
-                    _parties,
-                    tenant.Value,
-                    ct
-                );
-        }
-        else
-        {
-            (items, totalCount) =
-                string.IsNullOrWhiteSpace(request.SortBy)
-                && string.IsNullOrWhiteSpace(request.SortDirection)
-                    ? await _payments.GetPagedAsync(
-                        request.Page,
-                        request.PageSize,
-                        filters.Value.ReservationId,
-                        filters.Value.PayerPartyId,
-                        accessibleProfileIds,
-                        ct
-                    )
-                    : await _payments.GetPagedAsync(
-                        request.Page,
-                        request.PageSize,
-                        filters.Value.ReservationId,
-                        filters.Value.PayerPartyId,
-                        accessibleProfileIds,
-                        request.SortBy,
-                        request.SortDirection,
-                        ct
-                    );
-
-            payerDisplayNames = await FinanceQuerySupport.ResolvePartyDisplayNamesAsync(
-                _parties,
-                tenant.Value,
-                items.Select(payment => payment.PayerPartyId),
-                ct
-            );
-        }
-
-        return new PagedResult<RecordedPaymentResponse>(
-            items
-                .Select(payment =>
-                    FinanceResponseMapper.ToPayment(payment, _ids) with
-                    {
-                        PayerDisplayName = FinanceQuerySupport.GetDisplayNameOrDefault(
-                            payerDisplayNames,
-                            payment.PayerPartyId
-                        ),
-                    }
-                )
-                .ToList(),
-            totalCount,
-            request.Page,
-            request.PageSize
-        );
-    }
-}
-
-/// <summary>
-/// Represents the GetRecordedPaymentByIdQueryHandler type.
-/// </summary>
-public sealed class GetRecordedPaymentByIdQueryHandler
-    : IRequestHandler<GetRecordedPaymentByIdQuery, Result<RecordedPaymentResponse>>
-{
-    private const string Permission = "finance.payments.view";
-
-    private readonly IRecordedPaymentRepository _payments;
-    private readonly FinanceOperationalScopeGuard _scope;
-    private readonly ICurrentUser _currentUser;
-    private readonly IIdEncryptionService _ids;
-    private readonly IPartyReader _parties;
-    private readonly ILocalizer _l;
-
-    public GetRecordedPaymentByIdQueryHandler(
-        IRecordedPaymentRepository payments,
-        FinanceOperationalScopeGuard scope,
-        ICurrentUser currentUser,
-        IIdEncryptionService ids,
-        IPartyReader parties,
-        ILocalizer localizer
-    )
-    {
-        _payments = payments;
-        _scope = scope;
-        _currentUser = currentUser;
-        _ids = ids;
-        _parties = parties;
-        _l = localizer;
-    }
-
-    public async Task<Result<RecordedPaymentResponse>> Handle(
-        GetRecordedPaymentByIdQuery request,
-        CancellationToken ct
-    )
-    {
-        var tenant = FinanceHandlerSupport.RequireTenantAndPermission(_currentUser, Permission, _l);
-        if (!tenant.IsSuccess)
-            return tenant.Error;
-
-        var id = FinanceHandlerSupport.ResolveRequiredId(request.Id, _ids, _l);
-        if (!id.IsSuccess)
-            return Error.NotFound(ErrorCodes.NotFound, _l["finance.recordNotFound"]);
-
-        var payment = await _payments.GetByIdAsync(id.Value, ct);
-        if (payment is null || payment.IsDeleted)
-            return Error.NotFound(ErrorCodes.NotFound, _l["finance.recordNotFound"]);
-
-        var scopeResult = await _scope.EnsureCanAccessAsync(
-            tenant.Value,
-            payment.FacilityResourceProfileId,
-            ct
-        );
-        if (!scopeResult.IsSuccess)
-            return scopeResult.Error;
-
-        var payerDisplayName = await FinanceQuerySupport.ResolvePartyDisplayNameAsync(
-            _parties,
-            tenant.Value,
-            payment.PayerPartyId,
-            ct
-        );
-        return FinanceResponseMapper.ToPayment(payment, _ids) with
-        {
-            PayerDisplayName = payerDisplayName,
-        };
-    }
-}
-
-/// <summary>Returns append-only allocation, receipt, and refund evidence for one scoped payment.</summary>
-/// <summary>
-/// Represents the GetRecordedPaymentTimelineQueryHandler type.
-/// </summary>
-public sealed class GetRecordedPaymentTimelineQueryHandler(
-    IRecordedPaymentRepository payments,
-    IPaymentAllocationRepository allocations,
-    IPaymentReceiptRepository receipts,
-    IPaymentRefundRepository refunds,
-    FinanceOperationalScopeGuard scope,
-    ICurrentUser currentUser,
-    IIdEncryptionService ids,
-    IPartyReader parties,
-    ILocalizer localizer
-) : IRequestHandler<GetRecordedPaymentTimelineQuery, Result<RecordedPaymentTimelineResponse>>
-{
-    private const string Permission = "finance.payments.view";
-
-    public async Task<Result<RecordedPaymentTimelineResponse>> Handle(
-        GetRecordedPaymentTimelineQuery request,
-        CancellationToken ct
-    )
-    {
-        var tenant = FinanceHandlerSupport.RequireTenantAndPermission(
-            currentUser,
-            Permission,
-            localizer
-        );
-        if (!tenant.IsSuccess)
-            return tenant.Error;
-        var id = FinanceHandlerSupport.ResolveRequiredId(request.Id, ids, localizer);
-        if (!id.IsSuccess)
-            return Error.NotFound(ErrorCodes.NotFound, localizer["finance.recordNotFound"]);
-
-        var payment = await payments.GetByIdAsync(id.Value, ct);
-        if (payment is null || payment.IsDeleted)
-            return Error.NotFound(ErrorCodes.NotFound, localizer["finance.recordNotFound"]);
-        var scopeResult = await scope.EnsureCanAccessAsync(
-            tenant.Value,
-            payment.FacilityResourceProfileId,
-            ct
-        );
-        if (!scopeResult.IsSuccess)
-            return scopeResult.Error;
-
-        var allocationRows = await allocations.GetByPaymentIdAsync(payment.Id, ct);
-        var receiptRows = await receipts.GetByRecordedPaymentIdAsync(payment.Id, ct);
-        var refundRows = await refunds.GetByRecordedPaymentIdAsync(payment.Id, ct);
-        var payerDisplayName = await FinanceQuerySupport.ResolvePartyDisplayNameAsync(
-            parties,
-            tenant.Value,
-            payment.PayerPartyId,
-            ct
-        );
-        return new RecordedPaymentTimelineResponse(
-            FinanceResponseMapper.ToPayment(payment, ids) with
-            {
-                PayerDisplayName = payerDisplayName,
-            },
-            allocationRows.Select(item => FinanceResponseMapper.ToAllocation(item, ids)).ToArray(),
-            receiptRows.Select(item => FinanceResponseMapper.ToReceipt(item, ids)).ToArray(),
-            refundRows.Select(item => FinanceResponseMapper.ToRefund(item, ids)).ToArray()
-        );
-    }
-}
-
-internal static class FinanceQuerySupport
-{
-    public const int MaxPayerSortRows = 1000;
-
-    public static bool IsPayerDisplayNameSort(string? sortBy) =>
-        string.Equals(sortBy?.Trim(), "payerdisplayname", StringComparison.OrdinalIgnoreCase);
-
-    public static async Task<(
-        IReadOnlyList<T> Items,
-        IReadOnlyDictionary<Guid, string> DisplayNames
-    )> SortWithOptionalBoundedLookupAsync<T>(
-        IReadOnlyList<T> pageItems,
-        int totalCount,
-        int page,
-        int pageSize,
-        string? sortDirection,
-        Func<Task<IReadOnlyList<T>>> fetchBoundedAsync,
-        Func<T, Guid> getPayerId,
-        Func<T, Guid> getId,
-        IPartyReader parties,
-        Guid tenantId,
-        CancellationToken ct
-    )
-    {
-        if (totalCount > pageItems.Count && totalCount <= MaxPayerSortRows)
-        {
-            var bounded = await fetchBoundedAsync();
-            if (bounded.Count > 0)
-            {
-                return await SortAndSliceByPayerDisplayNameAsync(
-                    bounded,
-                    page,
-                    pageSize,
-                    sortDirection,
-                    getPayerId,
-                    getId,
-                    parties,
-                    tenantId,
-                    sliceToPage: true,
-                    ct
-                );
-            }
-        }
-
-        return await SortAndSliceByPayerDisplayNameAsync(
-            pageItems,
-            page,
-            pageSize,
-            sortDirection,
-            getPayerId,
-            getId,
-            parties,
-            tenantId,
-            sliceToPage: false,
-            ct
-        );
-    }
-
-    public static async Task<(
-        IReadOnlyList<T> Items,
-        IReadOnlyDictionary<Guid, string> DisplayNames
-    )> SortAndSliceByPayerDisplayNameAsync<T>(
-        IReadOnlyList<T> source,
-        int page,
-        int pageSize,
-        string? sortDirection,
-        Func<T, Guid> getPayerId,
-        Func<T, Guid> getId,
-        IPartyReader parties,
-        Guid tenantId,
-        bool sliceToPage,
-        CancellationToken ct
-    )
-    {
-        var displayNames = await ResolvePartyDisplayNamesAsync(
-            parties,
-            tenantId,
-            source.Select(getPayerId),
-            ct
-        );
-        var descending = !string.Equals(
-            sortDirection?.Trim(),
-            "asc",
-            StringComparison.OrdinalIgnoreCase
-        );
-
-        var ordered = descending
-            ? source
-                .OrderByDescending(
-                    item => GetDisplayNameOrDefault(displayNames, getPayerId(item)) ?? string.Empty,
-                    StringComparer.OrdinalIgnoreCase
-                )
-                .ThenBy(getId)
-            : source
-                .OrderBy(
-                    item => GetDisplayNameOrDefault(displayNames, getPayerId(item)) ?? string.Empty,
-                    StringComparer.OrdinalIgnoreCase
-                )
-                .ThenBy(getId);
-
-        if (!sliceToPage)
-            return (ordered.ToList(), displayNames);
-
-        var normalizedPage = Math.Max(page, 1);
-        var normalizedPageSize = Math.Clamp(pageSize, 1, 100);
-        var paged = ordered
-            .Skip((normalizedPage - 1) * normalizedPageSize)
-            .Take(normalizedPageSize)
-            .ToList();
-        return (paged, displayNames);
-    }
-
-    public static async Task<IReadOnlyDictionary<Guid, string>> ResolvePartyDisplayNamesAsync(
-        IPartyReader parties,
-        Guid tenantId,
-        IEnumerable<Guid> partyIds,
-        CancellationToken ct
-    )
-    {
-        if (tenantId == Guid.Empty)
-            return ReadOnlyDictionary<Guid, string>.Empty;
-
-        var distinctIds = partyIds.Where(id => id != Guid.Empty).Distinct().ToArray();
-        if (distinctIds.Length == 0)
-            return ReadOnlyDictionary<Guid, string>.Empty;
-
-        return await parties.GetDisplayNamesByIdsAsync(tenantId, distinctIds, ct)
-            ?? ReadOnlyDictionary<Guid, string>.Empty;
-    }
-
-    public static async Task<string?> ResolvePartyDisplayNameAsync(
-        IPartyReader parties,
-        Guid tenantId,
-        Guid partyId,
-        CancellationToken ct
-    )
-    {
-        if (tenantId == Guid.Empty || partyId == Guid.Empty)
-            return null;
-
-        var names = await parties.GetDisplayNamesByIdsAsync(tenantId, [partyId], ct);
-        return GetDisplayNameOrDefault(names, partyId);
-    }
-
-    public static string? GetDisplayNameOrDefault(
-        IReadOnlyDictionary<Guid, string>? names,
-        Guid partyId
-    ) =>
-        partyId != Guid.Empty
-        && names is not null
-        && names.TryGetValue(partyId, out var displayName)
-        && !string.IsNullOrWhiteSpace(displayName)
-            ? displayName
-            : null;
-
-    public static Result<FinanceListFilters> ResolveFilters(
-        string? encryptedReservationId,
-        string? encryptedPayerPartyId,
-        IIdEncryptionService ids,
-        ILocalizer l
-    )
-    {
-        var reservation = ResolveOptionalId(encryptedReservationId, ids, l);
-        if (!reservation.IsSuccess)
-            return reservation.Error;
-        var payer = ResolveOptionalId(encryptedPayerPartyId, ids, l);
-        if (!payer.IsSuccess)
-            return payer.Error;
-
-        return new FinanceListFilters(reservation.Value, payer.Value);
-    }
-
-    private static Result<Guid?> ResolveOptionalId(
-        string? encryptedId,
-        IIdEncryptionService ids,
-        ILocalizer l
-    )
-    {
-        if (string.IsNullOrWhiteSpace(encryptedId))
-            return (Guid?)null;
-
-        var id = ids.TryDecrypt(encryptedId);
-        return id.HasValue && id.Value != Guid.Empty
-            ? id.Value
-            : Error.Validation(ErrorCodes.InvalidFormat, l["finance.invalidId"]);
-    }
-
-    internal sealed record FinanceListFilters(Guid? ReservationId, Guid? PayerPartyId);
-}
-
-internal static class FinanceQueryMapper
-{
-    public static CustomerInvoiceListResponse ToInvoiceList(
-        CustomerInvoice invoice,
-        IIdEncryptionService ids,
-        string? payerDisplayName = null
-    ) =>
-        new(
-            ids.Encrypt(invoice.Id),
-            invoice.InvoiceNumber,
-            invoice.Status,
-            ids.Encrypt(invoice.PayerPartyId),
-            FinanceResponseMapper.EncryptOptional(invoice.ReservationId, ids),
-            FinanceResponseMapper.EncryptOptional(invoice.SchedulableResourceId, ids),
-            invoice.CurrencyCode,
-            invoice.TotalAmount,
-            invoice.AdjustmentAmount,
-            invoice.EffectiveTotalAmount,
-            invoice.PaidAmount,
-            invoice.OutstandingAmount,
-            invoice.CreditAmount,
-            invoice.IssuedAtUtc,
-            invoice.DueAtUtc,
+            _l,
             payerDisplayName
         );
-
-    public static CustomerInvoiceResponse ToInvoice(
-        CustomerInvoice invoice,
-        IReadOnlyList<CustomerInvoiceLine> lines,
-        IIdEncryptionService ids,
-        string? payerDisplayName = null
-    ) =>
-        new(
-            ids.Encrypt(invoice.Id),
-            invoice.InvoiceNumber,
-            invoice.Status,
-            ids.Encrypt(invoice.CustomerPartyId),
-            ids.Encrypt(invoice.PayerPartyId),
-            FinanceResponseMapper.EncryptOptional(invoice.ReservationId, ids),
-            FinanceResponseMapper.EncryptOptional(invoice.PriceSnapshotId, ids),
-            FinanceResponseMapper.EncryptOptional(invoice.SchedulableResourceId, ids),
-            FinanceResponseMapper.EncryptOptional(invoice.FacilityResourceProfileId, ids),
-            invoice.CurrencyCode,
-            invoice.SubtotalAmount,
-            invoice.DiscountAmount,
-            invoice.TaxAmount,
-            invoice.TotalAmount,
-            invoice.AdjustmentAmount,
-            invoice.EffectiveTotalAmount,
-            invoice.PaidAmount,
-            invoice.OutstandingAmount,
-            invoice.CreditAmount,
-            invoice.IssuedAtUtc,
-            invoice.DueAtUtc,
-            invoice.Source,
-            invoice.SourceReference,
-            lines
-                .Select(line => new CustomerInvoiceLineResponse(
-                    ids.Encrypt(line.Id),
-                    ids.Encrypt(line.InvoiceId),
-                    line.Description,
-                    line.LineType,
-                    line.Quantity,
-                    line.UnitAmount,
-                    line.DiscountAmount,
-                    line.TaxAmount,
-                    line.TotalAmount,
-                    line.SortOrder,
-                    FinanceResponseMapper.EncryptOptional(line.PriceSnapshotLineId, ids)
-                ))
-                .ToList(),
-            payerDisplayName
-        );
+    }
 }

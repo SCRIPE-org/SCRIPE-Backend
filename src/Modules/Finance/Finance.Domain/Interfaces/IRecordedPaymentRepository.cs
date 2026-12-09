@@ -61,4 +61,27 @@ public interface IRecordedPaymentRepository : IRepository<RecordedPayment, Guid>
     Task<IReadOnlyList<Guid>> GetDistinctFacilityResourceProfileIdsAsync(
         CancellationToken ct = default
     );
+
+    Task<FinanceScopeCandidates> GetDistinctScopeCandidatesAsync(CancellationToken ct = default) =>
+        Task.FromResult(new FinanceScopeCandidates([], [], [], []));
+
+    Task<(IReadOnlyList<RecordedPayment> Items, int TotalCount)> GetScopedPagedAsync(
+        int page,
+        int pageSize,
+        Guid? reservationId,
+        Guid? payerPartyId,
+        FinanceScopeQueryFilter scope,
+        string? sortBy,
+        string? sortDirection,
+        CancellationToken ct = default
+    ) =>
+        Task.FromResult<(IReadOnlyList<RecordedPayment>, int)>((Array.Empty<RecordedPayment>(), 0));
+
+    Task<IReadOnlyList<RecordedPayment>> GetScopedBoundedMatchingAsync(
+        Guid? reservationId,
+        Guid? payerPartyId,
+        FinanceScopeQueryFilter scope,
+        int maxRows,
+        CancellationToken ct = default
+    ) => Task.FromResult<IReadOnlyList<RecordedPayment>>(Array.Empty<RecordedPayment>());
 }

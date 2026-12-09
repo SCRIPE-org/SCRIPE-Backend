@@ -10,15 +10,15 @@ namespace Finance.Application.EventHandlers;
 
 /// <summary>
 /// Applies T14/T15's difference between two immutable CatalogPricing snapshots as an immutable
-/// Finance correction. The original invoice and its original snapshot remain untouched; a reduced
-/// balance becomes a credit balance, never an automatic refund.
+/// Finance correction, gating side effects on <c>Finance.Enabled</c>.
 /// </summary>
 public sealed class ApplyReservationCommercialAdjustmentHandler(
     ICustomerInvoiceRepository invoices,
     ICustomerInvoiceAdjustmentRepository adjustments,
     IFinanceUnitOfWork unitOfWork,
     IPriceSnapshotFinanceReader priceSnapshots,
-    ILogger<ApplyReservationCommercialAdjustmentHandler> logger
+    ILogger<ApplyReservationCommercialAdjustmentHandler> logger,
+    IFeatureChecker? featureChecker = null
 ) : IDomainEventHandler<ReservationCommercialSnapshotChangedEvent>
 {
     public async Task Handle(
@@ -27,6 +27,19 @@ public sealed class ApplyReservationCommercialAdjustmentHandler(
     )
     {
         var @event = notification.Event;
+        if (
+            featureChecker is not null
+            && !await featureChecker.IsEnabledAsync(@event.TenantId, "Finance.Enabled", ct)
+        )
+        {
+            logger.LogDebug(
+                "Finance.Enabled is disabled for tenant {TenantId}; skipping commercial adjustment for reservation {ReservationId}.",
+                @event.TenantId,
+                @event.ReservationId
+            );
+            return;
+        }
+
         var existing = await adjustments.GetByReplacementPriceSnapshotIdAsync(
             @event.PriceSnapshotId,
             ct
@@ -59,8 +72,6 @@ public sealed class ApplyReservationCommercialAdjustmentHandler(
         );
         if (invoice is null)
         {
-            // The initial T06 event may still be in-flight. Throwing makes the outbox retry instead
-            // of inventing a second invoice or silently losing the corrective fact.
             throw new InvalidOperationException(
                 $"Finance invoice is not yet available for reservation {@event.ReservationId} while applying its commercial adjustment."
             );
@@ -125,8 +136,6 @@ public sealed class ApplyReservationCommercialAdjustmentHandler(
         invoice.Version++;
         await adjustments.AddAsync(adjustment, ct);
 
-        // Provider failures and the unique replacement-snapshot race deliberately escape to the
-        // outbox retry. A fresh handler scope sees the committed immutable adjustment and no-ops.
         await unitOfWork.SaveChangesAsync(ct);
 
         logger.LogInformation(
