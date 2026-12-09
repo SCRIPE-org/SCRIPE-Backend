@@ -1,24 +1,24 @@
-using System.Text.Json;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Settings;
-using Core.Domain.Entities;
 using Identity.Application.Abstractions;
 using Identity.Application.Services;
 using Identity.Domain.Interfaces;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 
 namespace Identity.Infrastructure.Services;
 
 /// <summary>
-/// Default <see cref="IAuthOriginPolicyEvaluator"/> enforcing origin-to-tenant and
-/// platform-origin isolation across password logins and refresh token rotations.
+/// Default <see cref="IAuthOriginPolicyEvaluator"/> enforcing origin-to-tenant,
+/// central auth origin, and Workforce/Consumer isolation across logins and refresh rotations.
 /// </summary>
-public sealed class AuthOriginPolicyEvaluator : IAuthOriginPolicyEvaluator
+public sealed partial class AuthOriginPolicyEvaluator : IAuthOriginPolicyEvaluator
 {
     private readonly ITenantDomainRepository _tenantDomainRepository;
     private readonly TenancySettings _tenancySettings;
     private readonly IAuditService? _auditService;
+    private readonly IHostEnvironment? _hostEnvironment;
 
     /// <summary>
     /// Initializes a new instance of <see cref="AuthOriginPolicyEvaluator"/>.
@@ -26,12 +26,14 @@ public sealed class AuthOriginPolicyEvaluator : IAuthOriginPolicyEvaluator
     public AuthOriginPolicyEvaluator(
         ITenantDomainRepository tenantDomainRepository,
         IOptions<TenancySettings> tenancySettings,
-        IAuditService? auditService = null
+        IAuditService? auditService = null,
+        IHostEnvironment? hostEnvironment = null
     )
     {
         _tenantDomainRepository = tenantDomainRepository;
         _tenancySettings = tenancySettings.Value;
         _auditService = auditService;
+        _hostEnvironment = hostEnvironment;
     }
 
     /// <inheritdoc />
@@ -46,6 +48,23 @@ public sealed class AuthOriginPolicyEvaluator : IAuthOriginPolicyEvaluator
             requestOrigin,
             principalTenantId,
             principalTenantCode,
+            isAdmin: true,
+            ct
+        );
+
+    /// <inheritdoc />
+    public Task<Error?> ValidateUserLoginOriginAsync(
+        string? requestOrigin,
+        Guid? principalTenantId,
+        string? principalTenantCode,
+        CancellationToken ct = default
+    ) =>
+        ValidateOriginAsync(
+            "UserLogin",
+            requestOrigin,
+            principalTenantId,
+            principalTenantCode,
+            isAdmin: false,
             ct
         );
 
@@ -62,6 +81,7 @@ public sealed class AuthOriginPolicyEvaluator : IAuthOriginPolicyEvaluator
             requestOrigin,
             principalTenantId,
             principalTenantCode,
+            isAdmin,
             ct
         );
 
@@ -70,54 +90,64 @@ public sealed class AuthOriginPolicyEvaluator : IAuthOriginPolicyEvaluator
         string? requestOrigin,
         Guid? principalTenantId,
         string? principalTenantCode,
+        bool isAdmin,
         CancellationToken ct
     )
     {
         if (string.IsNullOrWhiteSpace(requestOrigin))
             return null;
 
-        if (!Uri.TryCreate(requestOrigin.Trim(), UriKind.Absolute, out var originUri))
+        if (
+            !AuthOriginValidation.TryParseStrictOrigin(
+                requestOrigin,
+                out var originUri,
+                out var canonicalOrigin,
+                allowTrailingSlash: false
+            ) || originUri is null
+        )
         {
             return await RejectAndAuditAsync(
                 operation,
                 requestOrigin,
                 principalTenantId,
-                "Identity.CrossOriginAuthForbidden",
-                "Request origin is invalid.",
+                "CROSS_TENANT_ORIGIN_FORBIDDEN",
+                "Request origin is invalid or insecure.",
                 ct
             );
         }
 
-        var scheme = originUri.Scheme.ToLowerInvariant();
-        if (scheme != "https" && !(scheme == "http" && IsLoopbackHost(originUri.Host)))
+        var includeDevOrigin =
+            _hostEnvironment is not null
+            && (_hostEnvironment.IsDevelopment() || _hostEnvironment.IsEnvironment("Testing"));
+
+        if (originUri.Scheme != Uri.UriSchemeHttps && !includeDevOrigin)
         {
             return await RejectAndAuditAsync(
                 operation,
                 requestOrigin,
                 principalTenantId,
-                "Identity.CrossOriginAuthForbidden",
-                "Insecure authentication origin scheme is not permitted.",
+                "CROSS_TENANT_ORIGIN_FORBIDDEN",
+                "Non-HTTPS authentication origin is not permitted outside Development/Testing.",
                 ct
             );
         }
 
-        var host = originUri.Host.ToLowerInvariant();
+        var host =
+            originUri.HostNameType == UriHostNameType.IPv6
+                ? originUri.Host
+                : originUri.Host.ToLowerInvariant();
+        var isHttpsDefaultPort =
+            string.Equals(originUri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase)
+            && originUri.IsDefaultPort;
 
-        // Central platform origin (e.g. scripe.admin.scripe.org / localhost):
-        // Allowed for platform principals and central fallback hosting, EXCEPT never allow if host
-        // is actually a tenant's custom domain or another tenant's workspace subdomain.
-        if (IsCentralPlatformHost(host))
-        {
-            return null;
-        }
-
-        // Reject non-central hosts unless explicitly bound to this principal's active verified
-        // custom TenantDomain or single-label `{tenantCode}.admin.{rootDomain}` workspace subdomain.
+        // Verified custom domain lookup evaluated BEFORE central fallback so misconfigured
+        // central URLs can never override verified custom-domain tenant ownership.
         var domainRecord = await _tenantDomainRepository.GetActiveVerifiedByDomainAsync(host, ct);
         if (domainRecord is not null)
         {
             if (
-                !principalTenantId.HasValue
+                !isHttpsDefaultPort
+                || !principalTenantId.HasValue
                 || domainRecord.TenantId != principalTenantId.Value
                 || !domainRecord.IsVerified
                 || !domainRecord.IsActive
@@ -141,13 +171,47 @@ public sealed class AuthOriginPolicyEvaluator : IAuthOriginPolicyEvaluator
             return null;
         }
 
-        var adminMarkerIndex = host.IndexOf(".admin.", StringComparison.Ordinal);
-        if (adminMarkerIndex > 0)
+        // Tenant workspace subdomain `{tenantCode}.admin.{rootDomain}` validated against
+        // configured PlatformDomain, blocking lookalikes (e.g. `ahly.admin.evil.com`).
+        if (
+            AuthOriginValidation.TryExtractWorkspaceSubdomainTenant(
+                host,
+                _tenancySettings.PlatformDomain,
+                out var hostTenantCode
+            )
+        )
         {
-            var hostTenantCode = host[..adminMarkerIndex];
+            if (!isHttpsDefaultPort)
+            {
+                return await RejectAndAuditAsync(
+                    operation,
+                    requestOrigin,
+                    principalTenantId,
+                    "CROSS_TENANT_ORIGIN_FORBIDDEN",
+                    "Workspace origin must use the standard HTTPS port.",
+                    ct
+                );
+            }
+
+            var isInternalWorkspace = string.Equals(
+                hostTenantCode,
+                "scripe",
+                StringComparison.OrdinalIgnoreCase
+            );
+            if (isInternalWorkspace && isAdmin)
+            {
+                var centralKind = AuthOriginValidation.ClassifyCentralOrigin(
+                    originUri,
+                    canonicalOrigin,
+                    _tenancySettings,
+                    includeDevOrigin
+                );
+                if (centralKind != CentralOriginKind.None)
+                    return null;
+            }
+
             if (
-                hostTenantCode.Contains('.', StringComparison.Ordinal)
-                || !principalTenantId.HasValue
+                !principalTenantId.HasValue
                 || string.IsNullOrWhiteSpace(principalTenantCode)
                 || !string.Equals(
                     hostTenantCode,
@@ -169,6 +233,43 @@ public sealed class AuthOriginPolicyEvaluator : IAuthOriginPolicyEvaluator
             return null;
         }
 
+        // Exact configured central origin matching (`AuthBaseUrl` / `GetEffectiveAuthBaseUrl()`,
+        // `FrontendBaseUrl`, Dev-only `DevFrontendBaseUrl`, `admin.scripe.org`, `scripe.admin.scripe.org`).
+        var matchedCentralKind = AuthOriginValidation.ClassifyCentralOrigin(
+            originUri,
+            canonicalOrigin,
+            _tenancySettings,
+            includeDevOrigin
+        );
+        if (matchedCentralKind != CentralOriginKind.None)
+        {
+            if (matchedCentralKind == CentralOriginKind.AdminPortal && !isAdmin)
+            {
+                return await RejectAndAuditAsync(
+                    operation,
+                    requestOrigin,
+                    principalTenantId,
+                    "CROSS_TENANT_ORIGIN_FORBIDDEN",
+                    "Consumer principals cannot authenticate from an administrative portal origin.",
+                    ct
+                );
+            }
+
+            if (!isAdmin && !principalTenantId.HasValue)
+            {
+                return await RejectAndAuditAsync(
+                    operation,
+                    requestOrigin,
+                    principalTenantId,
+                    "CROSS_TENANT_ORIGIN_FORBIDDEN",
+                    "Consumer principals require a valid tenant scope.",
+                    ct
+                );
+            }
+
+            return null;
+        }
+
         return await RejectAndAuditAsync(
             operation,
             requestOrigin,
@@ -177,67 +278,5 @@ public sealed class AuthOriginPolicyEvaluator : IAuthOriginPolicyEvaluator
             "Authentication from unverified or unauthorized origin is not permitted.",
             ct
         );
-    }
-
-    private bool IsCentralPlatformHost(string normalizedHost)
-    {
-        if (IsLoopbackHost(normalizedHost))
-            return true;
-
-        foreach (
-            var configuredUrl in new[]
-            {
-                _tenancySettings.FrontendBaseUrl,
-                _tenancySettings.DevFrontendBaseUrl,
-            }
-        )
-        {
-            if (
-                !string.IsNullOrWhiteSpace(configuredUrl)
-                && Uri.TryCreate(configuredUrl.Trim(), UriKind.Absolute, out var uri)
-                && string.Equals(uri.Host, normalizedHost, StringComparison.OrdinalIgnoreCase)
-            )
-            {
-                return true;
-            }
-        }
-
-        return string.Equals(normalizedHost, "scripe.admin.scripe.org", StringComparison.Ordinal)
-            || string.Equals(normalizedHost, "admin.scripe.org", StringComparison.Ordinal);
-    }
-
-    private static bool IsLoopbackHost(string host) =>
-        string.Equals(host, "localhost", StringComparison.OrdinalIgnoreCase)
-        || string.Equals(host, "127.0.0.1", StringComparison.Ordinal)
-        || string.Equals(host, "::1", StringComparison.Ordinal);
-
-    private async Task<Error> RejectAndAuditAsync(
-        string operation,
-        string requestOrigin,
-        Guid? principalTenantId,
-        string code,
-        string message,
-        CancellationToken ct
-    )
-    {
-        if (_auditService is not null)
-        {
-            await _auditService.LogSecurityEventAsync(
-                AuditEventTypes.AccessDenied,
-                JsonSerializer.Serialize(
-                    new
-                    {
-                        Event = "CrossOriginAuthenticationRejected",
-                        Operation = operation,
-                        RequestOrigin = requestOrigin,
-                        PrincipalTenantId = principalTenantId,
-                        Code = code,
-                    }
-                ),
-                ct
-            );
-        }
-
-        return Error.Forbidden(code, message);
     }
 }
