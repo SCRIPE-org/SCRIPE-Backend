@@ -438,7 +438,21 @@ public class IndependentPayrollClosureTests
             .GetEmployeeResultByIdAsync(resultId, Arg.Any<CancellationToken>())
             .Returns(empResult);
 
-        var handler = new GetEmployeePayslipQueryHandler(runRepo, currentUser, idEncryption);
+        var scopeResolver = Substitute.For<IOperationalScopeAccessResolver>();
+        scopeResolver
+            .HasTenantWideScopeAsync(
+                _tenantId,
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
+
+        var handler = new GetEmployeePayslipQueryHandler(
+            runRepo,
+            currentUser,
+            idEncryption,
+            scopeResolver
+        );
 
         // Unauthorized non-self user lacks payroll.view-sensitive
         currentUser.TenantId.Returns(_tenantId);

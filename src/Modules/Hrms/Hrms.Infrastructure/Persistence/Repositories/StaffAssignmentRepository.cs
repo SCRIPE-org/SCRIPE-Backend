@@ -35,14 +35,33 @@ public class StaffAssignmentRepository
         if (pageSize < 1)
             pageSize = 1;
 
+        var query = BuildFilteredSortedQuery(search, sortBy, sortDirection);
+        var totalCount = await query.CountAsync(ct);
+
+        var items = await query.Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(ct);
+
+        return (items, totalCount);
+    }
+
+    public async Task<IReadOnlyList<StaffAssignment>> GetOrderedAsync(
+        string? search = null,
+        string? sortBy = null,
+        string? sortDirection = null,
+        CancellationToken ct = default
+    ) => await BuildFilteredSortedQuery(search, sortBy, sortDirection).ToListAsync(ct);
+
+    private IQueryable<StaffAssignment> BuildFilteredSortedQuery(
+        string? search,
+        string? sortBy,
+        string? sortDirection
+    )
+    {
         var query = AsNoTracking().Where(new NotDeletedSpec<StaffAssignment>());
 
         if (!string.IsNullOrEmpty(search))
         {
             query = query.Where(new StaffAssignmentSearchSpec(search));
         }
-
-        var totalCount = await query.CountAsync(ct);
 
         // Column sort is opt-in via sortBy/sortDirection (F-85). An unset or
         // unrecognized sortBy preserves the original default order exactly, so
@@ -67,10 +86,6 @@ public class StaffAssignmentRepository
                 : query.OrderBy(e => e.ValidTo),
             _ => query.OrderByDescending(e => e.CreatedAt),
         };
-        query = ((IOrderedQueryable<StaffAssignment>)query).ThenBy(e => e.Id);
-
-        var items = await query.Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(ct);
-
-        return (items, totalCount);
+        return ((IOrderedQueryable<StaffAssignment>)query).ThenBy(e => e.Id);
     }
 }

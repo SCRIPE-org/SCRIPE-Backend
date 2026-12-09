@@ -191,6 +191,14 @@ public sealed class StaffAndLeaveConvergenceTests
         var scopeUser = Substitute.For<ICurrentUser>();
         scopeUser.TenantId.Returns(tenantId);
         scopeUser.HasPermission("branches.scope-override").Returns(true);
+        var scopeResolver = Substitute.For<IOperationalScopeAccessResolver>();
+        scopeResolver
+            .HasTenantWideScopeAsync(
+                tenantId,
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
 
         var handler = new GetStaffMembersQueryHandler(
             repo,
@@ -199,7 +207,7 @@ public sealed class StaffAndLeaveConvergenceTests
             branchReader,
             deptReader,
             currentUser: scopeUser,
-            scopeResolver: Substitute.For<IOperationalScopeAccessResolver>()
+            scopeResolver: scopeResolver
         );
         var result = await handler.Handle(new GetStaffMembersQuery(), CancellationToken.None);
 

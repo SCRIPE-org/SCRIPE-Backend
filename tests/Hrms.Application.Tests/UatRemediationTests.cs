@@ -63,6 +63,15 @@ public sealed class UatRemediationTests
         repo.GetPagedAsync(1, 20, null, null, null, null, null, null, Arg.Any<CancellationToken>())
             .Returns((new List<Candidate> { candidate }, 1));
 
+        var scopeResolver = Substitute.For<IOperationalScopeAccessResolver>();
+        scopeResolver
+            .HasTenantWideScopeAsync(
+                _tenantId,
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
+
         var listHandler = new GetCandidatesQueryHandler(
             repo,
             _enc,
@@ -72,7 +81,7 @@ public sealed class UatRemediationTests
             jobGradeRepo,
             null,
             currentUser: _currentUser,
-            scopeResolver: Substitute.For<IOperationalScopeAccessResolver>()
+            scopeResolver: scopeResolver
         );
 
         var listResult = await listHandler.Handle(new GetCandidatesQuery(), CancellationToken.None);

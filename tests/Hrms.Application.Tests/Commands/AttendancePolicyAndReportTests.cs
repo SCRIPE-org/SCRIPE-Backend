@@ -596,6 +596,15 @@ public class AttendancePolicyAndReportTests
             .GetByDateRangeAsync(startDate, endDate, null, null, Arg.Any<CancellationToken>())
             .Returns(records);
 
+        var scopeResolver = Substitute.For<IOperationalScopeAccessResolver>();
+        scopeResolver
+            .HasTenantWideScopeAsync(
+                _tenantId,
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
+
         var handler = new GetPeriodAttendanceSummaryQueryHandler(
             _staffRepo,
             _attendanceRepo,
@@ -603,7 +612,7 @@ public class AttendancePolicyAndReportTests
             _shiftAssignmentRepo,
             _currentUser,
             _idEncryption,
-            Substitute.For<IOperationalScopeAccessResolver>()
+            scopeResolver
         );
 
         var query = new GetPeriodAttendanceSummaryQuery(startDate, endDate);

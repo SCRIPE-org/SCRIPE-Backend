@@ -4,6 +4,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Hrms.Application.Abstractions;
 using Hrms.Application.DTOs;
+using Hrms.Application.Services;
 using Hrms.Domain.Enums;
 using Hrms.Domain.Interfaces;
 
@@ -22,16 +23,22 @@ public sealed class GetEmployeePayslipQueryHandler
     private readonly IPayrollRunRepository _runRepository;
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly IOperationalScopeAccessResolver? _scopeResolver;
+    private readonly IStaffMemberRepository? _staffRepository;
 
     public GetEmployeePayslipQueryHandler(
         IPayrollRunRepository runRepository,
         ICurrentUser currentUser,
-        IIdEncryptionService idEncryption
+        IIdEncryptionService idEncryption,
+        IOperationalScopeAccessResolver? scopeResolver = null,
+        IStaffMemberRepository? staffRepository = null
     )
     {
         _runRepository = runRepository;
         _currentUser = currentUser;
         _idEncryption = idEncryption;
+        _scopeResolver = scopeResolver;
+        _staffRepository = staffRepository;
     }
 
     public async Task<Result<EmployeePayslipResponse>> Handle(
@@ -69,6 +76,13 @@ public sealed class GetEmployeePayslipQueryHandler
 
         // Authorization check: User can view if they have payroll.view + sensitive viewing rights,
         // OR if this payslip belongs to the authenticated user.
+        var staff = result.StaffMember
+            ?? (
+                result.StaffMemberId != Guid.Empty && _staffRepository is not null
+                    ? await _staffRepository.GetByIdAsync(result.StaffMemberId, ct)
+                    : null
+            );
+
         bool hasHrmsPayrollPermission =
             _currentUser.HasPermission("payroll.view")
             && (
@@ -77,15 +91,32 @@ public sealed class GetEmployeePayslipQueryHandler
             );
 
         bool isSelf =
-            result.StaffMember?.IdentityUserId.HasValue == true
+            staff?.IdentityUserId.HasValue == true
             && _currentUser.Id.HasValue
-            && result.StaffMember.IdentityUserId.Value == _currentUser.Id.Value;
+            && staff.IdentityUserId.Value == _currentUser.Id.Value;
 
         if (!hasHrmsPayrollPermission && !isSelf)
         {
             return Error.Forbidden(
                 "PayslipForbidden",
                 "You do not have permission to access this employee payslip."
+            );
+        }
+
+        if (
+            !isSelf
+            && !await HrmsBranchScopeHelper.CanAccessStaffBranchAsync(
+                _scopeResolver,
+                _currentUser,
+                staff?.HomeBranchId,
+                ct,
+                entityTenantId
+            )
+        )
+        {
+            return Error.Forbidden(
+                "PayslipForbidden",
+                "Access to this employee payslip's branch is not authorized."
             );
         }
 

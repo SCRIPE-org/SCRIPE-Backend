@@ -94,12 +94,12 @@ public sealed class GetStaffMemberByIdQueryHandler
         }
 
         if (
-            entity.HomeBranchId.HasValue
-            && !await HrmsBranchScopeHelper.CanAccessExplicitBranchAsync(
+            !await HrmsBranchScopeHelper.CanAccessStaffBranchAsync(
                 _scopeResolver,
                 _currentUser,
-                entity.HomeBranchId.Value,
-                ct
+                entity.HomeBranchId,
+                ct,
+                entity.TenantId
             )
         )
         {

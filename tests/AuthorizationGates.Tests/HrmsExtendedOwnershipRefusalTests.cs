@@ -89,12 +89,21 @@ public sealed class HrmsExtendedOwnershipRefusalTests
         res1.Error.Code.Should().Be(ErrorCodes.TenantAccessDenied);
 
         var unauthorizedSameTenant = FakeCurrentUser.Authenticated().ForTenant(tenantId);
+        var scopeAllowingBranch = Substitute.For<IOperationalScopeAccessResolver>();
+        scopeAllowingBranch
+            .HasTenantWideScopeAsync(
+                tenantId,
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
         var handler2 = new CreateStaffDocumentDownloadSessionCommandHandler(
             docRepo,
             StaffRepoReturning(staff),
             _enc,
             Substitute.For<IDownloadService>(),
-            unauthorizedSameTenant
+            unauthorizedSameTenant,
+            scopeAllowingBranch
         );
         var res2 = await handler2.Handle(
             new CreateStaffDocumentDownloadSessionCommand(doc.Id.ToString()),

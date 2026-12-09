@@ -446,7 +446,21 @@ public class PayrollCalculationTests
             .ListRunsAsync(Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
             .Returns(new List<PayrollRun> { run });
 
-        var handler = new GetPayrollRunsQueryHandler(_runRepository, _currentUser, _idEncryption);
+        var scopeResolver = Substitute.For<IOperationalScopeAccessResolver>();
+        scopeResolver
+            .HasTenantWideScopeAsync(
+                _tenantId,
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
+
+        var handler = new GetPayrollRunsQueryHandler(
+            _runRepository,
+            _currentUser,
+            _idEncryption,
+            scopeResolver
+        );
         var result = await handler.Handle(new GetPayrollRunsQuery(), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();

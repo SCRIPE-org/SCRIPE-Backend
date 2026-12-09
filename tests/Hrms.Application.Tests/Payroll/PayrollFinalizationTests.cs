@@ -39,10 +39,20 @@ public class PayrollFinalizationTests
             _idEncryption
         );
 
+        var scopeResolver = Substitute.For<IOperationalScopeAccessResolver>();
+        scopeResolver
+            .HasTenantWideScopeAsync(
+                _tenantId,
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
+
         _payslipHandler = new GetEmployeePayslipQueryHandler(
             _runRepository,
             _currentUser,
-            _idEncryption
+            _idEncryption,
+            scopeResolver
         );
 
         _currentUser.TenantId.Returns(_tenantId);

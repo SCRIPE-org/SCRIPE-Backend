@@ -25,6 +25,8 @@ public class EmploymentContractTests
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IHrmsUnitOfWork _unitOfWork = Substitute.For<IHrmsUnitOfWork>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
+    private readonly IOperationalScopeAccessResolver _scopeResolver =
+        Substitute.For<IOperationalScopeAccessResolver>();
     private readonly SecureIdMapper _ids;
     private readonly IServiceProvider _serviceProvider = Substitute.For<IServiceProvider>();
 
@@ -36,6 +38,13 @@ public class EmploymentContractTests
     {
         _currentUser.TenantId.Returns(_tenantId);
         _currentUser.IsSuperAdmin.Returns(false);
+        _scopeResolver
+            .HasTenantWideScopeAsync(
+                _tenantId,
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
         _idEncryption.TryDecrypt(_staffEncryptedId).Returns(_staffId);
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns(ci => $"enc-{ci.Arg<Guid>()}");
         _ids = new SecureIdMapper(new ScripeSecureIdCodec(_idEncryption));
@@ -443,7 +452,8 @@ public class EmploymentContractTests
             _contractRepository,
             _idEncryption,
             _ids,
-            _currentUser
+            _currentUser,
+            _scopeResolver
         );
 
         var result = await handler.Handle(

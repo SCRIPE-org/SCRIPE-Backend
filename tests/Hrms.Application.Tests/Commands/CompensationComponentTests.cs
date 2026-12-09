@@ -24,6 +24,8 @@ public class CompensationComponentTests
     private readonly IHrmsUnitOfWork _unitOfWork = Substitute.For<IHrmsUnitOfWork>();
     private readonly SecureIdMapper _ids;
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
+    private readonly IOperationalScopeAccessResolver _scopeResolver =
+        Substitute.For<IOperationalScopeAccessResolver>();
 
     private readonly Guid _tenantId = Guid.NewGuid();
     private readonly Guid _staffId = Guid.NewGuid();
@@ -37,6 +39,13 @@ public class CompensationComponentTests
         _currentUser.IsSuperAdmin.Returns(false);
         _currentUser.HasPermission("compensation-components.view").Returns(true);
         _currentUser.HasPermission("compensation-components.manage").Returns(true);
+        _scopeResolver
+            .HasTenantWideScopeAsync(
+                _tenantId,
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
 
         _idEncryption.TryDecrypt(_staffEncryptedId).Returns(_staffId);
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns(ci => $"enc-{ci.Arg<Guid>()}");
@@ -358,7 +367,8 @@ public class CompensationComponentTests
             _staffRepository,
             _idEncryption,
             _ids,
-            _currentUser
+            _currentUser,
+            _scopeResolver
         );
 
         var result = await handler.Handle(
@@ -385,7 +395,8 @@ public class CompensationComponentTests
             _staffRepository,
             _idEncryption,
             _ids,
-            unauthorizedUser
+            unauthorizedUser,
+            _scopeResolver
         );
 
         var unauthResult = await unauthorizedHandler.Handle(

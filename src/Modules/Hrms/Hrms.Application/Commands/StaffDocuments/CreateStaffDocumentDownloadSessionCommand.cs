@@ -4,6 +4,7 @@ using Core.Application.Common;
 using Core.Application.Idempotency;
 using Core.Application.Localization;
 using Hrms.Application.Abstractions;
+using Hrms.Application.Services;
 using Hrms.Domain.Entities;
 using Hrms.Domain.Interfaces;
 
@@ -36,13 +37,15 @@ public sealed class CreateStaffDocumentDownloadSessionCommandHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly IDownloadService _downloadService;
     private readonly ICurrentUser _currentUser;
+    private readonly IOperationalScopeAccessResolver? _scopeResolver;
 
     public CreateStaffDocumentDownloadSessionCommandHandler(
         IStaffDocumentRepository documentRepository,
         IStaffMemberRepository staffRepository,
         IIdEncryptionService idEncryption,
         IDownloadService downloadService,
-        ICurrentUser currentUser
+        ICurrentUser currentUser,
+        IOperationalScopeAccessResolver? scopeResolver = null
     )
     {
         _documentRepository = documentRepository;
@@ -50,6 +53,7 @@ public sealed class CreateStaffDocumentDownloadSessionCommandHandler
         _idEncryption = idEncryption;
         _downloadService = downloadService;
         _currentUser = currentUser;
+        _scopeResolver = scopeResolver;
     }
 
     public async Task<Result<StaffDocumentDownloadSessionResponse>> Handle(
@@ -87,6 +91,22 @@ public sealed class CreateStaffDocumentDownloadSessionCommandHandler
         else if (!_currentUser.IsSuperAdmin)
         {
             return Error.Forbidden(ErrorCodes.TenantAccessDenied, "Cross-tenant access forbidden.");
+        }
+
+        if (
+            !await HrmsBranchScopeHelper.CanAccessStaffBranchAsync(
+                _scopeResolver,
+                _currentUser,
+                staff.HomeBranchId,
+                ct,
+                staff.TenantId
+            )
+        )
+        {
+            return Error.Forbidden(
+                ErrorCodes.Forbidden,
+                "Access to this staff member's branch is not authorized."
+            );
         }
 
         // Confidential documents require elevated sensitive/confidential permission

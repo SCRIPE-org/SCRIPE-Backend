@@ -626,12 +626,21 @@ public class ScheduleAwareLeaveTests
             .GetByIdsAsync(Arg.Any<List<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(new List<StaffMember>());
 
+        var scopeResolver = Substitute.For<IOperationalScopeAccessResolver>();
+        scopeResolver
+            .HasTenantWideScopeAsync(
+                _tenantId,
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
+
         var handler = new GetLeaveBalancesSummaryReportQueryHandler(
             _balanceRepo,
             _staffRepo,
             _currentUser,
             _idEncryption,
-            Substitute.For<IOperationalScopeAccessResolver>()
+            scopeResolver
         );
 
         // Act

@@ -12,13 +12,20 @@ public static class HrmsBranchScopeHelper
     public const string BranchOverridePermission = "branches.scope-override";
 
     public static bool IsTenantWideBypass(ICurrentUser? currentUser) =>
-        currentUser is not null && currentUser.IsSystemProtectedAdmin;
+        currentUser is not null
+        && currentUser.IsSystemProtectedAdmin
+        && !currentUser.IsPersonalAccessToken;
 
-    public static async Task<bool> CanAccessExplicitBranchAsync(
+    /// <summary>
+    /// Resolves whether the current actor holds explicit tenant-wide branch scope via
+    /// <see cref="IOperationalScopeAccessResolver.HasTenantWideScopeAsync"/>, failing closed when
+    /// required dependencies or tenant context are absent.
+    /// </summary>
+    public static async Task<bool> HasTenantWideScopeAsync(
         IOperationalScopeAccessResolver? scopeResolver,
         ICurrentUser? currentUser,
-        Guid branchId,
-        CancellationToken ct
+        CancellationToken ct,
+        Guid? explicitTenantId = null
     )
     {
         if (scopeResolver is null || currentUser is null)
@@ -31,13 +38,55 @@ public static class HrmsBranchScopeHelper
             return true;
         }
 
-        if (currentUser.TenantId is not { } tenantId || tenantId == Guid.Empty)
+        var tenantId = ResolveEffectiveTenantId(currentUser, explicitTenantId);
+        if (!tenantId.HasValue || tenantId.Value == Guid.Empty)
+        {
+            return false;
+        }
+
+        if (
+            currentUser.TenantId.HasValue
+            && currentUser.TenantId.Value != Guid.Empty
+            && currentUser.TenantId.Value != tenantId.Value
+            && !currentUser.CanAccessTenant(tenantId.Value)
+        )
+        {
+            return false;
+        }
+
+        return await scopeResolver.HasTenantWideScopeAsync(
+            tenantId.Value,
+            BranchOverridePermission,
+            ct
+        );
+    }
+
+    public static async Task<bool> CanAccessExplicitBranchAsync(
+        IOperationalScopeAccessResolver? scopeResolver,
+        ICurrentUser? currentUser,
+        Guid branchId,
+        CancellationToken ct,
+        Guid? explicitTenantId = null
+    )
+    {
+        if (scopeResolver is null || currentUser is null || branchId == Guid.Empty)
+        {
+            return false;
+        }
+
+        if (IsTenantWideBypass(currentUser))
+        {
+            return true;
+        }
+
+        var tenantId = ResolveEffectiveTenantId(currentUser, explicitTenantId);
+        if (!tenantId.HasValue || tenantId.Value == Guid.Empty)
         {
             return false;
         }
 
         return await scopeResolver.CanAccessBranchAsync(
-            tenantId,
+            tenantId.Value,
             branchId,
             BranchOverridePermission,
             ct
@@ -45,9 +94,40 @@ public static class HrmsBranchScopeHelper
     }
 
     /// <summary>
+    /// Enforces operational branch access for a staff-owned record. When <paramref name="staffHomeBranchId"/>
+    /// is populated, checks <see cref="CanAccessExplicitBranchAsync"/>; when unassigned (<see langword="null"/>
+    /// or empty), requires explicit tenant-wide scope via <see cref="HasTenantWideScopeAsync"/>.
+    /// </summary>
+    public static async Task<bool> CanAccessStaffBranchAsync(
+        IOperationalScopeAccessResolver? scopeResolver,
+        ICurrentUser? currentUser,
+        Guid? staffHomeBranchId,
+        CancellationToken ct,
+        Guid? explicitTenantId = null
+    )
+    {
+        if (scopeResolver is null || currentUser is null)
+        {
+            return false;
+        }
+
+        if (staffHomeBranchId is { } branchId && branchId != Guid.Empty)
+        {
+            return await CanAccessExplicitBranchAsync(
+                scopeResolver,
+                currentUser,
+                branchId,
+                ct,
+                explicitTenantId
+            );
+        }
+
+        return await HasTenantWideScopeAsync(scopeResolver, currentUser, ct, explicitTenantId);
+    }
+
+    /// <summary>
     /// Returns <see langword="null"/> when the caller is unrestricted
-    /// (<see cref="ICurrentUser.IsSystemProtectedAdmin"/> or explicit <c>branches.scope-override</c> holder
-    /// with an active <see cref="IOperationalScopeAccessResolver"/>); otherwise resolves the subset of
+    /// (<see cref="HasTenantWideScopeAsync"/>); otherwise resolves the subset of
     /// <paramref name="candidateBranchIds"/> the caller may access, failing closed when dependencies are missing.
     /// </summary>
     public static async Task<HashSet<Guid>?> ResolveAccessibleBranchesAsync(
@@ -62,12 +142,13 @@ public static class HrmsBranchScopeHelper
             return new HashSet<Guid>();
         }
 
-        if (IsTenantWideBypass(currentUser) || currentUser.HasPermission(BranchOverridePermission))
+        if (await HasTenantWideScopeAsync(scopeResolver, currentUser, ct))
         {
             return null;
         }
 
-        if (currentUser.TenantId is not { } tenantId || tenantId == Guid.Empty)
+        var tenantId = ResolveEffectiveTenantId(currentUser, null);
+        if (!tenantId.HasValue || tenantId.Value == Guid.Empty)
         {
             return new HashSet<Guid>();
         }
@@ -79,7 +160,7 @@ public static class HrmsBranchScopeHelper
         }
 
         var allowed = await scopeResolver.GetAccessibleBranchIdsAsync(
-            tenantId,
+            tenantId.Value,
             distinct,
             BranchOverridePermission,
             ct
@@ -104,12 +185,13 @@ public static class HrmsBranchScopeHelper
             return (true, Array.Empty<Guid>(), false);
         }
 
-        if (IsTenantWideBypass(currentUser) || currentUser.HasPermission(BranchOverridePermission))
+        if (await HasTenantWideScopeAsync(scopeResolver, currentUser, ct))
         {
             return (false, null, false);
         }
 
-        if (currentUser.TenantId is not { } tenantId || tenantId == Guid.Empty)
+        var tenantId = ResolveEffectiveTenantId(currentUser, null);
+        if (!tenantId.HasValue || tenantId.Value == Guid.Empty)
         {
             return (true, Array.Empty<Guid>(), false);
         }
@@ -123,11 +205,11 @@ public static class HrmsBranchScopeHelper
         var nonEmpty = distinct.Where(id => id != Guid.Empty).Distinct().ToList();
         if (nonEmpty.Count == 0)
         {
-            return (false, null, false);
+            return (true, Array.Empty<Guid>(), false);
         }
 
         var allowed = await scopeResolver.GetAccessibleBranchIdsAsync(
-            tenantId,
+            tenantId.Value,
             nonEmpty,
             BranchOverridePermission,
             ct
@@ -138,6 +220,21 @@ public static class HrmsBranchScopeHelper
             return (true, Array.Empty<Guid>(), false);
         }
 
-        return allowed.Count < nonEmpty.Count ? (false, allowed, false) : (false, null, false);
+        return (false, allowed, false);
+    }
+
+    private static Guid? ResolveEffectiveTenantId(ICurrentUser currentUser, Guid? explicitTenantId)
+    {
+        if (explicitTenantId is { } explicitTid && explicitTid != Guid.Empty)
+        {
+            return explicitTid;
+        }
+
+        if (currentUser.EffectiveTenantId is { } effectiveTid && effectiveTid != Guid.Empty)
+        {
+            return effectiveTid;
+        }
+
+        return currentUser.TenantId is { } tid && tid != Guid.Empty ? tid : null;
     }
 }

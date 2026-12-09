@@ -22,12 +22,33 @@ public sealed class GetStaffAssignmentByIdQueryHandlerTests
     private readonly TestSecureIdCodec _codec = new();
     private readonly SecureIdMapper _ids;
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
+    private readonly IStaffMemberRepository _staffRepository =
+        Substitute.For<IStaffMemberRepository>();
+    private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
+    private readonly IOperationalScopeAccessResolver _scopeResolver =
+        Substitute.For<IOperationalScopeAccessResolver>();
     private readonly GetStaffAssignmentByIdQueryHandler _handler;
 
     public GetStaffAssignmentByIdQueryHandlerTests()
     {
         _ids = new SecureIdMapper(_codec);
-        _handler = new GetStaffAssignmentByIdQueryHandler(_repository, _idEncryption, _ids, _l);
+        _currentUser.TenantId.Returns(Guid.NewGuid());
+        _scopeResolver
+            .HasTenantWideScopeAsync(
+                Arg.Any<Guid>(),
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
+        _handler = new GetStaffAssignmentByIdQueryHandler(
+            _repository,
+            _idEncryption,
+            _ids,
+            _l,
+            _staffRepository,
+            _currentUser,
+            _scopeResolver
+        );
     }
 
     [Fact]
@@ -39,6 +60,7 @@ public sealed class GetStaffAssignmentByIdQueryHandlerTests
         var existing = new Entity
         {
             Id = id,
+            TenantId = _currentUser.TenantId,
             StaffMemberId = "stf_1",
             OrganizationUnitId = "site_9",
             AssignmentType = "Primary",

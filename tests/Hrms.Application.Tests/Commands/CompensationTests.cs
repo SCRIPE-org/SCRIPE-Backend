@@ -26,6 +26,8 @@ public class CompensationTests
     private readonly IHrmsUnitOfWork _unitOfWork = Substitute.For<IHrmsUnitOfWork>();
     private readonly SecureIdMapper _ids;
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
+    private readonly IOperationalScopeAccessResolver _scopeResolver =
+        Substitute.For<IOperationalScopeAccessResolver>();
 
     private readonly Guid _tenantId = Guid.NewGuid();
     private readonly Guid _staffId = Guid.NewGuid();
@@ -37,6 +39,13 @@ public class CompensationTests
         _currentUser.IsSuperAdmin.Returns(false);
         _currentUser.HasPermission("compensation.view").Returns(true);
         _currentUser.HasPermission("compensation.manage").Returns(true);
+        _scopeResolver
+            .HasTenantWideScopeAsync(
+                _tenantId,
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
 
         _idEncryption.TryDecrypt(_staffEncryptedId).Returns(_staffId);
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns(ci => $"enc-{ci.Arg<Guid>()}");
@@ -265,7 +274,8 @@ public class CompensationTests
             _contractRepository,
             _idEncryption,
             _ids,
-            _currentUser
+            _currentUser,
+            _scopeResolver
         );
 
         var result = await handler.Handle(
@@ -322,7 +332,8 @@ public class CompensationTests
             _contractRepository,
             _idEncryption,
             _ids,
-            _currentUser
+            _currentUser,
+            _scopeResolver
         );
 
         var result = await handler.Handle(
@@ -382,7 +393,8 @@ public class CompensationTests
             _contractRepository,
             _idEncryption,
             _ids,
-            restrictedUser
+            restrictedUser,
+            _scopeResolver
         );
 
         var result = await handler.Handle(

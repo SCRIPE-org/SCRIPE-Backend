@@ -293,6 +293,15 @@ public sealed class RecruitmentTests
                 },
             ]);
 
+        var scopeResolver = Substitute.For<IOperationalScopeAccessResolver>();
+        scopeResolver
+            .HasTenantWideScopeAsync(
+                _tenantId,
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
+
         var handler = new GetCandidatesQueryHandler(
             _candidateRepo,
             _enc,
@@ -302,7 +311,7 @@ public sealed class RecruitmentTests
             _jobGradeRepo,
             _staffRepo,
             currentUser: _currentUser,
-            scopeResolver: Substitute.For<IOperationalScopeAccessResolver>()
+            scopeResolver: scopeResolver
         );
 
         var result = await handler.Handle(new GetCandidatesQuery(), CancellationToken.None);
