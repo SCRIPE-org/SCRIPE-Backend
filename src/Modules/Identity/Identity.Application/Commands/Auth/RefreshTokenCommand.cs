@@ -1,8 +1,8 @@
-using Identity.Application.Abstractions;
 using AstraFlow.Mediator;
 using Core.Application.Caching;
 using Core.Application.Common;
 using Core.Application.Idempotency;
+using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
 
 namespace Identity.Application.Commands.Auth;
@@ -14,9 +14,14 @@ public sealed record RefreshTokenCommand(
     string RefreshToken,
     string? DeviceInfo,
     string? IpAddress,
-    string? RequestOrigin = null
-) : ICommand<TokenResponse>, IInvalidatesCache, IIdempotentCommand, IContainsSecretsInResponse,
-    IPreAuthRlsRequest
+    string? RequestOrigin = null,
+    string? ExpectedPrincipalType = null
+)
+    : ICommand<TokenResponse>,
+        IInvalidatesCache,
+        IIdempotentCommand,
+        IContainsSecretsInResponse,
+        IPreAuthRlsRequest
 {
     /// <summary>Gets the idempotency key for this request.</summary>
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();

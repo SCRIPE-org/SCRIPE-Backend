@@ -21,6 +21,17 @@ public interface IAuthOriginPolicyEvaluator
     );
 
     /// <summary>
+    /// Validates that a consumer user login attempt arriving from <paramref name="requestOrigin"/>
+    /// is permitted for the target principal's tenant scope.
+    /// </summary>
+    Task<Error?> ValidateUserLoginOriginAsync(
+        string? requestOrigin,
+        Guid? principalTenantId,
+        string? principalTenantCode,
+        CancellationToken ct = default
+    );
+
+    /// <summary>
     /// Validates that a session refresh request arriving from <paramref name="requestOrigin"/>
     /// matches the refresh token principal's tenant or platform boundary.
     /// </summary>

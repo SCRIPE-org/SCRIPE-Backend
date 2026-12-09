@@ -2,6 +2,7 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Core.Application.Settings;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
 using Identity.Application.Options;
@@ -35,6 +36,7 @@ public sealed partial class CompleteOidcWorkspaceSelectionCommandHandler
     private readonly ITenantRepository? _tenantRepository;
     private readonly IIdentityProviderRepository? _idpRepository;
     private readonly ITwoFactorPendingTicketService? _twoFactorTickets;
+    private readonly IOptions<TenancySettings>? _tenancySettings;
 
     /// <summary>
     /// Initializes a new instance of <see cref="CompleteOidcWorkspaceSelectionCommandHandler"/>.
@@ -53,7 +55,8 @@ public sealed partial class CompleteOidcWorkspaceSelectionCommandHandler
         IExternalRedirectUriValidator? redirectUriValidator = null,
         ITenantRepository? tenantRepository = null,
         IIdentityProviderRepository? idpRepository = null,
-        ITwoFactorPendingTicketService? twoFactorTickets = null
+        ITwoFactorPendingTicketService? twoFactorTickets = null,
+        IOptions<TenancySettings>? tenancySettings = null
     )
     {
         _cache = cache;
@@ -70,6 +73,7 @@ public sealed partial class CompleteOidcWorkspaceSelectionCommandHandler
         _tenantRepository = tenantRepository;
         _idpRepository = idpRepository;
         _twoFactorTickets = twoFactorTickets;
+        _tenancySettings = tenancySettings;
     }
 
     /// <summary>

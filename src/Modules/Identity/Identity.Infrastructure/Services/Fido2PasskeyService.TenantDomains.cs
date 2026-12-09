@@ -12,15 +12,14 @@ public sealed partial class Fido2PasskeyService
     )
     {
         if (
-            !TryParseStrictOrigin(
+            !Identity.Application.Services.AuthOriginValidation.TryParseStrictOrigin(
                 resolvedOrigin,
-                _allowHttpLocalhost,
-                rejectTrailingSlash: false,
-                out _,
-                out _,
-                out var host,
-                out _
+                out var originUri,
+                out var canonicalOrigin,
+                allowTrailingSlash: false
             )
+            || originUri is null
+            || (originUri.Scheme != Uri.UriSchemeHttps && !_allowHttpLocalhost)
         )
         {
             throw new InvalidOperationException(
@@ -28,13 +27,22 @@ public sealed partial class Fido2PasskeyService
             );
         }
 
+        var host =
+            originUri.HostNameType == UriHostNameType.IPv6
+                ? originUri.Host
+                : originUri.Host.ToLowerInvariant();
+        var isHttpsDefaultPort =
+            string.Equals(originUri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase)
+            && originUri.IsDefaultPort;
+
         if (_tenantDomainRepository is not null)
         {
             var domainRecord = await _tenantDomainRepository.GetByDomainAsync(host, ct);
             if (domainRecord is not null)
             {
                 var isDomainHealthy =
-                    domainRecord.IsVerified
+                    isHttpsDefaultPort
+                    && domainRecord.IsVerified
                     && domainRecord.IsActive
                     && !domainRecord.IsDeleted
                     && domainRecord.Tenant
@@ -54,44 +62,83 @@ public sealed partial class Fido2PasskeyService
             }
         }
 
-        if (!IsCentralPlatformHost(host))
+        var platformDomain = _tenancySettings?.PlatformDomain;
+        if (
+            Identity.Application.Services.AuthOriginValidation.TryExtractWorkspaceSubdomainTenant(
+                host,
+                platformDomain,
+                out var hostTenantCode
+            )
+        )
         {
-            var adminMarkerIndex = host.IndexOf(".admin.", StringComparison.Ordinal);
-            if (adminMarkerIndex > 0)
+            if (!isHttpsDefaultPort)
             {
-                var hostTenantCode = host[..adminMarkerIndex];
+                throw new InvalidOperationException(
+                    $"WebAuthn ceremony origin '{resolvedOrigin}' must use the standard HTTPS port."
+                );
+            }
+
+            if (string.Equals(hostTenantCode, "scripe", StringComparison.OrdinalIgnoreCase))
+            {
+                var centralKind =
+                    Identity.Application.Services.AuthOriginValidation.ClassifyCentralOrigin(
+                        originUri,
+                        canonicalOrigin,
+                        _tenancySettings,
+                        _allowLocalhostFallbackOrigin
+                    );
+                if (centralKind != Identity.Application.Services.CentralOriginKind.None)
+                    return;
+            }
+
+            if (!expectedTenantId.HasValue)
+            {
+                throw new InvalidOperationException(
+                    $"WebAuthn ceremony origin '{resolvedOrigin}' is not permitted for this principal."
+                );
+            }
+
+            if (_tenantRepository is not null)
+            {
+                var tenant = await _tenantRepository.GetByIdWithSettingsReadOnlyAsync(
+                    expectedTenantId.Value,
+                    ct
+                );
                 if (
-                    hostTenantCode.Contains('.', StringComparison.Ordinal)
-                    || !expectedTenantId.HasValue
+                    tenant is null
+                    || !string.Equals(
+                        tenant.Code,
+                        hostTenantCode,
+                        StringComparison.OrdinalIgnoreCase
+                    )
                 )
                 {
                     throw new InvalidOperationException(
-                        $"WebAuthn ceremony origin '{resolvedOrigin}' is not permitted for this principal."
+                        $"WebAuthn ceremony origin '{resolvedOrigin}' does not match the principal tenant."
                     );
-                }
-
-                if (_tenantRepository is not null)
-                {
-                    var tenant = await _tenantRepository.GetByIdWithSettingsReadOnlyAsync(
-                        expectedTenantId.Value,
-                        ct
-                    );
-                    if (
-                        tenant is null
-                        || !string.Equals(
-                            tenant.Code,
-                            hostTenantCode,
-                            StringComparison.OrdinalIgnoreCase
-                        )
-                    )
-                    {
-                        throw new InvalidOperationException(
-                            $"WebAuthn ceremony origin '{resolvedOrigin}' does not match the principal tenant."
-                        );
-                    }
                 }
             }
+
+            return;
         }
+
+        var matchedCentralKind =
+            Identity.Application.Services.AuthOriginValidation.ClassifyCentralOrigin(
+                originUri,
+                canonicalOrigin,
+                _tenancySettings,
+                _allowLocalhostFallbackOrigin
+            );
+        if (matchedCentralKind != Identity.Application.Services.CentralOriginKind.None)
+            return;
+
+        // Fail closed for lookalike *.admin.* hosts and whenever TenantDomain persistence is wired.
+        if (_tenantDomainRepository is null && !host.Contains(".admin.", StringComparison.Ordinal))
+            return;
+
+        throw new InvalidOperationException(
+            $"WebAuthn ceremony origin '{resolvedOrigin}' is not authorized for the target tenant."
+        );
     }
 
     private async Task<(
@@ -236,36 +283,6 @@ public sealed partial class Fido2PasskeyService
         }
 
         return ResolveDefaultFallbackOrigin(allowedPatterns);
-    }
-
-    private bool IsCentralPlatformHost(string normalizedHost)
-    {
-        if (IsLoopbackHost(normalizedHost))
-            return true;
-
-        if (_tenancySettings is not null)
-        {
-            foreach (
-                var configuredUrl in new[]
-                {
-                    _tenancySettings.FrontendBaseUrl,
-                    _tenancySettings.DevFrontendBaseUrl,
-                }
-            )
-            {
-                if (
-                    !string.IsNullOrWhiteSpace(configuredUrl)
-                    && Uri.TryCreate(configuredUrl.Trim(), UriKind.Absolute, out var uri)
-                    && string.Equals(uri.Host, normalizedHost, StringComparison.OrdinalIgnoreCase)
-                )
-                {
-                    return true;
-                }
-            }
-        }
-
-        return string.Equals(normalizedHost, "scripe.admin.scripe.org", StringComparison.Ordinal)
-            || string.Equals(normalizedHost, "admin.scripe.org", StringComparison.Ordinal);
     }
 
     private static bool HasActiveHttpRequest(HttpRequest? request) =>

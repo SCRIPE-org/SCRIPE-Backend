@@ -61,7 +61,8 @@ public static class PostMfaHandoffHelper
         IExternalRedirectUriValidator? redirectUriValidator,
         ITenantDomainRepository? tenantDomainRepository,
         CancellationToken ct,
-        TwoFactorPendingTicket? pendingTicket = null
+        TwoFactorPendingTicket? pendingTicket = null,
+        Core.Application.Settings.TenancySettings? tenancySettings = null
     )
     {
         if (string.IsNullOrWhiteSpace(requestedReturnOrigin))
@@ -86,17 +87,19 @@ public static class PostMfaHandoffHelper
         var trimmed = requestedReturnOrigin.Trim();
         if (
             trimmed.Length > 2000
-            || !Uri.TryCreate(trimmed, UriKind.Absolute, out var uri)
-            || !string.IsNullOrEmpty(uri.UserInfo)
-            || (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp)
+            || !AuthOriginValidation.TryParseStrictOrigin(
+                trimmed,
+                out var uri,
+                out var normalizedOrigin,
+                allowTrailingSlash: false
+            )
+            || uri is null
         )
         {
             return Result.Failure<ValidatedHandoffOrigin?>(
                 Error.Forbidden("INVALID_RETURN_ORIGIN", "Return origin is not valid.")
             );
         }
-
-        var normalizedOrigin = uri.GetLeftPart(UriPartial.Authority);
         if (
             !string.IsNullOrWhiteSpace(pendingTicket?.ReturnOrigin)
             && !string.Equals(
@@ -129,7 +132,8 @@ public static class PostMfaHandoffHelper
             principalTenantId,
             principalTenantCode,
             tenantDomainRepository,
-            ct
+            ct,
+            tenancySettings
         );
         if (ownershipError is not null)
             return Result.Failure<ValidatedHandoffOrigin?>(ownershipError);
@@ -150,7 +154,8 @@ public static class PostMfaHandoffHelper
         Guid? principalTenantId,
         string? principalTenantCode,
         ITenantDomainRepository? tenantDomainRepository,
-        CancellationToken ct
+        CancellationToken ct,
+        Core.Application.Settings.TenancySettings? tenancySettings = null
     )
     {
         var host = originUri.Host.ToLowerInvariant();
@@ -196,11 +201,17 @@ public static class PostMfaHandoffHelper
         }
 
         // Guard `{tenantCode}.admin.{rootDomain}` workspace subdomains fail-closed for mismatched
-        // tenants, platform admins (null tenantId), and principals without a resolved tenant code.
-        var adminMarkerIndex = host.IndexOf(".admin.", StringComparison.Ordinal);
-        if (adminMarkerIndex > 0)
+        // tenants, platform admins (null tenantId), lookalike domains (e.g. `ahly.admin.evil.com`),
+        // and principals without a resolved tenant code.
+        var platformDomain = tenancySettings?.PlatformDomain ?? "admin.scripe.org";
+        if (
+            AuthOriginValidation.TryExtractWorkspaceSubdomainTenant(
+                host,
+                platformDomain,
+                out var hostTenantCode
+            )
+        )
         {
-            var hostTenantCode = host[..adminMarkerIndex];
             if (
                 !principalTenantId.HasValue
                 || string.IsNullOrWhiteSpace(principalTenantCode)
@@ -216,6 +227,13 @@ public static class PostMfaHandoffHelper
                     "Return origin workspace does not match the authenticated tenant."
                 );
             }
+        }
+        else if (host.Contains(".admin.", StringComparison.Ordinal))
+        {
+            return Error.Forbidden(
+                "CROSS_TENANT_ORIGIN_FORBIDDEN",
+                "Return origin workspace domain does not match the configured platform domain."
+            );
         }
 
         return null;

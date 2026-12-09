@@ -16,6 +16,29 @@ namespace Identity.Application.Commands.Auth;
 /// </summary>
 public sealed partial class RefreshTokenCommandHandler
 {
+    private Error? ValidateExpectedPrincipalType(
+        RefreshTokenCommand request,
+        Identity.Domain.Entities.RefreshToken token
+    )
+    {
+        if (string.IsNullOrWhiteSpace(request.ExpectedPrincipalType))
+            return null;
+
+        var adminMismatch =
+            string.Equals(
+                request.ExpectedPrincipalType,
+                "admin",
+                StringComparison.OrdinalIgnoreCase
+            ) && !token.AdminId.HasValue;
+        var userMismatch =
+            string.Equals(request.ExpectedPrincipalType, "user", StringComparison.OrdinalIgnoreCase)
+            && !token.UserId.HasValue;
+
+        return adminMismatch || userMismatch
+            ? Error.Forbidden("CROSS_PORTAL_PRINCIPAL_MISMATCH", _l["auth.invalidCredentials"])
+            : null;
+    }
+
     /// <summary>
     /// Validates an admin's tenant/account health, primes permission caches, and issues a fresh access token.
     /// </summary>
@@ -182,7 +205,8 @@ public sealed partial class RefreshTokenCommandHandler
         CancellationToken ct
     )
     {
-        var user = await _userRepository.GetByIdIgnoreFiltersAsync(userId, ct)
+        var user =
+            await _userRepository.GetByIdIgnoreFiltersAsync(userId, ct)
             ?? await _userRepository.GetByIdAsync(userId, ct);
         if (user == null)
             return Error.Unauthorized(ErrorCodes.NotFound, _l.NotFound("user"));

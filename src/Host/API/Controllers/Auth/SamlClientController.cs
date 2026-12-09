@@ -250,11 +250,13 @@ public sealed partial class SamlClientController : ControllerBase
                     result.TargetTenantId ?? ticket.TargetTenantId,
                     result.TargetTenantCode ?? ticket.TargetTenantCode,
                     null,
-                    ct
+                    ct,
+                    _tenancySettings?.Value
                 );
             if (ownershipError is not null)
             {
-                var safeFallbackOrigin = _tenancySettings?.Value.GetEffectiveAuthBaseUrl()
+                var safeFallbackOrigin =
+                    _tenancySettings?.Value.GetEffectiveAuthBaseUrl()
                     ?? _urlResolver.GetPlatformUrl(string.Empty).TrimEnd('/');
                 return FailureRedirect(safeFallbackOrigin, isLink, "cross_tenant_origin_forbidden");
             }
