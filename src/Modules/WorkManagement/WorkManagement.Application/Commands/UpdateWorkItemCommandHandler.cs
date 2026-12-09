@@ -24,6 +24,7 @@ public sealed class UpdateWorkItemCommandHandler : IRequestHandler<UpdateWorkIte
     private readonly IUserReader _userReader;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
+    private readonly IEntityReadAuthorizer? _ownerAuthorizer;
 
     public UpdateWorkItemCommandHandler(
         IWorkItemRepository repository,
@@ -32,7 +33,8 @@ public sealed class UpdateWorkItemCommandHandler : IRequestHandler<UpdateWorkIte
         IAdminReader adminReader,
         IUserReader userReader,
         ICurrentUser currentUser,
-        ILocalizer localizer
+        ILocalizer localizer,
+        IEntityReadAuthorizer? ownerAuthorizer = null
     )
     {
         _repository = repository;
@@ -42,6 +44,7 @@ public sealed class UpdateWorkItemCommandHandler : IRequestHandler<UpdateWorkIte
         _userReader = userReader;
         _currentUser = currentUser;
         _l = localizer;
+        _ownerAuthorizer = ownerAuthorizer;
     }
 
     public async Task<Result> Handle(UpdateWorkItemCommand request, CancellationToken ct)
@@ -76,7 +79,9 @@ public sealed class UpdateWorkItemCommandHandler : IRequestHandler<UpdateWorkIte
                 _currentUser.TenantId,
                 _currentUser.IsSuperAdmin,
                 entity
-            ) || !WorkItemAccessGuard.CanAccessOwnScope(_currentUser, "work-items.update", entity)
+            )
+            || !WorkItemAccessGuard.CanAccessOwnScope(_currentUser, "work-items.update", entity)
+            || !await WorkItemAccessGuard.CanAccessOwnerAsync(_ownerAuthorizer, entity, ct)
         )
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("workItem"));

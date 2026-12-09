@@ -18,13 +18,15 @@ public sealed class DeleteWorkItemCommandHandler : IRequestHandler<DeleteWorkIte
     private readonly IWorkManagementUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
+    private readonly IEntityReadAuthorizer? _ownerAuthorizer;
 
     public DeleteWorkItemCommandHandler(
         IWorkItemRepository repository,
         IIdEncryptionService idEncryption,
         IWorkManagementUnitOfWork unitOfWork,
         ICurrentUser currentUser,
-        ILocalizer localizer
+        ILocalizer localizer,
+        IEntityReadAuthorizer? ownerAuthorizer = null
     )
     {
         _repository = repository;
@@ -32,6 +34,7 @@ public sealed class DeleteWorkItemCommandHandler : IRequestHandler<DeleteWorkIte
         _unitOfWork = unitOfWork;
         _currentUser = currentUser;
         _l = localizer;
+        _ownerAuthorizer = ownerAuthorizer;
     }
 
     public async Task<Result> Handle(DeleteWorkItemCommand request, CancellationToken ct)
@@ -62,7 +65,9 @@ public sealed class DeleteWorkItemCommandHandler : IRequestHandler<DeleteWorkIte
                 _currentUser.TenantId,
                 _currentUser.IsSuperAdmin,
                 entity
-            ) || !WorkItemAccessGuard.CanAccessOwnScope(_currentUser, "work-items.delete", entity)
+            )
+            || !WorkItemAccessGuard.CanAccessOwnScope(_currentUser, "work-items.delete", entity)
+            || !await WorkItemAccessGuard.CanAccessOwnerAsync(_ownerAuthorizer, entity, ct)
         )
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("workItem"));

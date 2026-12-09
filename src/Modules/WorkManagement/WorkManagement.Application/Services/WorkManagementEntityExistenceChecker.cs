@@ -1,17 +1,19 @@
 using Core.Application.Abstractions;
+using WorkManagement.Application.Queries;
+using WorkManagement.Domain.Entities;
 using WorkManagement.Domain.Interfaces;
 
 namespace WorkManagement.Application.Services;
 
 /// <summary>
-/// Tenant scoping is handled by the repository's underlying DbContext
-/// (automatic EF query filter on WorkItem.TenantId, same as every other read
-/// in this module) -- the explicit tenantId parameter is accepted for
-/// interface consistency but the ambient filter already does the real
-/// enforcement. Same pattern as PartyKernelEntityExistenceChecker.
+/// Fail-closed existence, tenant boundary, own-scope, and <see cref="IEntityReadAuthorizer"/>
+/// owner authorization checker for <c>workmanagement.work-item</c>.
 /// </summary>
-public sealed class WorkManagementEntityExistenceChecker(IWorkItemRepository workItems)
-    : IEntityExistenceChecker
+public sealed class WorkManagementEntityExistenceChecker(
+    IWorkItemRepository workItems,
+    ICurrentUser? currentUser = null,
+    IServiceProvider? serviceProvider = null
+) : IEntityExistenceChecker
 {
     public IReadOnlyList<string> HandledKeys { get; } = ["workmanagement.work-item"];
 
@@ -22,11 +24,29 @@ public sealed class WorkManagementEntityExistenceChecker(IWorkItemRepository wor
         CancellationToken ct
     )
     {
-        return entityTypeKey switch
+        if (
+            currentUser is null
+            || !string.Equals(
+                entityTypeKey?.Trim(),
+                "workmanagement.work-item",
+                StringComparison.OrdinalIgnoreCase
+            )
+            || entityId == Guid.Empty
+        )
         {
-            "workmanagement.work-item" => await workItems.GetByIdAsync(entityId, ct) is not null,
-            _ => false,
-        };
+            return false;
+        }
+
+        var item = await workItems.GetByIdAsync(entityId, ct);
+        if (item is null || item.IsDeleted || !IsAuthorizedTenant(item, tenantId))
+            return false;
+
+        if (!WorkItemAccessGuard.CanAccessOwnScope(currentUser, "work-items.view", item))
+            return false;
+
+        var authorizer =
+            serviceProvider?.GetService(typeof(IEntityReadAuthorizer)) as IEntityReadAuthorizer;
+        return await WorkItemAccessGuard.CanAccessOwnerAsync(authorizer, item, ct);
     }
 
     public async Task<IReadOnlySet<Guid>> ExistsBatchAsync(
@@ -36,21 +56,45 @@ public sealed class WorkManagementEntityExistenceChecker(IWorkItemRepository wor
         CancellationToken ct
     )
     {
-        if (entityIds.Count == 0)
+        if (
+            currentUser is null
+            || entityIds.Count == 0
+            || !string.Equals(
+                entityTypeKey?.Trim(),
+                "workmanagement.work-item",
+                StringComparison.OrdinalIgnoreCase
+            )
+        )
         {
             return new HashSet<Guid>();
         }
 
-        IReadOnlyList<Guid> found = entityTypeKey switch
+        var rows = await workItems.FindAsync(e => entityIds.Contains(e.Id) && !e.IsDeleted, ct);
+        var authorizer =
+            serviceProvider?.GetService(typeof(IEntityReadAuthorizer)) as IEntityReadAuthorizer;
+        var allowed = new HashSet<Guid>();
+        foreach (var item in rows)
         {
-            "workmanagement.work-item" => (
-                await workItems.FindAsync(e => entityIds.Contains(e.Id), ct)
+            if (
+                IsAuthorizedTenant(item, tenantId)
+                && WorkItemAccessGuard.CanAccessOwnScope(currentUser, "work-items.view", item)
+                && await WorkItemAccessGuard.CanAccessOwnerAsync(authorizer, item, ct)
             )
-                .Select(e => e.Id)
-                .ToList(),
-            _ => [],
-        };
+            {
+                allowed.Add(item.Id);
+            }
+        }
 
-        return found.ToHashSet();
+        return allowed;
+    }
+
+    private bool IsAuthorizedTenant(WorkItem entity, Guid? requestedTenantId)
+    {
+        if (requestedTenantId is { } req && req != Guid.Empty)
+        {
+            return entity.TenantId == req && currentUser!.CanAccessTenant(req);
+        }
+
+        return WorkItemAccessGuard.CanAccessTenant(currentUser!, entity);
     }
 }
