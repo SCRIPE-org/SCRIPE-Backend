@@ -13,7 +13,7 @@ public sealed partial class CreateRoleCommandHandler
 {
     private async Task<
         Result<(
-            List<(Guid PermissionId, string? Scope, List<string>? Restrictions)> Assignments,
+            List<(Guid PermissionId, string? Scope, List<string>? Restrictions, string? RecordScope)> Assignments,
             HashSet<string> PermissionCodes
         )>
     > ResolveAndAuthorizeInitialPermissionsAsync(
@@ -25,7 +25,7 @@ public sealed partial class CreateRoleCommandHandler
         if (!request.HasInitialPermissions)
         {
             return (
-                new List<(Guid PermissionId, string? Scope, List<string>? Restrictions)>(),
+                new List<(Guid PermissionId, string? Scope, List<string>? Restrictions, string? RecordScope)>(),
                 new HashSet<string>(StringComparer.OrdinalIgnoreCase)
             );
         }
@@ -94,7 +94,8 @@ public sealed partial class CreateRoleCommandHandler
         IReadOnlyList<(
             Guid PermissionId,
             string? Scope,
-            List<string>? Restrictions
+            List<string>? Restrictions,
+            string? RecordScope
         )> validAssignments,
         CancellationToken ct
     )

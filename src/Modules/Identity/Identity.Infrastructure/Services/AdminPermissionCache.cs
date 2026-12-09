@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using Core.Application.Abstractions;
+using Core.Application.Authorization;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Caching.Memory;
@@ -51,6 +52,11 @@ public sealed partial class AdminPermissionCache : IAdminPermissionCache
     private static string RestrictedFieldsKey(Guid adminId) => $"admin:{adminId}:restricted_fields";
 
     private static string PermissionScopesKey(Guid adminId) => $"admin:{adminId}:permission_scopes";
+
+    private static string PermissionRecordScopesKey(Guid adminId) =>
+        $"admin:{adminId}:permission_record_scopes";
+
+    private static string BoundGrantsKey(Guid adminId) => $"admin:{adminId}:bound_grants";
 
     private static string IsSystemProtectedKey(Guid adminId) =>
         $"admin:{adminId}:is_system_protected";
@@ -173,6 +179,64 @@ public sealed partial class AdminPermissionCache : IAdminPermissionCache
             && loaded != null
             ? loaded
             : new Dictionary<string, string>();
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyDictionary<string, string>> GetPermissionRecordScopesAsync(
+        Guid adminId,
+        CancellationToken ct = default
+    )
+    {
+        if (
+            _cache.TryGetValue(
+                PermissionRecordScopesKey(adminId),
+                out IReadOnlyDictionary<string, string>? cached
+            )
+            && cached != null
+        )
+        {
+            return cached;
+        }
+
+        await LoadAndCacheAsync(adminId, ct);
+
+        return
+            _cache.TryGetValue(
+                PermissionRecordScopesKey(adminId),
+                out IReadOnlyDictionary<string, string>? loaded
+            )
+            && loaded != null
+            ? loaded
+            : new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<BoundGrant>> GetBoundGrantsAsync(
+        Guid adminId,
+        CancellationToken ct = default
+    )
+    {
+        if (
+            _cache.TryGetValue(
+                BoundGrantsKey(adminId),
+                out IReadOnlyList<BoundGrant>? cached
+            )
+            && cached != null
+        )
+        {
+            return cached;
+        }
+
+        await LoadAndCacheAsync(adminId, ct);
+
+        return
+            _cache.TryGetValue(
+                BoundGrantsKey(adminId),
+                out IReadOnlyList<BoundGrant>? loaded
+            )
+            && loaded != null
+            ? loaded
+            : Array.Empty<BoundGrant>();
     }
 
     /// <inheritdoc />

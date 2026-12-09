@@ -23,6 +23,9 @@ public sealed class RolePermissionMapDto
     /// <summary>Gets or sets the granted scope name.</summary>
     public string Scope { get; set; } = string.Empty;
 
+    /// <summary>Gets or sets the intra-tenant record scope (Option D Axis 2).</summary>
+    public string? RecordScope { get; set; }
+
     /// <summary>Gets or sets the restricted field names for the grant.</summary>
     [AstraValueConverter(typeof(RoleMaps), nameof(RoleMaps.IdentityStrings))]
     public IReadOnlyList<string> RestrictedFields { get; set; } = [];

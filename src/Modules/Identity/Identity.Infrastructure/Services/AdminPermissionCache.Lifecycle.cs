@@ -1,3 +1,4 @@
+using Core.Application.Authorization;
 using Core.Application.RowLevelSecurity;
 using Core.Domain.RowLevelSecurity;
 using Core.Infrastructure.RowLevelSecurity;
@@ -105,12 +106,36 @@ public sealed partial class AdminPermissionCache
     }
 
     /// <inheritdoc />
+    public void PrimeRecordScopesAndGrants(
+        Guid adminId,
+        IReadOnlyDictionary<string, string>? permissionRecordScopes,
+        IReadOnlyList<BoundGrant>? boundGrants,
+        DateTime? nearestDelegationBoundaryUtc = null
+    )
+    {
+        var cacheOptions = CreateCacheOptions(nearestDelegationBoundaryUtc);
+        _cache.Set(
+            PermissionRecordScopesKey(adminId),
+            permissionRecordScopes
+                ?? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase),
+            cacheOptions
+        );
+        _cache.Set(
+            BoundGrantsKey(adminId),
+            boundGrants ?? Array.Empty<BoundGrant>(),
+            cacheOptions
+        );
+    }
+
+    /// <inheritdoc />
     public void InvalidateAdmin(Guid adminId)
     {
         _cache.Remove(PermissionsKey(adminId));
         _cache.Remove(RolesKey(adminId));
         _cache.Remove(RestrictedFieldsKey(adminId));
         _cache.Remove(PermissionScopesKey(adminId));
+        _cache.Remove(PermissionRecordScopesKey(adminId));
+        _cache.Remove(BoundGrantsKey(adminId));
         _cache.Remove(IsSystemProtectedKey(adminId));
         PrincipalResponseCacheHelper.InvalidateAdmin(_cache, adminId);
         _auditHubSubscriptions?.RequestAdminRevocation(adminId);
@@ -196,6 +221,12 @@ public sealed partial class AdminPermissionCache
                 tokenData.RestrictedFields,
                 tokenData.PermissionScopes,
                 tokenData.IsSystemProtectedAdmin,
+                admin.NearestDelegationBoundaryUtc
+            );
+            PrimeRecordScopesAndGrants(
+                adminId,
+                tokenData.PermissionRecordScopes,
+                tokenData.BoundGrants,
                 admin.NearestDelegationBoundaryUtc
             );
 

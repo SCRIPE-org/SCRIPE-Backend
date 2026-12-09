@@ -1,3 +1,4 @@
+using Core.Application.Authorization;
 using Identity.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -72,11 +73,12 @@ public static partial class RoleAndAdminSeeder
 
             if (existingByPermId.TryAdd(link.PermissionId, link))
             {
-                if (link.IsDeleted || !link.IsActive)
+                if (link.IsDeleted || !link.IsActive || string.IsNullOrWhiteSpace(link.RecordScope))
                 {
                     link.IsDeleted = false;
                     link.DeletedAt = null;
                     link.IsActive = true;
+                    link.RecordScope ??= RecordScopeNames.TenantAll;
                     link.ModifiedAt = DateTime.UtcNow;
                     restoredCount++;
                 }
@@ -102,6 +104,7 @@ public static partial class RoleAndAdminSeeder
                         PermissionId = perm.Id,
                         RestrictedFieldsJson = "[]",
                         ScopeOverride = "all_tenants",
+                        RecordScope = RecordScopeNames.TenantAll,
                         IsActive = true,
                         CreatedAt = DateTime.UtcNow,
                     }

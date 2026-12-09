@@ -1,3 +1,4 @@
+using Core.Application.Authorization;
 using Core.Domain.ReferenceData;
 using Identity.Domain.Entities;
 using Identity.Domain.Enums;
@@ -173,12 +174,30 @@ public static partial class RoleAndAdminSeeder
                 context.ChangeTracker.Clear();
             }
 
-            var existingRolePermIds = await context
+            var existingRolePerms = await context
                 .Set<RolePermission>()
                 .IgnoreQueryFilters()
                 .Where(rp => rp.RoleId == role.Id && !rp.IsDeleted)
-                .Select(rp => rp.PermissionId)
-                .ToHashSetAsync(ct);
+                .ToListAsync(ct);
+
+            var backfilledRecordScopeCount = 0;
+            foreach (var existingRp in existingRolePerms)
+            {
+                if (string.IsNullOrWhiteSpace(existingRp.RecordScope))
+                {
+                    existingRp.RecordScope = RecordScopeNames.TenantAll;
+                    existingRp.ModifiedAt = DateTime.UtcNow;
+                    backfilledRecordScopeCount++;
+                }
+            }
+
+            if (backfilledRecordScopeCount > 0)
+            {
+                await context.SaveChangesAsync(ct);
+                context.ChangeTracker.Clear();
+            }
+
+            var existingRolePermIds = existingRolePerms.Select(rp => rp.PermissionId).ToHashSet();
 
             var newRolePerms = new List<RolePermission>();
             foreach (var perm in targetPermissions)
@@ -192,6 +211,7 @@ public static partial class RoleAndAdminSeeder
                             RoleId = role.Id,
                             PermissionId = perm.Id,
                             ScopeOverride = "hierarchy",
+                            RecordScope = RecordScopeNames.TenantAll,
                             RestrictedFieldsJson = "[]",
                             IsActive = true,
                             CreatedAt = DateTime.UtcNow,

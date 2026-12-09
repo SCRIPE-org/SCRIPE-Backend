@@ -44,6 +44,8 @@ public class ScopeGrantResolver : IScopeGrantResolver
         }
 
         var grant = await _scopeGrants.GetActiveGrantAsync(adminId, permission.Id, ct);
-        return grant is null ? null : new ActiveScopeGrant(grant.Scope, grant.ExpiresAt);
+        return grant is null
+            ? null
+            : new ActiveScopeGrant(grant.Scope, grant.ExpiresAt, grant.RecordScope);
     }
 }

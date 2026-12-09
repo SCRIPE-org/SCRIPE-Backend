@@ -3921,6 +3921,11 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("PERMISSION_ID");
 
+                    b.Property<string>("RecordScope")
+                        .HasMaxLength(32)
+                        .HasColumnType("VARCHAR2(32)")
+                        .HasColumnName("RECORD_SCOPE");
+
                     b.Property<string>("RestrictedFieldsJson")
                         .HasMaxLength(2000)
                         .HasColumnType("VARCHAR2(2000)")
@@ -4055,6 +4060,10 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("CREATED_BY");
 
+                    b.Property<Guid?>("DelegationId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELEGATION_ID");
+
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("TIMESTAMP")
                         .HasColumnName("DELETED_AT");
@@ -4109,6 +4118,11 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("VARCHAR2(500)")
                         .HasColumnName("REASON");
 
+                    b.Property<string>("RecordScope")
+                        .HasMaxLength(32)
+                        .HasColumnType("VARCHAR2(32)")
+                        .HasColumnName("RECORD_SCOPE");
+
                     b.Property<DateTime?>("RevokedAt")
                         .HasColumnType("TIMESTAMP")
                         .HasColumnName("REVOKED_AT");
@@ -4130,6 +4144,8 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     b.HasKey("Id");
 
                     b.HasIndex("AdminId");
+
+                    b.HasIndex("DelegationId");
 
                     b.HasIndex("ExpiresAt");
 

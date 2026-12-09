@@ -1,4 +1,5 @@
 using Core.Application.Abstractions;
+using Core.Application.Authorization;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
 using Identity.Domain.Entities;
@@ -30,13 +31,13 @@ public sealed class AdminSecurityService : IAdminSecurityService
         // Extract role codes
         var roles = activeRoles.Select(ar => ar.Role.Code).Distinct().ToList();
 
-        // Preserve role attribution per RolePermission grant before entitlement filtering.
+        // Preserve role attribution + tenant binding per RolePermission grant before entitlement filtering.
         var entitledGrants = activeRoles
             .SelectMany(ar =>
                 ar.Role.RolePermissions.Where(rp =>
                         !rp.IsDeleted && rp.Permission is { IsDeleted: false, IsActive: true }
                     )
-                    .Select(rp => (ar.RoleId, RolePermission: rp))
+                    .Select(rp => (AdminRole: ar, ar.RoleId, RolePermission: rp))
             )
             .ToList();
 
@@ -225,6 +226,120 @@ public sealed class AdminSecurityService : IAdminSecurityService
             }
         }
 
+        // Build indivisible 8-tuple BoundGrants preserving each AdminRole's exact TenantBinding,
+        // RecordScope, and provenance (Theorem 1 Non-Escalation: never flatten across tenant boundaries).
+        var boundGrants = new List<BoundGrant>(entitledGrants.Count);
+        var permissionRecordScopes = new Dictionary<string, string>(
+            StringComparer.OrdinalIgnoreCase
+        );
+
+        foreach (var g in entitledGrants)
+        {
+            var rp = g.RolePermission;
+            var ar = g.AdminRole;
+            var code =
+                $"{rp.Permission.Resource.ToLowerInvariant()}.{rp.Permission.Action.ToLowerInvariant()}";
+
+            var grantTenantId = ar.TenantId ?? admin.TenantId;
+            var normalizedScopeOverride = string.IsNullOrWhiteSpace(rp.ScopeOverride)
+                ? null
+                : rp.ScopeOverride.Trim().ToLowerInvariant();
+
+            TenantBinding tenantBinding;
+            if (isSystemProtectedAdmin)
+            {
+                tenantBinding = TenantBinding.Platform();
+            }
+            else if (
+                grantTenantId.HasValue
+                && (
+                    ar.InheritToChildren
+                    || normalizedScopeOverride is "hierarchy" or "context_tenant"
+                )
+            )
+            {
+                tenantBinding = TenantBinding.Hierarchy(grantTenantId.Value);
+            }
+            else if (grantTenantId.HasValue)
+            {
+                tenantBinding = TenantBinding.Exact(grantTenantId.Value);
+            }
+            else if (normalizedScopeOverride is "all_tenants" or "all" or "global")
+            {
+                tenantBinding = TenantBinding.Platform();
+            }
+            else
+            {
+                // Tenantless non-protected role without explicit tenant binding fails closed.
+                continue;
+            }
+
+            // Resolve explicit RecordScope; fall back to legacy ScopeOverride="own" -> RecordScopeKind.Own;
+            // default for tenant-super-admin / system-protected / non-explicit roles is handled cleanly:
+            // explicit RecordScope takes precedence, legacy ScopeOverride="own" maps to Own.
+            RecordScopeKind recordScope;
+            if (RecordScopeNames.TryParse(rp.RecordScope, out var parsedRecordScope))
+            {
+                recordScope = parsedRecordScope;
+            }
+            else if (normalizedScopeOverride == "own")
+            {
+                recordScope = RecordScopeKind.Own;
+            }
+            else if (isSystemProtectedAdmin || ar.Role.IsTenantSuperAdmin)
+            {
+                recordScope = RecordScopeKind.TenantAll;
+            }
+            else
+            {
+                // When RecordScope is null on a non-override role permission, record null in
+                // PermissionRecordScopes so domain policies apply tenant OWD defaults, while
+                // keeping BoundGrant at Own (fail-closed) unless explicitly granted broader scope.
+                recordScope = RecordScopeKind.None;
+            }
+
+            if (recordScope != RecordScopeKind.None)
+            {
+                var canonicalRecordScope = RecordScopeNames.ToCanonicalString(recordScope);
+                if (
+                    !permissionRecordScopes.TryGetValue(code, out var existingRecordScopeRaw)
+                    || (
+                        RecordScopeNames.TryParse(existingRecordScopeRaw, out var existingRs)
+                        && BoundGrantEvaluator.ScopeDominates(recordScope, existingRs)
+                    )
+                )
+                {
+                    permissionRecordScopes[code] = canonicalRecordScope;
+                }
+
+                boundGrants.Add(
+                    new BoundGrant(
+                        ActionCode: code,
+                        TenantBinding: tenantBinding,
+                        RecordScope: recordScope,
+                        OrgConstraints: OrgConstraintSet.Unrestricted,
+                        ResourceConstraints: ResourceConstraintSet.Unrestricted,
+                        Provenance: new GrantProvenance(
+                            SourceKind: isSystemProtectedAdmin
+                                ? GrantSourceKind.SystemProtectedAdmin
+                                : GrantSourceKind.RolePermission,
+                            SourceId: ar.RoleId,
+                            SourceLabel: ar.Role.Code,
+                            SourceTenantId: grantTenantId,
+                            ExpiresAtUtc: ar.ExpiresAt
+                        ),
+                        CeilingApplied: false,
+                        AllowsRestrictedResourceOverride: isSystemProtectedAdmin
+                            || string.Equals(
+                                code,
+                                "crm.pipelines.restricted.override",
+                                StringComparison.OrdinalIgnoreCase
+                            )
+                    )
+                );
+            }
+        }
+
         return new TokenGenerationModel(
             Roles: roles,
             Permissions: permissions,
@@ -234,7 +349,9 @@ public sealed class AdminSecurityService : IAdminSecurityService
             PermissionScopes: permissionScopes,
             IsSystemProtectedAdmin: admin.IsProtected
                 && admin.IsSuperAdmin
-                && admin.TenantId == null
+                && admin.TenantId == null,
+            PermissionRecordScopes: permissionRecordScopes,
+            BoundGrants: boundGrants
         );
     }
 

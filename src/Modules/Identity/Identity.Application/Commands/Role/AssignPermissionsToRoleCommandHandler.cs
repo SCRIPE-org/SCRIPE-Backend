@@ -201,7 +201,10 @@ public sealed partial class AssignPermissionsToRoleCommandHandler
                             : g.First().ScopeOverride!.Trim(),
                         RestrictionsJson: RolePermissionAssignmentValidator.NormalizeSerializedRestrictions(
                             g.First().RestrictedFieldsJson
-                        )
+                        ),
+                        RecordScope: string.IsNullOrWhiteSpace(g.First().RecordScope)
+                            ? null
+                            : g.First().RecordScope!.Trim()
                     )
             );
         var oldPermissionIds = existingSnapshotByPermId.Keys.ToList();

@@ -13,7 +13,7 @@ public sealed partial class AssignPermissionsToRoleCommandHandler
     /// </summary>
     private Task<
         Result<(
-            List<(Guid PermissionId, string? Scope, List<string>? Restrictions)> Assignments,
+            List<(Guid PermissionId, string? Scope, List<string>? Restrictions, string? RecordScope)> Assignments,
             HashSet<string> PermissionCodes
         )>
     > ParseAndValidateAssignmentsAsync(

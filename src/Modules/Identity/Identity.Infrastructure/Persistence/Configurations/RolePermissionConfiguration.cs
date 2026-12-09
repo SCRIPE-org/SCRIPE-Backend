@@ -15,6 +15,7 @@ public class RolePermissionConfiguration : IEntityTypeConfiguration<RolePermissi
         builder.HasKey(rp => rp.Id);
 
         builder.Property(rp => rp.ScopeOverride).HasMaxLength(50);
+        builder.Property(rp => rp.RecordScope).HasMaxLength(32);
         builder.Property(rp => rp.RestrictedFieldsJson).HasMaxLength(2000);
 
         builder.HasIndex(rp => new { rp.RoleId, rp.PermissionId }).IsUnique();

@@ -22,10 +22,22 @@ public class ScopeGrant : AuditableEntity<Guid>
     /// <summary>Identifier of the permission whose effective scope is overridden.</summary>
     public Guid PermissionId { get; set; }
 
-    /// <summary>Effective scope granted: "own", "own_tenant", "hierarchy", "all_tenants".</summary>
+    /// <summary>Effective inter-tenant scope granted: "own", "own_tenant", "hierarchy", "all_tenants".</summary>
     [Required]
     [MaxLength(50)]
     public string Scope { get; set; } = null!;
+
+    /// <summary>
+    /// Optional intra-tenant record scope granted (Option D Axis 2: e.g. <c>own</c>, <c>team</c>, <c>managed_teams</c>, <c>tenant_all</c>).
+    /// </summary>
+    [MaxLength(32)]
+    public string? RecordScope { get; set; }
+
+    /// <summary>
+    /// Optional provenance link to the <see cref="AdminDelegation"/> that produced this grant,
+    /// enabling cascading revocation and delegation ceiling enforcement.
+    /// </summary>
+    public Guid? DelegationId { get; set; }
 
     /// <summary>Optional business justification for granting the scope override.</summary>
     [MaxLength(500)]
