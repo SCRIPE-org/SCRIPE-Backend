@@ -1,4 +1,5 @@
-﻿using Finance.Domain.Entities;
+﻿using Core.Domain.Enums;
+using Finance.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -19,11 +20,25 @@ public sealed class RecordedPaymentConfiguration : IEntityTypeConfiguration<Reco
         builder.HasIndex(e => new { e.TenantId, e.PayerPartyId });
         builder.HasIndex(e => new { e.TenantId, e.ReservationId });
         builder.HasIndex(e => new { e.TenantId, e.SchedulableResourceId });
+        builder.HasIndex(e => new { e.TenantId, e.BranchId });
+        builder.HasIndex(e => new { e.TenantId, e.SiteId });
+        builder.HasIndex(e => new { e.TenantId, e.DepartmentId });
+        builder.HasIndex(e => new
+        {
+            e.TenantId,
+            e.SourceEntityTypeKey,
+            e.SourceEntityId,
+        });
 
         builder.Property(e => e.PaymentNumber).IsRequired().HasMaxLength(50);
         builder.Property(e => e.Status).IsRequired();
         builder.Property(e => e.Method).IsRequired();
         builder.Property(e => e.CurrencyCode).IsRequired().HasMaxLength(3).IsFixedLength();
+        builder
+            .Property(e => e.ScopeLevel)
+            .IsRequired()
+            .HasDefaultValue(OperationalScopeLevel.Tenant);
+        builder.Property(e => e.SourceEntityTypeKey).HasMaxLength(128);
         builder.Property(e => e.Amount).IsRequired().HasPrecision(18, 4);
         builder.Property(e => e.AllocatedAmount).IsRequired().HasPrecision(18, 4);
         builder.Property(e => e.Version).IsConcurrencyToken().HasDefaultValue(1L);

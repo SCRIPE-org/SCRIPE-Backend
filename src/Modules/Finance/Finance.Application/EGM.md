@@ -4,7 +4,8 @@
 AstraFlow CQRS commands/queries, FluentValidation validators, operational branch-scope guard, and reservation-driven receivable event handlers for Finance (`net10.0`).
 
 ## Interface
-- **DI Registration (`./DependencyInjection.cs`)**: `AddFinanceApplication` (registers `FinanceOperationalScopeGuard`), `GetAssembly()`
+- **DI Registration (`./DependencyInjection.cs`)**: `AddFinanceApplication` (registers `FinanceOperationalScopeGuard` and `FinanceEntityTypeCatalog` as `IEntityTypeCatalog`), `GetAssembly()`
+- **Entity Catalog (`./FinanceEntityTypeCatalog.cs`)**: Registers `finance.customer-invoice`, `finance.recorded-payment`, `finance.payment-receipt`, and `finance.payment-refund` in `IEntityTypeRegistry`
 - **Abstractions (`./Abstractions/`)**: `IFinanceUnitOfWork`, `IFinanceAnalyticsRepository`
 - **Authorization (`./Authorization/`)**: `FinanceOperationalScopeGuard`
 - **Commands & Validators (`./Commands/`)**: `FinanceCommands.cs`, `FinanceCommandHandlers.cs`, `IssueCustomerInvoiceCommandValidator`, `RecordExternalPaymentCommandValidator`, `AllocatePaymentCommandValidator`, `IssuePaymentReceiptCommandValidator`, `RefundPaymentCommandValidator`

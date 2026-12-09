@@ -17,6 +17,7 @@ public static class DependencyInjection
     public static IServiceCollection AddFinanceApplication(this IServiceCollection services)
     {
         services.AddScoped<FinanceOperationalScopeGuard>();
+        services.AddSingleton<IEntityTypeCatalog, FinanceEntityTypeCatalog>();
 
         return services;
     }
