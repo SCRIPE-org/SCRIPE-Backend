@@ -80,7 +80,8 @@ public class CompensationTests
             _idEncryption,
             _unitOfWork,
             _ids,
-            _currentUser
+            _currentUser,
+            _scopeResolver
         );
 
         var req = new RegisterCompensationRequest(
@@ -149,7 +150,8 @@ public class CompensationTests
             _idEncryption,
             _unitOfWork,
             _ids,
-            _currentUser
+            _currentUser,
+            _scopeResolver
         );
 
         var req = new RegisterCompensationRequest(
@@ -206,12 +208,18 @@ public class CompensationTests
             )
             .Returns(false);
 
+        _staffRepository
+            .GetByIdAsync(_staffId, Arg.Any<CancellationToken>())
+            .Returns(new StaffMember { Id = _staffId, TenantId = _tenantId });
+
         var handler = new UpdateCompensationRateCommandHandler(
             _compensationRepository,
             _idEncryption,
             _unitOfWork,
             _ids,
-            _currentUser
+            _currentUser,
+            _staffRepository,
+            _scopeResolver
         );
 
         var req = new UpdateCompensationRequest(

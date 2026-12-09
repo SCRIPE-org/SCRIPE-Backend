@@ -33,13 +33,25 @@ public class LeaveBalanceCommandTests
     private readonly IEgyptAnnualLeaveCalculator _calculator = new EgyptAnnualLeaveCalculator();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IHrmsUnitOfWork _uow = Substitute.For<IHrmsUnitOfWork>();
+    private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
+    private readonly IOperationalScopeAccessResolver _scopeResolver =
+        Substitute.For<IOperationalScopeAccessResolver>();
     private readonly SecureIdMapper _ids;
 
+    private readonly Guid _tenantId = Guid.NewGuid();
     private readonly Guid _staffId = Guid.NewGuid();
     private readonly Guid _balanceId = Guid.NewGuid();
 
     public LeaveBalanceCommandTests()
     {
+        _currentUser.TenantId.Returns(_tenantId);
+        _scopeResolver
+            .HasTenantWideScopeAsync(
+                _tenantId,
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns(ci => $"enc-{ci.Arg<Guid>()}");
         _idEncryption
             .TryDecrypt(Arg.Any<string>())
@@ -57,6 +69,7 @@ public class LeaveBalanceCommandTests
         var staff = new StaffMember
         {
             Id = _staffId,
+            TenantId = _tenantId,
             EmployeeCode = "EMP-001",
             FirstName = "Ahmed",
             LastName = "Ali",
@@ -82,7 +95,9 @@ public class LeaveBalanceCommandTests
             _staffRepo,
             _uow,
             _idEncryption,
-            _ids
+            _ids,
+            _currentUser,
+            _scopeResolver
         );
         var command = new AdjustLeaveBalanceCommand(
             StaffMemberId: $"enc-{_staffId}",
@@ -121,6 +136,7 @@ public class LeaveBalanceCommandTests
         var staff = new StaffMember
         {
             Id = _staffId,
+            TenantId = _tenantId,
             EmployeeCode = "EMP-001",
             FirstName = "Ahmed",
             LastName = "Ali",
@@ -156,7 +172,9 @@ public class LeaveBalanceCommandTests
             _staffRepo,
             _uow,
             _idEncryption,
-            _ids
+            _ids,
+            _currentUser,
+            _scopeResolver
         );
         var command = new AdjustLeaveBalanceCommand(
             StaffMemberId: $"enc-{_staffId}",
@@ -187,6 +205,7 @@ public class LeaveBalanceCommandTests
         var staff = new StaffMember
         {
             Id = _staffId,
+            TenantId = _tenantId,
             EmployeeCode = "EMP-001",
             FirstName = "Ahmed",
             LastName = "Ali",
@@ -209,7 +228,9 @@ public class LeaveBalanceCommandTests
             _staffRepo,
             _uow,
             _idEncryption,
-            _ids
+            _ids,
+            _currentUser,
+            _scopeResolver
         );
         var command = new SetOpeningBalanceCommand(
             StaffMemberId: $"enc-{_staffId}",
@@ -243,6 +264,7 @@ public class LeaveBalanceCommandTests
         var staff = new StaffMember
         {
             Id = _staffId,
+            TenantId = _tenantId,
             EmployeeCode = "EMP-001",
             FirstName = "Mohamed",
             LastName = "Hassan",
@@ -276,7 +298,9 @@ public class LeaveBalanceCommandTests
             _calculator,
             _uow,
             _idEncryption,
-            _ids
+            _ids,
+            _currentUser,
+            _scopeResolver
         );
 
         var command = new CalculateAnnualEntitlementCommand(
@@ -315,7 +339,13 @@ public class LeaveBalanceCommandTests
             .ExistsByCodeAsync("CASUAL", null, Arg.Any<CancellationToken>())
             .Returns(false);
 
-        var handler = new CreateLeaveTypeCommandHandler(_leaveTypeRepo, _uow, _ids);
+        var handler = new CreateLeaveTypeCommandHandler(
+            _leaveTypeRepo,
+            _uow,
+            _ids,
+            _currentUser,
+            _scopeResolver
+        );
         var command = new CreateLeaveTypeCommand(
             new CreateLeaveTypeRequest(
                 NameEn: "Casual Leave",
@@ -361,7 +391,9 @@ public class LeaveBalanceCommandTests
             _holidayRepo,
             _uow,
             _idEncryption,
-            _ids
+            _ids,
+            _currentUser,
+            _scopeResolver
         );
         var command = new CreatePublicHolidayCommand(
             new CreatePublicHolidayRequest(

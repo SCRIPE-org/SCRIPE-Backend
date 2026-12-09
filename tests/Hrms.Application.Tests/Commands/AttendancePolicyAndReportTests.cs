@@ -37,6 +37,8 @@ public class AttendancePolicyAndReportTests
     private readonly IHrmsUnitOfWork _unitOfWork = Substitute.For<IHrmsUnitOfWork>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
+    private readonly IOperationalScopeAccessResolver _scopeResolver =
+        Substitute.For<IOperationalScopeAccessResolver>();
 
     private readonly Guid _tenantId = Guid.NewGuid();
     private readonly Guid _staffMemberId = Guid.NewGuid();
@@ -53,6 +55,21 @@ public class AttendancePolicyAndReportTests
         _currentUser.Id.Returns(_userId);
         _currentUser.Username.Returns("supervisor.admin");
         _currentUser.HasPermission("branches.scope-override").Returns(true);
+        _scopeResolver
+            .HasTenantWideScopeAsync(
+                _tenantId,
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
+        _scopeResolver
+            .CanAccessBranchAsync(
+                _tenantId,
+                Arg.Any<Guid>(),
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns(ci => $"enc-{ci.Arg<Guid>()}");
         _idEncryption
             .TryDecrypt(Arg.Any<string>())
@@ -279,7 +296,9 @@ public class AttendancePolicyAndReportTests
             _attendanceRepo,
             _unitOfWork,
             _currentUser,
-            _idEncryption
+            _idEncryption,
+            _staffRepo,
+            _scopeResolver
         );
         var command = new ApproveOvertimeCommand(
             $"enc-{recordId}",
@@ -315,7 +334,9 @@ public class AttendancePolicyAndReportTests
             _attendanceRepo,
             _unitOfWork,
             _currentUser,
-            _idEncryption
+            _idEncryption,
+            _staffRepo,
+            _scopeResolver
         );
         var command = new ApproveOvertimeCommand(
             $"enc-{recordId}",
@@ -357,7 +378,9 @@ public class AttendancePolicyAndReportTests
             _workScheduleRepo,
             _unitOfWork,
             _currentUser,
-            _idEncryption
+            _idEncryption,
+            _staffRepo,
+            _scopeResolver
         );
 
         var newCheckOut = new DateTimeOffset(2026, 11, 2, 16, 0, 0, TimeSpan.Zero);
@@ -420,7 +443,8 @@ public class AttendancePolicyAndReportTests
             _shiftAssignmentRepo,
             _unitOfWork,
             _currentUser,
-            _idEncryption
+            _idEncryption,
+            _scopeResolver
         );
 
         var command = new ConfirmAbsenceCommand(
@@ -476,7 +500,8 @@ public class AttendancePolicyAndReportTests
             _shiftAssignmentRepo,
             _unitOfWork,
             _currentUser,
-            _idEncryption
+            _idEncryption,
+            _scopeResolver
         );
 
         var command = new ConfirmAbsenceCommand(

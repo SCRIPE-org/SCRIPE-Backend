@@ -27,12 +27,21 @@ public class WorkScheduleTests
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IHrmsUnitOfWork _unitOfWork = Substitute.For<IHrmsUnitOfWork>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
+    private readonly IOperationalScopeAccessResolver _scopeResolver =
+        Substitute.For<IOperationalScopeAccessResolver>();
 
     private readonly Guid _tenantId = Guid.NewGuid();
 
     public WorkScheduleTests()
     {
         _currentUser.TenantId.Returns(_tenantId);
+        _scopeResolver
+            .HasTenantWideScopeAsync(
+                _tenantId,
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns(ci => $"enc-{ci.Arg<Guid>()}");
         _idEncryption
             .TryDecrypt(Arg.Any<string>())
@@ -54,7 +63,8 @@ public class WorkScheduleTests
             _scheduleRepo,
             _idEncryption,
             _unitOfWork,
-            _currentUser
+            _currentUser,
+            _scopeResolver
         );
 
         var days = new List<WorkScheduleDayDto>
@@ -109,7 +119,8 @@ public class WorkScheduleTests
             _scheduleRepo,
             _idEncryption,
             _unitOfWork,
-            _currentUser
+            _currentUser,
+            _scopeResolver
         );
 
         var days = new List<WorkScheduleDayDto>
@@ -156,7 +167,8 @@ public class WorkScheduleTests
             _scheduleRepo,
             _idEncryption,
             _unitOfWork,
-            _currentUser
+            _currentUser,
+            _scopeResolver
         );
 
         var days = new List<WorkScheduleDayDto>
@@ -197,7 +209,8 @@ public class WorkScheduleTests
             _scheduleRepo,
             _idEncryption,
             _unitOfWork,
-            _currentUser
+            _currentUser,
+            _scopeResolver
         );
 
         var command = new CreateWorkScheduleCommand(
@@ -226,7 +239,8 @@ public class WorkScheduleTests
             _scheduleRepo,
             _idEncryption,
             _unitOfWork,
-            _currentUser
+            _currentUser,
+            _scopeResolver
         );
 
         var days = new List<WorkScheduleDayDto>
@@ -290,7 +304,8 @@ public class WorkScheduleTests
             _scheduleRepo,
             _idEncryption,
             _unitOfWork,
-            _currentUser
+            _currentUser,
+            _scopeResolver
         );
 
         var updatedDays = new List<WorkScheduleDayDto>
@@ -335,7 +350,8 @@ public class WorkScheduleTests
             _scheduleRepo,
             _idEncryption,
             _unitOfWork,
-            _currentUser
+            _currentUser,
+            _scopeResolver
         );
 
         var result = await handler.Handle(
@@ -361,7 +377,8 @@ public class WorkScheduleTests
             _shiftRepo,
             _idEncryption,
             _unitOfWork,
-            _currentUser
+            _currentUser,
+            _scopeResolver
         );
 
         var command = new CreateShiftTemplateCommand(
@@ -403,7 +420,8 @@ public class WorkScheduleTests
             _shiftRepo,
             _idEncryption,
             _unitOfWork,
-            _currentUser
+            _currentUser,
+            _scopeResolver
         );
 
         // 22:00 to 06:00 next day = 8h gross - 60m break = 7.00h net
@@ -444,7 +462,8 @@ public class WorkScheduleTests
             _shiftRepo,
             _idEncryption,
             _unitOfWork,
-            _currentUser
+            _currentUser,
+            _scopeResolver
         );
 
         // 08:00 to 12:00 = 4h (240m), break = 240m -> fails
@@ -488,7 +507,8 @@ public class WorkScheduleTests
             _shiftRepo,
             _idEncryption,
             _unitOfWork,
-            _currentUser
+            _currentUser,
+            _scopeResolver
         );
 
         // Update to overnight 23:00 to 07:00 with 30m break = 8h gross - 0.5h = 7.50h
@@ -530,7 +550,8 @@ public class WorkScheduleTests
             _shiftRepo,
             _idEncryption,
             _unitOfWork,
-            _currentUser
+            _currentUser,
+            _scopeResolver
         );
 
         var result = await handler.Handle(

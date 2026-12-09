@@ -85,7 +85,8 @@ public class EmploymentContractTests
             _unitOfWork,
             _ids,
             _currentUser,
-            _serviceProvider
+            _serviceProvider,
+            _scopeResolver
         );
 
         var req = new CreateEmploymentContractRequest(
@@ -160,7 +161,8 @@ public class EmploymentContractTests
             _unitOfWork,
             _ids,
             _currentUser,
-            _serviceProvider
+            _serviceProvider,
+            _scopeResolver
         );
 
         var req = new CreateEmploymentContractRequest(
@@ -241,7 +243,8 @@ public class EmploymentContractTests
             _unitOfWork,
             _ids,
             _currentUser,
-            _serviceProvider
+            _serviceProvider,
+            _scopeResolver
         );
 
         var req = new RenewEmploymentContractRequest(
@@ -326,12 +329,18 @@ public class EmploymentContractTests
             .GetByIdAsync(contractId, Arg.Any<CancellationToken>())
             .Returns(contract);
 
+        _staffRepository
+            .GetByIdAsync(_staffId, Arg.Any<CancellationToken>())
+            .Returns(new StaffMember { Id = _staffId, TenantId = _tenantId });
+
         var handler = new TerminateEmploymentContractCommandHandler(
             _contractRepository,
             _lifecycleRepository,
             _idEncryption,
             _unitOfWork,
-            _currentUser
+            _currentUser,
+            _staffRepository,
+            _scopeResolver
         );
 
         var req = new TerminateEmploymentContractRequest(
@@ -378,12 +387,19 @@ public class EmploymentContractTests
             .GetByIdAsync(contractId, Arg.Any<CancellationToken>())
             .Returns(contract);
 
+        _staffRepository
+            .GetByIdAsync(_staffId, Arg.Any<CancellationToken>())
+            .Returns(new StaffMember { Id = _staffId, TenantId = _tenantId });
+
         var handler = new UpdateEmploymentContractDraftCommandHandler(
             _contractRepository,
             _idEncryption,
             _unitOfWork,
             _ids,
-            _serviceProvider
+            _serviceProvider,
+            _currentUser,
+            _staffRepository,
+            _scopeResolver
         );
 
         // Attempting to change salary directly on active contract without renewal

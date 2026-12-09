@@ -22,17 +22,38 @@ public sealed class CreateStaffAvailabilityCommandHandlerTests
     private readonly IStaffReader _staffReader = Substitute.For<IStaffReader>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
+    private readonly IStaffMemberRepository _staffRepository =
+        Substitute.For<IStaffMemberRepository>();
+    private readonly IOperationalScopeAccessResolver _scopeResolver =
+        Substitute.For<IOperationalScopeAccessResolver>();
     private readonly CreateStaffAvailabilityCommandHandler _handler;
 
     public CreateStaffAvailabilityCommandHandlerTests()
     {
+        _scopeResolver
+            .HasTenantWideScopeAsync(
+                Arg.Any<Guid>(),
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
+        _scopeResolver
+            .CanAccessBranchAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<Guid>(),
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
         _handler = new CreateStaffAvailabilityCommandHandler(
             _repository,
             _idEncryption,
             _unitOfWork,
             _staffReader,
             _l,
-            _currentUser
+            _currentUser,
+            _staffRepository,
+            _scopeResolver
         );
     }
 
@@ -49,6 +70,9 @@ public sealed class CreateStaffAvailabilityCommandHandlerTests
             .Returns(
                 new StaffSummary(staffMemberId, tenantId, "Test Staff", "test@example.com", true)
             );
+        _staffRepository
+            .GetByIdAsync(staffMemberId, Arg.Any<CancellationToken>())
+            .Returns(new StaffMember { Id = staffMemberId, TenantId = tenantId });
         var command = new CreateStaffAvailabilityCommand("stf_1", 1, "16:00", "20:00", true);
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("enc-id");
 
@@ -77,6 +101,9 @@ public sealed class CreateStaffAvailabilityCommandHandlerTests
             .Returns(
                 new StaffSummary(staffMemberId, tenantId, "Test Staff", "test@example.com", true)
             );
+        _staffRepository
+            .GetByIdAsync(staffMemberId, Arg.Any<CancellationToken>())
+            .Returns(new StaffMember { Id = staffMemberId, TenantId = tenantId });
 
         Entity? captured = null;
         await _repository.AddAsync(Arg.Do<Entity>(e => captured = e), Arg.Any<CancellationToken>());

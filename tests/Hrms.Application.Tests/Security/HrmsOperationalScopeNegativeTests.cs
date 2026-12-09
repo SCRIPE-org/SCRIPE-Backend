@@ -2,11 +2,17 @@ using AstraFlow.Assertions;
 using AstraFlow.Mapper;
 using AstraFlow.Testing;
 using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
 using Core.Application.Security;
 using Core.Infrastructure.Database;
+using Hrms.Application.Abstractions;
+using Hrms.Application.Commands;
+using Hrms.Application.DTOs;
 using Hrms.Application.Queries;
 using Hrms.Application.Services;
 using Hrms.Domain.Entities;
+using Hrms.Domain.Enums;
 using Hrms.Domain.Interfaces;
 using Hrms.Infrastructure.Persistence;
 using Hrms.Infrastructure.Persistence.Repositories;
@@ -479,5 +485,581 @@ public sealed class HrmsOperationalScopeNegativeTests
                 HrmsBranchScopeHelper.BranchOverridePermission,
                 Arg.Any<CancellationToken>()
             );
+    }
+
+    private StaffMember MakeLinkedStaff(Guid branchId, Guid identityUserId, string code)
+    {
+        var s = MakeStaff(_tenantId, branchId, "Linked", code);
+        s.IdentityUserId = identityUserId;
+        return s;
+    }
+
+    [Fact]
+    public async Task OperationalScopeCacheStamps_BumpOnAuthorizedMutations_AndNeverBumpWhenBranchRefused()
+    {
+        var uow = Substitute.For<IHrmsUnitOfWork>();
+        var localizer = Substitute.For<ILocalizer>();
+        var staffRepo = Substitute.For<IStaffMemberRepository>();
+        var lifecycleRepo = Substitute.For<IEmploymentLifecycleChangeRepository>();
+        var branchReader = Substitute.For<IBranchReader>();
+        var deptReader = Substitute.For<IDepartmentReader>();
+        var adminReader = Substitute.For<IAdminReader>();
+        var userReader = Substitute.For<IUserReader>();
+        var jobDefRepo = Substitute.For<IJobDefinitionRepository>();
+        var jobGradeRepo = Substitute.For<IJobGradeRepository>();
+        var assignRepo = Substitute.For<IStaffAssignmentRepository>();
+        var staffReader = Substitute.For<IStaffReader>();
+        var entityTypes = Substitute.For<IEntityTypeRegistry>();
+        var entityExistence = Substitute.For<IEntityExistenceRegistry>();
+        var cacheStamp = Substitute.For<IOperationalScopeCacheStampService>();
+
+        var prevIdentityId = Guid.NewGuid();
+        var nextIdentityId = Guid.NewGuid();
+        var branchA2 = Guid.NewGuid();
+        var siteId = Guid.NewGuid();
+
+        var caller = BranchACaller();
+        var multiBranchResolver = Substitute.For<IOperationalScopeAccessResolver>();
+        multiBranchResolver
+            .CanAccessBranchAsync(
+                _tenantId,
+                Arg.Any<Guid>(),
+                HrmsBranchScopeHelper.BranchOverridePermission,
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(ci => ci.ArgAt<Guid>(1) == _branchA || ci.ArgAt<Guid>(1) == branchA2);
+
+        branchReader
+            .GetByIdAsync(_tenantId, _branchA, Arg.Any<CancellationToken>())
+            .Returns(new BranchSummary(_branchA, _tenantId, "Branch A", "BA", true));
+        branchReader
+            .GetByIdAsync(_tenantId, branchA2, Arg.Any<CancellationToken>())
+            .Returns(new BranchSummary(branchA2, _tenantId, "Branch A2", "BA2", true));
+        branchReader
+            .GetByIdAsync(_tenantId, _branchB, Arg.Any<CancellationToken>())
+            .Returns(new BranchSummary(_branchB, _tenantId, "Branch B", "BB", true));
+        userReader
+            .GetByIdAsync(_tenantId, nextIdentityId, Arg.Any<CancellationToken>())
+            .Returns(
+                new UserSummary(nextIdentityId, _tenantId, "linked.user", "linked@scripe.test")
+            );
+        adminReader
+            .GetByIdAsync(_tenantId, Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(Error.NotFound(ErrorCodes.NotFound, "not-admin"));
+
+        // 1. UpdateStaffMember: refused on Branch B -> 0 stamp bumps; authorized placement + IdentityUserId change -> bumps both
+        var staffB = MakeLinkedStaff(_branchB, prevIdentityId, "EMP-B1");
+        staffRepo.GetByIdAsync(staffB.Id, Arg.Any<CancellationToken>()).Returns(staffB);
+        var updateHandler = new UpdateStaffMemberCommandHandler(
+            staffRepo,
+            _idEncryption,
+            uow,
+            adminReader,
+            userReader,
+            branchReader,
+            deptReader,
+            jobDefRepo,
+            jobGradeRepo,
+            localizer,
+            caller,
+            lifecycleRepo,
+            multiBranchResolver,
+            cacheStamp
+        );
+        var refusedUpdate = await updateHandler.Handle(
+            new UpdateStaffMemberCommand(
+                _idEncryption.Encrypt(staffB.Id),
+                null,
+                "Refused",
+                "Worker",
+                "refused@scripe.test"
+            ),
+            CancellationToken.None
+        );
+        refusedUpdate.IsFailure.Should().BeTrue();
+        refusedUpdate.Error.Type.Should().Be(ErrorType.Forbidden);
+        await cacheStamp.DidNotReceiveWithAnyArgs().BumpAsync(default, default, default);
+
+        var staffA = MakeLinkedStaff(_branchA, prevIdentityId, "EMP-A1");
+        staffRepo.GetByIdAsync(staffA.Id, Arg.Any<CancellationToken>()).Returns(staffA);
+        var okUpdate = await updateHandler.Handle(
+            new UpdateStaffMemberCommand(
+                _idEncryption.Encrypt(staffA.Id),
+                _idEncryption.Encrypt(nextIdentityId),
+                "Updated",
+                "Worker",
+                "updated@scripe.test",
+                HomeBranchId: _idEncryption.Encrypt(branchA2)
+            ),
+            CancellationToken.None
+        );
+        okUpdate.IsSuccess.Should().BeTrue();
+        await cacheStamp
+            .Received(1)
+            .BumpAsync(nextIdentityId, _tenantId, Arg.Any<CancellationToken>());
+        await cacheStamp
+            .Received(1)
+            .BumpAsync(prevIdentityId, _tenantId, Arg.Any<CancellationToken>());
+
+        // 2. TransferEmployee: refused into Branch B -> 0 bumps; authorized back to Branch A -> bumps once
+        cacheStamp.ClearReceivedCalls();
+        var transferHandler = new TransferEmployeeCommandHandler(
+            staffRepo,
+            lifecycleRepo,
+            branchReader,
+            deptReader,
+            _idEncryption,
+            uow,
+            localizer,
+            caller,
+            multiBranchResolver,
+            cacheStamp
+        );
+        var refusedTransfer = await transferHandler.Handle(
+            new TransferEmployeeCommand(
+                _idEncryption.Encrypt(staffA.Id),
+                _idEncryption.Encrypt(_branchB),
+                null,
+                null,
+                DateTime.UtcNow
+            ),
+            CancellationToken.None
+        );
+        refusedTransfer.IsFailure.Should().BeTrue();
+        refusedTransfer.Error.Type.Should().Be(ErrorType.Forbidden);
+        await cacheStamp.DidNotReceiveWithAnyArgs().BumpAsync(default, default, default);
+
+        var okTransfer = await transferHandler.Handle(
+            new TransferEmployeeCommand(
+                _idEncryption.Encrypt(staffA.Id),
+                _idEncryption.Encrypt(_branchA),
+                null,
+                null,
+                DateTime.UtcNow
+            ),
+            CancellationToken.None
+        );
+        okTransfer.IsSuccess.Should().BeTrue();
+        await cacheStamp
+            .Received(1)
+            .BumpAsync(nextIdentityId, _tenantId, Arg.Any<CancellationToken>());
+
+        // 3. Create / Update / Delete StaffAssignment -> bumps source & target stamps, refuses unassigned/Branch B
+        cacheStamp.ClearReceivedCalls();
+        staffA.HomeBranchId = _branchA;
+        var staffAOther = MakeLinkedStaff(branchA2, prevIdentityId, "EMP-A2");
+        staffRepo.GetByIdAsync(staffAOther.Id, Arg.Any<CancellationToken>()).Returns(staffAOther);
+        staffReader
+            .GetByIdAsync(_tenantId, Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(ci =>
+                Result<StaffSummary>.Success(
+                    new StaffSummary(ci.ArgAt<Guid>(1), _tenantId, "Staff", "s@scripe.test", true)
+                )
+            );
+        entityTypes
+            .GetAll()
+            .Returns([
+                new EntityTypeItem(
+                    "organization.site",
+                    "OrganizationCore",
+                    "Site",
+                    "موقع",
+                    "sites"
+                ),
+            ]);
+        entityExistence
+            .ExistsAsync("organization.site", siteId, _tenantId, Arg.Any<CancellationToken>())
+            .Returns(true);
+
+        var createAssign = new CreateStaffAssignmentCommandHandler(
+            assignRepo,
+            _idEncryption,
+            uow,
+            staffReader,
+            entityTypes,
+            entityExistence,
+            localizer,
+            caller,
+            staffRepo,
+            multiBranchResolver,
+            cacheStamp
+        );
+        var encStaffA = _idEncryption.Encrypt(staffA.Id);
+        var encStaffAOther = _idEncryption.Encrypt(staffAOther.Id);
+        var encSite = _idEncryption.Encrypt(siteId);
+        var createdAssign = await createAssign.Handle(
+            new CreateStaffAssignmentCommand(encStaffA, encSite, "Primary", DateTime.UtcNow, null),
+            CancellationToken.None
+        );
+        createdAssign.IsSuccess.Should().BeTrue();
+        await cacheStamp
+            .Received(1)
+            .BumpAsync(nextIdentityId, _tenantId, Arg.Any<CancellationToken>());
+
+        cacheStamp.ClearReceivedCalls();
+        var assignEntity = new StaffAssignment
+        {
+            Id = Guid.NewGuid(),
+            TenantId = _tenantId,
+            StaffMemberId = encStaffA,
+            OrganizationUnitId = encSite,
+            AssignmentType = "Primary",
+            ValidFrom = DateTime.UtcNow,
+        };
+        assignRepo
+            .GetByIdAsync(assignEntity.Id, Arg.Any<CancellationToken>())
+            .Returns(assignEntity);
+        var updateAssign = new UpdateStaffAssignmentCommandHandler(
+            assignRepo,
+            _idEncryption,
+            uow,
+            staffReader,
+            entityTypes,
+            entityExistence,
+            localizer,
+            caller,
+            staffRepo,
+            multiBranchResolver,
+            cacheStamp
+        );
+        var updatedAssign = await updateAssign.Handle(
+            new UpdateStaffAssignmentCommand(
+                _idEncryption.Encrypt(assignEntity.Id),
+                encStaffAOther,
+                encSite,
+                "Secondary",
+                DateTime.UtcNow,
+                null
+            ),
+            CancellationToken.None
+        );
+        updatedAssign.IsSuccess.Should().BeTrue();
+        await cacheStamp
+            .Received(1)
+            .BumpAsync(nextIdentityId, _tenantId, Arg.Any<CancellationToken>());
+        await cacheStamp
+            .Received(1)
+            .BumpAsync(prevIdentityId, _tenantId, Arg.Any<CancellationToken>());
+
+        cacheStamp.ClearReceivedCalls();
+        var deleteAssign = new DeleteStaffAssignmentCommandHandler(
+            assignRepo,
+            _idEncryption,
+            uow,
+            localizer,
+            caller,
+            staffRepo,
+            multiBranchResolver,
+            cacheStamp
+        );
+        var deletedAssign = await deleteAssign.Handle(
+            new DeleteStaffAssignmentCommand(_idEncryption.Encrypt(assignEntity.Id)),
+            CancellationToken.None
+        );
+        deletedAssign.IsSuccess.Should().BeTrue();
+        await cacheStamp
+            .Received(1)
+            .BumpAsync(prevIdentityId, _tenantId, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task BulkScheduleAndShiftAssignment_RefuseAtomicallyWhenBatchSpansBranchBOrUnassignedStaff()
+    {
+        var caller = BranchACaller();
+        var uow = Substitute.For<IHrmsUnitOfWork>();
+        var staffRepo = Substitute.For<IStaffMemberRepository>();
+        var staffA = MakeStaff(_tenantId, _branchA, "Allowed", "EMP-BA");
+        var staffB = MakeStaff(_tenantId, _branchB, "Forbidden", "EMP-BB");
+        var staffNull = MakeStaff(_tenantId, null, "Unassigned", "EMP-BN");
+        staffRepo.GetByIdAsync(staffA.Id, Arg.Any<CancellationToken>()).Returns(staffA);
+        staffRepo.GetByIdAsync(staffB.Id, Arg.Any<CancellationToken>()).Returns(staffB);
+        staffRepo.GetByIdAsync(staffNull.Id, Arg.Any<CancellationToken>()).Returns(staffNull);
+
+        var schedId = Guid.NewGuid();
+        var schedRepo = Substitute.For<IWorkScheduleRepository>();
+        schedRepo
+            .GetByIdAsync(schedId, Arg.Any<CancellationToken>())
+            .Returns(
+                new WorkSchedule
+                {
+                    Id = schedId,
+                    TenantId = _tenantId,
+                    Name = "Main",
+                }
+            );
+        var schedAssignRepo = Substitute.For<IStaffScheduleAssignmentRepository>();
+        var bulkSchedHandler = new BulkAssignScheduleCommandHandler(
+            schedAssignRepo,
+            staffRepo,
+            schedRepo,
+            uow,
+            caller,
+            _idEncryption,
+            _branchAResolver
+        );
+        var mixedSchedRes = await bulkSchedHandler.Handle(
+            new BulkAssignScheduleCommand(
+                new BulkAssignScheduleRequest(
+                    [_idEncryption.Encrypt(staffA.Id), _idEncryption.Encrypt(staffB.Id)],
+                    _idEncryption.Encrypt(schedId),
+                    new DateOnly(2026, 5, 1),
+                    null
+                )
+            ),
+            CancellationToken.None
+        );
+        mixedSchedRes.IsFailure.Should().BeTrue();
+        mixedSchedRes.Error.Type.Should().Be(ErrorType.Forbidden);
+        await schedAssignRepo.DidNotReceiveWithAnyArgs().AddAsync(default!, default);
+        await uow.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+
+        var shiftId = Guid.NewGuid();
+        var shiftRepo = Substitute.For<IShiftTemplateRepository>();
+        shiftRepo
+            .GetByIdAsync(shiftId, Arg.Any<CancellationToken>())
+            .Returns(
+                new ShiftTemplate
+                {
+                    Id = shiftId,
+                    TenantId = _tenantId,
+                    Name = "AM",
+                }
+            );
+        var shiftAssignRepo = Substitute.For<IStaffShiftAssignmentRepository>();
+        var bulkShiftHandler = new BulkAssignShiftCommandHandler(
+            shiftAssignRepo,
+            staffRepo,
+            shiftRepo,
+            uow,
+            caller,
+            _idEncryption,
+            _branchAResolver
+        );
+        var mixedShiftRes = await bulkShiftHandler.Handle(
+            new BulkAssignShiftCommand(
+                new BulkAssignShiftRequest(
+                    [_idEncryption.Encrypt(staffA.Id), _idEncryption.Encrypt(staffNull.Id)],
+                    _idEncryption.Encrypt(shiftId),
+                    new DateOnly(2026, 5, 1),
+                    new DateOnly(2026, 5, 2)
+                )
+            ),
+            CancellationToken.None
+        );
+        mixedShiftRes.IsFailure.Should().BeTrue();
+        mixedShiftRes.Error.Type.Should().Be(ErrorType.Forbidden);
+        await shiftAssignRepo.DidNotReceiveWithAnyArgs().AddAsync(default!, default);
+        await uow.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task AttendanceCsvPreview_AndImport_MaskAndSkipForeignAndNullBranchRows()
+    {
+        var caller = BranchACaller();
+        var staffRepo = Substitute.For<IStaffMemberRepository>();
+        var attRepo = Substitute.For<IAttendanceRecordRepository>();
+        var staffA = MakeStaff(_tenantId, _branchA, "Amr", "EMP-CSV-A");
+        var staffB = MakeStaff(_tenantId, _branchB, "Bilal", "EMP-CSV-B");
+        var staffNull = MakeStaff(_tenantId, null, "Noha", "EMP-CSV-N");
+        staffRepo
+            .GetByCodeAsync("EMP-CSV-A", _tenantId, Arg.Any<CancellationToken>())
+            .Returns(staffA);
+        staffRepo
+            .GetByCodeAsync("EMP-CSV-B", _tenantId, Arg.Any<CancellationToken>())
+            .Returns(staffB);
+        staffRepo
+            .GetByCodeAsync("EMP-CSV-N", _tenantId, Arg.Any<CancellationToken>())
+            .Returns(staffNull);
+
+        var csv =
+            "EmployeeCode,Date,CheckIn,CheckOut,Notes\n"
+            + "EMP-CSV-A,2026-06-01,08:00,16:00,OK\n"
+            + "EMP-CSV-B,2026-06-01,08:00,16:00,BranchB\n"
+            + "EMP-CSV-N,2026-06-01,08:00,16:00,NullBranch";
+
+        var previewHandler = new PreviewAttendanceCsvImportCommandHandler(
+            staffRepo,
+            attRepo,
+            caller,
+            _idEncryption,
+            _branchAResolver
+        );
+        var preview = await previewHandler.Handle(
+            new PreviewAttendanceCsvImportCommand(csv, "UTC"),
+            CancellationToken.None
+        );
+        preview.IsSuccess.Should().BeTrue();
+        preview.Value.ValidRows.Should().Be(1);
+        preview.Value.InvalidRows.Should().Be(2);
+        preview.Value.Rows[0].IsValid.Should().BeTrue();
+        preview.Value.Rows[1].IsValid.Should().BeFalse();
+        preview.Value.Rows[1].StaffMemberId.Should().BeNull();
+        preview.Value.Rows[1].StaffMemberName.Should().BeNull();
+        preview.Value.Rows[2].IsValid.Should().BeFalse();
+        preview.Value.Rows[2].StaffMemberId.Should().BeNull();
+        preview.Value.Rows[2].StaffMemberName.Should().BeNull();
+
+        var uow = Substitute.For<IHrmsUnitOfWork>();
+        var importHandler = new ImportAttendanceCsvCommandHandler(
+            staffRepo,
+            attRepo,
+            Substitute.For<IStaffScheduleAssignmentRepository>(),
+            Substitute.For<IShiftTemplateRepository>(),
+            Substitute.For<IWorkScheduleRepository>(),
+            uow,
+            caller,
+            _idEncryption,
+            _branchAResolver
+        );
+        var importRes = await importHandler.Handle(
+            new ImportAttendanceCsvCommand(new ImportAttendanceCsvRequest(csv, "UTC")),
+            CancellationToken.None
+        );
+        importRes.IsSuccess.Should().BeTrue();
+        importRes.Value.CreatedCount.Should().Be(1);
+        importRes.Value.SkippedCount.Should().Be(2);
+        importRes.Value.Errors.Should().HaveCount(2);
+        await attRepo
+            .Received(1)
+            .AddAsync(
+                Arg.Is<AttendanceRecord>(r => r.StaffMemberId == staffA.Id),
+                Arg.Any<CancellationToken>()
+            );
+        await attRepo
+            .DidNotReceive()
+            .AddAsync(
+                Arg.Is<AttendanceRecord>(r =>
+                    r.StaffMemberId == staffB.Id || r.StaffMemberId == staffNull.Id
+                ),
+                Arg.Any<CancellationToken>()
+            );
+    }
+
+    [Fact]
+    public async Task LeaveSelfService_AllowsInteractiveOwner_RefusesPatAndCrossBranchManager()
+    {
+        var ids = new SecureIdMapper(new TestSecureIdCodec());
+        var employeeIdentityId = Guid.NewGuid();
+        var staffB = MakeLinkedStaff(_branchB, employeeIdentityId, "EMP-SELF-B");
+        var leaveTypeId = Guid.NewGuid();
+        var leaveType = new LeaveType
+        {
+            Id = leaveTypeId,
+            TenantId = _tenantId,
+            NameEn = "Annual",
+            NameAr = "سنوية",
+            Code = "ANN",
+            Category = LeaveCategory.Annual,
+            IsActive = true,
+        };
+
+        var reqRepo = Substitute.For<ILeaveRequestRepository>();
+        var staffRepo = Substitute.For<IStaffMemberRepository>();
+        var ltRepo = Substitute.For<ILeaveTypeRepository>();
+        var balRepo = Substitute.For<ILeaveBalanceRepository>();
+        var movRepo = Substitute.For<ILeaveBalanceMovementRepository>();
+        var uow = Substitute.For<IHrmsUnitOfWork>();
+        staffRepo.GetByIdAsync(staffB.Id, Arg.Any<CancellationToken>()).Returns(staffB);
+        ltRepo.GetByIdAsync(leaveTypeId, Arg.Any<CancellationToken>()).Returns(leaveType);
+
+        var reqDto = new CreateLeaveRequestRequest(
+            _idEncryption.Encrypt(staffB.Id),
+            _idEncryption.Encrypt(leaveTypeId),
+            new DateOnly(2026, 8, 10),
+            new DateOnly(2026, 8, 11),
+            2m,
+            "Family trip"
+        );
+
+        var interactiveOwner = BranchACaller();
+        interactiveOwner.Id.Returns(employeeIdentityId);
+        var patOwner = BranchACaller(isPat: true);
+        patOwner.Id.Returns(employeeIdentityId);
+        var branchAManager = BranchACaller();
+        branchAManager.Id.Returns(Guid.NewGuid());
+
+        var patSubmit = await new SubmitLeaveRequestCommandHandler(
+            reqRepo,
+            staffRepo,
+            ltRepo,
+            uow,
+            _idEncryption,
+            ids,
+            currentUser: patOwner,
+            scopeResolver: _branchAResolver
+        ).Handle(new SubmitLeaveRequestCommand(reqDto), CancellationToken.None);
+        patSubmit.IsFailure.Should().BeTrue();
+        patSubmit.Error.Type.Should().Be(ErrorType.Forbidden);
+
+        var crossMgrSubmit = await new SubmitLeaveRequestCommandHandler(
+            reqRepo,
+            staffRepo,
+            ltRepo,
+            uow,
+            _idEncryption,
+            ids,
+            currentUser: branchAManager,
+            scopeResolver: _branchAResolver
+        ).Handle(new SubmitLeaveRequestCommand(reqDto), CancellationToken.None);
+        crossMgrSubmit.IsFailure.Should().BeTrue();
+        crossMgrSubmit.Error.Type.Should().Be(ErrorType.Forbidden);
+
+        var ownerSubmit = await new SubmitLeaveRequestCommandHandler(
+            reqRepo,
+            staffRepo,
+            ltRepo,
+            uow,
+            _idEncryption,
+            ids,
+            currentUser: interactiveOwner,
+            scopeResolver: _branchAResolver
+        ).Handle(new SubmitLeaveRequestCommand(reqDto), CancellationToken.None);
+        ownerSubmit.IsSuccess.Should().BeTrue();
+
+        var existingLeave = new LeaveRequest
+        {
+            Id = Guid.NewGuid(),
+            TenantId = _tenantId,
+            StaffMemberId = staffB.Id,
+            LeaveTypeId = leaveTypeId,
+            StartDate = new DateOnly(2026, 8, 10),
+            EndDate = new DateOnly(2026, 8, 11),
+            TotalDays = 2m,
+            Status = LeaveRequestStatus.Pending,
+        };
+        reqRepo.GetByIdAsync(existingLeave.Id, Arg.Any<CancellationToken>()).Returns(existingLeave);
+        var encLeaveId = _idEncryption.Encrypt(existingLeave.Id);
+
+        var patCancel = await new CancelLeaveRequestCommandHandler(
+            reqRepo,
+            staffRepo,
+            ltRepo,
+            balRepo,
+            movRepo,
+            uow,
+            patOwner,
+            _idEncryption,
+            ids,
+            scopeResolver: _branchAResolver
+        ).Handle(new CancelLeaveRequestCommand(encLeaveId, new("PAT try")), CancellationToken.None);
+        patCancel.IsFailure.Should().BeTrue();
+        patCancel.Error.Type.Should().Be(ErrorType.Forbidden);
+
+        var ownerCancel = await new CancelLeaveRequestCommandHandler(
+            reqRepo,
+            staffRepo,
+            ltRepo,
+            balRepo,
+            movRepo,
+            uow,
+            interactiveOwner,
+            _idEncryption,
+            ids,
+            scopeResolver: _branchAResolver
+        ).Handle(
+            new CancelLeaveRequestCommand(encLeaveId, new("Owner cancel")),
+            CancellationToken.None
+        );
+        ownerCancel.IsSuccess.Should().BeTrue();
     }
 }

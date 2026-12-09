@@ -70,7 +70,8 @@ public class CompensationComponentTests
             _idEncryption,
             _unitOfWork,
             _ids,
-            _currentUser
+            _currentUser,
+            _scopeResolver
         );
 
         var req = new CreateCompensationComponentRequest(
@@ -130,7 +131,8 @@ public class CompensationComponentTests
             _idEncryption,
             _unitOfWork,
             _ids,
-            _currentUser
+            _currentUser,
+            _scopeResolver
         );
 
         var req = new CreateCompensationComponentRequest(
@@ -178,12 +180,18 @@ public class CompensationComponentTests
 
         _componentRepository.GetByIdAsync(compId, Arg.Any<CancellationToken>()).Returns(existing);
 
+        _staffRepository
+            .GetByIdAsync(_staffId, Arg.Any<CancellationToken>())
+            .Returns(new StaffMember { Id = _staffId, TenantId = _tenantId });
+
         var handler = new UpdateCompensationComponentCommandHandler(
             _componentRepository,
             _idEncryption,
             _unitOfWork,
             _ids,
-            _currentUser
+            _currentUser,
+            staffRepository: _staffRepository,
+            scopeResolver: _scopeResolver
         );
 
         var req = new UpdateCompensationComponentRequest(
@@ -226,12 +234,18 @@ public class CompensationComponentTests
 
         _componentRepository.GetByIdAsync(compId, Arg.Any<CancellationToken>()).Returns(existing);
 
+        _staffRepository
+            .GetByIdAsync(_staffId, Arg.Any<CancellationToken>())
+            .Returns(new StaffMember { Id = _staffId, TenantId = _tenantId });
+
         var handler = new UpdateCompensationComponentCommandHandler(
             _componentRepository,
             _idEncryption,
             _unitOfWork,
             _ids,
-            _currentUser
+            _currentUser,
+            staffRepository: _staffRepository,
+            scopeResolver: _scopeResolver
         );
 
         var req = new UpdateCompensationComponentRequest(
@@ -272,12 +286,18 @@ public class CompensationComponentTests
 
         _componentRepository.GetByIdAsync(compId, Arg.Any<CancellationToken>()).Returns(existing);
 
+        _staffRepository
+            .GetByIdAsync(_staffId, Arg.Any<CancellationToken>())
+            .Returns(new StaffMember { Id = _staffId, TenantId = _tenantId });
+
         var handler = new CancelCompensationComponentCommandHandler(
             _componentRepository,
             _idEncryption,
             _unitOfWork,
             _ids,
-            _currentUser
+            _currentUser,
+            _staffRepository,
+            _scopeResolver
         );
 
         var req = new CancelCompensationComponentRequest("Employee resigned prior to payout");

@@ -81,7 +81,8 @@ public class StaffPersonalRecordsTests
             _idEncryption,
             _unitOfWork,
             _ids,
-            _currentUser
+            _currentUser,
+            _scopeResolver
         );
 
         var req = new UpsertStaffPersonalRecordRequest(
@@ -149,7 +150,8 @@ public class StaffPersonalRecordsTests
             _idEncryption,
             _unitOfWork,
             _ids,
-            _currentUser
+            _currentUser,
+            _scopeResolver
         );
 
         var req = new UpsertStaffPersonalRecordRequest(
@@ -284,7 +286,9 @@ public class StaffPersonalRecordsTests
             _documentRepository,
             _idEncryption,
             _unitOfWork,
-            _ids
+            _ids,
+            _currentUser,
+            _scopeResolver
         );
 
         var req = new CreateStaffDocumentRequest(
@@ -327,15 +331,22 @@ public class StaffPersonalRecordsTests
         var doc = new StaffDocument
         {
             Id = docId,
+            TenantId = _tenantId,
             StaffMemberId = _staffId,
             Title = "Old Document",
         };
+        _staffRepository
+            .GetByIdAsync(_staffId, Arg.Any<CancellationToken>())
+            .Returns(new StaffMember { Id = _staffId, TenantId = _tenantId });
         _documentRepository.GetByIdAsync(docId, Arg.Any<CancellationToken>()).Returns(doc);
 
         var handler = new DeleteStaffDocumentCommandHandler(
             _documentRepository,
             _idEncryption,
-            _unitOfWork
+            _unitOfWork,
+            _staffRepository,
+            _currentUser,
+            _scopeResolver
         );
         var result = await handler.Handle(
             new DeleteStaffDocumentCommand(encDocId),
@@ -386,7 +397,9 @@ public class StaffPersonalRecordsTests
             _documentRepository,
             _idEncryption,
             _unitOfWork,
-            _ids
+            _ids,
+            _currentUser,
+            _scopeResolver
         );
 
         var req = new CreateStaffDocumentRequest(
@@ -800,7 +813,8 @@ public class StaffPersonalRecordsTests
             _idEncryption,
             _unitOfWork,
             _ids,
-            _currentUser
+            _currentUser,
+            _scopeResolver
         );
 
         var maskedIban = PersonalRecordMaskingHelper.MaskIban(originalIban);
@@ -884,7 +898,8 @@ public class StaffPersonalRecordsTests
             _idEncryption,
             _unitOfWork,
             _ids,
-            _currentUser
+            _currentUser,
+            _scopeResolver
         );
 
         var req = new UpsertStaffPersonalRecordRequest(
@@ -952,7 +967,8 @@ public class StaffPersonalRecordsTests
             _idEncryption,
             _unitOfWork,
             _ids,
-            _currentUser
+            _currentUser,
+            _scopeResolver
         );
 
         var req = new UpsertStaffPersonalRecordRequest(

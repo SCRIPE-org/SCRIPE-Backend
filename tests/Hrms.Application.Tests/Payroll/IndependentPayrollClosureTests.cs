@@ -574,6 +574,17 @@ public class IndependentPayrollClosureTests
                 new StaffPersonalRecord { StaffMemberId = _staffId, NationalId = "29010151234567" }
             );
 
+        var currentUser = Substitute.For<ICurrentUser>();
+        currentUser.TenantId.Returns(_tenantId);
+        var scopeResolver = Substitute.For<IOperationalScopeAccessResolver>();
+        scopeResolver
+            .HasTenantWideScopeAsync(
+                _tenantId,
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
+
         var handler = new RecalculateDraftPayrollRunCommandHandler(
             periodRepo,
             runRepo,
@@ -586,7 +597,9 @@ public class IndependentPayrollClosureTests
             persRepo,
             idEncryption,
             uow,
-            logger
+            logger,
+            currentUser,
+            scopeResolver
         );
 
         var first = await handler.Handle(

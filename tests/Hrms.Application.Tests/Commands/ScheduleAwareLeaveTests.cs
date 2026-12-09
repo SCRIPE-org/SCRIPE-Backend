@@ -45,6 +45,8 @@ public class ScheduleAwareLeaveTests
 
     private readonly Guid _staffId = Guid.NewGuid();
     private readonly Guid _leaveTypeId = Guid.NewGuid();
+    private readonly IOperationalScopeAccessResolver _scopeResolver =
+        Substitute.For<IOperationalScopeAccessResolver>();
     private readonly Guid _tenantId = Guid.NewGuid();
 
     public ScheduleAwareLeaveTests()
@@ -52,6 +54,33 @@ public class ScheduleAwareLeaveTests
         _currentUser.TenantId.Returns(_tenantId);
         _currentUser.Id.Returns(Guid.NewGuid());
         _currentUser.HasPermission("branches.scope-override").Returns(true);
+        _scopeResolver
+            .HasTenantWideScopeAsync(
+                _tenantId,
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
+        _scopeResolver
+            .CanAccessBranchAsync(
+                _tenantId,
+                Arg.Any<Guid>(),
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
+        _staffRepo
+            .GetByIdAsync(_staffId, Arg.Any<CancellationToken>())
+            .Returns(
+                new StaffMember
+                {
+                    Id = _staffId,
+                    TenantId = _tenantId,
+                    FirstName = "Mohamed",
+                    LastName = "Ali",
+                    EmployeeCode = "EMP-001",
+                }
+            );
 
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns(ci => $"enc-{ci.Arg<Guid>()}");
         _idEncryption
@@ -313,7 +342,8 @@ public class ScheduleAwareLeaveTests
             _currentUser,
             _idEncryption,
             _ids,
-            _attendanceRepo
+            _attendanceRepo,
+            scopeResolver: _scopeResolver
         );
 
         // Act
@@ -400,7 +430,8 @@ public class ScheduleAwareLeaveTests
             _currentUser,
             _idEncryption,
             _ids,
-            _attendanceRepo
+            _attendanceRepo,
+            scopeResolver: _scopeResolver
         );
 
         // Act
@@ -475,7 +506,8 @@ public class ScheduleAwareLeaveTests
             _staffRepo,
             _uow,
             _currentUser,
-            _idEncryption
+            _idEncryption,
+            _scopeResolver
         );
 
         var request = new ExecuteCarryoverRequest(
@@ -529,6 +561,7 @@ public class ScheduleAwareLeaveTests
         var staff = new StaffMember
         {
             Id = _staffId,
+            TenantId = _tenantId,
             FirstName = "Tarek",
             LastName = "Nabil",
             EmployeeCode = "EMP-003",
@@ -545,7 +578,8 @@ public class ScheduleAwareLeaveTests
             _staffRepo,
             _uow,
             _currentUser,
-            _idEncryption
+            _idEncryption,
+            _scopeResolver
         );
 
         var request = new RecordSettlementRequest(
@@ -710,7 +744,8 @@ public class ScheduleAwareLeaveTests
             _staffRepo,
             _uow,
             _currentUser,
-            _idEncryption
+            _idEncryption,
+            _scopeResolver
         );
 
         var request = new ExecuteCarryoverRequest(
@@ -804,7 +839,8 @@ public class ScheduleAwareLeaveTests
             _staffRepo,
             _uow,
             _currentUser,
-            _idEncryption
+            _idEncryption,
+            _scopeResolver
         );
 
         // Act
@@ -838,6 +874,7 @@ public class ScheduleAwareLeaveTests
         var staff = new StaffMember
         {
             Id = _staffId,
+            TenantId = _tenantId,
             FirstName = "Nader",
             LastName = "Samir",
             EmployeeCode = "EMP-012",
@@ -854,7 +891,8 @@ public class ScheduleAwareLeaveTests
             _staffRepo,
             _uow,
             _currentUser,
-            _idEncryption
+            _idEncryption,
+            _scopeResolver
         );
 
         var request = new RecordSettlementRequest(
@@ -896,6 +934,7 @@ public class ScheduleAwareLeaveTests
         var staff = new StaffMember
         {
             Id = _staffId,
+            TenantId = _tenantId,
             FirstName = "Nader",
             LastName = "Samir",
             EmployeeCode = "EMP-012",
@@ -923,7 +962,8 @@ public class ScheduleAwareLeaveTests
             _staffRepo,
             _uow,
             _currentUser,
-            _idEncryption
+            _idEncryption,
+            _scopeResolver
         );
 
         // Act
@@ -1015,7 +1055,8 @@ public class ScheduleAwareLeaveTests
             _idEncryption,
             _ids,
             _attendanceRepo,
-            scheduleCalculator
+            scheduleCalculator,
+            scopeResolver: _scopeResolver
         );
 
         // Act: Attempt to approve without confirmed working days
@@ -1126,7 +1167,8 @@ public class ScheduleAwareLeaveTests
             _idEncryption,
             _ids,
             _attendanceRepo,
-            scheduleCalculator
+            scheduleCalculator,
+            scopeResolver: _scopeResolver
         );
 
         // Act: Explicitly confirm 3 chargeable working days
@@ -1223,7 +1265,8 @@ public class ScheduleAwareLeaveTests
             _currentUser,
             _idEncryption,
             _ids,
-            _attendanceRepo
+            _attendanceRepo,
+            _scopeResolver
         );
 
         // Act
@@ -1327,7 +1370,8 @@ public class ScheduleAwareLeaveTests
             _currentUser,
             _idEncryption,
             _ids,
-            _attendanceRepo
+            _attendanceRepo,
+            _scopeResolver
         );
 
         // Act

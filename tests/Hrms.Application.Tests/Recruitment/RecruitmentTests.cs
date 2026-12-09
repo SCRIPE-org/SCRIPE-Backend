@@ -38,6 +38,8 @@ public sealed class RecruitmentTests
     private readonly IHrmsUnitOfWork _unitOfWork = Substitute.For<IHrmsUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
+    private readonly IOperationalScopeAccessResolver _scopeResolver =
+        Substitute.For<IOperationalScopeAccessResolver>();
 
     public RecruitmentTests()
     {
@@ -45,6 +47,21 @@ public sealed class RecruitmentTests
         _currentUser.Id.Returns(_userId);
         _currentUser.Username.Returns("hr.admin");
         _currentUser.HasPermission("branches.scope-override").Returns(true);
+        _scopeResolver
+            .HasTenantWideScopeAsync(
+                _tenantId,
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
+        _scopeResolver
+            .CanAccessBranchAsync(
+                _tenantId,
+                Arg.Any<Guid>(),
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
         _featureChecker
             .GetLimitAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(-1);
@@ -133,7 +150,8 @@ public sealed class RecruitmentTests
             _jobDefRepo,
             _jobGradeRepo,
             _l,
-            _currentUser
+            _currentUser,
+            _scopeResolver
         );
 
         var result = await handler.Handle(
@@ -171,7 +189,8 @@ public sealed class RecruitmentTests
             _jobDefRepo,
             _jobGradeRepo,
             _l,
-            _currentUser
+            _currentUser,
+            _scopeResolver
         );
 
         var result = await handler.Handle(
@@ -212,7 +231,8 @@ public sealed class RecruitmentTests
             _jobDefRepo,
             _jobGradeRepo,
             _l,
-            _currentUser
+            _currentUser,
+            _scopeResolver
         );
 
         var result = await handler.Handle(
@@ -351,7 +371,8 @@ public sealed class RecruitmentTests
             _enc,
             _unitOfWork,
             _l,
-            _currentUser
+            _currentUser,
+            scopeResolver: _scopeResolver
         );
         var result = await handler.Handle(
             new ChangeCandidateStatusCommand(candidate.Id.ToString(), to),
@@ -387,7 +408,8 @@ public sealed class RecruitmentTests
             _enc,
             _unitOfWork,
             _l,
-            _currentUser
+            _currentUser,
+            scopeResolver: _scopeResolver
         );
         var result = await handler.Handle(
             new ChangeCandidateStatusCommand(
@@ -422,7 +444,8 @@ public sealed class RecruitmentTests
             _enc,
             _unitOfWork,
             _l,
-            _currentUser
+            _currentUser,
+            _scopeResolver
         );
         var result = await handler.Handle(
             new DeleteCandidateCommand(candidate.Id.ToString()),
@@ -481,7 +504,8 @@ public sealed class RecruitmentTests
             _enc,
             _unitOfWork,
             _l,
-            _currentUser
+            _currentUser,
+            _scopeResolver
         );
 
         var start = DateTime.UtcNow.AddDays(2);
@@ -536,7 +560,8 @@ public sealed class RecruitmentTests
             _enc,
             _unitOfWork,
             _l,
-            _currentUser
+            _currentUser,
+            _scopeResolver
         );
         var newStart = origStart.AddDays(1);
         var resReschedule = await rescheduleHandler.Handle(
@@ -558,7 +583,8 @@ public sealed class RecruitmentTests
             _enc,
             _unitOfWork,
             _l,
-            _currentUser
+            _currentUser,
+            _scopeResolver
         );
         var resCancel = await cancelHandler.Handle(
             new CancelCandidateInterviewCommand(
@@ -630,7 +656,8 @@ public sealed class RecruitmentTests
             _enc,
             _unitOfWork,
             _l,
-            _currentUser
+            _currentUser,
+            _scopeResolver
         );
 
         // Evaluate round 1 while round 2 is still Scheduled -> candidate remains InterviewScheduled
@@ -699,7 +726,8 @@ public sealed class RecruitmentTests
             _l,
             _currentUser,
             fileService,
-            registrar
+            registrar,
+            _scopeResolver
         );
 
         await using var badStream = new MemoryStream([1, 2, 3]);
@@ -775,7 +803,8 @@ public sealed class RecruitmentTests
             _enc,
             downloadService,
             _l,
-            _currentUser
+            _currentUser,
+            _scopeResolver
         );
 
         var result = await handler.Handle(
@@ -876,7 +905,8 @@ public sealed class RecruitmentTests
             _enc,
             _unitOfWork,
             _l,
-            _currentUser
+            _currentUser,
+            _scopeResolver
         );
 
         var result = await handler.Handle(
@@ -947,7 +977,8 @@ public sealed class RecruitmentTests
             _enc,
             _unitOfWork,
             _l,
-            _currentUser
+            _currentUser,
+            _scopeResolver
         );
 
         var result = await handler.Handle(
@@ -1014,7 +1045,8 @@ public sealed class RecruitmentTests
             _enc,
             _unitOfWork,
             _l,
-            _currentUser
+            _currentUser,
+            _scopeResolver
         );
 
         var result = await handler.Handle(
@@ -1051,7 +1083,8 @@ public sealed class RecruitmentTests
             _jobDefRepo,
             _jobGradeRepo,
             _l,
-            _currentUser
+            _currentUser,
+            _scopeResolver
         );
 
         var mismatch = await handler.Handle(
@@ -1098,7 +1131,8 @@ public sealed class RecruitmentTests
             _enc,
             _unitOfWork,
             _l,
-            _currentUser
+            _currentUser,
+            _scopeResolver
         );
         var result = await handler.Handle(
             new DeleteCandidateDocumentCommand(candidate.Id.ToString(), doc.Id.ToString()),

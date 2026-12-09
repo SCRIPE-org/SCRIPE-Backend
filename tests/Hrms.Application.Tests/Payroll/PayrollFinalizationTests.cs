@@ -25,20 +25,6 @@ public class PayrollFinalizationTests
 
     public PayrollFinalizationTests()
     {
-        _finalizeHandler = new FinalizePayrollRunCommandHandler(
-            _runRepository,
-            _unitOfWork,
-            _currentUser,
-            _idEncryption
-        );
-
-        _paymentHandler = new RecordPayrollPaymentReferenceCommandHandler(
-            _runRepository,
-            _unitOfWork,
-            _currentUser,
-            _idEncryption
-        );
-
         var scopeResolver = Substitute.For<IOperationalScopeAccessResolver>();
         scopeResolver
             .HasTenantWideScopeAsync(
@@ -47,6 +33,22 @@ public class PayrollFinalizationTests
                 Arg.Any<CancellationToken>()
             )
             .Returns(true);
+
+        _finalizeHandler = new FinalizePayrollRunCommandHandler(
+            _runRepository,
+            _unitOfWork,
+            _currentUser,
+            _idEncryption,
+            scopeResolver
+        );
+
+        _paymentHandler = new RecordPayrollPaymentReferenceCommandHandler(
+            _runRepository,
+            _unitOfWork,
+            _currentUser,
+            _idEncryption,
+            scopeResolver
+        );
 
         _payslipHandler = new GetEmployeePayslipQueryHandler(
             _runRepository,
