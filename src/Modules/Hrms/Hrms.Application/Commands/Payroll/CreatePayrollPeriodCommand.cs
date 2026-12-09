@@ -5,6 +5,7 @@ using Core.Application.Idempotency;
 using FluentValidation;
 using Hrms.Application.Abstractions;
 using Hrms.Application.DTOs;
+using Hrms.Application.Services;
 using Hrms.Domain.Entities;
 using Hrms.Domain.Enums;
 using Hrms.Domain.Interfaces;
@@ -54,13 +55,15 @@ public sealed class CreatePayrollPeriodCommandHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILogger<CreatePayrollPeriodCommandHandler> _logger;
     private readonly ICurrentUser? _currentUser;
+    private readonly IOperationalScopeAccessResolver? _scopeResolver;
 
     public CreatePayrollPeriodCommandHandler(
         IPayrollPeriodRepository periodRepository,
         IHrmsUnitOfWork unitOfWork,
         IIdEncryptionService idEncryption,
         ILogger<CreatePayrollPeriodCommandHandler> logger,
-        ICurrentUser? currentUser = null
+        ICurrentUser? currentUser = null,
+        IOperationalScopeAccessResolver? scopeResolver = null
     )
     {
         _periodRepository = periodRepository;
@@ -68,6 +71,7 @@ public sealed class CreatePayrollPeriodCommandHandler
         _idEncryption = idEncryption;
         _logger = logger;
         _currentUser = currentUser;
+        _scopeResolver = scopeResolver;
     }
 
     public async Task<Result<PayrollPeriodResponse>> Handle(
@@ -75,6 +79,19 @@ public sealed class CreatePayrollPeriodCommandHandler
         CancellationToken ct
     )
     {
+        var scopeError = await HrmsBranchScopeHelper.EnsureTenantWideScopeAsync(
+            _scopeResolver,
+            _currentUser,
+            ct,
+            null,
+            "Tenant-wide operational scope is required to create payroll periods."
+        );
+        if (scopeError is not null)
+        {
+            return scopeError;
+        }
+
+        var tenantId = HrmsBranchScopeHelper.ResolveEffectiveTenantId(_currentUser, null);
         var req = command.Request;
         int daysInMonth = DateTime.DaysInMonth(req.Year, req.Month);
         var startDate = req.StartDate ?? new DateOnly(req.Year, req.Month, 1);
@@ -96,7 +113,7 @@ public sealed class CreatePayrollPeriodCommandHandler
         var period = new PayrollPeriod
         {
             Id = Guid.NewGuid(),
-            TenantId = _currentUser?.TenantId,
+            TenantId = tenantId,
             Year = req.Year,
             Month = req.Month,
             StartDate = startDate,

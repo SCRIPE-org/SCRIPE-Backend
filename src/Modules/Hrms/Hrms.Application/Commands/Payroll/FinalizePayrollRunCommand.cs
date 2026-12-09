@@ -5,6 +5,7 @@ using Core.Application.Idempotency;
 using Core.Application.Localization;
 using Hrms.Application.Abstractions;
 using Hrms.Application.DTOs;
+using Hrms.Application.Services;
 using Hrms.Domain.Entities;
 using Hrms.Domain.Enums;
 using Hrms.Domain.Interfaces;
@@ -27,18 +28,21 @@ public sealed class FinalizePayrollRunCommandHandler
     private readonly IHrmsUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly IOperationalScopeAccessResolver? _scopeResolver;
 
     public FinalizePayrollRunCommandHandler(
         IPayrollRunRepository runRepository,
         IHrmsUnitOfWork unitOfWork,
         ICurrentUser currentUser,
-        IIdEncryptionService idEncryption
+        IIdEncryptionService idEncryption,
+        IOperationalScopeAccessResolver? scopeResolver = null
     )
     {
         _runRepository = runRepository;
         _unitOfWork = unitOfWork;
         _currentUser = currentUser;
         _idEncryption = idEncryption;
+        _scopeResolver = scopeResolver;
     }
 
     public async Task<Result<PayrollRunDetailResponse>> Handle(
@@ -60,15 +64,33 @@ public sealed class FinalizePayrollRunCommandHandler
 
         if (_currentUser.TenantId.HasValue)
         {
-            if (run.TenantId != _currentUser.TenantId)
-                return Error.Forbidden(
-                    ErrorCodes.TenantAccessDenied,
-                    "Cross-tenant access forbidden."
-                );
+            var tenantError = HrmsBranchScopeHelper.VerifyTenantOwnership(
+                _currentUser,
+                run.TenantId
+            );
+            if (tenantError is not null)
+            {
+                return Error.Forbidden(tenantError.Code, tenantError.Message);
+            }
         }
-        else if (!_currentUser.IsSuperAdmin)
+        else if (!_currentUser.IsSuperAdmin || _currentUser.IsPersonalAccessToken)
         {
             return Error.Forbidden(ErrorCodes.TenantAccessDenied, "Cross-tenant access forbidden.");
+        }
+
+        if (
+            !await HrmsBranchScopeHelper.HasTenantWideScopeAsync(
+                _scopeResolver,
+                _currentUser,
+                ct,
+                run.TenantId
+            )
+        )
+        {
+            return Error.Forbidden(
+                ErrorCodes.Forbidden,
+                "Tenant-wide operational scope is required to finalize payroll runs."
+            );
         }
 
         if (run.Status == PayrollRunStatus.Finalized)
