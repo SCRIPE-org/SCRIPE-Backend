@@ -76,6 +76,17 @@ public class TestWebApplicationFactory : WebApplicationFactory<Program>, IAsyncL
             "SCRIPE_Security__InternalApiKey",
             "integration-test-internal-api-key-0123456789abcdef"
         );
+        if (
+            string.IsNullOrWhiteSpace(
+                Environment.GetEnvironmentVariable("SCRIPE_Cors__AllowedOrigins__0")
+            )
+        )
+        {
+            Environment.SetEnvironmentVariable(
+                "SCRIPE_Cors__AllowedOrigins__0",
+                "http://localhost:3000"
+            );
+        }
     }
 
     public string ConnectionString => EffectiveConnectionString;
@@ -182,6 +193,7 @@ public class TestWebApplicationFactory : WebApplicationFactory<Program>, IAsyncL
             }
         });
 
+        builder.UseSetting("Cors:AllowedOrigins:0", "http://localhost:3000");
         builder.UseSetting("BackgroundJobs:Enabled", EnableBackgroundJobs ? "true" : "false");
         builder.UseSetting(
             "Database:RowLevelSecurity:VerifyRuntimeRoleOnStartup",

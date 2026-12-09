@@ -276,6 +276,9 @@ public sealed class RlsDualRoleHttpWebApplicationFactory : TestWebApplicationFac
 
     protected override void ConfigureAdditionalSettings(IWebHostBuilder builder)
     {
+        builder.UseSetting("Cors:AllowedOrigins:0", "http://localhost:3000");
+        builder.UseSetting("Cors:AllowedOrigins:1", "https://admin.scripe.org");
+        builder.UseSetting("Cors:AllowedOrigins:2", "https://auth.scripe.org");
         builder.UseSetting("BackgroundJobs:Hangfire:UseInMemoryStorage", "false");
         builder.UseSetting("Database:Mode", "Single");
         builder.UseSetting("Database:Provider", "PostgreSql");
@@ -299,6 +302,9 @@ public sealed class RlsDualRoleHttpWebApplicationFactory : TestWebApplicationFac
 
     private void ApplyTestEnvironmentVariables()
     {
+        SetEnv("SCRIPE_Cors__AllowedOrigins__0", "http://localhost:3000");
+        SetEnv("SCRIPE_Cors__AllowedOrigins__1", "https://admin.scripe.org");
+        SetEnv("SCRIPE_Cors__AllowedOrigins__2", "https://auth.scripe.org");
         SetEnv("SCRIPE_Database__Mode", "Single");
         SetEnv("SCRIPE_Database__Provider", "PostgreSql");
         SetEnv("SCRIPE_Database__ConnectionString", _appConn!);
