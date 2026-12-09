@@ -440,6 +440,7 @@ jobs:
         working-directory: src/Host/API
         env:
           ASPNETCORE_ENVIRONMENT: Development
+          Cors__AllowedOrigins__0: "http://localhost:3000"
           Database__Mode: Single
           Database__Provider: PostgreSql
           Database__ConnectionString: "Host=127.0.0.1;Port=5432;Database=scripe_rls_verify_pg_test;Username=scripe_app;Password=ci_app_pwd"
@@ -450,7 +451,19 @@ jobs:
           Database__RowLevelSecurity__AllowUnrestrictedRuntimeRoleInDevelopment: "false"
           BackgroundJobs__Enabled: "false"
           SeedDatabase__Enabled: "false"
+          Email__Mode: "Dev"
+          Email__Provider: "Dev"
+          Sms__Mode: "Dev"
+          Cache__Mode: "InMemory"
+          DistributedLock__Provider: "InMemory"
+          EventBus__Provider: "InMemory"
         run: |
+          export Jwt__Secret="$(openssl rand -hex 32)"
+          export IdEncryption__Key="$(openssl rand -hex 32)"
+          export Csrf__Secret="$(openssl rand -hex 32)"
+          export Verification__VerifierKey="$(openssl rand -hex 32)"
+          export SignupSecurity__HmacKey="$(openssl rand -hex 32)"
+          export Security__InternalApiKey="$(openssl rand -hex 32)"
           dotnet build API.csproj --configuration Release --nologo
           dotnet run --no-build --no-launch-profile --configuration Release -- --rls-apply --all --mode=enforce --env=Development
           dotnet run --no-build --no-launch-profile --configuration Release -- --rls-verify --all --env=Development --json > rls-verify-all.json

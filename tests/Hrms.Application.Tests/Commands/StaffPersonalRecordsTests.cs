@@ -29,6 +29,8 @@ public class StaffPersonalRecordsTests
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly SecureIdMapper _ids;
     private readonly IDownloadService _downloadService = Substitute.For<IDownloadService>();
+    private readonly IOperationalScopeAccessResolver _scopeResolver =
+        Substitute.For<IOperationalScopeAccessResolver>();
 
     private readonly Guid _tenantId = Guid.NewGuid();
     private readonly Guid _staffId = Guid.NewGuid();
@@ -38,6 +40,13 @@ public class StaffPersonalRecordsTests
     {
         _currentUser.TenantId.Returns(_tenantId);
         _currentUser.IsSuperAdmin.Returns(false);
+        _scopeResolver
+            .HasTenantWideScopeAsync(
+                _tenantId,
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
         _idEncryption.TryDecrypt(_staffEncryptedId).Returns(_staffId);
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns(ci => $"enc-{ci.Arg<Guid>()}");
         _ids = new SecureIdMapper(new ScripeSecureIdCodec(_idEncryption));
@@ -72,7 +81,8 @@ public class StaffPersonalRecordsTests
             _idEncryption,
             _unitOfWork,
             _ids,
-            _currentUser
+            _currentUser,
+            _scopeResolver
         );
 
         var req = new UpsertStaffPersonalRecordRequest(
@@ -140,7 +150,8 @@ public class StaffPersonalRecordsTests
             _idEncryption,
             _unitOfWork,
             _ids,
-            _currentUser
+            _currentUser,
+            _scopeResolver
         );
 
         var req = new UpsertStaffPersonalRecordRequest(
@@ -275,7 +286,9 @@ public class StaffPersonalRecordsTests
             _documentRepository,
             _idEncryption,
             _unitOfWork,
-            _ids
+            _ids,
+            _currentUser,
+            _scopeResolver
         );
 
         var req = new CreateStaffDocumentRequest(
@@ -318,15 +331,22 @@ public class StaffPersonalRecordsTests
         var doc = new StaffDocument
         {
             Id = docId,
+            TenantId = _tenantId,
             StaffMemberId = _staffId,
             Title = "Old Document",
         };
+        _staffRepository
+            .GetByIdAsync(_staffId, Arg.Any<CancellationToken>())
+            .Returns(new StaffMember { Id = _staffId, TenantId = _tenantId });
         _documentRepository.GetByIdAsync(docId, Arg.Any<CancellationToken>()).Returns(doc);
 
         var handler = new DeleteStaffDocumentCommandHandler(
             _documentRepository,
             _idEncryption,
-            _unitOfWork
+            _unitOfWork,
+            _staffRepository,
+            _currentUser,
+            _scopeResolver
         );
         var result = await handler.Handle(
             new DeleteStaffDocumentCommand(encDocId),
@@ -351,7 +371,8 @@ public class StaffPersonalRecordsTests
             _documentRepository,
             _idEncryption,
             _ids,
-            _currentUser
+            _currentUser,
+            _scopeResolver
         );
 
         var result = await handler.Handle(
@@ -376,7 +397,9 @@ public class StaffPersonalRecordsTests
             _documentRepository,
             _idEncryption,
             _unitOfWork,
-            _ids
+            _ids,
+            _currentUser,
+            _scopeResolver
         );
 
         var req = new CreateStaffDocumentRequest(
@@ -510,7 +533,8 @@ public class StaffPersonalRecordsTests
             _documentRepository,
             _idEncryption,
             _ids,
-            _currentUser
+            _currentUser,
+            _scopeResolver
         );
 
         var result = await handler.Handle(
@@ -554,7 +578,8 @@ public class StaffPersonalRecordsTests
             _documentRepository,
             _idEncryption,
             _ids,
-            _currentUser
+            _currentUser,
+            _scopeResolver
         );
 
         var result = await handler.Handle(
@@ -602,7 +627,8 @@ public class StaffPersonalRecordsTests
             _staffRepository,
             _idEncryption,
             _downloadService,
-            _currentUser
+            _currentUser,
+            _scopeResolver
         );
 
         var result = await handler.Handle(
@@ -654,7 +680,8 @@ public class StaffPersonalRecordsTests
             _staffRepository,
             _idEncryption,
             _downloadService,
-            _currentUser
+            _currentUser,
+            _scopeResolver
         );
 
         var result = await handler.Handle(
@@ -690,7 +717,8 @@ public class StaffPersonalRecordsTests
             _staffRepository,
             _idEncryption,
             _downloadService,
-            _currentUser
+            _currentUser,
+            _scopeResolver
         );
 
         var result = await handler.Handle(
@@ -728,7 +756,8 @@ public class StaffPersonalRecordsTests
             _staffRepository,
             _idEncryption,
             _downloadService,
-            _currentUser
+            _currentUser,
+            _scopeResolver
         );
 
         var result = await handler.Handle(
@@ -784,7 +813,8 @@ public class StaffPersonalRecordsTests
             _idEncryption,
             _unitOfWork,
             _ids,
-            _currentUser
+            _currentUser,
+            _scopeResolver
         );
 
         var maskedIban = PersonalRecordMaskingHelper.MaskIban(originalIban);
@@ -868,7 +898,8 @@ public class StaffPersonalRecordsTests
             _idEncryption,
             _unitOfWork,
             _ids,
-            _currentUser
+            _currentUser,
+            _scopeResolver
         );
 
         var req = new UpsertStaffPersonalRecordRequest(
@@ -936,7 +967,8 @@ public class StaffPersonalRecordsTests
             _idEncryption,
             _unitOfWork,
             _ids,
-            _currentUser
+            _currentUser,
+            _scopeResolver
         );
 
         var req = new UpsertStaffPersonalRecordRequest(

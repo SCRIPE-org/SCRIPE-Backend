@@ -27,10 +27,13 @@ public class LeaveRequestTests
     private readonly ILeaveTypeRepository _leaveTypeRepo = Substitute.For<ILeaveTypeRepository>();
     private readonly IStaffMemberRepository _staffRepo = Substitute.For<IStaffMemberRepository>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
+    private readonly IOperationalScopeAccessResolver _scopeResolver =
+        Substitute.For<IOperationalScopeAccessResolver>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IHrmsUnitOfWork _uow = Substitute.For<IHrmsUnitOfWork>();
     private readonly SecureIdMapper _ids;
 
+    private readonly Guid _tenantId = Guid.NewGuid();
     private readonly Guid _staffId = Guid.NewGuid();
     private readonly Guid _leaveTypeId = Guid.NewGuid();
     private readonly Guid _requestId = Guid.NewGuid();
@@ -48,7 +51,15 @@ public class LeaveRequestTests
             });
         _ids = new SecureIdMapper(new ScripeSecureIdCodec(_idEncryption));
 
+        _currentUser.TenantId.Returns(_tenantId);
         _currentUser.Id.Returns(Guid.NewGuid());
+        _scopeResolver
+            .HasTenantWideScopeAsync(
+                _tenantId,
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
     }
 
     [Fact]
@@ -60,7 +71,9 @@ public class LeaveRequestTests
             _leaveTypeRepo,
             _uow,
             _idEncryption,
-            _ids
+            _ids,
+            currentUser: _currentUser,
+            scopeResolver: _scopeResolver
         );
 
         var req = new CreateLeaveRequestRequest(
@@ -87,6 +100,7 @@ public class LeaveRequestTests
         var staff = new StaffMember
         {
             Id = _staffId,
+            TenantId = _tenantId,
             EmployeeCode = "EMP-001",
             FirstName = "Youssef",
             LastName = "Ibrahim",
@@ -109,7 +123,9 @@ public class LeaveRequestTests
             _leaveTypeRepo,
             _uow,
             _idEncryption,
-            _ids
+            _ids,
+            currentUser: _currentUser,
+            scopeResolver: _scopeResolver
         );
 
         var req = new CreateLeaveRequestRequest(
@@ -138,6 +154,7 @@ public class LeaveRequestTests
         var staff = new StaffMember
         {
             Id = _staffId,
+            TenantId = _tenantId,
             EmployeeCode = "EMP-001",
             FirstName = "Youssef",
             LastName = "Ibrahim",
@@ -170,7 +187,9 @@ public class LeaveRequestTests
             _leaveTypeRepo,
             _uow,
             _idEncryption,
-            _ids
+            _ids,
+            currentUser: _currentUser,
+            scopeResolver: _scopeResolver
         );
 
         var req = new CreateLeaveRequestRequest(
@@ -197,6 +216,7 @@ public class LeaveRequestTests
         var staff = new StaffMember
         {
             Id = _staffId,
+            TenantId = _tenantId,
             EmployeeCode = "EMP-001",
             FirstName = "Youssef",
             LastName = "Ibrahim",
@@ -233,7 +253,9 @@ public class LeaveRequestTests
             _leaveTypeRepo,
             _uow,
             _idEncryption,
-            _ids
+            _ids,
+            currentUser: _currentUser,
+            scopeResolver: _scopeResolver
         );
 
         var req = new CreateLeaveRequestRequest(
@@ -265,6 +287,7 @@ public class LeaveRequestTests
         var staff = new StaffMember
         {
             Id = _staffId,
+            TenantId = _tenantId,
             EmployeeCode = "EMP-001",
             FirstName = "Youssef",
             LastName = "Ibrahim",
@@ -282,6 +305,7 @@ public class LeaveRequestTests
         var leaveRequest = new LeaveRequest
         {
             Id = _requestId,
+            TenantId = _tenantId,
             StaffMemberId = _staffId,
             LeaveTypeId = _leaveTypeId,
             StartDate = new DateOnly(2026, 8, 1),
@@ -315,7 +339,8 @@ public class LeaveRequestTests
             _uow,
             _currentUser,
             _idEncryption,
-            _ids
+            _ids,
+            scopeResolver: _scopeResolver
         );
 
         var cmd = new ApproveLeaveRequestCommand(
@@ -352,6 +377,7 @@ public class LeaveRequestTests
         var staff = new StaffMember
         {
             Id = _staffId,
+            TenantId = _tenantId,
             EmployeeCode = "EMP-001",
             FirstName = "Youssef",
             LastName = "Ibrahim",
@@ -366,6 +392,7 @@ public class LeaveRequestTests
         var leaveRequest = new LeaveRequest
         {
             Id = _requestId,
+            TenantId = _tenantId,
             StaffMemberId = _staffId,
             LeaveTypeId = _leaveTypeId,
             StartDate = new DateOnly(2026, 8, 1),
@@ -399,7 +426,8 @@ public class LeaveRequestTests
             _uow,
             _currentUser,
             _idEncryption,
-            _ids
+            _ids,
+            scopeResolver: _scopeResolver
         );
 
         var cmd = new ApproveLeaveRequestCommand(
@@ -419,6 +447,7 @@ public class LeaveRequestTests
         var staff = new StaffMember
         {
             Id = _staffId,
+            TenantId = _tenantId,
             EmployeeCode = "EMP-001",
             FirstName = "Youssef",
             LastName = "Ibrahim",
@@ -428,6 +457,7 @@ public class LeaveRequestTests
         var leaveRequest = new LeaveRequest
         {
             Id = _requestId,
+            TenantId = _tenantId,
             StaffMemberId = _staffId,
             LeaveTypeId = _leaveTypeId,
             StartDate = new DateOnly(2026, 9, 1),
@@ -447,7 +477,8 @@ public class LeaveRequestTests
             _uow,
             _currentUser,
             _idEncryption,
-            _ids
+            _ids,
+            scopeResolver: _scopeResolver
         );
 
         var cmd = new RejectLeaveRequestCommand(
@@ -475,6 +506,7 @@ public class LeaveRequestTests
         var staff = new StaffMember
         {
             Id = _staffId,
+            TenantId = _tenantId,
             EmployeeCode = "EMP-001",
             FirstName = "Youssef",
             LastName = "Ibrahim",
@@ -489,6 +521,7 @@ public class LeaveRequestTests
         var leaveRequest = new LeaveRequest
         {
             Id = _requestId,
+            TenantId = _tenantId,
             StaffMemberId = _staffId,
             LeaveTypeId = _leaveTypeId,
             StartDate = new DateOnly(2026, 8, 1),
@@ -522,7 +555,8 @@ public class LeaveRequestTests
             _uow,
             _currentUser,
             _idEncryption,
-            _ids
+            _ids,
+            scopeResolver: _scopeResolver
         );
 
         var cmd = new CancelLeaveRequestCommand(

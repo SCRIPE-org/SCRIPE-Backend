@@ -23,6 +23,8 @@ public sealed class CreateTeamCommandHandlerTests
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IFeatureChecker _featureChecker = Substitute.For<IFeatureChecker>();
+    private readonly IOperationalScopeAccessResolver _scopeResolver =
+        Substitute.For<IOperationalScopeAccessResolver>();
     private readonly CreateTeamCommandHandler _handler;
 
     public CreateTeamCommandHandlerTests()
@@ -33,6 +35,14 @@ public sealed class CreateTeamCommandHandlerTests
         _featureChecker
             .GetLimitAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(-1);
+        _scopeResolver
+            .CanAccessBranchAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<Guid>(),
+                Arg.Any<string?>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
 
         _handler = new CreateTeamCommandHandler(
             _repository,
@@ -41,7 +51,8 @@ public sealed class CreateTeamCommandHandlerTests
             _unitOfWork,
             _l,
             _currentUser,
-            _featureChecker
+            _featureChecker,
+            _scopeResolver
         );
     }
 
@@ -58,7 +69,14 @@ public sealed class CreateTeamCommandHandlerTests
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("encrypted-id");
         _departmentRepository
             .GetByIdAsync(departmentId, Arg.Any<CancellationToken>())
-            .Returns(new OrganizationCore.Domain.Entities.Department { Id = departmentId });
+            .Returns(
+                new OrganizationCore.Domain.Entities.Department
+                {
+                    Id = departmentId,
+                    TenantId = tenantId,
+                    BranchId = Guid.NewGuid(),
+                }
+            );
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);

@@ -158,7 +158,10 @@ public partial class IdentityDevDataSeeder
     )
     {
         var tenantEligiblePerms = allPermissions
-            .Where(p => !p.Resource.StartsWith("System.", StringComparison.OrdinalIgnoreCase))
+            .Where(p =>
+                !p.PlatformOnly
+                && !p.Resource.StartsWith("System.", StringComparison.OrdinalIgnoreCase)
+            )
             .ToList();
 
         var existingTenantPermIds = await context

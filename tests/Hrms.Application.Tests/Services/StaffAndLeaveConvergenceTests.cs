@@ -191,6 +191,14 @@ public sealed class StaffAndLeaveConvergenceTests
         var scopeUser = Substitute.For<ICurrentUser>();
         scopeUser.TenantId.Returns(tenantId);
         scopeUser.HasPermission("branches.scope-override").Returns(true);
+        var scopeResolver = Substitute.For<IOperationalScopeAccessResolver>();
+        scopeResolver
+            .HasTenantWideScopeAsync(
+                tenantId,
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
 
         var handler = new GetStaffMembersQueryHandler(
             repo,
@@ -199,7 +207,7 @@ public sealed class StaffAndLeaveConvergenceTests
             branchReader,
             deptReader,
             currentUser: scopeUser,
-            scopeResolver: Substitute.For<IOperationalScopeAccessResolver>()
+            scopeResolver: scopeResolver
         );
         var result = await handler.Handle(new GetStaffMembersQuery(), CancellationToken.None);
 
@@ -264,7 +272,16 @@ public sealed class StaffAndLeaveConvergenceTests
         };
 
         _enc.TryDecrypt("req-1").Returns(leaveRequest.Id);
+        _currentUser.TenantId.Returns(tenantId);
         _currentUser.Id.Returns(Guid.NewGuid());
+        var scopeResolver = Substitute.For<IOperationalScopeAccessResolver>();
+        scopeResolver
+            .HasTenantWideScopeAsync(
+                tenantId,
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
         reqRepo.GetByIdAsync(leaveRequest.Id, Arg.Any<CancellationToken>()).Returns(leaveRequest);
         staffRepo.GetByIdAsync(staffId, Arg.Any<CancellationToken>()).Returns(staff);
         typeRepo.GetByIdAsync(leaveTypeId, Arg.Any<CancellationToken>()).Returns(leaveType);
@@ -279,7 +296,8 @@ public sealed class StaffAndLeaveConvergenceTests
             _currentUser,
             _enc,
             _ids,
-            notificationService: notify
+            notificationService: notify,
+            scopeResolver: scopeResolver
         );
         var approveResult = await approveHandler.Handle(
             new ApproveLeaveRequestCommand("req-1", new ApproveLeaveRequestRequest("Approved")),

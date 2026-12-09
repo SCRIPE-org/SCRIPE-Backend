@@ -1,9 +1,34 @@
+using Core.Application.Common;
 using Core.Domain.Entities;
+using Identity.Application.Services;
 
 namespace Identity.Application.Commands.User;
 
 public sealed partial class UserLoginCommandHandler
 {
+    private async Task<Error?> ValidateOriginOrRejectAsync(
+        UserLoginCommand request,
+        Domain.Entities.User user,
+        CancellationToken ct
+    )
+    {
+        if (_authOriginPolicyEvaluator is null)
+            return null;
+
+        var originError = await _authOriginPolicyEvaluator.ValidateUserLoginOriginAsync(
+            request.RequestOrigin,
+            user.TenantId,
+            user.Tenant?.Code,
+            ct
+        );
+        if (originError is null)
+            return null;
+
+        ConstantTimePasswordVerificationHelper.VerifyDummy(_passwordHasher, request.Password);
+        await LogAttemptAsync(request.Username, false, "Origin policy rejected", ct);
+        return originError;
+    }
+
     private async Task ApplyPasswordExpiryIfNeededAsync(
         Domain.Entities.User user,
         CancellationToken ct

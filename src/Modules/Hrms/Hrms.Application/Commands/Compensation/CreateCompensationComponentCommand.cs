@@ -8,6 +8,7 @@ using FluentValidation;
 using Hrms.Application.Abstractions;
 using Hrms.Application.DTOs;
 using Hrms.Application.Mapping;
+using Hrms.Application.Services;
 using Hrms.Domain.Entities;
 using Hrms.Domain.Enums;
 using Hrms.Domain.Interfaces;
@@ -93,6 +94,7 @@ public sealed class CreateCompensationComponentCommandHandler
     private readonly IHrmsUnitOfWork _unitOfWork;
     private readonly SecureIdMapper _ids;
     private readonly ICurrentUser _currentUser;
+    private readonly IOperationalScopeAccessResolver? _scopeResolver;
 
     public CreateCompensationComponentCommandHandler(
         ICompensationComponentRepository componentRepository,
@@ -100,7 +102,8 @@ public sealed class CreateCompensationComponentCommandHandler
         IIdEncryptionService idEncryption,
         IHrmsUnitOfWork unitOfWork,
         SecureIdMapper ids,
-        ICurrentUser currentUser
+        ICurrentUser currentUser,
+        IOperationalScopeAccessResolver? scopeResolver = null
     )
     {
         _componentRepository = componentRepository;
@@ -109,6 +112,7 @@ public sealed class CreateCompensationComponentCommandHandler
         _unitOfWork = unitOfWork;
         _ids = ids;
         _currentUser = currentUser;
+        _scopeResolver = scopeResolver;
     }
 
     public async Task<Result<CompensationComponentResponse>> Handle(
@@ -131,15 +135,34 @@ public sealed class CreateCompensationComponentCommandHandler
 
         if (_currentUser.TenantId.HasValue)
         {
-            if (staff.TenantId != _currentUser.TenantId)
-                return Error.Forbidden(
-                    ErrorCodes.TenantAccessDenied,
-                    "Cross-tenant access forbidden."
-                );
+            var tenantError = HrmsBranchScopeHelper.VerifyTenantOwnership(
+                _currentUser,
+                staff.TenantId
+            );
+            if (tenantError is not null)
+            {
+                return Error.Forbidden(tenantError.Code, tenantError.Message);
+            }
         }
-        else if (!_currentUser.IsSuperAdmin)
+        else if (!_currentUser.IsSuperAdmin || _currentUser.IsPersonalAccessToken)
         {
             return Error.Forbidden(ErrorCodes.TenantAccessDenied, "Cross-tenant access forbidden.");
+        }
+
+        if (
+            !await HrmsBranchScopeHelper.CanAccessStaffBranchAsync(
+                _scopeResolver,
+                _currentUser,
+                staff.HomeBranchId,
+                ct,
+                staff.TenantId
+            )
+        )
+        {
+            return Error.Forbidden(
+                ErrorCodes.Forbidden,
+                "Operational branch scope denies adding compensation components for this staff member."
+            );
         }
 
         var component = new CompensationComponent

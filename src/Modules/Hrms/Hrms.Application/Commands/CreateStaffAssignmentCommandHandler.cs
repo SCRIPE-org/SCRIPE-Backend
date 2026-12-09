@@ -4,6 +4,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Abstractions;
 using Hrms.Application.Abstractions;
+using Hrms.Application.Services;
 using Hrms.Domain.Entities;
 using Hrms.Domain.Interfaces;
 
@@ -23,6 +24,9 @@ public sealed class CreateStaffAssignmentCommandHandler
     private readonly IEntityExistenceRegistry _entityExistence;
     private readonly ILocalizer _l;
     private readonly ICurrentUser _currentUser;
+    private readonly IStaffMemberRepository? _staffRepository;
+    private readonly IOperationalScopeAccessResolver? _scopeResolver;
+    private readonly IOperationalScopeCacheStampService? _scopeCacheStamp;
 
     public CreateStaffAssignmentCommandHandler(
         IStaffAssignmentRepository repository,
@@ -32,7 +36,10 @@ public sealed class CreateStaffAssignmentCommandHandler
         IEntityTypeRegistry entityTypes,
         IEntityExistenceRegistry entityExistence,
         ILocalizer localizer,
-        ICurrentUser currentUser
+        ICurrentUser currentUser,
+        IStaffMemberRepository? staffRepository = null,
+        IOperationalScopeAccessResolver? scopeResolver = null,
+        IOperationalScopeCacheStampService? scopeCacheStamp = null
     )
     {
         _repository = repository;
@@ -43,6 +50,9 @@ public sealed class CreateStaffAssignmentCommandHandler
         _entityExistence = entityExistence;
         _l = localizer;
         _currentUser = currentUser;
+        _staffRepository = staffRepository;
+        _scopeResolver = scopeResolver;
+        _scopeCacheStamp = scopeCacheStamp;
     }
 
     public async Task<Result<string>> Handle(
@@ -50,40 +60,33 @@ public sealed class CreateStaffAssignmentCommandHandler
         CancellationToken ct
     )
     {
-        var tenantId = _currentUser.TenantId;
-        if (!tenantId.HasValue)
+        var tenantResult = HrmsBranchScopeHelper.RequireTenantContext(_currentUser);
+        if (tenantResult.IsFailure)
         {
-            return Error.Unauthorized(ErrorCodes.NotAuthenticated, "A tenant context is required.");
+            return tenantResult.Error;
         }
+        var tenantId = tenantResult.Value;
 
-        // F-18: StaffMemberId is a cross-entity reference -- still a plain string, not yet a
-        // Guid FK (the full string->Guid migration is a separate, larger work package). Decrypt
-        // it and validate it names a real StaffMember belonging to the caller's own tenant via
-        // IStaffReader (tenant-scoped, enumeration-safe: a foreign or non-existent id returns the
-        // identical NotFound) before trusting it, matching the pattern already established for
-        // StaffMember's own IdentityUserId reference (CreateStaffMemberCommandHandler). No tenant
-        // context (system-level creation) skips the existence check rather than inventing new
-        // behavior for that edge case.
-        var staffMemberId = _idEncryption.TryDecrypt(request.StaffMemberId);
-        if (staffMemberId is null || staffMemberId == Guid.Empty)
+        var staffResult = await HrmsBranchScopeHelper.EnsureCanAccessEncryptedStaffAsync(
+            request.StaffMemberId,
+            _idEncryption,
+            _staffRepository,
+            _scopeResolver,
+            _currentUser,
+            _l,
+            ct,
+            "Operational branch scope denies assigning organizational units to this staff member."
+        );
+        if (staffResult.IsFailure)
         {
-            return Error.NotFound(
-                ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("staffMember") }]
-            );
+            return staffResult.Error;
         }
+        var staff = staffResult.Value;
 
-        if (_currentUser.TenantId.HasValue)
+        var readerCheck = await _staffReader.GetByIdAsync(tenantId, staff.Id, ct);
+        if (readerCheck.IsFailure)
         {
-            var staffResult = await _staffReader.GetByIdAsync(
-                _currentUser.TenantId.Value,
-                staffMemberId.Value,
-                ct
-            );
-            if (staffResult.IsFailure)
-            {
-                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("staffMember"));
-            }
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("staffMember"));
         }
 
         // F-18, OrganizationUnitId half: no type key travels alongside this field (the
@@ -100,24 +103,21 @@ public sealed class CreateStaffAssignmentCommandHandler
             );
         }
 
-        if (_currentUser.TenantId.HasValue)
+        var exists = await OrganizationUnitValidator.ExistsAsync(
+            organizationUnitId.Value,
+            _entityTypes,
+            _entityExistence,
+            tenantId,
+            ct
+        );
+        if (!exists)
         {
-            var exists = await OrganizationUnitValidator.ExistsAsync(
-                organizationUnitId.Value,
-                _entityTypes,
-                _entityExistence,
-                _currentUser.EffectiveTenantId,
-                ct
-            );
-            if (!exists)
-            {
-                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("organizationUnit"));
-            }
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("organizationUnit"));
         }
 
         var entity = new StaffAssignment
         {
-            TenantId = tenantId.Value,
+            TenantId = tenantId,
             StaffMemberId = request.StaffMemberId,
             OrganizationUnitId = request.OrganizationUnitId,
             AssignmentType = request.AssignmentType,
@@ -127,6 +127,7 @@ public sealed class CreateStaffAssignmentCommandHandler
 
         await _repository.AddAsync(entity, ct);
         await _unitOfWork.SaveChangesAsync(ct);
+        await HrmsBranchScopeHelper.BumpStaffScopeStampAsync(_scopeCacheStamp, staff, ct);
 
         return _idEncryption.Encrypt(entity.Id);
     }

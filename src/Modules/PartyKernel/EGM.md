@@ -16,7 +16,7 @@ Sovereign canonical party master-data module (`net10.0`) managing persons, organ
 - **Pre-Auth / Guest Lookup Surface**: `partykernel.parties` is queried by token-authenticated guest reservation views (`GuestBookingsController` / `GetGuestReservationViewQueryHandler`) via explicit `IRlsElevationScope` (`PreAuthLookup`).
 
 ## Global Invariants
-- **Canonical Party SSoT & Cross-Module Contracts**: Peer modules (CRM, Venue, Academy, Finance) never reference `PartyKernel` projects directly; all cross-module access goes through Core contracts (`IPartyReader`, `IPartyKernelContract`, `ICrmPartyReadService`, `ICrmPartyWriteFacade`).
+- **Canonical Party SSoT & Cross-Module Contracts**: Peer modules (CRM, Venue, Academy, Finance) never reference `PartyKernel` projects directly; all cross-module access goes through Core contracts (`IPartyReader`, `IPartyKernelContract`, `ICrmPartyReadService`, `ICrmPartyWriteFacade`, and `PartyKernelPersonnelDirectoryReader` implementing `IPersonnelDirectorySource`).
 - **Atomic Search Index Sync**: `PartyKernelDbContext.SaveChanges[Async]` synchronously updates `PartyLookupSearchTerms` for any added, modified, or deleted `Party`, `PartyPerson`, or `PartyOrganization` within the same transaction.
 - **Idempotent Party Creation Receipts**: High-throughput person, organization, and contact-point provisioning records durable per-tenant receipts (`PartyPersonCreateReceipt`, `PartyOrganizationCreateReceipt`, `ContactPointCreateReceipt`) alongside Core 3-TX `ModuleIdempotencyReceipt`.
 

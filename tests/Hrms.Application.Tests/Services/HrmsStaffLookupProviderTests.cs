@@ -33,15 +33,38 @@ public class HrmsStaffLookupProviderTests
     private readonly IStaffMemberRepository _staff = Substitute.For<IStaffMemberRepository>();
     private readonly IRestrictedFieldsResolver _restrictedFields =
         Substitute.For<IRestrictedFieldsResolver>();
+    private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
+    private readonly IOperationalScopeAccessResolver _scopeResolver =
+        Substitute.For<IOperationalScopeAccessResolver>();
 
     public HrmsStaffLookupProviderTests()
     {
+        _currentUser.TenantId.Returns(TenantId);
+        _currentUser.IsAuthenticated.Returns(true);
+        _scopeResolver
+            .HasTenantWideScopeAsync(
+                TenantId,
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
         _restrictedFields
             .GetRestrictedFieldsAsync(StaffResource, Arg.Any<CancellationToken>())
             .Returns(_ => Task.FromResult(new HashSet<string>(StringComparer.OrdinalIgnoreCase)));
     }
 
-    private HrmsStaffLookupProvider Provider() => new(_staff, _restrictedFields);
+    private HrmsStaffLookupProvider Provider(bool systemProtectedAdmin = false)
+    {
+        if (!systemProtectedAdmin)
+        {
+            return new(_staff, _restrictedFields, _currentUser, _scopeResolver);
+        }
+
+        var admin = Substitute.For<ICurrentUser>();
+        admin.IsAuthenticated.Returns(true);
+        admin.IsSystemProtectedAdmin.Returns(true);
+        return new(_staff, _restrictedFields, admin, _scopeResolver);
+    }
 
     private void Restrict(params string[] fields) =>
         _restrictedFields
@@ -335,7 +358,7 @@ public class HrmsStaffLookupProviderTests
             )
             .Returns(staff);
 
-        var row = await Provider()
+        var row = await Provider(systemProtectedAdmin: true)
             .ResolveAsync(
                 HrmsStaffLookupProvider.StaffMemberKey,
                 staff.Id,

@@ -4,6 +4,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Abstractions;
 using Hrms.Application.Abstractions;
+using Hrms.Application.Services;
 using Hrms.Domain.Interfaces;
 
 namespace Hrms.Application.Commands;
@@ -15,18 +16,24 @@ public sealed class DeleteJobDefinitionCommandHandler
     private readonly IStaffMemberRepository _staffRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IHrmsUnitOfWork _unitOfWork;
+    private readonly ICurrentUser? _currentUser;
+    private readonly IOperationalScopeAccessResolver? _scopeResolver;
 
     public DeleteJobDefinitionCommandHandler(
         IJobDefinitionRepository repository,
         IStaffMemberRepository staffRepository,
         IIdEncryptionService idEncryption,
-        IHrmsUnitOfWork unitOfWork
+        IHrmsUnitOfWork unitOfWork,
+        ICurrentUser? currentUser = null,
+        IOperationalScopeAccessResolver? scopeResolver = null
     )
     {
         _repository = repository;
         _staffRepository = staffRepository;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
+        _currentUser = currentUser;
+        _scopeResolver = scopeResolver;
     }
 
     public async Task<Result> Handle(DeleteJobDefinitionCommand request, CancellationToken ct)
@@ -41,6 +48,26 @@ public sealed class DeleteJobDefinitionCommandHandler
         if (entity == null || entity.IsDeleted)
         {
             return Error.NotFound(ErrorCodes.NotFound, "Job Position not found.");
+        }
+
+        var tenantError = HrmsBranchScopeHelper.VerifyTenantOwnership(
+            _currentUser,
+            entity.TenantId
+        );
+        if (tenantError is not null)
+        {
+            return tenantError;
+        }
+
+        var scopeError = await HrmsBranchScopeHelper.EnsureTenantWideScopeAsync(
+            _scopeResolver,
+            _currentUser,
+            ct,
+            entity.TenantId
+        );
+        if (scopeError is not null)
+        {
+            return scopeError;
         }
 
         var isReferenced = await _staffRepository.IsJobDefinitionReferencedAsync(entity.Id, ct);

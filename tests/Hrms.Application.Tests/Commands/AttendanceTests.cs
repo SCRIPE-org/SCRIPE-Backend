@@ -34,6 +34,8 @@ public class AttendanceTests
     private readonly IHrmsUnitOfWork _unitOfWork = Substitute.For<IHrmsUnitOfWork>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
+    private readonly IOperationalScopeAccessResolver _scopeResolver =
+        Substitute.For<IOperationalScopeAccessResolver>();
 
     private readonly Guid _tenantId = Guid.NewGuid();
     private readonly Guid _staffMemberId = Guid.NewGuid();
@@ -43,6 +45,21 @@ public class AttendanceTests
     public AttendanceTests()
     {
         _currentUser.TenantId.Returns(_tenantId);
+        _scopeResolver
+            .HasTenantWideScopeAsync(
+                _tenantId,
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
+        _scopeResolver
+            .CanAccessBranchAsync(
+                _tenantId,
+                Arg.Any<Guid>(),
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns(ci => $"enc-{ci.Arg<Guid>()}");
         _idEncryption
             .TryDecrypt(Arg.Any<string>())
@@ -128,7 +145,8 @@ public class AttendanceTests
             _workScheduleRepo,
             _unitOfWork,
             _currentUser,
-            _idEncryption
+            _idEncryption,
+            _scopeResolver
         );
 
         var command = new CreateScheduleAssignmentCommand(
@@ -180,7 +198,8 @@ public class AttendanceTests
             _shiftTemplateRepo,
             _unitOfWork,
             _currentUser,
-            _idEncryption
+            _idEncryption,
+            _scopeResolver
         );
 
         var command = new CreateShiftAssignmentCommand(
@@ -212,7 +231,8 @@ public class AttendanceTests
             _workScheduleRepo,
             _unitOfWork,
             _currentUser,
-            _idEncryption
+            _idEncryption,
+            _scopeResolver
         );
 
         var command = new CreateManualAttendancePunchCommand(
@@ -259,7 +279,8 @@ public class AttendanceTests
             _workScheduleRepo,
             _unitOfWork,
             _currentUser,
-            _idEncryption
+            _idEncryption,
+            _scopeResolver
         );
 
         var command = new CreateManualAttendancePunchCommand(
@@ -306,7 +327,8 @@ EMP-000001,2026-06-02,22:00,06:00";
             _staffRepo,
             _attendanceRepo,
             _currentUser,
-            _idEncryption
+            _idEncryption,
+            _scopeResolver
         );
         var command = new PreviewAttendanceCsvImportCommand(csv, "UTC");
 
@@ -370,7 +392,8 @@ EMP-000001,2026-06-01,08:00,16:00";
             _workScheduleRepo,
             _unitOfWork,
             _currentUser,
-            _idEncryption
+            _idEncryption,
+            _scopeResolver
         );
 
         var request = new ImportAttendanceCsvRequest(
@@ -417,7 +440,8 @@ EMP-000001,2026-06-01,08:00,16:00";
             _staffRepo,
             _attendanceRepo,
             _currentUser,
-            _idEncryption
+            _idEncryption,
+            _scopeResolver
         );
         var result = await handler.Handle(
             new PreviewAttendanceCsvImportCommand(csv, "UTC"),

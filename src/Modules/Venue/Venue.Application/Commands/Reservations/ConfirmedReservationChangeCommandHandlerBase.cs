@@ -1,4 +1,5 @@
 using Core.Application.Abstractions;
+using Core.Application.Abstractions.Commercial;
 using Core.Application.Common;
 using Core.Application.Idempotency;
 using Core.Application.Localization;
@@ -31,8 +32,9 @@ public abstract partial class ConfirmedReservationChangeCommandHandlerBase
     private readonly ICurrentUser _currentUser;
     private readonly ILogger _logger;
     private readonly VenueOperationalScopeGuard _scope;
-    private readonly IPriceSnapshotCaptureService _priceSnapshots;
+    private readonly IPriceSnapshotCaptureService? _priceSnapshots;
     private readonly IBookingSlotPolicyValidator? _slotPolicyValidator;
+    private readonly ICommercialCapabilityResolver? _capabilityResolver;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="ConfirmedReservationChangeCommandHandlerBase"/> class.
@@ -51,8 +53,9 @@ public abstract partial class ConfirmedReservationChangeCommandHandlerBase
         ICurrentUser currentUser,
         ILogger logger,
         VenueOperationalScopeGuard scope,
-        IPriceSnapshotCaptureService priceSnapshots,
-        IBookingSlotPolicyValidator? slotPolicyValidator = null
+        IPriceSnapshotCaptureService? priceSnapshots = null,
+        IBookingSlotPolicyValidator? slotPolicyValidator = null,
+        ICommercialCapabilityResolver? capabilityResolver = null
     )
     {
         _reservations = reservations;
@@ -70,6 +73,7 @@ public abstract partial class ConfirmedReservationChangeCommandHandlerBase
         _scope = scope;
         _priceSnapshots = priceSnapshots;
         _slotPolicyValidator = slotPolicyValidator;
+        _capabilityResolver = capabilityResolver;
     }
 
     /// <summary>

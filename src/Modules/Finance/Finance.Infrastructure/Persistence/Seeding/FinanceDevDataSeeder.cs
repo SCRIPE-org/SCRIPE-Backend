@@ -1,3 +1,4 @@
+using Core.Domain.Enums;
 using Core.Infrastructure.Architecture;
 using Finance.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -11,7 +12,7 @@ namespace Finance.Infrastructure.Persistence.Seeding;
 /// Seeds customer invoices across states (Paid, PartiallyPaid, Issued), line items,
 /// recorded external payments, settlement payment allocations, and payment receipts.
 /// </summary>
-public class FinanceDevDataSeeder : IModuleDevDataSeeder
+public partial class FinanceDevDataSeeder : IModuleDevDataSeeder
 {
     public string ModuleName => "Finance";
     public int Order => 70;
@@ -60,6 +61,10 @@ public class FinanceDevDataSeeder : IModuleDevDataSeeder
                 DueAtUtc = utcNow.AddDays(-3),
                 Source = "VenueReservation",
                 SourceReference = "RES-AHLY-1008",
+                ScopeLevel = OperationalScopeLevel.Branch,
+                BranchId = DevSeedConstants.AhlyMainBranchId,
+                SiteId = DevSeedConstants.AhlyMainSiteId,
+                DepartmentId = DevSeedConstants.AhlyYouthCoachingDeptId,
                 CreatedAt = utcNow.AddDays(-10),
             };
             context.CustomerInvoices.Add(inv1);
@@ -75,6 +80,11 @@ public class FinanceDevDataSeeder : IModuleDevDataSeeder
                     Quantity = 1m,
                     UnitAmount = 3500m,
                     TotalAmount = 3500m,
+                    AllocatedAmount = 3500m,
+                    ScopeLevel = OperationalScopeLevel.Branch,
+                    BranchId = DevSeedConstants.AhlyMainBranchId,
+                    SiteId = DevSeedConstants.AhlyMainSiteId,
+                    DepartmentId = DevSeedConstants.AhlyYouthCoachingDeptId,
                     SortOrder = 1,
                     CreatedAt = utcNow.AddDays(-10),
                 },
@@ -88,6 +98,11 @@ public class FinanceDevDataSeeder : IModuleDevDataSeeder
                     Quantity = 1m,
                     UnitAmount = 1000m,
                     TotalAmount = 1000m,
+                    AllocatedAmount = 1000m,
+                    ScopeLevel = OperationalScopeLevel.Branch,
+                    BranchId = DevSeedConstants.AhlyMainBranchId,
+                    SiteId = DevSeedConstants.AhlyMainSiteId,
+                    DepartmentId = DevSeedConstants.AhlyYouthCoachingDeptId,
                     SortOrder = 2,
                     CreatedAt = utcNow.AddDays(-10),
                 }
@@ -105,6 +120,10 @@ public class FinanceDevDataSeeder : IModuleDevDataSeeder
                 AllocatedAmount = 4500m,
                 PayerPartyId = DevSeedConstants.ParentFaroukPartyId,
                 ReservationId = new Guid("d7381f81-7384-4213-b464-f39bc207da9d"), // RES-AHLY-1008 (Cancelled)
+                ScopeLevel = OperationalScopeLevel.Branch,
+                BranchId = DevSeedConstants.AhlyMainBranchId,
+                SiteId = DevSeedConstants.AhlyMainSiteId,
+                DepartmentId = DevSeedConstants.AhlyYouthCoachingDeptId,
                 RecordedAtUtc = utcNow.AddDays(-9),
                 RecordedByActorId = DevSeedConstants.AhlySuperAdminId,
                 IdempotencyKey = "seed-pay-ahly-001",
@@ -183,6 +202,10 @@ public class FinanceDevDataSeeder : IModuleDevDataSeeder
                 DueAtUtc = utcNow.AddDays(5),
                 Source = "VenueReservation",
                 SourceReference = "RES-AHLY-1002",
+                ScopeLevel = OperationalScopeLevel.Branch,
+                BranchId = DevSeedConstants.AhlyMainBranchId,
+                SiteId = DevSeedConstants.AhlyMainSiteId,
+                DepartmentId = DevSeedConstants.AhlyCoachingDeptId,
                 CreatedAt = utcNow.AddDays(-2),
             };
             context.CustomerInvoices.Add(inv2);
@@ -198,6 +221,10 @@ public class FinanceDevDataSeeder : IModuleDevDataSeeder
                     Quantity = 1m,
                     UnitAmount = 1200m,
                     TotalAmount = 1200m,
+                    ScopeLevel = OperationalScopeLevel.Branch,
+                    BranchId = DevSeedConstants.AhlyMainBranchId,
+                    SiteId = DevSeedConstants.AhlyMainSiteId,
+                    DepartmentId = DevSeedConstants.AhlyCoachingDeptId,
                     SortOrder = 1,
                     CreatedAt = utcNow.AddDays(-2),
                 }
@@ -227,6 +254,10 @@ public class FinanceDevDataSeeder : IModuleDevDataSeeder
                 DueAtUtc = utcNow.AddDays(2),
                 Source = "VenueReservation",
                 SourceReference = "RES-AHLY-1007",
+                ScopeLevel = OperationalScopeLevel.Branch,
+                BranchId = DevSeedConstants.AhlyEastBranchId,
+                SiteId = DevSeedConstants.AhlyEastSiteId,
+                DepartmentId = DevSeedConstants.AhlyCoachingDeptId,
                 CreatedAt = utcNow.AddDays(-5),
             };
             context.CustomerInvoices.Add(inv3);
@@ -243,6 +274,11 @@ public class FinanceDevDataSeeder : IModuleDevDataSeeder
                     UnitAmount = 1500m,
                     DiscountAmount = 500m,
                     TotalAmount = 2500m,
+                    AllocatedAmount = 1500m,
+                    ScopeLevel = OperationalScopeLevel.Branch,
+                    BranchId = DevSeedConstants.AhlyEastBranchId,
+                    SiteId = DevSeedConstants.AhlyEastSiteId,
+                    DepartmentId = DevSeedConstants.AhlyCoachingDeptId,
                     SortOrder = 1,
                     CreatedAt = utcNow.AddDays(-5),
                 }
@@ -260,6 +296,10 @@ public class FinanceDevDataSeeder : IModuleDevDataSeeder
                 AllocatedAmount = 1500m,
                 PayerPartyId = DevSeedConstants.CoachTarekPartyId,
                 ReservationId = new Guid("6c101382-e3fc-4b81-a90f-4714fc9c15d1"), // RES-AHLY-1007 (Confirmed)
+                ScopeLevel = OperationalScopeLevel.Branch,
+                BranchId = DevSeedConstants.AhlyEastBranchId,
+                SiteId = DevSeedConstants.AhlyEastSiteId,
+                DepartmentId = DevSeedConstants.AhlyCoachingDeptId,
                 RecordedAtUtc = utcNow.AddDays(-4),
                 RecordedByActorId = DevSeedConstants.AhlySuperAdminId,
                 IdempotencyKey = "seed-pay-ahly-002",
@@ -634,6 +674,7 @@ public class FinanceDevDataSeeder : IModuleDevDataSeeder
         await SeedExpandedTenantInvoicesAsync(context, existingInvoices, utcNow, logger, ct);
 
         await context.SaveChangesAsync(ct);
+        await SeedScopedEnterpriseSettlementAsync(context, logger, utcNow, ct);
         logger.LogInformation("✅ Finance dev data seeded successfully.");
     }
 
@@ -756,8 +797,47 @@ public class FinanceDevDataSeeder : IModuleDevDataSeeder
                 InvoiceStatus status;
                 decimal subtotal = tc.Rate * (1 + (i % 4));
                 decimal paidAmount = 0m;
-                DateTime issuedAt = utcNow.AddDays(-25 + i);
+                var monthStart = new DateTime(
+                    utcNow.Year,
+                    utcNow.Month,
+                    1,
+                    0,
+                    0,
+                    0,
+                    DateTimeKind.Utc
+                );
+                var daysAgo = i <= 4 || i == 11 || i == 12 ? i % 3 : (i % 7) + 1;
+                DateTime issuedAt = utcNow.AddDays(-daysAgo);
+                if (issuedAt < monthStart && (i <= 4 || i == 11 || i == 15))
+                    issuedAt = utcNow.AddMinutes(-i * 15);
                 DateTime dueAt = issuedAt.AddDays(14);
+                var recordedAt = issuedAt.AddHours(2) <= utcNow ? issuedAt.AddHours(2) : utcNow;
+
+                var isAhly = tc.TenantId == DevSeedConstants.AhlyTenantId;
+                var branchScope = isAhly
+                    ? OperationalScopeLevel.Branch
+                    : OperationalScopeLevel.Tenant;
+                Guid? branchId = isAhly
+                    ? (
+                        i % 2 == 1
+                            ? DevSeedConstants.AhlyMainBranchId
+                            : DevSeedConstants.AhlyEastBranchId
+                    )
+                    : null;
+                Guid? siteId = isAhly
+                    ? (
+                        i % 2 == 1
+                            ? DevSeedConstants.AhlyMainSiteId
+                            : DevSeedConstants.AhlyEastSiteId
+                    )
+                    : null;
+                Guid? departmentId = isAhly
+                    ? (
+                        i % 2 == 1
+                            ? DevSeedConstants.AhlyCoachingDeptId
+                            : DevSeedConstants.AhlyFinanceDeptId
+                    )
+                    : null;
 
                 if (i <= 10)
                 {
@@ -799,6 +879,10 @@ public class FinanceDevDataSeeder : IModuleDevDataSeeder
                     DueAtUtc = dueAt,
                     Source = "FacilityBooking",
                     SourceReference = $"RES-{tc.Code}-EXP-{i:D3}",
+                    ScopeLevel = branchScope,
+                    BranchId = branchId,
+                    SiteId = siteId,
+                    DepartmentId = departmentId,
                     CreatedAt = issuedAt,
                 };
 
@@ -817,6 +901,11 @@ public class FinanceDevDataSeeder : IModuleDevDataSeeder
                         Quantity = 1m,
                         UnitAmount = subtotal,
                         TotalAmount = subtotal,
+                        AllocatedAmount = paidAmount,
+                        ScopeLevel = branchScope,
+                        BranchId = branchId,
+                        SiteId = siteId,
+                        DepartmentId = departmentId,
                         SortOrder = 1,
                         CreatedAt = issuedAt,
                     }
@@ -838,12 +927,16 @@ public class FinanceDevDataSeeder : IModuleDevDataSeeder
                         Amount = paidAmount,
                         AllocatedAmount = paidAmount,
                         PayerPartyId = payerId,
-                        RecordedAtUtc = issuedAt.AddDays(1),
+                        ScopeLevel = branchScope,
+                        BranchId = branchId,
+                        SiteId = siteId,
+                        DepartmentId = departmentId,
+                        RecordedAtUtc = recordedAt,
                         RecordedByActorId = tc.AdminId,
                         IdempotencyKey = $"seed-pay-{tc.Code.ToLower()}-{100 + i}",
                         ExternalReference = $"TRX-{tc.Code}-{1000 + i}",
                         Reason = $"Settlement for invoice {invNumber}",
-                        CreatedAt = issuedAt.AddDays(1),
+                        CreatedAt = recordedAt,
                     };
                     newPayments.Add(pay);
 
@@ -855,9 +948,9 @@ public class FinanceDevDataSeeder : IModuleDevDataSeeder
                             PaymentId = pay.Id,
                             InvoiceId = inv.Id,
                             Amount = paidAmount,
-                            AllocatedAtUtc = issuedAt.AddDays(1),
+                            AllocatedAtUtc = recordedAt,
                             IdempotencyKey = $"seed-alloc-{tc.Code.ToLower()}-{100 + i}",
-                            CreatedAt = issuedAt.AddDays(1),
+                            CreatedAt = recordedAt,
                         }
                     );
                 }

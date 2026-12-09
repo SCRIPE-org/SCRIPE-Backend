@@ -18,7 +18,7 @@ namespace Venue.Infrastructure.Migrations.SqlServer
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("venue")
-                .HasAnnotation("ProductVersion", "10.0.14")
+                .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -1436,6 +1436,25 @@ namespace Venue.Infrastructure.Migrations.SqlServer
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("DeletedBy");
 
+                    b.Property<DateTime?>("ExternalSettlementConfirmedAtUtc")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("ExternalSettlementConfirmedAtUtc");
+
+                    b.Property<Guid?>("ExternalSettlementConfirmedByActorId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("ExternalSettlementConfirmedByActorId");
+
+                    b.Property<string>("ExternalSettlementReference")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("ExternalSettlementReference");
+
+                    b.Property<int>("ExternalSettlementStatus")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0)
+                        .HasColumnName("ExternalSettlementStatus");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit")
                         .HasColumnName("IsActive");
@@ -1493,6 +1512,12 @@ namespace Venue.Infrastructure.Migrations.SqlServer
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("rowversion")
                         .HasColumnName("RowVersion");
+
+                    b.Property<int>("SettlementMode")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0)
+                        .HasColumnName("SettlementMode");
 
                     b.Property<int>("Status")
                         .HasColumnType("int")

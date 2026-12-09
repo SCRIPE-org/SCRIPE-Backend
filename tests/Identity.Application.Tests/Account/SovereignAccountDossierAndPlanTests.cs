@@ -1,10 +1,16 @@
+using System.Text.Json;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Domain.Enums;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands.Auth;
+using Identity.Application.Commands.IdentityContext;
+using Identity.Application.DTOs.Account;
+using Identity.Application.DTOs.Admin;
 using Identity.Application.DTOs.Auth;
+using Identity.Application.DTOs.Tenant;
 using Identity.Application.Queries.Account;
+using Identity.Application.Queries.IdentityContext;
 using Identity.Domain.Entities;
 using Identity.Domain.Enums;
 using Identity.Domain.Interfaces;
@@ -535,5 +541,156 @@ public sealed class SovereignAccountDossierAndPlanTests
         );
         Assert.True(duplicateTargetResult.IsFailure);
         Assert.Equal("Identity.EmailAlreadyExists", duplicateTargetResult.Error.Code);
+    }
+
+    [Fact]
+    public void NeutralIdentityContractAliases_ExposeAndPreferNeutralFieldsWithBackwardsCompat()
+    {
+        var dossier = new AccountDossierDto(
+            AdminId: "enc-admin",
+            Username: "ops.lead",
+            Email: "ops@acme.io",
+            IsEmailVerified: true,
+            FirstName: "Laila",
+            LastName: "Hassan",
+            PhoneNumber: null,
+            ProfileImageUrl: null,
+            StaffCode: "EMP-12",
+            Bio: null,
+            ClubAffiliation: "Acme Logistics",
+            ActiveBranchName: "HQ",
+            IsAvailableForOperations: true,
+            OperatingTimezone: "UTC",
+            CreatedAtUtc: DateTime.UtcNow,
+            LastLoginAtUtc: null,
+            ClubMemberships:
+            [
+                new AccountClubMembershipDto(
+                    "m1",
+                    "t1",
+                    "Acme Logistics",
+                    "acme",
+                    "enterprise-core",
+                    "Admin",
+                    true,
+                    DateTime.UtcNow
+                ),
+            ],
+            CustomFields: []
+        );
+
+        Assert.Equal("Acme Logistics", dossier.OrganizationAffiliation);
+        Assert.Same(dossier.ClubMemberships, dossier.OrganizationMemberships);
+
+        var dossierJson = JsonSerializer.Serialize(dossier);
+        Assert.Contains("\"OrganizationAffiliation\":\"Acme Logistics\"", dossierJson);
+        Assert.Contains("\"ClubAffiliation\":\"Acme Logistics\"", dossierJson);
+        Assert.Contains("\"OrganizationMemberships\":", dossierJson);
+        Assert.Contains("\"ClubMemberships\":", dossierJson);
+
+        var adminResp = new AdminResponse(
+            "a1",
+            "ops",
+            "Laila",
+            "Hassan",
+            null,
+            "ops@acme.io",
+            null,
+            true,
+            null,
+            DateTime.UtcNow,
+            null,
+            null,
+            [],
+            [],
+            "t1",
+            "Acme",
+            false,
+            false,
+            true,
+            false,
+            ClubAffiliation: "Acme Corp"
+        );
+        Assert.Equal("Acme Corp", adminResp.OrganizationAffiliation);
+
+        var dossierUpdateReq = new UpdateAccountDossierRequest(
+            FirstName: "Laila",
+            LastName: "Hassan",
+            PhoneNumber: null,
+            ClubAffiliation: "Legacy Corp"
+        )
+        {
+            OrganizationAffiliation = "Neutral Corp",
+        };
+        Assert.Equal("Neutral Corp", dossierUpdateReq.ResolveOrganizationAffiliation());
+
+        var legacyOnlyReq = new UpdateAccountDossierRequest(
+            FirstName: "Laila",
+            LastName: "Hassan",
+            PhoneNumber: null,
+            ClubAffiliation: "Legacy Only"
+        );
+        Assert.Equal("Legacy Only", legacyOnlyReq.ResolveOrganizationAffiliation());
+
+        var settingsResp = new TenantSettingsResponse
+        {
+            VenueOperatorScopeMode = VenueOperatorScopeMode.Restricted,
+        };
+        Assert.Equal(VenueOperatorScopeMode.Restricted, settingsResp.OperationalScopeMode);
+
+        var settingsReq = new UpdateTenantSettingsRequest
+        {
+            VenueOperatorScopeMode = VenueOperatorScopeMode.TenantWide,
+            OperationalScopeMode = VenueOperatorScopeMode.Restricted,
+        };
+        Assert.Equal(VenueOperatorScopeMode.Restricted, settingsReq.ResolveOperationalScopeMode());
+    }
+
+    [Fact]
+    public async Task DeviceLifecycleHandlers_SupportNonAdminPrincipalWithoutSyntheticAdminClaim()
+    {
+        var userId = Guid.NewGuid();
+        var tenantId = Guid.NewGuid();
+        var currentUser = Substitute.For<ICurrentUser>();
+        currentUser.Id.Returns(userId);
+        currentUser.IsAdmin.Returns(false);
+        currentUser.ClaimTenantId.Returns(tenantId);
+
+        var devicesRepo = Substitute.For<IDeviceRegistrationRepository>();
+        var uow = Substitute.For<IIdentityUnitOfWork>();
+        var ids = Substitute.For<IIdEncryptionService>();
+        ids.Encrypt(Arg.Any<Guid>()).Returns(ci => $"enc-{ci.Arg<Guid>():N}");
+
+        DeviceRegistration? persisted = null;
+        devicesRepo
+            .AddAsync(Arg.Do<DeviceRegistration>(d => persisted = d), Arg.Any<CancellationToken>())
+            .Returns(ci => ci.Arg<DeviceRegistration>());
+
+        var registerHandler = new RegisterDeviceCommandHandler(devicesRepo, uow, currentUser, ids);
+        var regResult = await registerHandler.Handle(
+            new RegisterDeviceCommand("dev-001", "Pixel 9", "Android", "push-tok"),
+            CancellationToken.None
+        );
+
+        Assert.True(regResult.IsSuccess);
+        Assert.NotNull(persisted);
+        Assert.Null(persisted!.AdminId);
+        Assert.Equal(userId, persisted.UserId);
+
+        devicesRepo
+            .GetActiveForUserAsync(userId, Arg.Any<CancellationToken>())
+            .Returns([persisted]);
+
+        var queryHandler = new GetRegisteredDevicesQueryHandler(devicesRepo, currentUser, ids);
+        var listResult = await queryHandler.Handle(
+            new GetRegisteredDevicesQuery(),
+            CancellationToken.None
+        );
+
+        Assert.True(listResult.IsSuccess);
+        Assert.Single(listResult.Value);
+        await devicesRepo
+            .DidNotReceive()
+            .GetActiveForAdminAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }
 }

@@ -105,6 +105,11 @@ public sealed class TenantSwitchableAndDrilldownTests
             .GetWithRolesAsync(ineligibleAdminId, Arg.Any<CancellationToken>())
             .Returns(new Admin { Id = ineligibleAdminId, AdminRoles = [] });
 
+        var scopeResolver = Substitute.For<IOperationalScopeAccessResolver>();
+        scopeResolver
+            .HasTenantWideScopeAsync(tenantId, Arg.Any<string?>(), Arg.Any<CancellationToken>())
+            .Returns(true);
+
         var handler = new GrantOperationalScopeCommandHandler(
             grants,
             admins,
@@ -112,7 +117,8 @@ public sealed class TenantSwitchableAndDrilldownTests
             uow,
             _currentUser,
             _ids,
-            _l
+            _l,
+            scopeAccessResolver: scopeResolver
         );
 
         var ok = await handler.Handle(

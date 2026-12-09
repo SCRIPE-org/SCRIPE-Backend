@@ -12,4 +12,9 @@ public interface ICustomerInvoiceLineRepository : IRepository<CustomerInvoiceLin
         Guid invoiceId,
         CancellationToken ct = default
     );
+
+    Task<IReadOnlyList<CustomerInvoiceLine>> GetByInvoiceIdsAsync(
+        IReadOnlyCollection<Guid> invoiceIds,
+        CancellationToken ct = default
+    );
 }

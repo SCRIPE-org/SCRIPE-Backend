@@ -1,4 +1,5 @@
 using Core.Domain.Abstractions;
+using Core.Domain.Enums;
 
 namespace Finance.Domain.Entities;
 
@@ -28,6 +29,13 @@ public class RecordedPayment : AuditableEntity<Guid>, ITenantAwareEntity
     public Guid? ReservationId { get; set; }
     public Guid? SchedulableResourceId { get; set; }
     public Guid? FacilityResourceProfileId { get; set; }
+
+    public OperationalScopeLevel ScopeLevel { get; set; } = OperationalScopeLevel.Tenant;
+    public Guid? BranchId { get; set; }
+    public Guid? SiteId { get; set; }
+    public Guid? DepartmentId { get; set; }
+    public string? SourceEntityTypeKey { get; set; }
+    public Guid? SourceEntityId { get; set; }
 
     public DateTime RecordedAtUtc { get; set; }
     public Guid RecordedByActorId { get; set; }

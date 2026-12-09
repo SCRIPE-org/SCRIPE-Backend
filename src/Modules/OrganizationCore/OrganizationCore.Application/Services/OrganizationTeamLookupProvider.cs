@@ -52,9 +52,12 @@ namespace OrganizationCore.Application.Services;
 /// already on <c>BranchListResponse</c>, so its picker can disambiguate and this one cannot.)
 /// </para>
 /// </summary>
-public sealed class OrganizationTeamLookupProvider(
+public sealed partial class OrganizationTeamLookupProvider(
     ITeamRepository teams,
-    IRestrictedFieldsResolver restrictedFields
+    IRestrictedFieldsResolver restrictedFields,
+    ICurrentUser? currentUser = null,
+    IOperationalScopeAccessResolver? scopeResolver = null,
+    IDepartmentRepository? departments = null
 ) : IEntityLookupProvider
 {
     public const string TeamKey = "organization.team";
@@ -69,6 +72,11 @@ public sealed class OrganizationTeamLookupProvider(
         CancellationToken ct
     )
     {
+        if (currentUser is null || scopeResolver is null)
+        {
+            return PagedResult<EntityLookupRow>.Empty(request.Page, request.PageSize);
+        }
+
         var restricted = await restrictedFields.GetRestrictedFieldsAsync("teams", ct);
         if (restricted.Contains(nameof(Team.Name)) || restricted.Contains(nameof(Team.IsActive)))
         {
@@ -87,18 +95,7 @@ public sealed class OrganizationTeamLookupProvider(
             return PagedResult<EntityLookupRow>.Empty(request.Page, request.PageSize);
         }
 
-        // No sort argument to pass: this repository has no sort parameter and orders by CreatedAt
-        // descending internally, which is stable across calls -- the property a paged picker needs, so
-        // that page 2 does not repeat rows from page 1. Where HrmsStaffLookupProvider passes an explicit
-        // sort for exactly this reason, here the repository already settles it.
-        var (items, totalCount) = await teams.GetLookupPagedAsync(
-            request.Page,
-            request.PageSize,
-            request.Search,
-            scope.TenantIds,
-            scope.AllowsPlatformRows,
-            ct
-        );
+        var (items, totalCount) = await ExecuteScopedTeamSearchAsync(request, scope, ct);
 
         var projected = items.Select(Project).ToList();
 
@@ -129,6 +126,11 @@ public sealed class OrganizationTeamLookupProvider(
         CancellationToken ct
     )
     {
+        if (currentUser is null || scopeResolver is null)
+        {
+            return null;
+        }
+
         var restricted = await restrictedFields.GetRestrictedFieldsAsync("teams", ct);
         if (restricted.Contains(nameof(Team.Name)) || restricted.Contains(nameof(Team.IsActive)))
         {
@@ -142,8 +144,12 @@ public sealed class OrganizationTeamLookupProvider(
         }
 
         var team = await teams.GetLookupByIdAsync(entityId, scope.TenantIds, ct);
+        if (team is null || !await CanAccessResolvedTeamAsync(team, scope, ct))
+        {
+            return null;
+        }
 
-        return team is null ? null : Project(team);
+        return Project(team);
     }
 
     /// <summary>

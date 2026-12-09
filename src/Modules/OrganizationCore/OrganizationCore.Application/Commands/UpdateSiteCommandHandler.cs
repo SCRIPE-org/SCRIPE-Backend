@@ -4,6 +4,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Abstractions;
 using OrganizationCore.Application.Abstractions;
+using OrganizationCore.Application.Services;
 using OrganizationCore.Domain.Interfaces;
 
 namespace OrganizationCore.Application.Commands;
@@ -19,6 +20,7 @@ public sealed class UpdateSiteCommandHandler : IRequestHandler<UpdateSiteCommand
     private readonly IOrganizationCoreUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
     private readonly ICurrentUser _currentUser;
+    private readonly IOperationalScopeAccessResolver? _scopeResolver;
 
     public UpdateSiteCommandHandler(
         ISiteRepository repository,
@@ -26,7 +28,8 @@ public sealed class UpdateSiteCommandHandler : IRequestHandler<UpdateSiteCommand
         IIdEncryptionService idEncryption,
         IOrganizationCoreUnitOfWork unitOfWork,
         ILocalizer localizer,
-        ICurrentUser currentUser
+        ICurrentUser currentUser,
+        IOperationalScopeAccessResolver? scopeResolver = null
     )
     {
         _repository = repository;
@@ -35,6 +38,7 @@ public sealed class UpdateSiteCommandHandler : IRequestHandler<UpdateSiteCommand
         _unitOfWork = unitOfWork;
         _l = localizer;
         _currentUser = currentUser;
+        _scopeResolver = scopeResolver;
     }
 
     public async Task<Result> Handle(UpdateSiteCommand request, CancellationToken ct)
@@ -76,6 +80,22 @@ public sealed class UpdateSiteCommandHandler : IRequestHandler<UpdateSiteCommand
             );
         }
 
+        if (
+            !await OrganizationBranchScopeHelper.CanAccessBranchAsync(
+                _scopeResolver,
+                _currentUser,
+                entity.BranchId,
+                ct,
+                entity.TenantId
+            )
+        )
+        {
+            return Error.Forbidden(
+                ErrorCodes.Forbidden,
+                _l["entity.accessDenied", new { entity = _l.Entity("site") }]
+            );
+        }
+
         if (!string.IsNullOrWhiteSpace(request.BranchId))
         {
             var branchId = _idEncryption.TryDecrypt(request.BranchId);
@@ -92,6 +112,32 @@ public sealed class UpdateSiteCommandHandler : IRequestHandler<UpdateSiteCommand
             {
                 return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("branch"));
             }
+
+            var expectedTenantId = _currentUser.TenantId ?? entity.TenantId;
+            if (branch.TenantId != expectedTenantId)
+            {
+                return Error.Forbidden(
+                    ErrorCodes.TenantAccessDenied,
+                    _l["entity.accessDenied", new { entity = _l.Entity("branch") }]
+                );
+            }
+
+            if (
+                !await OrganizationBranchScopeHelper.CanAccessBranchAsync(
+                    _scopeResolver,
+                    _currentUser,
+                    branch.Id,
+                    ct,
+                    expectedTenantId
+                )
+            )
+            {
+                return Error.Forbidden(
+                    ErrorCodes.Forbidden,
+                    _l["entity.accessDenied", new { entity = _l.Entity("site") }]
+                );
+            }
+
             entity.BranchId = branchId.Value;
         }
 

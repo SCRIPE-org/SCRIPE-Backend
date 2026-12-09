@@ -7,6 +7,7 @@ using Core.Application.Localization;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Venue.Application.Abstractions;
+using Venue.Application.Authorization;
 using Venue.Application.DTOs;
 using Venue.Domain.Entities;
 using Venue.Domain.Interfaces;
@@ -30,6 +31,7 @@ public sealed class GenerateGuestAccessCommandHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly IConfiguration _configuration;
     private readonly IVenueUnitOfWork _unitOfWork;
+    private readonly VenueOperationalScopeGuard _scopeGuard;
     private readonly ILogger<GenerateGuestAccessCommandHandler> _logger;
     private readonly ILocalizer _l;
 
@@ -48,6 +50,7 @@ public sealed class GenerateGuestAccessCommandHandler
         IIdEncryptionService idEncryption,
         IConfiguration configuration,
         IVenueUnitOfWork unitOfWork,
+        VenueOperationalScopeGuard scopeGuard,
         ILogger<GenerateGuestAccessCommandHandler> logger,
         ILocalizer localizer
     )
@@ -63,6 +66,7 @@ public sealed class GenerateGuestAccessCommandHandler
         _idEncryption = idEncryption;
         _configuration = configuration;
         _unitOfWork = unitOfWork;
+        _scopeGuard = scopeGuard;
         _logger = logger;
         _l = localizer;
     }
@@ -113,7 +117,12 @@ public sealed class GenerateGuestAccessCommandHandler
         }
 
         var resource = await _resourceRepository.GetByIdAsync(reservation.ResourceId, ct);
-        if (resource is null || resource.TenantId != tenantId.Value)
+        if (
+            resource is null
+            || resource.IsDeleted
+            || resource.TenantId != tenantId.Value
+            || !(await _scopeGuard.EnsureCanAccessAsync(resource, ct)).IsSuccess
+        )
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("reservation"));
         }

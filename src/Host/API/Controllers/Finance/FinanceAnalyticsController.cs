@@ -13,8 +13,8 @@ using Microsoft.AspNetCore.RateLimiting;
 namespace API.Controllers;
 
 /// <summary>
-/// Authoritative analytical and read-model endpoints for Venue financial operations.
-/// Fails closed if caller lacks required Finance view permissions.
+/// Authoritative analytical and read-model endpoints for Finance operations.
+/// Fails closed if caller lacks required Finance view permissions or requested scope.
 /// </summary>
 [ApiController]
 [ApiVersion("1.0")]
@@ -41,6 +41,9 @@ public sealed class FinanceAnalyticsController : ControllerBase
         [FromQuery] string? currencyCode,
         [FromQuery] string? resourceId,
         [FromQuery] string? facilityResourceProfileId,
+        [FromQuery] string? branchId,
+        [FromQuery] string? siteId,
+        [FromQuery] string? departmentId,
         CancellationToken ct = default
     )
     {
@@ -50,7 +53,10 @@ public sealed class FinanceAnalyticsController : ControllerBase
                 dateToUtc,
                 currencyCode,
                 resourceId,
-                facilityResourceProfileId
+                facilityResourceProfileId,
+                branchId,
+                siteId,
+                departmentId
             ),
             ct
         );
@@ -68,6 +74,9 @@ public sealed class FinanceAnalyticsController : ControllerBase
         [FromQuery] string? currencyCode,
         [FromQuery] string? resourceId,
         [FromQuery] string? facilityResourceProfileId,
+        [FromQuery] string? branchId,
+        [FromQuery] string? siteId,
+        [FromQuery] string? departmentId,
         CancellationToken ct = default
     )
     {
@@ -78,7 +87,10 @@ public sealed class FinanceAnalyticsController : ControllerBase
                 interval,
                 currencyCode,
                 resourceId,
-                facilityResourceProfileId
+                facilityResourceProfileId,
+                branchId,
+                siteId,
+                departmentId
             ),
             ct
         );
@@ -94,6 +106,9 @@ public sealed class FinanceAnalyticsController : ControllerBase
         [FromQuery] DateTime? dateToUtc,
         [FromQuery] string? currencyCode,
         [FromQuery] string? facilityResourceProfileId,
+        [FromQuery] string? branchId,
+        [FromQuery] string? siteId,
+        [FromQuery] string? departmentId,
         CancellationToken ct = default
     )
     {
@@ -102,7 +117,10 @@ public sealed class FinanceAnalyticsController : ControllerBase
                 dateFromUtc,
                 dateToUtc,
                 currencyCode,
-                facilityResourceProfileId
+                facilityResourceProfileId,
+                branchId,
+                siteId,
+                departmentId
             ),
             ct
         );
@@ -119,6 +137,9 @@ public sealed class FinanceAnalyticsController : ControllerBase
         [FromQuery] string? currencyCode,
         [FromQuery] string? resourceId,
         [FromQuery] string? facilityResourceProfileId,
+        [FromQuery] string? branchId,
+        [FromQuery] string? siteId,
+        [FromQuery] string? departmentId,
         CancellationToken ct = default
     )
     {
@@ -128,7 +149,10 @@ public sealed class FinanceAnalyticsController : ControllerBase
                 dateToUtc,
                 currencyCode,
                 resourceId,
-                facilityResourceProfileId
+                facilityResourceProfileId,
+                branchId,
+                siteId,
+                departmentId
             ),
             ct
         );
@@ -145,6 +169,9 @@ public sealed class FinanceAnalyticsController : ControllerBase
         [FromQuery] string? currencyCode,
         [FromQuery] string? resourceId,
         [FromQuery] string? facilityResourceProfileId,
+        [FromQuery] string? branchId,
+        [FromQuery] string? siteId,
+        [FromQuery] string? departmentId,
         CancellationToken ct = default
     )
     {
@@ -154,7 +181,10 @@ public sealed class FinanceAnalyticsController : ControllerBase
                 dateToUtc,
                 currencyCode,
                 resourceId,
-                facilityResourceProfileId
+                facilityResourceProfileId,
+                branchId,
+                siteId,
+                departmentId
             ),
             ct
         );

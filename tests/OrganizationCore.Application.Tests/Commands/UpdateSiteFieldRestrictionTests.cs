@@ -42,6 +42,8 @@ public sealed class UpdateSiteFieldRestrictionTests
         Substitute.For<IOrganizationCoreUnitOfWork>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
+    private readonly IOperationalScopeAccessResolver _scopeResolver =
+        Substitute.For<IOperationalScopeAccessResolver>();
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver =
         Substitute.For<IRestrictedFieldsResolver>();
 
@@ -76,9 +78,23 @@ public sealed class UpdateSiteFieldRestrictionTests
             TenantId = _ownTenantId,
         };
         _repository.GetByIdAsync(_siteId, Arg.Any<CancellationToken>()).Returns(_entity);
+        _scopeResolver
+            .CanAccessBranchAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<Guid>(),
+                Arg.Any<string?>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
         _branchRepository
             .GetByIdAsync(_branchId, Arg.Any<CancellationToken>())
-            .Returns(new OrganizationCore.Domain.Entities.Branch { Id = _branchId });
+            .Returns(
+                new OrganizationCore.Domain.Entities.Branch
+                {
+                    Id = _branchId,
+                    TenantId = _ownTenantId,
+                }
+            );
 
         _handler = new UpdateSiteCommandHandler(
             _repository,
@@ -86,7 +102,8 @@ public sealed class UpdateSiteFieldRestrictionTests
             _idEncryption,
             _unitOfWork,
             _localizer,
-            _currentUser
+            _currentUser,
+            _scopeResolver
         );
 
         _behavior = new FieldRestrictionEnforcementBehavior<UpdateSiteCommand, Result>(

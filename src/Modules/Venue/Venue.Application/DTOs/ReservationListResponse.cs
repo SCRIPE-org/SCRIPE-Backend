@@ -1,4 +1,5 @@
-﻿using Venue.Domain.Entities;
+﻿using Core.Domain.Enums;
+using Venue.Domain.Entities;
 
 namespace Venue.Application.DTOs;
 
@@ -11,5 +12,9 @@ public sealed record ReservationListResponse(
     DateTime RequestedStartUtc,
     DateTime RequestedEndUtc,
     int Quantity,
-    DateTime CreatedAt
+    DateTime CreatedAt,
+    CommercialSettlementMode SettlementMode = CommercialSettlementMode.NativeFinance,
+    ExternalSettlementStatus ExternalSettlementStatus = ExternalSettlementStatus.NotApplicable,
+    string? ExternalSettlementReference = null,
+    DateTime? ExternalSettlementConfirmedAtUtc = null
 );

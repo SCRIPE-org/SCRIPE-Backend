@@ -6,7 +6,7 @@ using Finance.Application.DTOs;
 namespace Finance.Application.Queries;
 
 /// <summary>
-/// Represents the GetCustomerInvoicesQuery type.
+/// Paginated customer invoice query enforcing caller operational scope and optional filters.
 /// </summary>
 public sealed record GetCustomerInvoicesQuery(
     int Page,
@@ -14,14 +14,17 @@ public sealed record GetCustomerInvoicesQuery(
     string? ReservationId = null,
     string? PayerPartyId = null,
     string? SortBy = null,
-    string? SortDirection = null
+    string? SortDirection = null,
+    string? BranchId = null,
+    string? SiteId = null,
+    string? DepartmentId = null
 ) : IQuery<Result<PagedResult<CustomerInvoiceListResponse>>>, IRequireFeature
 {
     public string RequiredFeatureName => "Finance.Enabled";
 }
 
 /// <summary>
-/// Represents the GetCustomerInvoiceByIdQuery type.
+/// Customer invoice detail query with line-level visibility filtering and cross-branch redaction.
 /// </summary>
 public sealed record GetCustomerInvoiceByIdQuery(string Id)
     : IQuery<Result<CustomerInvoiceResponse>>,
@@ -31,7 +34,7 @@ public sealed record GetCustomerInvoiceByIdQuery(string Id)
 }
 
 /// <summary>
-/// Represents the GetRecordedPaymentsQuery type.
+/// Paginated recorded payment query enforcing caller operational scope and optional filters.
 /// </summary>
 public sealed record GetRecordedPaymentsQuery(
     int Page,
@@ -39,14 +42,17 @@ public sealed record GetRecordedPaymentsQuery(
     string? ReservationId = null,
     string? PayerPartyId = null,
     string? SortBy = null,
-    string? SortDirection = null
+    string? SortDirection = null,
+    string? BranchId = null,
+    string? SiteId = null,
+    string? DepartmentId = null
 ) : IQuery<Result<PagedResult<RecordedPaymentResponse>>>, IRequireFeature
 {
     public string RequiredFeatureName => "Finance.Enabled";
 }
 
 /// <summary>
-/// Represents the GetRecordedPaymentByIdQuery type.
+/// Recorded payment detail query enforcing caller operational scope.
 /// </summary>
 public sealed record GetRecordedPaymentByIdQuery(string Id)
     : IQuery<Result<RecordedPaymentResponse>>,
@@ -56,7 +62,7 @@ public sealed record GetRecordedPaymentByIdQuery(string Id)
 }
 
 /// <summary>
-/// Represents the GetRecordedPaymentTimelineQuery type.
+/// Recorded payment timeline query returning allocations, receipts, and refunds in scope.
 /// </summary>
 public sealed record GetRecordedPaymentTimelineQuery(string Id)
     : IQuery<Result<RecordedPaymentTimelineResponse>>,

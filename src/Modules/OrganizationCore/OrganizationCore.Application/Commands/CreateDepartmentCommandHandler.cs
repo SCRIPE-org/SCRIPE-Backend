@@ -4,6 +4,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Abstractions;
 using OrganizationCore.Application.Abstractions;
+using OrganizationCore.Application.Services;
 using OrganizationCore.Domain.Entities;
 using OrganizationCore.Domain.Interfaces;
 
@@ -22,6 +23,7 @@ public sealed class CreateDepartmentCommandHandler
     private readonly ILocalizer _l;
     private readonly ICurrentUser _currentUser;
     private readonly IFeatureChecker _featureChecker;
+    private readonly IOperationalScopeAccessResolver? _scopeResolver;
 
     public CreateDepartmentCommandHandler(
         IDepartmentRepository repository,
@@ -30,7 +32,8 @@ public sealed class CreateDepartmentCommandHandler
         IOrganizationCoreUnitOfWork unitOfWork,
         ILocalizer localizer,
         ICurrentUser currentUser,
-        IFeatureChecker featureChecker
+        IFeatureChecker featureChecker,
+        IOperationalScopeAccessResolver? scopeResolver = null
     )
     {
         _repository = repository;
@@ -40,6 +43,7 @@ public sealed class CreateDepartmentCommandHandler
         _l = localizer;
         _currentUser = currentUser;
         _featureChecker = featureChecker;
+        _scopeResolver = scopeResolver;
     }
 
     public async Task<Result<string>> Handle(CreateDepartmentCommand request, CancellationToken ct)
@@ -90,6 +94,22 @@ public sealed class CreateDepartmentCommandHandler
             return Error.Forbidden(
                 ErrorCodes.TenantAccessDenied,
                 _l["entity.accessDenied", new { entity = _l.Entity("branch") }]
+            );
+        }
+
+        if (
+            !await OrganizationBranchScopeHelper.CanAccessBranchAsync(
+                _scopeResolver,
+                _currentUser,
+                branch.Id,
+                ct,
+                tenantId.Value
+            )
+        )
+        {
+            return Error.Forbidden(
+                ErrorCodes.Forbidden,
+                _l["entity.accessDenied", new { entity = _l.Entity("department") }]
             );
         }
 

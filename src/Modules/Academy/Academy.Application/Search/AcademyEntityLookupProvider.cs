@@ -248,6 +248,18 @@ public sealed class AcademyEntityLookupProvider(
         foreach (var group in items.GroupBy(tenantSelector))
         {
             var tenantId = group.Key;
+            if (
+                await scopeAccessResolver.HasTenantWideScopeAsync(
+                    tenantId,
+                    BranchOverridePermission,
+                    ct
+                )
+            )
+            {
+                permitted.AddRange(group);
+                continue;
+            }
+
             var branchIds = group
                 .Select(branchSelector)
                 .Where(b => b is { } v && v != Guid.Empty)
@@ -255,26 +267,26 @@ public sealed class AcademyEntityLookupProvider(
                 .Distinct()
                 .ToList();
 
-            HashSet<Guid>? allowed = null;
-            if (branchIds.Count > 0)
-            {
-                var resolved = await scopeAccessResolver.GetAccessibleBranchIdsAsync(
-                    tenantId,
-                    branchIds,
-                    BranchOverridePermission,
-                    ct
-                );
-                allowed = resolved?.ToHashSet();
-            }
+            if (branchIds.Count == 0)
+                continue;
+
+            var resolved = await scopeAccessResolver.GetAccessibleBranchIdsAsync(
+                tenantId,
+                branchIds,
+                BranchOverridePermission,
+                ct
+            );
+            var allowed = resolved?.ToHashSet();
+            if (allowed is null || allowed.Count == 0)
+                continue;
 
             foreach (var item in group)
             {
                 var branchId = branchSelector(item);
                 if (
-                    branchId is null
-                    || branchId == Guid.Empty
-                    || allowed is null
-                    || allowed.Contains(branchId.Value)
+                    branchId is { } validBranch
+                    && validBranch != Guid.Empty
+                    && allowed.Contains(validBranch)
                 )
                 {
                     permitted.Add(item);

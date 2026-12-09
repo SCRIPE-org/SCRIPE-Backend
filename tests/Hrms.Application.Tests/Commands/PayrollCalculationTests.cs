@@ -392,11 +392,22 @@ public class PayrollCalculationTests
             .GetByYearAndMonthAsync(2026, 11, Arg.Any<CancellationToken>())
             .Returns((PayrollPeriod?)null);
 
+        var scopeResolver = Substitute.For<IOperationalScopeAccessResolver>();
+        scopeResolver
+            .HasTenantWideScopeAsync(
+                _tenantId,
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
+
         var handler = new CreatePayrollPeriodCommandHandler(
             _periodRepository,
             _unitOfWork,
             _idEncryption,
-            _periodLogger
+            _periodLogger,
+            _currentUser,
+            scopeResolver
         );
 
         var command = new CreatePayrollPeriodCommand(new CreatePayrollPeriodRequest(2026, 11));
@@ -446,7 +457,21 @@ public class PayrollCalculationTests
             .ListRunsAsync(Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
             .Returns(new List<PayrollRun> { run });
 
-        var handler = new GetPayrollRunsQueryHandler(_runRepository, _currentUser, _idEncryption);
+        var scopeResolver = Substitute.For<IOperationalScopeAccessResolver>();
+        scopeResolver
+            .HasTenantWideScopeAsync(
+                _tenantId,
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
+
+        var handler = new GetPayrollRunsQueryHandler(
+            _runRepository,
+            _currentUser,
+            _idEncryption,
+            scopeResolver
+        );
         var result = await handler.Handle(new GetPayrollRunsQuery(), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();

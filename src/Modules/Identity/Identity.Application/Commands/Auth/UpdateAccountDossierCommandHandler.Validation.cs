@@ -1,4 +1,5 @@
 using System.Net.Mail;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Entities;
@@ -6,9 +7,13 @@ using Identity.Application.DTOs.Account;
 using Identity.Application.Queries.Account;
 using Identity.Domain.Entities;
 using Identity.Domain.Enums;
+using Microsoft.Extensions.Logging;
 
 namespace Identity.Application.Commands.Auth;
 
+/// <summary>
+/// Identity verification and dossier projection helpers for <see cref="UpdateAccountDossierCommandHandler"/>.
+/// </summary>
 public sealed partial class UpdateAccountDossierCommandHandler
 {
     private async Task<Error?> ValidateIdentityChangeAsync(
@@ -137,6 +142,36 @@ public sealed partial class UpdateAccountDossierCommandHandler
         }
 
         return null;
+    }
+
+    private async Task DispatchIdentityChangeNotificationAsync(
+        Identity.Domain.Entities.Admin admin,
+        List<string> changes,
+        CancellationToken ct
+    )
+    {
+        try
+        {
+            await _notificationService!.SendAsync(
+                "Verified Account Identifier Updated",
+                $"Your primary account identifier was updated ({string.Join(", ", changes)}).",
+                Core.Domain.Enums.NotificationType.Warning,
+                Core.Domain.Enums.NotificationTarget.User,
+                userId: admin.Id,
+                tenantId: admin.TenantId,
+                category: Core.Domain.Enums.NotificationCategory.Security,
+                actionUrl: "/account/dossier",
+                ct: ct
+            );
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger?.LogWarning(
+                ex,
+                "Post-commit dossier identity change notification failed for admin {AdminId}.",
+                admin.Id
+            );
+        }
     }
 
     private async Task<Result<AccountDossierDto>> ResolveDossierAsync(

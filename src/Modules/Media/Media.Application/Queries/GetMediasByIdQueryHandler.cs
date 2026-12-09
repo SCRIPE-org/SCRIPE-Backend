@@ -5,6 +5,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Media.Application.DTOs;
 using Media.Application.Mapping;
+using Media.Application.Services;
 using Media.Domain.Interfaces;
 
 namespace Media.Application.Queries;
@@ -19,18 +20,21 @@ public sealed class GetMediasByIdQueryHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly SecureIdMapper _ids;
     private readonly ILocalizer _l;
+    private readonly ICurrentUser? _currentUser;
 
     public GetMediasByIdQueryHandler(
         IMediasRepository repository,
         IIdEncryptionService idEncryption,
         SecureIdMapper ids,
-        ILocalizer localizer
+        ILocalizer localizer,
+        ICurrentUser? currentUser = null
     )
     {
         _repository = repository;
         _idEncryption = idEncryption;
         _ids = ids;
         _l = localizer;
+        _currentUser = currentUser;
     }
 
     public async Task<Result<MediasResponse>> Handle(
@@ -49,7 +53,11 @@ public sealed class GetMediasByIdQueryHandler
         var id = decrypted.Value;
 
         var entity = await _repository.GetByIdAsync(id, ct);
-        if (entity == null || entity.IsDeleted)
+        if (
+            entity == null
+            || entity.IsDeleted
+            || !MediasAccessGuard.CanAccessTenant(_currentUser, entity.TenantId)
+        )
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("medias"));
         }

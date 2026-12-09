@@ -21,12 +21,31 @@ public sealed class GetTeamByIdQueryHandlerTests
     private readonly TestSecureIdCodec _codec = new();
     private readonly SecureIdMapper _ids;
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
+    private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
+    private readonly IOperationalScopeAccessResolver _scopeResolver =
+        Substitute.For<IOperationalScopeAccessResolver>();
     private readonly GetTeamByIdQueryHandler _handler;
+    private readonly Guid _ownTenantId = Guid.NewGuid();
 
     public GetTeamByIdQueryHandlerTests()
     {
+        _currentUser.TenantId.Returns(_ownTenantId);
+        _scopeResolver
+            .HasTenantWideScopeAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<string?>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
         _ids = new SecureIdMapper(_codec);
-        _handler = new GetTeamByIdQueryHandler(_repository, _idEncryption, _ids, _l);
+        _handler = new GetTeamByIdQueryHandler(
+            _repository,
+            _idEncryption,
+            _ids,
+            _l,
+            currentUser: _currentUser,
+            scopeResolver: _scopeResolver
+        );
     }
 
     [Fact]
@@ -40,6 +59,7 @@ public sealed class GetTeamByIdQueryHandlerTests
         var existingEntity = new Entity
         {
             Id = decryptedGuid,
+            TenantId = _ownTenantId,
             Name = "Test Team",
             DepartmentId = departmentId,
             CreatedAt = createdAt,

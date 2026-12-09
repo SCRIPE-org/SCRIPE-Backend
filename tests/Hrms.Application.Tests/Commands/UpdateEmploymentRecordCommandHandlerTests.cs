@@ -21,29 +21,84 @@ public sealed class UpdateEmploymentRecordCommandHandlerTests
     private readonly IStaffReader _staffReader = Substitute.For<IStaffReader>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
+    private readonly IStaffMemberRepository _staffRepository =
+        Substitute.For<IStaffMemberRepository>();
+    private readonly IOperationalScopeAccessResolver _scopeResolver =
+        Substitute.For<IOperationalScopeAccessResolver>();
+    private readonly Guid _defaultTenantId = Guid.NewGuid();
+    private readonly Guid _staff1Id = Guid.NewGuid();
+    private readonly Guid _staff2Id = Guid.NewGuid();
     private readonly UpdateEmploymentRecordCommandHandler _handler;
 
     public UpdateEmploymentRecordCommandHandlerTests()
     {
+        _currentUser.TenantId.Returns(_defaultTenantId);
+        _idEncryption.TryDecrypt("stf_1").Returns(_staff1Id);
+        _idEncryption.TryDecrypt("stf_2").Returns(_staff2Id);
+        _staffRepository
+            .GetByIdAsync(_staff1Id, Arg.Any<CancellationToken>())
+            .Returns(new StaffMember { Id = _staff1Id, TenantId = _defaultTenantId });
+        _staffRepository
+            .GetByIdAsync(_staff2Id, Arg.Any<CancellationToken>())
+            .Returns(new StaffMember { Id = _staff2Id, TenantId = _defaultTenantId });
+        _staffReader
+            .GetByIdAsync(_defaultTenantId, _staff1Id, Arg.Any<CancellationToken>())
+            .Returns(
+                new StaffSummary(
+                    _staff1Id,
+                    _defaultTenantId,
+                    "Test Staff",
+                    "test@example.com",
+                    true
+                )
+            );
+        _staffReader
+            .GetByIdAsync(_defaultTenantId, _staff2Id, Arg.Any<CancellationToken>())
+            .Returns(
+                new StaffSummary(
+                    _staff2Id,
+                    _defaultTenantId,
+                    "Test Staff",
+                    "test@example.com",
+                    true
+                )
+            );
+        _scopeResolver
+            .HasTenantWideScopeAsync(
+                Arg.Any<Guid>(),
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
+        _scopeResolver
+            .CanAccessBranchAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<Guid>(),
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
         _handler = new UpdateEmploymentRecordCommandHandler(
             _repository,
             _idEncryption,
             _unitOfWork,
             _staffReader,
             _l,
-            _currentUser
+            _currentUser,
+            _staffRepository,
+            _scopeResolver
         );
     }
 
     [Fact]
     public async Task Handle_ShouldReturnSuccess_WhenEntityIsUpdatedSuccessfully()
     {
-        // Arrange -- no tenant context configured, so the StaffMemberId existence/tenant
-        // check is skipped; only the format (TryDecrypt) gate applies.
+        // Arrange
         var id = Guid.NewGuid();
         var existing = new Entity
         {
             Id = id,
+            TenantId = _defaultTenantId,
             StaffMemberId = "stf_1",
             EmploymentType = "FullTime",
             StartDate = new DateTime(2024, 1, 15),
@@ -51,7 +106,6 @@ public sealed class UpdateEmploymentRecordCommandHandlerTests
         };
 
         _idEncryption.TryDecrypt("enc-id").Returns(id);
-        _idEncryption.TryDecrypt("stf_2").Returns(Guid.NewGuid());
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
 
         var command = new UpdateEmploymentRecordCommand(
@@ -132,6 +186,7 @@ public sealed class UpdateEmploymentRecordCommandHandlerTests
         var existing = new Entity
         {
             Id = id,
+            TenantId = _defaultTenantId,
             StaffMemberId = "stf_1",
             EmploymentType = "FullTime",
             StartDate = new DateTime(2024, 1, 15),
@@ -173,11 +228,15 @@ public sealed class UpdateEmploymentRecordCommandHandlerTests
         var existing = new Entity
         {
             Id = id,
+            TenantId = tenantId,
             StaffMemberId = "stf_1",
             EmploymentType = "FullTime",
             StartDate = new DateTime(2024, 1, 15),
         };
         _currentUser.TenantId.Returns(tenantId);
+        _staffRepository
+            .GetByIdAsync(_staff1Id, Arg.Any<CancellationToken>())
+            .Returns(new StaffMember { Id = _staff1Id, TenantId = tenantId });
         _idEncryption.TryDecrypt("enc-id").Returns(id);
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
         _idEncryption.TryDecrypt("stf_foreign").Returns(foreignStaffId);

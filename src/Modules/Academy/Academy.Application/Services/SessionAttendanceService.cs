@@ -6,6 +6,7 @@ using Academy.Application.Security;
 using Academy.Domain.Entities;
 using Academy.Domain.Enums;
 using Core.Application.Abstractions;
+using Core.Application.Abstractions.Personnel;
 using Core.Application.Common;
 using Microsoft.Extensions.Localization;
 
@@ -14,7 +15,7 @@ namespace Academy.Application.Services;
 /// <summary>Coordinates scoped attendance, durable bulk replay and authorized corrections.</summary>
 public sealed class SessionAttendanceService(
     ICurrentUser user,
-    IStaffReader staff,
+    IPersonnelDirectoryReader staff,
     IDateTimeProvider clock,
     ITrainingSessionStore sessions,
     ISessionAttendanceStore attendance,
@@ -309,7 +310,7 @@ public sealed class SessionAttendanceService(
     }
 
     private Task<Guid?> StaffIdAsync(CancellationToken ct) =>
-        staff.GetActiveStaffIdForUserAsync(user.TenantId!.Value, user.Id!.Value, ct);
+        staff.GetActivePersonnelIdForUserAsync(user.TenantId!.Value, user.Id!.Value, ct);
 
     private Result<Mark> ValidateMark(string? status, string? reason)
     {

@@ -181,4 +181,136 @@ public sealed class OverridePriceQuoteCommandHandlerTests
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.Forbidden);
     }
+
+    [Fact]
+    public async Task Handle_GenericNonVenueQuote_OverridesViaBranchScopeWithoutVenueReaders()
+    {
+        var tenantId = Guid.NewGuid();
+        var branchId = Guid.NewGuid();
+        var quoteId = Guid.NewGuid();
+        var now = new DateTime(2026, 9, 18, 9, 0, 0, DateTimeKind.Utc);
+
+        var quotes = Substitute.For<IPriceQuoteRepository>();
+        var quoteLines = Substitute.For<IPriceQuoteLineRepository>();
+        var overrides = Substitute.For<IPriceQuoteOverrideRepository>();
+        var scopeResolver = Substitute.For<IOperationalScopeAccessResolver>();
+        var currentUser = Substitute.For<ICurrentUser>();
+        var ids = Substitute.For<IIdEncryptionService>();
+        var clock = Substitute.For<IDateTimeProvider>();
+        var localizer = Substitute.For<ILocalizer>();
+        currentUser.EffectiveTenantId.Returns(tenantId);
+        currentUser.Id.Returns(Guid.NewGuid());
+        currentUser.HasPermission("catalog-pricing.override-price.manage").Returns(true);
+        ids.TryDecrypt("quote").Returns(quoteId);
+        ids.Encrypt(Arg.Any<Guid>()).Returns(c => c.Arg<Guid>().ToString("N"));
+        clock.UtcNow.Returns(now);
+        localizer[Arg.Any<string>()].Returns("localized");
+
+        quotes
+            .GetByIdAsync(quoteId, Arg.Any<CancellationToken>())
+            .Returns(
+                new PriceQuote
+                {
+                    Id = quoteId,
+                    TenantId = tenantId,
+                    QuoteNumber = "QTE-GEN-1",
+                    OfferingId = Guid.NewGuid(),
+                    SchedulableResourceId = null,
+                    BranchId = branchId,
+                    PartyId = Guid.NewGuid(),
+                    Quantity = 1,
+                    RequestedStartUtc = now.AddDays(1),
+                    RequestedEndUtc = now.AddDays(1).AddHours(1),
+                    CurrencyCode = "USD",
+                    GrandTotal = 120m,
+                    Status = PriceQuoteStatus.Active,
+                    ExpiresAtUtc = now.AddMinutes(30),
+                }
+            );
+        quoteLines.GetByQuoteIdAsync(quoteId, Arg.Any<CancellationToken>()).Returns([]);
+        scopeResolver
+            .CanAccessBranchAsync(tenantId, branchId, ct: Arg.Any<CancellationToken>())
+            .Returns(true);
+
+        var handler = new OverridePriceQuoteCommandHandler(
+            quotes,
+            quoteLines,
+            overrides,
+            new CatalogPricingOperationalScopeGuard(currentUser, scopeResolver),
+            Substitute.For<ICatalogPricingUnitOfWork>(),
+            currentUser,
+            ids,
+            clock,
+            localizer,
+            Substitute.For<ILogger<OverridePriceQuoteCommandHandler>>(),
+            resources: null
+        );
+
+        var result = await handler.Handle(
+            new OverridePriceQuoteCommand("quote", -20m, "Branch credit", "gen-override-key"),
+            CancellationToken.None
+        );
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.OverriddenGrandTotal.Should().Be(100m);
+    }
+
+    [Fact]
+    public async Task Handle_GenericNonVenueQuote_RejectsNullScopeWhenCallerNotTenantWide()
+    {
+        var tenantId = Guid.NewGuid();
+        var quoteId = Guid.NewGuid();
+        var now = new DateTime(2026, 9, 18, 9, 0, 0, DateTimeKind.Utc);
+        var quotes = Substitute.For<IPriceQuoteRepository>();
+        var scopeResolver = Substitute.For<IOperationalScopeAccessResolver>();
+        var currentUser = Substitute.For<ICurrentUser>();
+        var ids = Substitute.For<IIdEncryptionService>();
+        var localizer = Substitute.For<ILocalizer>();
+        currentUser.EffectiveTenantId.Returns(tenantId);
+        currentUser.Id.Returns(Guid.NewGuid());
+        currentUser.HasPermission("catalog-pricing.override-price.manage").Returns(true);
+        ids.TryDecrypt("quote").Returns(quoteId);
+        localizer[Arg.Any<string>()].Returns("localized");
+
+        quotes
+            .GetByIdAsync(quoteId, Arg.Any<CancellationToken>())
+            .Returns(
+                new PriceQuote
+                {
+                    Id = quoteId,
+                    TenantId = tenantId,
+                    QuoteNumber = "QTE-UNSCOPED",
+                    OfferingId = Guid.NewGuid(),
+                    SchedulableResourceId = null,
+                    PartyId = Guid.NewGuid(),
+                    GrandTotal = 50m,
+                    Status = PriceQuoteStatus.Active,
+                    ExpiresAtUtc = now.AddMinutes(30),
+                }
+            );
+        scopeResolver
+            .HasTenantWideScopeAsync(tenantId, ct: Arg.Any<CancellationToken>())
+            .Returns(false);
+
+        var handler = new OverridePriceQuoteCommandHandler(
+            quotes,
+            Substitute.For<IPriceQuoteLineRepository>(),
+            Substitute.For<IPriceQuoteOverrideRepository>(),
+            new CatalogPricingOperationalScopeGuard(currentUser, scopeResolver),
+            Substitute.For<ICatalogPricingUnitOfWork>(),
+            currentUser,
+            ids,
+            Substitute.For<IDateTimeProvider>(),
+            localizer,
+            Substitute.For<ILogger<OverridePriceQuoteCommandHandler>>()
+        );
+
+        var result = await handler.Handle(
+            new OverridePriceQuoteCommand("quote", -5m, "Attempt", "null-scope-key"),
+            CancellationToken.None
+        );
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.NotFound);
+    }
 }

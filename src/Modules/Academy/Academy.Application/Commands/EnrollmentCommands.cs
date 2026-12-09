@@ -1,15 +1,20 @@
 using System.Text.Json;
 using Academy.Application.Abstractions;
 using Academy.Application.DTOs;
+using Academy.Application.Services;
 using Academy.Domain.Entities;
 using Academy.Domain.Enums;
 using Academy.Domain.Policies;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
+using Core.Application.Abstractions.Commercial;
 using Core.Application.Abstractions.Sports;
 using Core.Application.Common;
 using Core.Application.Idempotency;
+using Core.Application.Localization;
+using Core.Domain.Enums;
 using Core.Domain.Utilities;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Academy.Application.Commands;
 
@@ -22,7 +27,9 @@ public sealed record CreateGovernedEnrollmentCommand(
     Guid? PayerPartyId = null,
     Guid? TrialId = null,
     string? Notes = null,
-    string? AgeOverrideJustification = null
+    string? AgeOverrideJustification = null,
+    CommercialSettlementMode? SettlementMode = null,
+    string? ExternalSettlementReference = null
 ) : ICommand<EnrollmentDto>, IRequireFeature, IIdempotentCommand, IHasRestrictableFields
 {
     public string RequiredFeatureName => "Academy.Enabled";
@@ -37,7 +44,8 @@ public sealed class CreateGovernedEnrollmentCommandHandler
     private readonly IAcademyRepository<AcademyAthlete> _athleteRepository;
     private readonly IAcademyRepository<ProgramOffering> _offeringRepository;
     private readonly IAcademyRepository<AcademyTrial> _trialRepository;
-    private readonly ICatalogPricingContract _pricingContract;
+    private readonly ICatalogPricingContract? _pricingContract;
+    private readonly ICommercialCapabilityResolver? _capabilityResolver;
     private readonly IAcademyUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
     private readonly IAcademyRepository<AcademyProgram> _programRepository;
@@ -50,7 +58,7 @@ public sealed class CreateGovernedEnrollmentCommandHandler
         IAcademyRepository<AcademyAthlete> athleteRepository,
         IAcademyRepository<ProgramOffering> offeringRepository,
         IAcademyRepository<AcademyTrial> trialRepository,
-        ICatalogPricingContract pricingContract,
+        ICatalogPricingContract? pricingContract,
         IAcademyUnitOfWork unitOfWork,
         ICurrentUser currentUser,
         IAcademyRepository<AcademyProgram> programRepository,
@@ -58,12 +66,43 @@ public sealed class CreateGovernedEnrollmentCommandHandler
         IAuditService auditService,
         IOperationalScopeAccessResolver scopeResolver
     )
+        : this(
+            enrollmentRepository,
+            athleteRepository,
+            offeringRepository,
+            trialRepository,
+            unitOfWork,
+            currentUser,
+            programRepository,
+            seasonRepository,
+            auditService,
+            scopeResolver,
+            pricingContract,
+            capabilityResolver: null
+        ) { }
+
+    [ActivatorUtilitiesConstructor]
+    public CreateGovernedEnrollmentCommandHandler(
+        IAcademyRepository<AcademyEnrollment> enrollmentRepository,
+        IAcademyRepository<AcademyAthlete> athleteRepository,
+        IAcademyRepository<ProgramOffering> offeringRepository,
+        IAcademyRepository<AcademyTrial> trialRepository,
+        IAcademyUnitOfWork unitOfWork,
+        ICurrentUser currentUser,
+        IAcademyRepository<AcademyProgram> programRepository,
+        IAcademyRepository<AcademySeason> seasonRepository,
+        IAuditService auditService,
+        IOperationalScopeAccessResolver scopeResolver,
+        ICatalogPricingContract? pricingContract = null,
+        ICommercialCapabilityResolver? capabilityResolver = null
+    )
     {
         _enrollmentRepository = enrollmentRepository;
         _athleteRepository = athleteRepository;
         _offeringRepository = offeringRepository;
         _trialRepository = trialRepository;
         _pricingContract = pricingContract;
+        _capabilityResolver = capabilityResolver;
         _unitOfWork = unitOfWork;
         _currentUser = currentUser;
         _programRepository = programRepository;
@@ -246,23 +285,105 @@ public sealed class CreateGovernedEnrollmentCommandHandler
         }
 
         var payerPartyId = request.PayerPartyId ?? athlete.GuardianPartyId ?? athlete.PartyId;
-
-        var quoteValidation = await _pricingContract.ValidateOrResolveQuoteAsync(
+        var capabilities = await EnrollmentCommercialHelper.ResolveCapabilitiesAsync(
             tenantId,
-            request.CatalogPriceId,
-            offering.Id,
-            payerPartyId,
-            request.PriceCurrency,
-            request.PriceAmount,
+            _capabilityResolver,
+            hasCatalogPricingService: _pricingContract is not null,
+            hasFinanceService: true,
             ct
         );
 
-        if (!quoteValidation.IsSuccess)
+        Guid? quoteId;
+        decimal priceAmount;
+        string priceCurrency;
+
+        if (capabilities.CanUseNativeCatalogPricing && _pricingContract is not null)
         {
-            return Result.Failure<EnrollmentDto>(quoteValidation.Error);
+            var quoteValidation = await _pricingContract.ValidateOrResolveQuoteAsync(
+                tenantId,
+                request.CatalogPriceId,
+                offering.Id,
+                payerPartyId,
+                request.PriceCurrency,
+                request.PriceAmount,
+                ct
+            );
+
+            if (!quoteValidation.IsSuccess)
+            {
+                return Result.Failure<EnrollmentDto>(quoteValidation.Error);
+            }
+
+            var quote = quoteValidation.Value;
+            quoteId = quote.QuoteId;
+            priceAmount = quote.GrandTotal;
+            priceCurrency = quote.CurrencyCode;
+        }
+        else
+        {
+            if (request.CatalogPriceId.HasValue)
+            {
+                return Result.Failure<EnrollmentDto>(
+                    Error.Validation(
+                        "CatalogPricingUnavailable",
+                        "CatalogPricing is unavailable or disabled for this tenant; supply an explicit PriceAmount instead of CatalogPriceId."
+                    )
+                );
+            }
+
+            priceAmount = request.PriceAmount ?? 0m;
+            if (priceAmount < 0m)
+            {
+                return Result.Failure<EnrollmentDto>(
+                    Error.Validation(ErrorCodes.Range, "Price amount cannot be negative.")
+                );
+            }
+
+            quoteId = null;
+            priceCurrency = string.IsNullOrWhiteSpace(request.PriceCurrency)
+                ? "SAR"
+                : request.PriceCurrency.Trim().ToUpperInvariant();
         }
 
-        var quote = quoteValidation.Value;
+        var modeResult = await EnrollmentCommercialHelper.ResolveSettlementModeAsync(
+            capabilities,
+            _capabilityResolver,
+            request.SettlementMode,
+            priceAmount,
+            ct
+        );
+        if (!modeResult.IsSuccess)
+        {
+            return Result.Failure<EnrollmentDto>(modeResult.Error);
+        }
+
+        var settlementMode = modeResult.Value;
+        var trimmedExternalRef = string.IsNullOrWhiteSpace(request.ExternalSettlementReference)
+            ? null
+            : request.ExternalSettlementReference.Trim();
+
+        if (trimmedExternalRef is not null)
+        {
+            if (settlementMode != CommercialSettlementMode.ExternalSettlement)
+            {
+                return Result.Failure<EnrollmentDto>(
+                    Error.Validation(
+                        "ExternalSettlementReferenceNotAllowed",
+                        "ExternalSettlementReference is only permitted when SettlementMode is ExternalSettlement."
+                    )
+                );
+            }
+
+            if (trimmedExternalRef.Length > 200)
+            {
+                return Result.Failure<EnrollmentDto>(
+                    Error.Validation(
+                        ErrorCodes.MaxLength,
+                        "External settlement reference cannot exceed 200 characters."
+                    )
+                );
+            }
+        }
 
         if (offering.EnrolledCount >= offering.MaxCapacity)
         {
@@ -306,13 +427,29 @@ public sealed class CreateGovernedEnrollmentCommandHandler
             TrialId = request.TrialId,
             EnrollmentDate = today,
             Status = EnrollmentStatus.PendingFinance,
-            CatalogPriceId = quote.QuoteId,
-            PriceAmount = quote.GrandTotal,
-            PriceCurrency = quote.CurrencyCode,
+            CatalogPriceId = quoteId,
+            PriceAmount = priceAmount,
+            PriceCurrency = priceCurrency,
             BillingStatus = BillingStatus.Unbilled,
             Notes = request.Notes?.Trim(),
             IsAgeOverride = isAgeOverride,
         };
+
+        enrollment.EstablishCommercialCommitment(
+            settlementMode,
+            athlete.PartyId,
+            payerPartyId,
+            offering.BranchId,
+            siteId: null,
+            departmentId: null,
+            priceCurrency,
+            priceAmount,
+            request.IdempotencyKey
+                ?? EnrollmentCommercialHelper.FormatSourceReference(enrollment.Id),
+            trimmedExternalRef,
+            _currentUser.Id,
+            DateTime.UtcNow
+        );
 
         await _enrollmentRepository.AddAsync(enrollment, ct);
 
@@ -330,31 +467,9 @@ public sealed class CreateGovernedEnrollmentCommandHandler
             );
         }
 
-        var dto = new EnrollmentDto(
-            enrollment.Id,
-            enrollment.AthleteId,
-            $"{athlete.FirstNameEn} {athlete.LastNameEn}",
-            $"{athlete.FirstNameAr} {athlete.LastNameAr}",
-            enrollment.OfferingId,
-            offering.NameEn,
-            offering.NameAr,
-            enrollment.EnrollmentDate,
-            enrollment.Status.ToString(),
-            enrollment.CatalogPriceId,
-            enrollment.PriceAmount,
-            enrollment.PriceCurrency,
-            enrollment.BillingStatus.ToString(),
-            enrollment.FinanceInvoiceReference,
-            enrollment.Notes,
-            enrollment.PayerPartyId,
-            enrollment.TrialId,
-            athlete.DateOfBirth,
-            AgePolicy.ExactAge(athlete.DateOfBirth, today),
-            competitionAgeValue,
-            enrollment.IsAgeOverride
+        return Result<EnrollmentDto>.Success(
+            EnrollmentCommercialHelper.ToDto(enrollment, athlete, offering, competitionAgeValue)
         );
-
-        return Result<EnrollmentDto>.Success(dto);
     }
 }
 
@@ -374,7 +489,8 @@ public sealed class HandoffEnrollmentToFinanceCommandHandler
     private readonly IAcademyRepository<AcademyEnrollment> _enrollmentRepository;
     private readonly IAcademyRepository<AcademyAthlete> _athleteRepository;
     private readonly IAcademyRepository<ProgramOffering> _offeringRepository;
-    private readonly IFinanceContract _financeContract;
+    private readonly IFinanceContract? _financeContract;
+    private readonly ICommercialCapabilityResolver? _capabilityResolver;
     private readonly IAcademyUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
     private readonly IOperationalScopeAccessResolver _scopeResolver;
@@ -383,16 +499,39 @@ public sealed class HandoffEnrollmentToFinanceCommandHandler
         IAcademyRepository<AcademyEnrollment> enrollmentRepository,
         IAcademyRepository<AcademyAthlete> athleteRepository,
         IAcademyRepository<ProgramOffering> offeringRepository,
-        IFinanceContract financeContract,
+        IFinanceContract? financeContract,
         IAcademyUnitOfWork unitOfWork,
         ICurrentUser currentUser,
         IOperationalScopeAccessResolver scopeResolver
+    )
+        : this(
+            enrollmentRepository,
+            athleteRepository,
+            offeringRepository,
+            unitOfWork,
+            currentUser,
+            scopeResolver,
+            financeContract,
+            capabilityResolver: null
+        ) { }
+
+    [ActivatorUtilitiesConstructor]
+    public HandoffEnrollmentToFinanceCommandHandler(
+        IAcademyRepository<AcademyEnrollment> enrollmentRepository,
+        IAcademyRepository<AcademyAthlete> athleteRepository,
+        IAcademyRepository<ProgramOffering> offeringRepository,
+        IAcademyUnitOfWork unitOfWork,
+        ICurrentUser currentUser,
+        IOperationalScopeAccessResolver scopeResolver,
+        IFinanceContract? financeContract = null,
+        ICommercialCapabilityResolver? capabilityResolver = null
     )
     {
         _enrollmentRepository = enrollmentRepository;
         _athleteRepository = athleteRepository;
         _offeringRepository = offeringRepository;
         _financeContract = financeContract;
+        _capabilityResolver = capabilityResolver;
         _unitOfWork = unitOfWork;
         _currentUser = currentUser;
         _scopeResolver = scopeResolver;
@@ -454,6 +593,34 @@ public sealed class HandoffEnrollmentToFinanceCommandHandler
             return Result.Failure<EnrollmentDto>(Error.NotFound("Athlete not found."));
         }
 
+        if (enrollment.SettlementMode != CommercialSettlementMode.NativeFinance)
+        {
+            return Result.Failure<EnrollmentDto>(
+                Error.Validation(
+                    "SettlementModeNotNativeFinance",
+                    $"Enrollment uses '{enrollment.SettlementMode}' settlement and cannot be handed off to native Finance billing."
+                )
+            );
+        }
+
+        var capabilities = await EnrollmentCommercialHelper.ResolveCapabilitiesAsync(
+            tenantId,
+            _capabilityResolver,
+            hasCatalogPricingService: true,
+            hasFinanceService: _financeContract is not null,
+            ct
+        );
+
+        if (!capabilities.CanUseNativeFinance || _financeContract is null)
+        {
+            return Result.Failure<EnrollmentDto>(
+                Error.Validation(
+                    "FinanceUnavailable",
+                    "Native Finance billing is unavailable or disabled for this tenant."
+                )
+            );
+        }
+
         var payerPartyId = request.PayerPartyId
             ?? enrollment.PayerPartyId
             ?? athlete.GuardianPartyId
@@ -463,7 +630,7 @@ public sealed class HandoffEnrollmentToFinanceCommandHandler
             enrollment.PayerPartyId = request.PayerPartyId;
         }
 
-        var idempotencyKey = $"enrollment_{enrollment.Id}";
+        var idempotencyKey = EnrollmentCommercialHelper.FormatSourceReference(enrollment.Id);
 
         var invoiceResult = await _financeContract.CreateEnrollmentInvoiceAsync(
             tenantId,
@@ -497,31 +664,9 @@ public sealed class HandoffEnrollmentToFinanceCommandHandler
         _enrollmentRepository.Update(enrollment);
         await _unitOfWork.SaveChangesAsync(ct);
 
-        var dto = new EnrollmentDto(
-            enrollment.Id,
-            enrollment.AthleteId,
-            $"{athlete.FirstNameEn} {athlete.LastNameEn}",
-            $"{athlete.FirstNameAr} {athlete.LastNameAr}",
-            enrollment.OfferingId,
-            offering.NameEn,
-            offering.NameAr,
-            enrollment.EnrollmentDate,
-            enrollment.Status.ToString(),
-            enrollment.CatalogPriceId,
-            enrollment.PriceAmount,
-            enrollment.PriceCurrency,
-            enrollment.BillingStatus.ToString(),
-            enrollment.FinanceInvoiceReference,
-            enrollment.Notes,
-            enrollment.PayerPartyId,
-            enrollment.TrialId,
-            athlete.DateOfBirth,
-            AgePolicy.ExactAge(athlete.DateOfBirth, DateOnly.FromDateTime(DateTime.UtcNow)),
-            null,
-            enrollment.IsAgeOverride
+        return Result<EnrollmentDto>.Success(
+            EnrollmentCommercialHelper.ToDto(enrollment, athlete, offering)
         );
-
-        return Result<EnrollmentDto>.Success(dto);
     }
 }
 
@@ -623,10 +768,21 @@ public sealed class ActivateEnrollmentCommandHandler
             }
         }
 
-        if (
-            enrollment.BillingStatus != BillingStatus.Paid
-            && enrollment.BillingStatus != BillingStatus.Waived
-        )
+        var canActivateWithoutFinancePayment =
+            enrollment.BillingStatus == BillingStatus.Paid
+            || enrollment.BillingStatus == BillingStatus.Waived
+            || (
+                enrollment.SettlementMode == CommercialSettlementMode.FreeNonCommercial
+                && enrollment.PriceAmount == 0m
+            )
+            || (
+                enrollment.SettlementMode == CommercialSettlementMode.ExternalSettlement
+                && enrollment.ExternalSettlementStatus
+                    == ExternalSettlementStatus.ExternallyConfirmed
+                && !string.IsNullOrWhiteSpace(enrollment.ExternalSettlementReference)
+            );
+
+        if (!canActivateWithoutFinancePayment)
         {
             var hasExceptionReason = !string.IsNullOrWhiteSpace(request.CommercialExceptionReason);
             var hasJustification = !string.IsNullOrWhiteSpace(
@@ -641,6 +797,16 @@ public sealed class ActivateEnrollmentCommandHandler
                         Error.Validation(
                             "CommercialExceptionRequired",
                             "Activation of an unpaid invoiced enrollment requires an explicit commercial exception reason and justification."
+                        )
+                    );
+                }
+
+                if (enrollment.SettlementMode == CommercialSettlementMode.ExternalSettlement)
+                {
+                    return Result.Failure<EnrollmentDto>(
+                        Error.Validation(
+                            "ExternalSettlementConfirmationRequired",
+                            "Activation of an externally settled enrollment requires a confirmed external settlement reference or an authorized commercial waiver."
                         )
                     );
                 }
@@ -734,33 +900,9 @@ public sealed class ActivateEnrollmentCommandHandler
 
         await _unitOfWork.SaveChangesAsync(ct);
 
-        var dto = new EnrollmentDto(
-            enrollment.Id,
-            enrollment.AthleteId,
-            athlete != null ? $"{athlete.FirstNameEn} {athlete.LastNameEn}" : null,
-            athlete != null ? $"{athlete.FirstNameAr} {athlete.LastNameAr}" : null,
-            enrollment.OfferingId,
-            offering.NameEn,
-            offering.NameAr,
-            enrollment.EnrollmentDate,
-            enrollment.Status.ToString(),
-            enrollment.CatalogPriceId,
-            enrollment.PriceAmount,
-            enrollment.PriceCurrency,
-            enrollment.BillingStatus.ToString(),
-            enrollment.FinanceInvoiceReference,
-            enrollment.Notes,
-            enrollment.PayerPartyId,
-            enrollment.TrialId,
-            athlete?.DateOfBirth,
-            athlete != null
-                ? AgePolicy.ExactAge(athlete.DateOfBirth, DateOnly.FromDateTime(DateTime.UtcNow))
-                : null,
-            null,
-            enrollment.IsAgeOverride
+        return Result<EnrollmentDto>.Success(
+            EnrollmentCommercialHelper.ToDto(enrollment, athlete, offering)
         );
-
-        return Result<EnrollmentDto>.Success(dto);
     }
 }
 
@@ -926,34 +1068,7 @@ public sealed class WithdrawEnrollmentCommandHandler
         await _unitOfWork.SaveChangesAsync(ct);
 
         return Result<EnrollmentDto>.Success(
-            new EnrollmentDto(
-                enrollment.Id,
-                enrollment.AthleteId,
-                athlete != null ? $"{athlete.FirstNameEn} {athlete.LastNameEn}" : null,
-                athlete != null ? $"{athlete.FirstNameAr} {athlete.LastNameAr}" : null,
-                enrollment.OfferingId,
-                offering.NameEn,
-                offering.NameAr,
-                enrollment.EnrollmentDate,
-                enrollment.Status.ToString(),
-                enrollment.CatalogPriceId,
-                enrollment.PriceAmount,
-                enrollment.PriceCurrency,
-                enrollment.BillingStatus.ToString(),
-                enrollment.FinanceInvoiceReference,
-                enrollment.Notes,
-                enrollment.PayerPartyId,
-                enrollment.TrialId,
-                athlete?.DateOfBirth,
-                athlete != null
-                    ? AgePolicy.ExactAge(
-                        athlete.DateOfBirth,
-                        DateOnly.FromDateTime(DateTime.UtcNow)
-                    )
-                    : null,
-                null,
-                enrollment.IsAgeOverride
-            )
+            EnrollmentCommercialHelper.ToDto(enrollment, athlete, offering)
         );
     }
 }

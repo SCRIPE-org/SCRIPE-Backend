@@ -152,4 +152,37 @@ public interface IStaffMemberRepository : IRepository<StaffMember, Guid>
         IEnumerable<Guid> ids,
         CancellationToken ct = default
     );
+
+    /// <summary>
+    /// Returns distinct non-empty <c>(TenantId, HomeBranchId)</c> pairs across the specified lookup-scoped
+    /// tenants for operational branch filtering.
+    /// </summary>
+    Task<IReadOnlyList<(Guid TenantId, Guid BranchId)>> GetLookupDistinctBranchPairsAsync(
+        IReadOnlyCollection<Guid> tenantIds,
+        CancellationToken ct = default
+    ) =>
+        Task.FromResult<IReadOnlyList<(Guid TenantId, Guid BranchId)>>(
+            Array.Empty<(Guid TenantId, Guid BranchId)>()
+        );
+
+    /// <summary>
+    /// Lookup-specific page pushing both tenant scope and operational branch scope down into SQL
+    /// before search, count, sort, and pagination.
+    /// </summary>
+    Task<(IReadOnlyList<StaffMember> Items, int TotalCount)> GetLookupPagedOperationalScopedAsync(
+        int page,
+        int pageSize,
+        string? search,
+        string? sortBy,
+        string? sortDirection,
+        IReadOnlyCollection<Guid> tenantWideIds,
+        IReadOnlyCollection<Guid> restrictedTenantIds,
+        IReadOnlyCollection<Guid> allowedBranchIds,
+        bool includePlatformRows,
+        IReadOnlyList<string>? emailSearchAliases = null,
+        CancellationToken ct = default
+    ) =>
+        Task.FromResult<(IReadOnlyList<StaffMember> Items, int TotalCount)>(
+            (Array.Empty<StaffMember>(), 0)
+        );
 }

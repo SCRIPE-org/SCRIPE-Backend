@@ -35,9 +35,10 @@ public class VenueOperationalScopeGuard
 
     /// <summary>
     /// Uses NotFound for an inaccessible target so a direct ID call cannot distinguish a
-    /// same-tenant-but-out-of-scope resource from an absent one.
+    /// same-tenant-but-out-of-scope resource from an absent one. Passes <see cref="SchedulableResource.Id"/>
+    /// as the canonical resource coordinate alongside its Facility/Site coordinates (OSEC-06).
     /// </summary>
-    public virtual async Task<Result> EnsureCanAccessAsync(
+    public virtual Task<Result> EnsureCanAccessAsync(
         SchedulableResource resource,
         CancellationToken ct = default
     )
@@ -47,12 +48,14 @@ public class VenueOperationalScopeGuard
             || resource.TenantId != _currentUser.EffectiveTenantId.Value
         )
         {
-            return NotFound();
+            return Task.FromResult(NotFound());
         }
 
-        return await EnsureCanAccessFacilityProfileAsync(
+        Guid? schedulableResourceId = resource.Id != Guid.Empty ? resource.Id : null;
+        return EnsureCanAccessTargetAsync(
             _currentUser.EffectiveTenantId.Value,
             resource.FacilityResourceProfileId,
+            schedulableResourceId,
             ct
         );
     }
@@ -60,10 +63,23 @@ public class VenueOperationalScopeGuard
     /// <summary>
     /// Resolves a Facility Operations resource profile to its authoritative Site/Facility path.
     /// </summary>
-    public virtual async Task<Result> EnsureCanAccessFacilityProfileAsync(
+    public virtual Task<Result> EnsureCanAccessFacilityProfileAsync(
         Guid tenantId,
         Guid facilityResourceProfileId,
         CancellationToken ct = default
+    ) =>
+        EnsureCanAccessTargetAsync(
+            tenantId,
+            facilityResourceProfileId,
+            schedulableResourceId: null,
+            ct
+        );
+
+    private async Task<Result> EnsureCanAccessTargetAsync(
+        Guid tenantId,
+        Guid facilityResourceProfileId,
+        Guid? schedulableResourceId,
+        CancellationToken ct
     )
     {
         var profile = await _profiles.GetByIdAsync(tenantId, facilityResourceProfileId, ct);
@@ -81,7 +97,7 @@ public class VenueOperationalScopeGuard
             new OperationalScopeTarget(
                 profile.Value.SiteId,
                 profile.Value.FacilityId,
-                facilityResourceProfileId
+                schedulableResourceId ?? facilityResourceProfileId
             ),
             ct
         );

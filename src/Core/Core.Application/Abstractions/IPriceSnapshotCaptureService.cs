@@ -16,7 +16,13 @@ public sealed record PriceSnapshotCaptureRequest(
     DateTime RequestedStartUtc,
     DateTime RequestedEndUtc,
     string IdempotencyKey,
-    Guid? ActorId
+    Guid? ActorId,
+    Guid? BranchId = null,
+    Guid? SiteId = null,
+    Guid? DepartmentId = null,
+    Guid? FacilityResourceProfileId = null,
+    string? SourceEntityTypeKey = null,
+    Guid? SourceEntityId = null
 );
 
 /// <summary>
@@ -37,7 +43,13 @@ public sealed record ConfirmedPriceSnapshotSummary(
     Guid PayerPartyId,
     string CurrencyCode,
     decimal GrandTotal,
-    bool IsBound
+    bool IsBound,
+    Guid? BranchId = null,
+    Guid? SiteId = null,
+    Guid? DepartmentId = null,
+    Guid? FacilityResourceProfileId = null,
+    string? SourceEntityTypeKey = null,
+    Guid? SourceEntityId = null
 );
 
 /// <summary>
@@ -51,6 +63,7 @@ public enum CommercialSnapshotLineKind
     Tax = 2,
     RoundingAdjustment = 3,
     Fee = 4,
+    ManualAdjustment = 5,
 }
 
 /// <summary>One immutable line from a bound commercial snapshot.</summary>

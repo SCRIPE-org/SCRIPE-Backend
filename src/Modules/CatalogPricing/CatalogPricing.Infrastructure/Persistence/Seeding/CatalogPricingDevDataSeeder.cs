@@ -11,7 +11,7 @@ namespace CatalogPricing.Infrastructure.Persistence.Seeding;
 /// Seeds tax categories, catalog items, price books, published versions, price entries,
 /// offerings, and resource rental configurations linked to Venue schedulable resources.
 /// </summary>
-public class CatalogPricingDevDataSeeder : IModuleDevDataSeeder
+public partial class CatalogPricingDevDataSeeder : IModuleDevDataSeeder
 {
     public string ModuleName => "CatalogPricing";
     public int Order => 80;
@@ -512,6 +512,8 @@ public class CatalogPricingDevDataSeeder : IModuleDevDataSeeder
                 }
             }
         }
+
+        await SeedEnterpriseOfferingsAsync(context, logger, ct);
 
         logger.LogInformation("CatalogPricing dev data seeding complete ✅");
     }

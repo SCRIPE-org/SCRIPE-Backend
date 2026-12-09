@@ -260,7 +260,7 @@ public class DataScopeService : IDataScopeService
             "own" => DataScope.Own,
             "hierarchy" => DataScope.Hierarchy,
             "context_tenant" => DataScope.ContextTenant,
-            _ => DataScope.OwnTenant, // Safe default instead of returning unknown value
+            _ => DataScope.Own, // Fail closed on unrecognized scope strings instead of widening to own_tenant
         };
     }
 }

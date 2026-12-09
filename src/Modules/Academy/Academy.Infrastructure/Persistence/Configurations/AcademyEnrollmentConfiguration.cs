@@ -1,4 +1,5 @@
 using Academy.Domain.Entities;
+using Core.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -10,6 +11,7 @@ public sealed class AcademyEnrollmentConfiguration : IEntityTypeConfiguration<Ac
     {
         builder.ToTable("Enrollments");
         builder.HasKey(e => e.Id);
+        builder.Ignore(e => e.DomainEvents);
 
         builder.Property(e => e.PriceCurrency).IsRequired().HasMaxLength(10);
         builder.Property(e => e.PriceAmount).HasPrecision(18, 2);
@@ -18,6 +20,18 @@ public sealed class AcademyEnrollmentConfiguration : IEntityTypeConfiguration<Ac
         builder.Property(e => e.TrialId);
         builder.Property(e => e.Notes).HasMaxLength(1000);
         builder.Property(e => e.IsAgeOverride).IsRequired().HasDefaultValue(false);
+
+        builder
+            .Property(e => e.SettlementMode)
+            .IsRequired()
+            .HasDefaultValue(CommercialSettlementMode.NativeFinance);
+        builder
+            .Property(e => e.ExternalSettlementStatus)
+            .IsRequired()
+            .HasDefaultValue(ExternalSettlementStatus.NotApplicable);
+        builder.Property(e => e.ExternalSettlementReference).HasMaxLength(200);
+        builder.Property(e => e.ExternalSettlementConfirmedAtUtc);
+        builder.Property(e => e.ExternalSettlementConfirmedByActorId);
 
         builder
             .HasIndex(e => new

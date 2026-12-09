@@ -57,7 +57,7 @@ public static class EditionSeeder
         var loggerFactory = scope.ServiceProvider.GetRequiredService<ILoggerFactory>();
         var logger = loggerFactory.CreateLogger("EditionSeeder");
 
-        // ── 1. Upsert Sovereign Sports & Venue Operations Category ────────────
+        // ── 1. Upsert Categories (Sports Operations & Neutral General Enterprise) ──
         var sportsCategory = await UpsertCategoryAsync(
             categoryRepo,
             "sports",
@@ -67,6 +67,16 @@ public static class EditionSeeder
             "Facility booking, resource scheduling, multi-sport academy, and venue operations.",
             descriptionAr: "حجز المنشآت، جدولة الموارد، الأكاديميات الرياضية، وعمليات الأندية والملاعب.",
             sortOrder: 0
+        );
+        var generalCategory = await UpsertCategoryAsync(
+            categoryRepo,
+            "general",
+            "General Business",
+            "الأعمال العامة والمؤسسات",
+            iconKey: "briefcase",
+            "Modular enterprise operations, CRM, HR, compliance, and commercial finance without sports dependencies.",
+            descriptionAr: "إدارة المؤسسات، علاقات العملاء، الموارد البشرية، الامتثال، والفوترة التجارية المعيارية.",
+            sortOrder: 1
         );
         await unitOfWork.SaveChangesAsync();
 
@@ -178,6 +188,56 @@ public static class EditionSeeder
         else
             updated++;
 
+        var (eCore, cCore) = await UpsertEditionAsync(
+            editionRepo,
+            unitOfWork,
+            name: "enterprise-core",
+            displayNameEn: "Enterprise Core",
+            displayNameAr: "المؤسسات الأساسي",
+            tagline: "Modular CRM, organization, workforce, compliance, and analytics without sports dependencies",
+            description: "Domain-neutral enterprise suite combining Identity, OrganizationCore, PartyKernel, CRM, HRMS, WorkManagement, CustomFields, Compliance, Analytics, and DataTransfer.",
+            tierLevel: 1,
+            category: generalCategory,
+            allowMonthly: false,
+            allowYearly: false,
+            allowLifetime: false,
+            allowTrial: false,
+            isSelfService: false,
+            isContactSalesOnly: true,
+            recommendationLabels: null,
+            features: GetEnterpriseCoreFeatureValues(featureByName),
+            pruneOrphans: pruneOrphans
+        );
+        if (cCore)
+            created++;
+        else
+            updated++;
+
+        var (eCommerce, cCommerce) = await UpsertEditionAsync(
+            editionRepo,
+            unitOfWork,
+            name: "enterprise-commerce",
+            displayNameEn: "Enterprise Commerce",
+            displayNameAr: "المؤسسات التجاري",
+            tagline: "Full enterprise operations plus CatalogPricing and Finance without venue or sports packs",
+            description: "Neutral commercial edition adding CatalogPricing and multi-branch Finance billing on top of Enterprise Core with zero Venue, Academy, or SportsCore requirements.",
+            tierLevel: 2,
+            category: generalCategory,
+            allowMonthly: false,
+            allowYearly: false,
+            allowLifetime: false,
+            allowTrial: false,
+            isSelfService: false,
+            isContactSalesOnly: true,
+            recommendationLabels: null,
+            features: GetEnterpriseCommerceFeatureValues(featureByName),
+            pruneOrphans: pruneOrphans
+        );
+        if (cCommerce)
+            created++;
+        else
+            updated++;
+
         var (_, cInternal) = await UpsertEditionAsync(
             editionRepo,
             unitOfWork,
@@ -264,10 +324,11 @@ public static class EditionSeeder
             }
         }
 
-        // ── 5. Set FallbackEditionId (Pro/Ultra/Enterprise → Starter within sports category) ──
+        // ── 5. Set FallbackEditionId (Sports → Starter; Commerce → Enterprise Core) ──
         await SetFallbackAsync(editionRepo, unitOfWork, sPro, sStarter);
         await SetFallbackAsync(editionRepo, unitOfWork, sUltra, sStarter);
         await SetFallbackAsync(editionRepo, unitOfWork, sEnterprise, sStarter);
+        await SetFallbackAsync(editionRepo, unitOfWork, eCommerce, eCore);
         await unitOfWork.SaveChangesAsync();
 
         // ── 6. Upsert prices for Pro ($49) and Ultra ($149) ───────────────────
@@ -369,9 +430,8 @@ public static class EditionSeeder
         await unitOfWork.SaveChangesAsync();
 
         logger.LogInformation(
-            "EditionSeeder: complete — {Created} created, {Updated} updated (4 sports editions + internal edition). "
-                + "Sports: Starter/Pro/Ultra/Enterprise; Internal: scripe-internal. "
-                + "Prices seeded: USD, EUR, SAR, EGP.",
+            "EditionSeeder: complete — {Created} created, {Updated} updated (4 sports + 2 neutral enterprise + internal edition). "
+                + "Sports: Starter/Pro/Ultra/Enterprise; Neutral Enterprise (contact-sales): Core/Commerce; Internal: scripe-internal.",
             created,
             updated
         );
@@ -525,7 +585,11 @@ public static class EditionSeeder
             {
                 var desiredIds = features.Select(f => f.FeatureId).ToHashSet();
                 var now = DateTime.UtcNow;
-                foreach (var orphanEf in tracked.Features.Where(ef => !ef.IsDeleted && !desiredIds.Contains(ef.FeatureId)))
+                foreach (
+                    var orphanEf in tracked.Features.Where(ef =>
+                        !ef.IsDeleted && !desiredIds.Contains(ef.FeatureId)
+                    )
+                )
                 {
                     orphanEf.IsActive = false;
                     orphanEf.IsDeleted = true;
@@ -856,6 +920,94 @@ public static class EditionSeeder
         };
         return BuildFeatures(features, values, labels, highlights);
     }
+
+    // ── Neutral Enterprise feature sets (non-sports, composable commerce) ─────
+
+    /// <summary>
+    /// Builds the domain-neutral <c>enterprise-core</c> feature matrix: enables horizontal
+    /// operations (CRM, OrganizationCore, PartyKernel, HRMS, WorkManagement, CustomFields,
+    /// Compliance, Analytics, DataTransfer) with Venue, Academy, SportsCore, CatalogPricing,
+    /// and Finance disabled.
+    /// </summary>
+    public static List<EditionFeature> GetEnterpriseCoreFeatureValues(
+        Dictionary<string, Feature> features
+    )
+    {
+        var values = CreateNeutralEnterpriseCoreOverrides();
+        var (labels, highlights) = CreateNeutralEnterpriseDisplayMetadata();
+        return BuildFeatures(features, values, labels, highlights);
+    }
+
+    /// <summary>
+    /// Builds the domain-neutral <c>enterprise-commerce</c> feature matrix: extends
+    /// <c>enterprise-core</c> with CatalogPricing and Finance enabled while keeping Venue,
+    /// Academy, and SportsCore disabled.
+    /// </summary>
+    public static List<EditionFeature> GetEnterpriseCommerceFeatureValues(
+        Dictionary<string, Feature> features
+    )
+    {
+        var values = CreateNeutralEnterpriseCoreOverrides();
+        values["CatalogPricing.Enabled"] = "true";
+        values["CatalogPricing.DynamicRules.Enabled"] = "true";
+        values["CatalogPricing.TaxesDiscounts.Enabled"] = "true";
+        values["Finance.Enabled"] = "true";
+        values["Finance.OnlineGateways.Enabled"] = "true";
+        var (labels, highlights) = CreateNeutralEnterpriseDisplayMetadata();
+        return BuildFeatures(features, values, labels, highlights);
+    }
+
+    private static Dictionary<string, string> CreateNeutralEnterpriseCoreOverrides()
+    {
+        var values = GetEnterpriseFeatureOverrides();
+        values["Venue.Enabled"] = "false";
+        values["Venue.AdvancedPricing.Enabled"] = "false";
+        values["Venue.OnlinePayments.Enabled"] = "false";
+        values["Venue.SplitBilling.Enabled"] = "false";
+        values["Venue.CustomForms.Enabled"] = "false";
+        values["Venue.GuestExperience.Enabled"] = "false";
+        values["Venue.MaxFacilities"] = "0";
+        values["Venue.MaxBookableResources"] = "0";
+        values["Venue.MaxReservationsPerMonth"] = "0";
+        values["Venue.MaxActiveHolds"] = "0";
+        values["Venue.MaxBookingDaysInAdvance"] = "0";
+        values["Academy.Enabled"] = "false";
+        values["Academy.MaxAthletes"] = "0";
+        values["Academy.MaxPrograms"] = "0";
+        values["Academy.MaxTrainingGroups"] = "0";
+        values["SportsCore.Enabled"] = "false";
+        values["FootballIntelligence.Enabled"] = "false";
+        values["FootballIntelligence.MaxEvaluationTemplates"] = "0";
+        values["FootballIntelligence.MaxActivePositionTrials"] = "0";
+        values["CatalogPricing.Enabled"] = "false";
+        values["CatalogPricing.DynamicRules.Enabled"] = "false";
+        values["CatalogPricing.TaxesDiscounts.Enabled"] = "false";
+        values["Finance.Enabled"] = "false";
+        values["Finance.OnlineGateways.Enabled"] = "false";
+        return values;
+    }
+
+    private static (
+        Dictionary<string, (string En, string Ar)> Labels,
+        Dictionary<string, int> Highlights
+    ) CreateNeutralEnterpriseDisplayMetadata() =>
+        (
+            new Dictionary<string, (string En, string Ar)>
+            {
+                ["Identity.Admins.MaxPerTenant"] = ("Unlimited Admins", "مسؤولون بلا حدود"),
+                ["OrganizationCore.Branches.MaxPerTenant"] = (
+                    "Unlimited Branches",
+                    "فروع بلا حدود"
+                ),
+                ["CRM.MaxLeads"] = ("Unlimited CRM Leads", "عملاء محتملون بلا حدود"),
+            },
+            new Dictionary<string, int>
+            {
+                ["Identity.Admins.MaxPerTenant"] = 1,
+                ["OrganizationCore.Branches.MaxPerTenant"] = 2,
+                ["CRM.MaxLeads"] = 3,
+            }
+        );
 
     /// <summary>
     /// Builds the internal sovereign edition matrix (<c>scripe-internal</c>):
@@ -2214,13 +2366,64 @@ public static class EditionSeeder
         Func<Dictionary<string, Feature>, List<EditionFeature>> BuildFeatureValues
     );
 
-    /// <summary>Returns the canonical 5 system editions declared by the platform.</summary>
+    /// <summary>Returns the canonical 7 system editions declared by the platform.</summary>
     public static IReadOnlyList<SystemEditionSpec> GetSystemEditionSpecs() =>
         [
-            new("sports-starter", "Club Starter", "نادي أساسي", 0, EditionScope.Commercial, GetSportsStarterFeatureValues),
-            new("sports-pro", "Club Pro", "نادي متقدم", 1, EditionScope.Commercial, GetSportsProFeatureValues),
-            new("sports-ultra", "Arena Ultra", "أرينا الترا", 2, EditionScope.Commercial, GetSportsUltraFeatureValues),
-            new("sports-enterprise", "Enterprise Stadium", "ستاديوم المؤسسات", 3, EditionScope.Commercial, GetSportsEnterpriseFeatureValues),
-            new(InternalTenantConstants.ScripeInternalEditionName, "SCRIPE Internal", "اشتراك سكرايب الداخلي", 99, EditionScope.Internal, GetInternalSovereignFeatureValues),
+            new(
+                "sports-starter",
+                "Club Starter",
+                "نادي أساسي",
+                0,
+                EditionScope.Commercial,
+                GetSportsStarterFeatureValues
+            ),
+            new(
+                "sports-pro",
+                "Club Pro",
+                "نادي متقدم",
+                1,
+                EditionScope.Commercial,
+                GetSportsProFeatureValues
+            ),
+            new(
+                "sports-ultra",
+                "Arena Ultra",
+                "أرينا الترا",
+                2,
+                EditionScope.Commercial,
+                GetSportsUltraFeatureValues
+            ),
+            new(
+                "sports-enterprise",
+                "Enterprise Stadium",
+                "ستاديوم المؤسسات",
+                3,
+                EditionScope.Commercial,
+                GetSportsEnterpriseFeatureValues
+            ),
+            new(
+                "enterprise-core",
+                "Enterprise Core",
+                "المؤسسات الأساسي",
+                1,
+                EditionScope.Commercial,
+                GetEnterpriseCoreFeatureValues
+            ),
+            new(
+                "enterprise-commerce",
+                "Enterprise Commerce",
+                "المؤسسات التجاري",
+                2,
+                EditionScope.Commercial,
+                GetEnterpriseCommerceFeatureValues
+            ),
+            new(
+                InternalTenantConstants.ScripeInternalEditionName,
+                "SCRIPE Internal",
+                "اشتراك سكرايب الداخلي",
+                99,
+                EditionScope.Internal,
+                GetInternalSovereignFeatureValues
+            ),
         ];
 }

@@ -1,5 +1,7 @@
 using Core.Application.Abstractions;
+using Identity.Application.DTOs.Account;
 using Identity.Application.Queries.Account;
+using Identity.Application.Services;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 using NSubstitute;
@@ -228,9 +230,132 @@ public sealed class AccountPlanCapabilityTests
         Assert.Contains(caps, c =>
             c.ModuleName == "Analytics" && c.AccessState == "AllowedAndActive"
         );
+        Assert.Contains(caps, c =>
+            c.ModuleName == "OrganizationCore" && c.AccessState == "LockedUpgradeRequired"
+        );
+        Assert.Contains(caps, c =>
+            c.ModuleName == "Finance" && c.AccessState == "LockedUpgradeRequired"
+        );
+        Assert.Contains(caps, c =>
+            c.ModuleName == "CatalogPricing" && c.AccessState == "LockedUpgradeRequired"
+        );
+        Assert.Contains(caps, c =>
+            c.ModuleName == "SportsCore" && c.AccessState == "LockedUpgradeRequired"
+        );
     }
 
-    private void SetupTenantAdmin(Guid adminId, Guid tenantId)
+    [Theory]
+    [InlineData("enterprise-core", "SCRIPE Enterprise Core")]
+    [InlineData("enterprise-commerce", "SCRIPE Enterprise Commerce")]
+    [InlineData("sports-pro", "SCRIPE Club Pro")]
+    [InlineData("sports-enterprise", "SCRIPE Enterprise Stadium")]
+    [InlineData("scripe-internal", "SCRIPE Internal")]
+    public async Task GetAccountPlan_FormatEditionName_MapsNeutralAndSportsEditionsCleanly(
+        string editionName,
+        string expectedDisplayName
+    )
+    {
+        var adminId = Guid.NewGuid();
+        var tenantId = Guid.NewGuid();
+        SetupTenantAdmin(adminId, tenantId, editionName);
+
+        var handler = CreatePlanHandler();
+        var result = await handler.Handle(new GetAccountPlanQuery(), CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(expectedDisplayName, result.Value.EditionDisplayName);
+    }
+
+    [Fact]
+    public async Task FilterCapabilitiesByFeaturesAsync_FailsClosedOnDisabledAndUnmappedModules()
+    {
+        var tenantId = Guid.NewGuid();
+        var featureChecker = Substitute.For<IFeatureChecker>();
+        featureChecker
+            .IsEnabledAsync(tenantId, Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(false);
+        featureChecker
+            .IsEnabledAsync(tenantId, "CRM.Enabled", Arg.Any<CancellationToken>())
+            .Returns(true);
+        featureChecker
+            .IsEnabledAsync(tenantId, "Finance.Enabled", Arg.Any<CancellationToken>())
+            .Returns(true);
+        featureChecker
+            .IsEnabledAsync(
+                tenantId,
+                "Entitlements.TenantPlans.Enabled",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
+
+        var permissions = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "admins.view",
+            "crm.leads.view",
+            "finance.receivables.view",
+            "tenant_plans.view",
+            "catalog-pricing.view-commercials.execute",
+            "hrms.staff-members.view",
+            "branches.view",
+            "sports-core.sports.view",
+            "plugins_catalog.view",
+            "applistings.view",
+            "futuremodule.secret.execute",
+        };
+
+        AccountPatScopeOptionDto Option(string code, string moduleKey) =>
+            new(code, code, moduleKey, null, false);
+
+        var capability = new AccountScopePolicyHelper.CallerCapabilityContext(
+            IsPlatformAdmin: false,
+            EffectivePermissions: permissions,
+            PlatformOnlyCodes: new HashSet<string>(StringComparer.OrdinalIgnoreCase),
+            ScopeCatalog:
+            [
+                Option("admins.view", "Admin Management"),
+                Option("crm.leads.view", "CRM"),
+                Option("finance.receivables.view", "Finance"),
+                Option("tenant_plans.view", "Entitlements"),
+                Option("catalog-pricing.view-commercials.execute", "CatalogPricing"),
+                Option("hrms.staff-members.view", "Hrms"),
+                Option("branches.view", "OrganizationCore"),
+                Option("sports-core.sports.view", "SportsCore"),
+                Option("plugins_catalog.view", "Plugins"),
+                Option("applistings.view", "Marketplace"),
+                Option("futuremodule.secret.execute", "UnregisteredModule"),
+            ]
+        );
+
+        var filtered = await AccountFeatureGateEvaluator.FilterCapabilitiesByFeaturesAsync(
+            capability,
+            tenantId,
+            featureChecker,
+            CancellationToken.None
+        );
+
+        Assert.Contains("admins.view", filtered.EffectivePermissions);
+        Assert.Contains("crm.leads.view", filtered.EffectivePermissions);
+        Assert.Contains("finance.receivables.view", filtered.EffectivePermissions);
+        Assert.Contains("tenant_plans.view", filtered.EffectivePermissions);
+
+        Assert.DoesNotContain(
+            "catalog-pricing.view-commercials.execute",
+            filtered.EffectivePermissions
+        );
+        Assert.DoesNotContain("hrms.staff-members.view", filtered.EffectivePermissions);
+        Assert.DoesNotContain("branches.view", filtered.EffectivePermissions);
+        Assert.DoesNotContain("sports-core.sports.view", filtered.EffectivePermissions);
+        Assert.DoesNotContain("plugins_catalog.view", filtered.EffectivePermissions);
+        Assert.DoesNotContain("applistings.view", filtered.EffectivePermissions);
+        Assert.DoesNotContain("futuremodule.secret.execute", filtered.EffectivePermissions);
+
+        Assert.Equal(4, filtered.ScopeCatalog.Count);
+        Assert.DoesNotContain(filtered.ScopeCatalog, s =>
+            s.Code == "futuremodule.secret.execute" || s.Code == "hrms.staff-members.view"
+        );
+    }
+
+    private void SetupTenantAdmin(Guid adminId, Guid tenantId, string? editionName = null)
     {
         _ctx.CurrentUser.Id.Returns(adminId);
         _ctx.CurrentUser.TenantId.Returns(tenantId);
@@ -238,6 +363,14 @@ public sealed class AccountPlanCapabilityTests
         {
             Id = adminId,
             TenantId = tenantId,
+            Tenant = editionName is null
+                ? null
+                : new Tenant
+                {
+                    Id = tenantId,
+                    Name = "Neutral Corp",
+                    EditionName = editionName,
+                },
             IsSuperAdmin = true,
             Username = "tenant.owner",
             Email = "owner@club.org",

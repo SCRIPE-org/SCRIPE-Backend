@@ -27,6 +27,43 @@ public interface ITeamRepository : IRepository<Team, Guid>
         CancellationToken ct = default
     ) => GetPagedAsync(page, pageSize, search, ct);
 
+    Task<IReadOnlyList<Guid>?> GetDistinctBranchIdsAsync(CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyList<Guid>?>(null);
+
+    Task<(IReadOnlyList<Team> Items, int TotalCount)> GetPagedByBranchesAsync(
+        int page,
+        int pageSize,
+        string? search,
+        IReadOnlyCollection<Guid> allowedBranchIds,
+        string? sortBy,
+        string? sortDirection,
+        CancellationToken ct = default
+    ) => GetPagedSortedAsync(page, pageSize, search, sortBy, sortDirection, ct);
+
+    Task<IReadOnlyList<(Guid TenantId, Guid BranchId)>> GetLookupDistinctBranchPairsAsync(
+        IReadOnlyList<Guid> tenantIds,
+        CancellationToken ct = default
+    ) => Task.FromResult<IReadOnlyList<(Guid TenantId, Guid BranchId)>>([]);
+
+    Task<(IReadOnlyList<Team> Items, int TotalCount)> GetLookupPagedOperationalScopedAsync(
+        int page,
+        int pageSize,
+        string? search,
+        IReadOnlyCollection<Guid> tenantWideIds,
+        IReadOnlyCollection<Guid> restrictedTenantIds,
+        IReadOnlyCollection<Guid> allowedBranchIds,
+        bool includePlatformRows,
+        CancellationToken ct = default
+    ) =>
+        GetLookupPagedAsync(
+            page,
+            pageSize,
+            search,
+            tenantWideIds.Concat(restrictedTenantIds).Distinct().ToArray(),
+            includePlatformRows,
+            ct
+        );
+
     /// <summary>Lookup-specific page whose tenant predicate is applied before count and pagination.</summary>
     Task<(IReadOnlyList<Team> Items, int TotalCount)> GetLookupPagedAsync(
         int page,

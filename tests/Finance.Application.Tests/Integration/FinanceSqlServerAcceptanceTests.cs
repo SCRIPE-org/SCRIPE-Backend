@@ -1057,6 +1057,14 @@ public sealed class FinanceSqlServerAcceptanceTests
     {
         var localizer = Substitute.For<ILocalizer>();
         localizer[Arg.Any<string>()].Returns("localized");
+        var resolver = Substitute.For<IOperationalScopeAccessResolver>();
+        resolver
+            .HasTenantWideScopeAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<string?>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
         return new AllocatePaymentCommandHandler(
             new RecordedPaymentRepository(context),
             new CustomerInvoiceRepository(context),
@@ -1067,7 +1075,7 @@ public sealed class FinanceSqlServerAcceptanceTests
             new FinanceOperationalScopeGuard(
                 currentUser,
                 Substitute.For<IFacilityResourceProfileReader>(),
-                Substitute.For<IOperationalScopeAccessResolver>()
+                resolver
             ),
             localizer,
             NullLogger<AllocatePaymentCommandHandler>.Instance
@@ -1147,6 +1155,14 @@ public sealed class FinanceSqlServerAcceptanceTests
     {
         var localizer = Substitute.For<ILocalizer>();
         localizer[Arg.Any<string>()].Returns("localized");
+        var resolver = Substitute.For<IOperationalScopeAccessResolver>();
+        resolver
+            .HasTenantWideScopeAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<string?>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
         return new RefundPaymentCommandHandler(
             new RecordedPaymentRepository(context),
             new CustomerInvoiceRepository(context),
@@ -1158,7 +1174,7 @@ public sealed class FinanceSqlServerAcceptanceTests
             new FinanceOperationalScopeGuard(
                 currentUser,
                 Substitute.For<IFacilityResourceProfileReader>(),
-                Substitute.For<IOperationalScopeAccessResolver>()
+                resolver
             ),
             localizer,
             NullLogger<RefundPaymentCommandHandler>.Instance
@@ -1260,6 +1276,14 @@ public sealed class FinanceSqlServerAcceptanceTests
         var localizer = Substitute.For<ILocalizer>();
         localizer[Arg.Any<string>()].Returns("localized");
 
+        var resolver = Substitute.For<IOperationalScopeAccessResolver>();
+        resolver
+            .HasTenantWideScopeAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<string?>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
         return new RecordExternalPaymentCommandHandler(
             new RecordedPaymentRepository(context),
             new FinanceUnitOfWork(context),
@@ -1269,7 +1293,7 @@ public sealed class FinanceSqlServerAcceptanceTests
             new FinanceOperationalScopeGuard(
                 currentUser,
                 Substitute.For<IFacilityResourceProfileReader>(),
-                Substitute.For<IOperationalScopeAccessResolver>()
+                resolver
             ),
             localizer,
             NullLogger<RecordExternalPaymentCommandHandler>.Instance

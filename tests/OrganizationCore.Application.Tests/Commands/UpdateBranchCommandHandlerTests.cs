@@ -23,18 +23,36 @@ public sealed class UpdateBranchCommandHandlerTests
         Substitute.For<IOrganizationCoreUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
+    private readonly IOperationalScopeAccessResolver _scopeResolver =
+        Substitute.For<IOperationalScopeAccessResolver>();
     private readonly UpdateBranchCommandHandler _handler;
     private readonly Guid _ownTenantId = Guid.NewGuid();
 
     public UpdateBranchCommandHandlerTests()
     {
+        _scopeResolver
+            .CanAccessBranchAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<Guid>(),
+                Arg.Any<string?>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
+        _scopeResolver
+            .HasTenantWideScopeAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<string?>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
         _handler = new UpdateBranchCommandHandler(
             _repository,
             _businessUnitRepository,
             _idEncryption,
             _unitOfWork,
             _l,
-            _currentUser
+            _currentUser,
+            _scopeResolver
         );
     }
 
@@ -66,7 +84,13 @@ public sealed class UpdateBranchCommandHandlerTests
         _idEncryption.TryDecrypt(command.BusinessUnitId).Returns(newBusinessUnitId);
         _businessUnitRepository
             .GetByIdAsync(newBusinessUnitId, Arg.Any<CancellationToken>())
-            .Returns(new OrganizationCore.Domain.Entities.BusinessUnit { Id = newBusinessUnitId });
+            .Returns(
+                new OrganizationCore.Domain.Entities.BusinessUnit
+                {
+                    Id = newBusinessUnitId,
+                    TenantId = _ownTenantId,
+                }
+            );
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);

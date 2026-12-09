@@ -35,6 +35,8 @@ public sealed class UpdateStaffMemberFieldRestrictionTests
         Substitute.For<IJobGradeRepository>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
+    private readonly IOperationalScopeAccessResolver _scopeResolver =
+        Substitute.For<IOperationalScopeAccessResolver>();
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver =
         Substitute.For<IRestrictedFieldsResolver>();
 
@@ -45,13 +47,30 @@ public sealed class UpdateStaffMemberFieldRestrictionTests
     > _behavior;
     private readonly Entity _entity;
 
+    private readonly Guid _tenantId = Guid.NewGuid();
     private readonly Guid _id = Guid.NewGuid();
     private const string EncryptedId = "enc-id";
     private const string OriginalEmail = "layla.haddad@academy.eg";
 
     public UpdateStaffMemberFieldRestrictionTests()
     {
+        _currentUser.TenantId.Returns(_tenantId);
         _currentUser.IsSuperAdmin.Returns(true);
+        _scopeResolver
+            .HasTenantWideScopeAsync(
+                _tenantId,
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
+        _scopeResolver
+            .CanAccessBranchAsync(
+                _tenantId,
+                Arg.Any<Guid>(),
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
         _localizer[Arg.Any<string>()].Returns(ci => ci.Arg<string>());
         _localizer[Arg.Any<string>(), Arg.Any<object>()]
             .Returns("Field is restricted for this resource");
@@ -60,6 +79,7 @@ public sealed class UpdateStaffMemberFieldRestrictionTests
         _entity = new Entity
         {
             Id = _id,
+            TenantId = _tenantId,
             IdentityUserId = null,
             FirstName = "Layla",
             LastName = "Haddad",
@@ -80,7 +100,8 @@ public sealed class UpdateStaffMemberFieldRestrictionTests
             _jobDefinitionRepository,
             _jobGradeRepository,
             _localizer,
-            _currentUser
+            _currentUser,
+            scopeResolver: _scopeResolver
         );
 
         _restrictedFieldsResolver

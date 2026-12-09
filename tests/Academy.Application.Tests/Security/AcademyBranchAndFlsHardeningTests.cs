@@ -17,6 +17,7 @@ using Academy.Infrastructure.Services;
 using AstraFlow.Assertions;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
+using Core.Application.Abstractions.Personnel;
 using Core.Application.Abstractions.Sports;
 using Core.Application.Behaviors;
 using Core.Application.Common;
@@ -194,7 +195,7 @@ public sealed class AcademyBranchAndFlsHardeningTests
 
         var service = new SessionAttendanceService(
             user,
-            Substitute.For<IStaffReader>(),
+            Substitute.For<IPersonnelDirectoryReader>(),
             Substitute.For<IDateTimeProvider>(),
             new TrainingSessionStore(db),
             Substitute.For<ISessionAttendanceStore>(),
@@ -310,7 +311,7 @@ public sealed class AcademyBranchAndFlsHardeningTests
             Substitute.For<IAcademyRepository<AcademyProgram>>(),
             Substitute.For<IAcademyRepository<ExternalLocation>>(),
             Substitute.For<IBranchOperationsReader>(),
-            Substitute.For<IStaffReader>(),
+            Substitute.For<IPersonnelDirectoryReader>(),
             Substitute.For<ISportsCoreContract>(),
             Substitute.For<IStringLocalizer<TrainingSessionService>>(),
             Substitute.For<ISessionLifecycleNotificationService>(),
@@ -1276,7 +1277,7 @@ public sealed class AcademyBranchAndFlsHardeningTests
             Substitute.For<IAcademyRepository<AcademyProgram>>(),
             Substitute.For<IAcademyRepository<ExternalLocation>>(),
             Substitute.For<IBranchOperationsReader>(),
-            Substitute.For<IStaffReader>(),
+            Substitute.For<IPersonnelDirectoryReader>(),
             Substitute.For<ISportsCoreContract>(),
             Substitute.For<IStringLocalizer<TrainingSessionService>>(),
             Substitute.For<ISessionLifecycleNotificationService>(),
@@ -1323,7 +1324,7 @@ public sealed class AcademyBranchAndFlsHardeningTests
         var attendanceStore = Substitute.For<ISessionAttendanceStore>();
         var attendanceService = new SessionAttendanceService(
             user,
-            Substitute.For<IStaffReader>(),
+            Substitute.For<IPersonnelDirectoryReader>(),
             Substitute.For<IDateTimeProvider>(),
             sessionStore,
             attendanceStore,
@@ -1813,7 +1814,7 @@ public sealed class AcademyBranchAndFlsHardeningTests
     {
         await using var db = CreateInMemoryDb();
         var notificationService = Substitute.For<INotificationService>();
-        var staffReader = Substitute.For<IStaffReader>();
+        var staffReader = Substitute.For<IPersonnelDirectoryReader>();
         var adminReader = Substitute.For<IAdminReader>();
         var logger = Substitute.For<ILogger<SessionLifecycleNotificationService>>();
         var idEncryption = Substitute.For<IIdEncryptionService>();
@@ -2120,7 +2121,7 @@ public sealed class AcademyBranchAndFlsHardeningTests
         var realGuard = new AcademyAssignmentScopeGuard(
             db,
             financeUser,
-            Substitute.For<IStaffReader>()
+            Substitute.For<IPersonnelDirectoryReader>()
         );
         var enrollmentRepo = new AcademyRepository<AcademyEnrollment>(db);
         var athleteRepo = new AcademyRepository<AcademyAthlete>(db);
@@ -2249,7 +2250,7 @@ public sealed class AcademyBranchAndFlsHardeningTests
         var financeAthletesGuard = new AcademyAssignmentScopeGuard(
             db,
             financePlusAthletesUser,
-            Substitute.For<IStaffReader>()
+            Substitute.For<IPersonnelDirectoryReader>()
         );
 
         var exportHandler = new ExportAcademyOperationalDataQueryHandler(
@@ -2406,12 +2407,16 @@ public sealed class AcademyBranchAndFlsHardeningTests
             new AcademyRepository<TrainingGroup>(db),
             new AcademyRepository<ProgramOffering>(db),
             new AcademyRepository<TrainingGroupCoach>(db),
-            Substitute.For<IStaffReader>(),
+            Substitute.For<IPersonnelDirectoryReader>(),
             tenantAdmin,
             new AcademyRepository<AcademyProgram>(db),
             new AcademyRepository<AcademySeason>(db),
             scopeResolver,
-            new AcademyAssignmentScopeGuard(db, tenantAdmin, Substitute.For<IStaffReader>())
+            new AcademyAssignmentScopeGuard(
+                db,
+                tenantAdmin,
+                Substitute.For<IPersonnelDirectoryReader>()
+            )
         );
 
         var result = await handler.Handle(new GetTrainingGroupsQuery(), CancellationToken.None);
@@ -2631,11 +2636,15 @@ public sealed class AcademyBranchAndFlsHardeningTests
         Guid? deniedBranch
     )
     {
-        var staff = Substitute.For<IStaffReader>();
+        var staff = Substitute.For<IPersonnelDirectoryReader>();
         if (user.Id.HasValue)
         {
             staff
-                .GetActiveStaffIdForUserAsync(TenantA, user.Id.Value, Arg.Any<CancellationToken>())
+                .GetActivePersonnelIdForUserAsync(
+                    TenantA,
+                    user.Id.Value,
+                    Arg.Any<CancellationToken>()
+                )
                 .Returns(staffReturns);
         }
 

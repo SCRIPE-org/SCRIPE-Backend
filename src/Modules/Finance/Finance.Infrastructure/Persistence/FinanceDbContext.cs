@@ -35,8 +35,10 @@ public abstract class FinanceDbContext : BaseDbContext
         Set<CustomerInvoiceAdjustment>();
     public DbSet<RecordedPayment> RecordedPayments => Set<RecordedPayment>();
     public DbSet<PaymentAllocation> PaymentAllocations => Set<PaymentAllocation>();
+    public DbSet<PaymentAllocationLine> PaymentAllocationLines => Set<PaymentAllocationLine>();
     public DbSet<PaymentReceipt> PaymentReceipts => Set<PaymentReceipt>();
     public DbSet<PaymentRefund> PaymentRefunds => Set<PaymentRefund>();
+    public DbSet<PaymentRefundLine> PaymentRefundLines => Set<PaymentRefundLine>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

@@ -24,10 +24,71 @@ public sealed class UpdateStaffAssignmentCommandHandlerTests
         Substitute.For<IEntityExistenceRegistry>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
+    private readonly IStaffMemberRepository _staffRepository =
+        Substitute.For<IStaffMemberRepository>();
+    private readonly IOperationalScopeAccessResolver _scopeResolver =
+        Substitute.For<IOperationalScopeAccessResolver>();
+    private readonly Guid _defaultTenantId = Guid.NewGuid();
+    private readonly Guid _staff1Id = Guid.NewGuid();
+    private readonly Guid _staff2Id = Guid.NewGuid();
     private readonly UpdateStaffAssignmentCommandHandler _handler;
 
     public UpdateStaffAssignmentCommandHandlerTests()
     {
+        _currentUser.TenantId.Returns(_defaultTenantId);
+        _idEncryption.TryDecrypt("stf_1").Returns(_staff1Id);
+        _idEncryption.TryDecrypt("stf_2").Returns(_staff2Id);
+        _staffRepository
+            .GetByIdAsync(_staff1Id, Arg.Any<CancellationToken>())
+            .Returns(new StaffMember { Id = _staff1Id, TenantId = _defaultTenantId });
+        _staffRepository
+            .GetByIdAsync(_staff2Id, Arg.Any<CancellationToken>())
+            .Returns(new StaffMember { Id = _staff2Id, TenantId = _defaultTenantId });
+        _staffReader
+            .GetByIdAsync(_defaultTenantId, _staff1Id, Arg.Any<CancellationToken>())
+            .Returns(
+                new StaffSummary(
+                    _staff1Id,
+                    _defaultTenantId,
+                    "Test Staff",
+                    "test@example.com",
+                    true
+                )
+            );
+        _staffReader
+            .GetByIdAsync(_defaultTenantId, _staff2Id, Arg.Any<CancellationToken>())
+            .Returns(
+                new StaffSummary(
+                    _staff2Id,
+                    _defaultTenantId,
+                    "Test Staff",
+                    "test@example.com",
+                    true
+                )
+            );
+        _entityExistence
+            .ExistsAsync(
+                "organization.site",
+                Arg.Any<Guid>(),
+                _defaultTenantId,
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
+        _scopeResolver
+            .HasTenantWideScopeAsync(
+                Arg.Any<Guid>(),
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
+        _scopeResolver
+            .CanAccessBranchAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<Guid>(),
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
         // A single fake OrganizationCore-owned type so OrganizationUnitValidator has
         // something to iterate -- individual tests stub IEntityExistenceRegistry per case.
         _entityTypes
@@ -50,19 +111,21 @@ public sealed class UpdateStaffAssignmentCommandHandlerTests
             _entityTypes,
             _entityExistence,
             _l,
-            _currentUser
+            _currentUser,
+            _staffRepository,
+            _scopeResolver
         );
     }
 
     [Fact]
     public async Task Handle_ShouldReturnSuccess_WhenAssignmentIsUpdatedSuccessfully()
     {
-        // Arrange -- no tenant context configured, so the StaffMemberId existence/tenant
-        // check is skipped; only the format (TryDecrypt) gate applies.
+        // Arrange
         var id = Guid.NewGuid();
         var existing = new Entity
         {
             Id = id,
+            TenantId = _defaultTenantId,
             StaffMemberId = "stf_1",
             OrganizationUnitId = "site_9",
             AssignmentType = "Primary",
@@ -71,7 +134,6 @@ public sealed class UpdateStaffAssignmentCommandHandlerTests
         };
 
         _idEncryption.TryDecrypt("enc-id").Returns(id);
-        _idEncryption.TryDecrypt("stf_2").Returns(Guid.NewGuid());
         _idEncryption.TryDecrypt("site_12").Returns(Guid.NewGuid());
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
 
@@ -159,6 +221,7 @@ public sealed class UpdateStaffAssignmentCommandHandlerTests
         var existing = new Entity
         {
             Id = id,
+            TenantId = _defaultTenantId,
             StaffMemberId = "stf_1",
             OrganizationUnitId = "site_9",
             AssignmentType = "Primary",
@@ -202,12 +265,16 @@ public sealed class UpdateStaffAssignmentCommandHandlerTests
         var existing = new Entity
         {
             Id = id,
+            TenantId = tenantId,
             StaffMemberId = "stf_1",
             OrganizationUnitId = "site_9",
             AssignmentType = "Primary",
             ValidFrom = new DateTime(2025, 3, 1),
         };
         _currentUser.TenantId.Returns(tenantId);
+        _staffRepository
+            .GetByIdAsync(_staff1Id, Arg.Any<CancellationToken>())
+            .Returns(new StaffMember { Id = _staff1Id, TenantId = tenantId });
         _idEncryption.TryDecrypt("enc-id").Returns(id);
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
         _idEncryption.TryDecrypt("stf_foreign").Returns(foreignStaffId);
@@ -248,13 +315,13 @@ public sealed class UpdateStaffAssignmentCommandHandlerTests
         var existing = new Entity
         {
             Id = id,
+            TenantId = _defaultTenantId,
             StaffMemberId = "stf_1",
             OrganizationUnitId = "site_9",
             AssignmentType = "Primary",
             ValidFrom = new DateTime(2025, 3, 1),
         };
         _idEncryption.TryDecrypt("enc-id").Returns(id);
-        _idEncryption.TryDecrypt("stf_2").Returns(Guid.NewGuid());
         _idEncryption.TryDecrypt("not-a-real-token").Returns((Guid?)null);
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
 
@@ -291,6 +358,7 @@ public sealed class UpdateStaffAssignmentCommandHandlerTests
         var existing = new Entity
         {
             Id = id,
+            TenantId = tenantId,
             StaffMemberId = "stf_1",
             OrganizationUnitId = "site_9",
             AssignmentType = "Primary",
@@ -298,6 +366,12 @@ public sealed class UpdateStaffAssignmentCommandHandlerTests
         };
         _currentUser.TenantId.Returns(tenantId);
         _currentUser.EffectiveTenantId.Returns(tenantId);
+        _staffRepository
+            .GetByIdAsync(_staff1Id, Arg.Any<CancellationToken>())
+            .Returns(new StaffMember { Id = _staff1Id, TenantId = tenantId });
+        _staffRepository
+            .GetByIdAsync(staffMemberId, Arg.Any<CancellationToken>())
+            .Returns(new StaffMember { Id = staffMemberId, TenantId = tenantId });
         _idEncryption.TryDecrypt("enc-id").Returns(id);
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
         _idEncryption.TryDecrypt("stf_2").Returns(staffMemberId);

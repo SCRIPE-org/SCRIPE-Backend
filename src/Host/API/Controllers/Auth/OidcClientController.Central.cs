@@ -134,7 +134,8 @@ public sealed partial class OidcClientController
                     authResult.TargetTenantId,
                     authResult.TargetTenantCode,
                     null,
-                    ct
+                    ct,
+                    _tenancySettings?.Value
                 );
             if (ownershipError is not null)
             {

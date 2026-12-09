@@ -23,4 +23,19 @@ public sealed class CustomerInvoiceLineRepository
             .Where(e => e.InvoiceId == invoiceId)
             .OrderBy(e => e.SortOrder)
             .ToListAsync(ct);
+
+    public async Task<IReadOnlyList<CustomerInvoiceLine>> GetByInvoiceIdsAsync(
+        IReadOnlyCollection<Guid> invoiceIds,
+        CancellationToken ct = default
+    )
+    {
+        if (invoiceIds.Count == 0)
+            return [];
+
+        return await AsNoTracking()
+            .Where(e => invoiceIds.Contains(e.InvoiceId))
+            .OrderBy(e => e.InvoiceId)
+            .ThenBy(e => e.SortOrder)
+            .ToListAsync(ct);
+    }
 }

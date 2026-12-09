@@ -147,18 +147,19 @@ public sealed partial class RuntimeArchitectureTests
     }
 
     [Theory]
-    [InlineData("Identity", true, true)]
-    [InlineData("Auth", true, true)]
-    [InlineData("Entitlements", false, true)]
-    [InlineData("Compliance", false, false)]
-    [InlineData("Plugins", false, false)]
-    [InlineData("Marketplace", false, false)]
-    [InlineData("Gateway", false, false)]
+    [InlineData("Identity", true, true, true)]
+    [InlineData("Auth", true, true, true)]
+    [InlineData("Entitlements", false, true, false)]
+    [InlineData("Compliance", false, false, false)]
+    [InlineData("Plugins", false, false, false)]
+    [InlineData("Marketplace", false, false, false)]
+    [InlineData("Gateway", false, false, false)]
     [Trait("Category", "RuntimeArchitecture")]
     public void DynamicModuleName_MapsServerRolesToServiceModules(
         string moduleName,
         bool expectsIdentityServices,
-        bool expectsEntitlementsServices
+        bool expectsEntitlementsServices,
+        bool expectsIdentityRuntimeFoundations
     )
     {
         var dynamicModuleName = new DynamicModuleName(moduleName, CreateRuntimeConfiguration());
@@ -171,6 +172,110 @@ public sealed partial class RuntimeArchitectureTests
             .Equals("Entitlements", StringComparison.OrdinalIgnoreCase)
             .Should()
             .Be(expectsEntitlementsServices);
+        dynamicModuleName
+            .Equals("CustomFields", StringComparison.OrdinalIgnoreCase)
+            .Should()
+            .Be(expectsIdentityRuntimeFoundations);
+        dynamicModuleName
+            .Equals("Media", StringComparison.OrdinalIgnoreCase)
+            .Should()
+            .Be(expectsIdentityRuntimeFoundations);
+        dynamicModuleName
+            .Equals("Communication", StringComparison.OrdinalIgnoreCase)
+            .Should()
+            .Be(expectsIdentityRuntimeFoundations);
+    }
+
+    [Fact]
+    [Trait("Category", "RuntimeArchitecture")]
+    public void CommittedServerRoleTemplates_ConfigureRequiredServicesForIdentityAndAuth()
+    {
+        var root = FindControllersDirectory();
+        var requiredIdentityServices = new[]
+        {
+            "Identity",
+            "Entitlements",
+            "CustomFields",
+            "Media",
+            "Communication",
+        };
+
+        var filesToVerify = new List<(string FileName, string[] Roles)>
+        {
+            ("appsettings.example.json", ["Identity", "Auth"]),
+            ("appsettings.Oracle.example.json", ["Identity", "Auth"]),
+            ("appsettings.PostgreSQL.example.json", ["Identity", "Auth"]),
+            ("appsettings.ServerRole.Identity.example.json", ["Identity"]),
+        };
+
+        foreach (var localFile in new[] { "appsettings.json", "appsettings.Production.json" })
+        {
+            var localPath = Path.Combine(root, "src", "Host", "API", localFile);
+            if (File.Exists(localPath))
+            {
+                filesToVerify.Add((localFile, ["Identity", "Auth"]));
+            }
+        }
+
+        var parseOptions = new System.Text.Json.JsonDocumentOptions
+        {
+            CommentHandling = System.Text.Json.JsonCommentHandling.Skip,
+            AllowTrailingCommas = true,
+        };
+
+        foreach (var (fileName, roles) in filesToVerify)
+        {
+            var path = Path.Combine(root, "src", "Host", "API", fileName);
+            using var doc = System.Text.Json.JsonDocument.Parse(
+                File.ReadAllText(path),
+                parseOptions
+            );
+            var serverRoles = doc
+                .RootElement.GetProperty("Architecture")
+                .GetProperty("ServerRoles");
+
+            foreach (var role in roles)
+            {
+                var services = serverRoles
+                    .GetProperty(role)
+                    .GetProperty("Services")
+                    .EnumerateArray()
+                    .Select(e => e.GetString())
+                    .Where(s => !string.IsNullOrWhiteSpace(s))
+                    .Cast<string>()
+                    .ToArray();
+
+                foreach (var requiredService in requiredIdentityServices)
+                {
+                    services.Should().Contain(requiredService, $"{fileName} role {role}");
+                }
+            }
+        }
+    }
+
+    [Fact]
+    [Trait("Category", "RuntimeArchitecture")]
+    public void CoreInfrastructure_RegistersFailClosedFallbackSmsSender_WhenCommunicationAbsent()
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        var config = new ConfigurationBuilder()
+            .AddInMemoryCollection(
+                new Dictionary<string, string?>
+                {
+                    ["Jwt:Secret"] = "super-secret-key-that-is-at-least-32-chars-long",
+                }
+            )
+            .Build();
+
+        services.AddCoreInfrastructure(config);
+        using var sp = services.BuildServiceProvider();
+        using var scope = sp.CreateScope();
+
+        var smsSender =
+            scope.ServiceProvider.GetService<Core.Application.Abstractions.ISmsSender>();
+        smsSender.Should().NotBeNull();
+        smsSender.Should().BeOfType<Core.Infrastructure.Services.NullSmsSender>();
     }
 
     [Theory]
@@ -460,6 +565,9 @@ public sealed partial class RuntimeArchitectureTests
             ["Architecture:ServerRoles:Identity:Controllers:5"] = "Customization",
             ["Architecture:ServerRoles:Identity:Services:0"] = "Identity",
             ["Architecture:ServerRoles:Identity:Services:1"] = "Entitlements",
+            ["Architecture:ServerRoles:Identity:Services:2"] = "CustomFields",
+            ["Architecture:ServerRoles:Identity:Services:3"] = "Media",
+            ["Architecture:ServerRoles:Identity:Services:4"] = "Communication",
             ["Architecture:ServerRoles:Auth:Controllers:0"] = "Auth",
             ["Architecture:ServerRoles:Auth:Controllers:1"] = "System",
             ["Architecture:ServerRoles:Auth:Controllers:2"] = "Communication",
@@ -467,6 +575,9 @@ public sealed partial class RuntimeArchitectureTests
             ["Architecture:ServerRoles:Auth:Controllers:4"] = "Customization",
             ["Architecture:ServerRoles:Auth:Services:0"] = "Identity",
             ["Architecture:ServerRoles:Auth:Services:1"] = "Entitlements",
+            ["Architecture:ServerRoles:Auth:Services:2"] = "CustomFields",
+            ["Architecture:ServerRoles:Auth:Services:3"] = "Media",
+            ["Architecture:ServerRoles:Auth:Services:4"] = "Communication",
             ["Architecture:ServerRoles:Entitlements:Controllers:0"] = "Entitlements",
             ["Architecture:ServerRoles:Entitlements:Services:0"] = "Entitlements",
             ["Architecture:ServerRoles:Compliance:Controllers:0"] = "Compliance",

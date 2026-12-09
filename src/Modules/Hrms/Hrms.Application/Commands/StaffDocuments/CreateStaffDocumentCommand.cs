@@ -7,6 +7,7 @@ using FluentValidation;
 using Hrms.Application.Abstractions;
 using Hrms.Application.DTOs;
 using Hrms.Application.Mapping;
+using Hrms.Application.Services;
 using Hrms.Domain.Entities;
 using Hrms.Domain.Enums;
 using Hrms.Domain.Interfaces;
@@ -73,13 +74,17 @@ public sealed class CreateStaffDocumentCommandHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly IHrmsUnitOfWork _unitOfWork;
     private readonly SecureIdMapper _ids;
+    private readonly ICurrentUser? _currentUser;
+    private readonly IOperationalScopeAccessResolver? _scopeResolver;
 
     public CreateStaffDocumentCommandHandler(
         IStaffMemberRepository staffRepository,
         IStaffDocumentRepository documentRepository,
         IIdEncryptionService idEncryption,
         IHrmsUnitOfWork unitOfWork,
-        SecureIdMapper ids
+        SecureIdMapper ids,
+        ICurrentUser? currentUser = null,
+        IOperationalScopeAccessResolver? scopeResolver = null
     )
     {
         _staffRepository = staffRepository;
@@ -87,6 +92,8 @@ public sealed class CreateStaffDocumentCommandHandler
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _ids = ids;
+        _currentUser = currentUser;
+        _scopeResolver = scopeResolver;
     }
 
     public async Task<Result<StaffDocumentResponse>> Handle(
@@ -105,6 +112,18 @@ public sealed class CreateStaffDocumentCommandHandler
         if (staff is null)
         {
             return Error.NotFound("StaffNotFound", "Staff member not found.");
+        }
+
+        var accessError = await HrmsBranchScopeHelper.EnsureCanAccessLoadedStaffAsync(
+            staff,
+            _scopeResolver,
+            _currentUser,
+            ct,
+            "Operational branch scope denies adding documents for this staff member."
+        );
+        if (accessError is not null)
+        {
+            return accessError;
         }
 
         if (!Enum.TryParse<StaffDocumentType>(req.DocumentType, true, out var documentType))

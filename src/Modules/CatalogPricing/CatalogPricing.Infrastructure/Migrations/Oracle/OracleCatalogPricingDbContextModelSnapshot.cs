@@ -18,7 +18,7 @@ namespace CatalogPricing.Infrastructure.Migrations.Oracle
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("CATALOGPRICING")
-                .HasAnnotation("ProductVersion", "10.0.14")
+                .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             OracleModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -312,6 +312,10 @@ namespace CatalogPricing.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("ID");
 
+                    b.Property<Guid?>("BranchId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("BRANCH_ID");
+
                     b.Property<Guid>("CatalogItemId")
                         .HasColumnType("RAW(16)")
                         .HasColumnName("CATALOG_ITEM_ID");
@@ -338,6 +342,10 @@ namespace CatalogPricing.Infrastructure.Migrations.Oracle
                     b.Property<Guid?>("DeletedBy")
                         .HasColumnType("RAW(16)")
                         .HasColumnName("DELETED_BY");
+
+                    b.Property<Guid?>("DepartmentId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DEPARTMENT_ID");
 
                     b.Property<string>("Description")
                         .HasMaxLength(2000)
@@ -383,6 +391,10 @@ namespace CatalogPricing.Infrastructure.Migrations.Oracle
                         .HasColumnType("TIMESTAMP")
                         .HasColumnName("RETIRED_AT_UTC");
 
+                    b.Property<Guid?>("SiteId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("SITE_ID");
+
                     b.Property<int>("Status")
                         .HasColumnType("NUMBER(10)")
                         .HasColumnName("STATUS");
@@ -402,6 +414,8 @@ namespace CatalogPricing.Infrastructure.Migrations.Oracle
                     b.HasIndex("TaxCategoryId");
 
                     b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "BranchId");
 
                     b.HasIndex("TenantId", "CatalogItemId");
 
@@ -689,6 +703,10 @@ namespace CatalogPricing.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("ID");
 
+                    b.Property<Guid?>("BranchId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("BRANCH_ID");
+
                     b.Property<string>("CalculationIdempotencyKey")
                         .HasMaxLength(120)
                         .HasColumnType("VARCHAR2(120)")
@@ -717,6 +735,10 @@ namespace CatalogPricing.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("DELETED_BY");
 
+                    b.Property<Guid?>("DepartmentId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DEPARTMENT_ID");
+
                     b.Property<decimal>("DiscountAmount")
                         .HasPrecision(18, 4)
                         .HasColumnType("DECIMAL(18,4)")
@@ -725,6 +747,10 @@ namespace CatalogPricing.Infrastructure.Migrations.Oracle
                     b.Property<DateTime>("ExpiresAtUtc")
                         .HasColumnType("TIMESTAMP")
                         .HasColumnName("EXPIRES_AT_UTC");
+
+                    b.Property<Guid?>("FacilityResourceProfileId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("FACILITY_RESOURCE_PROFILE_ID");
 
                     b.Property<decimal>("GrandTotal")
                         .HasPrecision(18, 4)
@@ -787,6 +813,19 @@ namespace CatalogPricing.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("SCHEDULABLE_RESOURCE_ID");
 
+                    b.Property<Guid?>("SiteId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("SITE_ID");
+
+                    b.Property<Guid?>("SourceEntityId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("SOURCE_ENTITY_ID");
+
+                    b.Property<string>("SourceEntityTypeKey")
+                        .HasMaxLength(128)
+                        .HasColumnType("VARCHAR2(128)")
+                        .HasColumnName("SOURCE_ENTITY_TYPE_KEY");
+
                     b.Property<int>("Status")
                         .HasColumnType("NUMBER(10)")
                         .HasColumnName("STATUS");
@@ -813,6 +852,8 @@ namespace CatalogPricing.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("ExpiresAtUtc", "Status");
 
+                    b.HasIndex("TenantId", "BranchId");
+
                     b.HasIndex("TenantId", "CalculationIdempotencyKey")
                         .IsUnique()
                         .HasFilter("\"TENANT_ID\" IS NOT NULL AND \"CALCULATION_IDEMPOTENCY_KEY\" IS NOT NULL");
@@ -824,6 +865,8 @@ namespace CatalogPricing.Infrastructure.Migrations.Oracle
                         .HasFilter("\"TENANT_ID\" IS NOT NULL");
 
                     b.HasIndex("TenantId", "SchedulableResourceId");
+
+                    b.HasIndex("TenantId", "SourceEntityTypeKey", "SourceEntityId");
 
                     b.ToTable("PRICE_QUOTES", "CATALOGPRICING");
                 });
@@ -1027,6 +1070,10 @@ namespace CatalogPricing.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("BOUND_BY_ACTOR_ID");
 
+                    b.Property<Guid?>("BranchId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("BRANCH_ID");
+
                     b.Property<string>("CaptureIdempotencyKey")
                         .IsRequired()
                         .HasMaxLength(120)
@@ -1060,10 +1107,18 @@ namespace CatalogPricing.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("DELETED_BY");
 
+                    b.Property<Guid?>("DepartmentId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DEPARTMENT_ID");
+
                     b.Property<decimal>("DiscountAmount")
                         .HasPrecision(18, 4)
                         .HasColumnType("DECIMAL(18,4)")
                         .HasColumnName("DISCOUNT_AMOUNT");
+
+                    b.Property<Guid?>("FacilityResourceProfileId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("FACILITY_RESOURCE_PROFILE_ID");
 
                     b.Property<decimal>("GrandTotal")
                         .HasPrecision(18, 4)
@@ -1128,6 +1183,19 @@ namespace CatalogPricing.Infrastructure.Migrations.Oracle
                         .HasColumnType("DECIMAL(18,4)")
                         .HasColumnName("ROUNDING_ADJUSTMENT");
 
+                    b.Property<Guid?>("SiteId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("SITE_ID");
+
+                    b.Property<Guid?>("SourceEntityId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("SOURCE_ENTITY_ID");
+
+                    b.Property<string>("SourceEntityTypeKey")
+                        .HasMaxLength(128)
+                        .HasColumnType("VARCHAR2(128)")
+                        .HasColumnName("SOURCE_ENTITY_TYPE_KEY");
+
                     b.Property<int>("Status")
                         .HasColumnType("NUMBER(10)")
                         .HasColumnName("STATUS");
@@ -1152,6 +1220,8 @@ namespace CatalogPricing.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId");
 
+                    b.HasIndex("TenantId", "BranchId");
+
                     b.HasIndex("TenantId", "CaptureIdempotencyKey")
                         .IsUnique()
                         .HasFilter("\"TENANT_ID\" IS NOT NULL");
@@ -1159,6 +1229,8 @@ namespace CatalogPricing.Infrastructure.Migrations.Oracle
                     b.HasIndex("TenantId", "ResourceId");
 
                     b.HasIndex("TenantId", "ReservationId", "Status");
+
+                    b.HasIndex("TenantId", "SourceEntityTypeKey", "SourceEntityId");
 
                     b.ToTable("PRICE_SNAPSHOTS", "CATALOGPRICING");
                 });

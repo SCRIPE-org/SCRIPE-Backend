@@ -4,6 +4,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Abstractions;
 using OrganizationCore.Application.Abstractions;
+using OrganizationCore.Application.Services;
 using OrganizationCore.Domain.Interfaces;
 
 namespace OrganizationCore.Application.Commands;
@@ -18,13 +19,15 @@ public sealed class DeleteSiteCommandHandler : IRequestHandler<DeleteSiteCommand
     private readonly IOrganizationCoreUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
     private readonly ICurrentUser _currentUser;
+    private readonly IOperationalScopeAccessResolver? _scopeResolver;
 
     public DeleteSiteCommandHandler(
         ISiteRepository repository,
         IIdEncryptionService idEncryption,
         IOrganizationCoreUnitOfWork unitOfWork,
         ILocalizer localizer,
-        ICurrentUser currentUser
+        ICurrentUser currentUser,
+        IOperationalScopeAccessResolver? scopeResolver = null
     )
     {
         _repository = repository;
@@ -32,6 +35,7 @@ public sealed class DeleteSiteCommandHandler : IRequestHandler<DeleteSiteCommand
         _unitOfWork = unitOfWork;
         _l = localizer;
         _currentUser = currentUser;
+        _scopeResolver = scopeResolver;
     }
 
     public async Task<Result> Handle(DeleteSiteCommand request, CancellationToken ct)
@@ -69,6 +73,22 @@ public sealed class DeleteSiteCommandHandler : IRequestHandler<DeleteSiteCommand
         {
             return Error.Forbidden(
                 ErrorCodes.TenantAccessDenied,
+                _l["entity.accessDenied", new { entity = _l.Entity("site") }]
+            );
+        }
+
+        if (
+            !await OrganizationBranchScopeHelper.CanAccessBranchAsync(
+                _scopeResolver,
+                _currentUser,
+                entity.BranchId,
+                ct,
+                entity.TenantId
+            )
+        )
+        {
+            return Error.Forbidden(
+                ErrorCodes.Forbidden,
                 _l["entity.accessDenied", new { entity = _l.Entity("site") }]
             );
         }

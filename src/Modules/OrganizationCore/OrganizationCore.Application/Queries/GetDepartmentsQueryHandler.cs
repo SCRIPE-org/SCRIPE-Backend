@@ -5,6 +5,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using OrganizationCore.Application.DTOs;
 using OrganizationCore.Application.Mapping;
+using OrganizationCore.Application.Services;
 using OrganizationCore.Domain.Interfaces;
 
 namespace OrganizationCore.Application.Queries;
@@ -59,32 +60,24 @@ public sealed class GetDepartmentsQueryHandler
                 );
             }
 
-            if (_scopeResolver is null || _currentUser is null)
+            if (
+                _currentUser is null
+                || (
+                    !OrganizationBranchScopeHelper.ResolveEffectiveTenantId(_currentUser).HasValue
+                    && !_currentUser.IsSystemProtectedAdmin
+                )
+                || !await OrganizationBranchScopeHelper.CanAccessBranchAsync(
+                    _scopeResolver,
+                    _currentUser,
+                    branchId.Value,
+                    ct
+                )
+            )
             {
                 return Error.Forbidden(
                     ErrorCodes.TenantAccessDenied,
                     _l["entity.accessDenied", new { entity = _l.Entity("department") }]
                 );
-            }
-
-            if (!_currentUser.IsSystemProtectedAdmin)
-            {
-                if (
-                    _currentUser.TenantId is not { } tid
-                    || tid == Guid.Empty
-                    || !await _scopeResolver.CanAccessBranchAsync(
-                        tid,
-                        branchId.Value,
-                        "branches.scope-override",
-                        ct
-                    )
-                )
-                {
-                    return Error.Forbidden(
-                        ErrorCodes.TenantAccessDenied,
-                        _l["entity.accessDenied", new { entity = _l.Entity("department") }]
-                    );
-                }
             }
         }
 
@@ -121,7 +114,14 @@ public sealed class GetDepartmentsQueryHandler
         var postFilterFallback = false;
         if (!branchId.HasValue)
         {
-            if (_scopeResolver is null || _currentUser is null)
+            var (shortCircuitEmpty, resolvedBranches, postFilter) =
+                await OrganizationBranchScopeHelper.ResolveListBranchFilterAsync(
+                    _scopeResolver,
+                    _currentUser,
+                    _repository.GetDistinctBranchIdsAsync,
+                    ct
+                );
+            if (shortCircuitEmpty)
             {
                 return new PagedResult<DepartmentListResponse>(
                     Array.Empty<DepartmentListResponse>(),
@@ -131,50 +131,8 @@ public sealed class GetDepartmentsQueryHandler
                 );
             }
 
-            if (
-                !_currentUser.IsSystemProtectedAdmin
-                && !_currentUser.HasPermission("branches.scope-override")
-            )
-            {
-                if (_currentUser.TenantId is not { } tid || tid == Guid.Empty)
-                {
-                    return new PagedResult<DepartmentListResponse>(
-                        Array.Empty<DepartmentListResponse>(),
-                        0,
-                        request.Page,
-                        request.PageSize
-                    );
-                }
-
-                var distinctBranches = await _repository.GetDistinctBranchIdsAsync(ct);
-                if (distinctBranches is null)
-                {
-                    postFilterFallback = true;
-                }
-                else if (distinctBranches.Count > 0)
-                {
-                    var allowed = await _scopeResolver.GetAccessibleBranchIdsAsync(
-                        tid,
-                        distinctBranches,
-                        "branches.scope-override",
-                        ct
-                    );
-                    if (allowed.Count == 0)
-                    {
-                        return new PagedResult<DepartmentListResponse>(
-                            Array.Empty<DepartmentListResponse>(),
-                            0,
-                            request.Page,
-                            request.PageSize
-                        );
-                    }
-
-                    if (allowed.Count < distinctBranches.Count)
-                    {
-                        allowedBranchIds = allowed;
-                    }
-                }
-            }
+            allowedBranchIds = resolvedBranches;
+            postFilterFallback = postFilter;
         }
 
         var hasRestrictedSearch = !includeName || !includeNameEn || !includeNameAr || !includeCode;
@@ -242,24 +200,19 @@ public sealed class GetDepartmentsQueryHandler
                 ct
             );
 
-        if (
-            postFilterFallback
-            && items.Count > 0
-            && _scopeResolver is not null
-            && _currentUser?.TenantId is { } fallbackTid
-        )
+        if (postFilterFallback && items.Count > 0)
         {
-            var candidateBranches = items.Select(i => i.BranchId).Distinct().ToList();
-            var allowed = (
-                await _scopeResolver.GetAccessibleBranchIdsAsync(
-                    fallbackTid,
-                    candidateBranches,
-                    "branches.scope-override",
-                    ct
-                )
-            ).ToHashSet();
-            items = items.Where(i => allowed.Contains(i.BranchId)).ToList();
-            totalCount = items.Count;
+            var allowed = await OrganizationBranchScopeHelper.ResolveAccessibleBranchesAsync(
+                _scopeResolver,
+                _currentUser,
+                items.Select(i => i.BranchId),
+                ct
+            );
+            if (allowed is not null)
+            {
+                items = items.Where(i => allowed.Contains(i.BranchId)).ToList();
+                totalCount = items.Count;
+            }
         }
 
         var dtos = items.Select(item => item.ToListResponse(_ids)).ToList();

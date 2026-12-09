@@ -61,7 +61,7 @@ public sealed class HrmsFlsSearchAndSortSuppressionTests
             _ids,
             restrictedFieldsResolver: _restrictedFields,
             currentUser: CreateOverrideUser(),
-            scopeResolver: Substitute.For<IOperationalScopeAccessResolver>()
+            scopeResolver: CreateOverrideScopeResolver()
         );
 
         var result = await handler.Handle(
@@ -114,7 +114,7 @@ public sealed class HrmsFlsSearchAndSortSuppressionTests
             _ids,
             restrictedFieldsResolver: _restrictedFields,
             currentUser: CreateOverrideUser(),
-            scopeResolver: Substitute.For<IOperationalScopeAccessResolver>()
+            scopeResolver: CreateOverrideScopeResolver()
         );
 
         var result = await handler.Handle(
@@ -175,5 +175,18 @@ public sealed class HrmsFlsSearchAndSortSuppressionTests
         user.TenantId.Returns(Guid.NewGuid());
         user.HasPermission("branches.scope-override").Returns(true);
         return user;
+    }
+
+    private static IOperationalScopeAccessResolver CreateOverrideScopeResolver()
+    {
+        var resolver = Substitute.For<IOperationalScopeAccessResolver>();
+        resolver
+            .HasTenantWideScopeAsync(
+                Arg.Any<Guid>(),
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
+        return resolver;
     }
 }

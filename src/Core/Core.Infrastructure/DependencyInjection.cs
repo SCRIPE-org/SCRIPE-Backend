@@ -72,8 +72,8 @@ public static class DependencyInjection
             configuration.GetSection(DatabaseOptions.SectionName).Bind(options);
             if (string.IsNullOrEmpty(options.ConnectionString))
             {
-                options.ConnectionString =
-                    configuration.GetConnectionString("DefaultConnection") ?? "";
+                options.ConnectionString = configuration.GetConnectionString("DefaultConnection")
+                    ?? "";
             }
         });
         services.Configure<RowLevelSecurityOptions>(
@@ -226,9 +226,10 @@ public static class DependencyInjection
                 .AddStandardResilienceHandler();
         }
 
-        // Register default (no-op) EmailSender.
-        // The Identity module overrides this with SmtpEmailSender or DevEmailSender.
+        // Register default (no-op / fail-closed) email and SMS senders.
+        // Communication / Identity modules override these with live transport adapters when loaded.
         services.AddScoped<IEmailSender, NullEmailSender>();
+        services.TryAddScoped<ISmsSender, NullSmsSender>();
 
         // Register ManualEmailSettings for deferred email sending
         services.Configure<Application.Features.Email.Commands.ManualEmailSettings>(
@@ -243,8 +244,9 @@ public static class DependencyInjection
         configuration.GetSection(DatabaseOptions.SectionName).Bind(defaultDbOptions);
         if (string.IsNullOrEmpty(defaultDbOptions.ConnectionString))
         {
-            defaultDbOptions.ConnectionString =
-                configuration.GetConnectionString("DefaultConnection") ?? "";
+            defaultDbOptions.ConnectionString = configuration.GetConnectionString(
+                "DefaultConnection"
+            ) ?? "";
         }
         services.AddSingleton(defaultDbOptions);
 

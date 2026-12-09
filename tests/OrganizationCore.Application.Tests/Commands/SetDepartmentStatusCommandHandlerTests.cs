@@ -21,19 +21,30 @@ public sealed class SetDepartmentStatusCommandHandlerTests
         Substitute.For<IOrganizationCoreUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
+    private readonly IOperationalScopeAccessResolver _scopeResolver =
+        Substitute.For<IOperationalScopeAccessResolver>();
     private readonly SetDepartmentStatusCommandHandler _handler;
     private readonly Guid _ownTenantId = Guid.NewGuid();
 
     public SetDepartmentStatusCommandHandlerTests()
     {
         _currentUser.TenantId.Returns(_ownTenantId);
+        _scopeResolver
+            .CanAccessBranchAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<Guid>(),
+                Arg.Any<string?>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
         _handler = new SetDepartmentStatusCommandHandler(
             _repository,
             _branchRepository,
             _idEncryption,
             _unitOfWork,
             _l,
-            _currentUser
+            _currentUser,
+            _scopeResolver
         );
     }
 

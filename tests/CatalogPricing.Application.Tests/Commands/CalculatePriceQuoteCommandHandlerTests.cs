@@ -1,3 +1,4 @@
+using CatalogPricing.Application;
 using CatalogPricing.Application.Abstractions;
 using CatalogPricing.Application.Authorization;
 using CatalogPricing.Application.Commands;
@@ -6,6 +7,7 @@ using CatalogPricing.Domain.Interfaces;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Core.Application.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
@@ -362,4 +364,370 @@ public sealed class CalculatePriceQuoteCommandHandlerTests
             NowUtc.AddMinutes(30),
             "quote-key"
         );
+
+    [Fact]
+    public async Task Handle_GenericNonVenueOffering_CalculatesQuoteUsingBranchScopeWithoutVenueReaders()
+    {
+        var branchId = Guid.NewGuid();
+        var sourceId = Guid.NewGuid();
+        var branchOfferingId = Guid.NewGuid();
+        var registry = new EntityTypeRegistry();
+        new CatalogPricingEntityTypeCatalog().Register(registry);
+
+        _ids.TryDecrypt("branch-offering").Returns(branchOfferingId);
+        _ids.TryDecrypt("branch").Returns(branchId);
+        _ids.TryDecrypt("source").Returns(sourceId);
+        _offerings
+            .GetByIdAsync(branchOfferingId, Arg.Any<CancellationToken>())
+            .Returns(
+                new Offering
+                {
+                    Id = branchOfferingId,
+                    TenantId = _tenantId,
+                    Name = "Academy Enrollment",
+                    DefaultCurrencyCode = "USD",
+                    Status = OfferingStatus.Published,
+                    BranchId = branchId,
+                }
+            );
+        _rentals
+            .GetByOfferingIdAsync(branchOfferingId, Arg.Any<CancellationToken>())
+            .Returns((ResourceRentalOffering?)null);
+        _entries
+            .GetEffectiveByOfferingAsync(branchOfferingId, NowUtc, Arg.Any<CancellationToken>())
+            .Returns([
+                new EffectivePriceBookEntry(
+                    Guid.NewGuid(),
+                    Guid.NewGuid(),
+                    branchOfferingId,
+                    10,
+                    75m,
+                    "USD",
+                    NowUtc.AddDays(-1),
+                    null
+                ),
+            ]);
+        _agreements
+            .GetByPartyAndOfferingAsync(_partyId, branchOfferingId, Arg.Any<CancellationToken>())
+            .Returns(Array.Empty<CustomerAgreementRate>());
+        _rules
+            .GetByOfferingIdAsync(branchOfferingId, Arg.Any<CancellationToken>())
+            .Returns(Array.Empty<PricingRule>());
+        _discounts
+            .GetByOfferingIdAsync(branchOfferingId, Arg.Any<CancellationToken>())
+            .Returns(Array.Empty<DiscountRule>());
+        _scopeResolver
+            .CanAccessBranchAsync(_tenantId, branchId, ct: Arg.Any<CancellationToken>())
+            .Returns(true);
+
+        var genericHandler = new CalculatePriceQuoteCommandHandler(
+            _offerings,
+            _rentals,
+            _agreements,
+            _rules,
+            _discounts,
+            _entries,
+            _taxes,
+            _quotes,
+            _quoteLines,
+            _unitOfWork,
+            _currentUser,
+            _ids,
+            _parties,
+            new CatalogPricingOperationalScopeGuard(_currentUser, _scopeResolver),
+            _clock,
+            _localizer,
+            Substitute.For<ILogger<CalculatePriceQuoteCommandHandler>>(),
+            resources: null,
+            entityTypes: registry
+        );
+
+        var result = await genericHandler.Handle(
+            new CalculatePriceQuoteCommand(
+                "branch-offering",
+                SchedulableResourceId: null,
+                "party",
+                2,
+                NowUtc.AddDays(1),
+                NowUtc.AddDays(1).AddHours(1),
+                "USD",
+                NowUtc.AddMinutes(30),
+                "generic-quote-key",
+                BranchId: "branch",
+                SourceEntityTypeKey: CatalogPricingEntityTypeCatalog.OfferingKey,
+                SourceEntityId: "source"
+            ),
+            CancellationToken.None
+        );
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.GrandTotal.Should().Be(150m);
+        result.Value.BranchId.Should().Be(branchId.ToString("N"));
+        result.Value.SourceEntityTypeKey.Should().Be(CatalogPricingEntityTypeCatalog.OfferingKey);
+        result.Value.SourceEntityId.Should().Be(sourceId.ToString("N"));
+    }
+
+    [Fact]
+    public async Task Handle_RentalOffering_RejectsOmittedSchedulableResourceId()
+    {
+        var result = await _handler.Handle(
+            new CalculatePriceQuoteCommand(
+                "offering",
+                SchedulableResourceId: null,
+                "party",
+                1,
+                NowUtc.AddDays(1),
+                NowUtc.AddDays(1).AddHours(1),
+                "USD",
+                NowUtc.AddMinutes(30),
+                "rental-missing-resource"
+            ),
+            CancellationToken.None
+        );
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.Required);
+    }
+
+    [Fact]
+    public async Task Handle_DynamicRulesFeatureGate_RefusesDisabled_EvaluatesUnconditional_AndRejectsConditionalJson()
+    {
+        var featureChecker = Substitute.For<IFeatureChecker>();
+        var handler = new CalculatePriceQuoteCommandHandler(
+            _offerings,
+            _rentals,
+            _agreements,
+            _rules,
+            _discounts,
+            _entries,
+            _taxes,
+            _quotes,
+            _quoteLines,
+            _unitOfWork,
+            _currentUser,
+            _ids,
+            _parties,
+            new CatalogPricingOperationalScopeGuard(_currentUser, _scopeResolver, _profiles),
+            _clock,
+            _localizer,
+            Substitute.For<ILogger<CalculatePriceQuoteCommandHandler>>(),
+            _resources,
+            featureChecker: featureChecker
+        );
+
+        _rules
+            .GetByOfferingIdAsync(_offeringId, Arg.Any<CancellationToken>())
+            .Returns([
+                new PricingRule
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = _tenantId,
+                    OfferingId = _offeringId,
+                    Priority = 100,
+                    CalculationType = CalculationType.FixedPrice,
+                    UnitPrice = 30m,
+                    CurrencyCode = "USD",
+                    ConditionJson = "{}",
+                    EffectiveFromUtc = NowUtc.AddDays(-1),
+                },
+            ]);
+        featureChecker
+            .IsEnabledAsync(
+                _tenantId,
+                "CatalogPricing.DynamicRules.Enabled",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(false);
+
+        var disabledResult = await handler.Handle(Command(), CancellationToken.None);
+        disabledResult.IsSuccess.Should().BeFalse();
+        disabledResult.Error.Code.Should().Be(ErrorCodes.FeatureDisabled);
+
+        featureChecker
+            .IsEnabledAsync(
+                _tenantId,
+                "CatalogPricing.DynamicRules.Enabled",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
+        var enabledResult = await handler.Handle(Command(), CancellationToken.None);
+        enabledResult.IsSuccess.Should().BeTrue();
+        enabledResult.Value.GrandTotal.Should().Be(60m);
+
+        _rules
+            .GetByOfferingIdAsync(_offeringId, Arg.Any<CancellationToken>())
+            .Returns([
+                new PricingRule
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = _tenantId,
+                    OfferingId = _offeringId,
+                    Priority = 100,
+                    CalculationType = CalculationType.FixedPrice,
+                    UnitPrice = 30m,
+                    CurrencyCode = "USD",
+                    ConditionJson = "{\"dayOfWeek\":\"Friday\"}",
+                    EffectiveFromUtc = NowUtc.AddDays(-1),
+                },
+            ]);
+        var conditionalResult = await handler.Handle(Command(), CancellationToken.None);
+        conditionalResult.IsSuccess.Should().BeFalse();
+        conditionalResult.Error.Code.Should().Be(ErrorCodes.OperationConflict);
+    }
+
+    [Fact]
+    public async Task Handle_DiscountRule_FailsWithFeatureDisabledWhenTaxesDiscountsDisabled()
+    {
+        var featureChecker = Substitute.For<IFeatureChecker>();
+        featureChecker
+            .IsEnabledAsync(
+                _tenantId,
+                "CatalogPricing.TaxesDiscounts.Enabled",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(false);
+        _discounts
+            .GetByOfferingIdAsync(_offeringId, Arg.Any<CancellationToken>())
+            .Returns([
+                new DiscountRule
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = _tenantId,
+                    OfferingId = _offeringId,
+                    Priority = 10,
+                    StackingPolicy = StackingPolicy.Exclusive,
+                    CalculationType = DiscountCalculationType.PercentageOff,
+                    Value = 0.1m,
+                    ConditionJson = null,
+                    EffectiveFromUtc = NowUtc.AddDays(-1),
+                },
+            ]);
+
+        var handler = new CalculatePriceQuoteCommandHandler(
+            _offerings,
+            _rentals,
+            _agreements,
+            _rules,
+            _discounts,
+            _entries,
+            _taxes,
+            _quotes,
+            _quoteLines,
+            _unitOfWork,
+            _currentUser,
+            _ids,
+            _parties,
+            new CatalogPricingOperationalScopeGuard(_currentUser, _scopeResolver, _profiles),
+            _clock,
+            _localizer,
+            Substitute.For<ILogger<CalculatePriceQuoteCommandHandler>>(),
+            _resources,
+            featureChecker: featureChecker
+        );
+
+        var result = await handler.Handle(Command(), CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.FeatureDisabled);
+    }
+
+    [Fact]
+    public async Task Handle_CrossScopeBypassAttempt_BranchAWithForbiddenResourceB_FailsClosed()
+    {
+        var branchA = Guid.NewGuid();
+        var branches = Substitute.For<IBranchReader>();
+        branches
+            .GetByIdAsync(_tenantId, branchA, Arg.Any<CancellationToken>())
+            .Returns(new BranchSummary(branchA, _tenantId, "Branch A", "A", true));
+        _ids.TryDecrypt("branch-a").Returns(branchA);
+
+        _scopeResolver
+            .CanAccessBranchAsync(_tenantId, branchA, ct: Arg.Any<CancellationToken>())
+            .Returns(true);
+        _scopeResolver
+            .CanAccessAsync(
+                _tenantId,
+                Arg.Any<OperationalScopeTarget>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(false);
+
+        var handler = new CalculatePriceQuoteCommandHandler(
+            _offerings,
+            _rentals,
+            _agreements,
+            _rules,
+            _discounts,
+            _entries,
+            _taxes,
+            _quotes,
+            _quoteLines,
+            _unitOfWork,
+            _currentUser,
+            _ids,
+            _parties,
+            new CatalogPricingOperationalScopeGuard(_currentUser, _scopeResolver, _profiles),
+            _clock,
+            _localizer,
+            Substitute.For<ILogger<CalculatePriceQuoteCommandHandler>>(),
+            resources: _resources,
+            branches: branches
+        );
+
+        var result = await handler.Handle(
+            new CalculatePriceQuoteCommand(
+                "offering",
+                "resource",
+                "party",
+                1,
+                NowUtc.AddDays(1),
+                NowUtc.AddDays(1).AddHours(1),
+                "USD",
+                NowUtc.AddMinutes(30),
+                "bypass-attempt-key",
+                BranchId: "branch-a"
+            ),
+            CancellationToken.None
+        );
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.NotFound);
+        await _quotes.DidNotReceive().AddAsync(Arg.Any<PriceQuote>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_IdempotencyReplay_WhenScopeCoordinatesMismatch_ReturnsConflict()
+    {
+        var branchA = Guid.NewGuid();
+        var branchB = Guid.NewGuid();
+        var existing = ExistingQuote();
+        existing.BranchId = branchA;
+
+        _ids.TryDecrypt("branch-b").Returns(branchB);
+        _quotes
+            .GetByCalculationIdempotencyKeyAsync("quote-key", Arg.Any<CancellationToken>())
+            .Returns(existing);
+        _scopeResolver
+            .CanAccessBranchAsync(_tenantId, branchA, ct: Arg.Any<CancellationToken>())
+            .Returns(true);
+
+        var result = await _handler.Handle(
+            new CalculatePriceQuoteCommand(
+                "offering",
+                "resource",
+                "party",
+                2,
+                NowUtc.AddDays(1),
+                NowUtc.AddDays(1).AddHours(1),
+                "USD",
+                NowUtc.AddMinutes(30),
+                "quote-key",
+                BranchId: "branch-b"
+            ),
+            CancellationToken.None
+        );
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.OperationConflict);
+    }
 }

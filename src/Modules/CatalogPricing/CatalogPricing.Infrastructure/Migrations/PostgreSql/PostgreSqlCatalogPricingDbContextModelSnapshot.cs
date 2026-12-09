@@ -18,7 +18,7 @@ namespace CatalogPricing.Infrastructure.Migrations.PostgreSql
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("catalogpricing")
-                .HasAnnotation("ProductVersion", "10.0.14")
+                .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -311,6 +311,10 @@ namespace CatalogPricing.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<Guid?>("BranchId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("branch_id");
+
                     b.Property<Guid>("CatalogItemId")
                         .HasColumnType("uuid")
                         .HasColumnName("catalog_item_id");
@@ -337,6 +341,10 @@ namespace CatalogPricing.Infrastructure.Migrations.PostgreSql
                     b.Property<Guid?>("DeletedBy")
                         .HasColumnType("uuid")
                         .HasColumnName("deleted_by");
+
+                    b.Property<Guid?>("DepartmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("department_id");
 
                     b.Property<string>("Description")
                         .HasMaxLength(2000)
@@ -382,6 +390,10 @@ namespace CatalogPricing.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("retired_at_utc");
 
+                    b.Property<Guid?>("SiteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("site_id");
+
                     b.Property<int>("Status")
                         .HasColumnType("integer")
                         .HasColumnName("status");
@@ -401,6 +413,8 @@ namespace CatalogPricing.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("TaxCategoryId");
 
                     b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "BranchId");
 
                     b.HasIndex("TenantId", "CatalogItemId");
 
@@ -684,6 +698,10 @@ namespace CatalogPricing.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<Guid?>("BranchId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("branch_id");
+
                     b.Property<string>("CalculationIdempotencyKey")
                         .HasMaxLength(120)
                         .HasColumnType("character varying(120)")
@@ -712,6 +730,10 @@ namespace CatalogPricing.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("uuid")
                         .HasColumnName("deleted_by");
 
+                    b.Property<Guid?>("DepartmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("department_id");
+
                     b.Property<decimal>("DiscountAmount")
                         .HasPrecision(18, 4)
                         .HasColumnType("numeric(18,4)")
@@ -720,6 +742,10 @@ namespace CatalogPricing.Infrastructure.Migrations.PostgreSql
                     b.Property<DateTime>("ExpiresAtUtc")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("expires_at_utc");
+
+                    b.Property<Guid?>("FacilityResourceProfileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("facility_resource_profile_id");
 
                     b.Property<decimal>("GrandTotal")
                         .HasPrecision(18, 4)
@@ -782,6 +808,19 @@ namespace CatalogPricing.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("uuid")
                         .HasColumnName("schedulable_resource_id");
 
+                    b.Property<Guid?>("SiteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("site_id");
+
+                    b.Property<Guid?>("SourceEntityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("source_entity_id");
+
+                    b.Property<string>("SourceEntityTypeKey")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("source_entity_type_key");
+
                     b.Property<int>("Status")
                         .HasColumnType("integer")
                         .HasColumnName("status");
@@ -808,6 +847,8 @@ namespace CatalogPricing.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("ExpiresAtUtc", "Status");
 
+                    b.HasIndex("TenantId", "BranchId");
+
                     b.HasIndex("TenantId", "CalculationIdempotencyKey")
                         .IsUnique();
 
@@ -817,6 +858,8 @@ namespace CatalogPricing.Infrastructure.Migrations.PostgreSql
                         .IsUnique();
 
                     b.HasIndex("TenantId", "SchedulableResourceId");
+
+                    b.HasIndex("TenantId", "SourceEntityTypeKey", "SourceEntityId");
 
                     b.ToTable("price_quotes", "catalogpricing");
                 });
@@ -1018,6 +1061,10 @@ namespace CatalogPricing.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("uuid")
                         .HasColumnName("bound_by_actor_id");
 
+                    b.Property<Guid?>("BranchId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("branch_id");
+
                     b.Property<string>("CaptureIdempotencyKey")
                         .IsRequired()
                         .HasMaxLength(120)
@@ -1051,10 +1098,18 @@ namespace CatalogPricing.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("uuid")
                         .HasColumnName("deleted_by");
 
+                    b.Property<Guid?>("DepartmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("department_id");
+
                     b.Property<decimal>("DiscountAmount")
                         .HasPrecision(18, 4)
                         .HasColumnType("numeric(18,4)")
                         .HasColumnName("discount_amount");
+
+                    b.Property<Guid?>("FacilityResourceProfileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("facility_resource_profile_id");
 
                     b.Property<decimal>("GrandTotal")
                         .HasPrecision(18, 4)
@@ -1119,6 +1174,19 @@ namespace CatalogPricing.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("numeric(18,4)")
                         .HasColumnName("rounding_adjustment");
 
+                    b.Property<Guid?>("SiteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("site_id");
+
+                    b.Property<Guid?>("SourceEntityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("source_entity_id");
+
+                    b.Property<string>("SourceEntityTypeKey")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("source_entity_type_key");
+
                     b.Property<int>("Status")
                         .HasColumnType("integer")
                         .HasColumnName("status");
@@ -1143,12 +1211,16 @@ namespace CatalogPricing.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("TenantId");
 
+                    b.HasIndex("TenantId", "BranchId");
+
                     b.HasIndex("TenantId", "CaptureIdempotencyKey")
                         .IsUnique();
 
                     b.HasIndex("TenantId", "ResourceId");
 
                     b.HasIndex("TenantId", "ReservationId", "Status");
+
+                    b.HasIndex("TenantId", "SourceEntityTypeKey", "SourceEntityId");
 
                     b.ToTable("price_snapshots", "catalogpricing");
                 });

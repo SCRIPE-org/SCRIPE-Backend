@@ -61,6 +61,7 @@ public partial class VenueDevDataSeeder : IModuleDevDataSeeder
         }
 
         await SeedBlackoutsAndMaintenanceAsync(context, resourceMap, logger, ct);
+        await SeedAhlyCommercialModeReservationsAsync(context, resourceMap, logger, ct);
 
         logger.LogInformation(
             "Venue multi-facility, multi-resource, multi-state dev data seeding complete ✅"

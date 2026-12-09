@@ -18,11 +18,38 @@ public sealed class DeleteStaffMemberCommandHandlerTests
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IHrmsUnitOfWork _unitOfWork = Substitute.For<IHrmsUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
+    private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
+    private readonly IOperationalScopeAccessResolver _scopeResolver =
+        Substitute.For<IOperationalScopeAccessResolver>();
+    private readonly Guid _tenantId = Guid.NewGuid();
     private readonly DeleteStaffMemberCommandHandler _handler;
 
     public DeleteStaffMemberCommandHandlerTests()
     {
-        _handler = new DeleteStaffMemberCommandHandler(_repository, _idEncryption, _unitOfWork, _l);
+        _currentUser.TenantId.Returns(_tenantId);
+        _scopeResolver
+            .HasTenantWideScopeAsync(
+                _tenantId,
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
+        _scopeResolver
+            .CanAccessBranchAsync(
+                _tenantId,
+                Arg.Any<Guid>(),
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
+        _handler = new DeleteStaffMemberCommandHandler(
+            _repository,
+            _idEncryption,
+            _unitOfWork,
+            _l,
+            _currentUser,
+            _scopeResolver
+        );
     }
 
     [Fact]
@@ -31,7 +58,7 @@ public sealed class DeleteStaffMemberCommandHandlerTests
         // Arrange
         var command = new DeleteStaffMemberCommand("encrypted-id");
         var decryptedGuid = Guid.NewGuid();
-        var existingEntity = new Entity { Id = decryptedGuid };
+        var existingEntity = new Entity { Id = decryptedGuid, TenantId = _tenantId };
 
         _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
         _repository

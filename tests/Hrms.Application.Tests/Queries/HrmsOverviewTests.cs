@@ -34,6 +34,13 @@ public class HrmsOverviewTests
         _currentUser.HasPermission("compensation.view").Returns(true);
         _currentUser.HasPermission("branches.scope-override").Returns(true);
         _scopeResolver
+            .HasTenantWideScopeAsync(
+                _tenantId,
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
+        _scopeResolver
             .CanAccessBranchAsync(
                 _tenantId,
                 Arg.Any<Guid>(),

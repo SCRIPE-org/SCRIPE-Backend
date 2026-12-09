@@ -32,6 +32,8 @@ public sealed class GetAccountContextQueryHandler
     private readonly ISubscriptionStatusProvider? _subscriptionStatusProvider;
     private readonly IFeatureChecker? _featureChecker;
     private readonly ISecurityPolicyService? _securityPolicyService;
+    private readonly IBranchOperationsReader? _branchReader;
+    private readonly IOperationalScopeAccessResolver? _scopeAccessResolver;
 
     /// <summary>
     /// Initializes a new instance of <see cref="GetAccountContextQueryHandler"/>.
@@ -49,7 +51,9 @@ public sealed class GetAccountContextQueryHandler
         IIdEncryptionService? idEncryption = null,
         ISubscriptionStatusProvider? subscriptionStatusProvider = null,
         IFeatureChecker? featureChecker = null,
-        ISecurityPolicyService? securityPolicyService = null
+        ISecurityPolicyService? securityPolicyService = null,
+        IBranchOperationsReader? branchReader = null,
+        IOperationalScopeAccessResolver? scopeAccessResolver = null
     )
     {
         _currentUser = currentUser;
@@ -65,6 +69,8 @@ public sealed class GetAccountContextQueryHandler
         _subscriptionStatusProvider = subscriptionStatusProvider;
         _featureChecker = featureChecker;
         _securityPolicyService = securityPolicyService;
+        _branchReader = branchReader;
+        _scopeAccessResolver = scopeAccessResolver;
     }
 
     /// <summary>
@@ -142,7 +148,9 @@ public sealed class GetAccountContextQueryHandler
             principalContext = await new AccountPrincipalContextResolver(
                 _sovereignRepository,
                 _idEncryption,
-                _currentUser
+                _currentUser,
+                _branchReader,
+                _scopeAccessResolver
             ).ResolveAsync(admin, ct);
         }
         else
@@ -157,7 +165,7 @@ public sealed class GetAccountContextQueryHandler
                 ActiveTenantId: null,
                 ActiveTenantName: isPlatform ? null : admin.Tenant?.Name,
                 ActiveBranchId: null,
-                ActiveBranchName: isPlatform ? null : admin.ActiveBranchName,
+                ActiveBranchName: null,
                 IsSolePrimaryOwner: false,
                 HasStandingRootAuthority: isPlatform && (admin.IsSuperAdmin || admin.IsProtected),
                 AvailableBranches: Array.Empty<AccountBranchOptionDto>()

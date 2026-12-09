@@ -4,9 +4,9 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Finance.Application.Abstractions;
 using Finance.Application.Authorization;
-using Finance.Application.Commands;
 using Finance.Application.DTOs;
 using Finance.Domain.Interfaces;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Finance.Application.Queries;
 
@@ -23,36 +23,114 @@ internal static class FinanceAnalyticsAuthorizationHelper
 
         var canViewReceivables = currentUser.HasPermission("finance.receivables.view");
         var canViewPayments = currentUser.HasPermission("finance.payments.view");
-
-        // Every analytics response combines receivables and payment facts. Requiring
-        // both permissions keeps the shared endpoint from disclosing the other category
-        // to a principal who can view only one of them.
         if (!canViewReceivables || !canViewPayments)
             return Error.Forbidden(ErrorCodes.Forbidden, l["finance.permissionDenied"]);
 
         return tenantId.Value;
     }
 
-    public static Guid? ResolveId(string? encryptedOrPlainId, IIdEncryptionService ids)
+    public static Result<Guid?> ResolveEncryptedId(
+        string? encryptedId,
+        IIdEncryptionService ids,
+        ILocalizer l
+    ) => FinanceQuerySupport.ResolveOptionalId(encryptedId, ids, l);
+
+    public static async Task<
+        Result<(FinanceScopeQueryFilter Scope, Guid? ResourceId)>
+    > ResolveScopeAsync(
+        Guid tenantId,
+        string? schedulableResourceId,
+        string? facilityResourceProfileId,
+        string? branchId,
+        string? siteId,
+        string? departmentId,
+        ICustomerInvoiceRepository? invoices,
+        IRecordedPaymentRepository? payments,
+        FinanceOperationalScopeGuard scopeGuard,
+        IIdEncryptionService ids,
+        ILocalizer l,
+        CancellationToken ct
+    )
     {
-        if (string.IsNullOrWhiteSpace(encryptedOrPlainId))
-            return null;
-        var decrypted = ids.TryDecrypt(encryptedOrPlainId);
-        if (decrypted.HasValue)
-            return decrypted.Value;
-        return Guid.TryParse(encryptedOrPlainId, out var parsed) ? parsed : null;
+        var res = ResolveEncryptedId(schedulableResourceId, ids, l);
+        if (!res.IsSuccess)
+            return res.Error;
+        var profile = ResolveEncryptedId(facilityResourceProfileId, ids, l);
+        if (!profile.IsSuccess)
+            return profile.Error;
+        var branch = ResolveEncryptedId(branchId, ids, l);
+        if (!branch.IsSuccess)
+            return branch.Error;
+        var site = ResolveEncryptedId(siteId, ids, l);
+        if (!site.IsSuccess)
+            return site.Error;
+        var department = ResolveEncryptedId(departmentId, ids, l);
+        if (!department.IsSuccess)
+            return department.Error;
+
+        var invCandidates = invoices is not null
+            ? await invoices.GetDistinctScopeCandidatesAsync(ct)
+            : new FinanceScopeCandidates([], [], [], []);
+        var payCandidates = payments is not null
+            ? await payments.GetDistinctScopeCandidatesAsync(ct)
+            : new FinanceScopeCandidates([], [], [], []);
+
+        var unioned = new FinanceScopeCandidates(
+            invCandidates.BranchIds.Concat(payCandidates.BranchIds).Distinct().ToArray(),
+            invCandidates.DepartmentIds.Concat(payCandidates.DepartmentIds).Distinct().ToArray(),
+            invCandidates.SiteIds.Concat(payCandidates.SiteIds).Distinct().ToArray(),
+            invCandidates.ProfileTargets.Concat(payCandidates.ProfileTargets).Distinct().ToArray()
+        );
+
+        var scopeFilter = await scopeGuard.ResolveAccessibleScopeAsync(
+            tenantId,
+            unioned,
+            branch.Value,
+            site.Value,
+            department.Value,
+            profile.Value,
+            ct
+        );
+        if (!scopeFilter.IsSuccess)
+            return scopeFilter.Error;
+
+        return (scopeFilter.Value, res.Value);
     }
 }
 
+/// <summary>
+/// Handles Finance monetary summary analytics across scoped invoices, payments, and refunds.
+/// </summary>
 public sealed class GetVenueMoneySummaryQueryHandler
     : IRequestHandler<GetVenueMoneySummaryQuery, Result<VenueMoneySummaryResponse>>
 {
     private readonly IFinanceAnalyticsRepository _analytics;
     private readonly ICustomerInvoiceRepository _invoices;
+    private readonly IRecordedPaymentRepository? _payments;
     private readonly FinanceOperationalScopeGuard _scope;
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _ids;
     private readonly ILocalizer _l;
+
+    [ActivatorUtilitiesConstructor]
+    public GetVenueMoneySummaryQueryHandler(
+        IFinanceAnalyticsRepository analytics,
+        ICustomerInvoiceRepository invoices,
+        IRecordedPaymentRepository? payments,
+        FinanceOperationalScopeGuard scope,
+        ICurrentUser currentUser,
+        IIdEncryptionService ids,
+        ILocalizer localizer
+    )
+    {
+        _analytics = analytics;
+        _invoices = invoices;
+        _payments = payments;
+        _scope = scope;
+        _currentUser = currentUser;
+        _ids = ids;
+        _l = localizer;
+    }
 
     public GetVenueMoneySummaryQueryHandler(
         IFinanceAnalyticsRepository analytics,
@@ -62,14 +140,7 @@ public sealed class GetVenueMoneySummaryQueryHandler
         IIdEncryptionService ids,
         ILocalizer localizer
     )
-    {
-        _analytics = analytics;
-        _invoices = invoices;
-        _scope = scope;
-        _currentUser = currentUser;
-        _ids = ids;
-        _l = localizer;
-    }
+        : this(analytics, invoices, null, scope, currentUser, ids, localizer) { }
 
     public async Task<Result<VenueMoneySummaryResponse>> Handle(
         GetVenueMoneySummaryQuery request,
@@ -83,41 +154,71 @@ public sealed class GetVenueMoneySummaryQueryHandler
         if (!tenant.IsSuccess)
             return tenant.Error;
 
-        var resourceId = FinanceAnalyticsAuthorizationHelper.ResolveId(
-            request.SchedulableResourceId,
-            _ids
-        );
-        var profileIds = await _invoices.GetDistinctFacilityResourceProfileIdsAsync(ct);
-        var accessibleProfileIds = await _scope.GetAccessibleProfileIdsAsync(
+        var resolved = await FinanceAnalyticsAuthorizationHelper.ResolveScopeAsync(
             tenant.Value,
-            profileIds,
+            request.SchedulableResourceId,
+            request.FacilityResourceProfileId,
+            request.BranchId,
+            request.SiteId,
+            request.DepartmentId,
+            _invoices,
+            _payments,
+            _scope,
+            _ids,
+            _l,
             ct
         );
+        if (!resolved.IsSuccess)
+            return resolved.Error;
 
-        var items = await _analytics.GetSummaryAsync(
+        var items = await _analytics.GetScopedSummaryAsync(
             tenant.Value,
             request.DateFromUtc,
             request.DateToUtc,
             request.CurrencyCode,
-            resourceId,
-            accessibleProfileIds,
+            resolved.Value.ResourceId,
+            resolved.Value.Scope,
             ct
         );
 
-        var primary = items.FirstOrDefault();
+        var primary = items.FirstOrDefault(x => x.CurrencyCode == "EGP") ?? items.FirstOrDefault();
         return new VenueMoneySummaryResponse(items, primary);
     }
 }
 
+/// <summary>
+/// Handles Finance time-series trend analytics across scoped invoices, payments, and refunds.
+/// </summary>
 public sealed class GetVenueMoneyTrendQueryHandler
     : IRequestHandler<GetVenueMoneyTrendQuery, Result<VenueMoneyTrendResponse>>
 {
     private readonly IFinanceAnalyticsRepository _analytics;
     private readonly ICustomerInvoiceRepository _invoices;
+    private readonly IRecordedPaymentRepository? _payments;
     private readonly FinanceOperationalScopeGuard _scope;
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _ids;
     private readonly ILocalizer _l;
+
+    [ActivatorUtilitiesConstructor]
+    public GetVenueMoneyTrendQueryHandler(
+        IFinanceAnalyticsRepository analytics,
+        ICustomerInvoiceRepository invoices,
+        IRecordedPaymentRepository? payments,
+        FinanceOperationalScopeGuard scope,
+        ICurrentUser currentUser,
+        IIdEncryptionService ids,
+        ILocalizer localizer
+    )
+    {
+        _analytics = analytics;
+        _invoices = invoices;
+        _payments = payments;
+        _scope = scope;
+        _currentUser = currentUser;
+        _ids = ids;
+        _l = localizer;
+    }
 
     public GetVenueMoneyTrendQueryHandler(
         IFinanceAnalyticsRepository analytics,
@@ -127,14 +228,7 @@ public sealed class GetVenueMoneyTrendQueryHandler
         IIdEncryptionService ids,
         ILocalizer localizer
     )
-    {
-        _analytics = analytics;
-        _invoices = invoices;
-        _scope = scope;
-        _currentUser = currentUser;
-        _ids = ids;
-        _l = localizer;
-    }
+        : this(analytics, invoices, null, scope, currentUser, ids, localizer) { }
 
     public async Task<Result<VenueMoneyTrendResponse>> Handle(
         GetVenueMoneyTrendQuery request,
@@ -148,241 +242,40 @@ public sealed class GetVenueMoneyTrendQueryHandler
         if (!tenant.IsSuccess)
             return tenant.Error;
 
-        var from = request.DateFromUtc ?? DateTime.UtcNow.Date.AddDays(-30);
-        var to = request.DateToUtc ?? DateTime.UtcNow.Date.AddDays(1);
+        var resolved = await FinanceAnalyticsAuthorizationHelper.ResolveScopeAsync(
+            tenant.Value,
+            request.SchedulableResourceId,
+            request.FacilityResourceProfileId,
+            request.BranchId,
+            request.SiteId,
+            request.DepartmentId,
+            _invoices,
+            _payments,
+            _scope,
+            _ids,
+            _l,
+            ct
+        );
+        if (!resolved.IsSuccess)
+            return resolved.Error;
+
+        var fromUtc = request.DateFromUtc ?? DateTime.UtcNow.AddDays(-30).Date;
+        var toUtc = request.DateToUtc ?? DateTime.UtcNow;
         var interval = string.Equals(request.Interval, "hour", StringComparison.OrdinalIgnoreCase)
             ? "hour"
             : "day";
 
-        var resourceId = FinanceAnalyticsAuthorizationHelper.ResolveId(
-            request.SchedulableResourceId,
-            _ids
-        );
-        var profileIds = await _invoices.GetDistinctFacilityResourceProfileIdsAsync(ct);
-        var accessibleProfileIds = await _scope.GetAccessibleProfileIdsAsync(
+        var buckets = await _analytics.GetScopedTrendAsync(
             tenant.Value,
-            profileIds,
-            ct
-        );
-
-        var buckets = await _analytics.GetTrendAsync(
-            tenant.Value,
-            from,
-            to,
+            fromUtc,
+            toUtc,
             interval,
             request.CurrencyCode,
-            resourceId,
-            accessibleProfileIds,
+            resolved.Value.ResourceId,
+            resolved.Value.Scope,
             ct
         );
 
         return new VenueMoneyTrendResponse(buckets);
-    }
-}
-
-public sealed class GetVenueMoneyByResourceQueryHandler
-    : IRequestHandler<GetVenueMoneyByResourceQuery, Result<VenueMoneyResourcePerformanceResponse>>
-{
-    private readonly IFinanceAnalyticsRepository _analytics;
-    private readonly ICustomerInvoiceRepository _invoices;
-    private readonly FinanceOperationalScopeGuard _scope;
-    private readonly ICurrentUser _currentUser;
-    private readonly IIdEncryptionService _ids;
-    private readonly ILocalizer _l;
-
-    public GetVenueMoneyByResourceQueryHandler(
-        IFinanceAnalyticsRepository analytics,
-        ICustomerInvoiceRepository invoices,
-        FinanceOperationalScopeGuard scope,
-        ICurrentUser currentUser,
-        IIdEncryptionService ids,
-        ILocalizer localizer
-    )
-    {
-        _analytics = analytics;
-        _invoices = invoices;
-        _scope = scope;
-        _currentUser = currentUser;
-        _ids = ids;
-        _l = localizer;
-    }
-
-    public async Task<Result<VenueMoneyResourcePerformanceResponse>> Handle(
-        GetVenueMoneyByResourceQuery request,
-        CancellationToken ct
-    )
-    {
-        var tenant = FinanceAnalyticsAuthorizationHelper.RequireTenantAndFinancePermission(
-            _currentUser,
-            _l
-        );
-        if (!tenant.IsSuccess)
-            return tenant.Error;
-
-        var profileIds = await _invoices.GetDistinctFacilityResourceProfileIdsAsync(ct);
-        var accessibleProfileIds = await _scope.GetAccessibleProfileIdsAsync(
-            tenant.Value,
-            profileIds,
-            ct
-        );
-
-        var rawItems = await _analytics.GetByResourceAsync(
-            tenant.Value,
-            request.DateFromUtc,
-            request.DateToUtc,
-            request.CurrencyCode,
-            accessibleProfileIds,
-            ct
-        );
-
-        var mapped = rawItems
-            .Select(item =>
-            {
-                var resId = item.ResourceId;
-                if (Guid.TryParse(resId, out var g))
-                {
-                    resId = _ids.Encrypt(g);
-                }
-                return new VenueMoneyResourcePerformance(
-                    resId,
-                    item.CommercialValue,
-                    item.Collected,
-                    item.Outstanding,
-                    item.InvoiceCount,
-                    item.PaymentCount,
-                    item.CurrencyCode
-                );
-            })
-            .ToList();
-
-        return new VenueMoneyResourcePerformanceResponse(mapped);
-    }
-}
-
-public sealed class GetVenueMoneyByTimeOfDayQueryHandler
-    : IRequestHandler<GetVenueMoneyByTimeOfDayQuery, Result<VenueMoneyTimeOfDayResponse>>
-{
-    private readonly IFinanceAnalyticsRepository _analytics;
-    private readonly ICustomerInvoiceRepository _invoices;
-    private readonly FinanceOperationalScopeGuard _scope;
-    private readonly ICurrentUser _currentUser;
-    private readonly IIdEncryptionService _ids;
-    private readonly ILocalizer _l;
-
-    public GetVenueMoneyByTimeOfDayQueryHandler(
-        IFinanceAnalyticsRepository analytics,
-        ICustomerInvoiceRepository invoices,
-        FinanceOperationalScopeGuard scope,
-        ICurrentUser currentUser,
-        IIdEncryptionService ids,
-        ILocalizer localizer
-    )
-    {
-        _analytics = analytics;
-        _invoices = invoices;
-        _scope = scope;
-        _currentUser = currentUser;
-        _ids = ids;
-        _l = localizer;
-    }
-
-    public async Task<Result<VenueMoneyTimeOfDayResponse>> Handle(
-        GetVenueMoneyByTimeOfDayQuery request,
-        CancellationToken ct
-    )
-    {
-        var tenant = FinanceAnalyticsAuthorizationHelper.RequireTenantAndFinancePermission(
-            _currentUser,
-            _l
-        );
-        if (!tenant.IsSuccess)
-            return tenant.Error;
-
-        var resourceId = FinanceAnalyticsAuthorizationHelper.ResolveId(
-            request.SchedulableResourceId,
-            _ids
-        );
-        var profileIds = await _invoices.GetDistinctFacilityResourceProfileIdsAsync(ct);
-        var accessibleProfileIds = await _scope.GetAccessibleProfileIdsAsync(
-            tenant.Value,
-            profileIds,
-            ct
-        );
-
-        var buckets = await _analytics.GetByTimeOfDayAsync(
-            tenant.Value,
-            request.DateFromUtc,
-            request.DateToUtc,
-            request.CurrencyCode,
-            resourceId,
-            accessibleProfileIds,
-            ct
-        );
-
-        return new VenueMoneyTimeOfDayResponse(buckets);
-    }
-}
-
-public sealed class GetVenueMoneyPaymentMethodsQueryHandler
-    : IRequestHandler<GetVenueMoneyPaymentMethodsQuery, Result<VenueMoneyPaymentMethodsResponse>>
-{
-    private readonly IFinanceAnalyticsRepository _analytics;
-    private readonly IRecordedPaymentRepository _payments;
-    private readonly FinanceOperationalScopeGuard _scope;
-    private readonly ICurrentUser _currentUser;
-    private readonly IIdEncryptionService _ids;
-    private readonly ILocalizer _l;
-
-    public GetVenueMoneyPaymentMethodsQueryHandler(
-        IFinanceAnalyticsRepository analytics,
-        IRecordedPaymentRepository payments,
-        FinanceOperationalScopeGuard scope,
-        ICurrentUser currentUser,
-        IIdEncryptionService ids,
-        ILocalizer localizer
-    )
-    {
-        _analytics = analytics;
-        _payments = payments;
-        _scope = scope;
-        _currentUser = currentUser;
-        _ids = ids;
-        _l = localizer;
-    }
-
-    public async Task<Result<VenueMoneyPaymentMethodsResponse>> Handle(
-        GetVenueMoneyPaymentMethodsQuery request,
-        CancellationToken ct
-    )
-    {
-        var tenant = FinanceAnalyticsAuthorizationHelper.RequireTenantAndFinancePermission(
-            _currentUser,
-            _l
-        );
-        if (!tenant.IsSuccess)
-            return tenant.Error;
-
-        var resourceId = FinanceAnalyticsAuthorizationHelper.ResolveId(
-            request.SchedulableResourceId,
-            _ids
-        );
-        var profileIds = await _payments.GetDistinctFacilityResourceProfileIdsAsync(ct);
-        var accessibleProfileIds = await _scope.GetAccessibleProfileIdsAsync(
-            tenant.Value,
-            profileIds,
-            ct
-        );
-
-        var items = await _analytics.GetPaymentMethodsAsync(
-            tenant.Value,
-            request.DateFromUtc,
-            request.DateToUtc,
-            request.CurrencyCode,
-            resourceId,
-            accessibleProfileIds,
-            ct
-        );
-
-        return new VenueMoneyPaymentMethodsResponse(items);
     }
 }

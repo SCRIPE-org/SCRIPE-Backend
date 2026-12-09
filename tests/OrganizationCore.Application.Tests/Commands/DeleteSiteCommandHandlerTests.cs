@@ -20,17 +20,28 @@ public sealed class DeleteSiteCommandHandlerTests
         Substitute.For<IOrganizationCoreUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
+    private readonly IOperationalScopeAccessResolver _scopeResolver =
+        Substitute.For<IOperationalScopeAccessResolver>();
     private readonly DeleteSiteCommandHandler _handler;
     private readonly Guid _ownTenantId = Guid.NewGuid();
 
     public DeleteSiteCommandHandlerTests()
     {
+        _scopeResolver
+            .CanAccessBranchAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<Guid>(),
+                Arg.Any<string?>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
         _handler = new DeleteSiteCommandHandler(
             _repository,
             _idEncryption,
             _unitOfWork,
             _l,
-            _currentUser
+            _currentUser,
+            _scopeResolver
         );
     }
 
@@ -40,7 +51,12 @@ public sealed class DeleteSiteCommandHandlerTests
         // Arrange
         var command = new DeleteSiteCommand("encrypted-id");
         var decryptedGuid = Guid.NewGuid();
-        var existingEntity = new Entity { Id = decryptedGuid, TenantId = _ownTenantId };
+        var existingEntity = new Entity
+        {
+            Id = decryptedGuid,
+            TenantId = _ownTenantId,
+            BranchId = Guid.NewGuid(),
+        };
 
         _currentUser.TenantId.Returns(_ownTenantId);
         _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);

@@ -30,9 +30,13 @@ public sealed partial class UpdateAccountDossierCommandHandler
     private readonly ISudoService? _sudoService;
     private readonly IOtpService? _otpService;
     private readonly ILogger<UpdateAccountDossierCommandHandler>? _logger;
+    private readonly IIdEncryptionService? _idEncryption;
+    private readonly IBranchOperationsReader? _branchReader;
+    private readonly IOperationalScopeAccessResolver? _scopeAccessResolver;
+    private readonly ICurrentUser? _currentUser;
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="UpdateAccountDossierCommandHandler"/> class.
+    /// Initializes a new instance of <see cref="UpdateAccountDossierCommandHandler"/> class.
     /// </summary>
     public UpdateAccountDossierCommandHandler(
         IAdminRepository adminRepository,
@@ -45,7 +49,11 @@ public sealed partial class UpdateAccountDossierCommandHandler
         ISender? sender = null,
         ISudoService? sudoService = null,
         IOtpService? otpService = null,
-        ILogger<UpdateAccountDossierCommandHandler>? logger = null
+        ILogger<UpdateAccountDossierCommandHandler>? logger = null,
+        IIdEncryptionService? idEncryption = null,
+        IBranchOperationsReader? branchReader = null,
+        IOperationalScopeAccessResolver? scopeAccessResolver = null,
+        ICurrentUser? currentUser = null
     )
     {
         _adminRepository = adminRepository;
@@ -59,6 +67,10 @@ public sealed partial class UpdateAccountDossierCommandHandler
         _sudoService = sudoService;
         _otpService = otpService;
         _logger = logger;
+        _idEncryption = idEncryption;
+        _branchReader = branchReader;
+        _scopeAccessResolver = scopeAccessResolver;
+        _currentUser = currentUser;
     }
 
     /// <summary>
@@ -168,12 +180,10 @@ public sealed partial class UpdateAccountDossierCommandHandler
             admin.ClubAffiliation = request.ClubAffiliation;
         }
 
-        if (request.ActiveBranchName != null && request.ActiveBranchName != admin.ActiveBranchName)
+        var branchError = await ApplyBranchSelectionAsync(admin, request, changes, ct);
+        if (branchError is not null)
         {
-            changes.Add(
-                $"ActiveBranchName: '{admin.ActiveBranchName}' → '{request.ActiveBranchName}'"
-            );
-            admin.ActiveBranchName = request.ActiveBranchName;
+            return branchError;
         }
 
         if (
@@ -249,28 +259,7 @@ public sealed partial class UpdateAccountDossierCommandHandler
 
         if (identityChanged && _notificationService is not null)
         {
-            try
-            {
-                await _notificationService.SendAsync(
-                    "Verified Account Identifier Updated",
-                    $"Your primary account identifier was updated ({string.Join(", ", changes)}).",
-                    Core.Domain.Enums.NotificationType.Warning,
-                    Core.Domain.Enums.NotificationTarget.User,
-                    userId: admin.Id,
-                    tenantId: admin.TenantId,
-                    category: Core.Domain.Enums.NotificationCategory.Security,
-                    actionUrl: "/account/dossier",
-                    ct: ct
-                );
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                _logger?.LogWarning(
-                    ex,
-                    "Post-commit dossier identity change notification failed for admin {AdminId}.",
-                    admin.Id
-                );
-            }
+            await DispatchIdentityChangeNotificationAsync(admin, changes, ct);
         }
 
         return await ResolveDossierAsync(admin, ct);

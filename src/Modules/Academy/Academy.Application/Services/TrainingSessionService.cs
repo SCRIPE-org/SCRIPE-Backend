@@ -4,6 +4,7 @@ using Academy.Application.Security;
 using Academy.Domain.Entities;
 using Academy.Domain.Enums;
 using Core.Application.Abstractions;
+using Core.Application.Abstractions.Personnel;
 using Core.Application.Abstractions.Sports;
 using Core.Application.Common;
 using Microsoft.Extensions.Localization;
@@ -18,7 +19,7 @@ public sealed partial class TrainingSessionService(
     IAcademyRepository<AcademyProgram> programs,
     IAcademyRepository<ExternalLocation> locations,
     IBranchOperationsReader branches,
-    IStaffReader staff,
+    IPersonnelDirectoryReader staff,
     ISportsCoreContract sports,
     IStringLocalizer<TrainingSessionService> messages,
     ISessionLifecycleNotificationService notifications,
@@ -259,7 +260,7 @@ public sealed partial class TrainingSessionService(
 
     private Task<Guid?> ActorStaffIdAsync(Guid tenant, CancellationToken ct) =>
         user.Id is { } id
-            ? staff.GetActiveStaffIdForUserAsync(tenant, id, ct)
+            ? staff.GetActivePersonnelIdForUserAsync(tenant, id, ct)
             : Task.FromResult<Guid?>(null);
 
     private async Task<Result<(TrainingGroup Group, ProgramOffering Offering)>> ResolveGroupAsync(

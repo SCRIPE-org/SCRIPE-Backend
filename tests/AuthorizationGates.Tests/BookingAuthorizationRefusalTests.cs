@@ -1,7 +1,9 @@
 using AstraFlow.Assertions;
+using AstraFlow.Mapper;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Core.Application.Security;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using TestCommon.Authorization;
@@ -255,6 +257,31 @@ public sealed class BookingAuthorizationRefusalTests
         result.Error.Code.Should().Be(ErrorCodes.NotAuthenticated);
     }
 
+    // ── Confirm External Settlement ─────────────────────────────────────────────
+
+    [Fact]
+    [AuthorizationRefusal(
+        typeof(ConfirmReservationExternalSettlementCommandHandler),
+        "reservations.confirm gates external settlement confirmation"
+    )]
+    public async Task ConfirmExternalSettlement_ShouldRefuse_WithoutReservationsConfirm()
+    {
+        var caller = FakeCurrentUser
+            .Authenticated()
+            .ForTenant(TenantA)
+            .WithPermissions(ReservationsCreate, BookingHoldsCreate, ReservationsCancel);
+
+        var result = await BuildConfirmExternalSettlementHandler(caller)
+            .Handle(
+                new ConfirmReservationExternalSettlementCommand("enc-res-1", "EXT-REF-001"),
+                CancellationToken.None
+            );
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.Forbidden);
+        result.Error.Message.Should().Be("booking.permissionDenied");
+    }
+
     // ── Cancel ──────────────────────────────────────────────────────────────────
 
     [Fact]
@@ -421,6 +448,23 @@ public sealed class BookingAuthorizationRefusalTests
             Substitute.For<ISchedulableResourceRepository>(),
             ScopeGuard(),
             Substitute.For<IPriceSnapshotCaptureService>()
+        );
+
+    private ConfirmReservationExternalSettlementCommandHandler BuildConfirmExternalSettlementHandler(
+        ICurrentUser caller
+    ) =>
+        new(
+            Substitute.For<IReservationRepository>(),
+            Substitute.For<ISchedulableResourceRepository>(),
+            Substitute.For<IBookingIdempotencyRecordRepository>(),
+            Substitute.For<IVenueUnitOfWork>(),
+            _enc,
+            new SecureIdMapper(new ScripeSecureIdCodec(_enc)),
+            _l,
+            caller,
+            Substitute.For<IDateTimeProvider>(),
+            ScopeGuard(),
+            NullLogger<ConfirmReservationExternalSettlementCommandHandler>.Instance
         );
 
     private CancelReservationCommandHandler BuildCancelHandler(ICurrentUser caller) =>

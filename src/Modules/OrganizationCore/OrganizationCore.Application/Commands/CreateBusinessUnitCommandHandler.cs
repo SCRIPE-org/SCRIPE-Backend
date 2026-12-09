@@ -65,6 +65,14 @@ public sealed class CreateBusinessUnitCommandHandler
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("legalEntity"));
         }
 
+        if (legalEntity.TenantId != tenantId.Value)
+        {
+            return Error.Forbidden(
+                ErrorCodes.TenantAccessDenied,
+                _l["entity.accessDenied", new { entity = _l.Entity("legalEntity") }]
+            );
+        }
+
         // A brand-new business unit can never be its own ancestor -- nothing can reference an id
         // that doesn't exist yet -- so the composition-cycle guard only applies on reparenting an
         // EXISTING business unit (see UpdateBusinessUnitCommandHandler).
@@ -84,6 +92,14 @@ public sealed class CreateBusinessUnitCommandHandler
             if (parent == null || parent.IsDeleted)
             {
                 return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("businessUnit"));
+            }
+
+            if (parent.TenantId != tenantId.Value)
+            {
+                return Error.Forbidden(
+                    ErrorCodes.TenantAccessDenied,
+                    _l["entity.accessDenied", new { entity = _l.Entity("businessUnit") }]
+                );
             }
         }
 

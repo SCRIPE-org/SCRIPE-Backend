@@ -25,15 +25,20 @@ public sealed class OperationalScopeGrantRepository
         Guid adminId,
         Guid tenantId,
         CancellationToken ct = default
-    ) =>
-        await AsNoTracking()
+    )
+    {
+        var now = DateTime.UtcNow;
+        return await AsNoTracking()
             .Where(g =>
                 g.AdminId == adminId
                 && g.TenantId == tenantId
+                && !g.IsDeleted
                 && !g.IsRevoked
-                && (g.ExpiresAt == null || g.ExpiresAt > DateTime.UtcNow)
+                && g.GrantedAt <= now
+                && (g.ExpiresAt == null || g.ExpiresAt > now)
             )
             .ToListAsync(ct);
+    }
 
     /// <inheritdoc />
     public async Task<bool> HasActiveTenantContextGrantAsync(

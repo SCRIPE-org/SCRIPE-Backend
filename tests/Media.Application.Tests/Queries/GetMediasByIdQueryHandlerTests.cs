@@ -21,11 +21,22 @@ public sealed class GetMediasByIdQueryHandlerTests
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly SecureIdMapper _ids = new(new TestSecureIdCodec());
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
+    private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
+    private readonly Guid _tenantId = Guid.NewGuid();
     private readonly GetMediasByIdQueryHandler _handler;
 
     public GetMediasByIdQueryHandlerTests()
     {
-        _handler = new GetMediasByIdQueryHandler(_repository, _idEncryption, _ids, _l);
+        _currentUser.TenantId.Returns(_tenantId);
+        _currentUser.EffectiveTenantId.Returns(_tenantId);
+        _currentUser.CanAccessTenant(_tenantId).Returns(true);
+        _handler = new GetMediasByIdQueryHandler(
+            _repository,
+            _idEncryption,
+            _ids,
+            _l,
+            _currentUser
+        );
     }
 
     [Fact]
@@ -34,7 +45,7 @@ public sealed class GetMediasByIdQueryHandlerTests
         // Arrange
         var query = new GetMediasByIdQuery("encrypted-id");
         var decryptedGuid = Guid.NewGuid();
-        var existingEntity = new Entity { Id = decryptedGuid };
+        var existingEntity = new Entity { Id = decryptedGuid, TenantId = _tenantId };
         var expectedResponse = existingEntity.ToResponse(_ids);
 
         _idEncryption.TryDecrypt(query.Id).Returns(decryptedGuid);
@@ -82,6 +93,25 @@ public sealed class GetMediasByIdQueryHandlerTests
         var result = await _handler.Handle(query, CancellationToken.None);
 
         // Assert
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.NotFound);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnNotFound_WhenEntityBelongsToAnotherTenant()
+    {
+        var query = new GetMediasByIdQuery("encrypted-id");
+        var decryptedGuid = Guid.NewGuid();
+        var foreignEntity = new Entity { Id = decryptedGuid, TenantId = Guid.NewGuid() };
+
+        _idEncryption.TryDecrypt(query.Id).Returns(decryptedGuid);
+        _repository
+            .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
+            .Returns(foreignEntity);
+        _l.NotFound(Arg.Any<string>()).Returns("Not found");
+
+        var result = await _handler.Handle(query, CancellationToken.None);
+
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotFound);
     }

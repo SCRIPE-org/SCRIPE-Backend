@@ -27,11 +27,29 @@ public sealed class UpdateStaffMemberCommandHandlerTests
         Substitute.For<IJobGradeRepository>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
+    private readonly IOperationalScopeAccessResolver _scopeResolver =
+        Substitute.For<IOperationalScopeAccessResolver>();
     private readonly UpdateStaffMemberCommandHandler _handler;
 
     public UpdateStaffMemberCommandHandlerTests()
     {
         _currentUser.IsSuperAdmin.Returns(true);
+        _currentUser.IsSystemProtectedAdmin.Returns(true);
+        _scopeResolver
+            .HasTenantWideScopeAsync(
+                Arg.Any<Guid>(),
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
+        _scopeResolver
+            .CanAccessBranchAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<Guid>(),
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
         _handler = new UpdateStaffMemberCommandHandler(
             _repository,
             _idEncryption,
@@ -43,7 +61,8 @@ public sealed class UpdateStaffMemberCommandHandlerTests
             _jobDefinitionRepository,
             _jobGradeRepository,
             _l,
-            _currentUser
+            _currentUser,
+            scopeResolver: _scopeResolver
         );
     }
 
@@ -588,7 +607,8 @@ public sealed class UpdateStaffMemberCommandHandlerTests
             _jobGradeRepository,
             _l,
             _currentUser,
-            lifecycleRepo
+            lifecycleRepo,
+            scopeResolver: _scopeResolver
         );
 
         var command = new UpdateStaffMemberCommand(
@@ -694,7 +714,8 @@ public sealed class UpdateStaffMemberCommandHandlerTests
             _jobGradeRepository,
             _l,
             _currentUser,
-            lifecycleRepo
+            lifecycleRepo,
+            scopeResolver: _scopeResolver
         );
 
         var command = new UpdateStaffMemberCommand(
@@ -788,7 +809,8 @@ public sealed class UpdateStaffMemberCommandHandlerTests
             _jobGradeRepository,
             _l,
             _currentUser,
-            lifecycleRepo
+            lifecycleRepo,
+            scopeResolver: _scopeResolver
         );
 
         var command = new UpdateStaffMemberCommand(
@@ -861,7 +883,8 @@ public sealed class UpdateStaffMemberCommandHandlerTests
             _jobGradeRepository,
             _l,
             _currentUser,
-            lifecycleRepo
+            lifecycleRepo,
+            scopeResolver: _scopeResolver
         );
 
         _currentUser.TenantId.Returns(tenantId);

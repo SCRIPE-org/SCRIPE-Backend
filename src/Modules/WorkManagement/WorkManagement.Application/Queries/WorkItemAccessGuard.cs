@@ -75,4 +75,43 @@ internal static class WorkItemAccessGuard
         return actorId != Guid.Empty
             && (entity.AssignedToId == actorId || entity.CreatedBy == actorId);
     }
+
+    /// <summary>
+    /// Enforces <see cref="IEntityReadAuthorizer"/> against the owning entity pair when a
+    /// <see cref="WorkItem"/> is bound to another module's record (e.g. HRMS staff or Academy athlete).
+    /// Standalone tasks with no owner pass; half-populated pairs and unauthorized/missing owners
+    /// fail closed.
+    /// </summary>
+    internal static async Task<bool> CanAccessOwnerAsync(
+        IEntityReadAuthorizer? ownerAuthorizer,
+        WorkItem entity,
+        CancellationToken ct = default
+    )
+    {
+        var hasType = !string.IsNullOrWhiteSpace(entity.OwnerEntityTypeKey);
+        var hasId = entity.OwnerEntityId is { } oid && oid != Guid.Empty;
+
+        if (!hasType && !hasId)
+            return true;
+
+        if (!hasType || !hasId || ownerAuthorizer is null)
+            return false;
+
+        if (
+            entity.OwnerEntityTypeKey!.Equals(
+                "workmanagement.work-item",
+                StringComparison.OrdinalIgnoreCase
+            )
+            && entity.OwnerEntityId == entity.Id
+        )
+        {
+            return false;
+        }
+
+        return await ownerAuthorizer.CanReadAsync(
+            entity.OwnerEntityTypeKey!,
+            entity.OwnerEntityId!.Value,
+            ct
+        );
+    }
 }

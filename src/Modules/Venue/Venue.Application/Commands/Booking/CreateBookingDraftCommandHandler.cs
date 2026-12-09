@@ -147,7 +147,7 @@ public sealed partial class CreateBookingDraftCommandHandler
                 "resource.notPublished",
                 _l[
                     "booking.resourceNotPublished",
-                    "This court or space is not ready for bookings. Please complete setup first."
+                    "This resource or space is not ready for bookings. Please complete setup first."
                 ]
             );
         }

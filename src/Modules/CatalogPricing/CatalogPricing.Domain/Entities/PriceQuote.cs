@@ -68,4 +68,17 @@ public class PriceQuote : AuditableEntity<Guid>, ITenantAwareEntity
     public PriceQuoteStatus Status { get; set; } = PriceQuoteStatus.Active;
 
     public DateTime ExpiresAtUtc { get; set; }
+
+    public Guid? BranchId { get; set; }
+
+    public Guid? SiteId { get; set; }
+
+    public Guid? DepartmentId { get; set; }
+
+    public Guid? FacilityResourceProfileId { get; set; }
+
+    /// <summary>Canonical entity-type key registered in <c>IEntityTypeRegistry</c> for polymorphic source provenance.</summary>
+    public string? SourceEntityTypeKey { get; set; }
+
+    public Guid? SourceEntityId { get; set; }
 }

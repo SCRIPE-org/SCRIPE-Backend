@@ -37,6 +37,8 @@ public sealed class UpdateBranchFieldRestrictionTests
         Substitute.For<IOrganizationCoreUnitOfWork>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
+    private readonly IOperationalScopeAccessResolver _scopeResolver =
+        Substitute.For<IOperationalScopeAccessResolver>();
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver =
         Substitute.For<IRestrictedFieldsResolver>();
 
@@ -69,9 +71,30 @@ public sealed class UpdateBranchFieldRestrictionTests
             TenantId = _ownTenantId,
         };
         _repository.GetByIdAsync(_branchId, Arg.Any<CancellationToken>()).Returns(_entity);
+        _scopeResolver
+            .CanAccessBranchAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<Guid>(),
+                Arg.Any<string?>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
+        _scopeResolver
+            .HasTenantWideScopeAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<string?>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
         _businessUnitRepository
             .GetByIdAsync(_businessUnitId, Arg.Any<CancellationToken>())
-            .Returns(new OrganizationCore.Domain.Entities.BusinessUnit { Id = _businessUnitId });
+            .Returns(
+                new OrganizationCore.Domain.Entities.BusinessUnit
+                {
+                    Id = _businessUnitId,
+                    TenantId = _ownTenantId,
+                }
+            );
 
         _handler = new UpdateBranchCommandHandler(
             _repository,
@@ -79,7 +102,8 @@ public sealed class UpdateBranchFieldRestrictionTests
             _idEncryption,
             _unitOfWork,
             _localizer,
-            _currentUser
+            _currentUser,
+            _scopeResolver
         );
 
         _behavior = new FieldRestrictionEnforcementBehavior<UpdateBranchCommand, Result>(

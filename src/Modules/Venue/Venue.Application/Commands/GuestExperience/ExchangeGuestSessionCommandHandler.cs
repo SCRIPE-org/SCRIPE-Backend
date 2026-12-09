@@ -2,9 +2,11 @@ using System.Security.Cryptography;
 using System.Text;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
+using Core.Application.Abstractions.Commercial;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Venue.Application.Abstractions;
 using Venue.Application.DTOs;
@@ -26,13 +28,53 @@ public sealed partial class ExchangeGuestSessionCommandHandler
     private readonly IFacilityRepository _facilityRepository;
     private readonly IVenueProfileRepository _venueProfileRepository;
     private readonly IPartyReader _partyReader;
-    private readonly IFinanceReservationSummaryReader _financeReader;
+    private readonly IFinanceReservationSummaryReader? _financeReader;
+    private readonly ICommercialCapabilityResolver? _capabilityResolver;
     private readonly IFeatureChecker _featureChecker;
     private readonly GuestSessionTokenService _sessionService;
     private readonly IVenueUnitOfWork _unitOfWork;
     private readonly ILogger<ExchangeGuestSessionCommandHandler> _logger;
     private readonly ILocalizer _l;
     private readonly IHttpContextAccessor? _httpContextAccessor;
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="ExchangeGuestSessionCommandHandler"/> class for DI composition.
+    /// </summary>
+    [ActivatorUtilitiesConstructor]
+    public ExchangeGuestSessionCommandHandler(
+        IGuestReservationAccessRepository accessRepository,
+        IReservationRepository reservationRepository,
+        ISchedulableResourceRepository resourceRepository,
+        IFacilityResourceProfileReader profileReader,
+        IFacilityRepository facilityRepository,
+        IVenueProfileRepository venueProfileRepository,
+        IPartyReader partyReader,
+        IFeatureChecker featureChecker,
+        GuestSessionTokenService sessionService,
+        IVenueUnitOfWork unitOfWork,
+        ILogger<ExchangeGuestSessionCommandHandler> logger,
+        ILocalizer localizer,
+        IFinanceReservationSummaryReader? financeReader = null,
+        IHttpContextAccessor? httpContextAccessor = null,
+        ICommercialCapabilityResolver? capabilityResolver = null
+    )
+    {
+        _accessRepository = accessRepository;
+        _reservationRepository = reservationRepository;
+        _resourceRepository = resourceRepository;
+        _profileReader = profileReader;
+        _facilityRepository = facilityRepository;
+        _venueProfileRepository = venueProfileRepository;
+        _partyReader = partyReader;
+        _financeReader = financeReader;
+        _capabilityResolver = capabilityResolver;
+        _featureChecker = featureChecker;
+        _sessionService = sessionService;
+        _unitOfWork = unitOfWork;
+        _logger = logger;
+        _l = localizer;
+        _httpContextAccessor = httpContextAccessor;
+    }
 
     /// <summary>
     /// Initializes a new instance of the <see cref="ExchangeGuestSessionCommandHandler"/> class.
@@ -45,7 +87,7 @@ public sealed partial class ExchangeGuestSessionCommandHandler
         IFacilityRepository facilityRepository,
         IVenueProfileRepository venueProfileRepository,
         IPartyReader partyReader,
-        IFinanceReservationSummaryReader financeReader,
+        IFinanceReservationSummaryReader? financeReader,
         IFeatureChecker featureChecker,
         GuestSessionTokenService sessionService,
         IVenueUnitOfWork unitOfWork,
@@ -53,22 +95,22 @@ public sealed partial class ExchangeGuestSessionCommandHandler
         ILocalizer localizer,
         IHttpContextAccessor? httpContextAccessor = null
     )
-    {
-        _accessRepository = accessRepository;
-        _reservationRepository = reservationRepository;
-        _resourceRepository = resourceRepository;
-        _profileReader = profileReader;
-        _facilityRepository = facilityRepository;
-        _venueProfileRepository = venueProfileRepository;
-        _partyReader = partyReader;
-        _financeReader = financeReader;
-        _featureChecker = featureChecker;
-        _sessionService = sessionService;
-        _unitOfWork = unitOfWork;
-        _logger = logger;
-        _l = localizer;
-        _httpContextAccessor = httpContextAccessor;
-    }
+        : this(
+            accessRepository,
+            reservationRepository,
+            resourceRepository,
+            profileReader,
+            facilityRepository,
+            venueProfileRepository,
+            partyReader,
+            featureChecker,
+            sessionService,
+            unitOfWork,
+            logger,
+            localizer,
+            financeReader,
+            httpContextAccessor
+        ) { }
 
     /// <summary>
     /// Validates the guest bearer token, verifies tenant entitlements and venue exposure, records access telemetry, and returns a guest session view.

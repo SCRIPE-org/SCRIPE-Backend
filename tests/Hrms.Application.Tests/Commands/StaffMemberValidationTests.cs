@@ -37,12 +37,30 @@ public sealed class StaffMemberValidationTests
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IFeatureChecker _featureChecker = Substitute.For<IFeatureChecker>();
+    private readonly IOperationalScopeAccessResolver _scopeResolver =
+        Substitute.For<IOperationalScopeAccessResolver>();
 
     private readonly CreateStaffMemberCommandHandler _createHandler;
     private readonly UpdateStaffMemberCommandHandler _updateHandler;
 
     public StaffMemberValidationTests()
     {
+        _scopeResolver
+            .HasTenantWideScopeAsync(
+                Arg.Any<Guid>(),
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
+        _scopeResolver
+            .CanAccessBranchAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<Guid>(),
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
+
         _createHandler = new CreateStaffMemberCommandHandler(
             _staffRepository,
             _idEncryption,
@@ -55,7 +73,8 @@ public sealed class StaffMemberValidationTests
             _jobGradeRepository,
             _l,
             _currentUser,
-            _featureChecker
+            _featureChecker,
+            scopeResolver: _scopeResolver
         );
 
         _updateHandler = new UpdateStaffMemberCommandHandler(
@@ -69,7 +88,8 @@ public sealed class StaffMemberValidationTests
             _jobDefRepository,
             _jobGradeRepository,
             _l,
-            _currentUser
+            _currentUser,
+            scopeResolver: _scopeResolver
         );
     }
 

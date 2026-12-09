@@ -885,9 +885,19 @@ public sealed class OrganizationCorePostgreSqlAcceptanceTests
             .Authenticated()
             .ForTenant(tenantId)
             .WithPermissions("branches.view", "teams.view");
+        var scopeResolver = Substitute.For<IOperationalScopeAccessResolver>();
+        scopeResolver
+            .HasTenantWideScopeAsync(
+                tenantId,
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
         var provider = new OrganizationBranchLookupProvider(
             new BranchRepository(context),
-            new RestrictedFieldsResolver(currentUser)
+            new RestrictedFieldsResolver(currentUser),
+            currentUser,
+            scopeResolver
         );
         var dataScope = Substitute.For<IDataScopeService>();
         dataScope
@@ -991,14 +1001,19 @@ public sealed class OrganizationCorePostgreSqlAcceptanceTests
             .WithRestrictedFields("teams", nameof(Team.Name));
         var restrictedProvider = new OrganizationBranchLookupProvider(
             new BranchRepository(context),
-            new RestrictedFieldsResolver(restrictedUser)
+            new RestrictedFieldsResolver(restrictedUser),
+            restrictedUser,
+            scopeResolver
         );
         var restrictedRegistry = new EntityLookupRegistry(
             [
                 restrictedProvider,
                 new OrganizationTeamLookupProvider(
                     new TeamRepository(context),
-                    new RestrictedFieldsResolver(restrictedUser)
+                    new RestrictedFieldsResolver(restrictedUser),
+                    restrictedUser,
+                    scopeResolver,
+                    new DepartmentRepository(context)
                 ),
             ],
             entityTypes,
@@ -1094,7 +1109,10 @@ public sealed class OrganizationCorePostgreSqlAcceptanceTests
             [
                 new OrganizationTeamLookupProvider(
                     new TeamRepository(context),
-                    new RestrictedFieldsResolver(currentUser)
+                    new RestrictedFieldsResolver(currentUser),
+                    currentUser,
+                    scopeResolver,
+                    new DepartmentRepository(context)
                 ),
             ],
             entityTypes,

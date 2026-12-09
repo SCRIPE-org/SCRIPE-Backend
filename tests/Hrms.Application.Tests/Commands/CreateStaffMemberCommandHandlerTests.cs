@@ -28,12 +28,29 @@ public sealed class CreateStaffMemberCommandHandlerTests
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IFeatureChecker _featureChecker = Substitute.For<IFeatureChecker>();
+    private readonly IOperationalScopeAccessResolver _scopeResolver =
+        Substitute.For<IOperationalScopeAccessResolver>();
     private readonly CreateStaffMemberCommandHandler _handler;
 
     public CreateStaffMemberCommandHandlerTests()
     {
         _featureChecker
             .IsEnabledAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(true);
+        _scopeResolver
+            .HasTenantWideScopeAsync(
+                Arg.Any<Guid>(),
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
+        _scopeResolver
+            .CanAccessBranchAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<Guid>(),
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
             .Returns(true);
         _featureChecker
             .GetLimitAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
@@ -54,7 +71,8 @@ public sealed class CreateStaffMemberCommandHandlerTests
             _jobGradeRepository,
             _l,
             _currentUser,
-            _featureChecker
+            _featureChecker,
+            scopeResolver: _scopeResolver
         );
     }
 
@@ -523,7 +541,8 @@ public sealed class CreateStaffMemberCommandHandlerTests
             _l,
             _currentUser,
             _featureChecker,
-            lifecycleRepo
+            lifecycleRepo,
+            scopeResolver: _scopeResolver
         );
 
         _currentUser.TenantId.Returns(tenantId);

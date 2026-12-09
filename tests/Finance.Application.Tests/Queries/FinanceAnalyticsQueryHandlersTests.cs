@@ -40,11 +40,14 @@ public sealed class FinanceAnalyticsQueryHandlersTests
         _ids.TryDecrypt(Arg.Any<string>()).Returns((Guid?)null);
 
         _invoices
-            .GetDistinctFacilityResourceProfileIdsAsync(Arg.Any<CancellationToken>())
-            .Returns(Array.Empty<Guid>());
+            .GetDistinctScopeCandidatesAsync(Arg.Any<CancellationToken>())
+            .Returns(new FinanceScopeCandidates([], [], [], []));
         _payments
-            .GetDistinctFacilityResourceProfileIdsAsync(Arg.Any<CancellationToken>())
-            .Returns(Array.Empty<Guid>());
+            .GetDistinctScopeCandidatesAsync(Arg.Any<CancellationToken>())
+            .Returns(new FinanceScopeCandidates([], [], [], []));
+        _scope
+            .HasTenantWideScopeAsync(_tenantId, Arg.Any<string?>(), Arg.Any<CancellationToken>())
+            .Returns(true);
 
         _l[Arg.Any<string>()].Returns("localized");
         _scopeGuard = new FinanceOperationalScopeGuard(_currentUser, _profiles, _scope);
@@ -112,13 +115,13 @@ public sealed class FinanceAnalyticsQueryHandlersTests
         Assert.Equal(ErrorCodes.Forbidden, result.Error.Code);
         await _analytics
             .DidNotReceive()
-            .GetSummaryAsync(
+            .GetScopedSummaryAsync(
                 Arg.Any<Guid>(),
                 Arg.Any<DateTime?>(),
                 Arg.Any<DateTime?>(),
                 Arg.Any<string?>(),
                 Arg.Any<Guid?>(),
-                Arg.Any<IReadOnlyCollection<Guid>?>(),
+                Arg.Any<FinanceScopeQueryFilter>(),
                 Arg.Any<CancellationToken>()
             );
     }
@@ -144,13 +147,13 @@ public sealed class FinanceAnalyticsQueryHandlersTests
         Assert.Equal(ErrorCodes.Forbidden, result.Error.Code);
         await _analytics
             .DidNotReceive()
-            .GetSummaryAsync(
+            .GetScopedSummaryAsync(
                 Arg.Any<Guid>(),
                 Arg.Any<DateTime?>(),
                 Arg.Any<DateTime?>(),
                 Arg.Any<string?>(),
                 Arg.Any<Guid?>(),
-                Arg.Any<IReadOnlyCollection<Guid>?>(),
+                Arg.Any<FinanceScopeQueryFilter>(),
                 Arg.Any<CancellationToken>()
             );
     }
@@ -172,13 +175,13 @@ public sealed class FinanceAnalyticsQueryHandlersTests
             UnallocatedPaymentsAmount: 500m
         );
         _analytics
-            .GetSummaryAsync(
+            .GetScopedSummaryAsync(
                 _tenantId,
                 Arg.Any<DateTime?>(),
                 Arg.Any<DateTime?>(),
                 Arg.Any<string?>(),
                 Arg.Any<Guid?>(),
-                Arg.Any<IReadOnlyCollection<Guid>?>(),
+                Arg.Any<FinanceScopeQueryFilter>(),
                 Arg.Any<CancellationToken>()
             )
             .Returns(new[] { expectedItem });
@@ -212,14 +215,14 @@ public sealed class FinanceAnalyticsQueryHandlersTests
         };
 
         _analytics
-            .GetTrendAsync(
+            .GetScopedTrendAsync(
                 _tenantId,
                 Arg.Any<DateTime>(),
                 Arg.Any<DateTime>(),
                 "day",
                 Arg.Any<string?>(),
                 Arg.Any<Guid?>(),
-                Arg.Any<IReadOnlyCollection<Guid>?>(),
+                Arg.Any<FinanceScopeQueryFilter>(),
                 Arg.Any<CancellationToken>()
             )
             .Returns(buckets);
@@ -254,12 +257,12 @@ public sealed class FinanceAnalyticsQueryHandlersTests
         };
 
         _analytics
-            .GetByResourceAsync(
+            .GetScopedByResourceAsync(
                 _tenantId,
                 Arg.Any<DateTime?>(),
                 Arg.Any<DateTime?>(),
                 Arg.Any<string?>(),
-                Arg.Any<IReadOnlyCollection<Guid>?>(),
+                Arg.Any<FinanceScopeQueryFilter>(),
                 Arg.Any<CancellationToken>()
             )
             .Returns(rawItems);
@@ -294,13 +297,13 @@ public sealed class FinanceAnalyticsQueryHandlersTests
         };
 
         _analytics
-            .GetPaymentMethodsAsync(
+            .GetScopedPaymentMethodsAsync(
                 _tenantId,
                 Arg.Any<DateTime?>(),
                 Arg.Any<DateTime?>(),
                 Arg.Any<string?>(),
                 Arg.Any<Guid?>(),
-                Arg.Any<IReadOnlyCollection<Guid>?>(),
+                Arg.Any<FinanceScopeQueryFilter>(),
                 Arg.Any<CancellationToken>()
             )
             .Returns(items);

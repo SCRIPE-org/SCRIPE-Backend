@@ -26,6 +26,27 @@ public sealed class DepartmentAssignmentGuardTests
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IFeatureChecker _featureChecker = Substitute.For<IFeatureChecker>();
+    private readonly IOperationalScopeAccessResolver _scopeResolver =
+        Substitute.For<IOperationalScopeAccessResolver>();
+
+    public DepartmentAssignmentGuardTests()
+    {
+        _scopeResolver
+            .HasTenantWideScopeAsync(
+                Arg.Any<Guid>(),
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
+        _scopeResolver
+            .CanAccessBranchAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<Guid>(),
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
+    }
 
     [Fact]
     public async Task CreateStaffMember_ShouldRejectPrimaryDepartmentWithoutHomeBranch()
@@ -53,7 +74,8 @@ public sealed class DepartmentAssignmentGuardTests
             _jobGradeRepository,
             _l,
             _currentUser,
-            _featureChecker
+            _featureChecker,
+            scopeResolver: _scopeResolver
         );
 
         var cmd = new CreateStaffMemberCommand(
@@ -101,7 +123,8 @@ public sealed class DepartmentAssignmentGuardTests
             _jobDefinitionRepository,
             _jobGradeRepository,
             _l,
-            _currentUser
+            _currentUser,
+            scopeResolver: _scopeResolver
         );
 
         var cmd = new UpdateStaffMemberCommand(

@@ -47,6 +47,12 @@
     "commercialViewPermissionDenied": "You do not have permission to view commercial pricing details.",
     "taxPermissionDenied": "You do not have permission to manage tax categories or assignments.",
     "taxInputInvalid": "A tax category requires a name, code, and a rate from 0% to 100%.",
-    "taxCodeExists": "A tax category with this code already exists."
+    "taxCodeExists": "A tax category with this code already exists.",
+    "unknownSourceEntityType": "The referenced source entity type is not registered in the entity type registry.",
+    "dynamicRulesDisabled": "Dynamic pricing rules are not enabled for this tenant.",
+    "taxesDiscountsDisabled": "Taxes and discount rules are not enabled for this tenant.",
+    "resourceRequiredForRentalOffering": "A published schedulable resource id is required to quote a resource rental offering.",
+    "offeringNotPublishable": "This offering cannot be published in its current state.",
+    "featureDisabled": "Catalog & Pricing is not enabled for this tenant."
   }
 }

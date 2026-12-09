@@ -20,13 +20,15 @@ public sealed class GetWorkItemByIdQueryHandler
     private readonly SecureIdMapper _ids;
     private readonly ILocalizer _l;
     private readonly ICurrentUser _currentUser;
+    private readonly IEntityReadAuthorizer? _ownerAuthorizer;
 
     public GetWorkItemByIdQueryHandler(
         IWorkItemRepository repository,
         IIdEncryptionService idEncryption,
         SecureIdMapper ids,
         ILocalizer localizer,
-        ICurrentUser currentUser
+        ICurrentUser currentUser,
+        IEntityReadAuthorizer? ownerAuthorizer = null
     )
     {
         _repository = repository;
@@ -34,6 +36,7 @@ public sealed class GetWorkItemByIdQueryHandler
         _ids = ids;
         _l = localizer;
         _currentUser = currentUser;
+        _ownerAuthorizer = ownerAuthorizer;
     }
 
     public async Task<Result<WorkItemResponse>> Handle(
@@ -60,6 +63,7 @@ public sealed class GetWorkItemByIdQueryHandler
         if (
             !WorkItemAccessGuard.CanAccessTenant(_currentUser, entity)
             || !WorkItemAccessGuard.CanAccessOwnScope(_currentUser, "work-items.view", entity)
+            || !await WorkItemAccessGuard.CanAccessOwnerAsync(_ownerAuthorizer, entity, ct)
         )
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("workItem"));

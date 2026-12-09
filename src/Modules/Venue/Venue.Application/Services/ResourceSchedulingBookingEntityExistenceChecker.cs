@@ -1,18 +1,24 @@
 ﻿using Core.Application.Abstractions;
+using Core.Domain.Abstractions;
+using Core.Domain.Primitives;
 using Venue.Domain.Interfaces;
 
 namespace Venue.Application.Services;
 
 /// <summary>
-/// Represents the ResourceSchedulingBookingEntityExistenceChecker type.
+/// Fail-closed existence and operational Site/Facility/Resource scope checker for Resource Scheduling
+/// and Booking entities across cross-module references and <see cref="IEntityReadAuthorizer"/> checks.
 /// </summary>
-public sealed class ResourceSchedulingBookingEntityExistenceChecker(
+public sealed partial class ResourceSchedulingBookingEntityExistenceChecker(
     ISchedulableResourceRepository schedulableResources,
     IReservationRepository reservations,
     IBlackoutRepository blackouts,
     IMaintenanceBlockRepository maintenanceBlocks,
     IAvailabilityCalendarRepository availabilityCalendars,
-    IAvailabilityExceptionRepository availabilityExceptions
+    IAvailabilityExceptionRepository availabilityExceptions,
+    ICurrentUser? currentUser = null,
+    IOperationalScopeAccessResolver? scopeAccessResolver = null,
+    IFacilityResourceProfileReader? resourceProfileReader = null
 ) : IEntityExistenceChecker
 {
     /// <inheritdoc />
@@ -40,114 +46,152 @@ public sealed class ResourceSchedulingBookingEntityExistenceChecker(
         CancellationToken ct
     )
     {
-        return entityTypeKey switch
+        if (
+            currentUser is null
+            || scopeAccessResolver is null
+            || resourceProfileReader is null
+            || string.IsNullOrWhiteSpace(entityTypeKey)
+            || entityId == Guid.Empty
+        )
         {
-            "venue.schedulable-resource" => await schedulableResources.GetByIdAsync(entityId, ct)
-                is not null,
-            "venue.reservation" => await reservations.GetByIdAsync(entityId, ct) is not null,
-            "venue.blackout" => await blackouts.GetByIdAsync(entityId, ct) is not null,
-            "venue.maintenance-block" => await maintenanceBlocks.GetByIdAsync(entityId, ct)
-                is not null,
-            "venue.availability-calendar" => await availabilityCalendars.GetByIdAsync(entityId, ct)
-                is not null,
-            "venue.availability-exception" => await availabilityExceptions.GetByIdAsync(
-                entityId,
-                ct
-            )
-                is not null,
-            "resourceschedulingbooking.schedulable-resource" =>
-                await schedulableResources.GetByIdAsync(entityId, ct) is not null,
-            "resourceschedulingbooking.reservation" => await reservations.GetByIdAsync(entityId, ct)
-                is not null,
-            "resourceschedulingbooking.blackout" => await blackouts.GetByIdAsync(entityId, ct)
-                is not null,
-            "resourceschedulingbooking.maintenance-block" => await maintenanceBlocks.GetByIdAsync(
-                entityId,
-                ct
-            )
-                is not null,
-            "resourceschedulingbooking.availability-calendar" =>
-                await availabilityCalendars.GetByIdAsync(entityId, ct) is not null,
-            "resourceschedulingbooking.availability-exception" =>
-                await availabilityExceptions.GetByIdAsync(entityId, ct) is not null,
+            return false;
+        }
+
+        var normalizedKey = entityTypeKey.Trim().ToLowerInvariant();
+        return normalizedKey switch
+        {
+            "venue.schedulable-resource" or "resourceschedulingbooking.schedulable-resource" =>
+                await ExistsResourceAsync(entityId, tenantId, ct),
+            "venue.reservation" or "resourceschedulingbooking.reservation" =>
+                await ExistsResourceScopedChildAsync(
+                    reservations,
+                    r => r.ResourceId,
+                    entityId,
+                    tenantId,
+                    ct
+                ),
+            "venue.blackout" or "resourceschedulingbooking.blackout" =>
+                await ExistsResourceScopedChildAsync(
+                    blackouts,
+                    b => b.ResourceId,
+                    entityId,
+                    tenantId,
+                    ct
+                ),
+            "venue.maintenance-block" or "resourceschedulingbooking.maintenance-block" =>
+                await ExistsResourceScopedChildAsync(
+                    maintenanceBlocks,
+                    m => m.ResourceId,
+                    entityId,
+                    tenantId,
+                    ct
+                ),
+            "venue.availability-calendar" or "resourceschedulingbooking.availability-calendar" =>
+                await ExistsResourceScopedChildAsync(
+                    availabilityCalendars,
+                    c => c.ResourceId,
+                    entityId,
+                    tenantId,
+                    ct
+                ),
+            "venue.availability-exception" or "resourceschedulingbooking.availability-exception" =>
+                await ExistsResourceScopedChildAsync(
+                    availabilityExceptions,
+                    e => e.ResourceId,
+                    entityId,
+                    tenantId,
+                    ct
+                ),
             _ => false,
         };
     }
 
-    /// <inheritdoc />
-    public async Task<IReadOnlySet<Guid>> ExistsBatchAsync(
-        string entityTypeKey,
-        IReadOnlyCollection<Guid> entityIds,
-        Guid? tenantId,
+    private async Task<bool> ExistsResourceAsync(
+        Guid resourceId,
+        Guid? requestedTenantId,
         CancellationToken ct
     )
     {
-        if (entityIds.Count == 0)
-        {
-            return new HashSet<Guid>();
-        }
+        var resource = await schedulableResources.GetByIdAsync(resourceId, ct);
+        if (
+            resource is null
+            || resource.IsDeleted
+            || !IsTenantAuthorized(resource.TenantId, requestedTenantId)
+        )
+            return false;
 
-        IReadOnlyList<Guid> found = entityTypeKey switch
-        {
-            "venue.schedulable-resource" => (
-                await schedulableResources.FindAsync(e => entityIds.Contains(e.Id), ct)
-            )
-                .Select(e => e.Id)
-                .ToList(),
-            "venue.reservation" => (await reservations.FindAsync(e => entityIds.Contains(e.Id), ct))
-                .Select(e => e.Id)
-                .ToList(),
-            "venue.blackout" => (await blackouts.FindAsync(e => entityIds.Contains(e.Id), ct))
-                .Select(e => e.Id)
-                .ToList(),
-            "venue.maintenance-block" => (
-                await maintenanceBlocks.FindAsync(e => entityIds.Contains(e.Id), ct)
-            )
-                .Select(e => e.Id)
-                .ToList(),
-            "venue.availability-calendar" => (
-                await availabilityCalendars.FindAsync(e => entityIds.Contains(e.Id), ct)
-            )
-                .Select(e => e.Id)
-                .ToList(),
-            "venue.availability-exception" => (
-                await availabilityExceptions.FindAsync(e => entityIds.Contains(e.Id), ct)
-            )
-                .Select(e => e.Id)
-                .ToList(),
-            "resourceschedulingbooking.schedulable-resource" => (
-                await schedulableResources.FindAsync(e => entityIds.Contains(e.Id), ct)
-            )
-                .Select(e => e.Id)
-                .ToList(),
-            "resourceschedulingbooking.reservation" => (
-                await reservations.FindAsync(e => entityIds.Contains(e.Id), ct)
-            )
-                .Select(e => e.Id)
-                .ToList(),
-            "resourceschedulingbooking.blackout" => (
-                await blackouts.FindAsync(e => entityIds.Contains(e.Id), ct)
-            )
-                .Select(e => e.Id)
-                .ToList(),
-            "resourceschedulingbooking.maintenance-block" => (
-                await maintenanceBlocks.FindAsync(e => entityIds.Contains(e.Id), ct)
-            )
-                .Select(e => e.Id)
-                .ToList(),
-            "resourceschedulingbooking.availability-calendar" => (
-                await availabilityCalendars.FindAsync(e => entityIds.Contains(e.Id), ct)
-            )
-                .Select(e => e.Id)
-                .ToList(),
-            "resourceschedulingbooking.availability-exception" => (
-                await availabilityExceptions.FindAsync(e => entityIds.Contains(e.Id), ct)
-            )
-                .Select(e => e.Id)
-                .ToList(),
-            _ => [],
-        };
+        var tenantId = resource.TenantId!.Value;
+        var profile = await resourceProfileReader!.GetByIdAsync(
+            tenantId,
+            resource.FacilityResourceProfileId,
+            ct
+        );
+        if (
+            !profile.IsSuccess
+            || profile.Value.SiteId == Guid.Empty
+            || profile.Value.FacilityId == Guid.Empty
+        )
+            return false;
 
-        return found.ToHashSet();
+        return await scopeAccessResolver!.CanAccessAsync(
+            tenantId,
+            new OperationalScopeTarget(profile.Value.SiteId, profile.Value.FacilityId, resource.Id),
+            ct
+        );
+    }
+
+    private async Task<bool> ExistsResourceScopedChildAsync<TEntity>(
+        IRepository<TEntity, Guid> repo,
+        Func<TEntity, Guid> resourceIdSelector,
+        Guid entityId,
+        Guid? requestedTenantId,
+        CancellationToken ct
+    )
+        where TEntity : Entity<Guid>, ITenantAwareEntity, ISoftDeletable
+    {
+        var entity = await repo.GetByIdAsync(entityId, ct);
+        if (
+            entity is null
+            || entity.IsDeleted
+            || !IsTenantAuthorized(entity.TenantId, requestedTenantId)
+        )
+            return false;
+
+        var resource = await schedulableResources.GetByIdAsync(resourceIdSelector(entity), ct);
+        if (resource is null || resource.IsDeleted || resource.TenantId != entity.TenantId)
+            return false;
+
+        var tenantId = entity.TenantId!.Value;
+        var profile = await resourceProfileReader!.GetByIdAsync(
+            tenantId,
+            resource.FacilityResourceProfileId,
+            ct
+        );
+        if (
+            !profile.IsSuccess
+            || profile.Value.SiteId == Guid.Empty
+            || profile.Value.FacilityId == Guid.Empty
+        )
+            return false;
+
+        return await scopeAccessResolver!.CanAccessAsync(
+            tenantId,
+            new OperationalScopeTarget(profile.Value.SiteId, profile.Value.FacilityId, resource.Id),
+            ct
+        );
+    }
+
+    private bool IsTenantAuthorized(Guid? entityTenantId, Guid? requestedTenantId)
+    {
+        if (entityTenantId is null || entityTenantId.Value == Guid.Empty)
+            return false;
+
+        if (requestedTenantId is { } explicitTenant)
+            return entityTenantId.Value == explicitTenant
+                && currentUser!.CanAccessTenant(explicitTenant);
+
+        return currentUser!.EffectiveTenantId is { } effectiveTenant
+            && effectiveTenant == entityTenantId.Value
+            && currentUser.CanAccessTenant(effectiveTenant);
     }
 }

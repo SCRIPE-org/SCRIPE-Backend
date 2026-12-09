@@ -14,6 +14,7 @@ using Microsoft.Extensions.Logging;
 using NSubstitute;
 using TestCommon;
 using Venue.Application.Abstractions;
+using Venue.Application.Authorization;
 using Venue.Application.Commands;
 using Venue.Application.DTOs;
 using Venue.Domain.Entities;
@@ -183,11 +184,23 @@ public sealed class AstraFlowTestingDoublesTests
             RequestedStartUtc = DateTime.UtcNow.AddDays(1),
             RequestedEndUtc = DateTime.UtcNow.AddDays(1).AddHours(2),
         };
+        var profileId = Guid.NewGuid();
+        var resource = new SchedulableResource
+        {
+            Id = reservation.ResourceId,
+            TenantId = tenantId,
+            FacilityResourceProfileId = profileId,
+            Name = "Resource 1",
+        };
 
         var reservationRepo = Substitute.For<IReservationRepository>();
         reservationRepo
             .GetByIdAsync(reservationId, Arg.Any<CancellationToken>())
             .Returns(reservation);
+        var resourceRepo = Substitute.For<ISchedulableResourceRepository>();
+        resourceRepo
+            .GetByIdAsync(reservation.ResourceId, Arg.Any<CancellationToken>())
+            .Returns(resource);
 
         var partyReader = Substitute.For<IPartyReader>();
         var emailSender = Substitute.For<IEmailSender>();
@@ -209,10 +222,13 @@ public sealed class AstraFlowTestingDoublesTests
 
         var logger = Substitute.For<ILogger<SendGuestLinkCommandHandler>>();
         var localizer = Substitute.For<ILocalizer>();
+        var scopeGuard = CreateAllowingVenueScopeGuard(tenantId, profileId, currentUser, localizer);
 
         var handler = new SendGuestLinkCommandHandler(
             fakeSender,
             reservationRepo,
+            resourceRepo,
+            scopeGuard,
             partyReader,
             emailSender,
             currentUser,
@@ -261,10 +277,19 @@ public sealed class AstraFlowTestingDoublesTests
         var logger = Substitute.For<ILogger<SendGuestLinkCommandHandler>>();
         var localizer = Substitute.For<ILocalizer>();
         localizer.NotFound(Arg.Any<string>()).Returns("Reservation not found");
+        var resourceRepo = Substitute.For<ISchedulableResourceRepository>();
+        var scopeGuard = CreateAllowingVenueScopeGuard(
+            tenantId,
+            Guid.NewGuid(),
+            currentUser,
+            localizer
+        );
 
         var handler = new SendGuestLinkCommandHandler(
             fakeSender,
             reservationRepo,
+            resourceRepo,
+            scopeGuard,
             partyReader,
             emailSender,
             currentUser,
@@ -285,6 +310,41 @@ public sealed class AstraFlowTestingDoublesTests
             .WithMessage("*Expected exactly one sent request of type*but found 0.*");
 
         fakeSender.AssertNoRequest<GenerateGuestAccessCommand>();
+    }
+
+    private static VenueOperationalScopeGuard CreateAllowingVenueScopeGuard(
+        Guid tenantId,
+        Guid profileId,
+        ICurrentUser currentUser,
+        ILocalizer localizer
+    )
+    {
+        var profiles = Substitute.For<IFacilityResourceProfileReader>();
+        profiles
+            .GetByIdAsync(tenantId, profileId, Arg.Any<CancellationToken>())
+            .Returns(
+                Result.Success(
+                    new FacilityResourceProfileSummary(
+                        profileId,
+                        tenantId,
+                        "Resource",
+                        true,
+                        true,
+                        1,
+                        Guid.NewGuid(),
+                        Guid.NewGuid()
+                    )
+                )
+            );
+        var scopeResolver = Substitute.For<IOperationalScopeAccessResolver>();
+        scopeResolver
+            .CanAccessAsync(
+                tenantId,
+                Arg.Any<OperationalScopeTarget>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
+        return new VenueOperationalScopeGuard(currentUser, profiles, scopeResolver, localizer);
     }
 
     // ══════════════════════════════════════════════════════════════════════

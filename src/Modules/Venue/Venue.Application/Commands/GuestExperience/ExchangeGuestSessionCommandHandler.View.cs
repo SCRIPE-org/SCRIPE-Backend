@@ -1,6 +1,7 @@
 using Core.Application.Common;
 using Microsoft.Extensions.Logging;
 using Venue.Application.DTOs;
+using Venue.Application.Services;
 using Venue.Domain.Entities;
 
 namespace Venue.Application.Commands;
@@ -29,24 +30,13 @@ public sealed partial class ExchangeGuestSessionCommandHandler
         );
         var customerName = partyResult.IsSuccess ? partyResult.Value.DisplayName : null;
 
-        var financeResult = await _financeReader.GetSummaryByReservationIdAsync(
+        var financialSummary = await GuestFinancialSummaryResolver.ResolveAsync(
             tenantId,
-            reservation.Id,
+            reservation,
+            _financeReader,
+            _capabilityResolver,
             ct
         );
-        GuestFinancialSummaryResponse? financialSummary = null;
-        if (financeResult.IsSuccess && financeResult.Value is not null)
-        {
-            var f = financeResult.Value;
-            financialSummary = new GuestFinancialSummaryResponse(
-                f.InvoiceNumber,
-                f.CurrencyCode,
-                f.TotalAmount,
-                f.PaidAmount,
-                f.OutstandingAmount,
-                f.Status
-            );
-        }
 
         var canCancel =
             access.CanPerform("Cancel")

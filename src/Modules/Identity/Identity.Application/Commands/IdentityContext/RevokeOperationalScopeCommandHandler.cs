@@ -3,6 +3,7 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
+using Identity.Domain.Enums;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.IdentityContext;
@@ -19,6 +20,8 @@ public sealed class RevokeOperationalScopeCommandHandler
     private readonly IIdEncryptionService _ids;
     private readonly ILocalizer _l;
     private readonly IOperationalScopeCacheStampService? _scopeCacheStamp;
+    private readonly IReadOnlyList<IOperationalScopeTargetOwnershipVerifier> _targetVerifiers;
+    private readonly IOperationalScopeAccessResolver? _scopeAccessResolver;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="RevokeOperationalScopeCommandHandler"/> class.
@@ -29,7 +32,9 @@ public sealed class RevokeOperationalScopeCommandHandler
         ICurrentUser currentUser,
         IIdEncryptionService ids,
         ILocalizer localizer,
-        IOperationalScopeCacheStampService? scopeCacheStamp = null
+        IOperationalScopeCacheStampService? scopeCacheStamp = null,
+        IEnumerable<IOperationalScopeTargetOwnershipVerifier>? targetVerifiers = null,
+        IOperationalScopeAccessResolver? scopeAccessResolver = null
     )
     {
         _grants = grants;
@@ -38,6 +43,8 @@ public sealed class RevokeOperationalScopeCommandHandler
         _ids = ids;
         _l = localizer;
         _scopeCacheStamp = scopeCacheStamp;
+        _targetVerifiers = targetVerifiers?.ToList() ?? [];
+        _scopeAccessResolver = scopeAccessResolver;
     }
 
     /// <summary>
@@ -57,6 +64,27 @@ public sealed class RevokeOperationalScopeCommandHandler
         var grant = await _grants.GetByIdAsync(grantId.Value, ct);
         if (grant is null || grant.TenantId != tenantId.Value || grant.IsRevoked)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("operationalScopeGrant"));
+
+        var authorizationError =
+            grant.TargetKind == OperationalScopeTargetKind.TenantContext
+                ? await OperationalScopeAuthorizationHelper.VerifyTenantWideManagementAuthorityAsync(
+                    _currentUser,
+                    _scopeAccessResolver,
+                    tenantId.Value,
+                    ct
+                )
+                : await OperationalScopeAuthorizationHelper.VerifyCallerTargetCeilingAsync(
+                    _currentUser,
+                    _targetVerifiers,
+                    _scopeAccessResolver,
+                    tenantId.Value,
+                    grant.TargetKind,
+                    grant.TargetId,
+                    allowMissingTargetWhenTenantWide: true,
+                    ct
+                );
+        if (authorizationError is not null)
+            return authorizationError;
 
         grant.IsRevoked = true;
         grant.RevokedAt = DateTime.UtcNow;

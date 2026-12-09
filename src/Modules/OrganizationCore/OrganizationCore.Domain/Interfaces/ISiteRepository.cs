@@ -26,4 +26,17 @@ public interface ISiteRepository : IRepository<Site, Guid>
         string? sortDirection,
         CancellationToken ct = default
     ) => GetPagedAsync(page, pageSize, search, ct);
+
+    Task<IReadOnlyList<Guid>?> GetDistinctBranchIdsAsync(CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyList<Guid>?>(null);
+
+    Task<(IReadOnlyList<Site> Items, int TotalCount)> GetPagedByBranchesAsync(
+        int page,
+        int pageSize,
+        string? search,
+        IReadOnlyCollection<Guid> allowedBranchIds,
+        string? sortBy,
+        string? sortDirection,
+        CancellationToken ct = default
+    ) => GetPagedSortedAsync(page, pageSize, search, sortBy, sortDirection, ct);
 }

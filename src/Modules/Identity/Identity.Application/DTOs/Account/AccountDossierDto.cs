@@ -45,4 +45,11 @@ public sealed record AccountDossierDto(
     IReadOnlyList<SetupCustomFieldDto> CustomFields,
     byte[]? RowVersion = null,
     AccountPrincipalContextDto? PrincipalContext = null
-);
+)
+{
+    /// <summary>Domain-neutral JSON alias for <see cref="ClubAffiliation"/>.</summary>
+    public string? OrganizationAffiliation => ClubAffiliation;
+
+    /// <summary>Domain-neutral JSON alias for <see cref="ClubMemberships"/>.</summary>
+    public IReadOnlyList<AccountClubMembershipDto> OrganizationMemberships => ClubMemberships;
+}

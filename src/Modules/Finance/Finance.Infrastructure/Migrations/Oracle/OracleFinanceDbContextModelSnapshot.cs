@@ -18,7 +18,7 @@ namespace Finance.Infrastructure.Migrations.Oracle
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("FINANCE")
-                .HasAnnotation("ProductVersion", "10.0.14")
+                .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             OracleModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -178,6 +178,10 @@ namespace Finance.Infrastructure.Migrations.Oracle
                         .HasDefaultValue(0m)
                         .HasColumnName("ADJUSTMENT_AMOUNT");
 
+                    b.Property<Guid?>("BranchId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("BRANCH_ID");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TIMESTAMP")
                         .HasColumnName("CREATED_AT");
@@ -204,6 +208,10 @@ namespace Finance.Infrastructure.Migrations.Oracle
                     b.Property<Guid?>("DeletedBy")
                         .HasColumnType("RAW(16)")
                         .HasColumnName("DELETED_BY");
+
+                    b.Property<Guid?>("DepartmentId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DEPARTMENT_ID");
 
                     b.Property<decimal>("DiscountAmount")
                         .HasPrecision(18, 4)
@@ -270,10 +278,29 @@ namespace Finance.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("SCHEDULABLE_RESOURCE_ID");
 
+                    b.Property<int>("ScopeLevel")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("NUMBER(10)")
+                        .HasDefaultValue(0)
+                        .HasColumnName("SCOPE_LEVEL");
+
+                    b.Property<Guid?>("SiteId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("SITE_ID");
+
                     b.Property<string>("Source")
                         .HasMaxLength(100)
                         .HasColumnType("VARCHAR2(100)")
                         .HasColumnName("SOURCE");
+
+                    b.Property<Guid?>("SourceEntityId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("SOURCE_ENTITY_ID");
+
+                    b.Property<string>("SourceEntityTypeKey")
+                        .HasMaxLength(128)
+                        .HasColumnType("VARCHAR2(128)")
+                        .HasColumnName("SOURCE_ENTITY_TYPE_KEY");
 
                     b.Property<string>("SourceReference")
                         .HasMaxLength(200)
@@ -314,7 +341,11 @@ namespace Finance.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId");
 
+                    b.HasIndex("TenantId", "BranchId");
+
                     b.HasIndex("TenantId", "CustomerPartyId");
+
+                    b.HasIndex("TenantId", "DepartmentId");
 
                     b.HasIndex("TenantId", "InvoiceNumber")
                         .IsUnique()
@@ -330,9 +361,13 @@ namespace Finance.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId", "SchedulableResourceId");
 
+                    b.HasIndex("TenantId", "SiteId");
+
                     b.HasIndex("TenantId", "SourceReference")
                         .IsUnique()
                         .HasFilter("\"TENANT_ID\" IS NOT NULL AND \"SOURCE_REFERENCE\" IS NOT NULL");
+
+                    b.HasIndex("TenantId", "SourceEntityTypeKey", "SourceEntityId");
 
                     b.ToTable("CUSTOMER_INVOICES", "FINANCE");
                 });
@@ -436,6 +471,17 @@ namespace Finance.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("ID");
 
+                    b.Property<decimal>("AllocatedAmount")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(18, 4)
+                        .HasColumnType("DECIMAL(18,4)")
+                        .HasDefaultValue(0m)
+                        .HasColumnName("ALLOCATED_AMOUNT");
+
+                    b.Property<Guid?>("BranchId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("BRANCH_ID");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TIMESTAMP")
                         .HasColumnName("CREATED_AT");
@@ -452,6 +498,10 @@ namespace Finance.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("DELETED_BY");
 
+                    b.Property<Guid?>("DepartmentId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DEPARTMENT_ID");
+
                     b.Property<string>("Description")
                         .IsRequired()
                         .HasMaxLength(500)
@@ -462,6 +512,10 @@ namespace Finance.Infrastructure.Migrations.Oracle
                         .HasPrecision(18, 4)
                         .HasColumnType("DECIMAL(18,4)")
                         .HasColumnName("DISCOUNT_AMOUNT");
+
+                    b.Property<Guid?>("FacilityResourceProfileId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("FACILITY_RESOURCE_PROFILE_ID");
 
                     b.Property<Guid>("InvoiceId")
                         .HasColumnType("RAW(16)")
@@ -501,9 +555,35 @@ namespace Finance.Infrastructure.Migrations.Oracle
                         .HasColumnType("DECIMAL(18,4)")
                         .HasColumnName("QUANTITY");
 
+                    b.Property<decimal>("RefundedAmount")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(18, 4)
+                        .HasColumnType("DECIMAL(18,4)")
+                        .HasDefaultValue(0m)
+                        .HasColumnName("REFUNDED_AMOUNT");
+
+                    b.Property<int>("ScopeLevel")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("NUMBER(10)")
+                        .HasDefaultValue(0)
+                        .HasColumnName("SCOPE_LEVEL");
+
+                    b.Property<Guid?>("SiteId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("SITE_ID");
+
                     b.Property<int>("SortOrder")
                         .HasColumnType("NUMBER(10)")
                         .HasColumnName("SORT_ORDER");
+
+                    b.Property<Guid?>("SourceEntityId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("SOURCE_ENTITY_ID");
+
+                    b.Property<string>("SourceEntityTypeKey")
+                        .HasMaxLength(128)
+                        .HasColumnType("VARCHAR2(128)")
+                        .HasColumnName("SOURCE_ENTITY_TYPE_KEY");
 
                     b.Property<decimal>("TaxAmount")
                         .HasPrecision(18, 4)
@@ -530,9 +610,19 @@ namespace Finance.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId");
 
+                    b.HasIndex("TenantId", "BranchId");
+
+                    b.HasIndex("TenantId", "DepartmentId");
+
+                    b.HasIndex("TenantId", "FacilityResourceProfileId");
+
                     b.HasIndex("TenantId", "PriceSnapshotLineId");
 
+                    b.HasIndex("TenantId", "SiteId");
+
                     b.HasIndex("TenantId", "InvoiceId", "SortOrder");
+
+                    b.HasIndex("TenantId", "SourceEntityTypeKey", "SourceEntityId");
 
                     b.ToTable("CUSTOMER_INVOICE_LINES", "FINANCE");
                 });
@@ -625,6 +715,110 @@ namespace Finance.Infrastructure.Migrations.Oracle
                     b.HasIndex("TenantId", "PaymentId");
 
                     b.ToTable("PAYMENT_ALLOCATIONS", "FINANCE");
+                });
+
+            modelBuilder.Entity("Finance.Domain.Entities.PaymentAllocationLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("DECIMAL(18,4)")
+                        .HasColumnName("AMOUNT");
+
+                    b.Property<Guid?>("BranchId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("BRANCH_ID");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATED_BY");
+
+                    b.Property<Guid>("CustomerInvoiceLineId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CUSTOMER_INVOICE_LINE_ID");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
+
+                    b.Property<Guid?>("DepartmentId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DEPARTMENT_ID");
+
+                    b.Property<Guid?>("FacilityResourceProfileId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("FACILITY_RESOURCE_PROFILE_ID");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ACTIVE");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIED_AT");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIED_BY");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
+
+                    b.Property<Guid>("PaymentAllocationId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("PAYMENT_ALLOCATION_ID");
+
+                    b.Property<int>("ScopeLevel")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("NUMBER(10)")
+                        .HasDefaultValue(0)
+                        .HasColumnName("SCOPE_LEVEL");
+
+                    b.Property<Guid?>("SiteId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("SITE_ID");
+
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANT_ID");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CustomerInvoiceLineId");
+
+                    b.HasIndex("PaymentAllocationId");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "BranchId");
+
+                    b.HasIndex("TenantId", "CustomerInvoiceLineId");
+
+                    b.HasIndex("TenantId", "FacilityResourceProfileId");
+
+                    b.HasIndex("TenantId", "PaymentAllocationId", "CustomerInvoiceLineId")
+                        .IsUnique()
+                        .HasFilter("\"TENANT_ID\" IS NOT NULL");
+
+                    b.ToTable("PAYMENT_ALLOCATION_LINES", "FINANCE");
                 });
 
             modelBuilder.Entity("Finance.Domain.Entities.PaymentReceipt", b =>
@@ -829,6 +1023,110 @@ namespace Finance.Infrastructure.Migrations.Oracle
                     b.ToTable("PAYMENT_REFUNDS", "FINANCE");
                 });
 
+            modelBuilder.Entity("Finance.Domain.Entities.PaymentRefundLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("DECIMAL(18,4)")
+                        .HasColumnName("AMOUNT");
+
+                    b.Property<Guid?>("BranchId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("BRANCH_ID");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATED_BY");
+
+                    b.Property<Guid>("CustomerInvoiceLineId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CUSTOMER_INVOICE_LINE_ID");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
+
+                    b.Property<Guid?>("DepartmentId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DEPARTMENT_ID");
+
+                    b.Property<Guid?>("FacilityResourceProfileId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("FACILITY_RESOURCE_PROFILE_ID");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ACTIVE");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIED_AT");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIED_BY");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
+
+                    b.Property<Guid>("PaymentRefundId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("PAYMENT_REFUND_ID");
+
+                    b.Property<int>("ScopeLevel")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("NUMBER(10)")
+                        .HasDefaultValue(0)
+                        .HasColumnName("SCOPE_LEVEL");
+
+                    b.Property<Guid?>("SiteId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("SITE_ID");
+
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANT_ID");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CustomerInvoiceLineId");
+
+                    b.HasIndex("PaymentRefundId");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "BranchId");
+
+                    b.HasIndex("TenantId", "CustomerInvoiceLineId");
+
+                    b.HasIndex("TenantId", "FacilityResourceProfileId");
+
+                    b.HasIndex("TenantId", "PaymentRefundId", "CustomerInvoiceLineId")
+                        .IsUnique()
+                        .HasFilter("\"TENANT_ID\" IS NOT NULL");
+
+                    b.ToTable("PAYMENT_REFUND_LINES", "FINANCE");
+                });
+
             modelBuilder.Entity("Finance.Domain.Entities.RecordedPayment", b =>
                 {
                     b.Property<Guid>("Id")
@@ -845,6 +1143,10 @@ namespace Finance.Infrastructure.Migrations.Oracle
                         .HasPrecision(18, 4)
                         .HasColumnType("DECIMAL(18,4)")
                         .HasColumnName("AMOUNT");
+
+                    b.Property<Guid?>("BranchId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("BRANCH_ID");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TIMESTAMP")
@@ -868,6 +1170,10 @@ namespace Finance.Infrastructure.Migrations.Oracle
                     b.Property<Guid?>("DeletedBy")
                         .HasColumnType("RAW(16)")
                         .HasColumnName("DELETED_BY");
+
+                    b.Property<Guid?>("DepartmentId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DEPARTMENT_ID");
 
                     b.Property<string>("ExternalReference")
                         .HasMaxLength(200)
@@ -940,6 +1246,25 @@ namespace Finance.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("SCHEDULABLE_RESOURCE_ID");
 
+                    b.Property<int>("ScopeLevel")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("NUMBER(10)")
+                        .HasDefaultValue(0)
+                        .HasColumnName("SCOPE_LEVEL");
+
+                    b.Property<Guid?>("SiteId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("SITE_ID");
+
+                    b.Property<Guid?>("SourceEntityId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("SOURCE_ENTITY_ID");
+
+                    b.Property<string>("SourceEntityTypeKey")
+                        .HasMaxLength(128)
+                        .HasColumnType("VARCHAR2(128)")
+                        .HasColumnName("SOURCE_ENTITY_TYPE_KEY");
+
                     b.Property<int>("Status")
                         .HasColumnType("NUMBER(10)")
                         .HasColumnName("STATUS");
@@ -959,6 +1284,10 @@ namespace Finance.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId");
 
+                    b.HasIndex("TenantId", "BranchId");
+
+                    b.HasIndex("TenantId", "DepartmentId");
+
                     b.HasIndex("TenantId", "IdempotencyKey")
                         .IsUnique()
                         .HasFilter("\"TENANT_ID\" IS NOT NULL");
@@ -972,6 +1301,10 @@ namespace Finance.Infrastructure.Migrations.Oracle
                     b.HasIndex("TenantId", "ReservationId");
 
                     b.HasIndex("TenantId", "SchedulableResourceId");
+
+                    b.HasIndex("TenantId", "SiteId");
+
+                    b.HasIndex("TenantId", "SourceEntityTypeKey", "SourceEntityId");
 
                     b.ToTable("RECORDED_PAYMENTS", "FINANCE");
                 });
@@ -1009,6 +1342,21 @@ namespace Finance.Infrastructure.Migrations.Oracle
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Finance.Domain.Entities.PaymentAllocationLine", b =>
+                {
+                    b.HasOne("Finance.Domain.Entities.CustomerInvoiceLine", null)
+                        .WithMany()
+                        .HasForeignKey("CustomerInvoiceLineId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Finance.Domain.Entities.PaymentAllocation", null)
+                        .WithMany()
+                        .HasForeignKey("PaymentAllocationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Finance.Domain.Entities.PaymentReceipt", b =>
                 {
                     b.HasOne("Finance.Domain.Entities.RecordedPayment", null)
@@ -1030,6 +1378,21 @@ namespace Finance.Infrastructure.Migrations.Oracle
                         .WithMany()
                         .HasForeignKey("RecordedPaymentId")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Finance.Domain.Entities.PaymentRefundLine", b =>
+                {
+                    b.HasOne("Finance.Domain.Entities.CustomerInvoiceLine", null)
+                        .WithMany()
+                        .HasForeignKey("CustomerInvoiceLineId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Finance.Domain.Entities.PaymentRefund", null)
+                        .WithMany()
+                        .HasForeignKey("PaymentRefundId")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 #pragma warning restore 612, 618

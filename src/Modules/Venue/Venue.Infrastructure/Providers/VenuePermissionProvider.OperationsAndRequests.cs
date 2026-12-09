@@ -54,8 +54,8 @@ public sealed partial class VenuePermissionProvider
             new(
                 Resource: "maintenance-blocks",
                 Action: "view",
-                DescriptionEn: "View court maintenance schedules.",
-                DescriptionAr: "عرض جداول صيانة الملاعب والمعدات.",
+                DescriptionEn: "View resource maintenance schedules.",
+                DescriptionAr: "عرض جداول صيانة الموارد والمعدات.",
                 NameEn: "View Maintenance Blocks",
                 NameAr: "عرض فترات الصيانة",
                 Category: "Venue Management",
@@ -65,8 +65,8 @@ public sealed partial class VenuePermissionProvider
             new(
                 Resource: "maintenance-blocks",
                 Action: "create",
-                DescriptionEn: "Schedule court maintenance windows.",
-                DescriptionAr: "جدولة فترات صيانة للملاعب والصالات.",
+                DescriptionEn: "Schedule resource maintenance windows.",
+                DescriptionAr: "جدولة فترات صيانة للموارد والمرافق.",
                 NameEn: "Create Maintenance Block",
                 NameAr: "إنشاء فترة صيانة",
                 Category: "Venue Management",
@@ -76,8 +76,8 @@ public sealed partial class VenuePermissionProvider
             new(
                 Resource: "maintenance-blocks",
                 Action: "update",
-                DescriptionEn: "Update court maintenance windows.",
-                DescriptionAr: "تعديل فترات صيانة للملاعب والصالات.",
+                DescriptionEn: "Update resource maintenance windows.",
+                DescriptionAr: "تعديل فترات صيانة للموارد والمرافق.",
                 NameEn: "Update Maintenance Block",
                 NameAr: "تعديل فترة صيانة",
                 Category: "Venue Management",
@@ -87,8 +87,8 @@ public sealed partial class VenuePermissionProvider
             new(
                 Resource: "maintenance-blocks",
                 Action: "delete",
-                DescriptionEn: "Delete court maintenance windows.",
-                DescriptionAr: "حذف فترات صيانة للملاعب والصالات.",
+                DescriptionEn: "Delete resource maintenance windows.",
+                DescriptionAr: "حذف فترات صيانة للموارد والمرافق.",
                 NameEn: "Delete Maintenance Block",
                 NameAr: "حذف فترة صيانة",
                 Category: "Venue Management",

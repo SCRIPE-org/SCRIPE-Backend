@@ -21,18 +21,29 @@ public sealed class UpdateDepartmentCommandHandlerTests
         Substitute.For<IOrganizationCoreUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
+    private readonly IOperationalScopeAccessResolver _scopeResolver =
+        Substitute.For<IOperationalScopeAccessResolver>();
     private readonly UpdateDepartmentCommandHandler _handler;
     private readonly Guid _ownTenantId = Guid.NewGuid();
 
     public UpdateDepartmentCommandHandlerTests()
     {
+        _scopeResolver
+            .CanAccessBranchAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<Guid>(),
+                Arg.Any<string?>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
         _handler = new UpdateDepartmentCommandHandler(
             _repository,
             _branchRepository,
             _idEncryption,
             _unitOfWork,
             _l,
-            _currentUser
+            _currentUser,
+            _scopeResolver
         );
     }
 
@@ -240,6 +251,7 @@ public sealed class UpdateDepartmentCommandHandlerTests
         {
             Id = decryptedGuid,
             Name = "Old Name",
+            BranchId = Guid.NewGuid(),
             TenantId = _ownTenantId,
         };
 
@@ -282,6 +294,7 @@ public sealed class UpdateDepartmentCommandHandlerTests
         {
             Id = decryptedGuid,
             Name = "Old Name",
+            BranchId = Guid.NewGuid(),
             TenantId = _ownTenantId,
         };
 
@@ -329,6 +342,7 @@ public sealed class UpdateDepartmentCommandHandlerTests
         {
             Id = decryptedGuid,
             Name = "Old Name",
+            BranchId = Guid.NewGuid(),
             TenantId = _ownTenantId,
         };
         var command = new UpdateDepartmentCommand(
@@ -384,6 +398,7 @@ public sealed class UpdateDepartmentCommandHandlerTests
         {
             Id = departmentId,
             Name = "Old Name",
+            BranchId = branchId,
             TenantId = _ownTenantId,
         };
         var proposedParent = new Entity
@@ -447,6 +462,7 @@ public sealed class UpdateDepartmentCommandHandlerTests
         {
             Id = departmentId,
             Name = "Old Name",
+            BranchId = branchId,
             TenantId = _ownTenantId,
         };
         var proposedParent = new Entity

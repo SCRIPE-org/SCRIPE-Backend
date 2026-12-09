@@ -1,4 +1,5 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿using Core.Domain.Enums;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Venue.Domain.Entities;
 
@@ -60,5 +61,17 @@ public class ReservationConfiguration : IEntityTypeConfiguration<Reservation>
 
         // Deliberately unwired D-23 slot — cross-module CatalogPricing id, no FK, nullable.
         builder.Property(e => e.PriceSnapshotId).IsRequired(false);
+
+        builder
+            .Property(e => e.SettlementMode)
+            .IsRequired()
+            .HasDefaultValue(CommercialSettlementMode.NativeFinance);
+        builder
+            .Property(e => e.ExternalSettlementStatus)
+            .IsRequired()
+            .HasDefaultValue(ExternalSettlementStatus.NotApplicable);
+        builder.Property(e => e.ExternalSettlementReference).HasMaxLength(200);
+        builder.Property(e => e.ExternalSettlementConfirmedAtUtc).IsRequired(false);
+        builder.Property(e => e.ExternalSettlementConfirmedByActorId).IsRequired(false);
     }
 }

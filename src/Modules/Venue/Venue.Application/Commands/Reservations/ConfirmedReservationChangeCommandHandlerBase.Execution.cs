@@ -28,16 +28,43 @@ public abstract partial class ConfirmedReservationChangeCommandHandlerBase
                 _l["booking.notEligibleForChangeOperation"]
             );
 
-        if (reservation.PriceSnapshotId.HasValue && !priceQuoteId.HasValue)
+        var canUseCatalogPricing = _priceSnapshots is not null;
+        if (
+            canUseCatalogPricing
+            && _capabilityResolver is not null
+            && reservation.TenantId.HasValue
+        )
+        {
+            var caps = await _capabilityResolver.ResolveAsync(reservation.TenantId.Value, ct);
+            canUseCatalogPricing = caps.CanUseNativeCatalogPricing;
+        }
+
+        if (priceQuoteId.HasValue && !canUseCatalogPricing)
             return Error.Validation(
-                ErrorCodes.Required,
-                _l["booking.changeOperationPriceQuoteRequired"]
+                ErrorCodes.OperationConflict,
+                _l["booking.catalogPricingUnavailable"]
             );
-        if (!reservation.PriceSnapshotId.HasValue && priceQuoteId.HasValue)
+
+        if (reservation.PriceSnapshotId.HasValue)
+        {
+            if (!canUseCatalogPricing)
+                return Error.Validation(
+                    ErrorCodes.OperationConflict,
+                    _l["booking.catalogPricingUnavailable"]
+                );
+            if (!priceQuoteId.HasValue)
+                return Error.Validation(
+                    ErrorCodes.Required,
+                    _l["booking.changeOperationPriceQuoteRequired"]
+                );
+        }
+        else if (priceQuoteId.HasValue)
+        {
             return Error.Validation(
                 ErrorCodes.OperationConflict,
                 _l["booking.changeOperationPriceQuoteUnexpected"]
             );
+        }
         if (requiresSameResource && reservation.ResourceId != targetResourceId)
             return Error.Validation(
                 ErrorCodes.OperationConflict,

@@ -16,6 +16,7 @@ using Academy.Infrastructure.Persistence;
 using Academy.Infrastructure.Services;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
+using Core.Application.Abstractions.Personnel;
 using Core.Application.Abstractions.Sports;
 using Core.Application.Common;
 using Core.Application.DataExchange;
@@ -1096,17 +1097,18 @@ public sealed class AcademyConvergenceFlowTests : IDisposable
         );
         assignAthleteRes.IsSuccess.Should().BeTrue();
 
-        var staffReader = Substitute.For<IStaffReader>();
+        var staffReader = Substitute.For<IPersonnelDirectoryReader>();
         staffReader
             .GetByIdAsync(_tenantId, coachStaffId, Arg.Any<CancellationToken>())
             .Returns(
                 Result.Success(
-                    new StaffSummary(
+                    new PersonnelSummary(
                         coachStaffId,
                         _tenantId,
                         "Coach Tarek",
                         "coach@hilal.local",
                         true,
+                        PersonnelSource.Hrms,
                         coachUserId
                     )
                 )

@@ -59,7 +59,8 @@ public sealed class AcademyMenuProvider : IModuleMenuProvider
                         Route: "/academy/fees-receivables",
                         Icon: "Receipt",
                         SortOrder: 3,
-                        Resource: "academy-enrollments"
+                        Resource: "academy-enrollments",
+                        FeatureFlag: "Academy.Enabled"
                     ),
                     new(
                         Slug: "academy-analytics",

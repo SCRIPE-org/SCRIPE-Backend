@@ -11,7 +11,7 @@ namespace Hrms.Infrastructure.Persistence.Repositories;
 /// <summary>
 /// StaffMember repository implementation
 /// </summary>
-public class StaffMemberRepository : Repository<StaffMember, Guid>, IStaffMemberRepository
+public partial class StaffMemberRepository : Repository<StaffMember, Guid>, IStaffMemberRepository
 {
     public StaffMemberRepository(HrmsDbContext context)
         : base(context) { }

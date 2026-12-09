@@ -31,4 +31,18 @@ public class ResourceRentalOfferingRepository
         Guid resourceId,
         CancellationToken ct = default
     ) => await AsQueryable().Where(e => e.ResourceId == resourceId).ToListAsync(ct);
+
+    public async Task<IReadOnlyList<Entity>> GetByOfferingIdsAsync(
+        IReadOnlyCollection<Guid> offeringIds,
+        CancellationToken ct = default
+    )
+    {
+        var distinct = offeringIds.Where(id => id != Guid.Empty).Distinct().ToArray();
+        if (distinct.Length == 0)
+            return [];
+
+        return await AsNoTracking()
+            .Where(e => !e.IsDeleted && distinct.Contains(e.OfferingId))
+            .ToListAsync(ct);
+    }
 }

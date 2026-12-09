@@ -4,6 +4,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Abstractions;
 using OrganizationCore.Application.Abstractions;
+using OrganizationCore.Application.Services;
 using OrganizationCore.Domain.Interfaces;
 
 namespace OrganizationCore.Application.Commands;
@@ -19,6 +20,7 @@ public sealed class UpdateTeamCommandHandler : IRequestHandler<UpdateTeamCommand
     private readonly IOrganizationCoreUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
     private readonly ICurrentUser _currentUser;
+    private readonly IOperationalScopeAccessResolver? _scopeResolver;
 
     public UpdateTeamCommandHandler(
         ITeamRepository repository,
@@ -26,7 +28,8 @@ public sealed class UpdateTeamCommandHandler : IRequestHandler<UpdateTeamCommand
         IIdEncryptionService idEncryption,
         IOrganizationCoreUnitOfWork unitOfWork,
         ILocalizer localizer,
-        ICurrentUser currentUser
+        ICurrentUser currentUser,
+        IOperationalScopeAccessResolver? scopeResolver = null
     )
     {
         _repository = repository;
@@ -35,6 +38,7 @@ public sealed class UpdateTeamCommandHandler : IRequestHandler<UpdateTeamCommand
         _unitOfWork = unitOfWork;
         _l = localizer;
         _currentUser = currentUser;
+        _scopeResolver = scopeResolver;
     }
 
     public async Task<Result> Handle(UpdateTeamCommand request, CancellationToken ct)
@@ -76,6 +80,42 @@ public sealed class UpdateTeamCommandHandler : IRequestHandler<UpdateTeamCommand
             );
         }
 
+        var expectedTenantId = _currentUser.TenantId ?? entity.TenantId;
+        var currentDepartment = entity.DepartmentNavigation
+            ?? await _departmentRepository.GetByIdAsync(entity.DepartmentId, ct);
+        if (currentDepartment is null || currentDepartment.IsDeleted)
+        {
+            if (
+                !await OrganizationBranchScopeHelper.HasTenantWideScopeAsync(
+                    _scopeResolver,
+                    _currentUser,
+                    ct,
+                    entity.TenantId
+                )
+            )
+            {
+                return Error.Forbidden(
+                    ErrorCodes.Forbidden,
+                    _l["entity.accessDenied", new { entity = _l.Entity("team") }]
+                );
+            }
+        }
+        else if (
+            !await OrganizationBranchScopeHelper.CanAccessBranchAsync(
+                _scopeResolver,
+                _currentUser,
+                currentDepartment.BranchId,
+                ct,
+                entity.TenantId
+            )
+        )
+        {
+            return Error.Forbidden(
+                ErrorCodes.Forbidden,
+                _l["entity.accessDenied", new { entity = _l.Entity("team") }]
+            );
+        }
+
         var departmentId = _idEncryption.TryDecrypt(request.DepartmentId);
         if (departmentId is null || departmentId == Guid.Empty)
         {
@@ -89,6 +129,30 @@ public sealed class UpdateTeamCommandHandler : IRequestHandler<UpdateTeamCommand
         if (department == null || department.IsDeleted)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("department"));
+        }
+
+        if (department.TenantId != expectedTenantId)
+        {
+            return Error.Forbidden(
+                ErrorCodes.TenantAccessDenied,
+                _l["entity.accessDenied", new { entity = _l.Entity("department") }]
+            );
+        }
+
+        if (
+            !await OrganizationBranchScopeHelper.CanAccessBranchAsync(
+                _scopeResolver,
+                _currentUser,
+                department.BranchId,
+                ct,
+                expectedTenantId
+            )
+        )
+        {
+            return Error.Forbidden(
+                ErrorCodes.Forbidden,
+                _l["entity.accessDenied", new { entity = _l.Entity("team") }]
+            );
         }
 
         entity.Name = request.Name;

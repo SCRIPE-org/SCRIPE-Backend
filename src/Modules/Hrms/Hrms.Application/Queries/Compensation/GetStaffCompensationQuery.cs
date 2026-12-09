@@ -6,6 +6,7 @@ using Core.Application.Localization;
 using Hrms.Application.Abstractions;
 using Hrms.Application.DTOs;
 using Hrms.Application.Mapping;
+using Hrms.Application.Services;
 using Hrms.Domain.Enums;
 using Hrms.Domain.Interfaces;
 
@@ -27,6 +28,7 @@ public sealed class GetStaffCompensationQueryHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly SecureIdMapper _ids;
     private readonly ICurrentUser _currentUser;
+    private readonly IOperationalScopeAccessResolver? _scopeResolver;
 
     public GetStaffCompensationQueryHandler(
         ICompensationRecordRepository compensationRepository,
@@ -34,7 +36,8 @@ public sealed class GetStaffCompensationQueryHandler
         IEmploymentContractRepository contractRepository,
         IIdEncryptionService idEncryption,
         SecureIdMapper ids,
-        ICurrentUser currentUser
+        ICurrentUser currentUser,
+        IOperationalScopeAccessResolver? scopeResolver = null
     )
     {
         _compensationRepository = compensationRepository;
@@ -43,6 +46,7 @@ public sealed class GetStaffCompensationQueryHandler
         _idEncryption = idEncryption;
         _ids = ids;
         _currentUser = currentUser;
+        _scopeResolver = scopeResolver;
     }
 
     public async Task<Result<StaffCompensationSummaryResponse>> Handle(
@@ -73,6 +77,22 @@ public sealed class GetStaffCompensationQueryHandler
         else if (!_currentUser.IsSuperAdmin)
         {
             return Error.Forbidden(ErrorCodes.TenantAccessDenied, "Cross-tenant access forbidden.");
+        }
+
+        if (
+            !await HrmsBranchScopeHelper.CanAccessStaffBranchAsync(
+                _scopeResolver,
+                _currentUser,
+                staff.HomeBranchId,
+                ct,
+                staff.TenantId
+            )
+        )
+        {
+            return Error.Forbidden(
+                ErrorCodes.Forbidden,
+                "Access to this staff member's branch is not authorized."
+            );
         }
 
         var targetDate = query.AsOfDate ?? DateOnly.FromDateTime(DateTime.UtcNow);

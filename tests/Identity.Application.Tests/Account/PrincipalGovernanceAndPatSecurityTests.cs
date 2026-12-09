@@ -153,11 +153,40 @@ public sealed class PrincipalGovernanceAndPatSecurityTests
             .CountActiveTenantSuperAdminsAsync(tenantId, Arg.Any<CancellationToken>())
             .Returns(2);
 
+        var cairoBranchId = Guid.NewGuid();
+        var alexBranchId = Guid.NewGuid();
+        tenantAdmin.ActiveBranchName = "Cairo HQ";
+        platAdmin.ActiveBranchName = "Forged Platform Branch";
+
+        var branchReader = Substitute.For<IBranchOperationsReader>();
+        branchReader
+            .GetActiveByTenantAsync(tenantId, Arg.Any<CancellationToken>())
+            .Returns([
+                new BranchOperationsSummary(cairoBranchId, tenantId, "Cairo HQ", "Africa/Cairo"),
+                new BranchOperationsSummary(
+                    alexBranchId,
+                    tenantId,
+                    "Alexandria Annex",
+                    "Africa/Cairo"
+                ),
+            ]);
+        var scopeAccessResolver = Substitute.For<IOperationalScopeAccessResolver>();
+        scopeAccessResolver
+            .GetAccessibleBranchIdsAsync(
+                tenantId,
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<string?>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(Task.FromResult<IReadOnlyCollection<Guid>>([cairoBranchId]));
+
         _ctx.CurrentUser.IsSuperAdmin.Returns(true);
         var resolver = new AccountPrincipalContextResolver(
             _sovereignRepo,
             _ctx.IdEncryption,
-            _ctx.CurrentUser
+            _ctx.CurrentUser,
+            branchReader,
+            scopeAccessResolver
         );
 
         var platCtx = await resolver.ResolveAsync(platAdmin, CancellationToken.None);
@@ -167,6 +196,8 @@ public sealed class PrincipalGovernanceAndPatSecurityTests
         Assert.True(platCtx.IsSolePrimaryOwner);
         Assert.Equal("Platform Sovereign", platCtx.ControlPlaneLabel);
         Assert.Null(platCtx.ActiveTenantId);
+        Assert.Null(platCtx.ActiveBranchId);
+        Assert.Null(platCtx.ActiveBranchName);
         Assert.Empty(platCtx.AvailableBranches);
 
         var tenantCtx = await resolver.ResolveAsync(tenantAdmin, CancellationToken.None);
@@ -176,7 +207,12 @@ public sealed class PrincipalGovernanceAndPatSecurityTests
         Assert.False(tenantCtx.IsSolePrimaryOwner);
         Assert.Equal("Al-Ahly Sporting Club", tenantCtx.ControlPlaneLabel);
         Assert.Equal("Al-Ahly Sporting Club", tenantCtx.ActiveTenantName);
-        Assert.Single(tenantCtx.AvailableBranches);
+        var onlyBranch = Assert.Single(tenantCtx.AvailableBranches);
+        Assert.Equal("Cairo HQ", onlyBranch.BranchName);
+        Assert.Equal(_ctx.IdEncryption.Encrypt(cairoBranchId), onlyBranch.BranchId);
+        Assert.True(onlyBranch.IsCurrent);
+        Assert.Equal(onlyBranch.BranchId, tenantCtx.ActiveBranchId);
+        Assert.Equal("Cairo HQ", tenantCtx.ActiveBranchName);
     }
 
     /// <summary>

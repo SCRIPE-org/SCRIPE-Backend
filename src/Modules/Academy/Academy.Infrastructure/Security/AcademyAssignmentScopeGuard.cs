@@ -2,18 +2,19 @@ using Academy.Application.Security;
 using Academy.Domain.Enums;
 using Academy.Infrastructure.Persistence;
 using Core.Application.Abstractions;
+using Core.Application.Abstractions.Personnel;
 using Microsoft.EntityFrameworkCore;
 
 namespace Academy.Infrastructure.Security;
 
 /// <summary>
-/// Server-side assignment guard backed by HRMS staff linking and Academy group/session coach tables.
-/// Always fails closed when the caller lacks an authenticated user ID, tenant scope, or active staff record.
+/// Server-side assignment guard backed by the neutral personnel directory and Academy group/session coach tables.
+/// Always fails closed when the caller lacks an authenticated user ID, tenant scope, or active personnel record.
 /// </summary>
 public sealed class AcademyAssignmentScopeGuard(
     AcademyDbContext db,
     ICurrentUser currentUser,
-    IStaffReader staffReader
+    IPersonnelDirectoryReader staffReader
 ) : IAcademyAssignmentScopeGuard
 {
     public bool IsAssignmentRestricted(
@@ -56,7 +57,11 @@ public sealed class AcademyAssignmentScopeGuard(
         if (!currentUser.Id.HasValue || currentUser.Id == Guid.Empty)
             return null;
 
-        return await staffReader.GetActiveStaffIdForUserAsync(tenantId, currentUser.Id.Value, ct);
+        return await staffReader.GetActivePersonnelIdForUserAsync(
+            tenantId,
+            currentUser.Id.Value,
+            ct
+        );
     }
 
     public async Task<IReadOnlyList<Guid>> GetAssignedGroupIdsAsync(

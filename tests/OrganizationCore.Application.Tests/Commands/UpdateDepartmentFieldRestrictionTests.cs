@@ -37,6 +37,8 @@ public sealed class UpdateDepartmentFieldRestrictionTests
         Substitute.For<IOrganizationCoreUnitOfWork>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
+    private readonly IOperationalScopeAccessResolver _scopeResolver =
+        Substitute.For<IOperationalScopeAccessResolver>();
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver =
         Substitute.For<IRestrictedFieldsResolver>();
 
@@ -80,13 +82,22 @@ public sealed class UpdateDepartmentFieldRestrictionTests
                 }
             );
 
+        _scopeResolver
+            .CanAccessBranchAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<Guid>(),
+                Arg.Any<string?>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
         _handler = new UpdateDepartmentCommandHandler(
             _repository,
             _branchRepository,
             _idEncryption,
             _unitOfWork,
             _localizer,
-            _currentUser
+            _currentUser,
+            _scopeResolver
         );
 
         _behavior = new FieldRestrictionEnforcementBehavior<UpdateDepartmentCommand, Result>(

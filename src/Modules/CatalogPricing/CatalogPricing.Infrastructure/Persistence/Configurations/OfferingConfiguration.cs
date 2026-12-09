@@ -42,5 +42,10 @@ public class OfferingConfiguration : IEntityTypeConfiguration<Offering>
         builder.HasIndex(e => new { e.TenantId, e.TaxCategoryId });
 
         builder.Property(e => e.PricingUnit).IsRequired();
+
+        builder.Property(e => e.BranchId).IsRequired(false);
+        builder.Property(e => e.SiteId).IsRequired(false);
+        builder.Property(e => e.DepartmentId).IsRequired(false);
+        builder.HasIndex(e => new { e.TenantId, e.BranchId });
     }
 }

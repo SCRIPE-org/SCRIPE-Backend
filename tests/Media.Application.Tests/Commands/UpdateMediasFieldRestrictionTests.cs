@@ -37,17 +37,22 @@ public sealed class UpdateMediasFieldRestrictionTests
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver =
         Substitute.For<IRestrictedFieldsResolver>();
+    private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
 
     private readonly UpdateMediasCommandHandler _handler;
     private readonly FieldRestrictionEnforcementBehavior<UpdateMediasCommand, Result> _behavior;
     private readonly Entity _entity;
 
+    private readonly Guid _tenantId = Guid.NewGuid();
     private readonly Guid _id = Guid.NewGuid();
     private const string EncryptedId = "encrypted-media-id";
     private const string OriginalDescription = "Original description";
 
     public UpdateMediasFieldRestrictionTests()
     {
+        _currentUser.TenantId.Returns(_tenantId);
+        _currentUser.EffectiveTenantId.Returns(_tenantId);
+        _currentUser.CanAccessTenant(_tenantId).Returns(true);
         _localizer[Arg.Any<string>()].Returns(ci => ci.Arg<string>());
         _localizer[Arg.Any<string>(), Arg.Any<object>()]
             .Returns("Field is restricted for this resource");
@@ -56,6 +61,7 @@ public sealed class UpdateMediasFieldRestrictionTests
         _entity = new Entity
         {
             Id = _id,
+            TenantId = _tenantId,
             Name = "Old Name",
             Description = OriginalDescription,
         };
@@ -68,7 +74,8 @@ public sealed class UpdateMediasFieldRestrictionTests
             _repository,
             _idEncryption,
             _unitOfWork,
-            _localizer
+            _localizer,
+            _currentUser
         );
 
         _behavior = new FieldRestrictionEnforcementBehavior<UpdateMediasCommand, Result>(

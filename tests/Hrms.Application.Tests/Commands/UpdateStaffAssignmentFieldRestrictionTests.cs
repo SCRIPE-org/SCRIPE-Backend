@@ -5,6 +5,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Hrms.Application.Abstractions;
 using Hrms.Application.Commands;
+using Hrms.Domain.Entities;
 using Hrms.Domain.Interfaces;
 using NSubstitute;
 using TestCommon.Helpers;
@@ -37,6 +38,10 @@ public sealed class UpdateStaffAssignmentFieldRestrictionTests
         Substitute.For<IEntityExistenceRegistry>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
+    private readonly IStaffMemberRepository _staffRepository =
+        Substitute.For<IStaffMemberRepository>();
+    private readonly IOperationalScopeAccessResolver _scopeResolver =
+        Substitute.For<IOperationalScopeAccessResolver>();
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver =
         Substitute.For<IRestrictedFieldsResolver>();
 
@@ -47,25 +52,69 @@ public sealed class UpdateStaffAssignmentFieldRestrictionTests
     > _behavior;
     private readonly Entity _entity;
 
+    private readonly Guid _tenantId = Guid.NewGuid();
+    private readonly Guid _staffMemberId = Guid.NewGuid();
     private readonly Guid _id = Guid.NewGuid();
     private const string EncryptedId = "enc-id";
     private const string OriginalAssignmentType = "Primary";
 
     public UpdateStaffAssignmentFieldRestrictionTests()
     {
+        _currentUser.TenantId.Returns(_tenantId);
+        _currentUser.EffectiveTenantId.Returns(_tenantId);
+        _entityTypes
+            .GetAll()
+            .Returns([
+                new EntityTypeItem(
+                    "organization.site",
+                    "OrganizationCore",
+                    "Site",
+                    "الموقع",
+                    "sites"
+                ),
+            ]);
         _localizer[Arg.Any<string>()].Returns(ci => ci.Arg<string>());
         _localizer[Arg.Any<string>(), Arg.Any<object>()]
             .Returns("Field is restricted for this resource");
         _idEncryption.TryDecrypt(EncryptedId).Returns(_id);
-        // Same StaffMemberId/OrganizationUnitId encrypted token round-trips to the entity's
-        // existing decrypted values -- no tenant context configured, so the reassignment
-        // existence/tenant checks are skipped and only the format (TryDecrypt) gate applies.
-        _idEncryption.TryDecrypt("stf_1").Returns(Guid.NewGuid());
+        _idEncryption.TryDecrypt("stf_1").Returns(_staffMemberId);
         _idEncryption.TryDecrypt("site_9").Returns(Guid.NewGuid());
+        _staffRepository
+            .GetByIdAsync(_staffMemberId, Arg.Any<CancellationToken>())
+            .Returns(new StaffMember { Id = _staffMemberId, TenantId = _tenantId });
+        _staffReader
+            .GetByIdAsync(_tenantId, _staffMemberId, Arg.Any<CancellationToken>())
+            .Returns(
+                new StaffSummary(_staffMemberId, _tenantId, "Test Staff", "test@example.com", true)
+            );
+        _entityExistence
+            .ExistsAsync(
+                "organization.site",
+                Arg.Any<Guid>(),
+                _tenantId,
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
+        _scopeResolver
+            .HasTenantWideScopeAsync(
+                _tenantId,
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
+        _scopeResolver
+            .CanAccessBranchAsync(
+                _tenantId,
+                Arg.Any<Guid>(),
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
 
         _entity = new Entity
         {
             Id = _id,
+            TenantId = _tenantId,
             StaffMemberId = "stf_1",
             OrganizationUnitId = "site_9",
             AssignmentType = OriginalAssignmentType,
@@ -82,7 +131,9 @@ public sealed class UpdateStaffAssignmentFieldRestrictionTests
             _entityTypes,
             _entityExistence,
             _localizer,
-            _currentUser
+            _currentUser,
+            _staffRepository,
+            _scopeResolver
         );
 
         _behavior = new FieldRestrictionEnforcementBehavior<UpdateStaffAssignmentCommand, Result>(

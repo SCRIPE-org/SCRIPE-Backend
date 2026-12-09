@@ -4,6 +4,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Hrms.Application.Abstractions;
 using Hrms.Application.DTOs;
+using Hrms.Application.Services;
 using Hrms.Domain.Interfaces;
 
 namespace Hrms.Application.Queries.Payroll;
@@ -21,16 +22,22 @@ public sealed class GetEmployeePayrollBreakdownQueryHandler
     private readonly IPayrollRunRepository _runRepository;
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly IOperationalScopeAccessResolver? _scopeResolver;
+    private readonly IStaffMemberRepository? _staffRepository;
 
     public GetEmployeePayrollBreakdownQueryHandler(
         IPayrollRunRepository runRepository,
         ICurrentUser currentUser,
-        IIdEncryptionService idEncryption
+        IIdEncryptionService idEncryption,
+        IOperationalScopeAccessResolver? scopeResolver = null,
+        IStaffMemberRepository? staffRepository = null
     )
     {
         _runRepository = runRepository;
         _currentUser = currentUser;
         _idEncryption = idEncryption;
+        _scopeResolver = scopeResolver;
+        _staffRepository = staffRepository;
     }
 
     public async Task<Result<PayrollEmployeeDetailResponse>> Handle(
@@ -67,6 +74,29 @@ public sealed class GetEmployeePayrollBreakdownQueryHandler
         else if (!_currentUser.IsSuperAdmin)
         {
             return Error.Forbidden(ErrorCodes.TenantAccessDenied, "Cross-tenant access forbidden.");
+        }
+
+        var staff = result.StaffMember
+            ?? (
+                result.StaffMemberId != Guid.Empty && _staffRepository is not null
+                    ? await _staffRepository.GetByIdAsync(result.StaffMemberId, ct)
+                    : null
+            );
+
+        if (
+            !await HrmsBranchScopeHelper.CanAccessStaffBranchAsync(
+                _scopeResolver,
+                _currentUser,
+                staff?.HomeBranchId,
+                ct,
+                entityTenantId
+            )
+        )
+        {
+            return Error.Forbidden(
+                ErrorCodes.Forbidden,
+                "Access to this employee's payroll breakdown is not authorized."
+            );
         }
 
         bool canViewSensitive =

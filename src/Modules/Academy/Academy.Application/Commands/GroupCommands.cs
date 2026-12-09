@@ -7,6 +7,7 @@ using Academy.Domain.Enums;
 using Academy.Domain.Policies;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
+using Core.Application.Abstractions.Personnel;
 using Core.Application.Abstractions.Sports;
 using Core.Application.Common;
 using Core.Application.Idempotency;
@@ -1388,7 +1389,7 @@ public sealed class AssignGroupCoachCommandHandler
     private readonly IAcademyRepository<TrainingGroupCoach> _coachRepository;
     private readonly IAcademyRepository<ProgramOffering> _offeringRepository;
     private readonly IAcademyRepository<AcademyProgram> _programRepository;
-    private readonly IStaffReader _staffReader;
+    private readonly IPersonnelDirectoryReader _personnelDirectory;
     private readonly ISportsCoreContract _sportsCoreContract;
     private readonly IAcademyUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
@@ -1399,7 +1400,7 @@ public sealed class AssignGroupCoachCommandHandler
         IAcademyRepository<TrainingGroupCoach> coachRepository,
         IAcademyRepository<ProgramOffering> offeringRepository,
         IAcademyRepository<AcademyProgram> programRepository,
-        IStaffReader staffReader,
+        IPersonnelDirectoryReader personnelDirectory,
         ISportsCoreContract sportsCoreContract,
         IAcademyUnitOfWork unitOfWork,
         ICurrentUser currentUser,
@@ -1410,7 +1411,7 @@ public sealed class AssignGroupCoachCommandHandler
         _coachRepository = coachRepository;
         _offeringRepository = offeringRepository;
         _programRepository = programRepository;
-        _staffReader = staffReader;
+        _personnelDirectory = personnelDirectory;
         _sportsCoreContract = sportsCoreContract;
         _unitOfWork = unitOfWork;
         _currentUser = currentUser;
@@ -1461,10 +1462,14 @@ public sealed class AssignGroupCoachCommandHandler
         if (program == null || program.TenantId != tenantId || program.IsDeleted)
             return Result.Failure<GroupCoachDto>(Error.NotFound("Program definition not found."));
 
-        var staffResult = await _staffReader.GetByIdAsync(tenantId, request.StaffMemberId, ct);
+        var staffResult = await _personnelDirectory.GetByIdAsync(
+            tenantId,
+            request.StaffMemberId,
+            ct
+        );
         if (!staffResult.IsSuccess || !staffResult.Value.IsActive)
             return Result.Failure<GroupCoachDto>(
-                Error.NotFound("Staff member not found or inactive in HRMS.")
+                Error.NotFound("Personnel member not found or inactive.")
             );
 
         var staff = staffResult.Value;

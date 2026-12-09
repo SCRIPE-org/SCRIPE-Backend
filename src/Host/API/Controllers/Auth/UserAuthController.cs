@@ -59,7 +59,8 @@ public sealed partial class UserAuthController : ControllerBase
             request.Password,
             request.DeviceInfo,
             HttpContext.Connection.RemoteIpAddress?.ToString(),
-            request.StaySignedIn
+            request.StaySignedIn,
+            Request.Headers.Origin.FirstOrDefault()
         );
 
         var result = await _mediator.Send(command);
@@ -137,7 +138,8 @@ public sealed partial class UserAuthController : ControllerBase
             request.RefreshToken,
             Request.Headers.UserAgent.ToString(),
             HttpContext.Connection.RemoteIpAddress?.ToString(),
-            Request.Headers.Origin.FirstOrDefault()
+            Request.Headers.Origin.FirstOrDefault(),
+            ExpectedPrincipalType: "user"
         );
 
         var result = await _mediator.Send(command);
@@ -163,8 +165,8 @@ public sealed partial class UserAuthController : ControllerBase
 
         if (HttpContext is not null && Response is not null)
         {
-            var requestedLogoutScope = request?.LogoutScope
-                ?? Request?.Query["logoutScope"].FirstOrDefault();
+            var requestedLogoutScope =
+                request?.LogoutScope ?? Request?.Query["logoutScope"].FirstOrDefault();
             var clearOidcSession = AuthLogoutScopeHelper.ShouldClearOidcSession(
                 requestedLogoutScope,
                 _federationOptions
@@ -180,8 +182,8 @@ public sealed partial class UserAuthController : ControllerBase
                 Microsoft.Extensions.Hosting.Environments.Development,
                 StringComparison.OrdinalIgnoreCase
             );
-            var refreshCookieName = _brandingOptions?.Value?.RefreshTokenCookie
-                ?? "scr_refresh_token";
+            var refreshCookieName =
+                _brandingOptions?.Value?.RefreshTokenCookie ?? "scr_refresh_token";
             var oidcCookieName = _brandingOptions?.Value?.OidcSessionCookie ?? "scr.oidc.session";
             Core.Infrastructure.Security.AuthCookiePolicy.ClearSessionCookies(
                 Response,

@@ -5,6 +5,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using OrganizationCore.Application.DTOs;
 using OrganizationCore.Application.Mapping;
+using OrganizationCore.Application.Services;
 using OrganizationCore.Domain.Interfaces;
 
 namespace OrganizationCore.Application.Queries;
@@ -68,9 +69,12 @@ public sealed class GetDepartmentByIdQueryHandler
             );
         }
 
-        if (_currentUser.TenantId.HasValue)
+        var effectiveTenantId = OrganizationBranchScopeHelper.ResolveEffectiveTenantId(
+            _currentUser
+        );
+        if (effectiveTenantId.HasValue)
         {
-            if (entity.TenantId != _currentUser.TenantId)
+            if (entity.TenantId != effectiveTenantId)
             {
                 return Error.Forbidden(
                     ErrorCodes.TenantAccessDenied,
@@ -78,7 +82,10 @@ public sealed class GetDepartmentByIdQueryHandler
                 );
             }
         }
-        else if (!_currentUser.IsSystemProtectedAdmin)
+        else if (
+            !_currentUser.IsSystemProtectedAdmin
+            || !OrganizationBranchScopeHelper.IsInteractiveSystemAdmin(_currentUser)
+        )
         {
             return Error.Forbidden(
                 ErrorCodes.TenantAccessDenied,
@@ -87,21 +94,17 @@ public sealed class GetDepartmentByIdQueryHandler
         }
 
         if (
-            !_currentUser.IsSystemProtectedAdmin
-            && (
-                _currentUser.TenantId is not { } tid
-                || tid == Guid.Empty
-                || !await _scopeResolver.CanAccessBranchAsync(
-                    tid,
-                    entity.BranchId,
-                    "branches.scope-override",
-                    ct
-                )
+            !await OrganizationBranchScopeHelper.CanAccessBranchAsync(
+                _scopeResolver,
+                _currentUser,
+                entity.BranchId,
+                ct,
+                entity.TenantId
             )
         )
         {
             return Error.Forbidden(
-                ErrorCodes.TenantAccessDenied,
+                ErrorCodes.Forbidden,
                 _l["entity.accessDenied", new { entity = _l.Entity("department") }]
             );
         }

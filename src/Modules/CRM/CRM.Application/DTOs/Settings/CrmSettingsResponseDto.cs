@@ -13,5 +13,6 @@ public sealed record CrmSettingsResponseDto(
     DateTime? LastRateUpdatedAtUtc,
     string EffectiveDealViewMode = "Kanban",
     string EffectivePipelineCode = "default",
-    string EffectiveCardDensity = "Comfortable"
+    string EffectiveCardDensity = "Comfortable",
+    bool IsSportsCoreAvailable = false
 );

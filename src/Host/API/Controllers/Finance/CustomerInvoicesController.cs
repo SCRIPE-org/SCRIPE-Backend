@@ -14,8 +14,8 @@ using Microsoft.AspNetCore.RateLimiting;
 namespace API.Controllers;
 
 /// <summary>
-/// Finance-owned Venue customer receivables. Booking and Pricing references are opaque stable
-/// identifiers; this controller never treats a booking status as payment truth.
+/// Finance-owned customer receivables with operational scope filtering and cross-branch
+/// redaction support.
 /// </summary>
 [ApiController]
 [ApiVersion("1.0")]
@@ -44,18 +44,24 @@ public sealed class CustomerInvoicesController : ControllerBase
         [FromQuery] string? payerPartyId = null,
         [FromQuery] string? sortBy = null,
         [FromQuery] string? sortDirection = null,
+        [FromQuery] string? branchId = null,
+        [FromQuery] string? siteId = null,
+        [FromQuery] string? departmentId = null,
         CancellationToken ct = default
     )
     {
-        pageSize = Math.Min(pageSize, 100);
+        pageSize = Math.Clamp(pageSize, 1, 100);
         var result = await _mediator.Send(
             new GetCustomerInvoicesQuery(
                 page,
-                Math.Clamp(pageSize, 1, 100),
+                pageSize,
                 reservationId,
                 payerPartyId,
                 sortBy,
-                sortDirection
+                sortDirection,
+                branchId,
+                siteId,
+                departmentId
             ),
             ct
         );
@@ -95,7 +101,13 @@ public sealed class CustomerInvoicesController : ControllerBase
                 request.DueAtUtc,
                 request.Source,
                 request.SourceReference,
-                request.Lines
+                request.Lines,
+                ScopeLevel: request.ScopeLevel,
+                BranchId: request.BranchId,
+                SiteId: request.SiteId,
+                DepartmentId: request.DepartmentId,
+                SourceEntityTypeKey: request.SourceEntityTypeKey,
+                SourceEntityId: request.SourceEntityId
             ),
             ct
         );

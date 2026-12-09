@@ -4,6 +4,7 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Core.Domain.ReferenceData;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Account;
 using Identity.Application.DTOs.Admin;
@@ -30,6 +31,8 @@ public sealed partial class GetAccountPlanQueryHandler
     private readonly IIdEncryptionService? _idEncryption;
     private readonly ISubscriptionStatusProvider? _subscriptionStatusProvider;
     private readonly IQuotaCounterService? _quotaCounterService;
+    private readonly IBranchOperationsReader? _branchReader;
+    private readonly IOperationalScopeAccessResolver? _scopeAccessResolver;
 
     /// <summary>
     /// Initializes a new instance of <see cref="GetAccountPlanQueryHandler"/>.
@@ -44,7 +47,9 @@ public sealed partial class GetAccountPlanQueryHandler
         IAccountPrincipalContextResolver? principalResolver = null,
         IIdEncryptionService? idEncryption = null,
         ISubscriptionStatusProvider? subscriptionStatusProvider = null,
-        IQuotaCounterService? quotaCounterService = null
+        IQuotaCounterService? quotaCounterService = null,
+        IBranchOperationsReader? branchReader = null,
+        IOperationalScopeAccessResolver? scopeAccessResolver = null
     )
     {
         _currentUser = currentUser;
@@ -57,6 +62,8 @@ public sealed partial class GetAccountPlanQueryHandler
         _idEncryption = idEncryption;
         _subscriptionStatusProvider = subscriptionStatusProvider;
         _quotaCounterService = quotaCounterService;
+        _branchReader = branchReader;
+        _scopeAccessResolver = scopeAccessResolver;
     }
 
     /// <summary>
@@ -105,7 +112,9 @@ public sealed partial class GetAccountPlanQueryHandler
             principalContext = await new AccountPrincipalContextResolver(
                 _sovereignRepository,
                 _idEncryption,
-                _currentUser
+                _currentUser,
+                _branchReader,
+                _scopeAccessResolver
             ).ResolveAsync(admin, ct);
         }
 
@@ -235,9 +244,14 @@ public sealed partial class GetAccountPlanQueryHandler
     private static string FormatEditionName(string editionId) =>
         editionId.ToLowerInvariant() switch
         {
-            "sports-ultra" => "SCRIPE Enterprise Ultra Edition",
-            "sports-enterprise" => "SCRIPE B2B Enterprise Edition",
-            "sports-professional" => "SCRIPE Professional Operations Edition",
+            "sports-starter" => "SCRIPE Club Starter",
+            "sports-pro" or "sports-professional" => "SCRIPE Club Pro",
+            "sports-ultra" => "SCRIPE Arena Ultra",
+            "sports-enterprise" => "SCRIPE Enterprise Stadium",
+            "enterprise-core" => "SCRIPE Enterprise Core",
+            "enterprise-commerce" => "SCRIPE Enterprise Commerce",
+            var id when id == InternalTenantConstants.ScripeInternalEditionName =>
+                "SCRIPE Internal",
             _ => $"SCRIPE {editionId}",
         };
 }

@@ -101,8 +101,8 @@ public sealed partial class VenuePermissionProvider
             new(
                 Resource: "facilities",
                 Action: "view",
-                DescriptionEn: "View physical facilities, grounds, and courts.",
-                DescriptionAr: "عرض المنشآت والملاعب والصالات الرياضية.",
+                DescriptionEn: "View physical facilities, grounds, and spaces.",
+                DescriptionAr: "عرض المنشآت والمرافق والمساحات.",
                 NameEn: "View Facilities",
                 NameAr: "عرض المنشآت",
                 Category: "Venue Management",

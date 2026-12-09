@@ -1,7 +1,9 @@
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
+using Core.Application.Abstractions.Commercial;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Venue.Application.Abstractions;
 using Venue.Application.Authorization;
@@ -20,6 +22,7 @@ public sealed class RescheduleReservationCommandHandler
     /// <summary>
     /// Initializes a new instance of the <see cref="RescheduleReservationCommandHandler"/> class.
     /// </summary>
+    [ActivatorUtilitiesConstructor]
     public RescheduleReservationCommandHandler(
         IReservationRepository reservations,
         ISchedulableResourceRepository resources,
@@ -34,8 +37,9 @@ public sealed class RescheduleReservationCommandHandler
         ICurrentUser currentUser,
         ILogger<RescheduleReservationCommandHandler> logger,
         VenueOperationalScopeGuard scope,
-        IPriceSnapshotCaptureService priceSnapshots,
-        IBookingSlotPolicyValidator? slotPolicyValidator = null
+        IPriceSnapshotCaptureService? priceSnapshots = null,
+        IBookingSlotPolicyValidator? slotPolicyValidator = null,
+        ICommercialCapabilityResolver? capabilityResolver = null
     )
         : base(
             reservations,
@@ -52,7 +56,8 @@ public sealed class RescheduleReservationCommandHandler
             logger,
             scope,
             priceSnapshots,
-            slotPolicyValidator
+            slotPolicyValidator,
+            capabilityResolver
         ) { }
 
     /// <summary>

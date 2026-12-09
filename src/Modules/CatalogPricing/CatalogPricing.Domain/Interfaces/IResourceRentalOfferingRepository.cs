@@ -31,4 +31,10 @@ public interface IResourceRentalOfferingRepository : IRepository<Entity, Guid>
         Guid resourceId,
         CancellationToken ct = default
     );
+
+    /// <summary>Batch-resolves rental specialization rows keyed by OfferingId.</summary>
+    Task<IReadOnlyList<Entity>> GetByOfferingIdsAsync(
+        IReadOnlyCollection<Guid> offeringIds,
+        CancellationToken ct = default
+    );
 }

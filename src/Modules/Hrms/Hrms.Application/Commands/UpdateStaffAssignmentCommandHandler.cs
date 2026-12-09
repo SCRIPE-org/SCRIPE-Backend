@@ -4,6 +4,8 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Abstractions;
 using Hrms.Application.Abstractions;
+using Hrms.Application.Services;
+using Hrms.Domain.Entities;
 using Hrms.Domain.Interfaces;
 
 namespace Hrms.Application.Commands;
@@ -22,6 +24,9 @@ public sealed class UpdateStaffAssignmentCommandHandler
     private readonly IEntityExistenceRegistry _entityExistence;
     private readonly ILocalizer _l;
     private readonly ICurrentUser _currentUser;
+    private readonly IStaffMemberRepository? _staffRepository;
+    private readonly IOperationalScopeAccessResolver? _scopeResolver;
+    private readonly IOperationalScopeCacheStampService? _scopeCacheStamp;
 
     public UpdateStaffAssignmentCommandHandler(
         IStaffAssignmentRepository repository,
@@ -31,7 +36,10 @@ public sealed class UpdateStaffAssignmentCommandHandler
         IEntityTypeRegistry entityTypes,
         IEntityExistenceRegistry entityExistence,
         ILocalizer localizer,
-        ICurrentUser currentUser
+        ICurrentUser currentUser,
+        IStaffMemberRepository? staffRepository = null,
+        IOperationalScopeAccessResolver? scopeResolver = null,
+        IOperationalScopeCacheStampService? scopeCacheStamp = null
     )
     {
         _repository = repository;
@@ -42,6 +50,9 @@ public sealed class UpdateStaffAssignmentCommandHandler
         _entityExistence = entityExistence;
         _l = localizer;
         _currentUser = currentUser;
+        _staffRepository = staffRepository;
+        _scopeResolver = scopeResolver;
+        _scopeCacheStamp = scopeCacheStamp;
     }
 
     public async Task<Result> Handle(UpdateStaffAssignmentCommand request, CancellationToken ct)
@@ -62,32 +73,58 @@ public sealed class UpdateStaffAssignmentCommandHandler
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("staffAssignment"));
         }
 
-        // F-18: see CreateStaffAssignmentCommandHandler for the full rationale --
-        // StaffMemberId reassignment must be re-validated on Update too, not just Create.
-        var staffMemberId = _idEncryption.TryDecrypt(request.StaffMemberId);
-        if (staffMemberId is null || staffMemberId == Guid.Empty)
+        var tenantError = HrmsBranchScopeHelper.VerifyTenantOwnership(
+            _currentUser,
+            entity.TenantId
+        );
+        if (tenantError is not null)
         {
-            return Error.NotFound(
-                ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("staffMember") }]
-            );
+            return tenantError;
         }
 
-        if (_currentUser.TenantId.HasValue)
+        var existingStaffResult = await HrmsBranchScopeHelper.EnsureCanAccessEncryptedStaffAsync(
+            entity.StaffMemberId,
+            _idEncryption,
+            _staffRepository,
+            _scopeResolver,
+            _currentUser,
+            _l,
+            ct,
+            "Operational branch scope denies modifying this staff assignment."
+        );
+        if (existingStaffResult.IsFailure)
         {
-            var staffResult = await _staffReader.GetByIdAsync(
-                _currentUser.TenantId.Value,
-                staffMemberId.Value,
-                ct
-            );
-            if (staffResult.IsFailure)
+            return existingStaffResult.Error;
+        }
+        var existingStaff = existingStaffResult.Value;
+
+        var targetStaffResult = await HrmsBranchScopeHelper.EnsureCanAccessEncryptedStaffAsync(
+            request.StaffMemberId,
+            _idEncryption,
+            _staffRepository,
+            _scopeResolver,
+            _currentUser,
+            _l,
+            ct,
+            "Operational branch scope denies reassigning to the target staff member."
+        );
+        if (targetStaffResult.IsFailure)
+        {
+            return targetStaffResult.Error;
+        }
+        var targetStaff = targetStaffResult.Value;
+
+        var tenantId = entity.TenantId
+            ?? HrmsBranchScopeHelper.ResolveEffectiveTenantId(_currentUser, null);
+        if (tenantId.HasValue)
+        {
+            var readerCheck = await _staffReader.GetByIdAsync(tenantId.Value, targetStaff.Id, ct);
+            if (readerCheck.IsFailure)
             {
                 return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("staffMember"));
             }
         }
 
-        // F-18, OrganizationUnitId half: re-validated on Update too, not just Create --
-        // see OrganizationUnitValidator for the full rationale.
         var organizationUnitId = _idEncryption.TryDecrypt(request.OrganizationUnitId);
         if (organizationUnitId is null || organizationUnitId == Guid.Empty)
         {
@@ -97,13 +134,13 @@ public sealed class UpdateStaffAssignmentCommandHandler
             );
         }
 
-        if (_currentUser.TenantId.HasValue)
+        if (tenantId.HasValue)
         {
             var exists = await OrganizationUnitValidator.ExistsAsync(
                 organizationUnitId.Value,
                 _entityTypes,
                 _entityExistence,
-                _currentUser.EffectiveTenantId,
+                tenantId.Value,
                 ct
             );
             if (!exists)
@@ -119,6 +156,15 @@ public sealed class UpdateStaffAssignmentCommandHandler
         entity.ValidTo = request.ValidTo;
 
         await _unitOfWork.SaveChangesAsync(ct);
+        await HrmsBranchScopeHelper.BumpStaffScopeStampAsync(_scopeCacheStamp, targetStaff, ct);
+        if (existingStaff.Id != targetStaff.Id)
+        {
+            await HrmsBranchScopeHelper.BumpStaffScopeStampAsync(
+                _scopeCacheStamp,
+                existingStaff,
+                ct
+            );
+        }
         return Result.Success();
     }
 }

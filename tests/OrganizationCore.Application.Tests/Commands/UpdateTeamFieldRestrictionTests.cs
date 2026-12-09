@@ -40,6 +40,8 @@ public sealed class UpdateTeamFieldRestrictionTests
         Substitute.For<IOrganizationCoreUnitOfWork>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
+    private readonly IOperationalScopeAccessResolver _scopeResolver =
+        Substitute.For<IOperationalScopeAccessResolver>();
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver =
         Substitute.For<IRestrictedFieldsResolver>();
 
@@ -64,17 +66,44 @@ public sealed class UpdateTeamFieldRestrictionTests
         _idEncryption.TryDecrypt(EncryptedId).Returns(_teamId);
         _idEncryption.TryDecrypt(EncryptedDepartmentId).Returns(_departmentId);
 
+        var existingDepartmentId = Guid.NewGuid();
+        var branchId = Guid.NewGuid();
+        _scopeResolver
+            .CanAccessBranchAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<Guid>(),
+                Arg.Any<string?>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
         _entity = new Entity
         {
             Id = _teamId,
             Name = OriginalName,
-            DepartmentId = Guid.NewGuid(),
+            DepartmentId = existingDepartmentId,
             TenantId = _ownTenantId,
         };
         _repository.GetByIdAsync(_teamId, Arg.Any<CancellationToken>()).Returns(_entity);
         _departmentRepository
+            .GetByIdAsync(existingDepartmentId, Arg.Any<CancellationToken>())
+            .Returns(
+                new OrganizationCore.Domain.Entities.Department
+                {
+                    Id = existingDepartmentId,
+                    TenantId = _ownTenantId,
+                    BranchId = branchId,
+                }
+            );
+        _departmentRepository
             .GetByIdAsync(_departmentId, Arg.Any<CancellationToken>())
-            .Returns(new OrganizationCore.Domain.Entities.Department { Id = _departmentId });
+            .Returns(
+                new OrganizationCore.Domain.Entities.Department
+                {
+                    Id = _departmentId,
+                    TenantId = _ownTenantId,
+                    BranchId = branchId,
+                }
+            );
 
         _handler = new UpdateTeamCommandHandler(
             _repository,
@@ -82,7 +111,8 @@ public sealed class UpdateTeamFieldRestrictionTests
             _idEncryption,
             _unitOfWork,
             _localizer,
-            _currentUser
+            _currentUser,
+            _scopeResolver
         );
 
         _behavior = new FieldRestrictionEnforcementBehavior<UpdateTeamCommand, Result>(

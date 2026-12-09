@@ -42,27 +42,30 @@ public sealed partial class OperationalScopeAccessResolver
         CancellationToken ct
     )
     {
-        if (!_currentUser.Id.HasValue || !_currentUser.IsAdmin)
+        if (tenantId == Guid.Empty || !_currentUser.Id.HasValue || !_currentUser.IsAdmin)
             return ScopePolicyDecision.DenyAll;
 
-        if (!_currentUser.IsSystemProtectedAdmin && !_currentUser.CanAccessTenant(tenantId))
-            return ScopePolicyDecision.DenyAll;
-
-        if (_currentUser.IsSystemProtectedAdmin)
+        if (_currentUser.IsSystemProtectedAdmin && !_currentUser.IsPersonalAccessToken)
             return ScopePolicyDecision.AllowAll;
 
+        if (!_currentUser.CanAccessTenant(tenantId))
+            return ScopePolicyDecision.DenyAll;
+
         var tenant = await _tenants.GetByIdWithSettingsAsync(tenantId, ct);
-        if (tenant is null || tenant.IsDeleted)
+        if (tenant is null || tenant.IsDeleted || !tenant.IsActive || tenant.IsSuspended)
             return ScopePolicyDecision.DenyAll;
 
         if (tenant.Settings?.VenueOperatorScopeMode != VenueOperatorScopeMode.Restricted)
             return ScopePolicyDecision.AllowAll;
 
-        var owner = await _admins.GetProtectedAdminAsync(tenantId, ct);
-        if (owner?.Id == _currentUser.Id.Value)
-            return ScopePolicyDecision.AllowAll;
+        if (!_currentUser.IsMembershipContext && !_currentUser.IsPersonalAccessToken)
+        {
+            var owner = await _admins.GetProtectedAdminAsync(tenantId, ct);
+            if (owner?.Id == _currentUser.Id.Value)
+                return ScopePolicyDecision.AllowAll;
+        }
 
-        if (_currentUser.HasPermission(OverridePermission))
+        if (_currentUser.HasPermissionForTenant(OverridePermission, tenantId))
         {
             await _audit.WriteLogAsync(
                 new AuditLog

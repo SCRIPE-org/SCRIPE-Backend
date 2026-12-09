@@ -15,7 +15,7 @@ namespace Core.Application.Tests.RowLevelSecurity;
 /// (<c>CoreDbContext</c> + 21 module contexts) across PostgreSQL, SQL Server, and Oracle
 /// (66 <see cref="IDesignTimeDbContextFactory{TContext}"/> combinations):
 /// <list type="bullet">
-///   <item>0 unclassified EF-mapped physical tables in <see cref="RlsPolicyRegistry"/> (378/378 covered, including separate-table owned entities).</item>
+///   <item>0 unclassified EF-mapped physical tables in <see cref="RlsPolicyRegistry"/> (380/380 covered, including separate-table owned entities).</item>
 ///   <item>0 pending unmigrated model changes across all 66 provider-context combinations.</item>
 ///   <item>Every tenant-column protected table resolves exact physical schema, table, and column names across all 3 providers and defines a TenantId index.</item>
 /// </list>
@@ -157,9 +157,9 @@ public sealed class RlsTableTaxonomyCoverageTests
         }
 
         Assert.True(errors.Count == 0, string.Join(Environment.NewLine, errors));
-        Assert.Equal(378, totalTablesPerProvider[DatabaseProvider.PostgreSql]);
-        Assert.Equal(378, totalTablesPerProvider[DatabaseProvider.SqlServer]);
-        Assert.Equal(378, totalTablesPerProvider[DatabaseProvider.Oracle]);
+        Assert.Equal(380, totalTablesPerProvider[DatabaseProvider.PostgreSql]);
+        Assert.Equal(380, totalTablesPerProvider[DatabaseProvider.SqlServer]);
+        Assert.Equal(380, totalTablesPerProvider[DatabaseProvider.Oracle]);
         Assert.Equal(
             protectedTablesPerProvider[DatabaseProvider.PostgreSql],
             protectedTablesPerProvider[DatabaseProvider.SqlServer]
@@ -168,7 +168,7 @@ public sealed class RlsTableTaxonomyCoverageTests
             protectedTablesPerProvider[DatabaseProvider.PostgreSql],
             protectedTablesPerProvider[DatabaseProvider.Oracle]
         );
-        Assert.Equal(378, protectedTablesPerProvider[DatabaseProvider.PostgreSql]);
+        Assert.Equal(380, protectedTablesPerProvider[DatabaseProvider.PostgreSql]);
     }
 
     [Fact]
@@ -177,10 +177,10 @@ public sealed class RlsTableTaxonomyCoverageTests
         var registry = new RlsPolicyRegistry();
         var specs = registry.AllSpecs;
 
-        Assert.Equal(378, specs.Count);
+        Assert.Equal(380, specs.Count);
         Assert.Equal(0, specs.Count(s => s.Tier == RlsTableTier.PlatformGlobal));
         Assert.Equal(76, specs.Count(s => s.Tier == RlsTableTier.StrictTenant));
-        Assert.Equal(146, specs.Count(s => s.Tier == RlsTableTier.HybridStrict));
+        Assert.Equal(148, specs.Count(s => s.Tier == RlsTableTier.HybridStrict));
         Assert.Equal(17, specs.Count(s => s.Tier == RlsTableTier.HybridGlobalInheritedRead));
         Assert.Equal(29, specs.Count(s => s.Tier == RlsTableTier.ChildParentScoped));
         Assert.Equal(23, specs.Count(s => s.Tier == RlsTableTier.PlatformInfraTenantScoped));
@@ -317,6 +317,14 @@ public sealed class RlsTableTaxonomyCoverageTests
             Assert.True(registry.TryGetSpec(mpEntity, "Marketplace", out var mpSpec));
             Assert.Equal(RlsTableTier.ChildParentScoped, mpSpec!.Tier);
             Assert.True(mpSpec.AllowPlatformScope);
+        }
+
+        // 8. Finance line-level settlement entities enforce direct TenantId Tier A isolation
+        foreach (var finEntity in new[] { "PaymentAllocationLine", "PaymentRefundLine" })
+        {
+            Assert.True(registry.TryGetSpec(finEntity, "Finance", out var finSpec));
+            Assert.Equal(RlsTableTier.HybridStrict, finSpec!.Tier);
+            Assert.Equal("TenantId", finSpec.TenantIdColumnClrName);
         }
     }
 
@@ -478,6 +486,8 @@ public sealed class RlsTableTaxonomyCoverageTests
             ("Identity", "ScopeGrant"),
             ("CRM", "CrmLead"),
             ("Venue", "Reservation"),
+            ("Finance", "PaymentAllocationLine"),
+            ("Finance", "PaymentRefundLine"),
         };
 
         var missingMandatory = new List<string>();

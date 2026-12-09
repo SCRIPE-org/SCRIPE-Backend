@@ -4,6 +4,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Abstractions;
 using Hrms.Application.Abstractions;
+using Hrms.Application.Services;
 using Hrms.Domain.Interfaces;
 
 namespace Hrms.Application.Commands;
@@ -19,13 +20,17 @@ public sealed class DeleteStaffMemberCommandHandler
     private readonly IHrmsUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
     private readonly ICurrentUser? _currentUser;
+    private readonly IOperationalScopeAccessResolver? _scopeResolver;
+    private readonly IOperationalScopeCacheStampService? _scopeCacheStamp;
 
     public DeleteStaffMemberCommandHandler(
         IStaffMemberRepository repository,
         IIdEncryptionService idEncryption,
         IHrmsUnitOfWork unitOfWork,
         ILocalizer localizer,
-        ICurrentUser? currentUser = null
+        ICurrentUser? currentUser = null,
+        IOperationalScopeAccessResolver? scopeResolver = null,
+        IOperationalScopeCacheStampService? scopeCacheStamp = null
     )
     {
         _repository = repository;
@@ -33,6 +38,8 @@ public sealed class DeleteStaffMemberCommandHandler
         _unitOfWork = unitOfWork;
         _l = localizer;
         _currentUser = currentUser;
+        _scopeResolver = scopeResolver;
+        _scopeCacheStamp = scopeCacheStamp;
     }
 
     public async Task<Result> Handle(DeleteStaffMemberCommand request, CancellationToken ct)
@@ -53,25 +60,40 @@ public sealed class DeleteStaffMemberCommandHandler
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("staffMember"));
         }
 
-        if (_currentUser != null)
+        if (_currentUser?.TenantId.HasValue == true)
         {
-            if (_currentUser.TenantId.HasValue)
+            var tenantError = HrmsBranchScopeHelper.VerifyTenantOwnership(
+                _currentUser,
+                entity.TenantId
+            );
+            if (tenantError is not null)
             {
-                if (entity.TenantId != _currentUser.TenantId)
-                {
-                    return Error.Forbidden(
-                        ErrorCodes.TenantAccessDenied,
-                        "Cross-tenant access forbidden."
-                    );
-                }
+                return Error.Forbidden(tenantError.Code, tenantError.Message);
             }
-            else if (!_currentUser.IsSuperAdmin)
-            {
-                return Error.Forbidden(
-                    ErrorCodes.TenantAccessDenied,
-                    "Cross-tenant access forbidden."
-                );
-            }
+        }
+        else if (
+            _currentUser is null
+            || !_currentUser.IsSuperAdmin
+            || _currentUser.IsPersonalAccessToken
+        )
+        {
+            return Error.Forbidden(ErrorCodes.TenantAccessDenied, "Cross-tenant access forbidden.");
+        }
+
+        if (
+            !await HrmsBranchScopeHelper.CanAccessStaffBranchAsync(
+                _scopeResolver,
+                _currentUser,
+                entity.HomeBranchId,
+                ct,
+                entity.TenantId
+            )
+        )
+        {
+            return Error.Forbidden(
+                ErrorCodes.Forbidden,
+                "Operational branch scope denies deleting this staff member."
+            );
         }
 
         // Raised BEFORE Delete and inside the same unit of work, so the
@@ -83,6 +105,7 @@ public sealed class DeleteStaffMemberCommandHandler
 
         _repository.Delete(entity);
         await _unitOfWork.SaveChangesAsync(ct);
+        await HrmsBranchScopeHelper.BumpStaffScopeStampAsync(_scopeCacheStamp, entity, ct);
 
         return Result.Success();
     }

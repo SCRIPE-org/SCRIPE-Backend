@@ -5,6 +5,7 @@ using Core.Application.Localization;
 using Core.Application.Validation;
 using Core.Domain.Abstractions;
 using OrganizationCore.Application.Abstractions;
+using OrganizationCore.Application.Services;
 using OrganizationCore.Domain.Interfaces;
 
 namespace OrganizationCore.Application.Commands;
@@ -12,7 +13,7 @@ namespace OrganizationCore.Application.Commands;
 /// <summary>
 /// Handler for UpdateDepartmentCommand
 /// </summary>
-public sealed class UpdateDepartmentCommandHandler
+public sealed partial class UpdateDepartmentCommandHandler
     : IRequestHandler<UpdateDepartmentCommand, Result>
 {
     private readonly IDepartmentRepository _repository;
@@ -21,6 +22,7 @@ public sealed class UpdateDepartmentCommandHandler
     private readonly IOrganizationCoreUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
     private readonly ICurrentUser _currentUser;
+    private readonly IOperationalScopeAccessResolver? _scopeResolver;
 
     public UpdateDepartmentCommandHandler(
         IDepartmentRepository repository,
@@ -28,7 +30,8 @@ public sealed class UpdateDepartmentCommandHandler
         IIdEncryptionService idEncryption,
         IOrganizationCoreUnitOfWork unitOfWork,
         ILocalizer localizer,
-        ICurrentUser currentUser
+        ICurrentUser currentUser,
+        IOperationalScopeAccessResolver? scopeResolver = null
     )
     {
         _repository = repository;
@@ -37,6 +40,7 @@ public sealed class UpdateDepartmentCommandHandler
         _unitOfWork = unitOfWork;
         _l = localizer;
         _currentUser = currentUser;
+        _scopeResolver = scopeResolver;
     }
 
     public async Task<Result> Handle(UpdateDepartmentCommand request, CancellationToken ct)
@@ -74,6 +78,22 @@ public sealed class UpdateDepartmentCommandHandler
         {
             return Error.Forbidden(
                 ErrorCodes.TenantAccessDenied,
+                _l["entity.accessDenied", new { entity = _l.Entity("department") }]
+            );
+        }
+
+        if (
+            !await OrganizationBranchScopeHelper.CanAccessBranchAsync(
+                _scopeResolver,
+                _currentUser,
+                entity.BranchId,
+                ct,
+                entity.TenantId
+            )
+        )
+        {
+            return Error.Forbidden(
+                ErrorCodes.Forbidden,
                 _l["entity.accessDenied", new { entity = _l.Entity("department") }]
             );
         }
@@ -131,60 +151,35 @@ public sealed class UpdateDepartmentCommandHandler
             );
         }
 
-        Guid? parentDepartmentId = null;
-        if (!string.IsNullOrWhiteSpace(request.ParentDepartmentId))
+        if (
+            !await OrganizationBranchScopeHelper.CanAccessBranchAsync(
+                _scopeResolver,
+                _currentUser,
+                branch.Id,
+                ct,
+                effectiveTenantId
+            )
+        )
         {
-            parentDepartmentId = _idEncryption.TryDecrypt(request.ParentDepartmentId);
-            if (parentDepartmentId is null || parentDepartmentId == Guid.Empty)
-            {
-                return Error.Validation(
-                    ErrorCodes.InvalidFormat,
-                    _l["entity.invalidId", new { entity = _l.Entity("department") }]
-                );
-            }
-
-            var parent = await _repository.GetByIdAsync(parentDepartmentId.Value, ct);
-            if (parent == null || parent.IsDeleted)
-            {
-                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("department"));
-            }
-
-            if (parent.TenantId != effectiveTenantId)
-            {
-                return Error.Forbidden(
-                    ErrorCodes.TenantAccessDenied,
-                    _l["entity.accessDenied", new { entity = _l.Entity("department") }]
-                );
-            }
-
-            // Cycle prevention: a department can't become its own ancestor -- neither directly
-            // (self-parenting) nor transitively (the proposed parent's own ancestor chain
-            // already contains this department, e.g. A -> B -> A).
-            var ancestorIds = await _repository.GetAncestorIdsAsync(parentDepartmentId.Value, ct);
-            if (CompositionCycleGuard.WouldCreateCycle(id, parentDepartmentId.Value, ancestorIds))
-            {
-                return Error.Validation(
-                    ErrorCodes.CompositionCycle,
-                    _l["department.compositionCycle"]
-                );
-            }
-
-            if (parent.BranchId != branchId.Value)
-            {
-                return Error.Validation(
-                    ErrorCodes.ValidationFailed,
-                    "Parent department must belong to the same branch."
-                );
-            }
-
-            if (!parent.IsActive)
-            {
-                return Error.Validation(
-                    ErrorCodes.ValidationFailed,
-                    "Parent department must be active."
-                );
-            }
+            return Error.Forbidden(
+                ErrorCodes.Forbidden,
+                _l["entity.accessDenied", new { entity = _l.Entity("department") }]
+            );
         }
+
+        var parentResult = await ValidateParentDepartmentAsync(
+            request,
+            id,
+            branchId.Value,
+            effectiveTenantId,
+            ct
+        );
+        if (parentResult.IsFailure)
+        {
+            return parentResult.Error;
+        }
+
+        var parentDepartmentId = parentResult.Value;
 
         var nameEn = !string.IsNullOrWhiteSpace(request.NameEn)
             ? request.NameEn.Trim()
@@ -203,36 +198,18 @@ public sealed class UpdateDepartmentCommandHandler
 
         if (effectiveTenantId.HasValue)
         {
-            if (
-                await _repository.ExistsByCodeAsync(
-                    effectiveTenantId.Value,
-                    normalizedCode,
-                    entity.Id,
-                    ct
-                )
-            )
+            var duplicateCheck = await CheckDuplicateCodeOrNameAsync(
+                effectiveTenantId.Value,
+                branchId.Value,
+                entity.Id,
+                normalizedCode,
+                nameEn,
+                nameAr,
+                ct
+            );
+            if (duplicateCheck.IsFailure)
             {
-                return Error.Conflict(
-                    ErrorCodes.AlreadyExists,
-                    $"A department with code '{normalizedCode}' already exists."
-                );
-            }
-
-            if (
-                await _repository.ExistsByNameInBranchAsync(
-                    effectiveTenantId.Value,
-                    branchId.Value,
-                    nameEn,
-                    nameAr,
-                    entity.Id,
-                    ct
-                )
-            )
-            {
-                return Error.Conflict(
-                    ErrorCodes.AlreadyExists,
-                    "A department with the same name already exists in this branch."
-                );
+                return duplicateCheck;
             }
         }
 
