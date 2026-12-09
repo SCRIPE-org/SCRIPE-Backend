@@ -1,4 +1,5 @@
 using Core.Application.Abstractions;
+using Core.Application.Constants;
 using Core.Application.DTOs;
 using Core.Application.RowLevelSecurity;
 using Core.Domain.Entities;
@@ -105,8 +106,10 @@ public sealed partial class NotificationService : INotificationService
 
         await using var scope = _scopeFactory.CreateAsyncScope();
         var rlsElevation = scope.ServiceProvider.GetService<IRlsElevationScope>();
-        using var rlsScope =
-            rlsElevation?.Begin(RlsElevationReason.BackgroundJob, "NotificationService.Send")
+        using var rlsScope = rlsElevation?.Begin(
+            RlsElevationReason.BackgroundJob,
+            "NotificationService.Send"
+        )
             ?? RlsElevationScope.BeginAmbient(
                 RlsElevationReason.BackgroundJob,
                 "NotificationService.Send"
@@ -523,7 +526,8 @@ public sealed partial class NotificationService : INotificationService
 
         try
         {
-            await _hubContext.Clients.Group($"user_{targetUserId}").ReceiveNotification(pushDto);
+            var groupName = HubGroupNames.ForNotificationUser(notification.TenantId, targetUserId);
+            await _hubContext.Clients.Group(groupName).ReceiveNotification(pushDto);
 
             var count = await dbContext
                 .UserNotifications.IgnoreQueryFilters()
@@ -534,7 +538,7 @@ public sealed partial class NotificationService : INotificationService
                         && n.TenantId == notification.TenantId,
                     ct
                 );
-            await _hubContext.Clients.Group($"user_{targetUserId}").UnreadCountUpdated(count);
+            await _hubContext.Clients.Group(groupName).UnreadCountUpdated(count);
         }
         catch (Exception ex)
         {

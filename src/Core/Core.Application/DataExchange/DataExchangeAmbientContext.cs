@@ -24,7 +24,8 @@ public sealed record DataTransferActorSnapshot(
     Dictionary<string, List<string>>? RestrictedFields = null,
     Dictionary<string, string>? PermissionScopes = null,
     bool CanViewSensitiveCustomFields = false,
-    HashSet<string>? EffectivePermissions = null
+    HashSet<string>? EffectivePermissions = null,
+    bool IsPersonalAccessToken = false
 );
 
 /// <summary>
@@ -87,7 +88,8 @@ public static class DataExchangeAmbientContext
             EffectivePermissions: new HashSet<string>(
                 effectivePermissions,
                 StringComparer.OrdinalIgnoreCase
-            )
+            ),
+            IsPersonalAccessToken: currentUser.IsPersonalAccessToken
         );
     }
 

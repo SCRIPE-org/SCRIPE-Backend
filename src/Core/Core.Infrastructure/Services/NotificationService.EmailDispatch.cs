@@ -1,8 +1,11 @@
 using System.Net;
 using Core.Application.Abstractions;
 using Core.Application.Emails;
+using Core.Application.RowLevelSecurity;
 using Core.Domain.Entities;
 using Core.Domain.Enums;
+using Core.Domain.RowLevelSecurity;
+using Core.Infrastructure.RowLevelSecurity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -145,6 +148,15 @@ public sealed partial class NotificationService
     )
     {
         await using var scope = _scopeFactory.CreateAsyncScope();
+        var rlsElevation = scope.ServiceProvider.GetService<IRlsElevationScope>();
+        using var rlsScope = rlsElevation?.Begin(
+            RlsElevationReason.IdentityResolution,
+            "NotificationService.GetUnreadCount"
+        )
+            ?? RlsElevationScope.BeginAmbient(
+                RlsElevationReason.IdentityResolution,
+                "NotificationService.GetUnreadCount"
+            );
         var dbContext = scope.ServiceProvider.GetRequiredService<INotificationDbContext>();
         return await dbContext
             .UserNotifications.IgnoreQueryFilters()

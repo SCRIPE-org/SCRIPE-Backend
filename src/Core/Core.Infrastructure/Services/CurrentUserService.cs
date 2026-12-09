@@ -58,8 +58,19 @@ public class CurrentUserService : ICurrentUser
     private ClaimsPrincipal? User => _httpContextAccessor.HttpContext?.User;
 
     /// <inheritdoc />
-    public bool IsPersonalAccessToken =>
-        string.Equals(User?.FindFirst("auth_method")?.Value, "pat", StringComparison.Ordinal);
+    public bool IsPersonalAccessToken
+    {
+        get
+        {
+            if (Ambient is { } ambient)
+                return ambient.IsPersonalAccessToken;
+            return string.Equals(
+                User?.FindFirst("auth_method")?.Value,
+                "pat",
+                StringComparison.Ordinal
+            );
+        }
+    }
 
     /// <inheritdoc />
     public bool MustChangePassword =>

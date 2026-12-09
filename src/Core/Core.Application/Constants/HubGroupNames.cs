@@ -17,4 +17,14 @@ public static class HubGroupNames
 
     /// <summary>Builds the tenant group name from a string tenant ID.</summary>
     public static string ForTenant(string tenantId) => $"{TenantPrefix}{tenantId}";
+
+    /// <summary>
+    /// Builds the tenant-isolated SignalR group name for a user's real-time notification stream.
+    /// Platform-scoped notifications use a dedicated <c>platform:user:</c> namespace so multi-tenant
+    /// membership users never receive cross-tenant notification pushes.
+    /// </summary>
+    public static string ForNotificationUser(Guid? tenantId, Guid userId) =>
+        tenantId is { } tid && tid != Guid.Empty
+            ? $"{TenantPrefix}{tid}:user:{userId}"
+            : $"platform:user:{userId}";
 }

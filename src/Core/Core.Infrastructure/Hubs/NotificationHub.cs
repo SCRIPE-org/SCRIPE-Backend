@@ -1,4 +1,5 @@
 using Core.Application.Abstractions;
+using Core.Application.Constants;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Logging;
@@ -8,42 +9,52 @@ namespace Core.Infrastructure.Hubs;
 /// <summary>
 /// SignalR hub for real-time notification delivery.
 /// Uses strongly-typed client interface for compile-time safety.
-/// Clients auto-join a user-specific group on connect (from JWT sub claim).
+/// Clients auto-join a tenant-isolated user group on connect.
 /// Mirrors AuditHub architecture.
 /// </summary>
 [Authorize]
 public sealed class NotificationHub : Hub<INotificationHubClient>
 {
+    private const string NotificationGroupItemKey = "Scripe.NotificationHub.GroupName";
+
     private readonly ILogger<NotificationHub> _logger;
     private readonly INotificationService _notificationService;
+    private readonly ICurrentUser? _currentUser;
 
     public NotificationHub(
         ILogger<NotificationHub> logger,
-        INotificationService notificationService
+        INotificationService notificationService,
+        ICurrentUser? currentUser = null
     )
     {
         _logger = logger;
         _notificationService = notificationService;
+        _currentUser = currentUser;
     }
 
     /// <summary>
-    /// On connect: auto-join user-specific group and push current unread count.
+    /// On connect: auto-join tenant-isolated user group and push current unread count.
     /// </summary>
     public override async Task OnConnectedAsync()
     {
         var userId = GetUserId();
         if (userId.HasValue)
         {
-            // Auto-join user group
-            await Groups.AddToGroupAsync(Context.ConnectionId, $"user_{userId.Value}");
+            var tenantId = GetTenantId();
+            var groupName = HubGroupNames.ForNotificationUser(tenantId, userId.Value);
+            if (Context.Items is not null)
+            {
+                Context.Items[NotificationGroupItemKey] = groupName;
+            }
+
+            await Groups.AddToGroupAsync(Context.ConnectionId, groupName);
             _logger.LogDebug(
-                "NotificationHub: {ConnectionId} joined user group {UserId}",
+                "NotificationHub: {ConnectionId} joined tenant-isolated group {GroupName}",
                 Context.ConnectionId,
-                userId.Value
+                groupName
             );
 
             // Push current tenant-scoped unread count immediately
-            var tenantId = GetTenantId();
             var count = await _notificationService.GetUnreadCountAsync(userId.Value, tenantId);
             await Clients.Caller.UnreadCountUpdated(count);
         }
@@ -52,18 +63,26 @@ public sealed class NotificationHub : Hub<INotificationHubClient>
     }
 
     /// <summary>
-    /// On disconnect: leave user group.
+    /// On disconnect: leave tenant-isolated user group.
     /// </summary>
     public override async Task OnDisconnectedAsync(Exception? exception)
     {
         var userId = GetUserId();
         if (userId.HasValue)
         {
-            await Groups.RemoveFromGroupAsync(Context.ConnectionId, $"user_{userId.Value}");
+            var groupName =
+                Context.Items is not null
+                && Context.Items.TryGetValue(NotificationGroupItemKey, out var stored)
+                && stored is string storedGroup
+                && !string.IsNullOrWhiteSpace(storedGroup)
+                    ? storedGroup
+                    : HubGroupNames.ForNotificationUser(GetTenantId(), userId.Value);
+
+            await Groups.RemoveFromGroupAsync(Context.ConnectionId, groupName);
             _logger.LogDebug(
-                "NotificationHub: {ConnectionId} left user group {UserId}",
+                "NotificationHub: {ConnectionId} left tenant-isolated group {GroupName}",
                 Context.ConnectionId,
-                userId.Value
+                groupName
             );
         }
 
@@ -71,19 +90,29 @@ public sealed class NotificationHub : Hub<INotificationHubClient>
     }
 
     /// <summary>
-    /// Extract user ID from JWT claims.
+    /// Extract user ID from JWT claims or <see cref="ICurrentUser"/>.
     /// The JWT uses ClaimTypes.NameIdentifier (full URI), not short-form "sub" or "nameid".
     /// </summary>
     private Guid? GetUserId()
     {
+        if (_currentUser is { IsAuthenticated: true, Id: Guid uid } && uid != Guid.Empty)
+        {
+            return uid;
+        }
+
         var claim = Context
             .User?.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)
             ?.Value;
-        return Guid.TryParse(claim, out var id) ? id : null;
+        return Guid.TryParse(claim, out var id) && id != Guid.Empty ? id : null;
     }
 
     private Guid? GetTenantId()
     {
+        if (_currentUser is { IsAuthenticated: true })
+        {
+            return _currentUser.EffectiveTenantId is { } tid && tid != Guid.Empty ? tid : null;
+        }
+
         var claim = Context.User?.FindFirst("tenantId")?.Value;
         return Guid.TryParse(claim, out var id) && id != Guid.Empty ? id : null;
     }
