@@ -27,7 +27,7 @@ namespace API.Controllers.CRM;
 [Resource("crm.opportunities")]
 [Authorize]
 [EnableRateLimiting("per-user")]
-public class OpportunitiesController : ControllerBase
+public partial class OpportunitiesController : ControllerBase
 {
     private readonly ISender _mediator;
 
@@ -266,44 +266,5 @@ public class OpportunitiesController : ControllerBase
 
         var result = await _mediator.Send(command, ct);
         return this.ToIdempotentOkResult(result, dto => dto.IsReplay);
-    }
-
-    /// <summary>
-    /// Lists recorded commercial approval decisions for an opportunity.
-    /// </summary>
-    [HttpGet("{id}/approvals")]
-    [PermissionRequired("crm.opportunities.read")]
-    [ProducesResponseType(typeof(IReadOnlyList<CrmApprovalDecisionDto>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetOpportunityApprovals(
-        [FromRoute] string id,
-        CancellationToken ct = default
-    )
-    {
-        var result = await _mediator.Send(new GetOpportunityApprovalsQuery(id), ct);
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
-    }
-
-    /// <summary>
-    /// Records an explicit approval or rejection decision for an opportunity stage transition.
-    /// </summary>
-    [HttpPost("{id}/approvals")]
-    [PermissionRequired("crm.approvals.decide")]
-    [ProducesResponseType(typeof(CrmApprovalDecisionDto), StatusCodes.Status200OK)]
-    public async Task<IActionResult> RecordOpportunityApproval(
-        [FromRoute] string id,
-        [FromBody] RecordOpportunityApprovalRequestDto request,
-        CancellationToken ct = default
-    )
-    {
-        var command = new RecordOpportunityApprovalCommand(
-            OpportunityId: id,
-            ToStageKey: request.ToStageKey,
-            RoleKey: request.RoleKey,
-            Status: request.Status,
-            TransitionId: request.TransitionId,
-            DecisionNotes: request.DecisionNotes
-        );
-        var result = await _mediator.Send(command, ct);
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 }

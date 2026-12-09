@@ -59,8 +59,7 @@ public sealed partial class MoveOpportunityStageCommandHandler
         ICrmPartyReadService? partyReadService = null,
         ICrmContactPartyRefRepository? contactPartyRefRepository = null,
         ICrmTenantUserLookupReader? tenantUserLookupReader = null,
-        ICrmFollowUpTaskService? followUpTaskService = null,
-        ICrmSettingsRepository? settingsRepository = null
+        CrmStageGovernanceDependencies? governanceDependencies = null
     )
     {
         _opportunityRepository = opportunityRepository;
@@ -77,8 +76,8 @@ public sealed partial class MoveOpportunityStageCommandHandler
         _partyReadService = partyReadService;
         _contactPartyRefRepository = contactPartyRefRepository;
         _tenantUserLookupReader = tenantUserLookupReader;
-        _followUpTaskService = followUpTaskService;
-        _settingsRepository = settingsRepository;
+        _followUpTaskService = governanceDependencies?.FollowUpTaskService;
+        _settingsRepository = governanceDependencies?.SettingsRepository;
     }
 
     /// <summary>
@@ -234,58 +233,21 @@ public sealed partial class MoveOpportunityStageCommandHandler
         }
 
         var hasConfiguredTransitions = WorkflowPipelineMapper.HasConfiguredTransitions(pipeline);
-        var dealContactRoles = await _opportunityRepository.GetContactRolesAsync(
-            opportunity.Id,
-            ct
-        );
-        var tenantSettings =
-            _settingsRepository != null
-                ? await _settingsRepository.GetOrCreateTenantSettingsAsync(tenantId.Value, ct)
-                : null;
-        var requireVerifiedPartyOnProposal =
-            tenantSettings?.RequireVerifiedPartyOnProposal ?? true;
-        var isAdvisoryStageGates = string.Equals(
-            tenantSettings?.StageGateStrictness,
-            "advisory",
-            StringComparison.OrdinalIgnoreCase
-        );
-        var canBypassAdvisoryGates =
-            isAdvisoryStageGates
-            && (
-                _currentUser.IsSystemProtectedAdmin
-                || _currentUser.HasPermission("crm.opportunities.stage.override")
-            );
-        var gateError = ValidateStageExitGates(
+        var gateError = await EvaluateStageExitGatesWithTenantSettingsAsync(
+            tenantId.Value,
             opportunity,
             stages,
             currentStage,
             targetStage,
             hasConfiguredTransitions,
-            hasDealContactRole: dealContactRoles.Count > 0,
-            requireVerifiedPartyOnProposal: requireVerifiedPartyOnProposal,
-            allowAdvisoryGateBypass: canBypassAdvisoryGates
+            ct
         );
         if (gateError is not null)
         {
             return gateError;
         }
 
-        var userProvidedReason = !string.IsNullOrWhiteSpace(request.Reason)
-            ? request.Reason.Trim()
-            : (
-                !string.IsNullOrWhiteSpace(request.StageTransitionNote)
-                    ? request.StageTransitionNote.Trim()
-                    : (
-                        !string.IsNullOrWhiteSpace(request.CloseNotes)
-                            ? request.CloseNotes.Trim()
-                            : (
-                                !string.IsNullOrWhiteSpace(request.LossReasonCode)
-                                    ? request.LossReasonCode.Trim()
-                                    : null
-                            )
-                    )
-            );
-
+        var userProvidedReason = ResolveUserProvidedReason(request);
         var effectiveReason = userProvidedReason ?? "Moved stage via Kanban drag-and-drop";
 
         var (transitionError, transitionKind, usedOverride, evalResult) =
