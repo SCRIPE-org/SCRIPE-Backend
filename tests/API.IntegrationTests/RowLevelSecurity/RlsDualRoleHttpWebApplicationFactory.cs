@@ -118,9 +118,8 @@ public sealed class RlsDualRoleHttpWebApplicationFactory : TestWebApplicationFac
             var loginCookie = ExtractRefreshTokenCookiePair(loginResp);
             if (loginCookie is not null)
                 RefreshCookieName = loginCookie.Value.Name;
-            var token = await loginResp.Content.ReadFromJsonAsync<TokenResponse>(
-                cancellationToken: ct
-            )
+            var token =
+                await loginResp.Content.ReadFromJsonAsync<TokenResponse>(cancellationToken: ct)
                 ?? throw new InvalidOperationException(
                     "SuperAdmin login returned empty TokenResponse."
                 );
@@ -159,9 +158,8 @@ public sealed class RlsDualRoleHttpWebApplicationFactory : TestWebApplicationFac
                     );
 
                 var rotatedCookie = ExtractRefreshTokenCookiePair(changeResp);
-                token = await changeResp.Content.ReadFromJsonAsync<TokenResponse>(
-                    cancellationToken: ct
-                )
+                token =
+                    await changeResp.Content.ReadFromJsonAsync<TokenResponse>(cancellationToken: ct)
                     ?? throw new InvalidOperationException(
                         "ForceChangePassword returned empty TokenResponse."
                     );
@@ -229,11 +227,12 @@ public sealed class RlsDualRoleHttpWebApplicationFactory : TestWebApplicationFac
                 )
         )
             return;
-        var grantorId = await idMig
-            .Admins.IgnoreQueryFilters()
-            .Where(a => !a.IsDeleted && a.TenantId == tenantId)
-            .Select(a => (Guid?)a.Id)
-            .FirstOrDefaultAsync()
+        var grantorId =
+            await idMig
+                .Admins.IgnoreQueryFilters()
+                .Where(a => !a.IsDeleted && a.TenantId == tenantId)
+                .Select(a => (Guid?)a.Id)
+                .FirstOrDefaultAsync()
             ?? superAdminId;
         idMig.OperationalScopeGrants.Add(
             new OperationalScopeGrant
@@ -276,6 +275,9 @@ public sealed class RlsDualRoleHttpWebApplicationFactory : TestWebApplicationFac
 
     protected override void ConfigureAdditionalSettings(IWebHostBuilder builder)
     {
+        builder.UseSetting("Cors:AllowedOrigins:0", "http://localhost:3000");
+        builder.UseSetting("Cors:AllowedOrigins:1", "https://admin.scripe.org");
+        builder.UseSetting("Cors:AllowedOrigins:2", "https://auth.scripe.org");
         builder.UseSetting("BackgroundJobs:Hangfire:UseInMemoryStorage", "false");
         builder.UseSetting("Database:Mode", "Single");
         builder.UseSetting("Database:Provider", "PostgreSql");
@@ -299,6 +301,9 @@ public sealed class RlsDualRoleHttpWebApplicationFactory : TestWebApplicationFac
 
     private void ApplyTestEnvironmentVariables()
     {
+        SetEnv("SCRIPE_Cors__AllowedOrigins__0", "http://localhost:3000");
+        SetEnv("SCRIPE_Cors__AllowedOrigins__1", "https://admin.scripe.org");
+        SetEnv("SCRIPE_Cors__AllowedOrigins__2", "https://auth.scripe.org");
         SetEnv("SCRIPE_Database__Mode", "Single");
         SetEnv("SCRIPE_Database__Provider", "PostgreSql");
         SetEnv("SCRIPE_Database__ConnectionString", _appConn!);
