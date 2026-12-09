@@ -278,6 +278,8 @@ public sealed class RlsDualRoleHttpWebApplicationFactory : TestWebApplicationFac
         builder.UseSetting("Cors:AllowedOrigins:0", "http://localhost:3000");
         builder.UseSetting("Cors:AllowedOrigins:1", "https://admin.scripe.org");
         builder.UseSetting("Cors:AllowedOrigins:2", "https://auth.scripe.org");
+        builder.UseSetting("BackgroundJobs:Enabled", "true");
+        builder.UseSetting("BackgroundJobs:Provider", "Hangfire");
         builder.UseSetting("BackgroundJobs:Hangfire:UseInMemoryStorage", "false");
         builder.UseSetting("Database:Mode", "Single");
         builder.UseSetting("Database:Provider", "PostgreSql");
@@ -317,6 +319,7 @@ public sealed class RlsDualRoleHttpWebApplicationFactory : TestWebApplicationFac
             "false"
         );
         SetEnv("SCRIPE_BackgroundJobs__Enabled", "true");
+        SetEnv("SCRIPE_BackgroundJobs__Provider", "Hangfire");
         SetEnv("SCRIPE_BackgroundJobs__Hangfire__UseInMemoryStorage", "false");
         SetEnv("SCRIPE_SeedDatabase__Enabled", "true");
         SetEnv("SCRIPE_SeedDatabase__SuperAdminInitialPassword", _superAdminPassword);
