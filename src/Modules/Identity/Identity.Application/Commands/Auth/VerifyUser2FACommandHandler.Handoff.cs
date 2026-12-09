@@ -30,7 +30,8 @@ public sealed partial class VerifyUser2FACommandHandler
             _redirectUriValidator,
             _tenantDomainRepository,
             ct,
-            ticket
+            ticket,
+            _tenancySettings?.Value
         );
 
     private async Task<TokenResponse> FinalizeUser2FAResultAsync(

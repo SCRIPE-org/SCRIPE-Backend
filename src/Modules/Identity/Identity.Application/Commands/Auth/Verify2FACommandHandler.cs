@@ -3,6 +3,7 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Core.Application.Settings;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
 using Identity.Application.Options;
@@ -44,6 +45,7 @@ public sealed partial class Verify2FACommandHandler
     private readonly IExternalRedirectUriValidator? _redirectUriValidator;
     private readonly ITenantDomainRepository? _tenantDomainRepository;
     private readonly IOptions<CentralFederationOptions>? _federationOptions;
+    private readonly IOptions<TenancySettings>? _tenancySettings;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="Verify2FACommandHandler"/> class.
@@ -72,7 +74,8 @@ public sealed partial class Verify2FACommandHandler
         IExternalAuthHandoffStore? handoffStore = null,
         IExternalRedirectUriValidator? redirectUriValidator = null,
         ITenantDomainRepository? tenantDomainRepository = null,
-        IOptions<CentralFederationOptions>? federationOptions = null
+        IOptions<CentralFederationOptions>? federationOptions = null,
+        IOptions<TenancySettings>? tenancySettings = null
     )
     {
         _adminRepository = adminRepository;
@@ -99,6 +102,7 @@ public sealed partial class Verify2FACommandHandler
         _redirectUriValidator = redirectUriValidator;
         _tenantDomainRepository = tenantDomainRepository;
         _federationOptions = federationOptions;
+        _tenancySettings = tenancySettings;
     }
 
     /// <summary>
