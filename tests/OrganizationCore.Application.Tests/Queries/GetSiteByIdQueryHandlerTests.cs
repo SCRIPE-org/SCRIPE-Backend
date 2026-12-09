@@ -21,12 +21,32 @@ public sealed class GetSiteByIdQueryHandlerTests
     private readonly TestSecureIdCodec _codec = new();
     private readonly SecureIdMapper _ids;
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
+    private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
+    private readonly IOperationalScopeAccessResolver _scopeResolver =
+        Substitute.For<IOperationalScopeAccessResolver>();
     private readonly GetSiteByIdQueryHandler _handler;
+    private readonly Guid _ownTenantId = Guid.NewGuid();
 
     public GetSiteByIdQueryHandlerTests()
     {
+        _currentUser.TenantId.Returns(_ownTenantId);
+        _scopeResolver
+            .CanAccessBranchAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<Guid>(),
+                Arg.Any<string?>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
         _ids = new SecureIdMapper(_codec);
-        _handler = new GetSiteByIdQueryHandler(_repository, _idEncryption, _ids, _l);
+        _handler = new GetSiteByIdQueryHandler(
+            _repository,
+            _idEncryption,
+            _ids,
+            _l,
+            _currentUser,
+            _scopeResolver
+        );
     }
 
     [Fact]
@@ -40,6 +60,7 @@ public sealed class GetSiteByIdQueryHandlerTests
         var existingEntity = new Entity
         {
             Id = decryptedGuid,
+            TenantId = _ownTenantId,
             Name = "Test Site",
             BranchId = branchId,
             Address = "123 Main St",

@@ -21,18 +21,29 @@ public sealed class UpdateSiteCommandHandlerTests
         Substitute.For<IOrganizationCoreUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
+    private readonly IOperationalScopeAccessResolver _scopeResolver =
+        Substitute.For<IOperationalScopeAccessResolver>();
     private readonly UpdateSiteCommandHandler _handler;
     private readonly Guid _ownTenantId = Guid.NewGuid();
 
     public UpdateSiteCommandHandlerTests()
     {
+        _scopeResolver
+            .CanAccessBranchAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<Guid>(),
+                Arg.Any<string?>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
         _handler = new UpdateSiteCommandHandler(
             _repository,
             _branchRepository,
             _idEncryption,
             _unitOfWork,
             _l,
-            _currentUser
+            _currentUser,
+            _scopeResolver
         );
     }
 
@@ -65,7 +76,13 @@ public sealed class UpdateSiteCommandHandlerTests
         _idEncryption.TryDecrypt(command.BranchId!).Returns(newBranchId);
         _branchRepository
             .GetByIdAsync(newBranchId, Arg.Any<CancellationToken>())
-            .Returns(new OrganizationCore.Domain.Entities.Branch { Id = newBranchId });
+            .Returns(
+                new OrganizationCore.Domain.Entities.Branch
+                {
+                    Id = newBranchId,
+                    TenantId = _ownTenantId,
+                }
+            );
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -223,6 +240,7 @@ public sealed class UpdateSiteCommandHandlerTests
         {
             Id = decryptedGuid,
             Name = "Old Name",
+            BranchId = Guid.NewGuid(),
             TenantId = _ownTenantId,
         };
 

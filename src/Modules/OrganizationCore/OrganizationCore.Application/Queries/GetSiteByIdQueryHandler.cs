@@ -5,6 +5,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using OrganizationCore.Application.DTOs;
 using OrganizationCore.Application.Mapping;
+using OrganizationCore.Application.Services;
 using OrganizationCore.Domain.Interfaces;
 
 namespace OrganizationCore.Application.Queries;
@@ -19,18 +20,24 @@ public sealed class GetSiteByIdQueryHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly SecureIdMapper _ids;
     private readonly ILocalizer _l;
+    private readonly ICurrentUser? _currentUser;
+    private readonly IOperationalScopeAccessResolver? _scopeResolver;
 
     public GetSiteByIdQueryHandler(
         ISiteRepository repository,
         IIdEncryptionService idEncryption,
         SecureIdMapper ids,
-        ILocalizer localizer
+        ILocalizer localizer,
+        ICurrentUser? currentUser = null,
+        IOperationalScopeAccessResolver? scopeResolver = null
     )
     {
         _repository = repository;
         _idEncryption = idEncryption;
         _ids = ids;
         _l = localizer;
+        _currentUser = currentUser;
+        _scopeResolver = scopeResolver;
     }
 
     public async Task<Result<SiteResponse>> Handle(GetSiteByIdQuery request, CancellationToken ct)
@@ -49,6 +56,54 @@ public sealed class GetSiteByIdQueryHandler
         if (entity == null || entity.IsDeleted)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("site"));
+        }
+
+        if (_currentUser is null || _scopeResolver is null)
+        {
+            return Error.Forbidden(
+                ErrorCodes.Forbidden,
+                _l["entity.accessDenied", new { entity = _l.Entity("site") }]
+            );
+        }
+
+        var effectiveTenantId = OrganizationBranchScopeHelper.ResolveEffectiveTenantId(
+            _currentUser
+        );
+        if (effectiveTenantId.HasValue)
+        {
+            if (entity.TenantId != effectiveTenantId)
+            {
+                return Error.Forbidden(
+                    ErrorCodes.TenantAccessDenied,
+                    _l["entity.accessDenied", new { entity = _l.Entity("site") }]
+                );
+            }
+        }
+        else if (
+            !_currentUser.IsSystemProtectedAdmin
+            || !OrganizationBranchScopeHelper.IsInteractiveSystemAdmin(_currentUser)
+        )
+        {
+            return Error.Forbidden(
+                ErrorCodes.TenantAccessDenied,
+                _l["entity.accessDenied", new { entity = _l.Entity("site") }]
+            );
+        }
+
+        if (
+            !await OrganizationBranchScopeHelper.CanAccessBranchAsync(
+                _scopeResolver,
+                _currentUser,
+                entity.BranchId,
+                ct,
+                entity.TenantId
+            )
+        )
+        {
+            return Error.Forbidden(
+                ErrorCodes.Forbidden,
+                _l["entity.accessDenied", new { entity = _l.Entity("site") }]
+            );
         }
 
         return entity.ToResponse(_ids);

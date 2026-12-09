@@ -21,17 +21,27 @@ public sealed class DeleteBranchCommandHandlerTests
         Substitute.For<IOrganizationCoreUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
+    private readonly IOperationalScopeAccessResolver _scopeResolver =
+        Substitute.For<IOperationalScopeAccessResolver>();
     private readonly DeleteBranchCommandHandler _handler;
     private readonly Guid _ownTenantId = Guid.NewGuid();
 
     public DeleteBranchCommandHandlerTests()
     {
+        _scopeResolver
+            .HasTenantWideScopeAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<string?>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
         _handler = new DeleteBranchCommandHandler(
             _repository,
             _idEncryption,
             _unitOfWork,
             _l,
-            _currentUser
+            _currentUser,
+            _scopeResolver
         );
     }
 
@@ -99,7 +109,9 @@ public sealed class DeleteBranchCommandHandlerTests
         // outbox -- a reference to a branch that was never actually deleted must not be cleared.
         var command = new DeleteBranchCommand("encrypted-id");
         var decryptedGuid = Guid.NewGuid();
-        var existingEntity = new Entity { Id = decryptedGuid };
+        var existingEntity = new Entity { Id = decryptedGuid, TenantId = _ownTenantId };
+
+        _currentUser.TenantId.Returns(_ownTenantId);
 
         _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
         _repository

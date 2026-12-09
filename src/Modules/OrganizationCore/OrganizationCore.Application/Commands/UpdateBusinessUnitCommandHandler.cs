@@ -93,6 +93,15 @@ public sealed class UpdateBusinessUnitCommandHandler
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("legalEntity"));
         }
 
+        var expectedTenantId = _currentUser.TenantId ?? entity.TenantId;
+        if (legalEntity.TenantId != expectedTenantId)
+        {
+            return Error.Forbidden(
+                ErrorCodes.TenantAccessDenied,
+                _l["entity.accessDenied", new { entity = _l.Entity("legalEntity") }]
+            );
+        }
+
         Guid? parentBusinessUnitId = null;
         if (!string.IsNullOrWhiteSpace(request.ParentBusinessUnitId))
         {
@@ -109,6 +118,14 @@ public sealed class UpdateBusinessUnitCommandHandler
             if (parent == null || parent.IsDeleted)
             {
                 return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("businessUnit"));
+            }
+
+            if (parent.TenantId != expectedTenantId)
+            {
+                return Error.Forbidden(
+                    ErrorCodes.TenantAccessDenied,
+                    _l["entity.accessDenied", new { entity = _l.Entity("businessUnit") }]
+                );
             }
 
             // Cycle prevention: a unit can't become its own ancestor -- neither directly

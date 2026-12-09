@@ -24,6 +24,8 @@ public sealed class CreateBranchCommandHandlerTests
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IFeatureChecker _featureChecker = Substitute.For<IFeatureChecker>();
+    private readonly IOperationalScopeAccessResolver _scopeResolver =
+        Substitute.For<IOperationalScopeAccessResolver>();
     private readonly CreateBranchCommandHandler _handler;
 
     public CreateBranchCommandHandlerTests()
@@ -34,6 +36,13 @@ public sealed class CreateBranchCommandHandlerTests
         _featureChecker
             .GetLimitAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(-1);
+        _scopeResolver
+            .HasTenantWideScopeAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<string?>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
 
         _handler = new CreateBranchCommandHandler(
             _repository,
@@ -42,7 +51,8 @@ public sealed class CreateBranchCommandHandlerTests
             _unitOfWork,
             _l,
             _currentUser,
-            _featureChecker
+            _featureChecker,
+            _scopeResolver
         );
     }
 
@@ -63,7 +73,13 @@ public sealed class CreateBranchCommandHandlerTests
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("encrypted-id");
         _businessUnitRepository
             .GetByIdAsync(businessUnitId, Arg.Any<CancellationToken>())
-            .Returns(new OrganizationCore.Domain.Entities.BusinessUnit { Id = businessUnitId });
+            .Returns(
+                new OrganizationCore.Domain.Entities.BusinessUnit
+                {
+                    Id = businessUnitId,
+                    TenantId = tenantId,
+                }
+            );
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);

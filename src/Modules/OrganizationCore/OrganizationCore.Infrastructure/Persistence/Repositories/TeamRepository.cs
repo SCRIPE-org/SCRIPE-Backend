@@ -12,7 +12,7 @@ namespace OrganizationCore.Infrastructure.Persistence.Repositories;
 /// <summary>
 /// Team repository implementation
 /// </summary>
-public class TeamRepository : Repository<Team, Guid>, ITeamRepository
+public partial class TeamRepository : Repository<Team, Guid>, ITeamRepository
 {
     public TeamRepository(OrganizationCoreDbContext context)
         : base(context) { }
@@ -94,6 +94,7 @@ public class TeamRepository : Repository<Team, Guid>, ITeamRepository
         return await Context
             .Set<Team>()
             .IgnoreQueryFilters()
+            .Include(team => team.DepartmentNavigation)
             .AsNoTracking()
             .Where(team =>
                 !team.IsDeleted && team.TenantId.HasValue && tenantIds.Contains(team.TenantId.Value)
@@ -109,7 +110,10 @@ public class TeamRepository : Repository<Team, Guid>, ITeamRepository
         string? sortDirection,
         IReadOnlyList<Guid>? tenantIds,
         bool includePlatformRows,
-        CancellationToken ct
+        CancellationToken ct,
+        IReadOnlyCollection<Guid>? allowedBranchIds = null,
+        IReadOnlyCollection<Guid>? tenantWideIds = null,
+        IReadOnlyCollection<Guid>? restrictedTenantIds = null
     )
     {
         // Clamp paging before Skip/Take. The controller only caps the upper bound of
@@ -122,10 +126,32 @@ public class TeamRepository : Repository<Team, Guid>, ITeamRepository
         if (pageSize > 100)
             pageSize = 100;
 
-        var baseQuery = tenantIds is null ? AsNoTracking() : AsNoTrackingIgnoreFilters();
+        var useOperationalLookup = tenantWideIds is not null && restrictedTenantIds is not null;
+        var baseQuery =
+            (useOperationalLookup || tenantIds is not null)
+                ? AsNoTrackingIgnoreFilters()
+                : AsNoTracking();
         var query = baseQuery.Where(new NotDeletedSpec<Team>());
 
-        if (tenantIds is not null)
+        if (useOperationalLookup)
+        {
+            var safeBranchIds = allowedBranchIds ?? Array.Empty<Guid>();
+            if (tenantWideIds!.Count == 0 && safeBranchIds.Count == 0 && !includePlatformRows)
+            {
+                return (Array.Empty<Team>(), 0);
+            }
+
+            query = query.Where(team =>
+                (includePlatformRows && team.TenantId == null)
+                || (team.TenantId.HasValue && tenantWideIds.Contains(team.TenantId.Value))
+                || (
+                    team.TenantId.HasValue
+                    && restrictedTenantIds!.Contains(team.TenantId.Value)
+                    && safeBranchIds.Contains(team.DepartmentNavigation.BranchId)
+                )
+            );
+        }
+        else if (tenantIds is not null)
         {
             query = query.Where(team =>
                 team.TenantId.HasValue && tenantIds.Contains(team.TenantId.Value)
@@ -134,6 +160,18 @@ public class TeamRepository : Repository<Team, Guid>, ITeamRepository
         else if (!includePlatformRows)
         {
             query = query.Where(team => team.TenantId.HasValue);
+        }
+
+        if (allowedBranchIds is not null && !useOperationalLookup)
+        {
+            if (allowedBranchIds.Count == 0)
+            {
+                return (Array.Empty<Team>(), 0);
+            }
+
+            query = query.Where(team =>
+                allowedBranchIds.Contains(team.DepartmentNavigation.BranchId)
+            );
         }
 
         if (!string.IsNullOrEmpty(search))

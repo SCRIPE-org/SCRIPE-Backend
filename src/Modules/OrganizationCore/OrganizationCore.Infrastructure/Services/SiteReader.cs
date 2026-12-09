@@ -37,7 +37,7 @@ public sealed class SiteReader : ISiteReader
             return Error.NotFound(ErrorCodes.NotFound, "The referenced site was not found.");
         }
 
-        return new SiteSummary(site.Id, tenantId, site.Name, site.TimeZone);
+        return new SiteSummary(site.Id, tenantId, site.Name, site.TimeZone, site.BranchId);
     }
 
     public async Task<IReadOnlyList<Result<SiteSummary>>> GetByIdsAsync(
@@ -69,7 +69,9 @@ public sealed class SiteReader : ISiteReader
             }
             else
             {
-                results.Add(new SiteSummary(site.Id, tenantId, site.Name, site.TimeZone));
+                results.Add(
+                    new SiteSummary(site.Id, tenantId, site.Name, site.TimeZone, site.BranchId)
+                );
             }
         }
         return results;

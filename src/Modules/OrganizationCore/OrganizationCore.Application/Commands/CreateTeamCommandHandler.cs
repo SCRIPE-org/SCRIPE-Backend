@@ -4,6 +4,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Abstractions;
 using OrganizationCore.Application.Abstractions;
+using OrganizationCore.Application.Services;
 using OrganizationCore.Domain.Entities;
 using OrganizationCore.Domain.Interfaces;
 
@@ -21,6 +22,7 @@ public sealed class CreateTeamCommandHandler : IRequestHandler<CreateTeamCommand
     private readonly ILocalizer _l;
     private readonly ICurrentUser _currentUser;
     private readonly IFeatureChecker _featureChecker;
+    private readonly IOperationalScopeAccessResolver? _scopeResolver;
 
     public CreateTeamCommandHandler(
         ITeamRepository repository,
@@ -29,7 +31,8 @@ public sealed class CreateTeamCommandHandler : IRequestHandler<CreateTeamCommand
         IOrganizationCoreUnitOfWork unitOfWork,
         ILocalizer localizer,
         ICurrentUser currentUser,
-        IFeatureChecker featureChecker
+        IFeatureChecker featureChecker,
+        IOperationalScopeAccessResolver? scopeResolver = null
     )
     {
         _repository = repository;
@@ -39,6 +42,7 @@ public sealed class CreateTeamCommandHandler : IRequestHandler<CreateTeamCommand
         _l = localizer;
         _currentUser = currentUser;
         _featureChecker = featureChecker;
+        _scopeResolver = scopeResolver;
     }
 
     public async Task<Result<string>> Handle(CreateTeamCommand request, CancellationToken ct)
@@ -82,6 +86,30 @@ public sealed class CreateTeamCommandHandler : IRequestHandler<CreateTeamCommand
         if (department == null || department.IsDeleted)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("department"));
+        }
+
+        if (department.TenantId != tenantId.Value)
+        {
+            return Error.Forbidden(
+                ErrorCodes.TenantAccessDenied,
+                _l["entity.accessDenied", new { entity = _l.Entity("department") }]
+            );
+        }
+
+        if (
+            !await OrganizationBranchScopeHelper.CanAccessBranchAsync(
+                _scopeResolver,
+                _currentUser,
+                department.BranchId,
+                ct,
+                tenantId.Value
+            )
+        )
+        {
+            return Error.Forbidden(
+                ErrorCodes.Forbidden,
+                _l["entity.accessDenied", new { entity = _l.Entity("team") }]
+            );
         }
 
         var entity = new Team

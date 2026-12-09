@@ -49,10 +49,29 @@ public class OrganizationBranchLookupProviderTests
         Substitute.For<IRestrictedFieldsResolver>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IDataScopeService _dataScope = Substitute.For<IDataScopeService>();
+    private readonly IOperationalScopeAccessResolver _scopeResolver =
+        Substitute.For<IOperationalScopeAccessResolver>();
     private readonly IEntityTypeRegistry _entityTypes = new EntityTypeRegistry();
 
     public OrganizationBranchLookupProviderTests()
     {
+        _currentUser.TenantId.Returns(CallerTenant);
+        _currentUser.IsAuthenticated.Returns(true);
+        _scopeResolver
+            .HasTenantWideScopeAsync(
+                CallerTenant,
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
+        _scopeResolver
+            .CanAccessBranchAsync(
+                CallerTenant,
+                Arg.Any<Guid>(),
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
         _restrictedFields
             .GetRestrictedFieldsAsync(BranchResource, Arg.Any<CancellationToken>())
             .Returns(_ => Task.FromResult(new HashSet<string>(StringComparer.OrdinalIgnoreCase)));
@@ -70,7 +89,18 @@ public class OrganizationBranchLookupProviderTests
         ScopedTo(DataScope.OwnTenant, CallerTenant);
     }
 
-    private OrganizationBranchLookupProvider Provider() => new(_branches, _restrictedFields);
+    private OrganizationBranchLookupProvider Provider(bool systemProtectedAdmin = false)
+    {
+        if (!systemProtectedAdmin)
+        {
+            return new(_branches, _restrictedFields, _currentUser, _scopeResolver);
+        }
+
+        var admin = Substitute.For<ICurrentUser>();
+        admin.IsAuthenticated.Returns(true);
+        admin.IsSystemProtectedAdmin.Returns(true);
+        return new(_branches, _restrictedFields, admin, _scopeResolver);
+    }
 
     private void Restrict(params string[] fields) =>
         _restrictedFields
@@ -100,6 +130,8 @@ public class OrganizationBranchLookupProviderTests
 
     private void ScopedToPlatform()
     {
+        _currentUser.TenantId.Returns((Guid?)null);
+        _currentUser.IsSystemProtectedAdmin.Returns(true);
         _dataScope
             .GetEffectiveScopeAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(DataScope.AllTenants);
@@ -474,9 +506,14 @@ public class OrganizationBranchLookupProviderTests
             )
             .Returns(branch);
 
-        var row = await Provider().ResolveAsync(BranchKey, branch.Id, TenantScope, default);
+        var row = await Provider(systemProtectedAdmin: true)
+            .ResolveAsync(BranchKey, branch.Id, EntityLookupScope.PlatformWide, default);
 
         row!.TenantId.Should().BeNull();
+
+        // Defense-in-depth: a tenant-scoped caller invoking the provider directly must not resolve platform rows.
+        var tenantRow = await Provider().ResolveAsync(BranchKey, branch.Id, TenantScope, default);
+        tenantRow.Should().BeNull();
     }
 
     [Fact]

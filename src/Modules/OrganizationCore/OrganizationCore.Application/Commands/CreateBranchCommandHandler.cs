@@ -5,6 +5,7 @@ using Core.Application.Localization;
 using Core.Application.Search;
 using Core.Domain.Abstractions;
 using OrganizationCore.Application.Abstractions;
+using OrganizationCore.Application.Services;
 using OrganizationCore.Domain.Entities;
 using OrganizationCore.Domain.Interfaces;
 
@@ -23,6 +24,7 @@ public sealed class CreateBranchCommandHandler
     private readonly ILocalizer _l;
     private readonly ICurrentUser _currentUser;
     private readonly IFeatureChecker _featureChecker;
+    private readonly IOperationalScopeAccessResolver? _scopeResolver;
 
     public CreateBranchCommandHandler(
         IBranchRepository repository,
@@ -31,7 +33,8 @@ public sealed class CreateBranchCommandHandler
         IOrganizationCoreUnitOfWork unitOfWork,
         ILocalizer localizer,
         ICurrentUser currentUser,
-        IFeatureChecker featureChecker
+        IFeatureChecker featureChecker,
+        IOperationalScopeAccessResolver? scopeResolver = null
     )
     {
         _repository = repository;
@@ -41,6 +44,7 @@ public sealed class CreateBranchCommandHandler
         _l = localizer;
         _currentUser = currentUser;
         _featureChecker = featureChecker;
+        _scopeResolver = scopeResolver;
     }
 
     public async Task<Result<string>> Handle(CreateBranchCommand request, CancellationToken ct)
@@ -57,6 +61,21 @@ public sealed class CreateBranchCommandHandler
         if (!tenantId.HasValue)
         {
             return Error.Unauthorized(ErrorCodes.NotAuthenticated, "A tenant context is required.");
+        }
+
+        if (
+            !await OrganizationBranchScopeHelper.HasTenantWideScopeAsync(
+                _scopeResolver,
+                _currentUser,
+                ct,
+                tenantId.Value
+            )
+        )
+        {
+            return Error.Forbidden(
+                ErrorCodes.Forbidden,
+                _l["entity.accessDenied", new { entity = _l.Entity("branch") }]
+            );
         }
 
         var businessUnitId = _idEncryption.TryDecrypt(request.BusinessUnitId);
@@ -92,6 +111,14 @@ public sealed class CreateBranchCommandHandler
         if (businessUnit == null || businessUnit.IsDeleted)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("businessUnit"));
+        }
+
+        if (businessUnit.TenantId != tenantId.Value)
+        {
+            return Error.Forbidden(
+                ErrorCodes.TenantAccessDenied,
+                _l["entity.accessDenied", new { entity = _l.Entity("businessUnit") }]
+            );
         }
 
         var entity = new Branch

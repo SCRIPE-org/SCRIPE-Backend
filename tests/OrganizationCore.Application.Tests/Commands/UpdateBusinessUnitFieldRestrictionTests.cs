@@ -77,7 +77,13 @@ public sealed class UpdateBusinessUnitFieldRestrictionTests
         _repository.GetByIdAsync(_businessUnitId, Arg.Any<CancellationToken>()).Returns(_entity);
         _legalEntityRepository
             .GetByIdAsync(_legalEntityId, Arg.Any<CancellationToken>())
-            .Returns(new OrganizationCore.Domain.Entities.LegalEntity { Id = _legalEntityId });
+            .Returns(
+                new OrganizationCore.Domain.Entities.LegalEntity
+                {
+                    Id = _legalEntityId,
+                    TenantId = _ownTenantId,
+                }
+            );
 
         _handler = new UpdateBusinessUnitCommandHandler(
             _repository,

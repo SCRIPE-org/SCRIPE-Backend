@@ -37,9 +37,11 @@ namespace OrganizationCore.Application.Services;
 /// clothes, and <c>BranchResponse</c> exposes only the timestamps, not the actors.
 /// </para>
 /// </summary>
-public sealed class OrganizationBranchLookupProvider(
+public sealed partial class OrganizationBranchLookupProvider(
     IBranchRepository branches,
-    IRestrictedFieldsResolver restrictedFields
+    IRestrictedFieldsResolver restrictedFields,
+    ICurrentUser? currentUser = null,
+    IOperationalScopeAccessResolver? scopeResolver = null
 ) : IEntityLookupProvider
 {
     public const string BranchKey = "organization.branch";
@@ -54,6 +56,11 @@ public sealed class OrganizationBranchLookupProvider(
         CancellationToken ct
     )
     {
+        if (currentUser is null || scopeResolver is null)
+        {
+            return PagedResult<EntityLookupRow>.Empty(request.Page, request.PageSize);
+        }
+
         var restricted = await restrictedFields.GetRestrictedFieldsAsync("branches", ct);
         if (
             restricted.Contains(nameof(Branch.Name)) || restricted.Contains(nameof(Branch.IsActive))
@@ -73,15 +80,9 @@ public sealed class OrganizationBranchLookupProvider(
             return PagedResult<EntityLookupRow>.Empty(request.Page, request.PageSize);
         }
 
-        // No sort argument to pass -- this repository orders by CreatedAt descending internally, which
-        // is stable across calls, so page 2 of a picker cannot repeat page 1's rows. Same situation as
-        // OrganizationTeamLookupProvider.
-        var (items, totalCount, mayHaveMoreResults) = await branches.GetFuzzyLookupPagedAsync(
-            request.Page,
-            request.PageSize,
-            request.Search,
-            scope.TenantIds,
-            scope.AllowsPlatformRows,
+        var (items, totalCount, mayHaveMoreResults) = await ExecuteScopedFuzzySearchAsync(
+            request,
+            scope,
             ct
         );
 
@@ -116,6 +117,11 @@ public sealed class OrganizationBranchLookupProvider(
         CancellationToken ct
     )
     {
+        if (currentUser is null || scopeResolver is null)
+        {
+            return null;
+        }
+
         var restricted = await restrictedFields.GetRestrictedFieldsAsync("branches", ct);
         if (
             restricted.Contains(nameof(Branch.Name)) || restricted.Contains(nameof(Branch.IsActive))
@@ -131,10 +137,17 @@ public sealed class OrganizationBranchLookupProvider(
         }
 
         var branch = await branches.GetLookupByIdAsync(entityId, scope.TenantIds, ct);
+        if (branch is null)
+        {
+            return null;
+        }
 
-        return branch is null
-            ? null
-            : Project(branch, includeTimeZone: !restricted.Contains(nameof(Branch.TimeZone)));
+        if (!await CanAccessResolvedBranchAsync(branch, scope, ct))
+        {
+            return null;
+        }
+
+        return Project(branch, includeTimeZone: !restricted.Contains(nameof(Branch.TimeZone)));
     }
 
     /// <summary>

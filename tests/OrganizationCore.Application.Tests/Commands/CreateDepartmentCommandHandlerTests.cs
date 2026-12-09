@@ -22,6 +22,8 @@ public sealed class CreateDepartmentCommandHandlerTests
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IFeatureChecker _featureChecker = Substitute.For<IFeatureChecker>();
+    private readonly IOperationalScopeAccessResolver _scopeResolver =
+        Substitute.For<IOperationalScopeAccessResolver>();
     private readonly CreateDepartmentCommandHandler _handler;
 
     public CreateDepartmentCommandHandlerTests()
@@ -32,6 +34,14 @@ public sealed class CreateDepartmentCommandHandlerTests
         _featureChecker
             .GetLimitAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(-1);
+        _scopeResolver
+            .CanAccessBranchAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<Guid>(),
+                Arg.Any<string?>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
 
         _handler = new CreateDepartmentCommandHandler(
             _repository,
@@ -40,7 +50,8 @@ public sealed class CreateDepartmentCommandHandlerTests
             _unitOfWork,
             _l,
             _currentUser,
-            _featureChecker
+            _featureChecker,
+            _scopeResolver
         );
     }
 
