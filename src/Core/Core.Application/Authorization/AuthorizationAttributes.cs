@@ -11,17 +11,14 @@ namespace Core.Application.Authorization;
 public class PermissionRequiredAttribute : AuthorizeAttribute, IAuthorizationRequirement
 {
     public string Permission { get; }
-    public string? Scope { get; }
 
     /// <summary>
     /// Require a permission to access this endpoint
     /// </summary>
     /// <param name="permission">Permission code in format "resource.action"</param>
-    /// <param name="scope">Optional scope override (all, own_site, own_site_children, own)</param>
-    public PermissionRequiredAttribute(string permission, string? scope = null)
+    public PermissionRequiredAttribute(string permission)
     {
         Permission = permission;
-        Scope = scope;
         Policy = $"Permission:{permission}";
     }
 }
