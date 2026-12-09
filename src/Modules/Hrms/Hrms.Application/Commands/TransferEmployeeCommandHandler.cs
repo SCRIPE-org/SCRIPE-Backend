@@ -4,6 +4,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Abstractions;
 using Hrms.Application.Abstractions;
+using Hrms.Application.Services;
 using Hrms.Domain.Entities;
 using Hrms.Domain.Interfaces;
 
@@ -20,6 +21,8 @@ public sealed class TransferEmployeeCommandHandler
     private readonly IHrmsUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
     private readonly ICurrentUser _currentUser;
+    private readonly IOperationalScopeAccessResolver? _scopeResolver;
+    private readonly IOperationalScopeCacheStampService? _scopeCacheStamp;
 
     public TransferEmployeeCommandHandler(
         IStaffMemberRepository repository,
@@ -29,7 +32,9 @@ public sealed class TransferEmployeeCommandHandler
         IIdEncryptionService idEncryption,
         IHrmsUnitOfWork unitOfWork,
         ILocalizer localizer,
-        ICurrentUser currentUser
+        ICurrentUser currentUser,
+        IOperationalScopeAccessResolver? scopeResolver = null,
+        IOperationalScopeCacheStampService? scopeCacheStamp = null
     )
     {
         _repository = repository;
@@ -40,6 +45,8 @@ public sealed class TransferEmployeeCommandHandler
         _unitOfWork = unitOfWork;
         _l = localizer;
         _currentUser = currentUser;
+        _scopeResolver = scopeResolver;
+        _scopeCacheStamp = scopeCacheStamp;
     }
 
     public async Task<Result> Handle(TransferEmployeeCommand request, CancellationToken ct)
@@ -62,21 +69,46 @@ public sealed class TransferEmployeeCommandHandler
             );
         }
 
-        var tenantId = _currentUser.TenantId;
-        if (!tenantId.HasValue)
+        var tenantResult = HrmsBranchScopeHelper.RequireTenantContext(_currentUser);
+        if (tenantResult.IsFailure)
         {
-            return Error.Unauthorized(ErrorCodes.NotAuthenticated, "A tenant context is required.");
+            return tenantResult.Error;
         }
-        if (entity.TenantId.HasValue && entity.TenantId.Value != tenantId.Value)
+        Guid? tenantId = tenantResult.Value;
+
+        var sourceAccessError = await HrmsBranchScopeHelper.EnsureCanAccessLoadedStaffAsync(
+            entity,
+            _scopeResolver,
+            _currentUser,
+            ct,
+            "Operational branch scope denies transferring this staff member."
+        );
+        if (sourceAccessError is not null)
         {
-            return Error.Forbidden(ErrorCodes.TenantAccessDenied, "Cross-tenant access forbidden.");
+            return sourceAccessError;
         }
 
-        // Decrypt and validate branch
+        // Decrypt and validate target branch
         var newBranchGuid = _idEncryption.TryDecrypt(request.NewHomeBranchId);
         if (newBranchGuid is null || newBranchGuid == Guid.Empty)
         {
             return Error.Validation(ErrorCodes.ValidationFailed, "Valid home branch is required.");
+        }
+
+        if (
+            !await HrmsBranchScopeHelper.CanAccessExplicitBranchAsync(
+                _scopeResolver,
+                _currentUser,
+                newBranchGuid.Value,
+                ct,
+                entity.TenantId ?? tenantId
+            )
+        )
+        {
+            return Error.Forbidden(
+                ErrorCodes.Forbidden,
+                "Operational branch scope denies transferring staff into the target branch."
+            );
         }
 
         var branchResult = await _branchReader.GetByIdAsync(
@@ -244,6 +276,7 @@ public sealed class TransferEmployeeCommandHandler
 
         await _lifecycleRepository.AddAsync(change, ct);
         await _unitOfWork.SaveChangesAsync(ct);
+        await HrmsBranchScopeHelper.BumpStaffScopeStampAsync(_scopeCacheStamp, entity, ct);
 
         return Result.Success();
     }

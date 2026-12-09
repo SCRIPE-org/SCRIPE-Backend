@@ -8,6 +8,7 @@ using FluentValidation;
 using Hrms.Application.Abstractions;
 using Hrms.Application.DTOs;
 using Hrms.Application.Mapping;
+using Hrms.Application.Services;
 using Hrms.Domain.Entities;
 using Hrms.Domain.Interfaces;
 
@@ -98,6 +99,7 @@ public sealed class CreateEmploymentContractCommandHandler
     private readonly SecureIdMapper _ids;
     private readonly ICurrentUser _currentUser;
     private readonly IMediaFileOwnershipReader? _mediaOwnershipReader;
+    private readonly IOperationalScopeAccessResolver? _scopeResolver;
 
     public CreateEmploymentContractCommandHandler(
         IEmploymentContractRepository contractRepository,
@@ -107,7 +109,8 @@ public sealed class CreateEmploymentContractCommandHandler
         IHrmsUnitOfWork unitOfWork,
         SecureIdMapper ids,
         ICurrentUser currentUser,
-        IServiceProvider serviceProvider
+        IServiceProvider serviceProvider,
+        IOperationalScopeAccessResolver? scopeResolver = null
     )
     {
         _contractRepository = contractRepository;
@@ -120,6 +123,9 @@ public sealed class CreateEmploymentContractCommandHandler
         _mediaOwnershipReader =
             serviceProvider.GetService(typeof(IMediaFileOwnershipReader))
             as IMediaFileOwnershipReader;
+        _scopeResolver = scopeResolver
+            ?? serviceProvider.GetService(typeof(IOperationalScopeAccessResolver))
+                as IOperationalScopeAccessResolver;
     }
 
     public async Task<Result<EmploymentContractResponse>> Handle(
@@ -138,6 +144,18 @@ public sealed class CreateEmploymentContractCommandHandler
         if (staff is null)
         {
             return Error.NotFound("NotFound", "Staff member not found.");
+        }
+
+        var accessError = await HrmsBranchScopeHelper.EnsureCanAccessLoadedStaffAsync(
+            staff,
+            _scopeResolver,
+            _currentUser,
+            ct,
+            "Operational branch scope denies creating contracts for this staff member."
+        );
+        if (accessError is not null)
+        {
+            return accessError;
         }
 
         if (!Enum.TryParse<EmploymentContractType>(req.ContractType, true, out var contractType))

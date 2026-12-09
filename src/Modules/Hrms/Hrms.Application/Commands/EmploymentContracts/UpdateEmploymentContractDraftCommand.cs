@@ -7,6 +7,7 @@ using FluentValidation;
 using Hrms.Application.Abstractions;
 using Hrms.Application.DTOs;
 using Hrms.Application.Mapping;
+using Hrms.Application.Services;
 using Hrms.Domain.Entities;
 using Hrms.Domain.Interfaces;
 
@@ -84,13 +85,19 @@ public sealed class UpdateEmploymentContractDraftCommandHandler
     private readonly IHrmsUnitOfWork _unitOfWork;
     private readonly SecureIdMapper _ids;
     private readonly IMediaFileOwnershipReader? _mediaOwnershipReader;
+    private readonly ICurrentUser? _currentUser;
+    private readonly IStaffMemberRepository? _staffRepository;
+    private readonly IOperationalScopeAccessResolver? _scopeResolver;
 
     public UpdateEmploymentContractDraftCommandHandler(
         IEmploymentContractRepository contractRepository,
         IIdEncryptionService idEncryption,
         IHrmsUnitOfWork unitOfWork,
         SecureIdMapper ids,
-        IServiceProvider serviceProvider
+        IServiceProvider serviceProvider,
+        ICurrentUser? currentUser = null,
+        IStaffMemberRepository? staffRepository = null,
+        IOperationalScopeAccessResolver? scopeResolver = null
     )
     {
         _contractRepository = contractRepository;
@@ -100,6 +107,13 @@ public sealed class UpdateEmploymentContractDraftCommandHandler
         _mediaOwnershipReader =
             serviceProvider.GetService(typeof(IMediaFileOwnershipReader))
             as IMediaFileOwnershipReader;
+        _currentUser = currentUser
+            ?? serviceProvider.GetService(typeof(ICurrentUser)) as ICurrentUser;
+        _staffRepository = staffRepository
+            ?? serviceProvider.GetService(typeof(IStaffMemberRepository)) as IStaffMemberRepository;
+        _scopeResolver = scopeResolver
+            ?? serviceProvider.GetService(typeof(IOperationalScopeAccessResolver))
+                as IOperationalScopeAccessResolver;
     }
 
     public async Task<Result<EmploymentContractResponse>> Handle(
@@ -117,6 +131,29 @@ public sealed class UpdateEmploymentContractDraftCommandHandler
         if (contract is null)
         {
             return Error.NotFound("NotFound", "Contract not found.");
+        }
+
+        var tenantError = HrmsBranchScopeHelper.VerifyTenantOwnership(
+            _currentUser,
+            contract.TenantId
+        );
+        if (tenantError is not null)
+        {
+            return tenantError;
+        }
+
+        var staffAccess = await HrmsBranchScopeHelper.EnsureCanAccessStaffByIdAsync(
+            _staffRepository,
+            _scopeResolver,
+            _currentUser,
+            contract.StaffMemberId,
+            ct,
+            "StaffNotFound",
+            "Operational branch scope denies modifying this employment contract."
+        );
+        if (staffAccess.IsFailure)
+        {
+            return staffAccess.Error;
         }
 
         var req = command.Request;

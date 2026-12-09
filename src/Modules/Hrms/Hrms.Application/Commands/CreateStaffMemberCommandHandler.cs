@@ -19,6 +19,8 @@ public sealed class CreateStaffMemberCommandHandler
     private readonly IHrmsUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
     private readonly IStaffMemberCreationService _creationService;
+    private readonly IOperationalScopeAccessResolver? _scopeResolver;
+    private readonly IOperationalScopeCacheStampService? _scopeCacheStamp;
 
     public CreateStaffMemberCommandHandler(
         IStaffMemberRepository repository,
@@ -35,12 +37,16 @@ public sealed class CreateStaffMemberCommandHandler
         IFeatureChecker featureChecker,
         IEmploymentLifecycleChangeRepository? lifecycleRepository = null,
         IStaffMemberCreationService? creationService = null,
-        ISequenceGenerator? sequenceGenerator = null
+        ISequenceGenerator? sequenceGenerator = null,
+        IOperationalScopeAccessResolver? scopeResolver = null,
+        IOperationalScopeCacheStampService? scopeCacheStamp = null
     )
     {
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _currentUser = currentUser;
+        _scopeResolver = scopeResolver;
+        _scopeCacheStamp = scopeCacheStamp;
         _creationService = creationService
             ?? new StaffMemberCreationService(
                 repository,
@@ -60,15 +66,52 @@ public sealed class CreateStaffMemberCommandHandler
 
     public async Task<Result<string>> Handle(CreateStaffMemberCommand request, CancellationToken ct)
     {
-        var tenantId = _currentUser.TenantId;
-        if (!tenantId.HasValue)
+        var tenantResult = HrmsBranchScopeHelper.RequireTenantContext(_currentUser);
+        if (tenantResult.IsFailure)
         {
-            return Error.Unauthorized(ErrorCodes.NotAuthenticated, "A tenant context is required.");
+            return tenantResult.Error;
+        }
+        var tenantId = tenantResult.Value;
+
+        if (!string.IsNullOrWhiteSpace(request.HomeBranchId))
+        {
+            var decBranch = _idEncryption.TryDecrypt(request.HomeBranchId);
+            if (
+                decBranch is { } branchGuid
+                && branchGuid != Guid.Empty
+                && !await HrmsBranchScopeHelper.CanAccessExplicitBranchAsync(
+                    _scopeResolver,
+                    _currentUser,
+                    branchGuid,
+                    ct,
+                    tenantId
+                )
+            )
+            {
+                return Error.Forbidden(
+                    ErrorCodes.Forbidden,
+                    "Operational branch scope denies creating staff in this branch."
+                );
+            }
+        }
+        else if (
+            !await HrmsBranchScopeHelper.HasTenantWideScopeAsync(
+                _scopeResolver,
+                _currentUser,
+                ct,
+                tenantId
+            )
+        )
+        {
+            return Error.Forbidden(
+                ErrorCodes.Forbidden,
+                "Tenant-wide operational scope is required to create staff without a home branch."
+            );
         }
 
         var createResult = await _creationService.CreateAsync(
             new StaffMemberCreationInput(
-                TenantId: tenantId.Value,
+                TenantId: tenantId,
                 IdentityUserId: request.IdentityUserId,
                 FirstName: request.FirstName,
                 LastName: request.LastName,
@@ -97,6 +140,11 @@ public sealed class CreateStaffMemberCommandHandler
         }
 
         await _unitOfWork.SaveChangesAsync(ct);
+        await HrmsBranchScopeHelper.BumpStaffScopeStampAsync(
+            _scopeCacheStamp,
+            createResult.Value.StaffMember,
+            ct
+        );
 
         return _idEncryption.Encrypt(createResult.Value.StaffMember.Id);
     }

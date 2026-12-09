@@ -7,7 +7,7 @@ namespace Hrms.Application.Services;
 /// Delegates authorization decisions fail-closed to <see cref="IOperationalScopeAccessResolver"/>
 /// using the canonical <c>branches.scope-override</c> tenant-wide override permission.
 /// </summary>
-public static class HrmsBranchScopeHelper
+public static partial class HrmsBranchScopeHelper
 {
     public const string BranchOverridePermission = "branches.scope-override";
 
@@ -223,7 +223,7 @@ public static class HrmsBranchScopeHelper
         return (false, allowed, false);
     }
 
-    private static Guid? ResolveEffectiveTenantId(ICurrentUser currentUser, Guid? explicitTenantId)
+    public static Guid? ResolveEffectiveTenantId(ICurrentUser currentUser, Guid? explicitTenantId)
     {
         if (explicitTenantId is { } explicitTid && explicitTid != Guid.Empty)
         {

@@ -80,40 +80,23 @@ public sealed class CreateStaffDocumentDownloadSessionCommandHandler
             return Error.NotFound("StaffNotFound", "Staff member not found.");
         }
 
-        if (_currentUser.TenantId.HasValue)
+        var accessError = await HrmsBranchScopeHelper.EnsureCanAccessLoadedStaffAsync(
+            staff,
+            _scopeResolver,
+            _currentUser,
+            ct,
+            "Access to this staff member's branch is not authorized."
+        );
+        if (accessError is not null)
         {
-            if (staff.TenantId != _currentUser.TenantId)
-                return Error.Forbidden(
-                    ErrorCodes.TenantAccessDenied,
-                    "Cross-tenant access forbidden."
-                );
-        }
-        else if (!_currentUser.IsSuperAdmin)
-        {
-            return Error.Forbidden(ErrorCodes.TenantAccessDenied, "Cross-tenant access forbidden.");
-        }
-
-        if (
-            !await HrmsBranchScopeHelper.CanAccessStaffBranchAsync(
-                _scopeResolver,
-                _currentUser,
-                staff.HomeBranchId,
-                ct,
-                staff.TenantId
-            )
-        )
-        {
-            return Error.Forbidden(
-                ErrorCodes.Forbidden,
-                "Access to this staff member's branch is not authorized."
-            );
+            return accessError;
         }
 
         // Confidential documents require elevated sensitive/confidential permission
         if (doc.IsConfidential)
         {
             var canViewConfidential =
-                _currentUser.IsSuperAdmin
+                (_currentUser.IsSuperAdmin && !_currentUser.IsPersonalAccessToken)
                 || _currentUser.HasPermission("employee-documents.view-confidential")
                 || _currentUser.HasPermission("personal-records.view-sensitive");
 

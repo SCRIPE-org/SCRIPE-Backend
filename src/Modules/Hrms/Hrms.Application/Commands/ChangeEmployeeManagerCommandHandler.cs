@@ -4,6 +4,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Abstractions;
 using Hrms.Application.Abstractions;
+using Hrms.Application.Services;
 using Hrms.Domain.Entities;
 using Hrms.Domain.Interfaces;
 
@@ -18,6 +19,7 @@ public sealed class ChangeEmployeeManagerCommandHandler
     private readonly IHrmsUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
     private readonly ICurrentUser _currentUser;
+    private readonly IOperationalScopeAccessResolver? _scopeResolver;
 
     public ChangeEmployeeManagerCommandHandler(
         IStaffMemberRepository repository,
@@ -25,7 +27,8 @@ public sealed class ChangeEmployeeManagerCommandHandler
         IIdEncryptionService idEncryption,
         IHrmsUnitOfWork unitOfWork,
         ILocalizer localizer,
-        ICurrentUser currentUser
+        ICurrentUser currentUser,
+        IOperationalScopeAccessResolver? scopeResolver = null
     )
     {
         _repository = repository;
@@ -34,6 +37,7 @@ public sealed class ChangeEmployeeManagerCommandHandler
         _unitOfWork = unitOfWork;
         _l = localizer;
         _currentUser = currentUser;
+        _scopeResolver = scopeResolver;
     }
 
     public async Task<Result> Handle(ChangeEmployeeManagerCommand request, CancellationToken ct)
@@ -56,15 +60,22 @@ public sealed class ChangeEmployeeManagerCommandHandler
             );
         }
 
-        var tenantId = _currentUser.TenantId;
-        if (
-            tenantId.HasValue
-            && entity.TenantId.HasValue
-            && entity.TenantId.Value != tenantId.Value
-        )
+        var accessError = await HrmsBranchScopeHelper.EnsureCanAccessLoadedStaffAsync(
+            entity,
+            _scopeResolver,
+            _currentUser,
+            ct,
+            "Operational branch scope denies changing this staff member's manager."
+        );
+        if (accessError is not null)
         {
-            return Error.Forbidden(ErrorCodes.TenantAccessDenied, "Cross-tenant access forbidden.");
+            return accessError;
         }
+
+        var tenantId = HrmsBranchScopeHelper.ResolveEffectiveTenantId(
+            _currentUser,
+            entity.TenantId
+        );
 
         Guid? newManagerGuid = null;
         if (!string.IsNullOrWhiteSpace(request.NewDirectManagerId))

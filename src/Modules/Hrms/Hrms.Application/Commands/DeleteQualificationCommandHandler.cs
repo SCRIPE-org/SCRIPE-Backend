@@ -4,6 +4,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Abstractions;
 using Hrms.Application.Abstractions;
+using Hrms.Application.Services;
 using Hrms.Domain.Interfaces;
 
 namespace Hrms.Application.Commands;
@@ -18,18 +19,27 @@ public sealed class DeleteQualificationCommandHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly IHrmsUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
+    private readonly ICurrentUser? _currentUser;
+    private readonly IStaffMemberRepository? _staffRepository;
+    private readonly IOperationalScopeAccessResolver? _scopeResolver;
 
     public DeleteQualificationCommandHandler(
         IQualificationRepository repository,
         IIdEncryptionService idEncryption,
         IHrmsUnitOfWork unitOfWork,
-        ILocalizer localizer
+        ILocalizer localizer,
+        ICurrentUser? currentUser = null,
+        IStaffMemberRepository? staffRepository = null,
+        IOperationalScopeAccessResolver? scopeResolver = null
     )
     {
         _repository = repository;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _l = localizer;
+        _currentUser = currentUser;
+        _staffRepository = staffRepository;
+        _scopeResolver = scopeResolver;
     }
 
     public async Task<Result> Handle(DeleteQualificationCommand request, CancellationToken ct)
@@ -48,6 +58,30 @@ public sealed class DeleteQualificationCommandHandler
         if (entity == null || entity.IsDeleted)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("qualification"));
+        }
+
+        var tenantError = HrmsBranchScopeHelper.VerifyTenantOwnership(
+            _currentUser,
+            entity.TenantId
+        );
+        if (tenantError is not null)
+        {
+            return tenantError;
+        }
+
+        var access = await HrmsBranchScopeHelper.EnsureCanAccessEncryptedStaffAsync(
+            entity.StaffMemberId,
+            _idEncryption,
+            _staffRepository,
+            _scopeResolver,
+            _currentUser,
+            _l,
+            ct,
+            "Operational branch scope denies deleting this qualification."
+        );
+        if (access.IsFailure)
+        {
+            return access.Error;
         }
 
         _repository.Delete(entity);

@@ -4,6 +4,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Abstractions;
 using Hrms.Application.Abstractions;
+using Hrms.Application.Services;
 using Hrms.Domain.Interfaces;
 
 namespace Hrms.Application.Commands;
@@ -20,6 +21,8 @@ public sealed class UpdateQualificationCommandHandler
     private readonly IStaffReader _staffReader;
     private readonly ILocalizer _l;
     private readonly ICurrentUser _currentUser;
+    private readonly IStaffMemberRepository? _staffRepository;
+    private readonly IOperationalScopeAccessResolver? _scopeResolver;
 
     public UpdateQualificationCommandHandler(
         IQualificationRepository repository,
@@ -27,7 +30,9 @@ public sealed class UpdateQualificationCommandHandler
         IHrmsUnitOfWork unitOfWork,
         IStaffReader staffReader,
         ILocalizer localizer,
-        ICurrentUser currentUser
+        ICurrentUser currentUser,
+        IStaffMemberRepository? staffRepository = null,
+        IOperationalScopeAccessResolver? scopeResolver = null
     )
     {
         _repository = repository;
@@ -36,6 +41,8 @@ public sealed class UpdateQualificationCommandHandler
         _staffReader = staffReader;
         _l = localizer;
         _currentUser = currentUser;
+        _staffRepository = staffRepository;
+        _scopeResolver = scopeResolver;
     }
 
     public async Task<Result> Handle(UpdateQualificationCommand request, CancellationToken ct)
@@ -56,22 +63,52 @@ public sealed class UpdateQualificationCommandHandler
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("qualification"));
         }
 
-        // F-18: see CreateQualificationCommandHandler for the full rationale -- StaffMemberId
-        // reassignment must be re-validated on Update too, not just Create.
-        var staffMemberId = _idEncryption.TryDecrypt(request.StaffMemberId);
-        if (staffMemberId is null || staffMemberId == Guid.Empty)
+        var tenantError = HrmsBranchScopeHelper.VerifyTenantOwnership(
+            _currentUser,
+            entity.TenantId
+        );
+        if (tenantError is not null)
         {
-            return Error.NotFound(
-                ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("staffMember") }]
-            );
+            return tenantError;
         }
 
-        if (_currentUser.TenantId.HasValue)
+        var existingAccess = await HrmsBranchScopeHelper.EnsureCanAccessEncryptedStaffAsync(
+            entity.StaffMemberId,
+            _idEncryption,
+            _staffRepository,
+            _scopeResolver,
+            _currentUser,
+            _l,
+            ct,
+            "Operational branch scope denies modifying this qualification."
+        );
+        if (existingAccess.IsFailure)
+        {
+            return existingAccess.Error;
+        }
+
+        var targetAccess = await HrmsBranchScopeHelper.EnsureCanAccessEncryptedStaffAsync(
+            request.StaffMemberId,
+            _idEncryption,
+            _staffRepository,
+            _scopeResolver,
+            _currentUser,
+            _l,
+            ct,
+            "Operational branch scope denies reassigning this qualification."
+        );
+        if (targetAccess.IsFailure)
+        {
+            return targetAccess.Error;
+        }
+
+        var tenantId = entity.TenantId
+            ?? HrmsBranchScopeHelper.ResolveEffectiveTenantId(_currentUser, null);
+        if (tenantId.HasValue)
         {
             var staffResult = await _staffReader.GetByIdAsync(
-                _currentUser.TenantId.Value,
-                staffMemberId.Value,
+                tenantId.Value,
+                targetAccess.Value.Id,
                 ct
             );
             if (staffResult.IsFailure)
