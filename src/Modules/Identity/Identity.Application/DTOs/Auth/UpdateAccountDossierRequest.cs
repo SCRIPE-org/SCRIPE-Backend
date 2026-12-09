@@ -25,6 +25,10 @@ public sealed record UpdateAccountDossierRequest(
     [MaxLength(150)]
     public string? OrganizationAffiliation { get; init; }
 
+    /// <summary>Gets or sets the encrypted identifier of the selected active operational branch.</summary>
+    [MaxLength(256)]
+    public string? ActiveBranchId { get; init; }
+
     /// <summary>Gets or sets the optimistic concurrency token for concurrent update protection.</summary>
     public byte[]? RowVersion { get; set; }
 

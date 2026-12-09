@@ -54,6 +54,7 @@ public sealed partial class AccountController
             request.VerificationOtpCode
         )
         {
+            ActiveBranchId = request.ActiveBranchId,
             RowVersion = request.RowVersion,
         };
 

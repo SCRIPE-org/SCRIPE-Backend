@@ -25,6 +25,8 @@ public sealed class GetAccountGovernanceQueryHandler
     private readonly IMapper _mapper;
     private readonly ILocalizer _l;
     private readonly IFeatureChecker? _featureChecker;
+    private readonly IBranchOperationsReader? _branchReader;
+    private readonly IOperationalScopeAccessResolver? _scopeAccessResolver;
 
     /// <summary>
     /// Initializes a new instance of <see cref="GetAccountGovernanceQueryHandler"/>.
@@ -36,7 +38,9 @@ public sealed class GetAccountGovernanceQueryHandler
         IIdEncryptionService idEncryption,
         IMapper mapper,
         ILocalizer localizer,
-        IFeatureChecker? featureChecker = null
+        IFeatureChecker? featureChecker = null,
+        IBranchOperationsReader? branchReader = null,
+        IOperationalScopeAccessResolver? scopeAccessResolver = null
     )
     {
         _currentUser = currentUser;
@@ -46,6 +50,8 @@ public sealed class GetAccountGovernanceQueryHandler
         _mapper = mapper;
         _l = localizer;
         _featureChecker = featureChecker;
+        _branchReader = branchReader;
+        _scopeAccessResolver = scopeAccessResolver;
     }
 
     /// <summary>
@@ -69,13 +75,34 @@ public sealed class GetAccountGovernanceQueryHandler
         ) ?? [];
         var personas = (await _sovereignRepository.GetTenantRolePersonasAsync(admin.TenantId, ct))
             ?? [];
-        var memberships = (await _sovereignRepository.GetClubMembershipsAsync(adminId, ct)) ?? [];
+
+        var isPlatformAdmin = !admin.TenantId.HasValue || admin.TenantId.Value == Guid.Empty;
+        var activeTenantGuid = isPlatformAdmin
+            ? (Guid?)null
+            : (
+                _currentUser.IsMembershipContext
+                && _currentUser.EffectiveTenantId is { } effTenantId
+                && effTenantId != Guid.Empty
+                    ? effTenantId
+                    : admin.TenantId
+            );
+
+        var branchResolution =
+            await Services.AccountPrincipalContextResolver.ResolveAccessibleBranchesAsync(
+                activeTenantGuid,
+                admin.ActiveBranchName,
+                _branchReader,
+                _scopeAccessResolver,
+                _idEncryption,
+                ct
+            );
 
         var primaryRoleName = mapped.Roles.FirstOrDefault()?.RoleNameEn
             ?? (admin.IsSuperAdmin ? "System SuperAdmin" : "Enterprise Operator");
-        var scopeLabel = admin.IsSuperAdmin
-            ? "Global Platform"
-            : (mapped.ActiveBranchName ?? mapped.TenantName ?? "Organization Scope");
+        var scopeLabel =
+            admin.IsSuperAdmin && isPlatformAdmin
+                ? "Global Platform"
+                : (branchResolution.ActiveBranchName ?? mapped.TenantName ?? "Organization Scope");
         var editionLabel =
             admin.TenantId == null
                 ? "Platform Sovereign Tier"
@@ -155,20 +182,15 @@ public sealed class GetAccountGovernanceQueryHandler
             );
         }
 
-        var allowedBranches = new List<string>();
-        if (!string.IsNullOrWhiteSpace(mapped.ActiveBranchName))
-            allowedBranches.Add(mapped.ActiveBranchName);
-        foreach (var m in memberships)
+        var allowedBranches = branchResolution
+            .AvailableBranches.Select(b => b.BranchName)
+            .Where(static name => !string.IsNullOrWhiteSpace(name))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        if (isPlatformAdmin && allowedBranches.Count == 0)
         {
-            if (!allowedBranches.Contains(m.TenantName, StringComparer.OrdinalIgnoreCase))
-                allowedBranches.Add(m.TenantName);
+            allowedBranches.Add("All Platform Branches (Unrestricted)");
         }
-        if (allowedBranches.Count == 0)
-            allowedBranches.Add(
-                admin.TenantId == null
-                    ? "All Platform Branches (Unrestricted)"
-                    : "Primary Organization HQ"
-            );
 
         var isVacationDelegationEnabled = false;
         if (_featureChecker is not null && admin.TenantId.HasValue)
@@ -186,7 +208,7 @@ public sealed class GetAccountGovernanceQueryHandler
             isVacationDelegationEnabled,
             mapped.TenantName
                 ?? (admin.TenantId == null ? "SCRIPE Platform Root" : "Enterprise Organization"),
-            mapped.ActiveBranchName,
+            branchResolution.ActiveBranchName,
             allowedBranches,
             mapped.Roles,
             effectivePerms,

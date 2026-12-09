@@ -31,6 +31,8 @@ public sealed partial class GetAccountPlanQueryHandler
     private readonly IIdEncryptionService? _idEncryption;
     private readonly ISubscriptionStatusProvider? _subscriptionStatusProvider;
     private readonly IQuotaCounterService? _quotaCounterService;
+    private readonly IBranchOperationsReader? _branchReader;
+    private readonly IOperationalScopeAccessResolver? _scopeAccessResolver;
 
     /// <summary>
     /// Initializes a new instance of <see cref="GetAccountPlanQueryHandler"/>.
@@ -45,7 +47,9 @@ public sealed partial class GetAccountPlanQueryHandler
         IAccountPrincipalContextResolver? principalResolver = null,
         IIdEncryptionService? idEncryption = null,
         ISubscriptionStatusProvider? subscriptionStatusProvider = null,
-        IQuotaCounterService? quotaCounterService = null
+        IQuotaCounterService? quotaCounterService = null,
+        IBranchOperationsReader? branchReader = null,
+        IOperationalScopeAccessResolver? scopeAccessResolver = null
     )
     {
         _currentUser = currentUser;
@@ -58,6 +62,8 @@ public sealed partial class GetAccountPlanQueryHandler
         _idEncryption = idEncryption;
         _subscriptionStatusProvider = subscriptionStatusProvider;
         _quotaCounterService = quotaCounterService;
+        _branchReader = branchReader;
+        _scopeAccessResolver = scopeAccessResolver;
     }
 
     /// <summary>
@@ -106,7 +112,9 @@ public sealed partial class GetAccountPlanQueryHandler
             principalContext = await new AccountPrincipalContextResolver(
                 _sovereignRepository,
                 _idEncryption,
-                _currentUser
+                _currentUser,
+                _branchReader,
+                _scopeAccessResolver
             ).ResolveAsync(admin, ct);
         }
 

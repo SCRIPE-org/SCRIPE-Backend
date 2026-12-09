@@ -40,6 +40,9 @@ public sealed record UpdateAccountDossierCommand(
     /// <summary>Gets the idempotency key for this request.</summary>
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 
+    /// <summary>Gets the encrypted identifier of the selected active operational branch.</summary>
+    public string? ActiveBranchId { get; init; }
+
     /// <summary>Gets or sets the optimistic concurrency token for the admin record.</summary>
     public byte[]? RowVersion { get; set; }
 
