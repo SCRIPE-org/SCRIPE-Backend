@@ -1,4 +1,5 @@
-﻿using Venue.Domain.Entities;
+﻿using Core.Domain.Enums;
+using Venue.Domain.Entities;
 
 namespace Venue.Application.DTOs;
 
@@ -20,5 +21,9 @@ public sealed record ReservationResponse(
     string PayerPartyId,
     string? PriceSnapshotId,
     DateTime CreatedAt,
-    DateTime? ModifiedAt
+    DateTime? ModifiedAt,
+    CommercialSettlementMode SettlementMode = CommercialSettlementMode.NativeFinance,
+    ExternalSettlementStatus ExternalSettlementStatus = ExternalSettlementStatus.NotApplicable,
+    string? ExternalSettlementReference = null,
+    DateTime? ExternalSettlementConfirmedAtUtc = null
 );

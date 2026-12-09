@@ -141,11 +141,45 @@ public sealed partial class ReservationsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> ConfirmReservation(
         string id,
-        [FromBody] ConfirmReservationRequest request,
+        [FromBody] ConfirmReservationRequest? request = null,
         CancellationToken ct = default
     )
     {
-        var command = new ConfirmReservationCommand(id, request.PriceQuoteId);
+        var command = new ConfirmReservationCommand(
+            id,
+            string.Empty,
+            request?.PriceQuoteId,
+            request?.SettlementMode,
+            request?.ExternalSettlementReference
+        );
+
+        var result = await _mediator.Send(command, ct);
+
+        return this.ToIdempotentOkResult(result);
+    }
+
+    /// <summary>
+    /// Explicitly confirms external settlement for an externally settled reservation.
+    /// </summary>
+    [HttpPost("{id}/confirm-external-settlement")]
+    [PermissionRequired("reservations.confirm")]
+    [ProducesResponseType(typeof(ReservationResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> ConfirmExternalSettlement(
+        string id,
+        [FromBody] ConfirmReservationExternalSettlementRequest request,
+        CancellationToken ct = default
+    )
+    {
+        var command = new ConfirmReservationExternalSettlementCommand(
+            id,
+            request.ExternalSettlementReference,
+            request.Notes
+        );
 
         var result = await _mediator.Send(command, ct);
 

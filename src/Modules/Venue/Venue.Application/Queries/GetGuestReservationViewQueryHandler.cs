@@ -1,9 +1,12 @@
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
+using Core.Application.Abstractions.Commercial;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Venue.Application.DTOs;
+using Venue.Application.Services;
 using Venue.Domain.Entities;
 using Venue.Domain.Interfaces;
 
@@ -22,11 +25,13 @@ public sealed class GetGuestReservationViewQueryHandler
     private readonly IFacilityRepository _facilityRepository;
     private readonly IVenueProfileRepository _venueProfileRepository;
     private readonly IPartyReader _partyReader;
-    private readonly IFinanceReservationSummaryReader _financeReader;
+    private readonly IFinanceReservationSummaryReader? _financeReader;
+    private readonly ICommercialCapabilityResolver? _capabilityResolver;
     private readonly ILogger<GetGuestReservationViewQueryHandler> _logger;
     private readonly ILocalizer _l;
 
-    /// <summary>Initializes a new instance of <see cref="GetGuestReservationViewQueryHandler"/>.</summary>
+    /// <summary>Initializes a new instance of the <see cref="GetGuestReservationViewQueryHandler"/> for DI composition.</summary>
+    [ActivatorUtilitiesConstructor]
     public GetGuestReservationViewQueryHandler(
         IGuestReservationAccessRepository accessRepository,
         IReservationRepository reservationRepository,
@@ -35,9 +40,10 @@ public sealed class GetGuestReservationViewQueryHandler
         IFacilityRepository facilityRepository,
         IVenueProfileRepository venueProfileRepository,
         IPartyReader partyReader,
-        IFinanceReservationSummaryReader financeReader,
         ILogger<GetGuestReservationViewQueryHandler> logger,
-        ILocalizer localizer
+        ILocalizer localizer,
+        IFinanceReservationSummaryReader? financeReader = null,
+        ICommercialCapabilityResolver? capabilityResolver = null
     )
     {
         _accessRepository = accessRepository;
@@ -48,9 +54,36 @@ public sealed class GetGuestReservationViewQueryHandler
         _venueProfileRepository = venueProfileRepository;
         _partyReader = partyReader;
         _financeReader = financeReader;
+        _capabilityResolver = capabilityResolver;
         _logger = logger;
         _l = localizer;
     }
+
+    /// <summary>Initializes a new instance of the <see cref="GetGuestReservationViewQueryHandler"/>.</summary>
+    public GetGuestReservationViewQueryHandler(
+        IGuestReservationAccessRepository accessRepository,
+        IReservationRepository reservationRepository,
+        ISchedulableResourceRepository resourceRepository,
+        IFacilityResourceProfileReader profileReader,
+        IFacilityRepository facilityRepository,
+        IVenueProfileRepository venueProfileRepository,
+        IPartyReader partyReader,
+        IFinanceReservationSummaryReader? financeReader,
+        ILogger<GetGuestReservationViewQueryHandler> logger,
+        ILocalizer localizer
+    )
+        : this(
+            accessRepository,
+            reservationRepository,
+            resourceRepository,
+            profileReader,
+            facilityRepository,
+            venueProfileRepository,
+            partyReader,
+            logger,
+            localizer,
+            financeReader
+        ) { }
 
     /// <summary>Builds the token-authenticated guest reservation portal view.</summary>
     public async Task<Result<GuestReservationResponse>> Handle(
@@ -115,24 +148,13 @@ public sealed class GetGuestReservationViewQueryHandler
         );
         var customerName = partyResult.IsSuccess ? partyResult.Value.DisplayName : null;
 
-        var financeResult = await _financeReader.GetSummaryByReservationIdAsync(
+        var financialSummary = await GuestFinancialSummaryResolver.ResolveAsync(
             session.TenantId,
-            reservation.Id,
+            reservation,
+            _financeReader,
+            _capabilityResolver,
             ct
         );
-        GuestFinancialSummaryResponse? financialSummary = null;
-        if (financeResult.IsSuccess && financeResult.Value is not null)
-        {
-            var f = financeResult.Value;
-            financialSummary = new GuestFinancialSummaryResponse(
-                f.InvoiceNumber,
-                f.CurrencyCode,
-                f.TotalAmount,
-                f.PaidAmount,
-                f.OutstandingAmount,
-                f.Status
-            );
-        }
 
         var canCancel =
             access.CanPerform("Cancel")

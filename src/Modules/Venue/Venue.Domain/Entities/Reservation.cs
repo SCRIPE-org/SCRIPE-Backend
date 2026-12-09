@@ -1,4 +1,5 @@
 using Core.Domain.Abstractions;
+using Core.Domain.Enums;
 using Core.Domain.Events;
 using Core.Domain.Primitives;
 
@@ -16,7 +17,7 @@ namespace Venue.Domain.Entities;
 /// <c>IPartyReader</c> at write time, never FK'd (no cross-module EF navigation/FK, `AGENTS.md` §6.1).
 /// <see cref="ResourceId"/> is a same-module ordinary FK to <see cref="SchedulableResource"/>.
 /// </summary>
-public class Reservation : AggregateRoot<Guid>, ITenantAwareEntity
+public partial class Reservation : AggregateRoot<Guid>, ITenantAwareEntity
 {
     /// <summary>Owning tenant identifier.</summary>
     public Guid? TenantId { get; set; }
@@ -66,6 +67,23 @@ public class Reservation : AggregateRoot<Guid>, ITenantAwareEntity
     /// binds one.
     /// </summary>
     public Guid? PriceSnapshotId { get; set; }
+
+    /// <summary>Authoritative commercial settlement mode resolved upon reservation confirmation.</summary>
+    public CommercialSettlementMode SettlementMode { get; set; } =
+        CommercialSettlementMode.NativeFinance;
+
+    /// <summary>External settlement confirmation state when <see cref="SettlementMode"/> is <see cref="CommercialSettlementMode.ExternalSettlement"/>.</summary>
+    public ExternalSettlementStatus ExternalSettlementStatus { get; set; } =
+        ExternalSettlementStatus.NotApplicable;
+
+    /// <summary>Operator-supplied external accounting or POS settlement reference (max 200 characters).</summary>
+    public string? ExternalSettlementReference { get; set; }
+
+    /// <summary>UTC timestamp when external settlement was explicitly confirmed.</summary>
+    public DateTime? ExternalSettlementConfirmedAtUtc { get; set; }
+
+    /// <summary>Identifier of the actor who confirmed external settlement.</summary>
+    public Guid? ExternalSettlementConfirmedByActorId { get; set; }
 
     /// <summary>True when no transition leads out of the current <see cref="Status"/>.</summary>
     public bool IsTerminal => ReservationLifecycle.IsTerminal(Status);
@@ -126,7 +144,12 @@ public class Reservation : AggregateRoot<Guid>, ITenantAwareEntity
     /// so Finance can materialize a receivable after commit without reading RSB persistence.
     /// </summary>
     /// <param name="facilityResourceProfileId">Identifier of the FacilityOperations profile governing the booked resource.</param>
-    public void RecordCommercialSnapshotBound(Guid facilityResourceProfileId)
+    public void RecordCommercialSnapshotBound(
+        Guid facilityResourceProfileId,
+        Guid? branchId = null,
+        Guid? siteId = null,
+        Guid? departmentId = null
+    )
     {
         if (
             TenantId is not Guid tenantId
@@ -148,7 +171,11 @@ public class Reservation : AggregateRoot<Guid>, ITenantAwareEntity
                 ResourceId,
                 facilityResourceProfileId,
                 CustomerPartyId,
-                PayerPartyId
+                PayerPartyId,
+                branchId,
+                siteId,
+                departmentId,
+                SettlementMode
             )
         );
     }

@@ -17,7 +17,7 @@ public sealed class VenueMenuProvider : IModuleMenuProvider
         new(
             Key: "venue",
             NameEn: "Venue",
-            NameAr: "المنشآت والملاعب",
+            NameAr: "المرافق والحجوزات",
             Icon: "MapPin",
             SortOrder: 30,
             ColorHue: 342,
@@ -89,11 +89,11 @@ public sealed class VenueMenuProvider : IModuleMenuProvider
                     ),
                 }
             ),
-            // ── 2. Courts & Locations Group ──
+            // ── 2. Resources & Locations Group ──
             new(
                 Slug: "venue-group-spaces",
                 NameEn: "Spaces & Locations",
-                NameAr: "الملاعب والمواقع",
+                NameAr: "المساحات والمواقع",
                 Icon: "Building2",
                 Route: null,
                 SortOrder: 20,
@@ -101,8 +101,8 @@ public sealed class VenueMenuProvider : IModuleMenuProvider
                 {
                     new(
                         "venue-resources",
-                        "Courts & Spaces",
-                        "الملاعب والمساحات",
+                        "Resources & Spaces",
+                        "الموارد والمساحات",
                         "/venue/resources",
                         "Layers",
                         1,

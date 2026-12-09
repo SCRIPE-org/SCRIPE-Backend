@@ -10,8 +10,8 @@ public sealed partial class VenuePermissionProvider
             new(
                 Resource: "facility-resource-profiles",
                 Action: "view",
-                DescriptionEn: "View facility resource profiles and court layouts.",
-                DescriptionAr: "عرض ملفات تعريف موارد المنشأة وتخطيطات الملاعب.",
+                DescriptionEn: "View facility resource profiles and layout configurations.",
+                DescriptionAr: "عرض ملفات تعريف موارد المنشأة وتخطيطات المساحات.",
                 NameEn: "View Resource Profiles",
                 NameAr: "عرض ملفات تعريف الموارد",
                 Category: "Venue Management",
@@ -54,8 +54,8 @@ public sealed partial class VenuePermissionProvider
             new(
                 Resource: "schedulable-resources",
                 Action: "view",
-                DescriptionEn: "View bookable resources, pitches, and equipment.",
-                DescriptionAr: "عرض الموارد والملاعب القابلة للحجز.",
+                DescriptionEn: "View bookable resources, spaces, and equipment.",
+                DescriptionAr: "عرض الموارد والمساحات القابلة للحجز.",
                 NameEn: "View Schedulable Resources",
                 NameAr: "عرض الموارد القابلة للجدولة",
                 Category: "Venue Management",
@@ -165,8 +165,8 @@ public sealed partial class VenuePermissionProvider
             new(
                 Resource: "availability-search",
                 Action: "view",
-                DescriptionEn: "Query available slots across courts and dates.",
-                DescriptionAr: "البحث في الفترات المتاحة عبر الملاعب والتواريخ.",
+                DescriptionEn: "Query available slots across resources and dates.",
+                DescriptionAr: "البحث في الفترات المتاحة عبر الموارد والتواريخ.",
                 NameEn: "Search Slot Availability",
                 NameAr: "البحث في الفترات المتاحة",
                 Category: "Venue Management",
