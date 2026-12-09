@@ -103,6 +103,16 @@ public sealed partial class GrantOperationalScopeCommandHandler
         var isTenantContextGrant = request.TargetKind == OperationalScopeTargetKind.TenantContext;
         if (isTenantContextGrant)
         {
+            var tenantAuthorityError =
+                await OperationalScopeAuthorizationHelper.VerifyTenantWideManagementAuthorityAsync(
+                    _currentUser,
+                    _scopeAccessResolver,
+                    tenantId.Value,
+                    ct
+                );
+            if (tenantAuthorityError is not null)
+                return tenantAuthorityError;
+
             if (
                 targetId.Value != tenantId.Value
                 || adminId.Value == _currentUser.Id.Value
@@ -132,8 +142,7 @@ public sealed partial class GrantOperationalScopeCommandHandler
         {
             if (
                 adminId.Value == _currentUser.Id.Value
-                && !_currentUser.IsSystemProtectedAdmin
-                && !_currentUser.IsSuperAdmin
+                && !OperationalScopeAuthorizationHelper.IsRootScopeAuthority(_currentUser)
             )
             {
                 return Error.Forbidden(

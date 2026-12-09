@@ -77,6 +77,32 @@ public sealed partial class OperationalScopeAccessResolver
         return distinctCandidates.Where(accessible.Contains).ToArray();
     }
 
+    /// <inheritdoc />
+    public async Task<bool> HasTenantWideScopeAsync(
+        Guid tenantId,
+        string? overridePermission = "branches.scope-override",
+        CancellationToken ct = default
+    )
+    {
+        if (tenantId == Guid.Empty)
+        {
+            return false;
+        }
+
+        var decision = await EvaluateBranchScopePolicyAsync(tenantId, overridePermission, ct);
+        if (decision == ScopePolicyDecision.AllowAll)
+        {
+            return true;
+        }
+
+        if (decision != ScopePolicyDecision.CheckGrants || _currentUser.IsPersonalAccessToken)
+        {
+            return false;
+        }
+
+        return await _grants.HasActiveTenantContextGrantAsync(_currentUser.Id!.Value, tenantId, ct);
+    }
+
     private async Task<ScopePolicyDecision> EvaluateBranchScopePolicyAsync(
         Guid tenantId,
         string? overridePermission,
@@ -93,7 +119,7 @@ public sealed partial class OperationalScopeAccessResolver
             return ScopePolicyDecision.DenyAll;
         }
 
-        if (_currentUser.IsSystemProtectedAdmin)
+        if (_currentUser.IsSystemProtectedAdmin && !_currentUser.IsPersonalAccessToken)
         {
             return ScopePolicyDecision.AllowAll;
         }
@@ -109,7 +135,7 @@ public sealed partial class OperationalScopeAccessResolver
             return ScopePolicyDecision.DenyAll;
         }
 
-        if (!_currentUser.IsMembershipContext)
+        if (!_currentUser.IsMembershipContext && !_currentUser.IsPersonalAccessToken)
         {
             var owner = await _admins.GetProtectedAdminAsync(tenantId, ct);
             if (owner?.Id == adminId)
@@ -164,21 +190,40 @@ public sealed partial class OperationalScopeAccessResolver
         var grants = await _grants.GetActiveForAdminAndTenantAsync(adminId, tenantId, ct);
         var accessible = grants
             .Where(g =>
-                g.TargetKind == OperationalScopeTargetKind.Branch
-                && !g.IsDeleted
-                && !g.IsRevoked
-                && (!g.ExpiresAt.HasValue || g.ExpiresAt.Value > utcNow)
+                g.TargetKind == OperationalScopeTargetKind.Branch && IsGrantEffective(g, utcNow)
             )
             .Select(g => g.TargetId)
             .ToHashSet();
 
-        if (_staffReader is not null && _ownershipVerifiers is not null)
+        // Empty CompositePersonnelDirectoryReader registered by Core before Slice 3.3 must not
+        // shadow IStaffReader in live DI; once any IPersonnelDirectorySource exists, never fall
+        // back to IStaffReader so Hrms.Enabled=false cannot bypass feature gating.
+        var activePersonnelReader =
+            _personnelReader is not null
+            && (
+                _hasPersonnelSources
+                || _personnelReader
+                    is not Core.Application.Services.CompositePersonnelDirectoryReader
+            )
+                ? _personnelReader
+                : null;
+
+        if (
+            (activePersonnelReader is not null || _staffReader is not null)
+            && _ownershipVerifiers is not null
+        )
         {
-            var assignedUnitIds = await _staffReader.GetAssignedOrganizationUnitIdsForUserAsync(
-                tenantId,
-                adminId,
-                ct
-            );
+            var assignedUnitIds = activePersonnelReader is not null
+                ? await activePersonnelReader.GetAssignedOrganizationUnitIdsForUserAsync(
+                    tenantId,
+                    adminId,
+                    ct
+                )
+                : await _staffReader!.GetAssignedOrganizationUnitIdsForUserAsync(
+                    tenantId,
+                    adminId,
+                    ct
+                );
 
             foreach (var unitId in assignedUnitIds)
             {

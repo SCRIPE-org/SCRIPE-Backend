@@ -28,6 +28,11 @@ public sealed class OperationalScopeGrantCommandHandlerTests
     private readonly IIdEncryptionService _ids = Substitute.For<IIdEncryptionService>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
 
+    private readonly IOperationalScopeTargetOwnershipVerifier _verifier =
+        Substitute.For<IOperationalScopeTargetOwnershipVerifier>();
+    private readonly IOperationalScopeAccessResolver _scopeResolver =
+        Substitute.For<IOperationalScopeAccessResolver>();
+
     public OperationalScopeGrantCommandHandlerTests()
     {
         _currentUser.Id.Returns(_managerId);
@@ -37,6 +42,24 @@ public sealed class OperationalScopeGrantCommandHandlerTests
         _admins
             .GetByIdAsync(_recipientId, Arg.Any<CancellationToken>())
             .Returns(new Admin { Id = _recipientId, TenantId = _tenantId });
+        _verifier
+            .VerifyAsync(_tenantId, Arg.Any<string>(), _targetId, Arg.Any<CancellationToken>())
+            .Returns(
+                new OperationalScopeTargetOwnershipResult(
+                    true,
+                    new OperationalScopeTarget(Guid.NewGuid(), _targetId, Guid.NewGuid())
+                )
+            );
+        _scopeResolver
+            .HasTenantWideScopeAsync(_tenantId, Arg.Any<string?>(), Arg.Any<CancellationToken>())
+            .Returns(true);
+        _scopeResolver
+            .GetAccessibleFacilityIdsAsync(
+                _tenantId,
+                Arg.Any<IReadOnlyCollection<OperationalScopeTarget>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns([_targetId]);
         _l[Arg.Any<string>()].Returns("invalid");
     }
 
@@ -193,8 +216,203 @@ public sealed class OperationalScopeGrantCommandHandlerTests
         _grants.DidNotReceive().Update(Arg.Any<OperationalScopeGrant>());
     }
 
+    [Fact]
+    public async Task Grant_FailsClosed_WhenTargetVerifiersOrScopeResolverOrCoordinatesAreMissing()
+    {
+        _currentUser.HasPermission("identity_context.scopes_manage").Returns(true);
+        _currentUser.IsSuperAdmin.Returns(false);
+        _currentUser.IsSystemProtectedAdmin.Returns(false);
+
+        var noVerifiersHandler = new GrantOperationalScopeCommandHandler(
+            _grants,
+            _admins,
+            _memberships,
+            _unitOfWork,
+            _currentUser,
+            _ids,
+            _l,
+            targetVerifiers: [],
+            scopeAccessResolver: _scopeResolver
+        );
+        var noVerifierRes = await noVerifiersHandler.Handle(
+            Command("no verifier"),
+            CancellationToken.None
+        );
+        noVerifierRes.IsFailure.Should().BeTrue();
+        noVerifierRes.Error.Code.Should().Be(ErrorCodes.Forbidden);
+
+        var noResolverHandler = new GrantOperationalScopeCommandHandler(
+            _grants,
+            _admins,
+            _memberships,
+            _unitOfWork,
+            _currentUser,
+            _ids,
+            _l,
+            targetVerifiers: [_verifier],
+            scopeAccessResolver: null
+        );
+        var noResolverRes = await noResolverHandler.Handle(
+            Command("no resolver"),
+            CancellationToken.None
+        );
+        noResolverRes.IsFailure.Should().BeTrue();
+        noResolverRes.Error.Code.Should().Be(ErrorCodes.Forbidden);
+
+        var nullCoordVerifier = Substitute.For<IOperationalScopeTargetOwnershipVerifier>();
+        nullCoordVerifier
+            .VerifyAsync(_tenantId, "Site", _targetId, Arg.Any<CancellationToken>())
+            .Returns(new OperationalScopeTargetOwnershipResult(true, TargetCoordinates: null));
+        var nullCoordsHandler = new GrantOperationalScopeCommandHandler(
+            _grants,
+            _admins,
+            _memberships,
+            _unitOfWork,
+            _currentUser,
+            _ids,
+            _l,
+            targetVerifiers: [nullCoordVerifier],
+            scopeAccessResolver: _scopeResolver
+        );
+        var nullCoordsRes = await nullCoordsHandler.Handle(
+            new GrantOperationalScopeCommand(
+                "admin-id",
+                OperationalScopeTargetKind.Site,
+                "target-id",
+                "no coords",
+                null
+            ),
+            CancellationToken.None
+        );
+        nullCoordsRes.IsFailure.Should().BeTrue();
+        nullCoordsRes.Error.Code.Should().Be(ErrorCodes.Forbidden);
+    }
+
+    [Fact]
+    public async Task GrantAndRevoke_TenantContextAndForeignBranch_DeniedForBranchRestrictedOperator()
+    {
+        _currentUser.HasPermission("identity_context.scopes_manage").Returns(true);
+        _currentUser.IsSuperAdmin.Returns(false);
+        _currentUser.IsSystemProtectedAdmin.Returns(false);
+        _ids.TryDecrypt("tenant-target").Returns(_tenantId);
+        _scopeResolver
+            .HasTenantWideScopeAsync(_tenantId, Arg.Any<string?>(), Arg.Any<CancellationToken>())
+            .Returns(false);
+
+        var grantCtxRes = await GrantHandler()
+            .Handle(
+                new GrantOperationalScopeCommand(
+                    "admin-id",
+                    OperationalScopeTargetKind.TenantContext,
+                    "tenant-target",
+                    "escalation",
+                    DateTime.UtcNow.AddHours(1)
+                ),
+                CancellationToken.None
+            );
+        grantCtxRes.IsFailure.Should().BeTrue();
+        grantCtxRes.Error.Code.Should().Be(ErrorCodes.Forbidden);
+
+        var grantIdCtx = Guid.NewGuid();
+        var grantIdBranch = Guid.NewGuid();
+        var otherBranchId = Guid.NewGuid();
+        _ids.TryDecrypt("g-ctx").Returns(grantIdCtx);
+        _ids.TryDecrypt("g-branch").Returns(grantIdBranch);
+        _grants
+            .GetByIdAsync(grantIdCtx, Arg.Any<CancellationToken>())
+            .Returns(
+                new OperationalScopeGrant
+                {
+                    Id = grantIdCtx,
+                    TenantId = _tenantId,
+                    TargetKind = OperationalScopeTargetKind.TenantContext,
+                    TargetId = _tenantId,
+                }
+            );
+        _grants
+            .GetByIdAsync(grantIdBranch, Arg.Any<CancellationToken>())
+            .Returns(
+                new OperationalScopeGrant
+                {
+                    Id = grantIdBranch,
+                    TenantId = _tenantId,
+                    TargetKind = OperationalScopeTargetKind.Branch,
+                    TargetId = otherBranchId,
+                }
+            );
+        var branchVerifier = Substitute.For<IOperationalScopeTargetOwnershipVerifier>();
+        branchVerifier
+            .VerifyAsync(_tenantId, "Branch", otherBranchId, Arg.Any<CancellationToken>())
+            .Returns(new OperationalScopeTargetOwnershipResult(true, TargetCoordinates: null));
+        _scopeResolver
+            .CanAccessBranchAsync(
+                _tenantId,
+                otherBranchId,
+                Arg.Any<string?>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(false);
+
+        var revokeHandler = new RevokeOperationalScopeCommandHandler(
+            _grants,
+            _unitOfWork,
+            _currentUser,
+            _ids,
+            _l,
+            targetVerifiers: [branchVerifier],
+            scopeAccessResolver: _scopeResolver
+        );
+
+        var revokeCtxRes = await revokeHandler.Handle(
+            new RevokeOperationalScopeCommand("g-ctx"),
+            CancellationToken.None
+        );
+        revokeCtxRes.IsFailure.Should().BeTrue();
+        revokeCtxRes.Error.Code.Should().Be(ErrorCodes.Forbidden);
+
+        var revokeBranchRes = await revokeHandler.Handle(
+            new RevokeOperationalScopeCommand("g-branch"),
+            CancellationToken.None
+        );
+        revokeBranchRes.IsFailure.Should().BeTrue();
+        revokeBranchRes.Error.Code.Should().Be(ErrorCodes.Forbidden);
+        _grants.DidNotReceive().Update(Arg.Any<OperationalScopeGrant>());
+    }
+
+    [Fact]
+    public async Task Grant_RejectsSelfGrant_WhenCallerUsesPersonalAccessTokenEvenIfSuperAdmin()
+    {
+        _currentUser.HasPermission("identity_context.scopes_manage").Returns(true);
+        _currentUser.IsSystemProtectedAdmin.Returns(true);
+        _currentUser.IsSuperAdmin.Returns(true);
+        _currentUser.IsPersonalAccessToken.Returns(true);
+        _ids.TryDecrypt("admin-id").Returns(_managerId);
+        _admins
+            .GetByIdAsync(_managerId, Arg.Any<CancellationToken>())
+            .Returns(new Admin { Id = _managerId, TenantId = _tenantId });
+
+        var result = await GrantHandler()
+            .Handle(Command("pat self-grant attempt"), CancellationToken.None);
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be(ErrorCodes.Forbidden);
+        await _grants
+            .DidNotReceive()
+            .AddAsync(Arg.Any<OperationalScopeGrant>(), Arg.Any<CancellationToken>());
+    }
+
     private GrantOperationalScopeCommandHandler GrantHandler() =>
-        new(_grants, _admins, _memberships, _unitOfWork, _currentUser, _ids, _l);
+        new(
+            _grants,
+            _admins,
+            _memberships,
+            _unitOfWork,
+            _currentUser,
+            _ids,
+            _l,
+            targetVerifiers: [_verifier],
+            scopeAccessResolver: _scopeResolver
+        );
 
     private static GrantOperationalScopeCommand Command(string? reason = null) =>
         new("admin-id", OperationalScopeTargetKind.Facility, "target-id", reason, null);

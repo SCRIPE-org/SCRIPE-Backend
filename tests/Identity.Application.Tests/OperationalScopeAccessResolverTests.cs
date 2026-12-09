@@ -31,6 +31,7 @@ public sealed class OperationalScopeAccessResolverTests
         _currentUser.IsAdmin.Returns(true);
         _currentUser.CanAccessTenant(_tenantId).Returns(true);
         _currentUser.HasPermission("venue.scope.override").Returns(false);
+        _currentUser.HasPermissionForTenant("venue.scope.override", _tenantId).Returns(false);
         _admins
             .GetProtectedAdminAsync(_tenantId, Arg.Any<CancellationToken>())
             .Returns((Admin?)null);
@@ -126,7 +127,7 @@ public sealed class OperationalScopeAccessResolverTests
     public async Task Restricted_OverrideAllowsAndWritesAnAuditRecord()
     {
         SetMode(VenueOperatorScopeMode.Restricted);
-        _currentUser.HasPermission("venue.scope.override").Returns(true);
+        _currentUser.HasPermissionForTenant("venue.scope.override", _tenantId).Returns(true);
 
         var allowed = await _sut.CanAccessAsync(_tenantId, Target(), CancellationToken.None);
 
@@ -142,11 +143,100 @@ public sealed class OperationalScopeAccessResolverTests
     }
 
     [Fact]
+    public async Task Restricted_CrossTenantOverridePermission_AndPatOrMembershipOwnerShortcuts_AreDenied()
+    {
+        SetMode(VenueOperatorScopeMode.Restricted);
+        _currentUser.HasPermission("venue.scope.override").Returns(true);
+        _currentUser.HasPermissionForTenant("venue.scope.override", _tenantId).Returns(false);
+
+        (await _sut.CanAccessAsync(_tenantId, Target(), CancellationToken.None)).Should().BeFalse();
+
+        _admins
+            .GetProtectedAdminAsync(_tenantId, Arg.Any<CancellationToken>())
+            .Returns(new Admin { Id = _adminId });
+
+        _currentUser.IsPersonalAccessToken.Returns(true);
+        (await _sut.CanAccessAsync(_tenantId, Target(), CancellationToken.None)).Should().BeFalse();
+
+        _currentUser.IsPersonalAccessToken.Returns(false);
+        _currentUser.IsMembershipContext.Returns(true);
+        (await _sut.CanAccessAsync(_tenantId, Target(), CancellationToken.None)).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task InactiveOrSuspendedTenant_IsDeniedBeforeGrantResolution()
+    {
+        _tenants
+            .GetByIdWithSettingsAsync(_tenantId, Arg.Any<CancellationToken>())
+            .Returns(
+                new Tenant
+                {
+                    Id = _tenantId,
+                    Name = "Suspended",
+                    Code = "susp",
+                    IsActive = true,
+                    IsSuspended = true,
+                    Settings = new TenantSettings
+                    {
+                        TenantId = _tenantId,
+                        VenueOperatorScopeMode = VenueOperatorScopeMode.TenantWide,
+                    },
+                }
+            );
+
+        (await _sut.CanAccessAsync(_tenantId, Target(), CancellationToken.None)).Should().BeFalse();
+
+        _tenants
+            .GetByIdWithSettingsAsync(_tenantId, Arg.Any<CancellationToken>())
+            .Returns(
+                new Tenant
+                {
+                    Id = _tenantId,
+                    Name = "Inactive",
+                    Code = "inact",
+                    IsActive = false,
+                    Settings = new TenantSettings
+                    {
+                        TenantId = _tenantId,
+                        VenueOperatorScopeMode = VenueOperatorScopeMode.TenantWide,
+                    },
+                }
+            );
+
+        (await _sut.CanAccessAsync(_tenantId, Target(), CancellationToken.None)).Should().BeFalse();
+    }
+
+    [Fact]
     public async Task ForeignTenantIsDeniedBeforePolicyAndGrantResolution()
     {
         _currentUser.CanAccessTenant(_tenantId).Returns(false);
 
         var allowed = await _sut.CanAccessAsync(_tenantId, Target(), CancellationToken.None);
+
+        allowed.Should().BeFalse();
+        await _tenants.DidNotReceiveWithAnyArgs().GetByIdWithSettingsAsync(default, default);
+    }
+
+    [Fact]
+    public async Task SuperAdminPersonalAccessToken_WithoutTenantAccess_IsDeniedBeforePolicyResolution()
+    {
+        SetMode(VenueOperatorScopeMode.TenantWide);
+        _currentUser.IsSystemProtectedAdmin.Returns(true);
+        _currentUser.IsPersonalAccessToken.Returns(true);
+        _currentUser.CanAccessTenant(_tenantId).Returns(false);
+
+        var allowed = await _sut.CanAccessAsync(_tenantId, Target(), CancellationToken.None);
+
+        allowed.Should().BeFalse();
+        await _tenants.DidNotReceiveWithAnyArgs().GetByIdWithSettingsAsync(default, default);
+    }
+
+    [Fact]
+    public async Task EmptyTenantId_IsDeniedFailClosed_EvenForProtectedSuperAdmin()
+    {
+        _currentUser.IsSystemProtectedAdmin.Returns(true);
+
+        var allowed = await _sut.CanAccessAsync(Guid.Empty, Target(), CancellationToken.None);
 
         allowed.Should().BeFalse();
         await _tenants.DidNotReceiveWithAnyArgs().GetByIdWithSettingsAsync(default, default);
