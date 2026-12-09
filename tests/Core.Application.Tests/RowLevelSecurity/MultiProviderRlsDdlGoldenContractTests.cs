@@ -144,7 +144,7 @@ public sealed partial class MultiProviderRlsDdlGoldenContractTests
             }
         }
 
-        Assert.Equal(380, totalProtectedTables);
+        Assert.Equal(383, totalProtectedTables);
     }
 
     [Fact]
@@ -386,7 +386,7 @@ public sealed partial class MultiProviderRlsDdlGoldenContractTests
             }
         }
 
-        Assert.Equal(380, boundTableCount);
+        Assert.Equal(383, boundTableCount);
     }
 
     [Fact]
@@ -546,7 +546,7 @@ public sealed partial class MultiProviderRlsDdlGoldenContractTests
             }
         }
 
-        Assert.True(verifiedPolicies >= 380);
+        Assert.True(verifiedPolicies >= 383);
 
         // Verify ODP.NET mixed-endian RAW(16) GUID hex conversion differs from RFC 4122 big-endian Guid.ToString("N")
         var sampleGuid = Guid.Parse("01020304-0506-0708-090a-0b0c0d0e0f10");
