@@ -139,6 +139,9 @@ public sealed partial class RefreshTokenCommandHandler
         )
             return Error.Unauthorized(ErrorCodes.SessionExpired, _l["session.expired"]);
 
+        if (ValidateExpectedPrincipalType(request, token) is { } portalMismatch)
+            return portalMismatch;
+
         if (_sessionIssuerService is not null)
         {
             return await RotateViaSessionIssuerAsync(token, request, ct);

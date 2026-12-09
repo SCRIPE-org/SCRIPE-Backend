@@ -36,6 +36,7 @@ public sealed partial class UserLoginCommandHandler
     private readonly IAuditService? _auditService;
     private readonly ITenantPasswordValidator? _tenantPasswordValidator;
     private readonly ITenantRepository? _tenantRepository;
+    private readonly IAuthOriginPolicyEvaluator? _authOriginPolicyEvaluator;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="UserLoginCommandHandler"/> class.
@@ -53,7 +54,8 @@ public sealed partial class UserLoginCommandHandler
         ITwoFactorPendingTicketService? twoFactorTickets = null,
         IAuditService? auditService = null,
         ITenantPasswordValidator? tenantPasswordValidator = null,
-        ITenantRepository? tenantRepository = null
+        ITenantRepository? tenantRepository = null,
+        IAuthOriginPolicyEvaluator? authOriginPolicyEvaluator = null
     )
     {
         _userRepository = userRepository;
@@ -69,6 +71,7 @@ public sealed partial class UserLoginCommandHandler
         _auditService = auditService;
         _tenantPasswordValidator = tenantPasswordValidator;
         _tenantRepository = tenantRepository;
+        _authOriginPolicyEvaluator = authOriginPolicyEvaluator;
     }
 
     /// <summary>
@@ -83,6 +86,9 @@ public sealed partial class UserLoginCommandHandler
             await LogAttemptAsync(request.Username, false, "User not found", ct);
             return Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.invalidCredentials"]);
         }
+
+        if (await ValidateOriginOrRejectAsync(request, user, ct) is { } originError)
+            return originError;
 
         // Check if locked out
         if (user.LockoutEnd.HasValue && user.LockoutEnd > DateTime.UtcNow)

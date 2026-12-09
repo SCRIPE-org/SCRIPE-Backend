@@ -87,7 +87,8 @@ public sealed partial class AdminAuthController : ControllerBase
             request.RefreshToken,
             Request.Headers.UserAgent.ToString(),
             HttpContext.Connection.RemoteIpAddress?.ToString(),
-            Request.Headers.Origin.FirstOrDefault()
+            Request.Headers.Origin.FirstOrDefault(),
+            ExpectedPrincipalType: "admin"
         );
 
         var result = await _mediator.Send(command);
