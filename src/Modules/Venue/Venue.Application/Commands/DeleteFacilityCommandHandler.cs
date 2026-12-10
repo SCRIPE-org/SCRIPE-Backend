@@ -63,7 +63,7 @@ public sealed class DeleteFacilityCommandHandler : IRequestHandler<DeleteFacilit
         if (!scopeResult.IsSuccess)
             return scopeResult.Error;
 
-        if (await _repository.HasResourceProfilesAsync(id, ct))
+        if (await _repository.HasActiveSchedulableResourcesAsync(id, ct))
         {
             return Error.Conflict(
                 ErrorCodes.HasDependentChildren,
@@ -71,6 +71,7 @@ public sealed class DeleteFacilityCommandHandler : IRequestHandler<DeleteFacilit
             );
         }
 
+        await _repository.ArchiveOrphanedResourceProfilesAsync(id, ct);
         _repository.Delete(entity);
         await _unitOfWork.SaveChangesAsync(ct);
 

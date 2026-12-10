@@ -11,6 +11,9 @@
     "updateSuccess": "{entity} updated successfully",
     "deleteSuccess": "{entity} deleted successfully"
   },
+  "facility": {
+    "hasResourceProfiles": "This facility still has active courts or resources. Archive them before deleting the facility."
+  },
   "schedulableResource": {
     "quotaExceeded": "The tenant's maximum number of bookable resources has been reached.",
     "quotaCheckBusy": "Another resource is being created for this tenant right now. Please try again in a moment.",

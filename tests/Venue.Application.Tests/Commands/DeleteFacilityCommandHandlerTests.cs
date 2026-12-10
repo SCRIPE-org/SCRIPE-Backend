@@ -44,7 +44,7 @@ public sealed class DeleteFacilityCommandHandlerTests
             .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
             .Returns(existingEntity);
         _repository
-            .HasResourceProfilesAsync(decryptedGuid, Arg.Any<CancellationToken>())
+            .HasActiveSchedulableResourcesAsync(decryptedGuid, Arg.Any<CancellationToken>())
             .Returns(false);
 
         // Act
@@ -53,12 +53,18 @@ public sealed class DeleteFacilityCommandHandlerTests
         // Assert
         result.IsSuccess.Should().BeTrue();
 
+        await _repository
+            .Received(1)
+            .ArchiveOrphanedResourceProfilesAsync(
+                decryptedGuid,
+                Arg.Any<CancellationToken>()
+            );
         _repository.Received(1).Delete(existingEntity);
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task Handle_ShouldReturnConflict_WhenFacilityStillHasResourceProfiles()
+    public async Task Handle_ShouldReturnConflict_WhenFacilityStillHasActiveResources()
     {
         var command = new DeleteFacilityCommand("encrypted-id");
         var decryptedGuid = Guid.NewGuid();
@@ -69,13 +75,19 @@ public sealed class DeleteFacilityCommandHandlerTests
             .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
             .Returns(existingEntity);
         _repository
-            .HasResourceProfilesAsync(decryptedGuid, Arg.Any<CancellationToken>())
+            .HasActiveSchedulableResourcesAsync(decryptedGuid, Arg.Any<CancellationToken>())
             .Returns(true);
 
         var result = await _handler.Handle(command, CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.HasDependentChildren);
+        await _repository
+            .DidNotReceive()
+            .ArchiveOrphanedResourceProfilesAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<CancellationToken>()
+            );
         _repository.DidNotReceive().Delete(Arg.Any<Entity>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }

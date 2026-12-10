@@ -196,12 +196,36 @@ public class FacilityRepository : Repository<Facility, Guid>, IFacilityRepositor
         await CountAsync((System.Linq.Expressions.Expression<Func<Facility, bool>>?)null, ct);
 
     /// <inheritdoc />
-    public async Task<bool> HasResourceProfilesAsync(
+    public async Task<bool> HasActiveSchedulableResourcesAsync(
         Guid facilityId,
         CancellationToken ct = default
-    ) =>
-        await ((VenueDbContext)Context)
+    )
+    {
+        var context = (VenueDbContext)Context;
+        var profileIds = context
             .FacilityResourceProfiles.AsNoTracking()
             .Where(new NotDeletedSpec<FacilityResourceProfile>())
-            .AnyAsync(p => p.FacilityId == facilityId, ct);
+            .Where(p => p.FacilityId == facilityId)
+            .Select(p => p.Id);
+
+        return await context
+            .SchedulableResources.AsNoTracking()
+            .Where(new NotDeletedSpec<SchedulableResource>())
+            .AnyAsync(r => profileIds.Contains(r.FacilityResourceProfileId), ct);
+    }
+
+    /// <inheritdoc />
+    public async Task ArchiveOrphanedResourceProfilesAsync(
+        Guid facilityId,
+        CancellationToken ct = default
+    )
+    {
+        var context = (VenueDbContext)Context;
+        var profiles = await context
+            .FacilityResourceProfiles.Where(new NotDeletedSpec<FacilityResourceProfile>())
+            .Where(p => p.FacilityId == facilityId)
+            .ToListAsync(ct);
+
+        context.FacilityResourceProfiles.RemoveRange(profiles);
+    }
 }
