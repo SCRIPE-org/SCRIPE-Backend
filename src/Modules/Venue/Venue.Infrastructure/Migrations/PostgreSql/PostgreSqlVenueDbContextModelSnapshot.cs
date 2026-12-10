@@ -18,7 +18,7 @@ namespace Venue.Infrastructure.Migrations.PostgreSql
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("venue")
-                .HasAnnotation("ProductVersion", "10.0.14")
+                .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -1421,6 +1421,25 @@ namespace Venue.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("uuid")
                         .HasColumnName("deleted_by");
 
+                    b.Property<DateTime?>("ExternalSettlementConfirmedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("external_settlement_confirmed_at_utc");
+
+                    b.Property<Guid?>("ExternalSettlementConfirmedByActorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("external_settlement_confirmed_by_actor_id");
+
+                    b.Property<string>("ExternalSettlementReference")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("external_settlement_reference");
+
+                    b.Property<int>("ExternalSettlementStatus")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("external_settlement_status");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean")
                         .HasColumnName("is_active");
@@ -1477,6 +1496,12 @@ namespace Venue.Infrastructure.Migrations.PostgreSql
                         .IsRequired()
                         .HasColumnType("bytea")
                         .HasColumnName("row_version");
+
+                    b.Property<int>("SettlementMode")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("settlement_mode");
 
                     b.Property<int>("Status")
                         .HasColumnType("integer")

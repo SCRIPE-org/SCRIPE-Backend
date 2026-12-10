@@ -152,12 +152,19 @@ public sealed partial class CrmActivityDataExchangeProvider
                     "Summary",
                     x.Summary
                 );
+                var isPiiRedacted =
+                    x.ContainsPii
+                    && (
+                        query.RestrictedFields.Contains("ContainsPii")
+                        || query.RestrictedFields.Contains("BodyText")
+                    );
+
                 CrmDataExchangeHelpers.TryAddColumn(
                     row,
                     selected,
                     query.RestrictedFields,
                     "BodyText",
-                    x.BodyText
+                    isPiiRedacted ? null : x.BodyText
                 );
                 CrmDataExchangeHelpers.TryAddColumn(
                     row,

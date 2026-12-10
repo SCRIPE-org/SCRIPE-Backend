@@ -50,5 +50,19 @@ public sealed class PriceSnapshotConfiguration : IEntityTypeConfiguration<PriceS
         builder.Property(entity => entity.CaptureIdempotencyKey).IsRequired().HasMaxLength(120);
         builder.Property(entity => entity.Status).IsRequired();
         builder.Property(entity => entity.CapturedAtUtc).IsRequired();
+
+        builder.Property(entity => entity.BranchId).IsRequired(false);
+        builder.Property(entity => entity.SiteId).IsRequired(false);
+        builder.Property(entity => entity.DepartmentId).IsRequired(false);
+        builder.Property(entity => entity.FacilityResourceProfileId).IsRequired(false);
+        builder.Property(entity => entity.SourceEntityTypeKey).HasMaxLength(128).IsRequired(false);
+        builder.Property(entity => entity.SourceEntityId).IsRequired(false);
+        builder.HasIndex(entity => new { entity.TenantId, entity.BranchId });
+        builder.HasIndex(entity => new
+        {
+            entity.TenantId,
+            entity.SourceEntityTypeKey,
+            entity.SourceEntityId,
+        });
     }
 }

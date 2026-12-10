@@ -16,9 +16,9 @@ Sovereign sports academy operations module (`net10.0`) covering seasons, program
 - **Pre-Auth Public Lookup Surface**: Public athlete QR pass views (`AcademyAthletesController`) read `academy.Athletes` under scoped `RlsElevationReason.PreAuthLookup`.
 
 ## Global Invariants
-- **Zero Peer `<ProjectReference>`**: Academy integrates with SportsCore, Finance, HRMS, and Identity solely through Core contracts (`ISportsCoreContract`, `IFinanceContract`, `IStaffReader`, `IOperationalScopeAccessResolver`, `INotificationService`).
+- **Zero Peer `<ProjectReference>`**: Academy integrates with SportsCore, CatalogPricing, Finance, HRMS, PartyKernel, and Identity solely through Core contracts (`ISportsCoreContract`, `ICatalogPricingContract?`, `IFinanceContract?`, `ICommercialCapabilityResolver?`, `IPersonnelDirectoryReader`, `IOperationalScopeAccessResolver`, `INotificationService`).
 - **Youth Safeguarding & Branch/Assignment Isolation**: Minor PII is stripped fail-closed by `YouthSafeguardingPolicy` and `AcademyYouthSafeguardingFieldEvaluator`; operational reads/writes enforce tenant scope, branch scope (`IOperationalScopeAccessResolver`), and coach assignment scope (`AcademyAssignmentScopeGuard`).
-- **Finance SSoT & Safe Exports**: Financial status and totals come strictly from `IFinanceContract` (including `Issued` -> `Invoiced` reconciliation); CSV exports use `IIdEncryptionService`, `IRestrictedFieldsResolver`, and `CsvFormulaGuard`.
+- **Finance SSoT & Safe Exports**: Enrollments support `CommercialSettlementMode` (`FreeNonCommercial`, `NativeFinance`, `ExternalSettlement`), explicit external settlement confirmation, and optional native Finance reconciliation (`IFinanceContract?` with `"academy-enrollment:{Id:N}"`); CSV exports use `IIdEncryptionService`, `IRestrictedFieldsResolver`, and `CsvFormulaGuard`.
 
 ## Global Side Effects
 - Persists to `"academy"` schema tables and transactional outbox across SQL Server, PostgreSQL, and Oracle; emits `SessionLifecycleNotificationService` notifications; schedules `AcademySoftDeleteCleanupJob` and `SessionStartReminderJob`; registers `/api/v1/academy` and workspace `"academy"`.

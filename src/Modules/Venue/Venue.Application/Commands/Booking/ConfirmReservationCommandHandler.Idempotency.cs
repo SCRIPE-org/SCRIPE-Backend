@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Core.Domain.Enums;
 using Venue.Application.Services;
 using Venue.Domain.Entities;
 
@@ -12,10 +13,17 @@ namespace Venue.Application.Commands;
 /// </summary>
 public sealed partial class ConfirmReservationCommandHandler
 {
-    private static string CreateRequestFingerprint(Guid reservationId, Guid priceQuoteId)
+    private static string CreateRequestFingerprint(
+        Guid reservationId,
+        Guid? priceQuoteId,
+        CommercialSettlementMode settlementMode,
+        string? externalSettlementReference
+    )
     {
         var canonical =
-            $"confirm-v{IdempotencyFingerprintVersion}\n{reservationId:N}\n{priceQuoteId:N}";
+            $"confirm-v{IdempotencyFingerprintVersion}\n{reservationId:N}\n"
+            + $"{priceQuoteId?.ToString("N") ?? "-"}\n{(int)settlementMode}\n"
+            + $"{externalSettlementReference ?? "-"}";
         return Convert
             .ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(canonical)))
             .ToLowerInvariant();
@@ -63,8 +71,7 @@ public sealed partial class ConfirmReservationCommandHandler
             return Result.Replay(receipt.Result);
         }
 
-        // Backward compatibility for durable receipts written before fingerprint version 1.
-        // Their original quote ID was not stored, so legacy replay can verify only the target.
+        // Backward compatibility for durable receipts written before fingerprint version 1/2.
         var replay = BookingIdempotencyRecordMapper.Deserialize<ConfirmReservationResult>(record);
         if (replay.IsSuccess)
         {

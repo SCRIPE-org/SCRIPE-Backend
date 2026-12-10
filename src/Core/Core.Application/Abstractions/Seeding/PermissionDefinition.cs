@@ -30,6 +30,12 @@ namespace Core.Application.Abstractions.Seeding;
 /// <c>tenants.view_self</c>, <c>identity_context.*</c>, or unflagged <c>PlatformOnly</c> operations).
 /// Eliminates ambiguity from legacy <see langword="null"/> feature declarations.
 /// </param>
+/// <param name="RenamedFrom">Optional list of legacy permission codes migrated onto this definition.</param>
+/// <param name="SupportedRecordScopes">
+/// Optional list of canonical intra-tenant <c>RecordScope</c> values (<c>own</c>, <c>team</c>,
+/// <c>tenant_all</c>, etc.) actively enforced on the server by the owning module for this action.
+/// Null or empty indicates no per-action record scope customization applies (hidden in role UI).
+/// </param>
 public sealed record PermissionDefinition(
     string Resource,
     string Action,
@@ -44,7 +50,8 @@ public sealed record PermissionDefinition(
     IReadOnlyList<string>? DefaultRoles = null,
     IReadOnlyList<string>? RequiredAnyFeatures = null,
     bool IsGloballyAvailable = false,
-    IReadOnlyList<string>? RenamedFrom = null
+    IReadOnlyList<string>? RenamedFrom = null,
+    IReadOnlyList<string>? SupportedRecordScopes = null
 )
 {
     /// <summary>Gets the canonical dot-separated permission code (<c>Resource.Action</c>).</summary>

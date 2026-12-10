@@ -2,6 +2,7 @@ using System.Text.Json;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using CRM.Application.Abstractions;
 using CRM.Application.DTOs.Pipelines;
 using CRM.Domain.Constants;
 using CRM.Domain.Entities;
@@ -19,16 +20,19 @@ public sealed class GetAllPipelinesQueryHandler
     private readonly ICrmPipelineRepository _pipelineRepository;
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly ICrmRecordVisibilityPolicy? _visibilityPolicy;
 
     public GetAllPipelinesQueryHandler(
         ICrmPipelineRepository pipelineRepository,
         ICurrentUser currentUser,
-        IIdEncryptionService idEncryption
+        IIdEncryptionService idEncryption,
+        ICrmRecordVisibilityPolicy? visibilityPolicy = null
     )
     {
         _pipelineRepository = pipelineRepository;
         _currentUser = currentUser;
         _idEncryption = idEncryption;
+        _visibilityPolicy = visibilityPolicy;
     }
 
     public async Task<Result<IReadOnlyList<PipelineDefinitionDto>>> Handle(
@@ -57,13 +61,44 @@ public sealed class GetAllPipelinesQueryHandler
         }
 
         var pipelines = await _pipelineRepository.GetAllPipelinesAsync(ct);
+
+        if (pipelines.Count == 0)
+        {
+            await _pipelineRepository.EnsureSeedCatalogAsync(tenantId.Value, ct);
+            pipelines = await _pipelineRepository.GetAllPipelinesAsync(ct);
+        }
+
+        if (
+            !_currentUser.IsSystemProtectedAdmin
+            && !_currentUser.HasPermission("crm.pipelines.restricted.override")
+            && _visibilityPolicy is not null
+            && _currentUser.Id.HasValue
+            && _currentUser.Id.Value != Guid.Empty
+        )
+        {
+            var grants = await _visibilityPolicy.ResolveActiveGrantsAsync(
+                tenantId.Value,
+                _currentUser.Id.Value,
+                DateTime.UtcNow,
+                CrmGrantEntityType.Opportunity,
+                ct
+            );
+            var accessible = grants.AccessiblePipelineIds;
+            pipelines = pipelines
+                .Where(p =>
+                    p.AccessMode != CrmPipelineAccessMode.Restricted
+                    || (accessible is not null && accessible.Contains(p.Id))
+                )
+                .ToList();
+        }
+
         IReadOnlyList<PipelineDefinitionDto> dtos = pipelines
             .Select(p => MapPipeline(p, _idEncryption))
             .ToList();
         return Result<IReadOnlyList<PipelineDefinitionDto>>.Success(dtos);
     }
 
-    internal static PipelineDefinitionDto MapPipeline(
+    public static PipelineDefinitionDto MapPipeline(
         CrmPipeline pipeline,
         IIdEncryptionService idEncryption
     )
@@ -137,7 +172,8 @@ public sealed class GetAllPipelinesQueryHandler
             TransitionsJson: pipeline.TransitionsJson,
             EntityType: pipeline.EntityType,
             IsDefault: pipeline.IsDefault,
-            PropertiesJson: pipeline.PropertiesJson
+            PropertiesJson: pipeline.PropertiesJson,
+            AccessMode: pipeline.AccessMode.ToString()
         );
     }
 }

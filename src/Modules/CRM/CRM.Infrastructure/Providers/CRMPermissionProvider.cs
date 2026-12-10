@@ -1,4 +1,5 @@
 using Core.Application.Abstractions.Seeding;
+using Core.Application.Authorization;
 
 namespace CRM.Infrastructure.Providers;
 
@@ -7,7 +8,7 @@ namespace CRM.Infrastructure.Providers;
 ///
 /// Owns all RBAC and polymorphic bridge permissions for CRM entities and supplies them
 /// to the global PermissionSeeder via the IModulePermissionProvider DI pattern.
-/// Exactly 34 definitions: 29 HTTP route/action + 5 polymorphic bridge; zero read_all.
+/// Exactly 50 definitions: 18 core + 22 extended/bridge + 10 DataExchange import/export.
 /// </summary>
 public sealed partial class CRMPermissionProvider : IModulePermissionProvider
 {
@@ -32,10 +33,43 @@ public sealed partial class CRMPermissionProvider : IModulePermissionProvider
     private static readonly string[] AdminOnlyRole = ["CRM_SALES_OPS_ADMIN"];
     private static readonly string[] PlatformCommercialOpsRole = ["PLATFORM_COMMERCIAL_OPS"];
 
+    private static readonly string[] LeadSupportedRecordScopes =
+    [
+        RecordScopeNames.Own,
+        RecordScopeNames.Unassigned,
+        RecordScopeNames.Team,
+        RecordScopeNames.ManagedTeams,
+        RecordScopeNames.DirectReports,
+        RecordScopeNames.ReportingTree,
+        RecordScopeNames.PipelineAll,
+        RecordScopeNames.TenantAll,
+    ];
+
+    private static readonly string[] OpportunitySupportedRecordScopes =
+    [
+        RecordScopeNames.Own,
+        RecordScopeNames.Team,
+        RecordScopeNames.ManagedTeams,
+        RecordScopeNames.DirectReports,
+        RecordScopeNames.ReportingTree,
+        RecordScopeNames.PipelineAll,
+        RecordScopeNames.TenantAll,
+    ];
+
+    private static readonly string[] StandardRecordSupportedScopes =
+    [
+        RecordScopeNames.Own,
+        RecordScopeNames.Team,
+        RecordScopeNames.ManagedTeams,
+        RecordScopeNames.DirectReports,
+        RecordScopeNames.ReportingTree,
+        RecordScopeNames.TenantAll,
+    ];
+
     /// <summary>
-    /// Returns the complete immutable list of 34 PBAC permission definitions for the CRM module.
+    /// Returns the complete immutable list of 50 PBAC permission definitions for the CRM module.
     /// </summary>
-    /// <returns>Collection of 34 permission definitions.</returns>
+    /// <returns>Collection of 50 permission definitions.</returns>
     public IReadOnlyList<PermissionDefinition> GetPermissions() =>
         GetCoreEntityPermissions()
             .Concat(GetExtendedAndBridgePermissions())
@@ -56,7 +90,8 @@ public sealed partial class CRMPermissionProvider : IModulePermissionProvider
                 Category: "CRM Overview",
                 RequiredModule: "CRM",
                 RequiredFeature: "CRM.Enabled",
-                DefaultRoles: StandardCrmRoles
+                DefaultRoles: StandardCrmRoles,
+                SupportedRecordScopes: StandardRecordSupportedScopes
             ),
             // === 2..5: crm.leads (HTTP Route/Action) ===
             new(
@@ -69,7 +104,8 @@ public sealed partial class CRMPermissionProvider : IModulePermissionProvider
                 Category: "CRM Leads",
                 RequiredModule: "CRM",
                 RequiredFeature: "CRM.Enabled",
-                DefaultRoles: StandardCrmRoles
+                DefaultRoles: StandardCrmRoles,
+                SupportedRecordScopes: LeadSupportedRecordScopes
             ),
             new(
                 Resource: "crm.leads",
@@ -93,7 +129,8 @@ public sealed partial class CRMPermissionProvider : IModulePermissionProvider
                 Category: "CRM Leads",
                 RequiredModule: "CRM",
                 RequiredFeature: "CRM.Enabled",
-                DefaultRoles: StandardCrmRoles
+                DefaultRoles: StandardCrmRoles,
+                SupportedRecordScopes: LeadSupportedRecordScopes
             ),
             new(
                 Resource: "crm.leads",
@@ -105,7 +142,8 @@ public sealed partial class CRMPermissionProvider : IModulePermissionProvider
                 Category: "CRM Leads",
                 RequiredModule: "CRM",
                 RequiredFeature: "CRM.Enabled",
-                DefaultRoles: StandardCrmRoles
+                DefaultRoles: StandardCrmRoles,
+                SupportedRecordScopes: LeadSupportedRecordScopes
             ),
             // === 5..7: crm.accounts (HTTP Route/Action) ===
             new(
@@ -118,7 +156,8 @@ public sealed partial class CRMPermissionProvider : IModulePermissionProvider
                 Category: "CRM Accounts",
                 RequiredModule: "CRM",
                 RequiredFeature: "CRM.Enabled",
-                DefaultRoles: StandardCrmRoles
+                DefaultRoles: StandardCrmRoles,
+                SupportedRecordScopes: StandardRecordSupportedScopes
             ),
             new(
                 Resource: "crm.accounts",
@@ -142,7 +181,8 @@ public sealed partial class CRMPermissionProvider : IModulePermissionProvider
                 Category: "CRM Accounts",
                 RequiredModule: "CRM",
                 RequiredFeature: "CRM.Enabled",
-                DefaultRoles: StandardCrmRoles
+                DefaultRoles: StandardCrmRoles,
+                SupportedRecordScopes: StandardRecordSupportedScopes
             ),
             // === 8..9: crm.contacts (HTTP Route/Action) ===
             new(
@@ -155,7 +195,8 @@ public sealed partial class CRMPermissionProvider : IModulePermissionProvider
                 Category: "CRM Contacts",
                 RequiredModule: "CRM",
                 RequiredFeature: "CRM.Enabled",
-                DefaultRoles: StandardCrmRoles
+                DefaultRoles: StandardCrmRoles,
+                SupportedRecordScopes: StandardRecordSupportedScopes
             ),
             new(
                 Resource: "crm.contacts",
@@ -180,7 +221,8 @@ public sealed partial class CRMPermissionProvider : IModulePermissionProvider
                 Category: "CRM Opportunities",
                 RequiredModule: "CRM",
                 RequiredFeature: "CRM.Enabled",
-                DefaultRoles: StandardCrmRoles
+                DefaultRoles: StandardCrmRoles,
+                SupportedRecordScopes: OpportunitySupportedRecordScopes
             ),
             new(
                 Resource: "crm.opportunities",
@@ -204,7 +246,8 @@ public sealed partial class CRMPermissionProvider : IModulePermissionProvider
                 Category: "CRM Opportunities",
                 RequiredModule: "CRM",
                 RequiredFeature: "CRM.Enabled",
-                DefaultRoles: StandardCrmRoles
+                DefaultRoles: StandardCrmRoles,
+                SupportedRecordScopes: OpportunitySupportedRecordScopes
             ),
             new(
                 Resource: "crm.opportunities",
@@ -216,7 +259,8 @@ public sealed partial class CRMPermissionProvider : IModulePermissionProvider
                 Category: "CRM Opportunities",
                 RequiredModule: "CRM",
                 RequiredFeature: "CRM.Enabled",
-                DefaultRoles: StandardCrmRoles
+                DefaultRoles: StandardCrmRoles,
+                SupportedRecordScopes: OpportunitySupportedRecordScopes
             ),
             new(
                 Resource: "crm.opportunities",
@@ -228,7 +272,8 @@ public sealed partial class CRMPermissionProvider : IModulePermissionProvider
                 Category: "CRM Opportunities",
                 RequiredModule: "CRM",
                 RequiredFeature: "CRM.Enabled",
-                DefaultRoles: StandardCrmRoles
+                DefaultRoles: StandardCrmRoles,
+                SupportedRecordScopes: OpportunitySupportedRecordScopes
             ),
             new(
                 Resource: "crm.opportunities",
@@ -240,7 +285,8 @@ public sealed partial class CRMPermissionProvider : IModulePermissionProvider
                 Category: "CRM Opportunities",
                 RequiredModule: "CRM",
                 RequiredFeature: "CRM.Enabled",
-                DefaultRoles: ManagerAndAdminRoles
+                DefaultRoles: ManagerAndAdminRoles,
+                SupportedRecordScopes: OpportunitySupportedRecordScopes
             ),
             new(
                 Resource: "crm.opportunities",
@@ -252,7 +298,8 @@ public sealed partial class CRMPermissionProvider : IModulePermissionProvider
                 Category: "CRM Opportunities",
                 RequiredModule: "CRM",
                 RequiredFeature: "CRM.Enabled",
-                DefaultRoles: ManagerAndAdminRoles
+                DefaultRoles: ManagerAndAdminRoles,
+                SupportedRecordScopes: OpportunitySupportedRecordScopes
             ),
             // === 17: crm.records (HTTP Route/Action) ===
             new(
@@ -265,7 +312,8 @@ public sealed partial class CRMPermissionProvider : IModulePermissionProvider
                 Category: "CRM Administration",
                 RequiredModule: "CRM",
                 RequiredFeature: "CRM.Enabled",
-                DefaultRoles: ManagerAndAdminRoles
+                DefaultRoles: ManagerAndAdminRoles,
+                SupportedRecordScopes: OpportunitySupportedRecordScopes
             ),
         ];
 }

@@ -31,10 +31,9 @@ public sealed class CloseOpportunityCommandValidator : AbstractValidator<CloseOp
             () =>
             {
                 RuleFor(x => x.CloseNotes)
-                    .NotEmpty()
-                    .WithMessage("Close notes are required when closing an opportunity as Won.")
                     .MaximumLength(2000)
-                    .WithMessage("Close notes cannot exceed 2000 characters.");
+                    .WithMessage("Close notes cannot exceed 2000 characters.")
+                    .When(x => !string.IsNullOrEmpty(x.CloseNotes));
             }
         );
 

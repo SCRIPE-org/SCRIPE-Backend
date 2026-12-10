@@ -76,6 +76,17 @@ public class TestWebApplicationFactory : WebApplicationFactory<Program>, IAsyncL
             "SCRIPE_Security__InternalApiKey",
             "integration-test-internal-api-key-0123456789abcdef"
         );
+        if (
+            string.IsNullOrWhiteSpace(
+                Environment.GetEnvironmentVariable("SCRIPE_Cors__AllowedOrigins__0")
+            )
+        )
+        {
+            Environment.SetEnvironmentVariable(
+                "SCRIPE_Cors__AllowedOrigins__0",
+                "http://localhost:3000"
+            );
+        }
     }
 
     public string ConnectionString => EffectiveConnectionString;
@@ -182,6 +193,7 @@ public class TestWebApplicationFactory : WebApplicationFactory<Program>, IAsyncL
             }
         });
 
+        builder.UseSetting("Cors:AllowedOrigins:0", "http://localhost:3000");
         builder.UseSetting("BackgroundJobs:Enabled", EnableBackgroundJobs ? "true" : "false");
         // Testing is intentionally a non-Development environment, so the production-shaped
         // fail-closed policy remains active. Authorize only the loopback SPA origin used by
@@ -376,13 +388,16 @@ public class TestWebApplicationFactory : WebApplicationFactory<Program>, IAsyncL
         bool retryOnFailure
     )
     {
-        opt.UseNpgsql(ModuleConnectionString(connectionString, moduleName), npgsql =>
-        {
-            if (retryOnFailure)
+        opt.UseNpgsql(
+            ModuleConnectionString(connectionString, moduleName),
+            npgsql =>
             {
-                npgsql.EnableRetryOnFailure(3, TimeSpan.FromSeconds(1), null);
+                if (retryOnFailure)
+                {
+                    npgsql.EnableRetryOnFailure(3, TimeSpan.FromSeconds(1), null);
+                }
             }
-        });
+        );
 
         var rlsConn = sp.GetService<RlsDbConnectionInterceptor>();
         var rlsTx = sp.GetService<RlsDbTransactionInterceptor>();

@@ -1,4 +1,4 @@
-﻿using Core.Infrastructure.Database;
+using Core.Infrastructure.Database;
 using Finance.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
@@ -72,7 +72,7 @@ public abstract class BaseFinanceDbContextFactory<TContext> : IDesignTimeDbConte
             ) ?? "";
         }
 
-        var connectionString = databaseOptions.GetConnectionString("Finance");
+        var connectionString = databaseOptions.GetMigrationConnectionString("Finance");
 
         if (string.IsNullOrEmpty(connectionString))
         {
@@ -88,6 +88,7 @@ public abstract class BaseFinanceDbContextFactory<TContext> : IDesignTimeDbConte
         {
             Provider = ProviderName,
             ConnectionString = connectionString,
+            MigrationConnectionString = connectionString,
             Schema = databaseOptions.GetSchema("Finance"),
             EnableRetryOnFailure = databaseOptions.EnableRetryOnFailure,
             MaxRetryCount = databaseOptions.MaxRetryCount,

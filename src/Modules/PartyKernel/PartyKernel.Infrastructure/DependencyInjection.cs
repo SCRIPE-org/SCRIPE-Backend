@@ -1,4 +1,5 @@
 using Core.Application.Abstractions;
+using Core.Application.Abstractions.Personnel;
 using Core.Application.Abstractions.Seeding;
 using Core.Domain.Abstractions;
 using Core.Infrastructure;
@@ -8,6 +9,7 @@ using Core.Infrastructure.Database;
 using Core.Infrastructure.Persistence;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using PartyKernel.Application;
 using PartyKernel.Application.Abstractions;
 using PartyKernel.Domain.Interfaces;
@@ -83,6 +85,12 @@ public static class DependencyInjection
 
         // Cross-module read contract (D-12/D-25): mandatory, no permissive no-op default.
         services.AddScoped<IPartyReader, PartyReader>();
+        services.TryAddEnumerable(
+            ServiceDescriptor.Scoped<
+                IPersonnelDirectorySource,
+                PartyKernelPersonnelDirectoryReader
+            >()
+        );
         services.AddScoped<IPartyKernelContract, PartyKernelContract>();
         services.AddScoped<IPartyPersonRepository, PartyPersonRepository>();
         services.AddScoped<

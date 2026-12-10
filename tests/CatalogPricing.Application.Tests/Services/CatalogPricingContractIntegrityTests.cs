@@ -338,4 +338,205 @@ public class CatalogPricingContractIntegrityTests
         result.Error.Code.Should().Be("PriceDefinitionNotFound");
         await _quotes.DidNotReceive().AddAsync(Arg.Any<PriceQuote>(), Arg.Any<CancellationToken>());
     }
+
+    [Fact]
+    public async Task ValidateOrResolveQuote_CreatesDistinctAutoQuoteKeys_PersistsLinesAndInheritsOfferingScope()
+    {
+        var tenantId = Guid.NewGuid();
+        var offeringId = Guid.NewGuid();
+        var partyId = Guid.NewGuid();
+        var branchId = Guid.NewGuid();
+        var siteId = Guid.NewGuid();
+        var departmentId = Guid.NewGuid();
+
+        var quotes = Substitute.For<IPriceQuoteRepository>();
+        var quoteLines = Substitute.For<IPriceQuoteLineRepository>();
+        var offerings = Substitute.For<IOfferingRepository>();
+        var priceEntries = Substitute.For<IPriceEntryRepository>();
+        var agreements = Substitute.For<ICustomerAgreementRateRepository>();
+        var unitOfWork = Substitute.For<ICatalogPricingUnitOfWork>();
+
+        offerings
+            .GetByIdAsync(offeringId, Arg.Any<CancellationToken>())
+            .Returns(
+                new Offering
+                {
+                    Id = offeringId,
+                    TenantId = tenantId,
+                    Status = OfferingStatus.Published,
+                    BranchId = branchId,
+                    SiteId = siteId,
+                    DepartmentId = departmentId,
+                    DefaultCurrencyCode = "SAR",
+                }
+            );
+        agreements
+            .GetByPartyAndOfferingAsync(partyId, offeringId, Arg.Any<CancellationToken>())
+            .Returns(new List<CustomerAgreementRate>());
+        priceEntries
+            .GetEffectiveByOfferingAsync(
+                offeringId,
+                Arg.Any<DateTime>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns([
+                new EffectivePriceBookEntry(
+                    Guid.NewGuid(),
+                    Guid.NewGuid(),
+                    offeringId,
+                    Priority: 10,
+                    UnitPrice: 1200m,
+                    CurrencyCode: "SAR",
+                    EffectiveFromUtc: DateTime.UtcNow.AddDays(-1),
+                    EffectiveToUtc: null
+                ),
+            ]);
+
+        var createdQuotes = new List<PriceQuote>();
+        await quotes.AddAsync(
+            Arg.Do<PriceQuote>(q => createdQuotes.Add(q)),
+            Arg.Any<CancellationToken>()
+        );
+        var createdLines = new List<PriceQuoteLine>();
+        await quoteLines.AddAsync(
+            Arg.Do<PriceQuoteLine>(l => createdLines.Add(l)),
+            Arg.Any<CancellationToken>()
+        );
+
+        var contract = new CatalogPricingContract(
+            quotes,
+            priceEntries,
+            agreements,
+            unitOfWork,
+            quoteLines,
+            offerings
+        );
+
+        var first = await contract.ValidateOrResolveQuoteAsync(
+            tenantId,
+            null,
+            offeringId,
+            partyId,
+            "SAR",
+            null
+        );
+        var second = await contract.ValidateOrResolveQuoteAsync(
+            tenantId,
+            null,
+            offeringId,
+            partyId,
+            "SAR",
+            null
+        );
+
+        first.IsSuccess.Should().BeTrue();
+        second.IsSuccess.Should().BeTrue();
+        createdQuotes.Should().HaveCount(2);
+        createdQuotes[0].CalculationIdempotencyKey.Should().StartWith("AUTO-");
+        createdQuotes[0]
+            .CalculationIdempotencyKey.Should()
+            .NotBe(createdQuotes[1].CalculationIdempotencyKey);
+        createdQuotes
+            .Should()
+            .OnlyContain(q =>
+                q.BranchId == branchId && q.SiteId == siteId && q.DepartmentId == departmentId
+            );
+        createdLines.Should().HaveCount(2);
+        createdLines
+            .Should()
+            .OnlyContain(l => l.LineType == PriceQuoteLineType.BaseCharge && l.Amount == 1200m);
+    }
+
+    [Fact]
+    public async Task ValidateOrResolveQuote_RejectsDeletedOfferingAndEmptyPartyId()
+    {
+        var tenantId = Guid.NewGuid();
+        var offeringId = Guid.NewGuid();
+        var offerings = Substitute.For<IOfferingRepository>();
+        offerings
+            .GetByIdAsync(offeringId, Arg.Any<CancellationToken>())
+            .Returns(
+                new Offering
+                {
+                    Id = offeringId,
+                    TenantId = tenantId,
+                    IsDeleted = true,
+                    Status = OfferingStatus.Published,
+                    DefaultCurrencyCode = "SAR",
+                }
+            );
+
+        var contract = new CatalogPricingContract(
+            Substitute.For<IPriceQuoteRepository>(),
+            Substitute.For<IPriceEntryRepository>(),
+            Substitute.For<ICustomerAgreementRateRepository>(),
+            Substitute.For<ICatalogPricingUnitOfWork>(),
+            Substitute.For<IPriceQuoteLineRepository>(),
+            offerings
+        );
+
+        var emptyPartyResult = await contract.ValidateOrResolveQuoteAsync(
+            tenantId,
+            null,
+            offeringId,
+            Guid.Empty,
+            "SAR",
+            null
+        );
+        var deletedOfferingResult = await contract.ValidateOrResolveQuoteAsync(
+            tenantId,
+            null,
+            offeringId,
+            Guid.NewGuid(),
+            "SAR",
+            null
+        );
+
+        emptyPartyResult.IsSuccess.Should().BeFalse();
+        emptyPartyResult.Error.Code.Should().Be(ErrorCodes.Required);
+        deletedOfferingResult.IsSuccess.Should().BeFalse();
+        deletedOfferingResult.Error.Code.Should().Be(ErrorCodes.NotFound);
+    }
+
+    [Fact]
+    public async Task ValidateOrResolveQuote_WhenCatalogPricingDisabled_FailsWithFeatureDisabledAndWritesNothing()
+    {
+        var tenantId = Guid.NewGuid();
+        var offeringId = Guid.NewGuid();
+        var partyId = Guid.NewGuid();
+        var quotes = Substitute.For<IPriceQuoteRepository>();
+        var quoteLines = Substitute.For<IPriceQuoteLineRepository>();
+        var unitOfWork = Substitute.For<ICatalogPricingUnitOfWork>();
+        var featureChecker = Substitute.For<IFeatureChecker>();
+        featureChecker
+            .IsEnabledAsync(tenantId, "CatalogPricing.Enabled", Arg.Any<CancellationToken>())
+            .Returns(false);
+
+        var contract = new CatalogPricingContract(
+            quotes,
+            Substitute.For<IPriceEntryRepository>(),
+            Substitute.For<ICustomerAgreementRateRepository>(),
+            unitOfWork,
+            quoteLines,
+            Substitute.For<IOfferingRepository>(),
+            featureChecker
+        );
+
+        var result = await contract.ValidateOrResolveQuoteAsync(
+            tenantId,
+            null,
+            offeringId,
+            partyId,
+            "SAR",
+            null
+        );
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.FeatureDisabled);
+        await quotes.DidNotReceive().AddAsync(Arg.Any<PriceQuote>(), Arg.Any<CancellationToken>());
+        await quoteLines
+            .DidNotReceive()
+            .AddAsync(Arg.Any<PriceQuoteLine>(), Arg.Any<CancellationToken>());
+        await unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
 }

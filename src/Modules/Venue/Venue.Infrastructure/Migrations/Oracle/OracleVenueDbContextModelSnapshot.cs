@@ -18,7 +18,7 @@ namespace Venue.Infrastructure.Migrations.Oracle
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("VENUE")
-                .HasAnnotation("ProductVersion", "10.0.14")
+                .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             OracleModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -1425,6 +1425,25 @@ namespace Venue.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("D_E_L_E_T_E_D__B_Y");
 
+                    b.Property<DateTime?>("ExternalSettlementConfirmedAtUtc")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("E_X_T_E_R_N_A_L__S_E_T_T_L_E_M_E_N_T__C_O_N_F_I_R_M_E_D__A_T__U_T_C");
+
+                    b.Property<Guid?>("ExternalSettlementConfirmedByActorId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("E_X_T_E_R_N_A_L__S_E_T_T_L_E_M_E_N_T__C_O_N_F_I_R_M_E_D__B_Y__A_C_T_O_R__I_D");
+
+                    b.Property<string>("ExternalSettlementReference")
+                        .HasMaxLength(200)
+                        .HasColumnType("VARCHAR2(200)")
+                        .HasColumnName("E_X_T_E_R_N_A_L__S_E_T_T_L_E_M_E_N_T__R_E_F_E_R_E_N_C_E");
+
+                    b.Property<int>("ExternalSettlementStatus")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("NUMBER(10)")
+                        .HasDefaultValue(0)
+                        .HasColumnName("E_X_T_E_R_N_A_L__S_E_T_T_L_E_M_E_N_T__S_T_A_T_U_S");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("NUMBER(1)")
                         .HasColumnName("I_S__A_C_T_I_V_E");
@@ -1481,6 +1500,12 @@ namespace Venue.Infrastructure.Migrations.Oracle
                         .IsRequired()
                         .HasColumnType("RAW(2000)")
                         .HasColumnName("R_O_W__V_E_R_S_I_O_N");
+
+                    b.Property<int>("SettlementMode")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("NUMBER(10)")
+                        .HasDefaultValue(0)
+                        .HasColumnName("S_E_T_T_L_E_M_E_N_T__M_O_D_E");
 
                     b.Property<int>("Status")
                         .HasColumnType("NUMBER(10)")

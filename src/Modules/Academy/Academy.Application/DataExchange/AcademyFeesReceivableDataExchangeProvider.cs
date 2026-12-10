@@ -2,30 +2,81 @@ using System.Globalization;
 using System.Runtime.CompilerServices;
 using Academy.Application.Abstractions;
 using Academy.Application.Policies;
+using Academy.Application.Services;
 using Academy.Domain.Entities;
 using Core.Application.Abstractions;
+using Core.Application.Abstractions.Commercial;
 using Core.Application.DataExchange;
+using Core.Domain.Enums;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Academy.Application.DataExchange;
 
 /// <summary>
 /// Strictly <c>ExportOnly</c> SCRIPE Data Exchange provider for Academy Fees &amp; Receivables
-/// (<c>academy.fees-receivable</c>), reconciled with <see cref="IFinanceContract"/>.
-/// Rejects all import/validation attempts, enforces branch scope + multi-resource FLS +
-/// <see cref="YouthSafeguardingPolicy"/>, encrypts all identifiers, and neutralizes every text
-/// cell with <see cref="CsvFormulaGuard.Neutralize"/>.
+/// (<c>academy.fees-receivable</c>), optionally reconciled with <see cref="IFinanceContract"/> when
+/// Finance is enabled and deployed. Rejects all import/validation attempts, enforces branch scope +
+/// multi-resource FLS + <see cref="YouthSafeguardingPolicy"/>, encrypts all identifiers, and
+/// neutralizes every text cell with <see cref="CsvFormulaGuard.Neutralize"/>.
 /// </summary>
-public sealed class AcademyFeesReceivableDataExchangeProvider(
-    IAcademyRepository<AcademyEnrollment> enrollmentRepository,
-    IAcademyRepository<AcademyAthlete> athleteRepository,
-    IAcademyRepository<ProgramOffering> offeringRepository,
-    IAcademyRepository<AcademyProgram> programRepository,
-    IFinanceContract financeContract,
-    IOperationalScopeAccessResolver scopeAccessResolver,
-    IIdEncryptionService idEncryption,
-    IRestrictedFieldsResolver restrictedFieldsResolver
-) : IEntityDataExchangeProvider
+public sealed class AcademyFeesReceivableDataExchangeProvider : IEntityDataExchangeProvider
 {
+    private readonly IAcademyRepository<AcademyEnrollment> enrollmentRepository;
+    private readonly IAcademyRepository<AcademyAthlete> athleteRepository;
+    private readonly IAcademyRepository<ProgramOffering> offeringRepository;
+    private readonly IAcademyRepository<AcademyProgram> programRepository;
+    private readonly IFinanceContract? financeContract;
+    private readonly ICommercialCapabilityResolver? capabilityResolver;
+    private readonly IOperationalScopeAccessResolver scopeAccessResolver;
+    private readonly IIdEncryptionService idEncryption;
+    private readonly IRestrictedFieldsResolver restrictedFieldsResolver;
+
+    public AcademyFeesReceivableDataExchangeProvider(
+        IAcademyRepository<AcademyEnrollment> enrollmentRepository,
+        IAcademyRepository<AcademyAthlete> athleteRepository,
+        IAcademyRepository<ProgramOffering> offeringRepository,
+        IAcademyRepository<AcademyProgram> programRepository,
+        IFinanceContract? financeContract,
+        IOperationalScopeAccessResolver scopeAccessResolver,
+        IIdEncryptionService idEncryption,
+        IRestrictedFieldsResolver restrictedFieldsResolver
+    )
+        : this(
+            enrollmentRepository,
+            athleteRepository,
+            offeringRepository,
+            programRepository,
+            scopeAccessResolver,
+            idEncryption,
+            restrictedFieldsResolver,
+            financeContract,
+            capabilityResolver: null
+        ) { }
+
+    [ActivatorUtilitiesConstructor]
+    public AcademyFeesReceivableDataExchangeProvider(
+        IAcademyRepository<AcademyEnrollment> enrollmentRepository,
+        IAcademyRepository<AcademyAthlete> athleteRepository,
+        IAcademyRepository<ProgramOffering> offeringRepository,
+        IAcademyRepository<AcademyProgram> programRepository,
+        IOperationalScopeAccessResolver scopeAccessResolver,
+        IIdEncryptionService idEncryption,
+        IRestrictedFieldsResolver restrictedFieldsResolver,
+        IFinanceContract? financeContract = null,
+        ICommercialCapabilityResolver? capabilityResolver = null
+    )
+    {
+        this.enrollmentRepository = enrollmentRepository;
+        this.athleteRepository = athleteRepository;
+        this.offeringRepository = offeringRepository;
+        this.programRepository = programRepository;
+        this.financeContract = financeContract;
+        this.capabilityResolver = capabilityResolver;
+        this.scopeAccessResolver = scopeAccessResolver;
+        this.idEncryption = idEncryption;
+        this.restrictedFieldsResolver = restrictedFieldsResolver;
+    }
+
     public string EntityKey => "academy.fees-receivable";
 
     public ValueTask<DataExchangeEntityDescriptor> GetDescriptorAsync(
@@ -353,33 +404,45 @@ public sealed class AcademyFeesReceivableDataExchangeProvider(
             ct
         );
 
-        var sourceRefs = enrollments
-            .Select(e =>
-                string.IsNullOrWhiteSpace(e.FinanceInvoiceReference)
-                    ? $"academy-enrollment:{e.Id:N}"
-                    : e.FinanceInvoiceReference!
-            )
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToList();
+        var capabilities = await EnrollmentCommercialHelper.ResolveCapabilitiesAsync(
+            query.TenantId,
+            capabilityResolver,
+            hasCatalogPricingService: true,
+            hasFinanceService: financeContract is not null,
+            ct
+        );
+        var canUseNativeFinance = capabilities.CanUseNativeFinance && financeContract is not null;
 
         var financeMap = new Dictionary<string, FinanceReceivableDetailsDto>(
             StringComparer.OrdinalIgnoreCase
         );
-        if (sourceRefs.Count > 0)
+        if (canUseNativeFinance && financeContract is not null)
         {
-            var financeRes = await financeContract.GetReceivablesBySourceReferencesAsync(
-                query.TenantId,
-                sourceRefs,
-                ct
-            );
-            if (financeRes.IsSuccess)
+            var sourceRefs = enrollments
+                .Select(e =>
+                    string.IsNullOrWhiteSpace(e.FinanceInvoiceReference)
+                        ? EnrollmentCommercialHelper.FormatSourceReference(e.Id)
+                        : e.FinanceInvoiceReference!
+                )
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            if (sourceRefs.Count > 0)
             {
-                foreach (var rec in financeRes.Value)
+                var financeRes = await financeContract.GetReceivablesBySourceReferencesAsync(
+                    query.TenantId,
+                    sourceRefs,
+                    ct
+                );
+                if (financeRes.IsSuccess)
                 {
-                    if (!string.IsNullOrWhiteSpace(rec.InvoiceNumber))
-                        financeMap[rec.InvoiceNumber] = rec;
-                    if (!string.IsNullOrWhiteSpace(rec.SourceReference))
-                        financeMap[rec.SourceReference] = rec;
+                    foreach (var rec in financeRes.Value)
+                    {
+                        if (!string.IsNullOrWhiteSpace(rec.InvoiceNumber))
+                            financeMap[rec.InvoiceNumber] = rec;
+                        if (!string.IsNullOrWhiteSpace(rec.SourceReference))
+                            financeMap[rec.SourceReference] = rec;
+                    }
                 }
             }
         }
@@ -399,11 +462,14 @@ public sealed class AcademyFeesReceivableDataExchangeProvider(
             athleteMap.TryGetValue(enrollment.AthleteId, out var athlete);
 
             FinanceReceivableDetailsDto? financeDetails = null;
-            if (!string.IsNullOrWhiteSpace(enrollment.FinanceInvoiceReference))
-                financeMap.TryGetValue(enrollment.FinanceInvoiceReference, out financeDetails);
-            financeDetails ??= financeMap.GetValueOrDefault(
-                $"academy-enrollment:{enrollment.Id:N}"
-            );
+            if (canUseNativeFinance)
+            {
+                if (!string.IsNullOrWhiteSpace(enrollment.FinanceInvoiceReference))
+                    financeMap.TryGetValue(enrollment.FinanceInvoiceReference, out financeDetails);
+                financeDetails ??= financeMap.GetValueOrDefault(
+                    EnrollmentCommercialHelper.FormatSourceReference(enrollment.Id)
+                );
+            }
 
             var athleteNameEn = athlete is null
                 ? null
@@ -412,7 +478,17 @@ public sealed class AcademyFeesReceivableDataExchangeProvider(
                 ? null
                 : $"{athlete.FirstNameAr} {athlete.LastNameAr}".Trim();
 
-            var totalInvoiced = financeDetails?.TotalAmount ?? enrollment.PriceAmount;
+            var totalInvoiced = financeDetails?.TotalAmount
+                ?? (
+                    enrollment.SettlementMode == CommercialSettlementMode.FreeNonCommercial
+                    || (
+                        enrollment.SettlementMode == CommercialSettlementMode.ExternalSettlement
+                        && enrollment.ExternalSettlementStatus
+                            == ExternalSettlementStatus.ExternallyConfirmed
+                    )
+                        ? 0m
+                        : enrollment.PriceAmount
+                );
             var paidAmount = financeDetails?.PaidAmount ?? 0m;
             var outstanding = financeDetails?.OutstandingAmount
                 ?? Math.Max(0m, totalInvoiced - paidAmount);
@@ -541,6 +617,14 @@ public sealed class AcademyFeesReceivableDataExchangeProvider(
                 restricted,
                 "FinanceInvoiceStatus",
                 financeDetails?.Status
+                    ?? (
+                        enrollment.SettlementMode == CommercialSettlementMode.ExternalSettlement
+                            ? enrollment.ExternalSettlementStatus.ToString()
+                        : !canUseNativeFinance
+                        && !string.IsNullOrWhiteSpace(enrollment.FinanceInvoiceReference)
+                            ? "Unavailable"
+                        : null
+                    )
             );
             AcademyDataExchangeHelpers.TryAddColumn(
                 dict,

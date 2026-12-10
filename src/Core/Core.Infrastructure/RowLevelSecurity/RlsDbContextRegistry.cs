@@ -3,14 +3,6 @@ using System.Collections.Concurrent;
 namespace Core.Infrastructure.RowLevelSecurity;
 
 /// <summary>
-/// Marker registration linking a logical module name to its base EF Core <see cref="Microsoft.EntityFrameworkCore.DbContext"/> type
-/// for Row-Level Security (RLS) policy provisioning and live verification.
-/// </summary>
-/// <param name="ModuleName">Canonical module name (for example, <c>Core</c>, <c>Identity</c>, <c>CRM</c>).</param>
-/// <param name="ContextType">The module's base <see cref="Microsoft.EntityFrameworkCore.DbContext"/> CLR type.</param>
-public sealed record RlsDbContextRegistration(string ModuleName, Type ContextType);
-
-/// <summary>
 /// Aggregates all registered module <see cref="Microsoft.EntityFrameworkCore.DbContext"/> types
 /// participating in multi-database Row-Level Security provisioning and verification.
 /// </summary>
@@ -44,7 +36,9 @@ public sealed class RlsDbContextRegistry
     public IReadOnlyList<RlsDbContextRegistration> GetAll() =>
         _contexts
             .Select(kvp => new RlsDbContextRegistration(kvp.Key, kvp.Value))
-            .OrderBy(r => string.Equals(r.ModuleName, "Core", StringComparison.OrdinalIgnoreCase) ? 0 : 1)
+            .OrderBy(r =>
+                string.Equals(r.ModuleName, "Core", StringComparison.OrdinalIgnoreCase) ? 0 : 1
+            )
             .ThenBy(r => r.ModuleName, StringComparer.OrdinalIgnoreCase)
             .ToList();
 
@@ -70,7 +64,10 @@ public sealed class RlsDbContextRegistry
             return [new RlsDbContextRegistration(canonicalName, contextType)];
         }
 
-        var available = string.Join(", ", _contexts.Keys.OrderBy(k => k, StringComparer.OrdinalIgnoreCase));
+        var available = string.Join(
+            ", ",
+            _contexts.Keys.OrderBy(k => k, StringComparer.OrdinalIgnoreCase)
+        );
         throw new InvalidOperationException(
             $"Module '{moduleName}' is not registered for RLS management. Available modules: {available}."
         );

@@ -25,10 +25,27 @@ public sealed class CreateSiteCommandHandlerTests
         Substitute.For<IOrganizationCoreUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
+    private readonly IOperationalScopeAccessResolver _scopeResolver =
+        Substitute.For<IOperationalScopeAccessResolver>();
     private readonly CreateSiteCommandHandler _handler;
 
     public CreateSiteCommandHandlerTests()
     {
+        _scopeResolver
+            .CanAccessBranchAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<Guid>(),
+                Arg.Any<string?>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
+        _scopeResolver
+            .HasTenantWideScopeAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<string?>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
         _handler = new CreateSiteCommandHandler(
             _repository,
             _branchRepository,
@@ -37,7 +54,8 @@ public sealed class CreateSiteCommandHandlerTests
             _idEncryption,
             _unitOfWork,
             _l,
-            _currentUser
+            _currentUser,
+            scopeResolver: _scopeResolver
         );
     }
 
@@ -59,7 +77,9 @@ public sealed class CreateSiteCommandHandlerTests
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("encrypted-id");
         _branchRepository
             .GetByIdAsync(branchId, Arg.Any<CancellationToken>())
-            .Returns(new OrganizationCore.Domain.Entities.Branch { Id = branchId });
+            .Returns(
+                new OrganizationCore.Domain.Entities.Branch { Id = branchId, TenantId = tenantId }
+            );
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);

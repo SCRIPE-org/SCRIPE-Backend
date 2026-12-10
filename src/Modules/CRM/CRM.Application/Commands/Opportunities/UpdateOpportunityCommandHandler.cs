@@ -144,17 +144,18 @@ public sealed partial class UpdateOpportunityCommandHandler
             return Error.NotFound("NotFound", "Opportunity was not found.");
         }
 
-        var canView = await _visibilityPolicy.CanViewRecordAsync(
+        var canUpdate = await _visibilityPolicy.CanPerformActionOnRecordAsync(
             opportunity,
             tenantId.Value,
             callerUserId.Value,
             Array.Empty<Guid>(),
             DateTime.UtcNow,
+            ["crm.opportunities.update"],
             CrmGrantEntityType.Opportunity,
             ct
         );
 
-        if (!canView)
+        if (!canUpdate)
         {
             return Error.NotFound("NotFound", "Opportunity was not found.");
         }

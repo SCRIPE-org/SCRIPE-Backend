@@ -16,6 +16,11 @@ public sealed class ConfirmReservationCommandValidator
     {
         RuleFor(v => v.ReservationId).NotEmpty();
         RuleFor(v => v.IdempotencyKey).NotEmpty().MaximumLength(IdempotencyConstants.MaxKeyLength);
-        RuleFor(v => v.PriceQuoteId).NotEmpty();
+        RuleFor(v => v.PriceQuoteId)
+            .MaximumLength(512)
+            .When(v => !string.IsNullOrWhiteSpace(v.PriceQuoteId));
+        RuleFor(v => v.ExternalSettlementReference)
+            .MaximumLength(200)
+            .When(v => v.ExternalSettlementReference is not null);
     }
 }

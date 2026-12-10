@@ -6,7 +6,7 @@ namespace Academy.Domain.Entities;
 
 /// <summary>
 /// Coach assignment to an operational TrainingGroup.
-/// Staff member identity is validated via IStaffReader and sport suitability via ISportsCoreContract.
+/// Coach personnel identity is validated via IPersonnelDirectoryReader and sport suitability via ISportsCoreContract.
 /// </summary>
 public sealed class TrainingGroupCoach : AuditableEntity<Guid>, ITenantAwareEntity
 {
@@ -16,7 +16,7 @@ public sealed class TrainingGroupCoach : AuditableEntity<Guid>, ITenantAwareEnti
     public TrainingGroup? Group { get; set; }
 
     /// <summary>
-    /// Staff member identifier in HRMS.
+    /// Coach personnel identifier (HRMS staff member or PartyKernel person).
     /// </summary>
     public Guid StaffMemberId { get; set; }
 

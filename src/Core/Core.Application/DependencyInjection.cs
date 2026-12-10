@@ -6,6 +6,8 @@ using AstraFlow.Mapper.Conventions;
 using AstraFlow.Mediator;
 using AstraFlow.Security;
 using Core.Application.Abstractions;
+using Core.Application.Abstractions.Commercial;
+using Core.Application.Abstractions.Personnel;
 using Core.Application.Behaviors;
 using Core.Application.Common;
 using Core.Application.Diagnostics;
@@ -16,6 +18,7 @@ using Core.Application.Services;
 using FluentValidation;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Core.Application;
 
@@ -301,6 +304,11 @@ public static class ApplicationServiceExtensions
 
         // ── Domain Event Publisher ─────────────────────────────────────────────
         services.AddScoped<Events.IDomainEventPublisher, Events.ScripeDomainEventPublisher>();
+
+        // ── Composable Personnel & Commercial Capability Contracts ─────────────
+        services.TryAddScoped<IPersonnelDirectoryReader, CompositePersonnelDirectoryReader>();
+        services.TryAddScoped<ICommercialCapabilityResolver, CommercialCapabilityResolver>();
+
         // ── Memory Cache & Static Nav / Permission Catalogs ────────────────────
         services.AddMemoryCache();
         services.AddSingleton<

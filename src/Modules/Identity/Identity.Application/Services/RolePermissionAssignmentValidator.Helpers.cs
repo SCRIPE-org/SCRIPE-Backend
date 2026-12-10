@@ -13,7 +13,8 @@ internal static partial class RolePermissionAssignmentValidator
         IReadOnlyList<(
             Guid PermissionId,
             string? Scope,
-            List<string>? Restrictions
+            List<string>? Restrictions,
+            string? RecordScope
         )> validAssignments,
         IReadOnlyDictionary<Guid, Permission> permissionsById,
         ICustomFieldRequiredFieldsQuery requiredFields,
@@ -31,7 +32,7 @@ internal static partial class RolePermissionAssignmentValidator
             var requiredKeys = await requiredFields.GetRequiredFieldKeysAsync(resource, ct)
                 ?? new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-            foreach (var (permissionId, _, restrictions) in validAssignments)
+            foreach (var (permissionId, _, restrictions, _) in validAssignments)
             {
                 if (
                     restrictions is not { Count: > 0 }
@@ -67,12 +68,13 @@ internal static partial class RolePermissionAssignmentValidator
         IReadOnlyList<(
             Guid PermissionId,
             string? Scope,
-            List<string>? Restrictions
+            List<string>? Restrictions,
+            string? RecordScope
         )> validAssignments
     )
     {
         var entities = new List<RolePermission>(validAssignments.Count);
-        foreach (var (permId, scope, restrictions) in validAssignments)
+        foreach (var (permId, scope, restrictions, recordScope) in validAssignments)
         {
             var normalized = NormalizeRestrictedFields(restrictions);
             entities.Add(
@@ -82,6 +84,9 @@ internal static partial class RolePermissionAssignmentValidator
                     RoleId = roleId,
                     PermissionId = permId,
                     ScopeOverride = scope,
+                    RecordScope = string.IsNullOrWhiteSpace(recordScope)
+                        ? null
+                        : recordScope.Trim().ToLowerInvariant(),
                     RestrictedFieldsJson = normalized is { Count: > 0 }
                         ? JsonSerializer.Serialize(normalized)
                         : null,
@@ -93,7 +98,7 @@ internal static partial class RolePermissionAssignmentValidator
     }
 
     internal static List<Guid> FindModifiedPermissionIds(
-        IReadOnlyDictionary<Guid, (string? Scope, string? RestrictionsJson)> previousSnapshot,
+        IReadOnlyDictionary<Guid, (string? Scope, string? RestrictionsJson, string? RecordScope)> previousSnapshot,
         IReadOnlyList<RolePermission> newRolePermissions
     ) =>
         newRolePermissions
@@ -105,6 +110,13 @@ internal static partial class RolePermissionAssignmentValidator
                         string.IsNullOrWhiteSpace(rp.ScopeOverride)
                             ? null
                             : rp.ScopeOverride.Trim(),
+                        StringComparison.OrdinalIgnoreCase
+                    )
+                    || !string.Equals(
+                        prev.RecordScope,
+                        string.IsNullOrWhiteSpace(rp.RecordScope)
+                            ? null
+                            : rp.RecordScope.Trim(),
                         StringComparison.OrdinalIgnoreCase
                     )
                     || !string.Equals(

@@ -386,8 +386,22 @@ public sealed class HrmsListSortingTests
             .ListRunsAsync(null, Arg.Any<CancellationToken>())
             .Returns(new List<PayrollRun> { rHighPayLowDate, rLowPayHighDate });
 
+        var scopeResolver = Substitute.For<IOperationalScopeAccessResolver>();
+        scopeResolver
+            .HasTenantWideScopeAsync(
+                _tenantId,
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
+
         // Caller lacks payroll.view-sensitive / compensation.view -> attempting sortBy="totalnetpayable" MUST fall back to RunDate desc
-        var handler = new GetPayrollRunsQueryHandler(runRepo, _currentUser, _idEncryption);
+        var handler = new GetPayrollRunsQueryHandler(
+            runRepo,
+            _currentUser,
+            _idEncryption,
+            scopeResolver
+        );
         var unauthorizedResult = await handler.Handle(
             new GetPayrollRunsQuery(null, "totalnetpayable", "desc"),
             CancellationToken.None
@@ -456,7 +470,8 @@ public sealed class HrmsListSortingTests
             contractRepo,
             _idEncryption,
             _ids,
-            unauthorizedUser
+            unauthorizedUser,
+            scopeResolver
         );
 
         var contractRes = await contractHandler.Handle(
@@ -493,6 +508,14 @@ public sealed class HrmsListSortingTests
         var scopeUser = Substitute.For<ICurrentUser>();
         scopeUser.TenantId.Returns(_tenantId);
         scopeUser.HasPermission("branches.scope-override").Returns(true);
+        var scopeAll = Substitute.For<IOperationalScopeAccessResolver>();
+        scopeAll
+            .HasTenantWideScopeAsync(
+                _tenantId,
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
 
         var staffHandler = new GetStaffMembersQueryHandler(
             staffRepo,
@@ -500,7 +523,7 @@ public sealed class HrmsListSortingTests
             _ids,
             restrictedFieldsResolver: restricted,
             currentUser: scopeUser,
-            scopeResolver: Substitute.For<IOperationalScopeAccessResolver>()
+            scopeResolver: scopeAll
         );
         await staffHandler.Handle(
             new GetStaffMembersQuery(1, 20, null, null, null, null, "phone", "asc"),
@@ -545,7 +568,7 @@ public sealed class HrmsListSortingTests
             _idEncryption,
             restrictedFieldsResolver: candRestricted,
             currentUser: scopeUser,
-            scopeResolver: Substitute.For<IOperationalScopeAccessResolver>()
+            scopeResolver: scopeAll
         );
         await candHandler.Handle(
             new GetCandidatesQuery(

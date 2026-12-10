@@ -182,14 +182,18 @@ public class CrmSalesActivityRepository
         var query = AsNoTracking()
             .Where(a => !a.IsDeleted && a.TenantId == tenantId)
             .Where(a =>
-                (a.LeadId.HasValue && visibleLeads.Any(l => l.Id == a.LeadId.Value))
-                || (a.AccountId.HasValue && visibleAccounts.Any(acc => acc.Id == a.AccountId.Value))
-                || (a.OpportunityId.HasValue && visibleOpps.Any(o => o.Id == a.OpportunityId.Value))
-                || (
-                    !a.LeadId.HasValue
-                    && !a.AccountId.HasValue
-                    && !a.OpportunityId.HasValue
-                    && a.ActorUserId == callerUserId
+                (
+                    a.LeadId.HasValue
+                    || a.AccountId.HasValue
+                    || a.OpportunityId.HasValue
+                    || a.ActorUserId == callerUserId
+                )
+                && (!a.LeadId.HasValue || visibleLeads.Any(l => l.Id == a.LeadId.Value))
+                && (
+                    !a.AccountId.HasValue || visibleAccounts.Any(acc => acc.Id == a.AccountId.Value)
+                )
+                && (
+                    !a.OpportunityId.HasValue || visibleOpps.Any(o => o.Id == a.OpportunityId.Value)
                 )
             );
 
@@ -229,5 +233,68 @@ public class CrmSalesActivityRepository
                 : query.OrderBy(a => a.OccurredAtUtc).ThenBy(a => a.Id),
             _ => query.OrderByDescending(a => a.OccurredAtUtc).ThenBy(a => a.Id),
         };
+    }
+
+    public async Task<CrmActivitySummaryAggregate?> GetScopedActivitySummaryAggregateAsync(
+        Guid tenantId,
+        Guid callerUserId,
+        Expression<Func<CrmLead, bool>> leadVisibility,
+        Expression<Func<CrmAccountPartyRef, bool>> accountVisibility,
+        Expression<Func<CrmOpportunity, bool>> oppVisibility,
+        CancellationToken ct = default
+    )
+    {
+        var visibleLeads = _crmContext.Leads.AsNoTracking().Where(leadVisibility);
+        var visibleAccounts = _crmContext.AccountPartyRefs.AsNoTracking().Where(accountVisibility);
+        var visibleOpps = _crmContext.Opportunities.AsNoTracking().Where(oppVisibility);
+
+        var grouped = await AsNoTracking()
+            .Where(a => !a.IsDeleted && a.TenantId == tenantId)
+            .Where(a =>
+                (
+                    a.LeadId.HasValue
+                    || a.AccountId.HasValue
+                    || a.OpportunityId.HasValue
+                    || a.ActorUserId == callerUserId
+                )
+                && (!a.LeadId.HasValue || visibleLeads.Any(l => l.Id == a.LeadId.Value))
+                && (
+                    !a.AccountId.HasValue || visibleAccounts.Any(acc => acc.Id == a.AccountId.Value)
+                )
+                && (
+                    !a.OpportunityId.HasValue || visibleOpps.Any(o => o.Id == a.OpportunityId.Value)
+                )
+            )
+            .GroupBy(a => new
+            {
+                a.ActivityKind,
+                HasComm = a.CommunicationRefId.HasValue,
+                HasWork = a.WorkItemRefId.HasValue,
+            })
+            .Select(g => new
+            {
+                g.Key.ActivityKind,
+                g.Key.HasComm,
+                g.Key.HasWork,
+                Count = g.Count(),
+            })
+            .ToListAsync(ct);
+
+        var total = grouped.Sum(g => g.Count);
+        var notes = grouped.Where(g => g.ActivityKind == SalesActivityKind.Note).Sum(g => g.Count);
+        var calls = grouped
+            .Where(g => g.ActivityKind == SalesActivityKind.CallLog)
+            .Sum(g => g.Count);
+        var meetings = grouped
+            .Where(g => g.ActivityKind == SalesActivityKind.MeetingLog)
+            .Sum(g => g.Count);
+        var comms = grouped
+            .Where(g => g.ActivityKind == SalesActivityKind.CommunicationSent || g.HasComm)
+            .Sum(g => g.Count);
+        var followUps = grouped
+            .Where(g => g.ActivityKind == SalesActivityKind.FollowUpLinked || g.HasWork)
+            .Sum(g => g.Count);
+
+        return new CrmActivitySummaryAggregate(total, notes, calls, meetings, comms, followUps);
     }
 }

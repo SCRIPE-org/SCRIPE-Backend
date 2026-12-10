@@ -187,6 +187,14 @@ public sealed class EgyptPhoneAndNationalIdValidatorTests
 
         var user = Substitute.For<ICurrentUser>();
         user.TenantId.Returns(tenantId);
+        var scopeResolver = Substitute.For<IOperationalScopeAccessResolver>();
+        scopeResolver
+            .HasTenantWideScopeAsync(
+                tenantId,
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
 
         var handler = new UpsertStaffPersonalRecordCommandHandler(
             staffRepo,
@@ -194,7 +202,8 @@ public sealed class EgyptPhoneAndNationalIdValidatorTests
             enc,
             Substitute.For<IHrmsUnitOfWork>(),
             new AstraFlow.Mapper.SecureIdMapper(new AstraFlow.Testing.TestSecureIdCodec()),
-            user
+            user,
+            scopeResolver
         );
 
         var req = new UpsertStaffPersonalRecordRequest(

@@ -22,18 +22,29 @@ public sealed class UpdateTeamCommandHandlerTests
         Substitute.For<IOrganizationCoreUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
+    private readonly IOperationalScopeAccessResolver _scopeResolver =
+        Substitute.For<IOperationalScopeAccessResolver>();
     private readonly UpdateTeamCommandHandler _handler;
     private readonly Guid _ownTenantId = Guid.NewGuid();
 
     public UpdateTeamCommandHandlerTests()
     {
+        _scopeResolver
+            .CanAccessBranchAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<Guid>(),
+                Arg.Any<string?>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
         _handler = new UpdateTeamCommandHandler(
             _repository,
             _departmentRepository,
             _idEncryption,
             _unitOfWork,
             _l,
-            _currentUser
+            _currentUser,
+            _scopeResolver
         );
     }
 
@@ -41,6 +52,8 @@ public sealed class UpdateTeamCommandHandlerTests
     public async Task Handle_ShouldReturnSuccess_WhenEntityIsUpdatedSuccessfully()
     {
         // Arrange
+        var existingDepartmentId = Guid.NewGuid();
+        var branchId = Guid.NewGuid();
         var newDepartmentId = Guid.NewGuid();
         var command = new UpdateTeamCommand(
             "encrypted-id",
@@ -52,7 +65,7 @@ public sealed class UpdateTeamCommandHandlerTests
         {
             Id = decryptedGuid,
             Name = "Old Name",
-            DepartmentId = Guid.NewGuid(),
+            DepartmentId = existingDepartmentId,
             TenantId = _ownTenantId,
         };
 
@@ -63,8 +76,25 @@ public sealed class UpdateTeamCommandHandlerTests
             .Returns(existingEntity);
         _idEncryption.TryDecrypt(command.DepartmentId).Returns(newDepartmentId);
         _departmentRepository
+            .GetByIdAsync(existingDepartmentId, Arg.Any<CancellationToken>())
+            .Returns(
+                new OrganizationCore.Domain.Entities.Department
+                {
+                    Id = existingDepartmentId,
+                    TenantId = _ownTenantId,
+                    BranchId = branchId,
+                }
+            );
+        _departmentRepository
             .GetByIdAsync(newDepartmentId, Arg.Any<CancellationToken>())
-            .Returns(new OrganizationCore.Domain.Entities.Department { Id = newDepartmentId });
+            .Returns(
+                new OrganizationCore.Domain.Entities.Department
+                {
+                    Id = newDepartmentId,
+                    TenantId = _ownTenantId,
+                    BranchId = branchId,
+                }
+            );
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -205,11 +235,13 @@ public sealed class UpdateTeamCommandHandlerTests
             "encrypted-department-id"
         );
         var decryptedGuid = Guid.NewGuid();
+        var existingDepartmentId = Guid.NewGuid();
         var newDepartmentId = Guid.NewGuid();
         var existingEntity = new Entity
         {
             Id = decryptedGuid,
             Name = "Old Name",
+            DepartmentId = existingDepartmentId,
             TenantId = _ownTenantId,
         };
 
@@ -219,6 +251,16 @@ public sealed class UpdateTeamCommandHandlerTests
             .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
             .Returns(existingEntity);
         _idEncryption.TryDecrypt(command.DepartmentId).Returns(newDepartmentId);
+        _departmentRepository
+            .GetByIdAsync(existingDepartmentId, Arg.Any<CancellationToken>())
+            .Returns(
+                new OrganizationCore.Domain.Entities.Department
+                {
+                    Id = existingDepartmentId,
+                    TenantId = _ownTenantId,
+                    BranchId = Guid.NewGuid(),
+                }
+            );
         _departmentRepository
             .GetByIdAsync(newDepartmentId, Arg.Any<CancellationToken>())
             .Returns((OrganizationCore.Domain.Entities.Department?)null);

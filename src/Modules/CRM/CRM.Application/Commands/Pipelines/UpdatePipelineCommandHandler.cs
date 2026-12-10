@@ -8,6 +8,7 @@ using CRM.Application.DTOs.Pipelines;
 using CRM.Application.Queries.Pipelines;
 using CRM.Domain.Constants;
 using CRM.Domain.Entities;
+using CRM.Domain.Enums;
 using CRM.Domain.Interfaces;
 
 namespace CRM.Application.Commands.Pipelines;
@@ -81,6 +82,36 @@ public sealed class UpdatePipelineCommandHandler
                 Version = 0,
             };
         }
+        else
+        {
+            if (
+                !string.IsNullOrWhiteSpace(request.ExpectedRowVersion)
+                && !string.Equals(
+                    request.ExpectedRowVersion.Trim(),
+                    "auto",
+                    StringComparison.OrdinalIgnoreCase
+                )
+            )
+            {
+                var currentVersion =
+                    pipeline.RowVersion != null
+                        ? Convert.ToBase64String(pipeline.RowVersion)
+                        : string.Empty;
+                if (
+                    !string.Equals(
+                        request.ExpectedRowVersion.Trim(),
+                        currentVersion,
+                        StringComparison.Ordinal
+                    )
+                )
+                {
+                    return Error.Conflict(
+                        "CRM_CONCURRENCY_CONFLICT",
+                        "The pipeline was modified by another operation."
+                    );
+                }
+            }
+        }
 
         if (!string.IsNullOrWhiteSpace(request.EntityType))
         {
@@ -95,6 +126,32 @@ public sealed class UpdatePipelineCommandHandler
         if (request.IsActive == true)
         {
             pipeline.IsDefault = true;
+        }
+        if (!string.IsNullOrWhiteSpace(request.AccessMode))
+        {
+            var requestedMode = string.Equals(
+                request.AccessMode.Trim(),
+                "Restricted",
+                StringComparison.OrdinalIgnoreCase
+            )
+                ? CrmPipelineAccessMode.Restricted
+                : CrmPipelineAccessMode.Standard;
+
+            if (
+                !isNew
+                && pipeline.AccessMode == CrmPipelineAccessMode.Restricted
+                && requestedMode == CrmPipelineAccessMode.Standard
+                && !_currentUser.IsSystemProtectedAdmin
+                && !_currentUser.HasPermission("crm.pipelines.restricted.override")
+            )
+            {
+                return Error.Forbidden(
+                    "CRM_FORBIDDEN",
+                    "Downgrading a Restricted pipeline to Standard requires permission: crm.pipelines.restricted.override."
+                );
+            }
+
+            pipeline.AccessMode = requestedMode;
         }
         pipeline.NameEn = request.NameEn.Trim();
         if (

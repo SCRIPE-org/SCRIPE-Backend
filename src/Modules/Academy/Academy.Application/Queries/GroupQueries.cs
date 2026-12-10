@@ -7,6 +7,7 @@ using Academy.Domain.Enums;
 using Academy.Domain.Policies;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
+using Core.Application.Abstractions.Personnel;
 using Core.Application.Abstractions.Sports;
 using Core.Application.Common;
 
@@ -30,7 +31,7 @@ public sealed class GetTrainingGroupsQueryHandler
     private readonly IAcademyRepository<TrainingGroup> _groupRepository;
     private readonly IAcademyRepository<ProgramOffering> _offeringRepository;
     private readonly IAcademyRepository<TrainingGroupCoach> _coachRepository;
-    private readonly IStaffReader _staffReader;
+    private readonly IPersonnelDirectoryReader _personnelDirectory;
     private readonly ICurrentUser _currentUser;
     private readonly IAcademyRepository<AcademyProgram> _programRepository;
     private readonly IAcademyRepository<AcademySeason> _seasonRepository;
@@ -41,7 +42,7 @@ public sealed class GetTrainingGroupsQueryHandler
         IAcademyRepository<TrainingGroup> groupRepository,
         IAcademyRepository<ProgramOffering> offeringRepository,
         IAcademyRepository<TrainingGroupCoach> coachRepository,
-        IStaffReader staffReader,
+        IPersonnelDirectoryReader personnelDirectory,
         ICurrentUser currentUser,
         IAcademyRepository<AcademyProgram> programRepository,
         IAcademyRepository<AcademySeason> seasonRepository,
@@ -52,7 +53,7 @@ public sealed class GetTrainingGroupsQueryHandler
         _groupRepository = groupRepository;
         _offeringRepository = offeringRepository;
         _coachRepository = coachRepository;
-        _staffReader = staffReader;
+        _personnelDirectory = personnelDirectory;
         _currentUser = currentUser;
         _programRepository = programRepository;
         _seasonRepository = seasonRepository;
@@ -176,7 +177,11 @@ public sealed class GetTrainingGroupsQueryHandler
 
             foreach (var coach in groupCoaches)
             {
-                var staffRes = await _staffReader.GetByIdAsync(tenantId, coach.StaffMemberId, ct);
+                var staffRes = await _personnelDirectory.GetByIdAsync(
+                    tenantId,
+                    coach.StaffMemberId,
+                    ct
+                );
                 coachDtos.Add(
                     new GroupCoachDto(
                         coach.Id,
@@ -263,7 +268,7 @@ public sealed class GetTrainingGroupByIdQueryHandler
     private readonly IAcademyRepository<TrainingGroup> _groupRepository;
     private readonly IAcademyRepository<ProgramOffering> _offeringRepository;
     private readonly IAcademyRepository<TrainingGroupCoach> _coachRepository;
-    private readonly IStaffReader _staffReader;
+    private readonly IPersonnelDirectoryReader _personnelDirectory;
     private readonly ICurrentUser _currentUser;
     private readonly IAcademyRepository<AcademyProgram> _programRepository;
     private readonly IAcademyRepository<AcademySeason> _seasonRepository;
@@ -274,7 +279,7 @@ public sealed class GetTrainingGroupByIdQueryHandler
         IAcademyRepository<TrainingGroup> groupRepository,
         IAcademyRepository<ProgramOffering> offeringRepository,
         IAcademyRepository<TrainingGroupCoach> coachRepository,
-        IStaffReader staffReader,
+        IPersonnelDirectoryReader personnelDirectory,
         ICurrentUser currentUser,
         IAcademyRepository<AcademyProgram> programRepository,
         IAcademyRepository<AcademySeason> seasonRepository,
@@ -285,7 +290,7 @@ public sealed class GetTrainingGroupByIdQueryHandler
         _groupRepository = groupRepository;
         _offeringRepository = offeringRepository;
         _coachRepository = coachRepository;
-        _staffReader = staffReader;
+        _personnelDirectory = personnelDirectory;
         _currentUser = currentUser;
         _programRepository = programRepository;
         _seasonRepository = seasonRepository;
@@ -352,7 +357,11 @@ public sealed class GetTrainingGroupByIdQueryHandler
         var coachDtos = new List<GroupCoachDto>();
         foreach (var coach in groupCoaches)
         {
-            var staffRes = await _staffReader.GetByIdAsync(tenantId, coach.StaffMemberId, ct);
+            var staffRes = await _personnelDirectory.GetByIdAsync(
+                tenantId,
+                coach.StaffMemberId,
+                ct
+            );
             coachDtos.Add(
                 new GroupCoachDto(
                     coach.Id,
@@ -635,19 +644,19 @@ public sealed class GetAvailableCoachesQueryHandler
     : IRequestHandler<GetAvailableCoachesQuery, Result<IReadOnlyList<AvailableCoachDto>>>
 {
     private readonly ISportsCoreContract _sportsCoreContract;
-    private readonly IStaffReader _staffReader;
+    private readonly IPersonnelDirectoryReader _personnelDirectory;
     private readonly ICurrentUser _currentUser;
     private readonly IOperationalScopeAccessResolver _scopeResolver;
 
     public GetAvailableCoachesQueryHandler(
         ISportsCoreContract sportsCoreContract,
-        IStaffReader staffReader,
+        IPersonnelDirectoryReader personnelDirectory,
         ICurrentUser currentUser,
         IOperationalScopeAccessResolver scopeResolver
     )
     {
         _sportsCoreContract = sportsCoreContract;
-        _staffReader = staffReader;
+        _personnelDirectory = personnelDirectory;
         _currentUser = currentUser;
         _scopeResolver = scopeResolver;
     }
@@ -694,7 +703,11 @@ public sealed class GetAvailableCoachesQueryHandler
         var result = new List<AvailableCoachDto>();
         foreach (var profile in coachProfiles)
         {
-            var staffRes = await _staffReader.GetByIdAsync(tenantId, profile.StaffMemberId, ct);
+            var staffRes = await _personnelDirectory.GetByIdAsync(
+                tenantId,
+                profile.StaffMemberId,
+                ct
+            );
             if (!staffRes.IsSuccess || !staffRes.Value.IsActive)
             {
                 continue;
@@ -702,11 +715,12 @@ public sealed class GetAvailableCoachesQueryHandler
 
             if (request.BranchId.HasValue && staffRes.Value.IdentityUserId.HasValue)
             {
-                var assignedUnits = await _staffReader.GetAssignedOrganizationUnitIdsForUserAsync(
-                    tenantId,
-                    staffRes.Value.IdentityUserId.Value,
-                    ct
-                );
+                var assignedUnits =
+                    await _personnelDirectory.GetAssignedOrganizationUnitIdsForUserAsync(
+                        tenantId,
+                        staffRes.Value.IdentityUserId.Value,
+                        ct
+                    );
                 if (assignedUnits.Count > 0 && !assignedUnits.Contains(request.BranchId.Value))
                 {
                     continue;

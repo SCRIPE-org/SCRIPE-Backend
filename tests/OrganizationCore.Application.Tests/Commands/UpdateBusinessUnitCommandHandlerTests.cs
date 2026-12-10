@@ -67,11 +67,17 @@ public sealed class UpdateBusinessUnitCommandHandlerTests
         _idEncryption.TryDecrypt(command.LegalEntityId).Returns(newLegalEntityId);
         _legalEntityRepository
             .GetByIdAsync(newLegalEntityId, Arg.Any<CancellationToken>())
-            .Returns(new OrganizationCore.Domain.Entities.LegalEntity { Id = newLegalEntityId });
+            .Returns(
+                new OrganizationCore.Domain.Entities.LegalEntity
+                {
+                    Id = newLegalEntityId,
+                    TenantId = _ownTenantId,
+                }
+            );
         _idEncryption.TryDecrypt(command.ParentBusinessUnitId!).Returns(newParentBusinessUnitId);
         _repository
             .GetByIdAsync(newParentBusinessUnitId, Arg.Any<CancellationToken>())
-            .Returns(new Entity { Id = newParentBusinessUnitId });
+            .Returns(new Entity { Id = newParentBusinessUnitId, TenantId = _ownTenantId });
         _repository
             .GetAncestorIdsAsync(newParentBusinessUnitId, Arg.Any<CancellationToken>())
             .Returns(Array.Empty<Guid>());
@@ -280,7 +286,13 @@ public sealed class UpdateBusinessUnitCommandHandlerTests
         _idEncryption.TryDecrypt(command.LegalEntityId).Returns(legalEntityId);
         _legalEntityRepository
             .GetByIdAsync(legalEntityId, Arg.Any<CancellationToken>())
-            .Returns(new OrganizationCore.Domain.Entities.LegalEntity { Id = legalEntityId });
+            .Returns(
+                new OrganizationCore.Domain.Entities.LegalEntity
+                {
+                    Id = legalEntityId,
+                    TenantId = _ownTenantId,
+                }
+            );
         _idEncryption.TryDecrypt(command.ParentBusinessUnitId!).Returns(parentBusinessUnitId);
         _repository
             .GetByIdAsync(parentBusinessUnitId, Arg.Any<CancellationToken>())
@@ -326,7 +338,13 @@ public sealed class UpdateBusinessUnitCommandHandlerTests
         _idEncryption.TryDecrypt(command.LegalEntityId).Returns(legalEntityId);
         _legalEntityRepository
             .GetByIdAsync(legalEntityId, Arg.Any<CancellationToken>())
-            .Returns(new OrganizationCore.Domain.Entities.LegalEntity { Id = legalEntityId });
+            .Returns(
+                new OrganizationCore.Domain.Entities.LegalEntity
+                {
+                    Id = legalEntityId,
+                    TenantId = _ownTenantId,
+                }
+            );
         _idEncryption.TryDecrypt("encrypted-self-id").Returns(decryptedGuid);
         _repository
             .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
@@ -359,7 +377,7 @@ public sealed class UpdateBusinessUnitCommandHandlerTests
             Name = "Old Name",
             TenantId = _ownTenantId,
         };
-        var proposedParent = new Entity { Id = proposedParentId };
+        var proposedParent = new Entity { Id = proposedParentId, TenantId = _ownTenantId };
         var command = new UpdateBusinessUnitCommand(
             "encrypted-id",
             "Updated Name",
@@ -373,7 +391,13 @@ public sealed class UpdateBusinessUnitCommandHandlerTests
         _idEncryption.TryDecrypt(command.LegalEntityId).Returns(legalEntityId);
         _legalEntityRepository
             .GetByIdAsync(legalEntityId, Arg.Any<CancellationToken>())
-            .Returns(new OrganizationCore.Domain.Entities.LegalEntity { Id = legalEntityId });
+            .Returns(
+                new OrganizationCore.Domain.Entities.LegalEntity
+                {
+                    Id = legalEntityId,
+                    TenantId = _ownTenantId,
+                }
+            );
         _idEncryption.TryDecrypt("encrypted-parent-id").Returns(proposedParentId);
         _repository
             .GetByIdAsync(proposedParentId, Arg.Any<CancellationToken>())
@@ -407,7 +431,7 @@ public sealed class UpdateBusinessUnitCommandHandlerTests
             Name = "Old Name",
             TenantId = _ownTenantId,
         };
-        var proposedParent = new Entity { Id = proposedParentId };
+        var proposedParent = new Entity { Id = proposedParentId, TenantId = _ownTenantId };
         var command = new UpdateBusinessUnitCommand(
             "encrypted-id",
             "Updated Name",
@@ -421,7 +445,13 @@ public sealed class UpdateBusinessUnitCommandHandlerTests
         _idEncryption.TryDecrypt(command.LegalEntityId).Returns(legalEntityId);
         _legalEntityRepository
             .GetByIdAsync(legalEntityId, Arg.Any<CancellationToken>())
-            .Returns(new OrganizationCore.Domain.Entities.LegalEntity { Id = legalEntityId });
+            .Returns(
+                new OrganizationCore.Domain.Entities.LegalEntity
+                {
+                    Id = legalEntityId,
+                    TenantId = _ownTenantId,
+                }
+            );
         _idEncryption.TryDecrypt("encrypted-parent-id").Returns(proposedParentId);
         _repository
             .GetByIdAsync(proposedParentId, Arg.Any<CancellationToken>())

@@ -1,4 +1,5 @@
 using Academy.Domain.Enums;
+using Core.Domain.Enums;
 
 namespace Academy.Application.DTOs;
 
@@ -75,5 +76,9 @@ public sealed record EnrollmentDto(
     DateOnly? AthleteDateOfBirth = null,
     int? AthleteExactAge = null,
     int? AthleteCompetitionAge = null,
-    bool IsAgeOverride = false
+    bool IsAgeOverride = false,
+    CommercialSettlementMode SettlementMode = CommercialSettlementMode.NativeFinance,
+    ExternalSettlementStatus ExternalSettlementStatus = ExternalSettlementStatus.NotApplicable,
+    string? ExternalSettlementReference = null,
+    DateTime? ExternalSettlementConfirmedAtUtc = null
 );

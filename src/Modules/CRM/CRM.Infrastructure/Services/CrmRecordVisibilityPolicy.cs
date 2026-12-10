@@ -1,24 +1,57 @@
 using System.Linq.Expressions;
+using Core.Application.Abstractions;
+using Core.Application.Authorization;
 using CRM.Application.Abstractions;
 using CRM.Application.Authorization;
+using CRM.Domain.Entities;
 using CRM.Domain.Enums;
 using CRM.Domain.Interfaces;
 using CRM.Infrastructure.Persistence;
-using Microsoft.EntityFrameworkCore;
 
 namespace CRM.Infrastructure.Services;
 
 /// <summary>
-/// Server-authoritative enforcement of D4/B object, team, and manager grant visibility.
-/// Evaluates:
-/// 1. Owner scope (r.OwnerUserId == callerUserId)
-/// 2. Assigned Team scope (r.OwnerTeamId != null && callerAssignedTeamIds.Contains(r.OwnerTeamId))
-/// 3. Active Manager Grant (Team, OwnerUser, or Individual Record scope)
-/// Zero read_all or tenant-wide escape paths exist.
+/// Server-authoritative enforcement of Option D (D4/B-v2) Bound Grant record visibility
+/// and Section 2B Mandatory Restricted Pipeline ACL gates.
+/// <list type="bullet">
+/// <item>Evaluates indivisible 8-tuple <see cref="BoundGrant"/> objects via <see cref="IBoundGrantEvaluator"/> in DNF.</item>
+/// <item>Supports per-action <c>tenant_all</c>, <c>managed_teams</c>, <c>team</c>, <c>direct_reports</c>,
+/// <c>reporting_tree</c>, <c>pipeline_all</c>, <c>unassigned</c>, and <c>own</c> scopes.</item>
+/// <item>Enforces Section 2B Mandatory Restricted Pipeline gates even for <c>tenant_all</c> readers unless
+/// explicit <c>CrmPipelineAccess</c> or <c>crm.pipelines.restricted.override</c> is held.</item>
+/// <item>Enforces active <see cref="CrmRecordManagerGrant"/> records with strict <c>TargetEntityType</c> matching.</item>
+/// </list>
 /// </summary>
-public sealed class CrmRecordVisibilityPolicy(CRMDbContext dbContext) : ICrmRecordVisibilityPolicy
+public sealed partial class CrmRecordVisibilityPolicy
+    : ICrmRecordVisibilityPolicy,
+        ICrmRecordActionPolicy
 {
-    private readonly CRMDbContext _dbContext = dbContext;
+    private const string RestrictedPipelineOverridePermission = "crm.pipelines.restricted.override";
+    private const string LeadsTriageUnassignedPermission = "crm.leads.triage_unassigned";
+
+    private readonly CRMDbContext _dbContext;
+    private readonly ICurrentUser? _currentUser;
+    private readonly IBoundGrantEvaluator? _boundGrantEvaluator;
+    private readonly ITeamMembershipReader? _teamMembershipReader;
+    private readonly IStaffReader? _staffReader;
+    private readonly IDataScopeService? _dataScopeService;
+
+    public CrmRecordVisibilityPolicy(
+        CRMDbContext dbContext,
+        ICurrentUser? currentUser = null,
+        IBoundGrantEvaluator? boundGrantEvaluator = null,
+        ITeamMembershipReader? teamMembershipReader = null,
+        IStaffReader? staffReader = null,
+        IDataScopeService? dataScopeService = null
+    )
+    {
+        _dbContext = dbContext;
+        _currentUser = currentUser;
+        _boundGrantEvaluator = boundGrantEvaluator;
+        _teamMembershipReader = teamMembershipReader;
+        _staffReader = staffReader;
+        _dataScopeService = dataScopeService;
+    }
 
     public Expression<Func<TEntity, bool>> BuildVisibilityPredicate<TEntity>(
         Guid tenantId,
@@ -31,12 +64,81 @@ public sealed class CrmRecordVisibilityPolicy(CRMDbContext dbContext) : ICrmReco
         var teamIds = callerAssignedTeamIds.Concat(activeGrants.GrantedTeamIds).ToHashSet();
         var ownerIds = activeGrants.GrantedOwnerUserIds.ToHashSet();
         var recordIds = activeGrants.GrantedRecordIds.ToHashSet();
+        var hasTenantAll = activeGrants.HasTenantAll;
+        var canViewUnassigned = activeGrants.CanViewUnassigned;
+        var restrictedPipelineIds = activeGrants.RestrictedPipelineIds?.ToHashSet()
+            ?? new HashSet<Guid>();
+        var accessiblePipelineIds = activeGrants.AccessiblePipelineIds?.ToHashSet()
+            ?? new HashSet<Guid>();
+        var managedPipelineIds = activeGrants.ManagedPipelineIds?.ToHashSet()
+            ?? new HashSet<Guid>();
+        var hasRestrictedOverride = activeGrants.HasRestrictedPipelineOverride;
+
+        // Opportunity carries PipelineId and participates in Section 2B Mandatory Restricted Pipeline gates
+        // as well as PipelineManager visibility.
+        if (typeof(TEntity) == typeof(CrmOpportunity))
+        {
+            Expression<Func<CrmOpportunity, bool>> oppPredicate = r =>
+                r.TenantId == tenantId
+                && !r.IsDeleted
+                // Section 2B Mandatory Restricted Resource Gate:
+                // Even TenantAll cannot read records inside a Restricted pipeline without explicit pipeline access
+                // or explicit crm.pipelines.restricted.override.
+                && (
+                    hasRestrictedOverride
+                    || restrictedPipelineIds.Count == 0
+                    || !restrictedPipelineIds.Contains(r.PipelineId)
+                    || accessiblePipelineIds.Contains(r.PipelineId)
+                )
+                // Bound Grant DNF visibility disjunction:
+                && (
+                    hasTenantAll
+                    || r.OwnerUserId == callerUserId
+                    || (canViewUnassigned && r.OwnerUserId == null)
+                    || (r.OwnerTeamId != null && teamIds.Contains(r.OwnerTeamId.Value))
+                    || (r.OwnerUserId != null && ownerIds.Contains(r.OwnerUserId.Value))
+                    || recordIds.Contains(r.Id)
+                    || managedPipelineIds.Contains(r.PipelineId)
+                );
+
+            return (Expression<Func<TEntity, bool>>)(object)oppPredicate;
+        }
+
+        if (typeof(TEntity) == typeof(CrmLead))
+        {
+            Expression<Func<CrmLead, bool>> leadPredicate = r =>
+                r.TenantId == tenantId
+                && !r.IsDeleted
+                // Section 2B Mandatory Restricted Resource Gate:
+                // Leads assigned to a Restricted pipeline respect pipeline ACLs and override privileges.
+                && (
+                    hasRestrictedOverride
+                    || restrictedPipelineIds.Count == 0
+                    || !r.PipelineId.HasValue
+                    || !restrictedPipelineIds.Contains(r.PipelineId.Value)
+                    || accessiblePipelineIds.Contains(r.PipelineId.Value)
+                )
+                // Bound Grant DNF visibility disjunction:
+                && (
+                    hasTenantAll
+                    || r.OwnerUserId == callerUserId
+                    || (canViewUnassigned && r.OwnerUserId == null)
+                    || (r.OwnerTeamId != null && teamIds.Contains(r.OwnerTeamId.Value))
+                    || (r.OwnerUserId != null && ownerIds.Contains(r.OwnerUserId.Value))
+                    || recordIds.Contains(r.Id)
+                    || (r.PipelineId.HasValue && managedPipelineIds.Contains(r.PipelineId.Value))
+                );
+
+            return (Expression<Func<TEntity, bool>>)(object)leadPredicate;
+        }
 
         return r =>
             r.TenantId == tenantId
             && !r.IsDeleted
             && (
-                r.OwnerUserId == callerUserId
+                hasTenantAll
+                || r.OwnerUserId == callerUserId
+                || (canViewUnassigned && r.OwnerUserId == null)
                 || (r.OwnerTeamId != null && teamIds.Contains(r.OwnerTeamId.Value))
                 || (r.OwnerUserId != null && ownerIds.Contains(r.OwnerUserId.Value))
                 || recordIds.Contains(r.Id)
@@ -57,13 +159,50 @@ public sealed class CrmRecordVisibilityPolicy(CRMDbContext dbContext) : ICrmReco
             return false;
         }
 
-        // 1. Owner scope
+        var recordPipelineId = record switch
+        {
+            CrmOpportunity opp => (Guid?)opp.PipelineId,
+            CrmLead lead => lead.PipelineId,
+            _ => null,
+        };
+
+        // Section 2B Mandatory Restricted Pipeline Gate (non-bypassable by TenantAll)
+        if (recordPipelineId.HasValue)
+        {
+            var restricted = activeGrants.RestrictedPipelineIds;
+            if (
+                !activeGrants.HasRestrictedPipelineOverride
+                && restricted is { Count: > 0 }
+                && restricted.Contains(recordPipelineId.Value)
+            )
+            {
+                var accessible = activeGrants.AccessiblePipelineIds;
+                if (accessible is null || !accessible.Contains(recordPipelineId.Value))
+                {
+                    return false;
+                }
+            }
+        }
+
+        // 1. Authorized TenantAll bound grant (post-Section-2B gate)
+        if (activeGrants.HasTenantAll)
+        {
+            return true;
+        }
+
+        // 2. Owner scope
         if (record.OwnerUserId.HasValue && record.OwnerUserId.Value == callerUserId)
         {
             return true;
         }
 
-        // 2. Assigned Team scope or Manager Team Grant
+        // 3. Unassigned triage scope
+        if (activeGrants.CanViewUnassigned && !record.OwnerUserId.HasValue)
+        {
+            return true;
+        }
+
+        // 4. Assigned Team scope, OrganizationCore TeamMembership, or Manager Team Grant
         if (record.OwnerTeamId.HasValue)
         {
             Guid teamId = record.OwnerTeamId.Value;
@@ -76,7 +215,7 @@ public sealed class CrmRecordVisibilityPolicy(CRMDbContext dbContext) : ICrmReco
             }
         }
 
-        // 3. Manager OwnerUser Grant
+        // 5. Manager OwnerUser Grant or HRMS DirectReports / ReportingTree
         if (
             record.OwnerUserId.HasValue
             && activeGrants.GrantedOwnerUserIds.Contains(record.OwnerUserId.Value)
@@ -85,58 +224,23 @@ public sealed class CrmRecordVisibilityPolicy(CRMDbContext dbContext) : ICrmReco
             return true;
         }
 
-        // 4. Manager Individual Record Grant
+        // 6. Manager Individual Record Grant
         if (activeGrants.GrantedRecordIds.Contains(record.Id))
         {
             return true;
         }
 
-        return false;
-    }
-
-    public async Task<CrmActiveGrants> ResolveActiveGrantsAsync(
-        Guid tenantId,
-        Guid callerUserId,
-        DateTime utcNow,
-        CrmGrantEntityType? targetEntityType = null,
-        CancellationToken ct = default
-    )
-    {
-        var grants = await _dbContext
-            .RecordManagerGrants.Where(g =>
-                g.TenantId == tenantId
-                && !g.IsDeleted
-                && g.ManagerUserId == callerUserId
-                && g.RevokedAtUtc == null
-                && (g.ExpiresAtUtc == null || g.ExpiresAtUtc > utcNow)
-            )
-            .AsNoTracking()
-            .ToListAsync(ct);
-
-        var teamIds = new HashSet<Guid>();
-        var ownerIds = new HashSet<Guid>();
-        var recordIds = new HashSet<Guid>();
-
-        foreach (var g in grants)
+        // 7. Pipeline Manager / PipelineAll visibility on Pipeline-scoped records
+        if (
+            recordPipelineId.HasValue
+            && activeGrants.ManagedPipelineIds is { Count: > 0 }
+            && activeGrants.ManagedPipelineIds.Contains(recordPipelineId.Value)
+        )
         {
-            switch (g.ScopeKind)
-            {
-                case ManagerGrantScopeKind.Team when g.TargetTeamId.HasValue:
-                    teamIds.Add(g.TargetTeamId.Value);
-                    break;
-                case ManagerGrantScopeKind.OwnerUser when g.TargetOwnerUserId.HasValue:
-                    ownerIds.Add(g.TargetOwnerUserId.Value);
-                    break;
-                case ManagerGrantScopeKind.Record when g.TargetEntityId.HasValue:
-                    if (!targetEntityType.HasValue || g.TargetEntityType == targetEntityType.Value)
-                    {
-                        recordIds.Add(g.TargetEntityId.Value);
-                    }
-                    break;
-            }
+            return true;
         }
 
-        return new CrmActiveGrants(teamIds, ownerIds, recordIds);
+        return false;
     }
 
     public async Task<bool> CanViewRecordAsync<TEntity>(
@@ -154,6 +258,29 @@ public sealed class CrmRecordVisibilityPolicy(CRMDbContext dbContext) : ICrmReco
             tenantId,
             callerUserId,
             utcNow,
+            targetEntityType,
+            ct
+        );
+        return IsVisible(record, tenantId, callerUserId, callerAssignedTeamIds, grants);
+    }
+
+    public async Task<bool> CanPerformActionOnRecordAsync<TEntity>(
+        TEntity record,
+        Guid tenantId,
+        Guid callerUserId,
+        IReadOnlyCollection<Guid> callerAssignedTeamIds,
+        DateTime utcNow,
+        IReadOnlyCollection<string> actionCodes,
+        CrmGrantEntityType? targetEntityType = null,
+        CancellationToken ct = default
+    )
+        where TEntity : class, ICrmScopedRecord
+    {
+        var grants = await ResolveActiveGrantsForActionsAsync(
+            tenantId,
+            callerUserId,
+            utcNow,
+            actionCodes,
             targetEntityType,
             ct
         );

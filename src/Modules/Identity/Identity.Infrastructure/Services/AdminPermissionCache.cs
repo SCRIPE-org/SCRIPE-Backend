@@ -1,7 +1,9 @@
 using System.Collections.Concurrent;
 using Core.Application.Abstractions;
+using Core.Application.Authorization;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
+using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -25,21 +27,13 @@ public sealed partial class AdminPermissionCache : IAdminPermissionCache
     private readonly IServiceProvider _serviceProvider;
     private readonly ILogger<AdminPermissionCache> _logger;
     private readonly IAuditHubSubscriptionRegistry? _auditHubSubscriptions;
+    private readonly IDistributedCache? _distributedCache;
 
     private CancellationTokenSource _globalEvictionSource = new();
     private readonly object _evictionLock = new();
-    private static readonly ConcurrentDictionary<Guid, DateTime> PendingDelegationBoundaries =
-        new();
-
-    internal static void RecordDelegationBoundary(Guid adminId, DateTime? boundaryUtc)
-    {
-        if (boundaryUtc is DateTime b && b > DateTime.UtcNow)
-        {
-            PendingDelegationBoundaries.AddOrUpdate(adminId, b, (_, existing) =>
-                b < existing ? b : existing
-            );
-        }
-    }
+    private readonly ConcurrentDictionary<Guid, SemaphoreSlim> _loadLocks = new();
+    private readonly ConcurrentDictionary<Guid, long> _lastEpochCheckTicks = new();
+    private string _localGlobalEpoch = string.Empty;
 
     private const string PlatformOnlyCodesKey = "catalog:platform_only_permission_codes";
     private const string DefaultTenantKey = "catalog:default_active_tenant_id";
@@ -52,6 +46,18 @@ public sealed partial class AdminPermissionCache : IAdminPermissionCache
 
     private static string PermissionScopesKey(Guid adminId) => $"admin:{adminId}:permission_scopes";
 
+    private static string PermissionRecordScopesKey(Guid adminId) =>
+        $"admin:{adminId}:permission_record_scopes";
+
+    private static string BoundGrantsKey(Guid adminId) => $"admin:{adminId}:bound_grants";
+
+    private static string LocalAdminEpochKey(Guid adminId) => $"admin:{adminId}:epoch";
+
+    private const string DistributedGlobalEpochKey = "identity:perm:epoch:global";
+
+    private static string DistributedAdminEpochKey(Guid adminId) =>
+        $"identity:perm:epoch:admin:{adminId}";
+
     private static string IsSystemProtectedKey(Guid adminId) =>
         $"admin:{adminId}:is_system_protected";
 
@@ -62,17 +68,20 @@ public sealed partial class AdminPermissionCache : IAdminPermissionCache
     /// <param name="serviceProvider">Root service provider used to open scopes on cache misses.</param>
     /// <param name="logger">Structured diagnostic logger.</param>
     /// <param name="auditHubSubscriptions">Optional SignalR subscription revocation registry.</param>
+    /// <param name="distributedCache">Optional distributed cache used to propagate invalidation epochs across API instances.</param>
     public AdminPermissionCache(
         IMemoryCache cache,
         IServiceProvider serviceProvider,
         ILogger<AdminPermissionCache> logger,
-        IAuditHubSubscriptionRegistry? auditHubSubscriptions = null
+        IAuditHubSubscriptionRegistry? auditHubSubscriptions = null,
+        IDistributedCache? distributedCache = null
     )
     {
         _cache = cache;
         _serviceProvider = serviceProvider;
         _logger = logger;
         _auditHubSubscriptions = auditHubSubscriptions;
+        _distributedCache = distributedCache;
     }
 
     /// <inheritdoc />
@@ -81,6 +90,8 @@ public sealed partial class AdminPermissionCache : IAdminPermissionCache
         CancellationToken ct = default
     )
     {
+        await EnsureDistributedEpochFreshAsync(adminId, ct);
+
         if (
             _cache.TryGetValue(PermissionsKey(adminId), out HashSet<string>? cached)
             && cached != null
@@ -102,6 +113,8 @@ public sealed partial class AdminPermissionCache : IAdminPermissionCache
         CancellationToken ct = default
     )
     {
+        await EnsureDistributedEpochFreshAsync(adminId, ct);
+
         if (
             _cache.TryGetValue(RolesKey(adminId), out IReadOnlyList<string>? cached)
             && cached != null
@@ -123,6 +136,8 @@ public sealed partial class AdminPermissionCache : IAdminPermissionCache
         CancellationToken ct = default
     )
     {
+        await EnsureDistributedEpochFreshAsync(adminId, ct);
+
         if (
             _cache.TryGetValue(
                 RestrictedFieldsKey(adminId),
@@ -152,6 +167,8 @@ public sealed partial class AdminPermissionCache : IAdminPermissionCache
         CancellationToken ct = default
     )
     {
+        await EnsureDistributedEpochFreshAsync(adminId, ct);
+
         if (
             _cache.TryGetValue(
                 PermissionScopesKey(adminId),
@@ -181,6 +198,8 @@ public sealed partial class AdminPermissionCache : IAdminPermissionCache
         CancellationToken ct = default
     )
     {
+        await EnsureDistributedEpochFreshAsync(adminId, ct);
+
         if (_cache.TryGetValue(IsSystemProtectedKey(adminId), out bool cached))
             return cached;
 
@@ -241,34 +260,5 @@ public sealed partial class AdminPermissionCache : IAdminPermissionCache
         }
 
         return null;
-    }
-
-    private MemoryCacheEntryOptions CreateCacheOptions(DateTime? absoluteBoundaryUtc = null)
-    {
-        var now = DateTime.UtcNow;
-        var maxExpiry = now.AddMinutes(30);
-        var options = new MemoryCacheEntryOptions
-        {
-            SlidingExpiration = TimeSpan.FromMinutes(10),
-            AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(30),
-        };
-
-        if (absoluteBoundaryUtc is DateTime boundary && boundary > now && boundary < maxExpiry)
-        {
-            options.AbsoluteExpirationRelativeToNow = null;
-            options.AbsoluteExpiration = boundary;
-            var remaining = boundary - now;
-            if (remaining < TimeSpan.FromMinutes(10))
-            {
-                options.SlidingExpiration = remaining;
-            }
-        }
-
-        lock (_evictionLock)
-        {
-            options.AddExpirationToken(new CancellationChangeToken(_globalEvictionSource.Token));
-        }
-
-        return options;
     }
 }

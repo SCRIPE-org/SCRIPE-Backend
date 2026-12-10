@@ -1,7 +1,4 @@
 using System.Data;
-using System.Data.Common;
-using System.Globalization;
-using Core.Application.RowLevelSecurity;
 using Core.Domain.RowLevelSecurity;
 using Core.Infrastructure.Database;
 using Core.Infrastructure.Persistence;
@@ -12,22 +9,6 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace Core.Infrastructure.RowLevelSecurity;
-
-/// <summary>
-/// Captures the outcome of a database runtime role RLS privilege verification probe.
-/// </summary>
-/// <param name="Skipped">True when verification was skipped (for example, non-relational provider or RLS disabled).</param>
-/// <param name="Provider">Resolved database provider, if relational.</param>
-/// <param name="DatabasePrincipal">Connected database login or role name, if probed.</param>
-/// <param name="HasBypassPrivilege">True if the runtime principal holds privileges that bypass database RLS.</param>
-/// <param name="Detail">Human-readable diagnostic detail describing the privilege check result.</param>
-public sealed record RlsRoleVerificationResult(
-    bool Skipped,
-    DatabaseProvider? Provider,
-    string? DatabasePrincipal,
-    bool HasBypassPrivilege,
-    string Detail
-);
 
 /// <summary>
 /// Startup hosted service and callable verifier that inspects the connected relational database
@@ -43,6 +24,7 @@ public sealed class RlsRuntimeRoleVerifier : IHostedService
     private readonly ILogger<RlsRuntimeRoleVerifier> _logger;
     private readonly IHostEnvironment? _environment;
     private readonly RlsDbContextRegistry? _contextRegistry;
+    private readonly RlsPolicyRegistry? _policyRegistry;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="RlsRuntimeRoleVerifier"/> class.
@@ -52,12 +34,14 @@ public sealed class RlsRuntimeRoleVerifier : IHostedService
     /// <param name="logger">Structured logger for verification diagnostics.</param>
     /// <param name="environment">Optional host environment used to guard development-only bypass overrides.</param>
     /// <param name="contextRegistry">Optional registry of all module <see cref="DbContext"/> types for Multi-DB startup verification.</param>
+    /// <param name="policyRegistry">Optional declarative RLS table manifest for verifying <c>pg_class</c> enforcement.</param>
     public RlsRuntimeRoleVerifier(
         IServiceScopeFactory scopeFactory,
         IOptions<RowLevelSecurityOptions> options,
         ILogger<RlsRuntimeRoleVerifier> logger,
         IHostEnvironment? environment = null,
-        RlsDbContextRegistry? contextRegistry = null
+        RlsDbContextRegistry? contextRegistry = null,
+        RlsPolicyRegistry? policyRegistry = null
     )
     {
         _scopeFactory = scopeFactory ?? throw new ArgumentNullException(nameof(scopeFactory));
@@ -65,6 +49,7 @@ public sealed class RlsRuntimeRoleVerifier : IHostedService
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         _environment = environment;
         _contextRegistry = contextRegistry;
+        _policyRegistry = policyRegistry;
     }
 
     /// <inheritdoc />
@@ -87,8 +72,7 @@ public sealed class RlsRuntimeRoleVerifier : IHostedService
         }
 
         await using var scope = _scopeFactory.CreateAsyncScope();
-        var registry =
-            _contextRegistry ?? scope.ServiceProvider.GetService<RlsDbContextRegistry>();
+        var registry = _contextRegistry ?? scope.ServiceProvider.GetService<RlsDbContextRegistry>();
         var registrations =
             registry is not null && registry.GetAll().Count > 0
                 ? registry.GetAll()
@@ -99,7 +83,10 @@ public sealed class RlsRuntimeRoleVerifier : IHostedService
 
         foreach (var registration in registrations)
         {
-            if (scope.ServiceProvider.GetService(registration.ContextType) is not DbContext dbContext)
+            if (
+                scope.ServiceProvider.GetService(registration.ContextType)
+                is not DbContext dbContext
+            )
             {
                 continue;
             }
@@ -229,25 +216,62 @@ public sealed class RlsRuntimeRoleVerifier : IHostedService
 
         try
         {
-            var result = provider.Value switch
+            var result = await RlsRuntimeRoleSqlProbes.ProbeAsync(
+                connection,
+                provider.Value,
+                cancellationToken
+            );
+
+            if (!result.HasBypassPrivilege && provider.Value == DatabaseProvider.PostgreSql)
             {
-                DatabaseProvider.PostgreSql => await ProbePostgreSqlAsync(
-                    connection,
-                    cancellationToken
-                ),
-                DatabaseProvider.SqlServer => await ProbeSqlServerAsync(
-                    connection,
-                    cancellationToken
-                ),
-                DatabaseProvider.Oracle => await ProbeOracleAsync(connection, cancellationToken),
-                _ => new RlsRoleVerificationResult(
-                    Skipped: true,
-                    Provider: provider,
-                    DatabasePrincipal: null,
-                    HasBypassPrivilege: false,
-                    Detail: $"Unsupported provider '{provider}'."
-                ),
-            };
+                var policyRegistry = _policyRegistry;
+                if (policyRegistry is null)
+                {
+                    await using var scope = _scopeFactory.CreateAsyncScope();
+                    policyRegistry = scope.ServiceProvider.GetService<RlsPolicyRegistry>();
+                }
+
+                if (policyRegistry is not null)
+                {
+                    var contextType = dbContext.GetType();
+                    var registryForLookup = _contextRegistry;
+                    var resolvedModule = registryForLookup
+                        ?.GetAll()
+                        .FirstOrDefault(r =>
+                            r.ContextType == contextType
+                            || r.ContextType.IsAssignableFrom(contextType)
+                        )
+                        ?.ModuleName
+                        ?? RlsPolicyRegistry.AllModuleNames.FirstOrDefault(m =>
+                            contextType.Name.Contains(m, StringComparison.OrdinalIgnoreCase)
+                        )
+                        ?? "Core";
+
+                    var requiredTables = policyRegistry
+                        .ResolveAllFromModel(dbContext.Model, resolvedModule)
+                        .Where(t => t.RequiresRlsPolicy)
+                        .ToList();
+
+                    var unprotected =
+                        await RlsRuntimeRoleSqlProbes.ProbePostgreSqlTableEnforcementAsync(
+                            connection,
+                            requiredTables,
+                            cancellationToken
+                        );
+
+                    if (unprotected.Count > 0)
+                    {
+                        var tableResult = result with
+                        {
+                            HasBypassPrivilege = true,
+                            Detail =
+                                $"{result.Detail}; tables missing ENABLE/FORCE ROW LEVEL SECURITY: {string.Join(", ", unprotected)}",
+                        };
+                        HandleUnrestrictedRole(tableResult, opts);
+                        return tableResult;
+                    }
+                }
+            }
 
             if (!result.HasBypassPrivilege)
             {
@@ -314,147 +338,5 @@ public sealed class RlsRuntimeRoleVerifier : IHostedService
 
         _logger.LogCritical("{Message}", message);
         throw new InvalidOperationException(message);
-    }
-
-    private static async Task<RlsRoleVerificationResult> ProbePostgreSqlAsync(
-        DbConnection connection,
-        CancellationToken ct
-    )
-    {
-        const string sql = """
-            /* scripe_rls_ctx */
-            SELECT current_user::text, r.rolsuper, r.rolbypassrls
-            FROM pg_catalog.pg_roles r
-            WHERE r.rolname = current_user;
-            """;
-
-        await using var cmd = connection.CreateCommand();
-        cmd.CommandText = sql;
-        cmd.CommandType = CommandType.Text;
-
-        await using var reader = await cmd.ExecuteReaderAsync(ct);
-        if (!await reader.ReadAsync(ct))
-        {
-            return new RlsRoleVerificationResult(
-                Skipped: false,
-                Provider: DatabaseProvider.PostgreSql,
-                DatabasePrincipal: null,
-                HasBypassPrivilege: true,
-                Detail: "Could not resolve current_user in pg_catalog.pg_roles (fail-closed)."
-            );
-        }
-
-        var principal = reader.IsDBNull(0) ? "unknown" : reader.GetString(0);
-        var isSuper = !reader.IsDBNull(1) && reader.GetBoolean(1);
-        var bypassRls = !reader.IsDBNull(2) && reader.GetBoolean(2);
-        var hasBypass = isSuper || bypassRls;
-
-        var detail = hasBypass
-            ? $"rolsuper={isSuper}, rolbypassrls={bypassRls}"
-            : "rolsuper=false, rolbypassrls=false";
-
-        return new RlsRoleVerificationResult(
-            Skipped: false,
-            Provider: DatabaseProvider.PostgreSql,
-            DatabasePrincipal: principal,
-            HasBypassPrivilege: hasBypass,
-            Detail: detail
-        );
-    }
-
-    private static async Task<RlsRoleVerificationResult> ProbeSqlServerAsync(
-        DbConnection connection,
-        CancellationToken ct
-    )
-    {
-        const string sql = """
-            /* scripe_rls_ctx */
-            SELECT CAST(SUSER_SNAME() AS nvarchar(256)),
-                   CAST(ISNULL(IS_SRVROLEMEMBER('sysadmin'), 0) AS int),
-                   CAST(ISNULL(IS_MEMBER('db_owner'), 0) AS int),
-                   CAST(ISNULL(HAS_PERMS_BY_NAME(DB_NAME(), 'DATABASE', 'ALTER ANY SECURITY POLICY'), 0) AS int);
-            """;
-
-        await using var cmd = connection.CreateCommand();
-        cmd.CommandText = sql;
-        cmd.CommandType = CommandType.Text;
-
-        await using var reader = await cmd.ExecuteReaderAsync(ct);
-        if (!await reader.ReadAsync(ct))
-        {
-            return new RlsRoleVerificationResult(
-                Skipped: false,
-                Provider: DatabaseProvider.SqlServer,
-                DatabasePrincipal: null,
-                HasBypassPrivilege: true,
-                Detail: "Could not resolve SUSER_SNAME() / sysadmin / db_owner / ALTER ANY SECURITY POLICY posture (fail-closed)."
-            );
-        }
-
-        var principal = reader.IsDBNull(0) ? "unknown" : reader.GetString(0);
-        var isSysAdmin =
-            !reader.IsDBNull(1)
-            && Convert.ToInt32(reader.GetValue(1), CultureInfo.InvariantCulture) == 1;
-        var isDbOwner =
-            !reader.IsDBNull(2)
-            && Convert.ToInt32(reader.GetValue(2), CultureInfo.InvariantCulture) == 1;
-        var canAlterPolicy =
-            !reader.IsDBNull(3)
-            && Convert.ToInt32(reader.GetValue(3), CultureInfo.InvariantCulture) == 1;
-        var hasBypass = isSysAdmin || isDbOwner || canAlterPolicy;
-
-        return new RlsRoleVerificationResult(
-            Skipped: false,
-            Provider: DatabaseProvider.SqlServer,
-            DatabasePrincipal: principal,
-            HasBypassPrivilege: hasBypass,
-            Detail: $"sysadmin={isSysAdmin}, db_owner={isDbOwner}, alter_any_security_policy={canAlterPolicy}"
-        );
-    }
-
-    private static async Task<RlsRoleVerificationResult> ProbeOracleAsync(
-        DbConnection connection,
-        CancellationToken ct
-    )
-    {
-        const string sql = """
-            /* scripe_rls_ctx */
-            SELECT USER,
-                   CASE WHEN EXISTS (
-                       SELECT 1 FROM SESSION_PRIVS WHERE PRIVILEGE = 'EXEMPT ACCESS POLICY'
-                   ) THEN 1 ELSE 0 END
-            FROM DUAL
-            """;
-
-        await using var cmd = connection.CreateCommand();
-        cmd.CommandText = sql;
-        cmd.CommandType = CommandType.Text;
-
-        await using var reader = await cmd.ExecuteReaderAsync(ct);
-        if (!await reader.ReadAsync(ct))
-        {
-            return new RlsRoleVerificationResult(
-                Skipped: false,
-                Provider: DatabaseProvider.Oracle,
-                DatabasePrincipal: null,
-                HasBypassPrivilege: true,
-                Detail: "Could not resolve Oracle USER / SESSION_PRIVS (fail-closed)."
-            );
-        }
-
-        var principal = reader.IsDBNull(0) ? "unknown" : reader.GetString(0);
-        var hasExempt =
-            !reader.IsDBNull(1)
-            && Convert.ToInt32(reader.GetValue(1), CultureInfo.InvariantCulture) == 1;
-
-        return new RlsRoleVerificationResult(
-            Skipped: false,
-            Provider: DatabaseProvider.Oracle,
-            DatabasePrincipal: principal,
-            HasBypassPrivilege: hasExempt,
-            Detail: hasExempt
-                ? "SESSION_PRIVS contains EXEMPT ACCESS POLICY"
-                : "EXEMPT ACCESS POLICY not granted"
-        );
     }
 }

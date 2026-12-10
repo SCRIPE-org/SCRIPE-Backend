@@ -4,6 +4,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Abstractions;
 using Hrms.Application.Abstractions;
+using Hrms.Application.Services;
 using Hrms.Domain.Entities;
 using Hrms.Domain.Interfaces;
 
@@ -21,6 +22,8 @@ public sealed class CreateStaffCompetencyCommandHandler
     private readonly IStaffReader _staffReader;
     private readonly ILocalizer _l;
     private readonly ICurrentUser _currentUser;
+    private readonly IStaffMemberRepository? _staffRepository;
+    private readonly IOperationalScopeAccessResolver? _scopeResolver;
 
     public CreateStaffCompetencyCommandHandler(
         IStaffCompetencyRepository repository,
@@ -28,7 +31,9 @@ public sealed class CreateStaffCompetencyCommandHandler
         IHrmsUnitOfWork unitOfWork,
         IStaffReader staffReader,
         ILocalizer localizer,
-        ICurrentUser currentUser
+        ICurrentUser currentUser,
+        IStaffMemberRepository? staffRepository = null,
+        IOperationalScopeAccessResolver? scopeResolver = null
     )
     {
         _repository = repository;
@@ -37,6 +42,8 @@ public sealed class CreateStaffCompetencyCommandHandler
         _staffReader = staffReader;
         _l = localizer;
         _currentUser = currentUser;
+        _staffRepository = staffRepository;
+        _scopeResolver = scopeResolver;
     }
 
     public async Task<Result<string>> Handle(
@@ -44,45 +51,37 @@ public sealed class CreateStaffCompetencyCommandHandler
         CancellationToken ct
     )
     {
-        var tenantId = _currentUser.TenantId;
-        if (!tenantId.HasValue)
+        var tenantResult = HrmsBranchScopeHelper.RequireTenantContext(_currentUser);
+        if (tenantResult.IsFailure)
         {
-            return Error.Unauthorized(ErrorCodes.NotAuthenticated, "A tenant context is required.");
+            return tenantResult.Error;
+        }
+        var tenantId = tenantResult.Value;
+
+        var staffAccess = await HrmsBranchScopeHelper.EnsureCanAccessEncryptedStaffAsync(
+            request.StaffMemberId,
+            _idEncryption,
+            _staffRepository,
+            _scopeResolver,
+            _currentUser,
+            _l,
+            ct,
+            "Operational branch scope denies adding competencies for this staff member."
+        );
+        if (staffAccess.IsFailure)
+        {
+            return staffAccess.Error;
         }
 
-        // F-18: StaffMemberId is a cross-entity reference -- still a plain string, not yet a
-        // Guid FK (the full string->Guid migration is a separate, larger work package). Decrypt
-        // it and validate it names a real StaffMember belonging to the caller's own tenant via
-        // IStaffReader (tenant-scoped, enumeration-safe: a foreign or non-existent id returns the
-        // identical NotFound) before trusting it, matching the pattern already established for
-        // StaffMember's own IdentityUserId reference (CreateStaffMemberCommandHandler). No tenant
-        // context (system-level creation) skips the existence check rather than inventing new
-        // behavior for that edge case.
-        var staffMemberId = _idEncryption.TryDecrypt(request.StaffMemberId);
-        if (staffMemberId is null || staffMemberId == Guid.Empty)
+        var staffResult = await _staffReader.GetByIdAsync(tenantId, staffAccess.Value.Id, ct);
+        if (staffResult.IsFailure)
         {
-            return Error.NotFound(
-                ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("staffMember") }]
-            );
-        }
-
-        if (_currentUser.TenantId.HasValue)
-        {
-            var staffResult = await _staffReader.GetByIdAsync(
-                _currentUser.TenantId.Value,
-                staffMemberId.Value,
-                ct
-            );
-            if (staffResult.IsFailure)
-            {
-                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("staffMember"));
-            }
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("staffMember"));
         }
 
         var entity = new StaffCompetency
         {
-            TenantId = tenantId.Value,
+            TenantId = tenantId,
             StaffMemberId = request.StaffMemberId,
             CompetencyName = request.CompetencyName,
             Level = request.Level,

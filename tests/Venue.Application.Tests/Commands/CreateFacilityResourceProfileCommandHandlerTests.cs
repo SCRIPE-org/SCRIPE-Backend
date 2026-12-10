@@ -187,7 +187,7 @@ public sealed class CreateFacilityResourceProfileCommandHandlerTests
         captured.Should().NotBeNull();
         captured!
             .UsageTypes.Should()
-            .ContainSingle(u => u.Code == "STANDARD" && u.Label == "Standard Match");
+            .ContainSingle(u => u.Code == "STANDARD" && u.Label == "Standard Booking");
     }
 
     [Fact]

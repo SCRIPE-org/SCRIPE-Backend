@@ -6,6 +6,7 @@ using Asp.Versioning;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
+using Core.Domain.Enums;
 using Core.Infrastructure.Architecture;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -135,7 +136,9 @@ public sealed class AcademyEnrollmentsController : ControllerBase
             payerPartyId,
             trialId,
             request.Notes,
-            request.AgeOverrideJustification
+            request.AgeOverrideJustification,
+            request.SettlementMode,
+            request.ExternalSettlementReference
         );
 
         var result = await _mediator.Send(command, ct);
@@ -220,6 +223,30 @@ public sealed class AcademyEnrollmentsController : ControllerBase
             ? Ok(AcademyWireMapping.MapEnrollment(_idEncryption, result.Value))
             : this.ErrorResult(result.Error);
     }
+
+    [HttpPost("{id}/confirm-external-settlement")]
+    [PermissionRequired("academy-enrollments.update")]
+    [ProducesResponseType(typeof(EnrollmentWireResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> ConfirmExternalSettlement(
+        [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid id,
+        [FromBody] ConfirmEnrollmentExternalSettlementRequest request,
+        CancellationToken ct = default
+    )
+    {
+        var command = new ConfirmEnrollmentExternalSettlementCommand(
+            id,
+            request.ExternalSettlementReference,
+            request.Notes
+        );
+
+        var result = await _mediator.Send(command, ct);
+        return result.IsSuccess
+            ? Ok(AcademyWireMapping.MapEnrollment(_idEncryption, result.Value))
+            : this.ErrorResult(result.Error);
+    }
 }
 
 public sealed record WithdrawEnrollmentRequest(string? Reason = null);
@@ -233,10 +260,17 @@ public sealed record CreateEnrollmentRequest(
     string? PayerPartyId = null,
     string? TrialId = null,
     string? Notes = null,
-    string? AgeOverrideJustification = null
+    string? AgeOverrideJustification = null,
+    CommercialSettlementMode? SettlementMode = null,
+    string? ExternalSettlementReference = null
 );
 
 public sealed record FinanceHandoffRequest(string? PayerPartyId = null, string? Notes = null);
+
+public sealed record ConfirmEnrollmentExternalSettlementRequest(
+    string ExternalSettlementReference,
+    string? Notes = null
+);
 
 public sealed record ActivateEnrollmentRequest(
     string? Notes = null,

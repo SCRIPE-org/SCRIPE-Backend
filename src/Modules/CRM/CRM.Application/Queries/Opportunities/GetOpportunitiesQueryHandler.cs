@@ -100,6 +100,17 @@ public sealed class GetOpportunitiesQueryHandler
             callerTeamIds,
             activeGrants
         );
+        visibilityPredicate = CrmViewNarrowingComposer.ApplyNarrowing(
+            visibilityPredicate,
+            callerUserId.Value,
+            callerTeamIds,
+            activeGrants,
+            _idEncryption,
+            request.Scope,
+            request.OwnerUserId,
+            request.OwnerTeamId,
+            request.PipelineId
+        );
 
         var page = Math.Max(1, request.Page);
         var pageSize = Math.Clamp(request.PageSize, 1, 100);

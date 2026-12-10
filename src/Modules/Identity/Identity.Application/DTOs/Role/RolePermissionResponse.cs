@@ -9,5 +9,6 @@ public sealed record RolePermissionResponse(
     string? DescriptionEn,
     string? DescriptionAr,
     string Scope,
-    IReadOnlyList<string> RestrictedFields
+    IReadOnlyList<string> RestrictedFields,
+    string? RecordScope = null
 );

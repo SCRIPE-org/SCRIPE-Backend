@@ -91,7 +91,11 @@ public static partial class ReservationMaps
             dto.PayerPartyId,
             dto.PriceSnapshotId,
             dto.CreatedAt,
-            dto.ModifiedAt
+            dto.ModifiedAt,
+            entity.SettlementMode,
+            entity.ExternalSettlementStatus,
+            entity.ExternalSettlementReference,
+            entity.ExternalSettlementConfirmedAtUtc
         );
     }
 
@@ -114,7 +118,11 @@ public static partial class ReservationMaps
             dto.RequestedStartUtc,
             dto.RequestedEndUtc,
             dto.Quantity,
-            dto.CreatedAt
+            dto.CreatedAt,
+            entity.SettlementMode,
+            entity.ExternalSettlementStatus,
+            entity.ExternalSettlementReference,
+            entity.ExternalSettlementConfirmedAtUtc
         );
     }
 }

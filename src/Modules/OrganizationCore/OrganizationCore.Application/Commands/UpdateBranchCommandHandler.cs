@@ -5,6 +5,7 @@ using Core.Application.Localization;
 using Core.Application.Search;
 using Core.Domain.Abstractions;
 using OrganizationCore.Application.Abstractions;
+using OrganizationCore.Application.Services;
 using OrganizationCore.Domain.Interfaces;
 
 namespace OrganizationCore.Application.Commands;
@@ -20,6 +21,7 @@ public sealed class UpdateBranchCommandHandler : IRequestHandler<UpdateBranchCom
     private readonly IOrganizationCoreUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
     private readonly ICurrentUser _currentUser;
+    private readonly IOperationalScopeAccessResolver? _scopeResolver;
 
     public UpdateBranchCommandHandler(
         IBranchRepository repository,
@@ -27,7 +29,8 @@ public sealed class UpdateBranchCommandHandler : IRequestHandler<UpdateBranchCom
         IIdEncryptionService idEncryption,
         IOrganizationCoreUnitOfWork unitOfWork,
         ILocalizer localizer,
-        ICurrentUser currentUser
+        ICurrentUser currentUser,
+        IOperationalScopeAccessResolver? scopeResolver = null
     )
     {
         _repository = repository;
@@ -36,6 +39,7 @@ public sealed class UpdateBranchCommandHandler : IRequestHandler<UpdateBranchCom
         _unitOfWork = unitOfWork;
         _l = localizer;
         _currentUser = currentUser;
+        _scopeResolver = scopeResolver;
     }
 
     public async Task<Result> Handle(UpdateBranchCommand request, CancellationToken ct)
@@ -85,6 +89,22 @@ public sealed class UpdateBranchCommandHandler : IRequestHandler<UpdateBranchCom
             );
         }
 
+        if (
+            !await OrganizationBranchScopeHelper.CanAccessBranchAsync(
+                _scopeResolver,
+                _currentUser,
+                entity.Id,
+                ct,
+                entity.TenantId
+            )
+        )
+        {
+            return Error.Forbidden(
+                ErrorCodes.Forbidden,
+                _l["entity.accessDenied", new { entity = _l.Entity("branch") }]
+            );
+        }
+
         var businessUnitId = _idEncryption.TryDecrypt(request.BusinessUnitId);
         if (businessUnitId is null || businessUnitId == Guid.Empty)
         {
@@ -94,10 +114,35 @@ public sealed class UpdateBranchCommandHandler : IRequestHandler<UpdateBranchCom
             );
         }
 
+        if (
+            entity.BusinessUnitId != businessUnitId.Value
+            && !await OrganizationBranchScopeHelper.HasTenantWideScopeAsync(
+                _scopeResolver,
+                _currentUser,
+                ct,
+                entity.TenantId
+            )
+        )
+        {
+            return Error.Forbidden(
+                ErrorCodes.Forbidden,
+                _l["entity.accessDenied", new { entity = _l.Entity("branch") }]
+            );
+        }
+
         var businessUnit = await _businessUnitRepository.GetByIdAsync(businessUnitId.Value, ct);
         if (businessUnit == null || businessUnit.IsDeleted)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("businessUnit"));
+        }
+
+        var expectedTenantId = _currentUser.TenantId ?? entity.TenantId;
+        if (businessUnit.TenantId != expectedTenantId)
+        {
+            return Error.Forbidden(
+                ErrorCodes.TenantAccessDenied,
+                _l["entity.accessDenied", new { entity = _l.Entity("businessUnit") }]
+            );
         }
 
         entity.Name = request.Name;

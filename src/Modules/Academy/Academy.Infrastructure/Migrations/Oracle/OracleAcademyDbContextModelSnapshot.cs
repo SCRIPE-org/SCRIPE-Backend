@@ -18,7 +18,7 @@ namespace Academy.Infrastructure.Migrations.Oracle
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("ACADEMY")
-                .HasAnnotation("ProductVersion", "10.0.14")
+                .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             OracleModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -253,6 +253,25 @@ namespace Academy.Infrastructure.Migrations.Oracle
                         .HasColumnType("DATE")
                         .HasColumnName("ENROLLMENT_DATE");
 
+                    b.Property<DateTime?>("ExternalSettlementConfirmedAtUtc")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("EXTERNAL_SETTLEMENT_CONFIRMED_AT_UTC");
+
+                    b.Property<Guid?>("ExternalSettlementConfirmedByActorId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("EXTERNAL_SETTLEMENT_CONFIRMED_BY_ACTOR_ID");
+
+                    b.Property<string>("ExternalSettlementReference")
+                        .HasMaxLength(200)
+                        .HasColumnType("VARCHAR2(200)")
+                        .HasColumnName("EXTERNAL_SETTLEMENT_REFERENCE");
+
+                    b.Property<int>("ExternalSettlementStatus")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("NUMBER(10)")
+                        .HasDefaultValue(0)
+                        .HasColumnName("EXTERNAL_SETTLEMENT_STATUS");
+
                     b.Property<string>("FinanceInvoiceReference")
                         .HasMaxLength(100)
                         .HasColumnType("VARCHAR2(100)")
@@ -311,6 +330,12 @@ namespace Academy.Infrastructure.Migrations.Oracle
                         .HasMaxLength(10)
                         .HasColumnType("VARCHAR2(10)")
                         .HasColumnName("PRICE_CURRENCY");
+
+                    b.Property<int>("SettlementMode")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("NUMBER(10)")
+                        .HasDefaultValue(0)
+                        .HasColumnName("SETTLEMENT_MODE");
 
                     b.Property<int>("Status")
                         .HasColumnType("NUMBER(10)")

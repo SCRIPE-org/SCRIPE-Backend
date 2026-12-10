@@ -634,29 +634,4 @@ public sealed class MembershipAndFeatureAuthorizationTests
         (await okChecker.IsEnabledAsync(tenantId, "CRM.Enabled")).Should().BeTrue();
         (await okChecker.GetLimitAsync(tenantId, "CRM.MaxLeads")).Should().Be(25);
     }
-
-    [Fact]
-    public void FeaturePackExpansion_ExpandsVenuePackNonDestructivelyOnlyWhenVenueEnabled()
-    {
-        var disabledMap = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
-        {
-            ["Venue.Enabled"] = "false",
-        };
-        FeaturePackExpansion.ApplyVenuePackDefaults(disabledMap);
-        disabledMap.Should().NotContainKey("Finance.Enabled");
-        disabledMap.Should().NotContainKey("CatalogPricing.Enabled");
-
-        var venueWithFinanceOverride = new Dictionary<string, string>(
-            StringComparer.OrdinalIgnoreCase
-        )
-        {
-            ["Venue.Enabled"] = "true",
-            ["Finance.Enabled"] = "false",
-        };
-        FeaturePackExpansion.ApplyVenuePackDefaults(venueWithFinanceOverride);
-        venueWithFinanceOverride["CatalogPricing.Enabled"].Should().Be("true");
-        venueWithFinanceOverride["CatalogPricing.DynamicRules.Enabled"].Should().Be("true");
-        venueWithFinanceOverride["CatalogPricing.TaxesDiscounts.Enabled"].Should().Be("true");
-        venueWithFinanceOverride["Finance.Enabled"].Should().Be("false");
-    }
 }

@@ -4,6 +4,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Abstractions;
 using OrganizationCore.Application.Abstractions;
+using OrganizationCore.Application.Services;
 using OrganizationCore.Domain.Interfaces;
 
 namespace OrganizationCore.Application.Commands;
@@ -18,13 +19,17 @@ public sealed class DeleteTeamCommandHandler : IRequestHandler<DeleteTeamCommand
     private readonly IOrganizationCoreUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
     private readonly ICurrentUser _currentUser;
+    private readonly IDepartmentRepository? _departmentRepository;
+    private readonly IOperationalScopeAccessResolver? _scopeResolver;
 
     public DeleteTeamCommandHandler(
         ITeamRepository repository,
         IIdEncryptionService idEncryption,
         IOrganizationCoreUnitOfWork unitOfWork,
         ILocalizer localizer,
-        ICurrentUser currentUser
+        ICurrentUser currentUser,
+        IDepartmentRepository? departmentRepository = null,
+        IOperationalScopeAccessResolver? scopeResolver = null
     )
     {
         _repository = repository;
@@ -32,6 +37,8 @@ public sealed class DeleteTeamCommandHandler : IRequestHandler<DeleteTeamCommand
         _unitOfWork = unitOfWork;
         _l = localizer;
         _currentUser = currentUser;
+        _departmentRepository = departmentRepository;
+        _scopeResolver = scopeResolver;
     }
 
     public async Task<Result> Handle(DeleteTeamCommand request, CancellationToken ct)
@@ -69,6 +76,45 @@ public sealed class DeleteTeamCommandHandler : IRequestHandler<DeleteTeamCommand
         {
             return Error.Forbidden(
                 ErrorCodes.TenantAccessDenied,
+                _l["entity.accessDenied", new { entity = _l.Entity("team") }]
+            );
+        }
+
+        var department = entity.DepartmentNavigation
+            ?? (
+                _departmentRepository is not null
+                    ? await _departmentRepository.GetByIdAsync(entity.DepartmentId, ct)
+                    : null
+            );
+        if (department is null || department.IsDeleted)
+        {
+            if (
+                !await OrganizationBranchScopeHelper.HasTenantWideScopeAsync(
+                    _scopeResolver,
+                    _currentUser,
+                    ct,
+                    entity.TenantId
+                )
+            )
+            {
+                return Error.Forbidden(
+                    ErrorCodes.Forbidden,
+                    _l["entity.accessDenied", new { entity = _l.Entity("team") }]
+                );
+            }
+        }
+        else if (
+            !await OrganizationBranchScopeHelper.CanAccessBranchAsync(
+                _scopeResolver,
+                _currentUser,
+                department.BranchId,
+                ct,
+                entity.TenantId
+            )
+        )
+        {
+            return Error.Forbidden(
+                ErrorCodes.Forbidden,
                 _l["entity.accessDenied", new { entity = _l.Entity("team") }]
             );
         }

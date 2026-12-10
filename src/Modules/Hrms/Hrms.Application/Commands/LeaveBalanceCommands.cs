@@ -32,6 +32,8 @@ public sealed class AdjustLeaveBalanceCommandHandler
     private readonly IHrmsUnitOfWork _uow;
     private readonly IIdEncryptionService _idEncryption;
     private readonly SecureIdMapper _ids;
+    private readonly ICurrentUser? _currentUser;
+    private readonly IOperationalScopeAccessResolver? _scopeResolver;
 
     public AdjustLeaveBalanceCommandHandler(
         ILeaveBalanceRepository balanceRepository,
@@ -39,7 +41,9 @@ public sealed class AdjustLeaveBalanceCommandHandler
         IStaffMemberRepository staffRepository,
         IHrmsUnitOfWork uow,
         IIdEncryptionService idEncryption,
-        SecureIdMapper ids
+        SecureIdMapper ids,
+        ICurrentUser? currentUser = null,
+        IOperationalScopeAccessResolver? scopeResolver = null
     )
     {
         _balanceRepository = balanceRepository;
@@ -48,6 +52,8 @@ public sealed class AdjustLeaveBalanceCommandHandler
         _uow = uow;
         _idEncryption = idEncryption;
         _ids = ids;
+        _currentUser = currentUser;
+        _scopeResolver = scopeResolver;
     }
 
     public async Task<Result<LeaveBalanceMovementResponse>> Handle(
@@ -67,9 +73,19 @@ public sealed class AdjustLeaveBalanceCommandHandler
             return Error.NotFound("StaffNotFound", "Staff member not found.");
         }
 
-        var req = command.Request;
+        var accessError = await HrmsBranchScopeHelper.EnsureCanAccessLoadedStaffAsync(
+            staff,
+            _scopeResolver,
+            _currentUser,
+            ct,
+            "Operational branch scope denies adjusting leave balances for this staff member."
+        );
+        if (accessError is not null)
+        {
+            return accessError;
+        }
 
-        // Idempotency check: prevent duplicate manual balance adjustments
+        var req = command.Request;
         if (!string.IsNullOrWhiteSpace(command.IdempotencyKey))
         {
             var existingMovement = await _movementRepository.GetByIdempotencyKeyAsync(
@@ -142,6 +158,8 @@ public sealed class SetOpeningBalanceCommandHandler
     private readonly IHrmsUnitOfWork _uow;
     private readonly IIdEncryptionService _idEncryption;
     private readonly SecureIdMapper _ids;
+    private readonly ICurrentUser? _currentUser;
+    private readonly IOperationalScopeAccessResolver? _scopeResolver;
 
     public SetOpeningBalanceCommandHandler(
         ILeaveBalanceRepository balanceRepository,
@@ -149,7 +167,9 @@ public sealed class SetOpeningBalanceCommandHandler
         IStaffMemberRepository staffRepository,
         IHrmsUnitOfWork uow,
         IIdEncryptionService idEncryption,
-        SecureIdMapper ids
+        SecureIdMapper ids,
+        ICurrentUser? currentUser = null,
+        IOperationalScopeAccessResolver? scopeResolver = null
     )
     {
         _balanceRepository = balanceRepository;
@@ -158,6 +178,8 @@ public sealed class SetOpeningBalanceCommandHandler
         _uow = uow;
         _idEncryption = idEncryption;
         _ids = ids;
+        _currentUser = currentUser;
+        _scopeResolver = scopeResolver;
     }
 
     public async Task<Result<LeaveBalanceResponse>> Handle(
@@ -175,6 +197,18 @@ public sealed class SetOpeningBalanceCommandHandler
         if (staff is null)
         {
             return Error.NotFound("StaffNotFound", "Staff member not found.");
+        }
+
+        var accessError = await HrmsBranchScopeHelper.EnsureCanAccessLoadedStaffAsync(
+            staff,
+            _scopeResolver,
+            _currentUser,
+            ct,
+            "Operational branch scope denies setting opening leave balances for this staff member."
+        );
+        if (accessError is not null)
+        {
+            return accessError;
         }
 
         var req = command.Request;
@@ -207,150 +241,6 @@ public sealed class SetOpeningBalanceCommandHandler
             AmountDays = req.OpeningBalanceDays,
             BalanceAfter = balance.RemainingDays,
             Reason = req.Reason.Trim(),
-        };
-
-        await _movementRepository.AddAsync(movement, ct);
-        await _uow.SaveChangesAsync(ct);
-
-        var res = balance.ToResponse(_ids);
-        return Result.Success(
-            res with
-            {
-                EmployeeCode = staff.EmployeeCode,
-                StaffFullName = $"{staff.FirstName} {staff.LastName}".Trim(),
-            }
-        );
-    }
-}
-
-public sealed record CalculateAnnualEntitlementCommand(
-    string StaffMemberId,
-    int Year,
-    CalculateEntitlementRequest Request
-) : ICommand<LeaveBalanceResponse>, IRequireFeature, IIdempotentCommand
-{
-    public string RequiredFeatureName => "Hrms.Enabled";
-    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
-}
-
-public sealed class CalculateAnnualEntitlementCommandHandler
-    : IRequestHandler<CalculateAnnualEntitlementCommand, Result<LeaveBalanceResponse>>
-{
-    private readonly ILeaveBalanceRepository _balanceRepository;
-    private readonly ILeaveBalanceMovementRepository _movementRepository;
-    private readonly IStaffMemberRepository _staffRepository;
-    private readonly IStaffPersonalRecordRepository _personalRecordRepository;
-    private readonly IEgyptAnnualLeaveCalculator _calculator;
-    private readonly IHrmsUnitOfWork _uow;
-    private readonly IIdEncryptionService _idEncryption;
-    private readonly SecureIdMapper _ids;
-
-    public CalculateAnnualEntitlementCommandHandler(
-        ILeaveBalanceRepository balanceRepository,
-        ILeaveBalanceMovementRepository movementRepository,
-        IStaffMemberRepository staffRepository,
-        IStaffPersonalRecordRepository personalRecordRepository,
-        IEgyptAnnualLeaveCalculator calculator,
-        IHrmsUnitOfWork uow,
-        IIdEncryptionService idEncryption,
-        SecureIdMapper ids
-    )
-    {
-        _balanceRepository = balanceRepository;
-        _movementRepository = movementRepository;
-        _staffRepository = staffRepository;
-        _personalRecordRepository = personalRecordRepository;
-        _calculator = calculator;
-        _uow = uow;
-        _idEncryption = idEncryption;
-        _ids = ids;
-    }
-
-    public async Task<Result<LeaveBalanceResponse>> Handle(
-        CalculateAnnualEntitlementCommand command,
-        CancellationToken ct
-    )
-    {
-        var staffId = _idEncryption.TryDecrypt(command.StaffMemberId);
-        if (!staffId.HasValue)
-        {
-            return Error.Validation("InvalidStaffId", "Invalid staff member ID.");
-        }
-
-        var staff = await _staffRepository.GetByIdAsync(staffId.Value, ct);
-        if (staff is null)
-        {
-            return Error.NotFound("StaffNotFound", "Staff member not found.");
-        }
-
-        var personalRecord = await _personalRecordRepository.GetByStaffMemberIdAsync(
-            staffId.Value,
-            ct
-        );
-        DateOnly? dob = null;
-        if (personalRecord?.DateOfBirth.HasValue == true)
-        {
-            dob = DateOnly.FromDateTime(personalRecord.DateOfBirth.Value);
-        }
-
-        var hireDateOnly = DateOnly.FromDateTime(staff.HireDate);
-
-        var balance = await _balanceRepository.GetByStaffAndYearAsync(
-            staffId.Value,
-            command.Year,
-            ct
-        );
-        if (balance is null)
-        {
-            balance = new LeaveBalance
-            {
-                Id = Guid.NewGuid(),
-                TenantId = staff.TenantId,
-                StaffMemberId = staffId.Value,
-                LeaveYear = command.Year,
-            };
-            await _balanceRepository.AddAsync(balance, ct);
-        }
-
-        var priorService = command.Request.PriorServiceYears ?? balance.PriorServiceYears;
-        var disability = command.Request.HasVerifiedDisability ?? balance.HasVerifiedDisability;
-        var hazardous = command.Request.IsHazardousLocation ?? balance.IsHazardousLocation;
-        var companyOverride = command.Request.CompanyPolicyDaysOverride
-            ?? balance.CompanyPolicyDaysOverride;
-
-        var calcInput = new AnnualLeaveCalculationInput(
-            HireDate: hireDateOnly,
-            DateOfBirth: dob,
-            LeaveYear: command.Year,
-            PriorServiceYears: priorService,
-            HasVerifiedDisability: disability,
-            IsHazardousLocation: hazardous,
-            CompanyPolicyDaysOverride: companyOverride
-        );
-
-        var calcResult = _calculator.Calculate(calcInput);
-
-        balance.PriorServiceYears = priorService;
-        balance.HasVerifiedDisability = disability;
-        balance.IsHazardousLocation = hazardous;
-        balance.CompanyPolicyDaysOverride = companyOverride;
-        balance.SetEntitlement(
-            calcResult.EntitledDays,
-            calcResult.RuleApplied,
-            calcResult.RequiresReview,
-            calcResult.ReviewReason
-        );
-
-        var movement = new LeaveBalanceMovement
-        {
-            Id = Guid.NewGuid(),
-            TenantId = staff.TenantId,
-            LeaveBalanceId = balance.Id,
-            StaffMemberId = staffId.Value,
-            MovementType = LeaveBalanceMovementType.StatutoryAccrual,
-            AmountDays = calcResult.EntitledDays,
-            BalanceAfter = balance.RemainingDays,
-            Reason = $"Annual entitlement evaluated: {calcResult.RuleApplied}",
         };
 
         await _movementRepository.AddAsync(movement, ct);

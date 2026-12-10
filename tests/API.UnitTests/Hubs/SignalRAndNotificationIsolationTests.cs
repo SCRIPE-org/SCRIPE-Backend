@@ -3,7 +3,15 @@ using API.Extensions;
 using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Constants;
+using Core.Application.DTOs;
+using Core.Application.RowLevelSecurity;
+using Core.Domain.Enums;
+using Core.Domain.RowLevelSecurity;
+using Core.Infrastructure.Database;
 using Core.Infrastructure.Hubs;
+using Core.Infrastructure.Services;
+using Identity.Domain.Entities;
+using Identity.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Connections;
@@ -11,6 +19,7 @@ using Microsoft.AspNetCore.Http.Connections.Features;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.SignalR;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
@@ -95,7 +104,151 @@ public sealed class SignalRAndNotificationIsolationTests
         await notificationService
             .Received(1)
             .GetUnreadCountAsync(userId, tenantId, Arg.Any<CancellationToken>());
+        await groups
+            .Received(1)
+            .AddToGroupAsync(
+                "conn-notif-1",
+                HubGroupNames.ForNotificationUser(tenantId, userId),
+                Arg.Any<CancellationToken>()
+            );
         await caller.Received(1).UnreadCountUpdated(7);
+    }
+
+    [Fact]
+    public async Task NotificationHub_ConnectAndDisconnect_IsolatesGroupsByTenantAndUser()
+    {
+        var userId = Guid.NewGuid();
+        var tenantA = Guid.NewGuid();
+        var tenantB = Guid.NewGuid();
+        var expectedGroupA = HubGroupNames.ForNotificationUser(tenantA, userId);
+        var expectedGroupB = HubGroupNames.ForNotificationUser(tenantB, userId);
+
+        expectedGroupA.Should().NotBe(expectedGroupB);
+        expectedGroupA.Should().Be($"tenant:{tenantA:D}:user:{userId:D}");
+
+        var notificationService = Substitute.For<INotificationService>();
+        var caller = Substitute.For<INotificationHubClient>();
+        var clients = Substitute.For<IHubCallerClients<INotificationHubClient>>();
+        clients.Caller.Returns(caller);
+        var groups = Substitute.For<IGroupManager>();
+
+        var contextItems = new Dictionary<object, object?>();
+        var context = Substitute.For<HubCallerContext>();
+        context.ConnectionId.Returns("conn-notif-iso");
+        context.Items.Returns(contextItems);
+        context.User.Returns(
+            new ClaimsPrincipal(
+                new ClaimsIdentity(
+                    [
+                        new Claim(ClaimTypes.NameIdentifier, userId.ToString()),
+                        new Claim("tenantId", tenantB.ToString()),
+                    ],
+                    "Bearer"
+                )
+            )
+        );
+
+        var currentUser = Substitute.For<ICurrentUser>();
+        currentUser.IsAuthenticated.Returns(true);
+        currentUser.Id.Returns(userId);
+        currentUser.EffectiveTenantId.Returns(tenantA);
+
+        var hub = new NotificationHub(
+            Substitute.For<ILogger<NotificationHub>>(),
+            notificationService,
+            currentUser
+        )
+        {
+            Clients = clients,
+            Groups = groups,
+            Context = context,
+        };
+
+        await hub.OnConnectedAsync();
+        await hub.OnDisconnectedAsync(null);
+
+        await groups
+            .Received(1)
+            .AddToGroupAsync("conn-notif-iso", expectedGroupA, Arg.Any<CancellationToken>());
+        await groups
+            .Received(1)
+            .RemoveFromGroupAsync("conn-notif-iso", expectedGroupA, Arg.Any<CancellationToken>());
+        await groups
+            .DidNotReceive()
+            .AddToGroupAsync("conn-notif-iso", $"user_{userId}", Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task NotificationService_SendAndUnreadCount_UsesTenantIsolatedGroupAndIdentityResolutionRlsScope()
+    {
+        var tenantId = Guid.NewGuid();
+        var adminId = Guid.NewGuid();
+        var dbName = Guid.NewGuid().ToString("N");
+
+        var services = new ServiceCollection();
+        services.AddDbContext<PostgreSqlIdentityDbContext>(o => o.UseInMemoryDatabase(dbName));
+        services.AddSingleton(new DatabaseOptions { Provider = "PostgreSql", Schema = "identity" });
+        services.AddScoped<INotificationDbContext>(sp =>
+            sp.GetRequiredService<PostgreSqlIdentityDbContext>()
+        );
+        var rlsScope = Substitute.For<IRlsElevationScope>();
+        rlsScope
+            .Begin(Arg.Any<RlsElevationReason>(), Arg.Any<string>())
+            .Returns(Substitute.For<IDisposable>());
+        services.AddSingleton(rlsScope);
+
+        await using var provider = services.BuildServiceProvider();
+        await using (var seedScope = provider.CreateAsyncScope())
+        {
+            var db = seedScope.ServiceProvider.GetRequiredService<PostgreSqlIdentityDbContext>();
+            db.Admins.Add(
+                new Admin
+                {
+                    Id = adminId,
+                    TenantId = tenantId,
+                    Username = "notif.operator",
+                    Email = "notif@scripe.test",
+                    PasswordHash = "hash",
+                }
+            );
+            await db.SaveChangesAsync();
+        }
+
+        var groupClient = Substitute.For<INotificationHubClient>();
+        var hubClients = Substitute.For<IHubClients<INotificationHubClient>>();
+        var expectedGroup = HubGroupNames.ForNotificationUser(tenantId, adminId);
+        hubClients.Group(expectedGroup).Returns(groupClient);
+        var hubContext = Substitute.For<IHubContext<NotificationHub, INotificationHubClient>>();
+        hubContext.Clients.Returns(hubClients);
+
+        var idEncryption = Substitute.For<IIdEncryptionService>();
+        idEncryption.Encrypt(Arg.Any<Guid>()).Returns(ci => $"enc:{ci.ArgAt<Guid>(0):N}");
+
+        var service = new NotificationService(
+            provider.GetRequiredService<IServiceScopeFactory>(),
+            hubContext,
+            idEncryption,
+            Substitute.For<ILogger<NotificationService>>()
+        );
+
+        await service.SendAsync(
+            "Security Notice",
+            "Scoped alert",
+            NotificationType.Info,
+            NotificationTarget.User,
+            userId: adminId,
+            tenantId: tenantId
+        );
+
+        hubClients.Received().Group(expectedGroup);
+        await groupClient.Received(1).ReceiveNotification(Arg.Any<NotificationPushDto>());
+        await groupClient.Received(1).UnreadCountUpdated(1);
+
+        var unread = await service.GetUnreadCountAsync(adminId, tenantId, CancellationToken.None);
+        unread.Should().Be(1);
+        rlsScope
+            .Received(1)
+            .Begin(RlsElevationReason.IdentityResolution, "NotificationService.GetUnreadCount");
     }
 
     [Fact]

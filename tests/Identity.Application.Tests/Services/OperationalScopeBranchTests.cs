@@ -1,15 +1,21 @@
 using System.Text.Json;
 using AstraFlow.Assertions;
 using Core.Application.Abstractions;
+using Core.Application.Abstractions.Personnel;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Entities;
+using Core.Infrastructure.Database;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands.IdentityContext;
 using Identity.Domain.Entities;
 using Identity.Domain.Enums;
 using Identity.Domain.Interfaces;
+using Identity.Infrastructure.Persistence;
+using Identity.Infrastructure.Persistence.Repositories;
 using Identity.Infrastructure.Services;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
 using NSubstitute;
 
 namespace Identity.Application.Tests.Services;
@@ -385,8 +391,470 @@ public sealed class OperationalScopeBranchTests
             );
     }
 
-    private OperationalScopeAccessResolver CreateResolver() =>
-        new(_currentUser, _tenants, _admins, _grants, _audit, _staffReader, [_branchVerifier]);
+    [Fact]
+    public async Task HasTenantWideScopeAsync_EnforcesRootNonPatOwnerOverrideAndTenantContextGrant()
+    {
+        var resolver = CreateResolver();
+
+        // 1. Restricted operator with only single-branch grant has branch access, NOT tenant-wide scope
+        _grants
+            .GetActiveForAdminAndTenantAsync(_adminId, _tenantId, Arg.Any<CancellationToken>())
+            .Returns([CreateBranchGrant(_branchA)]);
+        (await resolver.CanAccessBranchAsync(_tenantId, _branchA)).Should().BeTrue();
+        (await resolver.HasTenantWideScopeAsync(_tenantId)).Should().BeFalse();
+
+        // 2. venue.scope.override never grants tenant-wide branch scope
+        _currentUser.HasPermissionForTenant("venue.scope.override", _tenantId).Returns(true);
+        (await resolver.HasTenantWideScopeAsync(_tenantId)).Should().BeFalse();
+
+        // 3. Active TenantContext grant confers tenant-wide scope (unless PAT)
+        _grants
+            .HasActiveTenantContextGrantAsync(_adminId, _tenantId, Arg.Any<CancellationToken>())
+            .Returns(true);
+        (await resolver.HasTenantWideScopeAsync(_tenantId)).Should().BeTrue();
+        _currentUser.IsPersonalAccessToken.Returns(true);
+        (await resolver.HasTenantWideScopeAsync(_tenantId)).Should().BeFalse();
+        _currentUser.IsPersonalAccessToken.Returns(false);
+        _grants
+            .HasActiveTenantContextGrantAsync(_adminId, _tenantId, Arg.Any<CancellationToken>())
+            .Returns(false);
+
+        // 4. Non-PAT, non-membership owner has tenant-wide scope; PAT owner does not
+        _admins
+            .GetProtectedAdminAsync(_tenantId, Arg.Any<CancellationToken>())
+            .Returns(new Admin { Id = _adminId });
+        (await resolver.HasTenantWideScopeAsync(_tenantId)).Should().BeTrue();
+        _currentUser.IsPersonalAccessToken.Returns(true);
+        (await resolver.HasTenantWideScopeAsync(_tenantId)).Should().BeFalse();
+        _currentUser.IsPersonalAccessToken.Returns(false);
+        _admins
+            .GetProtectedAdminAsync(_tenantId, Arg.Any<CancellationToken>())
+            .Returns((Admin?)null);
+
+        // 5. Explicit branches.scope-override permission grants tenant-wide scope
+        _currentUser.HasPermissionForTenant("branches.scope-override", _tenantId).Returns(true);
+        (await resolver.HasTenantWideScopeAsync(_tenantId)).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task CanAccessBranchAsync_PersonalAccessTokenOwner_AndFutureDatedGrant_AreDenied()
+    {
+        _admins
+            .GetProtectedAdminAsync(_tenantId, Arg.Any<CancellationToken>())
+            .Returns(new Admin { Id = _adminId });
+        _currentUser.IsPersonalAccessToken.Returns(true);
+        var resolver = CreateResolver();
+
+        (await resolver.CanAccessBranchAsync(_tenantId, _branchA)).Should().BeFalse();
+
+        _admins
+            .GetProtectedAdminAsync(_tenantId, Arg.Any<CancellationToken>())
+            .Returns((Admin?)null);
+        _currentUser.IsPersonalAccessToken.Returns(false);
+
+        var futureGrant = new OperationalScopeGrant
+        {
+            AdminId = _adminId,
+            TenantId = _tenantId,
+            TargetKind = OperationalScopeTargetKind.Branch,
+            TargetId = _branchA,
+            GrantedAt = DateTime.UtcNow.AddMinutes(10),
+        };
+        _grants
+            .GetActiveForAdminAndTenantAsync(_adminId, _tenantId, Arg.Any<CancellationToken>())
+            .Returns([futureGrant]);
+
+        (await resolver.CanAccessBranchAsync(_tenantId, _branchA)).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task GetAccessibleBranchIdsAsync_PrefersPersonnelDirectoryReaderOverStaffReader()
+    {
+        var personnelReader = Substitute.For<IPersonnelDirectoryReader>();
+        personnelReader
+            .GetAssignedOrganizationUnitIdsForUserAsync(
+                _tenantId,
+                _adminId,
+                Arg.Any<CancellationToken>()
+            )
+            .Returns([_branchB]);
+        _staffReader
+            .GetAssignedOrganizationUnitIdsForUserAsync(
+                _tenantId,
+                _adminId,
+                Arg.Any<CancellationToken>()
+            )
+            .Returns([_branchA]);
+        _branchVerifier
+            .VerifyAsync(_tenantId, "Branch", _branchB, Arg.Any<CancellationToken>())
+            .Returns(new OperationalScopeTargetOwnershipResult(true, TargetCoordinates: null));
+
+        var resolver = CreateResolver(personnelReader);
+        var accessible = await resolver.GetAccessibleBranchIdsAsync(
+            _tenantId,
+            [_branchA, _branchB]
+        );
+
+        accessible.Should().BeEquivalentTo([_branchB]);
+        await _staffReader
+            .DidNotReceive()
+            .GetAssignedOrganizationUnitIdsForUserAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<Guid>(),
+                Arg.Any<CancellationToken>()
+            );
+    }
+
+    [Fact]
+    public async Task OperationalScopeGrantRepository_And_AdminReader_ExcludeFutureDatedRevokedAndDeletedGrants()
+    {
+        using var conn = new SqliteConnection("DataSource=:memory:");
+        await conn.OpenAsync();
+
+        var options = new DbContextOptionsBuilder<SqlServerIdentityDbContext>()
+            .UseSqlite(conn)
+            .Options;
+        var tenantUser = Substitute.For<ICurrentUser>();
+        tenantUser.TenantId.Returns((Guid?)_tenantId);
+
+        await using var db = new SqlServerIdentityDbContext(
+            options,
+            new DatabaseOptions { Provider = "SqlServer" },
+            tenantUser
+        );
+        await db.Database.EnsureCreatedAsync();
+
+        var now = DateTime.UtcNow;
+        var tenant = CreateTenant(_tenantId, VenueOperatorScopeMode.Restricted);
+        var role = new Role
+        {
+            Id = Guid.NewGuid(),
+            TenantId = _tenantId,
+            Code = "BRANCH_OP",
+            NameEn = "Branch Operator",
+            NameAr = "Branch Operator",
+            IsActive = true,
+        };
+        var perm = new Permission
+        {
+            Id = Guid.NewGuid(),
+            Resource = "hrms.leave",
+            Action = "approve",
+            NameEn = "Approve Leave",
+            NameAr = "Approve Leave",
+        };
+        var rolePerm = new RolePermission
+        {
+            Id = Guid.NewGuid(),
+            RoleId = role.Id,
+            PermissionId = perm.Id,
+            IsActive = true,
+        };
+        var adminActiveGrant = new Admin
+        {
+            Id = Guid.NewGuid(),
+            TenantId = _tenantId,
+            Username = "active.op",
+            Email = "active@corp.test",
+            PasswordHash = "x",
+            IsActive = true,
+        };
+        var adminFutureGrant = new Admin
+        {
+            Id = Guid.NewGuid(),
+            TenantId = _tenantId,
+            Username = "future.op",
+            Email = "future@corp.test",
+            PasswordHash = "x",
+            IsActive = true,
+        };
+
+        var adminRevokedGrant = new Admin
+        {
+            Id = Guid.NewGuid(),
+            TenantId = _tenantId,
+            Username = "revoked.op",
+            Email = "revoked@corp.test",
+            PasswordHash = "x",
+            IsActive = true,
+        };
+        var adminDeletedGrant = new Admin
+        {
+            Id = Guid.NewGuid(),
+            TenantId = _tenantId,
+            Username = "deleted.op",
+            Email = "deleted@corp.test",
+            PasswordHash = "x",
+            IsActive = true,
+        };
+
+        db.Tenants.Add(tenant);
+        db.Permissions.Add(perm);
+        db.Roles.Add(role);
+        db.RolePermissions.Add(rolePerm);
+        db.Admins.AddRange(
+            adminActiveGrant,
+            adminFutureGrant,
+            adminRevokedGrant,
+            adminDeletedGrant
+        );
+        db.AdminRoles.AddRange(
+            new AdminRole
+            {
+                Id = Guid.NewGuid(),
+                AdminId = adminActiveGrant.Id,
+                RoleId = role.Id,
+                TenantId = _tenantId,
+                IsActive = true,
+            },
+            new AdminRole
+            {
+                Id = Guid.NewGuid(),
+                AdminId = adminFutureGrant.Id,
+                RoleId = role.Id,
+                TenantId = _tenantId,
+                IsActive = true,
+            },
+            new AdminRole
+            {
+                Id = Guid.NewGuid(),
+                AdminId = adminRevokedGrant.Id,
+                RoleId = role.Id,
+                TenantId = _tenantId,
+                IsActive = true,
+            },
+            new AdminRole
+            {
+                Id = Guid.NewGuid(),
+                AdminId = adminDeletedGrant.Id,
+                RoleId = role.Id,
+                TenantId = _tenantId,
+                IsActive = true,
+            }
+        );
+        db.OperationalScopeGrants.AddRange(
+            new OperationalScopeGrant
+            {
+                Id = Guid.NewGuid(),
+                AdminId = adminActiveGrant.Id,
+                TenantId = _tenantId,
+                TargetKind = OperationalScopeTargetKind.Branch,
+                TargetId = _branchA,
+                GrantedAt = now.AddMinutes(-5),
+                GrantedByAdminId = Guid.NewGuid(),
+            },
+            new OperationalScopeGrant
+            {
+                Id = Guid.NewGuid(),
+                AdminId = adminActiveGrant.Id,
+                TenantId = _tenantId,
+                TargetKind = OperationalScopeTargetKind.Branch,
+                TargetId = _branchB,
+                GrantedAt = now.AddMinutes(10),
+                GrantedByAdminId = Guid.NewGuid(),
+            },
+            new OperationalScopeGrant
+            {
+                Id = Guid.NewGuid(),
+                AdminId = adminActiveGrant.Id,
+                TenantId = _tenantId,
+                TargetKind = OperationalScopeTargetKind.Branch,
+                TargetId = Guid.NewGuid(),
+                GrantedAt = now.AddMinutes(-10),
+                IsRevoked = true,
+                GrantedByAdminId = Guid.NewGuid(),
+            },
+            new OperationalScopeGrant
+            {
+                Id = Guid.NewGuid(),
+                AdminId = adminActiveGrant.Id,
+                TenantId = _tenantId,
+                TargetKind = OperationalScopeTargetKind.Branch,
+                TargetId = Guid.NewGuid(),
+                GrantedAt = now.AddMinutes(-10),
+                IsDeleted = true,
+                GrantedByAdminId = Guid.NewGuid(),
+            },
+            new OperationalScopeGrant
+            {
+                Id = Guid.NewGuid(),
+                AdminId = adminActiveGrant.Id,
+                TenantId = _tenantId,
+                TargetKind = OperationalScopeTargetKind.Branch,
+                TargetId = Guid.NewGuid(),
+                GrantedAt = now.AddMinutes(-10),
+                ExpiresAt = now.AddMinutes(-1),
+                GrantedByAdminId = Guid.NewGuid(),
+            },
+            new OperationalScopeGrant
+            {
+                Id = Guid.NewGuid(),
+                AdminId = adminFutureGrant.Id,
+                TenantId = _tenantId,
+                TargetKind = OperationalScopeTargetKind.Branch,
+                TargetId = _branchA,
+                GrantedAt = now.AddMinutes(10),
+                GrantedByAdminId = Guid.NewGuid(),
+            },
+            new OperationalScopeGrant
+            {
+                Id = Guid.NewGuid(),
+                AdminId = adminRevokedGrant.Id,
+                TenantId = _tenantId,
+                TargetKind = OperationalScopeTargetKind.Branch,
+                TargetId = _branchA,
+                GrantedAt = now.AddMinutes(-5),
+                IsRevoked = true,
+                GrantedByAdminId = Guid.NewGuid(),
+            },
+            new OperationalScopeGrant
+            {
+                Id = Guid.NewGuid(),
+                AdminId = adminDeletedGrant.Id,
+                TenantId = _tenantId,
+                TargetKind = OperationalScopeTargetKind.Branch,
+                TargetId = _branchA,
+                GrantedAt = now.AddMinutes(-5),
+                IsDeleted = true,
+                GrantedByAdminId = Guid.NewGuid(),
+            }
+        );
+        await db.SaveChangesAsync();
+
+        var repo = new OperationalScopeGrantRepository(db);
+        var activeGrants = await repo.GetActiveForAdminAndTenantAsync(
+            adminActiveGrant.Id,
+            _tenantId
+        );
+        activeGrants.Should().ContainSingle();
+        activeGrants[0].TargetId.Should().Be(_branchA);
+
+        var adminReader = new AdminReader(Substitute.For<IAdminRepository>(), db);
+        var branchAdmins = await adminReader.GetAdminsWithPermissionAsync(
+            _tenantId,
+            "hrms.leave.approve",
+            _branchA
+        );
+        branchAdmins.Select(a => a.AdminId).Should().BeEquivalentTo([adminActiveGrant.Id]);
+    }
+
+    [Fact]
+    public async Task GetAccessibleBranchIdsAsync_FallsBackToStaffReader_WhenCompositePersonnelReaderHasNoRegisteredSources()
+    {
+        var tenant = CreateTenant(_tenantId, VenueOperatorScopeMode.Restricted);
+        _tenants.GetByIdWithSettingsAsync(_tenantId, Arg.Any<CancellationToken>()).Returns(tenant);
+        _grants
+            .GetActiveForAdminAndTenantAsync(_adminId, _tenantId, Arg.Any<CancellationToken>())
+            .Returns(Array.Empty<OperationalScopeGrant>());
+        _staffReader
+            .GetAssignedOrganizationUnitIdsForUserAsync(
+                _tenantId,
+                _adminId,
+                Arg.Any<CancellationToken>()
+            )
+            .Returns([_branchA]);
+        _branchVerifier
+            .VerifyAsync(_tenantId, "Branch", _branchA, Arg.Any<CancellationToken>())
+            .Returns(new OperationalScopeTargetOwnershipResult(true, TargetCoordinates: null));
+
+        var emptySources = Array.Empty<IPersonnelDirectorySource>();
+        var compositeReader = new Core.Application.Services.CompositePersonnelDirectoryReader(
+            emptySources,
+            Substitute.For<IFeatureChecker>()
+        );
+        var resolver = CreateResolver(compositeReader, emptySources);
+
+        var accessible = await resolver.GetAccessibleBranchIdsAsync(
+            _tenantId,
+            [_branchA, _branchB]
+        );
+
+        accessible.Should().BeEquivalentTo([_branchA]);
+        await _staffReader
+            .Received(1)
+            .GetAssignedOrganizationUnitIdsForUserAsync(
+                _tenantId,
+                _adminId,
+                Arg.Any<CancellationToken>()
+            );
+    }
+
+    [Fact]
+    public async Task GetAccessibleBranchIdsAsync_DoesNotFallBackToStaffReader_WhenPersonnelSourcesExistAndHrmsDisabled()
+    {
+        var tenant = CreateTenant(_tenantId, VenueOperatorScopeMode.Restricted);
+        _tenants.GetByIdWithSettingsAsync(_tenantId, Arg.Any<CancellationToken>()).Returns(tenant);
+        _grants
+            .GetActiveForAdminAndTenantAsync(_adminId, _tenantId, Arg.Any<CancellationToken>())
+            .Returns(Array.Empty<OperationalScopeGrant>());
+        _staffReader
+            .GetAssignedOrganizationUnitIdsForUserAsync(
+                _tenantId,
+                _adminId,
+                Arg.Any<CancellationToken>()
+            )
+            .Returns([_branchA]);
+
+        var hrmsSource = Substitute.For<IPersonnelDirectorySource>();
+        hrmsSource.Source.Returns(PersonnelSource.Hrms);
+        hrmsSource.RequiredFeatureFlag.Returns("Hrms.Enabled");
+        hrmsSource
+            .GetAssignedOrganizationUnitIdsForUserAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<Guid>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns([_branchA]);
+
+        var featureChecker = Substitute.For<IFeatureChecker>();
+        featureChecker
+            .IsEnabledAsync(_tenantId, "Hrms.Enabled", Arg.Any<CancellationToken>())
+            .Returns(false);
+
+        IPersonnelDirectorySource[] sources = [hrmsSource];
+        var compositeReader = new Core.Application.Services.CompositePersonnelDirectoryReader(
+            sources,
+            featureChecker
+        );
+        var resolver = CreateResolver(compositeReader, sources);
+
+        var accessible = await resolver.GetAccessibleBranchIdsAsync(
+            _tenantId,
+            [_branchA, _branchB]
+        );
+
+        accessible.Should().BeEmpty();
+        await _staffReader
+            .DidNotReceive()
+            .GetAssignedOrganizationUnitIdsForUserAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<Guid>(),
+                Arg.Any<CancellationToken>()
+            );
+        await hrmsSource
+            .DidNotReceive()
+            .GetAssignedOrganizationUnitIdsForUserAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<Guid>(),
+                Arg.Any<CancellationToken>()
+            );
+    }
+
+    private OperationalScopeAccessResolver CreateResolver(
+        IPersonnelDirectoryReader? personnelReader = null,
+        IEnumerable<IPersonnelDirectorySource>? personnelSources = null
+    ) =>
+        new(
+            _currentUser,
+            _tenants,
+            _admins,
+            _grants,
+            _audit,
+            _staffReader,
+            [_branchVerifier],
+            personnelReader,
+            personnelSources
+        );
 
     private OperationalScopeGrant CreateBranchGrant(
         Guid branchId,

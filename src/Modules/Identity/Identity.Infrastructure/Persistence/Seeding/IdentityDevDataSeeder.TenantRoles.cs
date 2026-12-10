@@ -43,12 +43,25 @@ public partial class IdentityDevDataSeeder
         }
 
         // Assign all tenant-eligible permissions to Tenant Super Admin role (idempotently)
-        var existingSuperRolePermIds = await context
+        var existingSuperRolePerms = await context
             .RolePermissions.IgnoreQueryFilters()
             .Where(rp => rp.RoleId == superRole.Id)
-            .Select(rp => rp.PermissionId)
             .ToListAsync(ct);
-        var existingSuperRolePermSet = existingSuperRolePermIds.ToHashSet();
+        var existingSuperRolePermSet = existingSuperRolePerms.Select(rp => rp.PermissionId).ToHashSet();
+
+        var backfilledSuperScope = false;
+        foreach (var rp in existingSuperRolePerms)
+        {
+            if (string.IsNullOrWhiteSpace(rp.RecordScope))
+            {
+                rp.RecordScope = "tenant_all";
+                backfilledSuperScope = true;
+            }
+        }
+        if (backfilledSuperScope)
+        {
+            await context.SaveChangesAsync(ct);
+        }
 
         var missingSuperRolePerms = tenantEligiblePerms
             .Where(p => !existingSuperRolePermSet.Contains(p.Id))
@@ -60,17 +73,14 @@ public partial class IdentityDevDataSeeder
                 RoleId = superRole.Id,
                 PermissionId = p.Id,
                 ScopeOverride = "own_tenant",
+                RecordScope = "tenant_all",
                 RestrictedFieldsJson = "[]",
                 IsActive = true,
                 CreatedAt = DateTime.UtcNow.AddMonths(-10),
             })
             .ToList();
 
-        if (missingSuperRolePerms.Count > 0)
-        {
-            await context.RolePermissions.AddRangeAsync(missingSuperRolePerms, ct);
-            await context.SaveChangesAsync(ct);
-        }
+        await AddRolePermissionsRespectingLockAsync(context, superRole, missingSuperRolePerms, ct);
 
         var venueMgrCode = $"T_{tc.Code}_VM";
         var venueMgrRole = await context
@@ -130,11 +140,49 @@ public partial class IdentityDevDataSeeder
             })
             .ToList();
 
-        if (missingVenueRolePerms.Count > 0)
-        {
-            await context.RolePermissions.AddRangeAsync(missingVenueRolePerms, ct);
-            await context.SaveChangesAsync(ct);
-        }
+        await AddRolePermissionsRespectingLockAsync(
+            context,
+            venueMgrRole,
+            missingVenueRolePerms,
+            ct
+        );
         return (superRole.Id, venueMgrRole.Id);
+    }
+
+    private static async Task AddRolePermissionsRespectingLockAsync(
+        IdentityDbContext context,
+        Role role,
+        List<RolePermission> missingRolePerms,
+        CancellationToken ct
+    )
+    {
+        if (missingRolePerms.Count == 0)
+        {
+            return;
+        }
+
+        var isInMemory =
+            context.Database.ProviderName?.EndsWith("InMemory", StringComparison.OrdinalIgnoreCase)
+            == true;
+        var wasLocked = role.IsPermissionLocked;
+        if (wasLocked)
+        {
+            await SetScripeRoleLockAsync(context, role.Id, false, isInMemory, ct);
+        }
+
+        try
+        {
+            await context.RolePermissions.AddRangeAsync(missingRolePerms, ct);
+            await context.SaveChangesAsync(ct);
+            context.ChangeTracker.Clear();
+        }
+        finally
+        {
+            if (wasLocked)
+            {
+                await SetScripeRoleLockAsync(context, role.Id, true, isInMemory, ct);
+                context.ChangeTracker.Clear();
+            }
+        }
     }
 }

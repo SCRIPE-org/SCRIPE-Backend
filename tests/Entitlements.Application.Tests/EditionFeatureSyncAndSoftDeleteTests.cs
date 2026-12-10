@@ -152,18 +152,8 @@ public sealed class EditionFeatureSyncAndSoftDeleteTests
             .ContainKey("Venue.Enabled")
             .WhoseValue.Should()
             .Be("true");
-        publishedEvents
-            .Last()
-            .EffectiveFeatures.Should()
-            .ContainKey("CatalogPricing.Enabled")
-            .WhoseValue.Should()
-            .Be("true");
-        publishedEvents
-            .Last()
-            .EffectiveFeatures.Should()
-            .ContainKey("Finance.Enabled")
-            .WhoseValue.Should()
-            .Be("true");
+        publishedEvents.Last().EffectiveFeatures.Should().NotContainKey("CatalogPricing.Enabled");
+        publishedEvents.Last().EffectiveFeatures.Should().NotContainKey("Finance.Enabled");
 
         // 2. Soft-delete EditionFeature via RemoveEditionFeatureCommandHandler
         await using (var ctx2 = harness.CreateContext(Guid.Empty))
@@ -483,7 +473,7 @@ public sealed class EditionFeatureSyncAndSoftDeleteTests
         }
 
         snapshot.EffectiveFeatures["Venue.Enabled"].Should().Be("true");
-        snapshot.EffectiveFeatures["CatalogPricing.Enabled"].Should().Be("true");
+        snapshot.EffectiveFeatures["CatalogPricing.Enabled"].Should().Be("false");
         snapshot.EffectiveFeatures["Finance.Enabled"].Should().Be("false");
         snapshot.EffectiveFeatures["Marketing.Badge"].Should().Be("false");
     }
@@ -830,7 +820,145 @@ public sealed class EditionFeatureSyncAndSoftDeleteTests
         captured.EditionName.Should().Be("starter");
         captured.EffectiveFeatures["CRM.Enabled"].Should().Be("true");
         captured.EffectiveFeatures["Venue.Enabled"].Should().Be("true");
-        captured.EffectiveFeatures["CatalogPricing.Enabled"].Should().Be("true");
+        captured.EffectiveFeatures.Should().NotContainKey("CatalogPricing.Enabled");
         captured.EffectiveFeatures["Finance.Enabled"].Should().Be("false");
+    }
+
+    [Fact]
+    public async Task EffectiveFeatureMapBuilder_And_FeatureChecker_DoNotEnableCatalogPricingOrFinance_WhenOnlyVenueIsEnabled()
+    {
+        var tenantId = Guid.NewGuid();
+        var allFeatures = new List<Feature>
+        {
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Name = "Venue.Enabled",
+                Module = "Venue",
+                ValueType = FeatureValueType.Boolean,
+                DefaultValue = "false",
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Name = "CatalogPricing.Enabled",
+                Module = "CatalogPricing",
+                ValueType = FeatureValueType.Boolean,
+                DefaultValue = "false",
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Name = "CatalogPricing.DynamicRules.Enabled",
+                Module = "CatalogPricing",
+                ValueType = FeatureValueType.Boolean,
+                DefaultValue = "false",
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Name = "CatalogPricing.TaxesDiscounts.Enabled",
+                Module = "CatalogPricing",
+                ValueType = FeatureValueType.Boolean,
+                DefaultValue = "false",
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Name = "Finance.Enabled",
+                Module = "Finance",
+                ValueType = FeatureValueType.Boolean,
+                DefaultValue = "false",
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Name = "Finance.OnlineGateways.Enabled",
+                Module = "Finance",
+                ValueType = FeatureValueType.Boolean,
+                DefaultValue = "false",
+            },
+        };
+
+        var venueFeature = allFeatures[0];
+        var edition = new Edition
+        {
+            Id = Guid.NewGuid(),
+            Name = "venue-only-edition",
+            Features =
+            [
+                new EditionFeature
+                {
+                    Id = Guid.NewGuid(),
+                    FeatureId = venueFeature.Id,
+                    Feature = venueFeature,
+                    Value = "true",
+                    IsActive = true,
+                },
+            ],
+        };
+
+        var directMap = EffectiveFeatureMapBuilder.Build(edition, allFeatures: allFeatures);
+        directMap["Venue.Enabled"].Should().Be("true");
+        directMap["CatalogPricing.Enabled"].Should().Be("false");
+        directMap["CatalogPricing.DynamicRules.Enabled"].Should().Be("false");
+        directMap["CatalogPricing.TaxesDiscounts.Enabled"].Should().Be("false");
+        directMap["Finance.Enabled"].Should().Be("false");
+        directMap["Finance.OnlineGateways.Enabled"].Should().Be("false");
+
+        var baseSub = new TenantSubscription
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            EditionId = edition.Id,
+            Edition = edition,
+            Type = SubscriptionType.Monthly,
+            Status = SubscriptionStatus.Active,
+            StartDate = DateTime.UtcNow.AddDays(-1),
+        };
+
+        var subRepo = Substitute.For<ISubscriptionRepository>();
+        subRepo.GetActiveForTenantAsync(tenantId, Arg.Any<CancellationToken>()).Returns([baseSub]);
+        var editionRepo = Substitute.For<IEditionRepository>();
+        editionRepo.GetWithFeaturesAsync(edition.Id, Arg.Any<CancellationToken>()).Returns(edition);
+        var overrideRepo = Substitute.For<IFeatureOverrideRepository>();
+        overrideRepo.GetByTenantAsync(tenantId, Arg.Any<CancellationToken>()).Returns([]);
+        var featureRepo = Substitute.For<IFeatureRepository>();
+        featureRepo.GetAllActiveAsync(Arg.Any<CancellationToken>()).Returns(allFeatures);
+        featureRepo.GetAllAsync(Arg.Any<CancellationToken>()).Returns(allFeatures);
+
+        using var memCache = new MemoryCache(new MemoryCacheOptions());
+        var cache = new FeatureCache(memCache, NullLogger<FeatureCache>.Instance);
+        var sp = new ServiceCollection()
+            .AddScoped(_ => featureRepo)
+            .AddScoped(_ => overrideRepo)
+            .AddScoped(_ => subRepo)
+            .BuildServiceProvider();
+        var checker = new FeatureChecker(cache, sp, NullLogger<FeatureChecker>.Instance);
+
+        var snapshot = await EffectiveFeatureMapBuilder.BuildTenantEffectiveFeaturesAsync(
+            tenantId,
+            subRepo,
+            editionRepo,
+            overrideRepo,
+            featureRepo
+        );
+
+        snapshot.EffectiveFeatures["Venue.Enabled"].Should().Be("true");
+        foreach (
+            var commercialFlag in new[]
+            {
+                "CatalogPricing.Enabled",
+                "CatalogPricing.DynamicRules.Enabled",
+                "CatalogPricing.TaxesDiscounts.Enabled",
+                "Finance.Enabled",
+                "Finance.OnlineGateways.Enabled",
+            }
+        )
+        {
+            snapshot.EffectiveFeatures[commercialFlag].Should().Be("false");
+            (await checker.IsEnabledAsync(tenantId, commercialFlag)).Should().BeFalse();
+        }
+        (await checker.IsEnabledAsync(tenantId, "Venue.Enabled")).Should().BeTrue();
     }
 }

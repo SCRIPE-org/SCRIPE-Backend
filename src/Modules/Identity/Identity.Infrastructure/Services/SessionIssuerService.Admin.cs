@@ -120,6 +120,12 @@ public sealed partial class SessionIssuerService
             tokenData.PermissionScopes,
             tokenData.IsSystemProtectedAdmin
         );
+        _permissionCache.PrimeRecordScopesAndGrants(
+            admin.Id,
+            tokenData.PermissionRecordScopes,
+            tokenData.BoundGrants,
+            admin.NearestDelegationBoundaryUtc
+        );
 
         var accessMinutes = ResolveAccessTokenMinutes(policy.Session);
         var accessToken = _jwtService.GenerateAdminToken(

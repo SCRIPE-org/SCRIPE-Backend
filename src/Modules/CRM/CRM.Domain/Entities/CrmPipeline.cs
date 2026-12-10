@@ -1,5 +1,6 @@
 using Core.Domain.Abstractions;
 using Core.Domain.Primitives;
+using CRM.Domain.Enums;
 
 namespace CRM.Domain.Entities;
 
@@ -52,6 +53,12 @@ public class CrmPipeline : AuditableEntity<Guid>, ITenantAwareEntity, IConcurren
     /// Indicates whether this pipeline is the active default for its entity type.
     /// </summary>
     public bool IsDefault { get; set; } = true;
+
+    /// <summary>
+    /// Access boundary mode (<see cref="CrmPipelineAccessMode.Standard"/> or <see cref="CrmPipelineAccessMode.Restricted"/>).
+    /// Restricted pipelines enforce an independent mandatory ACL gate even for tenant-wide readers (Option D Section 2B).
+    /// </summary>
+    public CrmPipelineAccessMode AccessMode { get; set; } = CrmPipelineAccessMode.Standard;
 
     /// <summary>
     /// Optional JSON dictionary of pipeline-level metadata properties.

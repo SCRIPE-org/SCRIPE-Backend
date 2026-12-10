@@ -1,4 +1,7 @@
 using Core.Application.Abstractions;
+using Core.Application.RowLevelSecurity;
+using Core.Domain.RowLevelSecurity;
+using Core.Infrastructure.RowLevelSecurity;
 using Microsoft.EntityFrameworkCore;
 using OrganizationCore.Infrastructure.Persistence;
 
@@ -11,13 +14,18 @@ namespace OrganizationCore.Infrastructure.Services;
 public sealed class OrganizationBranchOwnershipVerifier : IOperationalScopeTargetOwnershipVerifier
 {
     private readonly OrganizationCoreDbContext _db;
+    private readonly IRlsElevationScope? _rlsElevation;
 
     /// <summary>
     /// Initializes a new instance of <see cref="OrganizationBranchOwnershipVerifier"/>.
     /// </summary>
-    public OrganizationBranchOwnershipVerifier(OrganizationCoreDbContext db)
+    public OrganizationBranchOwnershipVerifier(
+        OrganizationCoreDbContext db,
+        IRlsElevationScope? rlsElevation = null
+    )
     {
         _db = db;
+        _rlsElevation = rlsElevation;
     }
 
     /// <inheritdoc />
@@ -32,6 +40,15 @@ public sealed class OrganizationBranchOwnershipVerifier : IOperationalScopeTarge
         {
             return null;
         }
+
+        using var rlsScope = _rlsElevation?.Begin(
+            RlsElevationReason.IdentityResolution,
+            "OrganizationBranchOwnershipVerifier.Verify"
+        )
+            ?? RlsElevationScope.BeginAmbient(
+                RlsElevationReason.IdentityResolution,
+                "OrganizationBranchOwnershipVerifier.Verify"
+            );
 
         var owned = await _db
             .Branches.IgnoreQueryFilters()

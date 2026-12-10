@@ -140,6 +140,38 @@ public class CrmTenantSettings : AuditableEntity<Guid>, ITenantAwareEntity, ICon
     /// </summary>
     public string CardDensity { get; set; } = "Comfortable";
 
+    // --- Domain 5: Organization-Wide Record Visibility Defaults (Option D) ---
+
+    /// <summary>
+    /// Default intra-tenant record visibility scope for Leads when a role permission leaves RecordScope unspecified.
+    /// </summary>
+    public string LeadVisibilityDefault { get; set; } = "own";
+
+    /// <summary>
+    /// Default intra-tenant record visibility scope for Opportunities when a role permission leaves RecordScope unspecified.
+    /// </summary>
+    public string OpportunityVisibilityDefault { get; set; } = "own";
+
+    /// <summary>
+    /// Default intra-tenant record visibility scope for Accounts when a role permission leaves RecordScope unspecified.
+    /// </summary>
+    public string AccountVisibilityDefault { get; set; } = "team";
+
+    /// <summary>
+    /// Default intra-tenant record visibility scope for Contacts when a role permission leaves RecordScope unspecified.
+    /// </summary>
+    public string ContactVisibilityDefault { get; set; } = "team";
+
+    /// <summary>
+    /// Default intra-tenant record visibility scope for Sales Activities when a role permission leaves RecordScope unspecified.
+    /// </summary>
+    public string ActivityVisibilityDefault { get; set; } = "team";
+
+    /// <summary>
+    /// Optional default inbound commercial team ID assigned to newly ingested public/contact-sales leads.
+    /// </summary>
+    public Guid? DefaultInboundTeamId { get; set; }
+
     /// <summary>
     /// Portable optimistic concurrency token across PostgreSQL, SQL Server, and Oracle.
     /// </summary>

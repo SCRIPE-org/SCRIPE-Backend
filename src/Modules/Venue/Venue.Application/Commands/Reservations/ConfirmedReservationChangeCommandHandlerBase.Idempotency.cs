@@ -108,6 +108,9 @@ public abstract partial class ConfirmedReservationChangeCommandHandlerBase
         CancellationToken ct
     )
     {
+        if (_priceSnapshots is null)
+            return;
+
         try
         {
             var result = await _priceSnapshots.MarkBoundAsync(

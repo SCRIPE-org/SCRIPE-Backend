@@ -1,5 +1,6 @@
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
+using Core.Application.Abstractions.Commercial;
 using Core.Application.Common;
 using Core.Domain.Enums;
 using CRM.Application.DTOs.Settings;
@@ -34,6 +35,8 @@ public sealed class GetCrmSettingsQueryHandler
     private readonly ICrmSettingsRepository _settingsRepository;
     private readonly ICurrentUser _currentUser;
     private readonly ICurrencyExchangeService? _currencyExchangeService;
+    private readonly ICommercialCapabilityResolver? _capabilityResolver;
+    private readonly IIdEncryptionService? _idEncryption;
 
     /// <summary>
     /// Initializes a new instance of GetCrmSettingsQueryHandler.
@@ -41,12 +44,16 @@ public sealed class GetCrmSettingsQueryHandler
     public GetCrmSettingsQueryHandler(
         ICrmSettingsRepository settingsRepository,
         ICurrentUser currentUser,
-        ICurrencyExchangeService? currencyExchangeService = null
+        ICurrencyExchangeService? currencyExchangeService = null,
+        ICommercialCapabilityResolver? capabilityResolver = null,
+        IIdEncryptionService? idEncryption = null
     )
     {
         _settingsRepository = settingsRepository;
         _currentUser = currentUser;
         _currencyExchangeService = currencyExchangeService;
+        _capabilityResolver = capabilityResolver;
+        _idEncryption = idEncryption;
     }
 
     /// <summary>
@@ -90,7 +97,15 @@ public sealed class GetCrmSettingsQueryHandler
             ct
         );
 
-        return await BuildResponseAsync(tenantSettings, userPrefs, _currencyExchangeService);
+        return await BuildResponseAsync(
+            tenantSettings,
+            userPrefs,
+            _currencyExchangeService,
+            _capabilityResolver,
+            tenantId.Value,
+            ct,
+            _idEncryption
+        );
     }
 
     /// <summary>
@@ -100,7 +115,11 @@ public sealed class GetCrmSettingsQueryHandler
     public static async Task<CrmSettingsResponseDto> BuildResponseAsync(
         CrmTenantSettings tenantSettings,
         CrmUserPreferenceSettings userPrefs,
-        ICurrencyExchangeService? currencyExchangeService
+        ICurrencyExchangeService? currencyExchangeService,
+        ICommercialCapabilityResolver? capabilityResolver = null,
+        Guid? tenantId = null,
+        CancellationToken ct = default,
+        IIdEncryptionService? idEncryption = null
     )
     {
         var rates = new Dictionary<string, decimal>(
@@ -169,7 +188,19 @@ public sealed class GetCrmSettingsQueryHandler
             ),
             DefaultDealViewMode: tenantSettings.DefaultDealViewMode,
             DefaultPipelineCode: tenantSettings.DefaultPipelineCode,
-            CardDensity: tenantSettings.CardDensity
+            CardDensity: tenantSettings.CardDensity,
+            LeadVisibilityDefault: tenantSettings.LeadVisibilityDefault,
+            OpportunityVisibilityDefault: tenantSettings.OpportunityVisibilityDefault,
+            AccountVisibilityDefault: tenantSettings.AccountVisibilityDefault,
+            ContactVisibilityDefault: tenantSettings.ContactVisibilityDefault,
+            ActivityVisibilityDefault: tenantSettings.ActivityVisibilityDefault,
+            DefaultInboundTeamId: tenantSettings.DefaultInboundTeamId.HasValue
+                ? (
+                    idEncryption is not null
+                        ? idEncryption.Encrypt(tenantSettings.DefaultInboundTeamId.Value)
+                        : tenantSettings.DefaultInboundTeamId.Value.ToString()
+                )
+                : null
         );
 
         var userDto = new CrmUserPreferencesDto(
@@ -195,6 +226,14 @@ public sealed class GetCrmSettingsQueryHandler
             ? userPrefs.CardDensity
             : tenantSettings.CardDensity;
 
+        var resolvedTenantId = tenantId ?? tenantSettings.TenantId ?? Guid.Empty;
+        var isSportsCoreAvailable = false;
+        if (capabilityResolver is not null && resolvedTenantId != Guid.Empty)
+        {
+            var capabilities = await capabilityResolver.ResolveAsync(resolvedTenantId, ct);
+            isSportsCoreAvailable = capabilities.CanUseSportsCore;
+        }
+
         return new CrmSettingsResponseDto(
             EffectiveBaseCurrencyCode: effectiveCurrency,
             EffectiveAutoConvertToBase: effectiveAutoConvert,
@@ -205,7 +244,8 @@ public sealed class GetCrmSettingsQueryHandler
             LastRateUpdatedAtUtc: lastUpdated,
             EffectiveDealViewMode: effectiveViewMode,
             EffectivePipelineCode: effectivePipelineCode,
-            EffectiveCardDensity: effectiveCardDensity
+            EffectiveCardDensity: effectiveCardDensity,
+            IsSportsCoreAvailable: isSportsCoreAvailable
         );
     }
 }

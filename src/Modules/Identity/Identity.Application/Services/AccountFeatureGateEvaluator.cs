@@ -7,8 +7,27 @@ namespace Identity.Application.Services;
 /// Centralized tenant-edition feature evaluation helpers for Account Console queries and commands.
 /// Eliminates duplicated entitlement lookups and keeps PAT scopes strictly aligned with active module features.
 /// </summary>
-internal static class AccountFeatureGateEvaluator
+internal static partial class AccountFeatureGateEvaluator
 {
+    internal enum ScopeGateKind
+    {
+        Unmapped = 0,
+        IdentityCore = 1,
+        FeatureFlags = 2,
+    }
+
+    internal readonly record struct ScopeGateResolution(
+        ScopeGateKind Kind,
+        IReadOnlyList<string> RequiredAnyFeatures
+    )
+    {
+        public static ScopeGateResolution Unmapped => new(ScopeGateKind.Unmapped, []);
+        public static ScopeGateResolution IdentityCore => new(ScopeGateKind.IdentityCore, []);
+
+        public static ScopeGateResolution AnyFeature(params string[] flags) =>
+            new(ScopeGateKind.FeatureFlags, flags);
+    }
+
     internal static async Task<AccountFeatureFlagsDto> ResolveAccountFeatureFlagsAsync(
         bool isPlatformAdmin,
         Guid? tenantId,
@@ -70,15 +89,13 @@ internal static class AccountFeatureGateEvaluator
         CancellationToken ct
     )
     {
-        if (isPlatformAdmin)
-        {
+        if (
+            isPlatformAdmin
+            || featureChecker is null
+            || tenantId is not Guid tid
+            || tid == Guid.Empty
+        )
             return (true, true, true);
-        }
-
-        if (featureChecker is null || tenantId is not Guid tid || tid == Guid.Empty)
-        {
-            return (true, true, true);
-        }
 
         var twoFactorEnabled = await featureChecker.IsEnabledAsync(tid, "Identity.2FA.Enabled", ct);
         var ssoEnabled = await IsExternalSsoEnabledAsync(featureChecker, tid, ct);
@@ -157,35 +174,21 @@ internal static class AccountFeatureGateEvaluator
 
         async Task<bool> IsScopeAllowedAsync(string code, string? moduleKey)
         {
-            if (IsModuleMatch(code, moduleKey, "CRM", "crm."))
-                return await CheckAsync("CRM.Enabled");
+            var resolution = ResolveScopeGate(code, moduleKey);
+            if (resolution.Kind == ScopeGateKind.IdentityCore)
+                return true;
 
-            if (IsVenueScope(code, moduleKey))
-                return await CheckAsync("Venue.Enabled");
+            if (resolution.Kind == ScopeGateKind.FeatureFlags)
+            {
+                foreach (var flag in resolution.RequiredAnyFeatures)
+                {
+                    if (await CheckAsync(flag))
+                        return true;
+                }
+            }
 
-            if (IsModuleMatch(code, moduleKey, "Analytics", "analytics."))
-                return await CheckAsync("Analytics.Enabled");
-
-            if (IsModuleMatch(code, moduleKey, "Compliance", "compliance."))
-                return await CheckAsync("Compliance.Enabled");
-
-            if (IsModuleMatch(code, moduleKey, "DataTransfer", "datatransfer."))
-                return await CheckAsync("DataTransfer.Access")
-                    || await CheckAsync("DataTransfer.Enabled");
-
-            if (IsModuleMatch(code, moduleKey, "CustomFields", "customfields."))
-                return await CheckAsync("CustomFields.Enabled");
-
-            if (IsModuleMatch(code, moduleKey, "Integrations", "integrations."))
-                return await CheckAsync("Integrations.Enabled");
-
-            if (IsModuleMatch(code, moduleKey, "Academy", "academy."))
-                return await CheckAsync("Academy.Enabled");
-
-            if (IsModuleMatch(code, moduleKey, "FootballIntelligence", "football"))
-                return await CheckAsync("FootballIntelligence.Enabled");
-
-            return true;
+            // Fail closed on unrecognized, unmapped, or disabled module scopes.
+            return false;
         }
 
         var moduleLookup = capability.ScopeCatalog.ToDictionary(
@@ -216,21 +219,20 @@ internal static class AccountFeatureGateEvaluator
         };
     }
 
-    private static bool IsModuleMatch(
-        string code,
-        string? moduleKey,
-        string targetModule,
-        string codePrefix
-    ) =>
-        string.Equals(moduleKey, targetModule, StringComparison.OrdinalIgnoreCase)
-        || code.StartsWith(codePrefix, StringComparison.OrdinalIgnoreCase);
+    internal static ScopeGateResolution ResolveScopeGate(string code, string? moduleKey)
+    {
+        foreach (var rule in ModuleFeatureRules)
+        {
+            if (MatchesModuleOrPrefix(code, moduleKey, rule.Modules, rule.CodePrefixes))
+                return ScopeGateResolution.AnyFeature(rule.RequiredAnyFeatures);
+        }
 
-    private static bool IsVenueScope(string code, string? moduleKey) =>
-        string.Equals(moduleKey, "Venue", StringComparison.OrdinalIgnoreCase)
-        || string.Equals(moduleKey, "FacilityOperations", StringComparison.OrdinalIgnoreCase)
-        || string.Equals(moduleKey, "ResourceSchedulingBooking", StringComparison.OrdinalIgnoreCase)
-        || code.StartsWith("venue.", StringComparison.OrdinalIgnoreCase)
-        || code.StartsWith("booking", StringComparison.OrdinalIgnoreCase)
-        || code.StartsWith("facilities.", StringComparison.OrdinalIgnoreCase)
-        || code.StartsWith("reservations.", StringComparison.OrdinalIgnoreCase);
+        if (MatchesModuleOrPrefix(code, moduleKey, EntitlementsModules, EntitlementsPrefixes))
+            return ScopeGateResolution.AnyFeature(ResolveEntitlementsFeatureFlag(code));
+
+        if (MatchesModuleOrPrefix(code, moduleKey, IdentityCoreModules, IdentityCorePrefixes))
+            return ScopeGateResolution.IdentityCore;
+
+        return ScopeGateResolution.Unmapped;
+    }
 }

@@ -3,6 +3,7 @@ using Core.Domain.Enums;
 using CRM.Application.DTOs.Reports;
 using CRM.Domain.Entities;
 using CRM.Domain.Enums;
+using CRM.Domain.Interfaces;
 
 namespace CRM.Application.Queries.Reports;
 
@@ -29,10 +30,41 @@ internal static class PipelineReportMetricsCalculator
         ["TRY"] = 34.2000m,
     };
 
+    public static Task<IReadOnlyList<CurrencyPipelineBreakdownDto>> BuildCurrencyBreakdownsAsync(
+        IReadOnlyList<CrmOpportunity> visibleOpportunities,
+        List<CrmPipelineStage> orderedStages,
+        int proposalSortOrder,
+        bool isAmountMasked,
+        string? requestedCurrencyCode,
+        ICurrencyExchangeService? currencyExchangeService
+    )
+    {
+        var buckets = visibleOpportunities
+            .Select(o => new CrmOpportunityStageAggregate(
+                string.IsNullOrWhiteSpace(o.CurrencyCode)
+                    ? "SAR"
+                    : o.CurrencyCode.Trim().ToUpperInvariant(),
+                o.Status,
+                o.StageKey,
+                1,
+                o.EstimatedAmount
+            ))
+            .ToList();
+
+        return BuildCurrencyBreakdownsFromBucketsAsync(
+            buckets,
+            orderedStages,
+            proposalSortOrder,
+            isAmountMasked,
+            requestedCurrencyCode,
+            currencyExchangeService
+        );
+    }
+
     public static async Task<
         IReadOnlyList<CurrencyPipelineBreakdownDto>
-    > BuildCurrencyBreakdownsAsync(
-        IReadOnlyList<CrmOpportunity> visibleOpportunities,
+    > BuildCurrencyBreakdownsFromBucketsAsync(
+        IReadOnlyList<CrmOpportunityStageAggregate> stageBuckets,
         List<CrmPipelineStage> orderedStages,
         int proposalSortOrder,
         bool isAmountMasked,
@@ -49,26 +81,27 @@ internal static class PipelineReportMetricsCalculator
             string Currency,
             OpportunityStatus Status,
             string StageKey,
+            int DealCount,
             decimal EstimatedAmount
-        )>(visibleOpportunities.Count);
+        )>(stageBuckets.Count);
 
-        foreach (var o in visibleOpportunities)
+        foreach (var b in stageBuckets)
         {
-            var nativeCurrency = string.IsNullOrWhiteSpace(o.CurrencyCode)
+            var nativeCurrency = string.IsNullOrWhiteSpace(b.CurrencyCode)
                 ? "SAR"
-                : o.CurrencyCode.Trim().ToUpperInvariant();
+                : b.CurrencyCode.Trim().ToUpperInvariant();
 
             if (
                 string.IsNullOrEmpty(requestedTargetCurrency)
                 || string.Equals(nativeCurrency, requestedTargetCurrency, StringComparison.Ordinal)
             )
             {
-                projected.Add((nativeCurrency, o.Status, o.StageKey, o.EstimatedAmount));
+                projected.Add((nativeCurrency, b.Status, b.StageKey, b.DealCount, b.TotalAmount));
                 continue;
             }
 
             var converted = await TryConvertCurrencyAsync(
-                o.EstimatedAmount,
+                b.TotalAmount,
                 nativeCurrency,
                 requestedTargetCurrency,
                 currencyExchangeService,
@@ -76,14 +109,14 @@ internal static class PipelineReportMetricsCalculator
             );
             projected.Add(
                 converted.HasValue
-                    ? (requestedTargetCurrency, o.Status, o.StageKey, converted.Value)
-                    : (nativeCurrency, o.Status, o.StageKey, o.EstimatedAmount)
+                    ? (requestedTargetCurrency, b.Status, b.StageKey, b.DealCount, converted.Value)
+                    : (nativeCurrency, b.Status, b.StageKey, b.DealCount, b.TotalAmount)
             );
         }
 
         var currencyGroups = projected
             .GroupBy(o => o.Currency)
-            .OrderByDescending(g => g.Count())
+            .OrderByDescending(g => g.Sum(x => x.DealCount))
             .ToList();
         if (currencyGroups.Count == 0)
         {
@@ -152,7 +185,7 @@ internal static class PipelineReportMetricsCalculator
                         SortOrder: s.SortOrder,
                         WinProbabilityPercent: s.ProbabilityPercent,
                         RequiresVerifiedParty: s.RequiresVerifiedParty(proposalSortOrder),
-                        DealCount: stageDeals.Count,
+                        DealCount: stageDeals.Sum(o => o.DealCount),
                         TotalAmount: rawTotal,
                         WeightedAmount: weighted,
                         CurrencyCode: currency
@@ -167,9 +200,9 @@ internal static class PipelineReportMetricsCalculator
                     TotalWeightedAmount: stageDtos.Sum(s => s.WeightedAmount),
                     TotalWonAmount: isAmountMasked ? 0m : wonOpps.Sum(o => o.EstimatedAmount),
                     TotalLostAmount: isAmountMasked ? 0m : lostOpps.Sum(o => o.EstimatedAmount),
-                    OpenDealsCount: openOpps.Count,
-                    WonDealsCount: wonOpps.Count,
-                    LostDealsCount: lostOpps.Count,
+                    OpenDealsCount: openOpps.Sum(o => o.DealCount),
+                    WonDealsCount: wonOpps.Sum(o => o.DealCount),
+                    LostDealsCount: lostOpps.Sum(o => o.DealCount),
                     Stages: stageDtos
                 )
             );

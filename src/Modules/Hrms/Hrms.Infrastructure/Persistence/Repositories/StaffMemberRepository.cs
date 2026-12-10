@@ -11,7 +11,7 @@ namespace Hrms.Infrastructure.Persistence.Repositories;
 /// <summary>
 /// StaffMember repository implementation
 /// </summary>
-public class StaffMemberRepository : Repository<StaffMember, Guid>, IStaffMemberRepository
+public partial class StaffMemberRepository : Repository<StaffMember, Guid>, IStaffMemberRepository
 {
     public StaffMemberRepository(HrmsDbContext context)
         : base(context) { }
@@ -574,5 +574,27 @@ public class StaffMemberRepository : Repository<StaffMember, Guid>, IStaffMember
             .AsNoTracking()
             .Where(s => idList.Contains(s.Id) && !s.IsDeleted)
             .ToListAsync(ct);
+    }
+
+    public Task<bool> ExistsByIdentityUserIdAsync(
+        Guid tenantId,
+        Guid identityUserId,
+        Guid? excludeStaffMemberId = null,
+        CancellationToken ct = default
+    )
+    {
+        var query = Context
+            .Set<StaffMember>()
+            .AsNoTracking()
+            .Where(s =>
+                s.TenantId == tenantId && s.IdentityUserId == identityUserId && !s.IsDeleted
+            );
+
+        if (excludeStaffMemberId.HasValue)
+        {
+            query = query.Where(s => s.Id != excludeStaffMemberId.Value);
+        }
+
+        return query.AnyAsync(ct);
     }
 }

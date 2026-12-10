@@ -31,6 +31,13 @@ public sealed class GetStaffMembersQueryHandlerTests
     {
         _currentUser.TenantId.Returns(Guid.NewGuid());
         _currentUser.HasPermission("branches.scope-override").Returns(true);
+        _scopeResolver
+            .HasTenantWideScopeAsync(
+                Arg.Any<Guid>(),
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
         _handler = new GetStaffMembersQueryHandler(
             _repository,
             _idEncryption,

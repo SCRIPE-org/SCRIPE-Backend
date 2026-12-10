@@ -30,6 +30,7 @@ public sealed partial class MoveOpportunityStageCommandHandler
         Guid tenantId,
         Guid callerUserId,
         DateTime utcNow,
+        List<Func<CancellationToken, Task>> postCommitActions,
         CancellationToken ct
     )
     {
@@ -183,11 +184,14 @@ public sealed partial class MoveOpportunityStageCommandHandler
 
         await ExecuteWorkflowPostActionsAsync(
             opportunity,
+            pipeline,
+            fromStageKey,
             targetStage,
             evalResult,
             tenantId,
             callerUserId,
             utcNow,
+            postCommitActions,
             ct
         );
 

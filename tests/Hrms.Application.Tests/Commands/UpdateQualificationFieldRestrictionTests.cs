@@ -36,6 +36,10 @@ public sealed class UpdateQualificationFieldRestrictionTests
     private readonly IStaffReader _staffReader = Substitute.For<IStaffReader>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
+    private readonly IStaffMemberRepository _staffRepository =
+        Substitute.For<IStaffMemberRepository>();
+    private readonly IOperationalScopeAccessResolver _scopeResolver =
+        Substitute.For<IOperationalScopeAccessResolver>();
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver =
         Substitute.For<IRestrictedFieldsResolver>();
 
@@ -46,22 +50,47 @@ public sealed class UpdateQualificationFieldRestrictionTests
     > _behavior;
     private readonly Entity _qualification;
 
+    private readonly Guid _tenantId = Guid.NewGuid();
+    private readonly Guid _staffMemberId = Guid.NewGuid();
     private readonly Guid _qualificationId = Guid.NewGuid();
     private const string EncryptedId = "enc-id";
     private const string OriginalInstitution = "Original University";
 
     public UpdateQualificationFieldRestrictionTests()
     {
-        // No tenant context configured, so the StaffMemberId existence/tenant check is
-        // skipped, mirroring UpdateQualificationCommandHandlerTests's own success case.
+        _currentUser.TenantId.Returns(_tenantId);
         _l[Arg.Any<string>()].Returns(ci => ci.Arg<string>());
         _l[Arg.Any<string>(), Arg.Any<object>()].Returns("Field is restricted for this resource");
         _idEncryption.TryDecrypt(EncryptedId).Returns(_qualificationId);
-        _idEncryption.TryDecrypt("stf_1").Returns(Guid.NewGuid());
+        _idEncryption.TryDecrypt("stf_1").Returns(_staffMemberId);
+        _staffRepository
+            .GetByIdAsync(_staffMemberId, Arg.Any<CancellationToken>())
+            .Returns(new StaffMember { Id = _staffMemberId, TenantId = _tenantId });
+        _staffReader
+            .GetByIdAsync(_tenantId, _staffMemberId, Arg.Any<CancellationToken>())
+            .Returns(
+                new StaffSummary(_staffMemberId, _tenantId, "Test Staff", "test@example.com", true)
+            );
+        _scopeResolver
+            .HasTenantWideScopeAsync(
+                _tenantId,
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
+        _scopeResolver
+            .CanAccessBranchAsync(
+                _tenantId,
+                Arg.Any<Guid>(),
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
 
         _qualification = new Entity
         {
             Id = _qualificationId,
+            TenantId = _tenantId,
             StaffMemberId = "stf_1",
             Title = "BSc Sports Science",
             Institution = OriginalInstitution,
@@ -77,7 +106,9 @@ public sealed class UpdateQualificationFieldRestrictionTests
             _unitOfWork,
             _staffReader,
             _l,
-            _currentUser
+            _currentUser,
+            _staffRepository,
+            _scopeResolver
         );
 
         _behavior = new FieldRestrictionEnforcementBehavior<UpdateQualificationCommand, Result>(

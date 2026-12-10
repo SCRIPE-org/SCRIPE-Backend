@@ -18,7 +18,7 @@ namespace Finance.Infrastructure.Migrations.SqlServer
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("finance")
-                .HasAnnotation("ProductVersion", "10.0.14")
+                .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -178,6 +178,10 @@ namespace Finance.Infrastructure.Migrations.SqlServer
                         .HasDefaultValue(0m)
                         .HasColumnName("AdjustmentAmount");
 
+                    b.Property<Guid?>("BranchId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("BranchId");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2")
                         .HasColumnName("CreatedAt");
@@ -204,6 +208,10 @@ namespace Finance.Infrastructure.Migrations.SqlServer
                     b.Property<Guid?>("DeletedBy")
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("DeletedBy");
+
+                    b.Property<Guid?>("DepartmentId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("DepartmentId");
 
                     b.Property<decimal>("DiscountAmount")
                         .HasPrecision(18, 4)
@@ -270,10 +278,29 @@ namespace Finance.Infrastructure.Migrations.SqlServer
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("SchedulableResourceId");
 
+                    b.Property<int>("ScopeLevel")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0)
+                        .HasColumnName("ScopeLevel");
+
+                    b.Property<Guid?>("SiteId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("SiteId");
+
                     b.Property<string>("Source")
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)")
                         .HasColumnName("Source");
+
+                    b.Property<Guid?>("SourceEntityId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("SourceEntityId");
+
+                    b.Property<string>("SourceEntityTypeKey")
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)")
+                        .HasColumnName("SourceEntityTypeKey");
 
                     b.Property<string>("SourceReference")
                         .HasMaxLength(200)
@@ -314,7 +341,11 @@ namespace Finance.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("TenantId");
 
+                    b.HasIndex("TenantId", "BranchId");
+
                     b.HasIndex("TenantId", "CustomerPartyId");
+
+                    b.HasIndex("TenantId", "DepartmentId");
 
                     b.HasIndex("TenantId", "InvoiceNumber")
                         .IsUnique()
@@ -330,9 +361,13 @@ namespace Finance.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("TenantId", "SchedulableResourceId");
 
+                    b.HasIndex("TenantId", "SiteId");
+
                     b.HasIndex("TenantId", "SourceReference")
                         .IsUnique()
                         .HasFilter("[TenantId] IS NOT NULL AND [SourceReference] IS NOT NULL");
+
+                    b.HasIndex("TenantId", "SourceEntityTypeKey", "SourceEntityId");
 
                     b.ToTable("CustomerInvoices", "finance");
                 });
@@ -436,6 +471,17 @@ namespace Finance.Infrastructure.Migrations.SqlServer
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("Id");
 
+                    b.Property<decimal>("AllocatedAmount")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)")
+                        .HasDefaultValue(0m)
+                        .HasColumnName("AllocatedAmount");
+
+                    b.Property<Guid?>("BranchId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("BranchId");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2")
                         .HasColumnName("CreatedAt");
@@ -452,6 +498,10 @@ namespace Finance.Infrastructure.Migrations.SqlServer
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("DeletedBy");
 
+                    b.Property<Guid?>("DepartmentId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("DepartmentId");
+
                     b.Property<string>("Description")
                         .IsRequired()
                         .HasMaxLength(500)
@@ -462,6 +512,10 @@ namespace Finance.Infrastructure.Migrations.SqlServer
                         .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,4)")
                         .HasColumnName("DiscountAmount");
+
+                    b.Property<Guid?>("FacilityResourceProfileId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("FacilityResourceProfileId");
 
                     b.Property<Guid>("InvoiceId")
                         .HasColumnType("uniqueidentifier")
@@ -501,9 +555,35 @@ namespace Finance.Infrastructure.Migrations.SqlServer
                         .HasColumnType("decimal(18,4)")
                         .HasColumnName("Quantity");
 
+                    b.Property<decimal>("RefundedAmount")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)")
+                        .HasDefaultValue(0m)
+                        .HasColumnName("RefundedAmount");
+
+                    b.Property<int>("ScopeLevel")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0)
+                        .HasColumnName("ScopeLevel");
+
+                    b.Property<Guid?>("SiteId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("SiteId");
+
                     b.Property<int>("SortOrder")
                         .HasColumnType("int")
                         .HasColumnName("SortOrder");
+
+                    b.Property<Guid?>("SourceEntityId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("SourceEntityId");
+
+                    b.Property<string>("SourceEntityTypeKey")
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)")
+                        .HasColumnName("SourceEntityTypeKey");
 
                     b.Property<decimal>("TaxAmount")
                         .HasPrecision(18, 4)
@@ -530,9 +610,19 @@ namespace Finance.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("TenantId");
 
+                    b.HasIndex("TenantId", "BranchId");
+
+                    b.HasIndex("TenantId", "DepartmentId");
+
+                    b.HasIndex("TenantId", "FacilityResourceProfileId");
+
                     b.HasIndex("TenantId", "PriceSnapshotLineId");
 
+                    b.HasIndex("TenantId", "SiteId");
+
                     b.HasIndex("TenantId", "InvoiceId", "SortOrder");
+
+                    b.HasIndex("TenantId", "SourceEntityTypeKey", "SourceEntityId");
 
                     b.ToTable("CustomerInvoiceLines", "finance");
                 });
@@ -625,6 +715,110 @@ namespace Finance.Infrastructure.Migrations.SqlServer
                     b.HasIndex("TenantId", "PaymentId");
 
                     b.ToTable("PaymentAllocations", "finance");
+                });
+
+            modelBuilder.Entity("Finance.Domain.Entities.PaymentAllocationLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("Id");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)")
+                        .HasColumnName("Amount");
+
+                    b.Property<Guid?>("BranchId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("BranchId");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("CreatedAt");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("CreatedBy");
+
+                    b.Property<Guid>("CustomerInvoiceLineId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("CustomerInvoiceLineId");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("DeletedAt");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("DeletedBy");
+
+                    b.Property<Guid?>("DepartmentId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("DepartmentId");
+
+                    b.Property<Guid?>("FacilityResourceProfileId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("FacilityResourceProfileId");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit")
+                        .HasColumnName("IsActive");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit")
+                        .HasColumnName("IsDeleted");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("ModifiedAt");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("ModifiedBy");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("Notes");
+
+                    b.Property<Guid>("PaymentAllocationId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("PaymentAllocationId");
+
+                    b.Property<int>("ScopeLevel")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0)
+                        .HasColumnName("ScopeLevel");
+
+                    b.Property<Guid?>("SiteId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("SiteId");
+
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("TenantId");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CustomerInvoiceLineId");
+
+                    b.HasIndex("PaymentAllocationId");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "BranchId");
+
+                    b.HasIndex("TenantId", "CustomerInvoiceLineId");
+
+                    b.HasIndex("TenantId", "FacilityResourceProfileId");
+
+                    b.HasIndex("TenantId", "PaymentAllocationId", "CustomerInvoiceLineId")
+                        .IsUnique()
+                        .HasFilter("[TenantId] IS NOT NULL");
+
+                    b.ToTable("PaymentAllocationLines", "finance");
                 });
 
             modelBuilder.Entity("Finance.Domain.Entities.PaymentReceipt", b =>
@@ -829,6 +1023,110 @@ namespace Finance.Infrastructure.Migrations.SqlServer
                     b.ToTable("PaymentRefunds", "finance");
                 });
 
+            modelBuilder.Entity("Finance.Domain.Entities.PaymentRefundLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("Id");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)")
+                        .HasColumnName("Amount");
+
+                    b.Property<Guid?>("BranchId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("BranchId");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("CreatedAt");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("CreatedBy");
+
+                    b.Property<Guid>("CustomerInvoiceLineId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("CustomerInvoiceLineId");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("DeletedAt");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("DeletedBy");
+
+                    b.Property<Guid?>("DepartmentId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("DepartmentId");
+
+                    b.Property<Guid?>("FacilityResourceProfileId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("FacilityResourceProfileId");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit")
+                        .HasColumnName("IsActive");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit")
+                        .HasColumnName("IsDeleted");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("ModifiedAt");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("ModifiedBy");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("Notes");
+
+                    b.Property<Guid>("PaymentRefundId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("PaymentRefundId");
+
+                    b.Property<int>("ScopeLevel")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0)
+                        .HasColumnName("ScopeLevel");
+
+                    b.Property<Guid?>("SiteId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("SiteId");
+
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("TenantId");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CustomerInvoiceLineId");
+
+                    b.HasIndex("PaymentRefundId");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "BranchId");
+
+                    b.HasIndex("TenantId", "CustomerInvoiceLineId");
+
+                    b.HasIndex("TenantId", "FacilityResourceProfileId");
+
+                    b.HasIndex("TenantId", "PaymentRefundId", "CustomerInvoiceLineId")
+                        .IsUnique()
+                        .HasFilter("[TenantId] IS NOT NULL");
+
+                    b.ToTable("PaymentRefundLines", "finance");
+                });
+
             modelBuilder.Entity("Finance.Domain.Entities.RecordedPayment", b =>
                 {
                     b.Property<Guid>("Id")
@@ -845,6 +1143,10 @@ namespace Finance.Infrastructure.Migrations.SqlServer
                         .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,4)")
                         .HasColumnName("Amount");
+
+                    b.Property<Guid?>("BranchId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("BranchId");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2")
@@ -868,6 +1170,10 @@ namespace Finance.Infrastructure.Migrations.SqlServer
                     b.Property<Guid?>("DeletedBy")
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("DeletedBy");
+
+                    b.Property<Guid?>("DepartmentId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("DepartmentId");
 
                     b.Property<string>("ExternalReference")
                         .HasMaxLength(200)
@@ -940,6 +1246,25 @@ namespace Finance.Infrastructure.Migrations.SqlServer
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("SchedulableResourceId");
 
+                    b.Property<int>("ScopeLevel")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0)
+                        .HasColumnName("ScopeLevel");
+
+                    b.Property<Guid?>("SiteId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("SiteId");
+
+                    b.Property<Guid?>("SourceEntityId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("SourceEntityId");
+
+                    b.Property<string>("SourceEntityTypeKey")
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)")
+                        .HasColumnName("SourceEntityTypeKey");
+
                     b.Property<int>("Status")
                         .HasColumnType("int")
                         .HasColumnName("Status");
@@ -959,6 +1284,10 @@ namespace Finance.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("TenantId");
 
+                    b.HasIndex("TenantId", "BranchId");
+
+                    b.HasIndex("TenantId", "DepartmentId");
+
                     b.HasIndex("TenantId", "IdempotencyKey")
                         .IsUnique()
                         .HasFilter("[TenantId] IS NOT NULL");
@@ -972,6 +1301,10 @@ namespace Finance.Infrastructure.Migrations.SqlServer
                     b.HasIndex("TenantId", "ReservationId");
 
                     b.HasIndex("TenantId", "SchedulableResourceId");
+
+                    b.HasIndex("TenantId", "SiteId");
+
+                    b.HasIndex("TenantId", "SourceEntityTypeKey", "SourceEntityId");
 
                     b.ToTable("RecordedPayments", "finance");
                 });
@@ -1009,6 +1342,21 @@ namespace Finance.Infrastructure.Migrations.SqlServer
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Finance.Domain.Entities.PaymentAllocationLine", b =>
+                {
+                    b.HasOne("Finance.Domain.Entities.CustomerInvoiceLine", null)
+                        .WithMany()
+                        .HasForeignKey("CustomerInvoiceLineId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Finance.Domain.Entities.PaymentAllocation", null)
+                        .WithMany()
+                        .HasForeignKey("PaymentAllocationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Finance.Domain.Entities.PaymentReceipt", b =>
                 {
                     b.HasOne("Finance.Domain.Entities.RecordedPayment", null)
@@ -1030,6 +1378,21 @@ namespace Finance.Infrastructure.Migrations.SqlServer
                         .WithMany()
                         .HasForeignKey("RecordedPaymentId")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Finance.Domain.Entities.PaymentRefundLine", b =>
+                {
+                    b.HasOne("Finance.Domain.Entities.CustomerInvoiceLine", null)
+                        .WithMany()
+                        .HasForeignKey("CustomerInvoiceLineId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Finance.Domain.Entities.PaymentRefund", null)
+                        .WithMany()
+                        .HasForeignKey("PaymentRefundId")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 #pragma warning restore 612, 618

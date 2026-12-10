@@ -16,9 +16,18 @@ public class RolePermission : AuditableEntity<Guid>
     /// <summary>Identifier of the granted permission.</summary>
     public Guid PermissionId { get; set; }
 
-    /// <summary>Optional scope override limiting or expanding access scope for this permission.</summary>
+    /// <summary>Optional inter-tenant scope override limiting or expanding tenant reachability for this permission.</summary>
     [MaxLength(50)]
     public string? ScopeOverride { get; set; }
+
+    /// <summary>
+    /// Optional intra-tenant record scope (Option D Axis 2: <c>own</c>, <c>unassigned</c>, <c>team</c>,
+    /// <c>managed_teams</c>, <c>direct_reports</c>, <c>reporting_tree</c>, <c>branch</c>, <c>department</c>,
+    /// <c>operational_unit</c>, <c>pipeline_all</c>, <c>tenant_all</c>).
+    /// Strictly separated from inter-tenant <see cref="ScopeOverride"/>.
+    /// </summary>
+    [MaxLength(32)]
+    public string? RecordScope { get; set; }
 
     /// <summary>Optional JSON payload specifying restricted fields for this permission.</summary>
     [MaxLength(2000)]

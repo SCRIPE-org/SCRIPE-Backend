@@ -122,7 +122,11 @@ public sealed class GetReservationOperationalDetailQueryHandler
                 reservation.ModifiedAt,
                 asOfUtc,
                 liveHold,
-                history
+                history,
+                reservation.SettlementMode,
+                reservation.ExternalSettlementStatus,
+                reservation.ExternalSettlementReference,
+                reservation.ExternalSettlementConfirmedAtUtc
             )
         );
     }

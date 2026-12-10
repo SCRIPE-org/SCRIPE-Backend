@@ -9,6 +9,7 @@ using CRM.Application.Authorization;
 using CRM.Application.Common;
 using CRM.Application.DTOs.Leads;
 using CRM.Application.Mapping;
+using CRM.Application.Services;
 using CRM.Domain.Entities;
 using CRM.Domain.Enums;
 using CRM.Domain.Interfaces;
@@ -30,6 +31,9 @@ public sealed partial class QualifyLeadCommandHandler
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver;
     private readonly ICrmOpportunityRepository? _opportunityRepository;
     private readonly ICrmPipelineRepository? _pipelineRepository;
+    private readonly IWorkflowEngine _workflowEngine;
+    private readonly ICrmSalesActivityRepository? _activityRepository;
+    private readonly CrmStageGovernanceDependencies? _governanceDependencies;
 
     public QualifyLeadCommandHandler(
         ICrmLeadRepository leadRepository,
@@ -40,7 +44,10 @@ public sealed partial class QualifyLeadCommandHandler
         IIdEncryptionService idEncryption,
         IRestrictedFieldsResolver restrictedFieldsResolver,
         ICrmOpportunityRepository? opportunityRepository = null,
-        ICrmPipelineRepository? pipelineRepository = null
+        ICrmPipelineRepository? pipelineRepository = null,
+        IWorkflowEngine? workflowEngine = null,
+        ICrmSalesActivityRepository? activityRepository = null,
+        CrmStageGovernanceDependencies? governanceDependencies = null
     )
     {
         _leadRepository = leadRepository;
@@ -52,6 +59,9 @@ public sealed partial class QualifyLeadCommandHandler
         _restrictedFieldsResolver = restrictedFieldsResolver;
         _opportunityRepository = opportunityRepository;
         _pipelineRepository = pipelineRepository;
+        _workflowEngine = workflowEngine ?? new UniversalWorkflowEngine();
+        _activityRepository = activityRepository;
+        _governanceDependencies = governanceDependencies;
     }
 
     public async Task<Result<CrmLeadDto>> Handle(QualifyLeadCommand request, CancellationToken ct)
@@ -149,17 +159,18 @@ public sealed partial class QualifyLeadCommandHandler
             return Error.NotFound("NotFound", "Lead was not found.");
         }
 
-        var canView = await _visibilityPolicy.CanViewRecordAsync(
+        var canQualify = await _visibilityPolicy.CanPerformActionOnRecordAsync(
             lead,
             tenantId.Value,
             callerUserId.Value,
             Array.Empty<Guid>(),
             DateTime.UtcNow,
+            ["crm.leads.qualify"],
             CrmGrantEntityType.Lead,
             ct
         );
 
-        if (!canView)
+        if (!canQualify)
         {
             return Error.NotFound("NotFound", "Lead was not found.");
         }
@@ -185,6 +196,12 @@ public sealed partial class QualifyLeadCommandHandler
                     "Invalid expected row version token."
                 );
             }
+        }
+
+        var workflowGateErr = await EvaluateQualifyWorkflowGateAsync(lead, request, ct);
+        if (workflowGateErr is not null)
+        {
+            return workflowGateErr;
         }
 
         if (lead.Status == LeadStatus.Converted)

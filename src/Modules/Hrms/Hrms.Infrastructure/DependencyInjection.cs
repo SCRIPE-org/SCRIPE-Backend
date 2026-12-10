@@ -1,4 +1,5 @@
 using Core.Application.Abstractions;
+using Core.Application.Abstractions.Personnel;
 using Core.Application.Abstractions.Seeding;
 using Core.Domain.Abstractions;
 using Core.Infrastructure;
@@ -16,6 +17,7 @@ using Hrms.Infrastructure.Providers;
 using Hrms.Infrastructure.Services;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Hrms.Infrastructure;
 
@@ -59,6 +61,9 @@ public static class DependencyInjection
 
         // Cross-module read contract (D-12/D-25): mandatory, no permissive no-op default.
         services.AddScoped<IStaffReader, StaffReader>();
+        services.TryAddEnumerable(
+            ServiceDescriptor.Scoped<IPersonnelDirectorySource, HrmsPersonnelDirectoryReader>()
+        );
         services.AddScoped<IEmploymentRecordRepository, EmploymentRecordRepository>();
         services.AddScoped<IStaffAssignmentRepository, StaffAssignmentRepository>();
         services.AddScoped<IStaffCompetencyRepository, StaffCompetencyRepository>();

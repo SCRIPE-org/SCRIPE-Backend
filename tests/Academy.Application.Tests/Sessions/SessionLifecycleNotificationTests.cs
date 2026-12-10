@@ -5,6 +5,7 @@ using Academy.Domain.Enums;
 using Academy.Infrastructure.Persistence;
 using Academy.Infrastructure.Services;
 using Core.Application.Abstractions;
+using Core.Application.Abstractions.Personnel;
 using Core.Application.Common;
 using Core.Domain.Enums;
 using Core.Infrastructure.Database;
@@ -20,7 +21,8 @@ public sealed class SessionLifecycleNotificationTests : IDisposable
     private readonly PostgreSqlAcademyDbContext _db;
     private readonly INotificationService _notificationService =
         Substitute.For<INotificationService>();
-    private readonly IStaffReader _staffReader = Substitute.For<IStaffReader>();
+    private readonly IPersonnelDirectoryReader _staffReader =
+        Substitute.For<IPersonnelDirectoryReader>();
     private readonly IAdminReader _adminReader = Substitute.For<IAdminReader>();
     private readonly SessionLifecycleNotificationService _service;
 
@@ -82,12 +84,13 @@ public sealed class SessionLifecycleNotificationTests : IDisposable
             .GetByIdAsync(_tenantId, coachStaffId, Arg.Any<CancellationToken>())
             .Returns(
                 Result.Success(
-                    new StaffSummary(
+                    new PersonnelSummary(
                         coachStaffId,
                         _tenantId,
                         "Coach Captain",
                         "coach@test.local",
                         true,
+                        PersonnelSource.Hrms,
                         coachUserId
                     )
                 )
@@ -214,12 +217,13 @@ public sealed class SessionLifecycleNotificationTests : IDisposable
             .GetByIdAsync(_tenantId, coachStaffId, Arg.Any<CancellationToken>())
             .Returns(
                 Result.Success(
-                    new StaffSummary(
+                    new PersonnelSummary(
                         coachStaffId,
                         _tenantId,
                         "Coach",
                         "coach@test.local",
                         true,
+                        PersonnelSource.Hrms,
                         coachUserId
                     )
                 )
@@ -381,12 +385,13 @@ public sealed class SessionLifecycleNotificationTests : IDisposable
             .GetByIdAsync(_tenantId, coachStaffId, Arg.Any<CancellationToken>())
             .Returns(
                 Result.Success(
-                    new StaffSummary(
+                    new PersonnelSummary(
                         coachStaffId,
                         _tenantId,
                         "Coach",
                         "coach@test.local",
                         true,
+                        PersonnelSource.Hrms,
                         coachUserId
                     )
                 )

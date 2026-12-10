@@ -42,11 +42,14 @@ public sealed class FinanceReceivablesAndPaymentsSortingTests
         _ids.TryDecrypt(Arg.Any<string>()).Returns((Guid?)null);
 
         _invoices
-            .GetDistinctFacilityResourceProfileIdsAsync(Arg.Any<CancellationToken>())
-            .Returns(Array.Empty<Guid>());
+            .GetDistinctScopeCandidatesAsync(Arg.Any<CancellationToken>())
+            .Returns(new FinanceScopeCandidates([], [], [], []));
         _payments
-            .GetDistinctFacilityResourceProfileIdsAsync(Arg.Any<CancellationToken>())
-            .Returns(Array.Empty<Guid>());
+            .GetDistinctScopeCandidatesAsync(Arg.Any<CancellationToken>())
+            .Returns(new FinanceScopeCandidates([], [], [], []));
+        _scopeResolver
+            .HasTenantWideScopeAsync(_tenantId, Arg.Any<string?>(), Arg.Any<CancellationToken>())
+            .Returns(true);
 
         _localizer[Arg.Any<string>()].Returns("localized");
         _scopeGuard = new FinanceOperationalScopeGuard(_currentUser, _profiles, _scopeResolver);
@@ -56,12 +59,12 @@ public sealed class FinanceReceivablesAndPaymentsSortingTests
     public async Task GetCustomerInvoices_ForwardsSortParametersToRepository_ForDbSortedColumns()
     {
         _invoices
-            .GetPagedAsync(
+            .GetScopedPagedAsync(
                 1,
                 20,
                 null,
                 null,
-                Arg.Any<IReadOnlyCollection<Guid>?>(),
+                Arg.Any<FinanceScopeQueryFilter>(),
                 "outstandingAmount",
                 "asc",
                 Arg.Any<CancellationToken>()
@@ -85,12 +88,12 @@ public sealed class FinanceReceivablesAndPaymentsSortingTests
         result.IsSuccess.Should().BeTrue();
         await _invoices
             .Received(1)
-            .GetPagedAsync(
+            .GetScopedPagedAsync(
                 1,
                 20,
                 null,
                 null,
-                Arg.Any<IReadOnlyCollection<Guid>?>(),
+                Arg.Any<FinanceScopeQueryFilter>(),
                 "outstandingAmount",
                 "asc",
                 Arg.Any<CancellationToken>()
@@ -126,12 +129,14 @@ public sealed class FinanceReceivablesAndPaymentsSortingTests
         );
 
         _invoices
-            .GetPagedAsync(
+            .GetScopedPagedAsync(
                 1,
                 20,
                 null,
                 null,
-                Arg.Any<IReadOnlyCollection<Guid>?>(),
+                Arg.Any<FinanceScopeQueryFilter>(),
+                null,
+                null,
                 Arg.Any<CancellationToken>()
             )
             .Returns(((IReadOnlyList<CustomerInvoice>)[invZ, invA2, invA1, invB], 4));
@@ -185,12 +190,12 @@ public sealed class FinanceReceivablesAndPaymentsSortingTests
     public async Task GetRecordedPayments_ForwardsSortParametersAndSortsByPayerDisplayName()
     {
         _payments
-            .GetPagedAsync(
+            .GetScopedPagedAsync(
                 1,
                 20,
                 null,
                 null,
-                Arg.Any<IReadOnlyCollection<Guid>?>(),
+                Arg.Any<FinanceScopeQueryFilter>(),
                 "amount",
                 "desc",
                 Arg.Any<CancellationToken>()
@@ -218,12 +223,14 @@ public sealed class FinanceReceivablesAndPaymentsSortingTests
         var payA = CreatePayment(payerA, "PAY-002");
 
         _payments
-            .GetPagedAsync(
+            .GetScopedPagedAsync(
                 1,
                 20,
                 null,
                 null,
-                Arg.Any<IReadOnlyCollection<Guid>?>(),
+                Arg.Any<FinanceScopeQueryFilter>(),
+                null,
+                null,
                 Arg.Any<CancellationToken>()
             )
             .Returns(((IReadOnlyList<RecordedPayment>)[payZ, payA], 2));

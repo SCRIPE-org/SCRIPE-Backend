@@ -11,10 +11,12 @@ using Microsoft.Extensions.Logging;
 using NSubstitute;
 using TestCommon;
 using Venue.Application.Abstractions;
+using Venue.Application.Authorization;
 using Venue.Application.Commands;
 using Venue.Application.DTOs;
 using Venue.Application.Queries;
 using Venue.Application.Services;
+using Venue.Application.Tests.Authorization;
 using Venue.Domain.Entities;
 using Venue.Domain.Interfaces;
 using Xunit;
@@ -1103,6 +1105,7 @@ public sealed class GuestExperienceCommandHandlerTests
             _idEncryption,
             _config,
             _unitOfWork,
+            VenueOperationalScopeGuardTestDouble.Allow(),
             logger,
             _l
         );
@@ -1168,6 +1171,8 @@ public sealed class GuestExperienceCommandHandlerTests
         var handler = new SendGuestLinkCommandHandler(
             fakeSender,
             _reservationRepository,
+            _resourceRepository,
+            VenueOperationalScopeGuardTestDouble.Allow(),
             _partyReader,
             _emailSender,
             currentUser,
@@ -1194,10 +1199,19 @@ public sealed class GuestExperienceCommandHandlerTests
     {
         var reservation = CreateTestReservation();
         var access = CreateTestAccess();
+        var resource = new SchedulableResource
+        {
+            Id = _resourceId,
+            TenantId = _tenantId,
+            Name = "Court 1",
+        };
 
         _reservationRepository
             .GetByIdAsync(_reservationId, Arg.Any<CancellationToken>())
             .Returns(reservation);
+        _resourceRepository
+            .GetByIdAsync(_resourceId, Arg.Any<CancellationToken>())
+            .Returns(resource);
         _accessRepository
             .GetActiveByReservationIdAsync(_tenantId, _reservationId, Arg.Any<CancellationToken>())
             .Returns(access);
@@ -1209,6 +1223,8 @@ public sealed class GuestExperienceCommandHandlerTests
         var handler = new RevokeGuestAccessCommandHandler(
             _accessRepository,
             _reservationRepository,
+            _resourceRepository,
+            VenueOperationalScopeGuardTestDouble.Allow(),
             currentUser,
             _idEncryption,
             _unitOfWork,
@@ -1314,6 +1330,7 @@ public sealed class GuestExperienceCommandHandlerTests
             _idEncryption,
             _config,
             _unitOfWork,
+            VenueOperationalScopeGuardTestDouble.Allow(),
             logger,
             _l
         );
@@ -1404,6 +1421,7 @@ public sealed class GuestExperienceCommandHandlerTests
             _idEncryption,
             _config,
             _unitOfWork,
+            VenueOperationalScopeGuardTestDouble.Allow(),
             logger,
             _l
         );
@@ -1496,6 +1514,7 @@ public sealed class GuestExperienceCommandHandlerTests
             _idEncryption,
             _config,
             _unitOfWork,
+            VenueOperationalScopeGuardTestDouble.Allow(),
             logger,
             _l
         );
@@ -1594,6 +1613,7 @@ public sealed class GuestExperienceCommandHandlerTests
             _idEncryption,
             _config,
             _unitOfWork,
+            VenueOperationalScopeGuardTestDouble.Allow(),
             logger,
             _l
         );
@@ -1683,6 +1703,7 @@ public sealed class GuestExperienceCommandHandlerTests
             _idEncryption,
             _config,
             _unitOfWork,
+            VenueOperationalScopeGuardTestDouble.Allow(),
             logger,
             _l
         );
@@ -1835,6 +1856,7 @@ public sealed class GuestExperienceCommandHandlerTests
             _idEncryption,
             _config,
             _unitOfWork,
+            VenueOperationalScopeGuardTestDouble.Allow(),
             Substitute.For<ILogger<GenerateGuestAccessCommandHandler>>(),
             _l
         );

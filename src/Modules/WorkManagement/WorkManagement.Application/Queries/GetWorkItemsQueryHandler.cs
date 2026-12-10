@@ -18,16 +18,19 @@ public sealed class GetWorkItemsQueryHandler
     private readonly IWorkItemRepository _repository;
     private readonly SecureIdMapper _ids;
     private readonly ICurrentUser _currentUser;
+    private readonly IEntityReadAuthorizer? _ownerAuthorizer;
 
     public GetWorkItemsQueryHandler(
         IWorkItemRepository repository,
         SecureIdMapper ids,
-        ICurrentUser currentUser
+        ICurrentUser currentUser,
+        IEntityReadAuthorizer? ownerAuthorizer = null
     )
     {
         _repository = repository;
         _ids = ids;
         _currentUser = currentUser;
+        _ownerAuthorizer = ownerAuthorizer;
     }
 
     public async Task<Result<PagedResult<WorkItemListResponse>>> Handle(
@@ -67,10 +70,42 @@ public sealed class GetWorkItemsQueryHandler
                     request.SortDirection
                 );
 
-        var dtos = items.Select(item => item.ToListResponse(_ids)).ToList();
+        var ownerDecisions = new Dictionary<(string Key, Guid Id), bool>();
+        var permitted = new List<WorkManagement.Domain.Entities.WorkItem>(items.Count);
+        foreach (var item in items)
+        {
+            var hasType = !string.IsNullOrWhiteSpace(item.OwnerEntityTypeKey);
+            var hasId = item.OwnerEntityId is { } oid && oid != Guid.Empty;
+            if (!hasType && !hasId)
+            {
+                permitted.Add(item);
+                continue;
+            }
+
+            if (!hasType || !hasId || _ownerAuthorizer is null)
+                continue;
+
+            var cacheKey = (
+                item.OwnerEntityTypeKey!.Trim().ToLowerInvariant(),
+                item.OwnerEntityId!.Value
+            );
+            if (!ownerDecisions.TryGetValue(cacheKey, out var canRead))
+            {
+                canRead = await WorkItemAccessGuard.CanAccessOwnerAsync(_ownerAuthorizer, item, ct);
+                ownerDecisions[cacheKey] = canRead;
+            }
+
+            if (canRead)
+            {
+                permitted.Add(item);
+            }
+        }
+
+        var adjustedTotal = Math.Max(permitted.Count, totalCount - (items.Count - permitted.Count));
+        var dtos = permitted.Select(item => item.ToListResponse(_ids)).ToList();
         return new PagedResult<WorkItemListResponse>(
             dtos,
-            totalCount,
+            adjustedTotal,
             request.Page,
             request.PageSize
         );

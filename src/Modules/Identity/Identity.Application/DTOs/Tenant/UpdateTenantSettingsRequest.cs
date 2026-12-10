@@ -10,8 +10,15 @@ public record UpdateTenantSettingsRequest
     /// <summary>Gets or sets the optimistic concurrency token for concurrent update protection.</summary>
     public byte[]? RowVersion { get; set; }
 
-    /// <summary>Null leaves the Venue operational scope policy unchanged.</summary>
+    /// <summary>Null leaves the legacy Venue operational scope policy property unchanged.</summary>
     public VenueOperatorScopeMode? VenueOperatorScopeMode { get; init; }
+
+    /// <summary>Domain-neutral operational scope policy alias; takes precedence over <see cref="VenueOperatorScopeMode"/> when provided.</summary>
+    public VenueOperatorScopeMode? OperationalScopeMode { get; init; }
+
+    /// <summary>Resolves the effective operational scope mode from neutral or legacy fields.</summary>
+    public VenueOperatorScopeMode? ResolveOperationalScopeMode() =>
+        OperationalScopeMode ?? VenueOperatorScopeMode;
 
     // Quota settings (null = don't change)
     /// <summary>Gets the maximum administrator count allowed for the tenant (-1 for unlimited).</summary>

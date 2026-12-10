@@ -28,9 +28,11 @@ namespace Hrms.Application.Services;
 /// provider that claimed a key it could not actually project would be worse than one that declines
 /// it: the registry would stop reporting the dependency as unavailable.
 /// </summary>
-public sealed class HrmsStaffLookupProvider(
+public sealed partial class HrmsStaffLookupProvider(
     IStaffMemberRepository staffMembers,
-    IRestrictedFieldsResolver restrictedFields
+    IRestrictedFieldsResolver restrictedFields,
+    ICurrentUser? currentUser = null,
+    IOperationalScopeAccessResolver? scopeResolver = null
 ) : IEntityLookupProvider
 {
     public const string StaffMemberKey = "hrms.staff-member";
@@ -45,6 +47,11 @@ public sealed class HrmsStaffLookupProvider(
         CancellationToken ct
     )
     {
+        if (currentUser is null || scopeResolver is null)
+        {
+            return PagedResult<EntityLookupRow>.Empty(request.Page, request.PageSize);
+        }
+
         var restricted = await restrictedFields.GetRestrictedFieldsAsync("staff-members", ct);
         if (
             restricted.Overlaps(StaffSearchFields)
@@ -84,14 +91,9 @@ public sealed class HrmsStaffLookupProvider(
                 : [normalizedEmail.SearchKey, normalizedEmail.UnicodeSearchKey];
         }
 
-        var (items, totalCount) = await staffMembers.GetLookupPagedAsync(
-            request.Page,
-            request.PageSize,
-            request.Search,
-            sortBy: "FirstName",
-            sortDirection: "asc",
-            tenantIds: scope.TenantIds,
-            includePlatformRows: scope.AllowsPlatformRows,
+        var (items, totalCount) = await ExecuteScopedLookupSearchAsync(
+            request,
+            scope,
             emailSearchAliases,
             ct
         );
@@ -130,6 +132,11 @@ public sealed class HrmsStaffLookupProvider(
         CancellationToken ct
     )
     {
+        if (currentUser is null || scopeResolver is null)
+        {
+            return null;
+        }
+
         var restricted = await restrictedFields.GetRestrictedFieldsAsync("staff-members", ct);
         if (restricted.Overlaps(StaffProjectionFields))
         {
@@ -148,12 +155,26 @@ public sealed class HrmsStaffLookupProvider(
             scope.AllowsPlatformRows,
             ct
         );
+        if (staff is null)
+        {
+            return null;
+        }
 
-        // The repository returns only rows in the exact authorized scope. The registry independently
-        // rechecks that scope before projecting a result.
-        return staff is null
-            ? null
-            : Project(staff, includeJobTitle: !restricted.Contains(nameof(StaffMember.JobTitle)));
+        if (
+            !await HrmsBranchScopeHelper.CanAccessStaffBranchAsync(
+                scopeResolver,
+                currentUser,
+                staff.HomeBranchId,
+                ct,
+                staff.TenantId
+            )
+        )
+        {
+            return null;
+        }
+
+        // The repository returns only rows in the exact authorized scope and branch.
+        return Project(staff, includeJobTitle: !restricted.Contains(nameof(StaffMember.JobTitle)));
     }
 
     /// <summary>

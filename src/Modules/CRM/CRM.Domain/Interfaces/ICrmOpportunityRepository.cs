@@ -168,4 +168,13 @@ public interface ICrmOpportunityRepository : IRepository<CrmOpportunity, Guid>
 
         return counts;
     }
+
+    /// <summary>
+    /// Computes SQL-pushed currency/stage totals and closed deal velocity for visible opportunities.
+    /// Returns <see langword="null"/> only on default/unconfigured test doubles.
+    /// </summary>
+    Task<CrmOpportunityReportAggregate?> GetScopedReportAggregateAsync(
+        Expression<Func<CrmOpportunity, bool>> visibilityFilter,
+        CancellationToken ct = default
+    ) => Task.FromResult<CrmOpportunityReportAggregate?>(null);
 }

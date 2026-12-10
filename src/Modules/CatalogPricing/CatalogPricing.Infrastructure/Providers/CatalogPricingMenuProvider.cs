@@ -3,19 +3,9 @@ using Core.Application.Abstractions.Seeding;
 namespace CatalogPricing.Infrastructure.Providers;
 
 /// <summary>
-/// CatalogPricing module menu provider.
-///
-/// Contributes to the single shared "venue" workspace (Key: "venue") alongside
-/// <c>FacilityOperationsMenuProvider</c> and <c>ResourceSchedulingBookingMenuProvider</c> — matches
-/// their shipped Slice A/B precedent exactly (the generator's own default template declares an
-/// isolated "catalog-pricing" workspace, which would fragment a single operator's venue surface
-/// across two primary-rail entries; corrected here to the established convention). The
-/// <c>WorkspaceSeeder</c> smart-syncs (upserts) by <c>Workspace.Key</c>, so multiple providers
-/// declaring the identical "venue" definition is safe and expected.
-///
-/// The focused resource-pricing page is deliberately an operational configuration surface rather
-/// than a generic catalog CRUD area. Server-side commands retain the stronger three-permission
-/// configuration check; this menu resource controls only visibility.
+/// Sovereign workspace and navigation menu provider for the CatalogPricing module.
+/// Contributes the standalone "catalog-pricing" module workspace while preserving Venue's own
+/// operational commercial menu items inside <c>VenueMenuProvider</c>.
 /// </summary>
 public sealed class CatalogPricingMenuProvider : IModuleMenuProvider
 {
@@ -23,18 +13,59 @@ public sealed class CatalogPricingMenuProvider : IModuleMenuProvider
 
     public WorkspaceDefinition Workspace =>
         new(
-            Key: "venue",
-            NameEn: "Venue",
-            NameAr: "المنشآت",
+            Key: "catalog-pricing",
+            NameEn: "Catalog & Pricing",
+            NameAr: "الكتالوج والتسعير",
             Icon: "Tag",
-            SortOrder: 30,
-            ColorHue: 342,
-            ColorChroma: 0.18,
+            SortOrder: 31,
+            ColorHue: 28,
+            ColorChroma: 0.16,
             Type: WorkspaceType.Module,
             ContextScope: WorkspaceContextScope.TenantOnly,
             FeatureFlag: "CatalogPricing.Enabled",
-            HomeRoute: "/venue"
+            HomeRoute: "/catalog-pricing"
         );
 
-    public IReadOnlyList<MenuItemDefinition> GetMenuItems() => Array.Empty<MenuItemDefinition>();
+    public IReadOnlyList<MenuItemDefinition> GetMenuItems() =>
+        new List<MenuItemDefinition>
+        {
+            new(
+                Slug: "catalog-pricing-group-commercial",
+                NameEn: "Catalog & Pricing",
+                NameAr: "الكتالوج والتسعير",
+                Icon: "Tag",
+                Route: null,
+                SortOrder: 10,
+                Children: new List<MenuItemDefinition>
+                {
+                    new(
+                        Slug: "catalog-pricing-overview",
+                        NameEn: "Overview",
+                        NameAr: "نظرة عامة",
+                        Route: "/catalog-pricing",
+                        Icon: "LayoutDashboard",
+                        Resource: "catalog-pricing.view-commercials",
+                        SortOrder: 1
+                    ),
+                    new(
+                        Slug: "catalog-pricing-offerings",
+                        NameEn: "Offerings",
+                        NameAr: "العروض",
+                        Route: "/catalog-pricing/offerings",
+                        Icon: "Package",
+                        Resource: "catalog-pricing.view-commercials",
+                        SortOrder: 2
+                    ),
+                    new(
+                        Slug: "catalog-pricing-quotes",
+                        NameEn: "Price Quotes",
+                        NameAr: "عروض الأسعار",
+                        Route: "/catalog-pricing/quotes",
+                        Icon: "Calculator",
+                        Resource: "catalog-pricing.calculate-quote",
+                        SortOrder: 3
+                    ),
+                }
+            ),
+        };
 }

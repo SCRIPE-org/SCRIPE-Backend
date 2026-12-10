@@ -532,4 +532,126 @@ public sealed class CrmPipelineReportsTests
             .DealCount.Should()
             .Be(135);
     }
+
+    [Fact]
+    public async Task PipelineReport_UsesSqlPushedAggregatesBeyond10kCap_WithoutPagedScan()
+    {
+        var activityRepository = Substitute.For<ICrmSalesActivityRepository>();
+
+        _visibilityPolicy
+            .BuildVisibilityPredicate<CrmAccountPartyRef>(
+                Arg.Any<Guid>(),
+                Arg.Any<Guid>(),
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CrmActiveGrants>()
+            )
+            .Returns(_ => true);
+
+        _opportunityRepository
+            .GetScopedReportAggregateAsync(
+                Arg.Any<Expression<Func<CrmOpportunity, bool>>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                new CrmOpportunityReportAggregate(
+                    StageBuckets:
+                    [
+                        new CrmOpportunityStageAggregate(
+                            "SAR",
+                            OpportunityStatus.Open,
+                            DefaultStageKeys.Discovery,
+                            120_000,
+                            120_000_000m
+                        ),
+                        new CrmOpportunityStageAggregate(
+                            "SAR",
+                            OpportunityStatus.Won,
+                            DefaultStageKeys.Proposal,
+                            30_000,
+                            45_000_000m
+                        ),
+                    ],
+                    TotalClosedCount: 40_000,
+                    WonCount: 30_000,
+                    LostCount: 10_000,
+                    AverageDealCycleDays: 18.5m
+                )
+            );
+
+        _leadRepository
+            .GetScopedFunnelAggregateAsync(
+                Arg.Any<Expression<Func<CrmLead, bool>>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                new CrmLeadFunnelAggregate(
+                    TotalLeads: 250_000,
+                    NewCount: 100_000,
+                    WorkingCount: 50_000,
+                    QualifiedCount: 40_000,
+                    ConvertedCount: 50_000,
+                    DisqualifiedCount: 10_000
+                )
+            );
+
+        activityRepository
+            .GetScopedActivitySummaryAggregateAsync(
+                _tenantId,
+                _userId,
+                Arg.Any<Expression<Func<CrmLead, bool>>>(),
+                Arg.Any<Expression<Func<CrmAccountPartyRef, bool>>>(),
+                Arg.Any<Expression<Func<CrmOpportunity, bool>>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                new CrmActivitySummaryAggregate(
+                    TotalActivitiesCount: 500_000,
+                    NotesCount: 200_000,
+                    CallsCount: 150_000,
+                    MeetingsCount: 80_000,
+                    CommunicationsSentCount: 50_000,
+                    FollowUpsScheduledCount: 20_000
+                )
+            );
+
+        _restrictedFieldsResolver
+            .GetRestrictedFieldsAsync("crm.opportunities", Arg.Any<CancellationToken>())
+            .Returns(new HashSet<string>());
+
+        var sut = new GetPipelineReportQueryHandler(
+            _opportunityRepository,
+            _leadRepository,
+            _pipelineRepository,
+            _visibilityPolicy,
+            _currentUser,
+            _restrictedFieldsResolver,
+            activityRepository
+        );
+
+        var result = await sut.Handle(new GetPipelineReportQuery(), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        var sar = result.Value.CurrencyBreakdowns.Single();
+        sar.OpenDealsCount.Should().Be(120_000);
+        sar.TotalOpenAmount.Should().Be(120_000_000m);
+        sar.WonDealsCount.Should().Be(30_000);
+        sar.TotalWonAmount.Should().Be(45_000_000m);
+        result.Value.LeadFunnel.TotalLeads.Should().Be(250_000);
+        result.Value.WinLoss.TotalClosedCount.Should().Be(40_000);
+        result.Value.WinLoss.AverageDealCycleDays.Should().Be(18.5m);
+        result.Value.Activities.TotalActivitiesCount.Should().Be(500_000);
+
+        await _opportunityRepository
+            .DidNotReceive()
+            .GetPagedAsync(
+                Arg.Any<int>(),
+                Arg.Any<int>(),
+                Arg.Any<Expression<Func<CrmOpportunity, bool>>>(),
+                Arg.Any<string?>(),
+                Arg.Any<OpportunityStatus?>(),
+                Arg.Any<string?>(),
+                Arg.Any<string?>(),
+                Arg.Any<CancellationToken>()
+            );
+    }
 }

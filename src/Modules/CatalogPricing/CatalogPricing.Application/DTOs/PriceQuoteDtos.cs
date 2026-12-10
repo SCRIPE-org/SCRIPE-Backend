@@ -4,16 +4,23 @@ namespace CatalogPricing.Application.DTOs;
 
 /// <summary>
 /// Represents the CalculatePriceQuoteRequest type.
+/// Supports both Venue rental quotes (with <see cref="SchedulableResourceId"/>) and generic
+/// non-Venue Offering quotes (<see cref="SchedulableResourceId"/> = null).
 /// </summary>
 public sealed record CalculatePriceQuoteRequest(
     string OfferingId,
-    string SchedulableResourceId,
+    string? SchedulableResourceId,
     string PartyId,
     int Quantity,
     DateTime RequestedStartUtc,
     DateTime RequestedEndUtc,
     string CurrencyCode,
-    DateTime ExpiresAtUtc
+    DateTime ExpiresAtUtc,
+    string? BranchId = null,
+    string? SiteId = null,
+    string? DepartmentId = null,
+    string? SourceEntityTypeKey = null,
+    string? SourceEntityId = null
 );
 
 /// <summary>
@@ -58,7 +65,12 @@ public sealed record PriceQuoteResponse(
     DateTime ExpiresAtUtc,
     IReadOnlyList<PriceQuoteLineResponse> Lines,
     IReadOnlyList<PriceQuoteTraceResponse> Trace,
-    bool WasIdempotentReplay
+    bool WasIdempotentReplay,
+    string? BranchId = null,
+    string? SiteId = null,
+    string? DepartmentId = null,
+    string? SourceEntityTypeKey = null,
+    string? SourceEntityId = null
 );
 
 /// <summary>

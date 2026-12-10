@@ -28,6 +28,8 @@ public sealed class UatRemediationTests
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly IHrmsUnitOfWork _unitOfWork = Substitute.For<IHrmsUnitOfWork>();
+    private readonly IOperationalScopeAccessResolver _scopeResolver =
+        Substitute.For<IOperationalScopeAccessResolver>();
 
     public UatRemediationTests()
     {
@@ -35,6 +37,21 @@ public sealed class UatRemediationTests
         _currentUser.Id.Returns(_userId);
         _currentUser.Username.Returns("ahlyadmin");
         _currentUser.HasPermission(Arg.Any<string>()).Returns(true);
+        _scopeResolver
+            .HasTenantWideScopeAsync(
+                _tenantId,
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
+        _scopeResolver
+            .CanAccessBranchAsync(
+                _tenantId,
+                Arg.Any<Guid>(),
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
         _enc.Encrypt(Arg.Any<Guid>()).Returns(ci => ci.Arg<Guid>().ToString());
         _enc.TryDecrypt(Arg.Any<string>())
             .Returns(ci => Guid.TryParse(ci.Arg<string>(), out var g) ? g : null);
@@ -63,6 +80,15 @@ public sealed class UatRemediationTests
         repo.GetPagedAsync(1, 20, null, null, null, null, null, null, Arg.Any<CancellationToken>())
             .Returns((new List<Candidate> { candidate }, 1));
 
+        var scopeResolver = Substitute.For<IOperationalScopeAccessResolver>();
+        scopeResolver
+            .HasTenantWideScopeAsync(
+                _tenantId,
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
+
         var listHandler = new GetCandidatesQueryHandler(
             repo,
             _enc,
@@ -72,7 +98,7 @@ public sealed class UatRemediationTests
             jobGradeRepo,
             null,
             currentUser: _currentUser,
-            scopeResolver: Substitute.For<IOperationalScopeAccessResolver>()
+            scopeResolver: scopeResolver
         );
 
         var listResult = await listHandler.Handle(new GetCandidatesQuery(), CancellationToken.None);
@@ -90,7 +116,8 @@ public sealed class UatRemediationTests
             jobDefRepo,
             jobGradeRepo,
             _l,
-            _currentUser
+            _currentUser,
+            _scopeResolver
         );
 
         var updateResult = await updateHandler.Handle(
@@ -208,7 +235,8 @@ public sealed class UatRemediationTests
             _enc,
             _unitOfWork,
             _l,
-            _currentUser
+            _currentUser,
+            _scopeResolver
         );
         var res = await handler.Handle(
             new RescheduleCandidateInterviewCommand(
@@ -560,13 +588,20 @@ public sealed class UatRemediationTests
                 }
             );
 
+        var staffRepo = Substitute.For<IStaffMemberRepository>();
+        staffRepo
+            .GetByIdAsync(staffId, Arg.Any<CancellationToken>())
+            .Returns(new StaffMember { Id = staffId, TenantId = _tenantId });
+
         var updateHandler = new UpdateCompensationComponentCommandHandler(
             compRepo,
             _enc,
             _unitOfWork,
             ids,
             _currentUser,
-            payrollRepo
+            payrollRepo,
+            staffRepo,
+            _scopeResolver
         );
 
         var blockedUpdate = await updateHandler.Handle(
@@ -608,7 +643,9 @@ public sealed class UatRemediationTests
             _unitOfWork,
             ids,
             _currentUser,
-            payrollRepo
+            payrollRepo,
+            staffRepo,
+            _scopeResolver
         );
 
         var reviseRes = await reviseHandler.Handle(

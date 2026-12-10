@@ -1,4 +1,5 @@
 using Core.Application.Abstractions;
+using Core.Domain.Enums;
 
 namespace Academy.Application.DTOs;
 
@@ -42,7 +43,11 @@ public sealed record AcademyFeeReceivableItemDto(
     Guid? PayerPartyId,
     string? Notes,
     IReadOnlyList<FinancePaymentAllocationSummaryDto> Allocations,
-    string? ProgramNameAr = null
+    string? ProgramNameAr = null,
+    CommercialSettlementMode SettlementMode = CommercialSettlementMode.NativeFinance,
+    ExternalSettlementStatus ExternalSettlementStatus = ExternalSettlementStatus.NotApplicable,
+    string? ExternalSettlementReference = null,
+    DateTime? ExternalSettlementConfirmedAtUtc = null
 );
 
 /// <summary>

@@ -1,3 +1,4 @@
+using Core.Domain.Enums;
 using Venue.Domain.Entities;
 
 namespace Venue.Application.DTOs;
@@ -36,5 +37,9 @@ public sealed record ReservationOperationalDetailResponse(
     DateTime? ModifiedAt,
     DateTime AsOfUtc,
     ReservationOperationalHoldResponse? ActiveHold,
-    IReadOnlyList<ReservationStatusHistoryResponse> History
+    IReadOnlyList<ReservationStatusHistoryResponse> History,
+    CommercialSettlementMode SettlementMode = CommercialSettlementMode.NativeFinance,
+    ExternalSettlementStatus ExternalSettlementStatus = ExternalSettlementStatus.NotApplicable,
+    string? ExternalSettlementReference = null,
+    DateTime? ExternalSettlementConfirmedAtUtc = null
 );

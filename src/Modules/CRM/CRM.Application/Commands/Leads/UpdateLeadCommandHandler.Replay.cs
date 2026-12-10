@@ -2,6 +2,7 @@ using Core.Application.Common;
 using CRM.Application.Common;
 using CRM.Application.DTOs.Leads;
 using CRM.Application.Mapping;
+using CRM.Application.Services;
 using CRM.Domain.Entities;
 using CRM.Domain.Enums;
 
@@ -12,6 +13,60 @@ namespace CRM.Application.Commands.Leads;
 /// </summary>
 public sealed partial class UpdateLeadCommandHandler
 {
+    private async Task<Error?> EvaluateLeadStatusWorkflowGateAsync(
+        CrmLead lead,
+        UpdateLeadCommand request,
+        CancellationToken ct
+    )
+    {
+        if (_pipelineRepository is null || (!request.TargetStatus.HasValue && !request.MarkWorking))
+        {
+            return null;
+        }
+
+        var desiredStatus = request.TargetStatus ?? LeadStatus.Working;
+        if (desiredStatus == lead.Status)
+        {
+            return null;
+        }
+
+        var leadPipeline = lead.PipelineId.HasValue
+            ? await _pipelineRepository.GetByIdWithStagesAsync(lead.PipelineId.Value, ct)
+            : await _pipelineRepository.GetActivePipelineAsync("lead", ct);
+        if (leadPipeline is null || !WorkflowPipelineMapper.HasConfiguredTransitions(leadPipeline))
+        {
+            return null;
+        }
+
+        var fromKey = lead.StageKey
+            ?? CrmWorkflowTransitionGuard.MapLeadStatusToCanonicalStageKey(lead.Status);
+        var targetKey = CrmWorkflowTransitionGuard.MapLeadStatusToCanonicalStageKey(desiredStatus);
+        if (string.Equals(fromKey, targetKey, StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        var wfResult = await CrmWorkflowTransitionGuard.EvaluateLeadTransitionAsync(
+            _workflowEngine,
+            lead,
+            leadPipeline,
+            fromKey,
+            targetKey,
+            null,
+            null,
+            null,
+            new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase),
+            [fromKey],
+            true,
+            _currentUser,
+            _idEncryption,
+            _visibilityPolicy,
+            _governanceDependencies,
+            ct
+        );
+        return wfResult.IsFailure ? wfResult.Error : null;
+    }
+
     private async Task<Error?> TryRollbackConvertedOpportunityAsync(
         Guid convertedOpportunityId,
         CancellationToken ct
@@ -209,5 +264,63 @@ public sealed partial class UpdateLeadCommandHandler
         );
 
         return CrmIdempotencyHelper.ComputeSha256(raw);
+    }
+
+    private async Task<Result<CrmLeadDto>> PersistLeadUpdateAndBuildResponseAsync(
+        CrmLead lead,
+        Guid leadId,
+        Guid tenantId,
+        string keyHash,
+        string payloadHash,
+        CancellationToken ct
+    )
+    {
+        var restrictedFields = await _restrictedFieldsResolver.GetRestrictedFieldsAsync(
+            "crm.leads",
+            ct
+        );
+        var responseDto = CrmLeadDtoMapper.MapToDto(
+            lead,
+            restrictedFields,
+            _idEncryption,
+            isReplay: false
+        );
+
+        if (!string.IsNullOrEmpty(keyHash) && _idempotencyStore is not null)
+        {
+            var replayDto = CrmLeadDtoMapper.MapToDto(
+                lead,
+                restrictedFields,
+                _idEncryption,
+                isReplay: true
+            );
+            var receipt = new CrmIdempotencyReceipt
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                OperationKey = OperationKey,
+                IdempotencyKeyHash = keyHash,
+                PayloadHash = payloadHash,
+                TargetEntityId = lead.Id,
+                StatusCode = 200,
+                ResponsePayloadJson = CrmIdempotencyHelper.SerializeSnapshot(replayDto),
+                ExpiresAtUtc = DateTime.UtcNow.AddHours(24),
+                ReplayCount = 0,
+            };
+            _idempotencyStore.AddReceipt(receipt);
+        }
+
+        var raceOutcome = await CrmIdempotencyHelper.SaveWithRaceRecoveryAsync(
+            _unitOfWork,
+            _idempotencyStore,
+            tenantId,
+            OperationKey,
+            keyHash,
+            payloadHash,
+            winningReceipt => RehydrateReplayResponseAsync(winningReceipt, leadId, ct),
+            ct
+        );
+
+        return raceOutcome.HasValue ? raceOutcome.Value : responseDto;
     }
 }

@@ -50,10 +50,30 @@ public class OrganizationTeamLookupProviderTests
         Substitute.For<IRestrictedFieldsResolver>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IDataScopeService _dataScope = Substitute.For<IDataScopeService>();
+    private readonly IOperationalScopeAccessResolver _scopeResolver =
+        Substitute.For<IOperationalScopeAccessResolver>();
+    private readonly IDepartmentRepository _departments = Substitute.For<IDepartmentRepository>();
     private readonly IEntityTypeRegistry _entityTypes = new EntityTypeRegistry();
 
     public OrganizationTeamLookupProviderTests()
     {
+        _currentUser.TenantId.Returns(CallerTenant);
+        _currentUser.IsAuthenticated.Returns(true);
+        _scopeResolver
+            .HasTenantWideScopeAsync(
+                CallerTenant,
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
+        _scopeResolver
+            .CanAccessBranchAsync(
+                CallerTenant,
+                Arg.Any<Guid>(),
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
         _restrictedFields
             .GetRestrictedFieldsAsync(TeamResource, Arg.Any<CancellationToken>())
             .Returns(_ => Task.FromResult(new HashSet<string>(StringComparer.OrdinalIgnoreCase)));
@@ -73,7 +93,18 @@ public class OrganizationTeamLookupProviderTests
         ScopedTo(DataScope.OwnTenant, CallerTenant);
     }
 
-    private OrganizationTeamLookupProvider Provider() => new(_teams, _restrictedFields);
+    private OrganizationTeamLookupProvider Provider(bool systemProtectedAdmin = false)
+    {
+        if (!systemProtectedAdmin)
+        {
+            return new(_teams, _restrictedFields, _currentUser, _scopeResolver, _departments);
+        }
+
+        var admin = Substitute.For<ICurrentUser>();
+        admin.IsAuthenticated.Returns(true);
+        admin.IsSystemProtectedAdmin.Returns(true);
+        return new(_teams, _restrictedFields, admin, _scopeResolver, _departments);
+    }
 
     private void Restrict(params string[] fields) =>
         _restrictedFields
@@ -103,6 +134,8 @@ public class OrganizationTeamLookupProviderTests
 
     private void ScopedToPlatform()
     {
+        _currentUser.TenantId.Returns((Guid?)null);
+        _currentUser.IsSystemProtectedAdmin.Returns(true);
         _dataScope
             .GetEffectiveScopeAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(DataScope.AllTenants);
@@ -433,11 +466,16 @@ public class OrganizationTeamLookupProviderTests
             )
             .Returns(team);
 
-        var row = await Provider().ResolveAsync(TeamKey, team.Id, TenantScope, default);
+        var row = await Provider(systemProtectedAdmin: true)
+            .ResolveAsync(TeamKey, team.Id, EntityLookupScope.PlatformWide, default);
 
         // The provider preserves the row's tenant identity for the registry's scope recheck. The
         // tenant-scoped repository contract itself refuses this row for a tenant ID list.
         row!.TenantId.Should().BeNull();
+
+        // Defense-in-depth: a tenant-scoped caller invoking the provider directly must not resolve platform rows.
+        var tenantRow = await Provider().ResolveAsync(TeamKey, team.Id, TenantScope, default);
+        tenantRow.Should().BeNull();
     }
 
     [Fact]

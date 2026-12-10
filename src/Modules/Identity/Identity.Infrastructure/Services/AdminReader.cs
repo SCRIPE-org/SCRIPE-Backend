@@ -192,6 +192,7 @@ public sealed class AdminReader : IAdminReader
                     && g.TenantId == tenantId
                     && !g.IsDeleted
                     && !g.IsRevoked
+                    && g.GrantedAt <= now
                     && g.TargetKind == Identity.Domain.Enums.OperationalScopeTargetKind.Branch
                     && g.TargetId == branchId.Value
                     && (g.ExpiresAt == null || g.ExpiresAt > now)

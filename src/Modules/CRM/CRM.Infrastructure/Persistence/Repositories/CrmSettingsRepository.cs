@@ -135,16 +135,7 @@ public class CrmSettingsRepository : ICrmSettingsRepository
         if (tracked != null)
         {
             ApplyTenantSettingsValues(tracked, settings);
-            try
-            {
-                await _context.SaveChangesAsync(ct);
-            }
-            catch (DbUpdateConcurrencyException)
-            {
-                await _context.Entry(tracked).ReloadAsync(ct);
-                ApplyTenantSettingsValues(tracked, settings);
-                await _context.SaveChangesAsync(ct);
-            }
+            await _context.SaveChangesAsync(ct);
             return;
         }
 
@@ -180,6 +171,12 @@ public class CrmSettingsRepository : ICrmSettingsRepository
         tracked.DefaultDealViewMode = settings.DefaultDealViewMode;
         tracked.DefaultPipelineCode = settings.DefaultPipelineCode;
         tracked.CardDensity = settings.CardDensity;
+        tracked.LeadVisibilityDefault = settings.LeadVisibilityDefault;
+        tracked.OpportunityVisibilityDefault = settings.OpportunityVisibilityDefault;
+        tracked.AccountVisibilityDefault = settings.AccountVisibilityDefault;
+        tracked.ContactVisibilityDefault = settings.ContactVisibilityDefault;
+        tracked.ActivityVisibilityDefault = settings.ActivityVisibilityDefault;
+        tracked.DefaultInboundTeamId = settings.DefaultInboundTeamId;
         tracked.CustomFieldsConfigJson = settings.CustomFieldsConfigJson;
         tracked.AdvanceRowVersion();
         settings.AdvanceRowVersion();

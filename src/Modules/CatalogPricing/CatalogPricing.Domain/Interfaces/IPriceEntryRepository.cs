@@ -48,4 +48,11 @@ public interface IPriceEntryRepository : IRepository<Entity, Guid>
         DateTime asOfUtc,
         CancellationToken ct = default
     );
+
+    /// <summary>Batch-resolves effective default-price candidates for a collection of offerings.</summary>
+    Task<IReadOnlyList<EffectivePriceBookEntry>> GetEffectiveByOfferingIdsAsync(
+        IReadOnlyCollection<Guid> offeringIds,
+        DateTime asOfUtc,
+        CancellationToken ct = default
+    );
 }

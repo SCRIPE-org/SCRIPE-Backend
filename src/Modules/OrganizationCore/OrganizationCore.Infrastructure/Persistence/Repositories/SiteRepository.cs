@@ -24,13 +24,51 @@ public class SiteRepository : Repository<Site, Guid>, ISiteRepository
         CancellationToken ct = default
     ) => GetPagedSortedAsync(page, pageSize, search, sortBy: null, sortDirection: null, ct);
 
-    public async Task<(IReadOnlyList<Site> Items, int TotalCount)> GetPagedSortedAsync(
+    public Task<(IReadOnlyList<Site> Items, int TotalCount)> GetPagedSortedAsync(
         int page,
         int pageSize,
         string? search,
         string? sortBy,
         string? sortDirection,
         CancellationToken ct = default
+    ) =>
+        GetPagedCoreAsync(
+            page,
+            pageSize,
+            search,
+            allowedBranchIds: null,
+            sortBy,
+            sortDirection,
+            ct
+        );
+
+    public async Task<IReadOnlyList<Guid>?> GetDistinctBranchIdsAsync(
+        CancellationToken ct = default
+    ) =>
+        await AsNoTracking()
+            .Where(new NotDeletedSpec<Site>())
+            .Select(s => s.BranchId)
+            .Distinct()
+            .ToListAsync(ct);
+
+    public Task<(IReadOnlyList<Site> Items, int TotalCount)> GetPagedByBranchesAsync(
+        int page,
+        int pageSize,
+        string? search,
+        IReadOnlyCollection<Guid> allowedBranchIds,
+        string? sortBy,
+        string? sortDirection,
+        CancellationToken ct = default
+    ) => GetPagedCoreAsync(page, pageSize, search, allowedBranchIds, sortBy, sortDirection, ct);
+
+    private async Task<(IReadOnlyList<Site> Items, int TotalCount)> GetPagedCoreAsync(
+        int page,
+        int pageSize,
+        string? search,
+        IReadOnlyCollection<Guid>? allowedBranchIds,
+        string? sortBy,
+        string? sortDirection,
+        CancellationToken ct
     )
     {
         // Clamp paging before Skip/Take. The controller only caps the upper bound of
@@ -42,6 +80,16 @@ public class SiteRepository : Repository<Site, Guid>, ISiteRepository
             pageSize = 1;
 
         var query = AsNoTracking().Where(new NotDeletedSpec<Site>());
+
+        if (allowedBranchIds is not null)
+        {
+            if (allowedBranchIds.Count == 0)
+            {
+                return (Array.Empty<Site>(), 0);
+            }
+
+            query = query.Where(s => allowedBranchIds.Contains(s.BranchId));
+        }
 
         if (!string.IsNullOrEmpty(search))
         {

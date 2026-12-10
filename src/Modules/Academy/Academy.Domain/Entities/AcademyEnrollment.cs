@@ -1,14 +1,18 @@
 using Academy.Domain.Enums;
 using Core.Domain.Abstractions;
+using Core.Domain.Enums;
 using Core.Domain.Primitives;
 
 namespace Academy.Domain.Entities;
 
 /// <summary>
 /// Sovereign governed enrollment with atomic capacity reservation,
-/// immutable CatalogPricing commercial quote snapshot, and asynchronous Finance obligation handoff.
+/// optional CatalogPricing commercial quote snapshot, and capability-aware billing settlement
+/// (<see cref="CommercialSettlementMode.NativeFinance"/>,
+/// <see cref="CommercialSettlementMode.ExternalSettlement"/>, or
+/// <see cref="CommercialSettlementMode.FreeNonCommercial"/>).
 /// </summary>
-public sealed class AcademyEnrollment : AuditableEntity<Guid>, ITenantAwareEntity
+public sealed partial class AcademyEnrollment : AggregateRoot<Guid>, ITenantAwareEntity
 {
     public Guid? TenantId { get; set; }
     public Guid AthleteId { get; set; }
@@ -37,11 +41,28 @@ public sealed class AcademyEnrollment : AuditableEntity<Guid>, ITenantAwareEntit
     public decimal PriceAmount { get; set; }
     public string PriceCurrency { get; set; } = "SAR";
 
-    // Finance Handoff & Billing Status (accounting truth owned by Finance)
+    // Finance Handoff & Billing Status (accounting truth owned by Finance when NativeFinance)
     public BillingStatus BillingStatus { get; set; } = BillingStatus.Unbilled;
     public string? FinanceInvoiceReference { get; set; }
     public DateTimeOffset? InvoicedAt { get; set; }
     public DateTimeOffset? PaidAt { get; set; }
+
+    /// <summary>Authoritative commercial settlement mode resolved for this enrollment.</summary>
+    public CommercialSettlementMode SettlementMode { get; set; } =
+        CommercialSettlementMode.NativeFinance;
+
+    /// <summary>External settlement confirmation state when <see cref="SettlementMode"/> is <see cref="CommercialSettlementMode.ExternalSettlement"/>.</summary>
+    public ExternalSettlementStatus ExternalSettlementStatus { get; set; } =
+        ExternalSettlementStatus.NotApplicable;
+
+    /// <summary>Operator-supplied external accounting or POS settlement reference (max 200 characters).</summary>
+    public string? ExternalSettlementReference { get; set; }
+
+    /// <summary>UTC timestamp when external settlement was explicitly confirmed.</summary>
+    public DateTime? ExternalSettlementConfirmedAtUtc { get; set; }
+
+    /// <summary>Identifier of the actor who confirmed external settlement.</summary>
+    public Guid? ExternalSettlementConfirmedByActorId { get; set; }
 
     /// <summary>
     /// Operational enrollment notes.

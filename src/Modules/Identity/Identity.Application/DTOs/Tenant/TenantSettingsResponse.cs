@@ -7,9 +7,12 @@ namespace Identity.Application.DTOs.Tenant;
 /// </summary>
 public record TenantSettingsResponse
 {
-    /// <summary>Durable Site/Facility/Resource authorization policy for Venue operations.</summary>
+    /// <summary>Durable operational scope authorization policy for facility/resource operations.</summary>
     public VenueOperatorScopeMode VenueOperatorScopeMode { get; init; } =
         VenueOperatorScopeMode.TenantWide;
+
+    /// <summary>Domain-neutral JSON alias for <see cref="VenueOperatorScopeMode"/>.</summary>
+    public VenueOperatorScopeMode OperationalScopeMode => VenueOperatorScopeMode;
 
     // Quota settings
     /// <summary>Gets the maximum administrator count allowed for the tenant (-1 for unlimited).</summary>

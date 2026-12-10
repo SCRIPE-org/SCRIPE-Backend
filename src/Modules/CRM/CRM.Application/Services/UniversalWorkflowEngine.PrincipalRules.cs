@@ -111,6 +111,15 @@ public sealed partial class UniversalWorkflowEngine
             }
         }
         else if (
+            string.Equals(token, "principal:pipeline.manager", StringComparison.OrdinalIgnoreCase)
+        )
+        {
+            if (context.IsPipelineManager)
+            {
+                return true;
+            }
+        }
+        else if (
             string.Equals(
                 token,
                 "principal:record.not_last_actor",

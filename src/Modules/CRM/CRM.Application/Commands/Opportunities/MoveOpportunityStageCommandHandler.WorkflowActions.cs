@@ -1,5 +1,9 @@
 using System.Text.Json;
+using Core.Application.Abstractions.Crm;
+using Core.Domain.Enums;
+using CRM.Application.Common;
 using CRM.Application.DTOs.Workflows;
+using CRM.Application.Services;
 using CRM.Domain.Entities;
 using CRM.Domain.Enums;
 
@@ -12,11 +16,14 @@ public sealed partial class MoveOpportunityStageCommandHandler
 {
     private async Task ExecuteWorkflowPostActionsAsync(
         CrmOpportunity opportunity,
+        CrmPipeline pipeline,
+        string fromStageKey,
         CrmPipelineStage targetStage,
         WorkflowEvaluationResult? evalResult,
         Guid tenantId,
         Guid callerUserId,
         DateTime utcNow,
+        List<Func<CancellationToken, Task>> postCommitActions,
         CancellationToken ct
     )
     {
@@ -185,6 +192,76 @@ public sealed partial class MoveOpportunityStageCommandHandler
                         IsActive = true,
                     };
                     await _activityRepository.AddAsync(followUpActivity, ct);
+
+                    if (_followUpTaskService is not null)
+                    {
+                        var assigneeId = opportunity.OwnerUserId ?? callerUserId;
+                        var parsedDue = int.TryParse(dueInDays, out var dd) && dd > 0 ? dd : 2;
+                        var dueAtUtc = utcNow.AddDays(parsedDue);
+                        var oppId = opportunity.Id;
+                        var bodyText = followUpActivity.BodyText;
+                        var taskKeyHash = CrmIdempotencyHelper.ComputeSha256(
+                            $"crm-wf-opp-task:{oppId:N}:{targetStage.StageKey}:{taskSubject}"
+                        );
+                        postCommitActions.Add(postCt =>
+                            _followUpTaskService.CreateFollowUpWorkItemAsync(
+                                "crm.opportunity",
+                                oppId,
+                                taskSubject,
+                                bodyText,
+                                assigneeId,
+                                dueAtUtc,
+                                taskKeyHash,
+                                taskKeyHash,
+                                postCt
+                            )
+                        );
+                    }
+                }
+                else if (
+                    string.Equals(
+                        actionKey,
+                        "action.emit_event_webhook",
+                        StringComparison.OrdinalIgnoreCase
+                    ) && !string.IsNullOrWhiteSpace(evalResult.DomainEventToEmit)
+                )
+                {
+                    opportunity.RaiseWorkflowTransitionEvent(
+                        pipeline.Key,
+                        fromStageKey,
+                        targetStage.StageKey,
+                        evalResult.DomainEventToEmit,
+                        callerUserId,
+                        utcNow
+                    );
+                }
+                else if (
+                    string.Equals(
+                        actionKey,
+                        "action.assign_role_action",
+                        StringComparison.OrdinalIgnoreCase
+                    )
+                )
+                {
+                    await CrmWorkflowRoleActionExecutor.ExecuteOpportunityRoleActionAsync(
+                        opportunity,
+                        targetStage,
+                        evalResult.MatchedTransition,
+                        rule,
+                        tenantId,
+                        callerUserId,
+                        _currentUser,
+                        _idEncryption,
+                        _activityRepository,
+                        _settingsRepository,
+                        _staffReader,
+                        _teamMembershipReader,
+                        _tenantUserLookupReader,
+                        _notificationService,
+                        ct,
+                        _followUpTaskService,
+                        postCommitActions
+                    );
                 }
             }
         }
@@ -192,6 +269,41 @@ public sealed partial class MoveOpportunityStageCommandHandler
         if (checklistDict.Count > 0)
         {
             opportunity.ExitChecklistJson = JsonSerializer.Serialize(checklistDict);
+        }
+
+        if (
+            _notificationService is not null
+            && opportunity.OwnerUserId.HasValue
+            && opportunity.OwnerUserId.Value != Guid.Empty
+            && opportunity.OwnerUserId.Value != callerUserId
+        )
+        {
+            var actorLabel = _currentUser.Username ?? "A team member";
+            var stageLabelEn = targetStage.LabelEn ?? targetStage.StageKey;
+            var stageLabelAr = targetStage.LabelAr ?? stageLabelEn;
+            var encryptedOppId = _idEncryption.Encrypt(opportunity.Id);
+            var ownerUserId = opportunity.OwnerUserId.Value;
+            var oppTitle = opportunity.Title;
+            var targetStageKey = targetStage.StageKey;
+            var oppId = opportunity.Id;
+            postCommitActions.Add(postCt =>
+                _notificationService.SendAsync(
+                    title: $"Deal Stage Updated: {oppTitle}",
+                    body: $"{actorLabel} moved \"{oppTitle}\" to stage {stageLabelEn}.",
+                    type: NotificationType.Info,
+                    target: NotificationTarget.User,
+                    userId: ownerUserId,
+                    tenantId: tenantId,
+                    category: NotificationCategory.General,
+                    actionUrl: $"/crm/opportunities/{encryptedOppId}",
+                    ct: postCt,
+                    idempotencyKey: $"crm:opp:stage:{oppId:N}:{targetStageKey}:{utcNow.Ticks}",
+                    titleEn: $"Deal Stage Updated: {oppTitle}",
+                    titleAr: $"تم تحديث مرحلة الصفقة: {oppTitle}",
+                    bodyEn: $"{actorLabel} moved \"{oppTitle}\" to stage {stageLabelEn}.",
+                    bodyAr: $"قام {actorLabel} بنقل الصفقة \"{oppTitle}\" إلى مرحلة {stageLabelAr}."
+                )
+            );
         }
     }
 }

@@ -95,6 +95,7 @@ public static class FieldLevelSecurityMergeHelper
         {
             var perRoleUnions = new Dictionary<Guid, HashSet<string>>();
             var readCapableRoles = new HashSet<Guid>();
+            var writeCapableRoles = new HashSet<Guid>();
 
             foreach (var grant in grants)
             {
@@ -108,6 +109,10 @@ public static class FieldLevelSecurityMergeHelper
                 {
                     readCapableRoles.Add(grant.RoleId);
                 }
+                else
+                {
+                    writeCapableRoles.Add(grant.RoleId);
+                }
 
                 foreach (var field in ParseRestrictedFields(grant.RestrictedFieldsJson))
                 {
@@ -115,34 +120,50 @@ public static class FieldLevelSecurityMergeHelper
                 }
             }
 
-            var participatingRoleIds =
-                readCapableRoles.Count > 0 ? readCapableRoles : perRoleUnions.Keys.ToHashSet();
-
-            HashSet<string>? intersection = null;
-            foreach (var roleId in participatingRoleIds)
+            static HashSet<string> IntersectRoleSet(
+                IEnumerable<Guid> roleIds,
+                IReadOnlyDictionary<Guid, HashSet<string>> unions
+            )
             {
-                var roleFields = perRoleUnions[roleId];
-                if (intersection is null)
+                HashSet<string>? intersection = null;
+                foreach (var roleId in roleIds)
                 {
-                    intersection = new HashSet<string>(
-                        roleFields,
-                        StringComparer.OrdinalIgnoreCase
-                    );
-                }
-                else
-                {
-                    intersection.IntersectWith(roleFields);
+                    var roleFields = unions[roleId];
+                    if (intersection is null)
+                    {
+                        intersection = new HashSet<string>(
+                            roleFields,
+                            StringComparer.OrdinalIgnoreCase
+                        );
+                    }
+                    else
+                    {
+                        intersection.IntersectWith(roleFields);
+                    }
+
+                    if (intersection.Count == 0)
+                    {
+                        break;
+                    }
                 }
 
-                if (intersection.Count == 0)
-                {
-                    break;
-                }
+                return intersection ?? new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             }
 
-            if (intersection is { Count: > 0 })
+            var effective =
+                readCapableRoles.Count > 0
+                    ? IntersectRoleSet(readCapableRoles, perRoleUnions)
+                    : IntersectRoleSet(perRoleUnions.Keys, perRoleUnions);
+
+            if (readCapableRoles.Count > 0 && writeCapableRoles.Count > 0)
             {
-                result[resource] = intersection.ToList();
+                // A read-only role with empty restrictions must not strip field locks carried by all write-capable roles.
+                effective.UnionWith(IntersectRoleSet(writeCapableRoles, perRoleUnions));
+            }
+
+            if (effective.Count > 0)
+            {
+                result[resource] = effective.ToList();
             }
         }
 

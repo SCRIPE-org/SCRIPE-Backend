@@ -18,7 +18,7 @@ namespace CatalogPricing.Infrastructure.Migrations.SqlServer
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("catalogpricing")
-                .HasAnnotation("ProductVersion", "10.0.14")
+                .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -312,6 +312,10 @@ namespace CatalogPricing.Infrastructure.Migrations.SqlServer
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("Id");
 
+                    b.Property<Guid?>("BranchId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("BranchId");
+
                     b.Property<Guid>("CatalogItemId")
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("CatalogItemId");
@@ -338,6 +342,10 @@ namespace CatalogPricing.Infrastructure.Migrations.SqlServer
                     b.Property<Guid?>("DeletedBy")
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("DeletedBy");
+
+                    b.Property<Guid?>("DepartmentId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("DepartmentId");
 
                     b.Property<string>("Description")
                         .HasMaxLength(2000)
@@ -383,6 +391,10 @@ namespace CatalogPricing.Infrastructure.Migrations.SqlServer
                         .HasColumnType("datetime2")
                         .HasColumnName("RetiredAtUtc");
 
+                    b.Property<Guid?>("SiteId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("SiteId");
+
                     b.Property<int>("Status")
                         .HasColumnType("int")
                         .HasColumnName("Status");
@@ -402,6 +414,8 @@ namespace CatalogPricing.Infrastructure.Migrations.SqlServer
                     b.HasIndex("TaxCategoryId");
 
                     b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "BranchId");
 
                     b.HasIndex("TenantId", "CatalogItemId");
 
@@ -689,6 +703,10 @@ namespace CatalogPricing.Infrastructure.Migrations.SqlServer
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("Id");
 
+                    b.Property<Guid?>("BranchId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("BranchId");
+
                     b.Property<string>("CalculationIdempotencyKey")
                         .HasMaxLength(120)
                         .HasColumnType("nvarchar(120)")
@@ -717,6 +735,10 @@ namespace CatalogPricing.Infrastructure.Migrations.SqlServer
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("DeletedBy");
 
+                    b.Property<Guid?>("DepartmentId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("DepartmentId");
+
                     b.Property<decimal>("DiscountAmount")
                         .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,4)")
@@ -725,6 +747,10 @@ namespace CatalogPricing.Infrastructure.Migrations.SqlServer
                     b.Property<DateTime>("ExpiresAtUtc")
                         .HasColumnType("datetime2")
                         .HasColumnName("ExpiresAtUtc");
+
+                    b.Property<Guid?>("FacilityResourceProfileId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("FacilityResourceProfileId");
 
                     b.Property<decimal>("GrandTotal")
                         .HasPrecision(18, 4)
@@ -787,6 +813,19 @@ namespace CatalogPricing.Infrastructure.Migrations.SqlServer
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("SchedulableResourceId");
 
+                    b.Property<Guid?>("SiteId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("SiteId");
+
+                    b.Property<Guid?>("SourceEntityId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("SourceEntityId");
+
+                    b.Property<string>("SourceEntityTypeKey")
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)")
+                        .HasColumnName("SourceEntityTypeKey");
+
                     b.Property<int>("Status")
                         .HasColumnType("int")
                         .HasColumnName("Status");
@@ -813,6 +852,8 @@ namespace CatalogPricing.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("ExpiresAtUtc", "Status");
 
+                    b.HasIndex("TenantId", "BranchId");
+
                     b.HasIndex("TenantId", "CalculationIdempotencyKey")
                         .IsUnique()
                         .HasFilter("[TenantId] IS NOT NULL AND [CalculationIdempotencyKey] IS NOT NULL");
@@ -824,6 +865,8 @@ namespace CatalogPricing.Infrastructure.Migrations.SqlServer
                         .HasFilter("[TenantId] IS NOT NULL");
 
                     b.HasIndex("TenantId", "SchedulableResourceId");
+
+                    b.HasIndex("TenantId", "SourceEntityTypeKey", "SourceEntityId");
 
                     b.ToTable("PriceQuotes", "catalogpricing");
                 });
@@ -1027,6 +1070,10 @@ namespace CatalogPricing.Infrastructure.Migrations.SqlServer
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("BoundByActorId");
 
+                    b.Property<Guid?>("BranchId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("BranchId");
+
                     b.Property<string>("CaptureIdempotencyKey")
                         .IsRequired()
                         .HasMaxLength(120)
@@ -1060,10 +1107,18 @@ namespace CatalogPricing.Infrastructure.Migrations.SqlServer
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("DeletedBy");
 
+                    b.Property<Guid?>("DepartmentId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("DepartmentId");
+
                     b.Property<decimal>("DiscountAmount")
                         .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,4)")
                         .HasColumnName("DiscountAmount");
+
+                    b.Property<Guid?>("FacilityResourceProfileId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("FacilityResourceProfileId");
 
                     b.Property<decimal>("GrandTotal")
                         .HasPrecision(18, 4)
@@ -1128,6 +1183,19 @@ namespace CatalogPricing.Infrastructure.Migrations.SqlServer
                         .HasColumnType("decimal(18,4)")
                         .HasColumnName("RoundingAdjustment");
 
+                    b.Property<Guid?>("SiteId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("SiteId");
+
+                    b.Property<Guid?>("SourceEntityId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("SourceEntityId");
+
+                    b.Property<string>("SourceEntityTypeKey")
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)")
+                        .HasColumnName("SourceEntityTypeKey");
+
                     b.Property<int>("Status")
                         .HasColumnType("int")
                         .HasColumnName("Status");
@@ -1152,6 +1220,8 @@ namespace CatalogPricing.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("TenantId");
 
+                    b.HasIndex("TenantId", "BranchId");
+
                     b.HasIndex("TenantId", "CaptureIdempotencyKey")
                         .IsUnique()
                         .HasFilter("[TenantId] IS NOT NULL");
@@ -1159,6 +1229,8 @@ namespace CatalogPricing.Infrastructure.Migrations.SqlServer
                     b.HasIndex("TenantId", "ResourceId");
 
                     b.HasIndex("TenantId", "ReservationId", "Status");
+
+                    b.HasIndex("TenantId", "SourceEntityTypeKey", "SourceEntityId");
 
                     b.ToTable("PriceSnapshots", "catalogpricing");
                 });

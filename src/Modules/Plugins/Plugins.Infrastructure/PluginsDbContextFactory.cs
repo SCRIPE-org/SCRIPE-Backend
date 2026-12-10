@@ -1,4 +1,4 @@
-﻿using Core.Infrastructure.Database;
+using Core.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 using Microsoft.Extensions.Configuration;
@@ -78,7 +78,7 @@ public abstract class BasePluginsDbContextFactory<TContext> : IDesignTimeDbConte
                 "DefaultConnection"
             ) ?? "";
 
-        var connectionString = databaseOptions.GetConnectionString("Plugins");
+        var connectionString = databaseOptions.GetMigrationConnectionString("Plugins");
 
         if (string.IsNullOrEmpty(connectionString))
         {
@@ -94,6 +94,7 @@ public abstract class BasePluginsDbContextFactory<TContext> : IDesignTimeDbConte
         {
             Provider = ProviderName,
             ConnectionString = connectionString,
+            MigrationConnectionString = connectionString,
             Schema = databaseOptions.GetSchema("Plugins"),
             EnableRetryOnFailure = databaseOptions.EnableRetryOnFailure,
             MaxRetryCount = databaseOptions.MaxRetryCount,

@@ -5,8 +5,8 @@ Sovereign commercial catalog and deterministic pricing engine module (`net10.0`)
 
 ## Subdirectories & System Boundaries
 - **CatalogPricing.Domain**: [./CatalogPricing.Domain/EGM.md](./CatalogPricing.Domain/EGM.md) - 15 domain entities, lifecycle/pricing enums, 15 repository interfaces, and pure `PricingEngine/` (`PricingEvaluator`, `CurrencyPrecision`, `EffectiveWindow`, `PricingTraceEntry`, `StackingPolicy`).
-- **CatalogPricing.Application**: [./CatalogPricing.Application/EGM.md](./CatalogPricing.Application/EGM.md) - AstraFlow CQRS quote/tax/rental pricing commands and queries, `PriceSnapshotCaptureService` (`IPriceSnapshotCaptureService`, `IPriceSnapshotFinanceReader`), and `CatalogPricingOperationalScopeGuard`.
-- **CatalogPricing.Infrastructure**: [./CatalogPricing.Infrastructure/EGM.md](./CatalogPricing.Infrastructure/EGM.md) - Multi-provider `CatalogPricingDbContext` (`"catalogpricing"` schema), `CatalogPricingContract` (`ICatalogPricingContract`), 3-TX receipts (`AddModuleReceiptContext<CatalogPricingDbContext>("CatalogPricing")`), `IAutoRegisteredJob` workers, and PBAC/menu/feature providers.
+- **CatalogPricing.Application**: [./CatalogPricing.Application/EGM.md](./CatalogPricing.Application/EGM.md) - AstraFlow CQRS offering, quote, tax, and rental pricing commands/queries, `CatalogPricingEntityTypeCatalog`, `CatalogPricingEntityExistenceChecker`, `PriceSnapshotCaptureService` (`IPriceSnapshotCaptureService`, `IPriceSnapshotFinanceReader`), and fail-closed `CatalogPricingOperationalScopeGuard`.
+- **CatalogPricing.Infrastructure**: [./CatalogPricing.Infrastructure/EGM.md](./CatalogPricing.Infrastructure/EGM.md) - Multi-provider `CatalogPricingDbContext` (`"catalogpricing"` schema), `CatalogPricingContract` (`ICatalogPricingContract`), 3-TX receipts (`AddModuleReceiptContext<CatalogPricingDbContext>("CatalogPricing")`), `IAutoRegisteredJob` workers, sovereign `"catalog-pricing"` `CatalogPricingMenuProvider` (`/catalog-pricing`), and PBAC/feature providers.
 
 ## Global Invariants
 - **Multi-Tenant DB-RLS Isolation Contract**:

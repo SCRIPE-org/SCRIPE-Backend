@@ -8,7 +8,7 @@ using OrganizationCore.Infrastructure.Persistence;
 namespace OrganizationCore.Infrastructure.Services;
 
 /// <summary>
-/// Verifies that an operational scope target of kind <c>Site</c> exists, is not deleted,
+/// Verifies that an operational scope target of kind <c>Site</c> exists, is active, is not deleted,
 /// and belongs to the specified tenant.
 /// </summary>
 public sealed class SiteOperationalScopeOwnershipVerifier : IOperationalScopeTargetOwnershipVerifier
@@ -41,11 +41,10 @@ public sealed class SiteOperationalScopeOwnershipVerifier : IOperationalScopeTar
             return null;
         }
 
-        using var rlsScope =
-            _rlsElevation?.Begin(
-                RlsElevationReason.IdentityResolution,
-                "SiteOperationalScopeOwnershipVerifier.Verify"
-            )
+        using var rlsScope = _rlsElevation?.Begin(
+            RlsElevationReason.IdentityResolution,
+            "SiteOperationalScopeOwnershipVerifier.Verify"
+        )
             ?? RlsElevationScope.BeginAmbient(
                 RlsElevationReason.IdentityResolution,
                 "SiteOperationalScopeOwnershipVerifier.Verify"
@@ -54,7 +53,10 @@ public sealed class SiteOperationalScopeOwnershipVerifier : IOperationalScopeTar
         var owned = await _db
             .Sites.IgnoreQueryFilters()
             .AsNoTracking()
-            .AnyAsync(s => s.Id == targetId && s.TenantId == tenantId && !s.IsDeleted, ct);
+            .AnyAsync(
+                s => s.Id == targetId && s.TenantId == tenantId && s.IsActive && !s.IsDeleted,
+                ct
+            );
 
         return owned
             ? new OperationalScopeTargetOwnershipResult(

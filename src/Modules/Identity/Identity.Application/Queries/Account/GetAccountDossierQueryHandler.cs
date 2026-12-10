@@ -26,6 +26,8 @@ public sealed class GetAccountDossierQueryHandler
     private readonly ILocalizer _l;
     private readonly ISetupAccountCustomFieldService? _customFieldService;
     private readonly IAccountPrincipalContextResolver? _principalResolver;
+    private readonly IBranchOperationsReader? _branchReader;
+    private readonly IOperationalScopeAccessResolver? _scopeAccessResolver;
 
     /// <summary>
     /// Initializes a new instance of <see cref="GetAccountDossierQueryHandler"/>.
@@ -38,7 +40,9 @@ public sealed class GetAccountDossierQueryHandler
         IMapper mapper,
         ILocalizer localizer,
         ISetupAccountCustomFieldService? customFieldService = null,
-        IAccountPrincipalContextResolver? principalResolver = null
+        IAccountPrincipalContextResolver? principalResolver = null,
+        IBranchOperationsReader? branchReader = null,
+        IOperationalScopeAccessResolver? scopeAccessResolver = null
     )
     {
         _currentUser = currentUser;
@@ -49,6 +53,8 @@ public sealed class GetAccountDossierQueryHandler
         _l = localizer;
         _customFieldService = customFieldService;
         _principalResolver = principalResolver;
+        _branchReader = branchReader;
+        _scopeAccessResolver = scopeAccessResolver;
     }
 
     /// <summary>
@@ -74,7 +80,9 @@ public sealed class GetAccountDossierQueryHandler
             : await new AccountPrincipalContextResolver(
                 _sovereignRepository,
                 _idEncryption,
-                _currentUser
+                _currentUser,
+                _branchReader,
+                _scopeAccessResolver
             ).ResolveAsync(admin, ct);
 
         var clubDtos = memberships
@@ -120,7 +128,7 @@ public sealed class GetAccountDossierQueryHandler
             mapped.StaffCode,
             mapped.Bio,
             clubAffiliation,
-            principalContext.ActiveBranchName ?? mapped.ActiveBranchName,
+            principalContext.ActiveBranchName,
             admin.IsAvailableForOperations,
             pref?.OperatingTimezone ?? "UTC",
             admin.CreatedAt,

@@ -6,6 +6,7 @@ using Core.Application.Localization;
 using Hrms.Application.Abstractions;
 using Hrms.Application.DTOs;
 using Hrms.Application.Mapping;
+using Hrms.Application.Services;
 using Hrms.Domain.Interfaces;
 
 namespace Hrms.Application.Queries.Compensation;
@@ -30,13 +31,15 @@ public sealed class GetCompensationHistoryQueryHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly SecureIdMapper _ids;
     private readonly ICurrentUser _currentUser;
+    private readonly IOperationalScopeAccessResolver? _scopeResolver;
 
     public GetCompensationHistoryQueryHandler(
         ICompensationRecordRepository compensationRepository,
         IStaffMemberRepository staffRepository,
         IIdEncryptionService idEncryption,
         SecureIdMapper ids,
-        ICurrentUser currentUser
+        ICurrentUser currentUser,
+        IOperationalScopeAccessResolver? scopeResolver = null
     )
     {
         _compensationRepository = compensationRepository;
@@ -44,6 +47,7 @@ public sealed class GetCompensationHistoryQueryHandler
         _idEncryption = idEncryption;
         _ids = ids;
         _currentUser = currentUser;
+        _scopeResolver = scopeResolver;
     }
 
     public async Task<Result<IReadOnlyList<CompensationRecordResponse>>> Handle(
@@ -74,6 +78,22 @@ public sealed class GetCompensationHistoryQueryHandler
         else if (!_currentUser.IsSuperAdmin)
         {
             return Error.Forbidden(ErrorCodes.TenantAccessDenied, "Cross-tenant access forbidden.");
+        }
+
+        if (
+            !await HrmsBranchScopeHelper.CanAccessStaffBranchAsync(
+                _scopeResolver,
+                _currentUser,
+                staff.HomeBranchId,
+                ct,
+                staff.TenantId
+            )
+        )
+        {
+            return Error.Forbidden(
+                ErrorCodes.Forbidden,
+                "Access to this staff member's branch is not authorized."
+            );
         }
 
         var records = await _compensationRepository.GetByStaffMemberIdAsync(staff.Id, ct);

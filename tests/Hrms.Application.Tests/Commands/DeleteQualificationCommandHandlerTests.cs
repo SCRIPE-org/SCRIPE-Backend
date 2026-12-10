@@ -19,15 +19,45 @@ public sealed class DeleteQualificationCommandHandlerTests
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IHrmsUnitOfWork _unitOfWork = Substitute.For<IHrmsUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
+    private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
+    private readonly IStaffMemberRepository _staffRepository =
+        Substitute.For<IStaffMemberRepository>();
+    private readonly IOperationalScopeAccessResolver _scopeResolver =
+        Substitute.For<IOperationalScopeAccessResolver>();
+    private readonly Guid _tenantId = Guid.NewGuid();
+    private readonly Guid _staffMemberId = Guid.NewGuid();
     private readonly DeleteQualificationCommandHandler _handler;
 
     public DeleteQualificationCommandHandlerTests()
     {
+        _currentUser.TenantId.Returns(_tenantId);
+        _idEncryption.TryDecrypt("stf_1").Returns(_staffMemberId);
+        _staffRepository
+            .GetByIdAsync(_staffMemberId, Arg.Any<CancellationToken>())
+            .Returns(new StaffMember { Id = _staffMemberId, TenantId = _tenantId });
+        _scopeResolver
+            .HasTenantWideScopeAsync(
+                _tenantId,
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
+        _scopeResolver
+            .CanAccessBranchAsync(
+                _tenantId,
+                Arg.Any<Guid>(),
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
         _handler = new DeleteQualificationCommandHandler(
             _repository,
             _idEncryption,
             _unitOfWork,
-            _l
+            _l,
+            _currentUser,
+            _staffRepository,
+            _scopeResolver
         );
     }
 
@@ -37,7 +67,12 @@ public sealed class DeleteQualificationCommandHandlerTests
         // Arrange
         var command = new DeleteQualificationCommand("encrypted-id");
         var decryptedGuid = Guid.NewGuid();
-        var existingEntity = new Entity { Id = decryptedGuid };
+        var existingEntity = new Entity
+        {
+            Id = decryptedGuid,
+            TenantId = _tenantId,
+            StaffMemberId = "stf_1",
+        };
 
         _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
         _repository

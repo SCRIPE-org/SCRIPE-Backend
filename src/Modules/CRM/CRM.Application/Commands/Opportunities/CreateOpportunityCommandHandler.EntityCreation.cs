@@ -120,6 +120,18 @@ public sealed partial class CreateOpportunityCommandHandler
                 );
             }
 
+            if (
+                decryptedOwner.Value != callerUserId
+                && !_currentUser.IsSystemProtectedAdmin
+                && !_currentUser.HasPermission("crm.records.assign")
+            )
+            {
+                return Core.Application.Common.Error.Forbidden(
+                    "CRM_FORBIDDEN",
+                    "Assigning a new opportunity to another owner requires permission: crm.records.assign."
+                );
+            }
+
             if (_referenceGuard != null)
             {
                 var ownerErr = await _referenceGuard.VerifyActiveUserAsync(
@@ -160,6 +172,19 @@ public sealed partial class CreateOpportunityCommandHandler
                 }
             }
             ownerTeamId = decryptedTeam.Value;
+        }
+        else if (_teamMembershipReader != null)
+        {
+            var memberTeams = await _teamMembershipReader.GetMemberTeamIdsAsync(
+                tenantId,
+                ownerUserId,
+                ct
+            );
+            var primaryTeamId = memberTeams.FirstOrDefault();
+            if (primaryTeamId != Guid.Empty)
+            {
+                ownerTeamId = primaryTeamId;
+            }
         }
 
         return (partyId, accountId, leadId, ownerUserId, ownerTeamId);

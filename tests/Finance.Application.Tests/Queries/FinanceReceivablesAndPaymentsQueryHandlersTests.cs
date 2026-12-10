@@ -46,11 +46,14 @@ public sealed class FinanceReceivablesAndPaymentsQueryHandlersTests
         _ids.TryDecrypt(Arg.Any<string>()).Returns((Guid?)null);
 
         _invoices
-            .GetDistinctFacilityResourceProfileIdsAsync(Arg.Any<CancellationToken>())
-            .Returns(Array.Empty<Guid>());
+            .GetDistinctScopeCandidatesAsync(Arg.Any<CancellationToken>())
+            .Returns(new FinanceScopeCandidates([], [], [], []));
         _payments
-            .GetDistinctFacilityResourceProfileIdsAsync(Arg.Any<CancellationToken>())
-            .Returns(Array.Empty<Guid>());
+            .GetDistinctScopeCandidatesAsync(Arg.Any<CancellationToken>())
+            .Returns(new FinanceScopeCandidates([], [], [], []));
+        _scopeResolver
+            .HasTenantWideScopeAsync(_tenantId, Arg.Any<string?>(), Arg.Any<CancellationToken>())
+            .Returns(true);
 
         _l[Arg.Any<string>()].Returns("localized");
         _scopeGuard = new FinanceOperationalScopeGuard(_currentUser, _profiles, _scopeResolver);
@@ -69,12 +72,14 @@ public sealed class FinanceReceivablesAndPaymentsQueryHandlersTests
         var inv4 = CreateInvoice(foreignOrMissingPayer, "INV-1004");
 
         _invoices
-            .GetPagedAsync(
+            .GetScopedPagedAsync(
                 1,
                 20,
                 null,
                 null,
-                Arg.Any<IReadOnlyCollection<Guid>?>(),
+                Arg.Any<FinanceScopeQueryFilter>(),
+                null,
+                null,
                 Arg.Any<CancellationToken>()
             )
             .Returns(((IReadOnlyList<CustomerInvoice>)[inv1, inv2, inv3, inv4], 4));
@@ -146,12 +151,14 @@ public sealed class FinanceReceivablesAndPaymentsQueryHandlersTests
     public async Task GetCustomerInvoices_WhenPageEmpty_DoesNotCallPartyReader()
     {
         _invoices
-            .GetPagedAsync(
+            .GetScopedPagedAsync(
                 1,
                 20,
                 null,
                 null,
-                Arg.Any<IReadOnlyCollection<Guid>?>(),
+                Arg.Any<FinanceScopeQueryFilter>(),
+                null,
+                null,
                 Arg.Any<CancellationToken>()
             )
             .Returns((Array.Empty<CustomerInvoice>(), 0));
@@ -257,6 +264,9 @@ public sealed class FinanceReceivablesAndPaymentsQueryHandlersTests
                 )
             );
         _scopeResolver
+            .HasTenantWideScopeAsync(_tenantId, Arg.Any<string?>(), Arg.Any<CancellationToken>())
+            .Returns(false);
+        _scopeResolver
             .CanAccessAsync(
                 _tenantId,
                 Arg.Any<OperationalScopeTarget>(),
@@ -299,12 +309,14 @@ public sealed class FinanceReceivablesAndPaymentsQueryHandlersTests
         var pay2 = CreatePayment(payerForeign, "PAY-1002");
 
         _payments
-            .GetPagedAsync(
+            .GetScopedPagedAsync(
                 1,
                 20,
                 null,
                 null,
-                Arg.Any<IReadOnlyCollection<Guid>?>(),
+                Arg.Any<FinanceScopeQueryFilter>(),
+                null,
+                null,
                 Arg.Any<CancellationToken>()
             )
             .Returns(((IReadOnlyList<RecordedPayment>)[pay1, pay2], 2));

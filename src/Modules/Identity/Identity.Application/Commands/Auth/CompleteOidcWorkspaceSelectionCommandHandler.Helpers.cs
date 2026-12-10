@@ -74,7 +74,8 @@ public sealed partial class CompleteOidcWorkspaceSelectionCommandHandler
             chosen.TenantId,
             chosen.Tenant?.Code ?? loginData.TargetTenantCode,
             _tenantDomainRepository,
-            ct
+            ct,
+            _tenancySettings?.Value
         );
         return ownershipError is not null
             ? Result.Failure<string?>(ownershipError)

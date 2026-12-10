@@ -72,8 +72,8 @@ public static class DependencyInjection
             configuration.GetSection(DatabaseOptions.SectionName).Bind(options);
             if (string.IsNullOrEmpty(options.ConnectionString))
             {
-                options.ConnectionString =
-                    configuration.GetConnectionString("DefaultConnection") ?? "";
+                options.ConnectionString = configuration.GetConnectionString("DefaultConnection")
+                    ?? "";
             }
         });
         services.Configure<RowLevelSecurityOptions>(
@@ -226,9 +226,10 @@ public static class DependencyInjection
                 .AddStandardResilienceHandler();
         }
 
-        // Register default (no-op) EmailSender.
-        // The Identity module overrides this with SmtpEmailSender or DevEmailSender.
+        // Register default (no-op / fail-closed) email and SMS senders.
+        // Communication / Identity modules override these with live transport adapters when loaded.
         services.AddScoped<IEmailSender, NullEmailSender>();
+        services.TryAddScoped<ISmsSender, NullSmsSender>();
 
         // Register ManualEmailSettings for deferred email sending
         services.Configure<Application.Features.Email.Commands.ManualEmailSettings>(
@@ -243,13 +244,17 @@ public static class DependencyInjection
         configuration.GetSection(DatabaseOptions.SectionName).Bind(defaultDbOptions);
         if (string.IsNullOrEmpty(defaultDbOptions.ConnectionString))
         {
-            defaultDbOptions.ConnectionString =
-                configuration.GetConnectionString("DefaultConnection") ?? "";
+            defaultDbOptions.ConnectionString = configuration.GetConnectionString(
+                "DefaultConnection"
+            ) ?? "";
         }
         services.AddSingleton(defaultDbOptions);
 
         // Register Data Scope Service (for permission-based data access control)
         services.AddScoped<IDataScopeService, DataScopeService>();
+
+        // Register Option D 4-Axis Bound Grant Evaluator (pure, stateless DNF evaluator)
+        services.AddSingleton<Core.Application.Authorization.IBoundGrantEvaluator, Core.Application.Authorization.BoundGrantEvaluator>();
 
         // Register default (no-op) or HTTP-based Feature Checker for edition-based feature gating.
         if (isMonolith || activeServices.Contains("Entitlements", StringComparer.OrdinalIgnoreCase))

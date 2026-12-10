@@ -75,7 +75,7 @@ public abstract partial class ConfirmedReservationChangeCommandHandlerBase
                 }
 
                 Guid? replacementSnapshotId = null;
-                if (priceQuoteId.HasValue)
+                if (priceQuoteId.HasValue && _priceSnapshots is not null)
                 {
                     var capture = await _priceSnapshots.CapturePendingAsync(
                         new PriceSnapshotCaptureRequest(

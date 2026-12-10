@@ -18,4 +18,13 @@ public interface IBranchOperationsReader
         Guid branchId,
         CancellationToken ct = default
     );
+
+    /// <summary>Lists all active branches belonging to <paramref name="tenantId"/>.</summary>
+    Task<IReadOnlyList<BranchOperationsSummary>> GetActiveByTenantAsync(
+        Guid tenantId,
+        CancellationToken ct = default
+    ) =>
+        Task.FromResult<IReadOnlyList<BranchOperationsSummary>>(
+            Array.Empty<BranchOperationsSummary>()
+        );
 }

@@ -29,10 +29,9 @@ public static partial class EffectiveFeatureMapBuilder
     /// Computes the exact effective feature map and base subscription metadata for a tenant,
     /// maintaining strict precedence parity with runtime <see cref="IFeatureChecker"/> resolution:
     /// (1) active/trialing subscriptions (<c>Base &gt; Trial &gt; AddOn</c>),
-    /// (2) <see cref="FeaturePackExpansion.ApplyVenuePackDefaults"/>,
-    /// (3) active <see cref="Feature.DefaultValue"/> defaults,
-    /// (4) active <see cref="TenantFeatureOverride"/> values, and
-    /// (5) <see cref="Feature.IsMarketingOnly"/> reset to <c>DefaultValue</c> enforced last.
+    /// (2) active <see cref="Feature.DefaultValue"/> defaults,
+    /// (3) active <see cref="TenantFeatureOverride"/> values, and
+    /// (4) <see cref="Feature.IsMarketingOnly"/> reset to <c>DefaultValue</c> enforced last.
     /// </summary>
     public static async Task<TenantEffectiveFeatureSnapshot> BuildTenantEffectiveFeaturesAsync(
         Guid tenantId,

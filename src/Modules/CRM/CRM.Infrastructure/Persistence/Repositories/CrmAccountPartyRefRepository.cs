@@ -241,16 +241,27 @@ public class CrmAccountPartyRefRepository
             return new Dictionary<Guid, CrmAccountPartyRef>();
         }
 
-        var distinctIds = ids.Where(id => id != Guid.Empty).Distinct().Take(200).ToList();
+        var distinctIds = ids.Where(id => id != Guid.Empty).Distinct().ToList();
         if (distinctIds.Count == 0)
         {
             return new Dictionary<Guid, CrmAccountPartyRef>();
         }
 
-        return await _context
-            .AccountPartyRefs.AsNoTracking()
-            .Where(new NotDeletedSpec<CrmAccountPartyRef>())
-            .Where(x => distinctIds.Contains(x.Id))
-            .ToDictionaryAsync(x => x.Id, ct);
+        var result = new Dictionary<Guid, CrmAccountPartyRef>(distinctIds.Count);
+        foreach (var batch in distinctIds.Chunk(500))
+        {
+            var chunkRows = await _context
+                .AccountPartyRefs.AsNoTracking()
+                .Where(new NotDeletedSpec<CrmAccountPartyRef>())
+                .Where(x => batch.Contains(x.Id))
+                .ToListAsync(ct);
+
+            foreach (var row in chunkRows)
+            {
+                result.TryAdd(row.Id, row);
+            }
+        }
+
+        return result;
     }
 }

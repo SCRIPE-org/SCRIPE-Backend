@@ -308,7 +308,21 @@ public sealed class OrganizationCoreListSortingTests
             .GetPagedAsync(1, 20, null, Arg.Any<CancellationToken>())
             .Returns((Array.Empty<Branch>(), 0));
 
-        var branchHandler = new GetBranchesQueryHandler(branchRepo, _ids, restricted);
+        var caller = Substitute.For<ICurrentUser>();
+        caller.TenantId.Returns(_tenantId);
+        caller.IsAuthenticated.Returns(true);
+        var scopeResolver = Substitute.For<IOperationalScopeAccessResolver>();
+        scopeResolver
+            .HasTenantWideScopeAsync(_tenantId, Arg.Any<string?>(), Arg.Any<CancellationToken>())
+            .Returns(true);
+
+        var branchHandler = new GetBranchesQueryHandler(
+            branchRepo,
+            _ids,
+            restricted,
+            caller,
+            scopeResolver
+        );
         await branchHandler.Handle(
             new GetBranchesQuery(1, 20, null, "timezone", "asc"),
             CancellationToken.None
@@ -324,7 +338,12 @@ public sealed class OrganizationCoreListSortingTests
             .GetPagedAsync(1, 20, null, Arg.Any<CancellationToken>())
             .Returns((Array.Empty<Site>(), 0));
 
-        var siteHandler = new GetSitesQueryHandler(siteRepo, _ids);
+        var siteHandler = new GetSitesQueryHandler(
+            siteRepo,
+            _ids,
+            currentUser: caller,
+            scopeResolver: scopeResolver
+        );
         await siteHandler.Handle(
             new GetSitesQuery(1, 20, null, "address", "asc"),
             CancellationToken.None

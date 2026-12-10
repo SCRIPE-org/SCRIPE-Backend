@@ -1,3 +1,4 @@
+using Core.Domain.Enums;
 using Finance.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -23,12 +24,26 @@ public sealed class CustomerInvoiceConfiguration : IEntityTypeConfiguration<Cust
         builder.HasIndex(e => new { e.TenantId, e.SourceReference }).IsUnique();
         builder.HasIndex(e => new { e.TenantId, e.PriceSnapshotId });
         builder.HasIndex(e => new { e.TenantId, e.SchedulableResourceId });
+        builder.HasIndex(e => new { e.TenantId, e.BranchId });
+        builder.HasIndex(e => new { e.TenantId, e.SiteId });
+        builder.HasIndex(e => new { e.TenantId, e.DepartmentId });
+        builder.HasIndex(e => new
+        {
+            e.TenantId,
+            e.SourceEntityTypeKey,
+            e.SourceEntityId,
+        });
 
         builder.Property(e => e.InvoiceNumber).IsRequired().HasMaxLength(50);
         builder.Property(e => e.Status).IsRequired();
         builder.Property(e => e.CustomerPartyId).IsRequired();
         builder.Property(e => e.PayerPartyId).IsRequired();
         builder.Property(e => e.CurrencyCode).IsRequired().HasMaxLength(3).IsFixedLength();
+        builder
+            .Property(e => e.ScopeLevel)
+            .IsRequired()
+            .HasDefaultValue(OperationalScopeLevel.Tenant);
+        builder.Property(e => e.SourceEntityTypeKey).HasMaxLength(128);
 
         builder.Property(e => e.SubtotalAmount).IsRequired().HasPrecision(18, 4);
         builder.Property(e => e.DiscountAmount).IsRequired().HasPrecision(18, 4);

@@ -24,10 +24,29 @@ public sealed class CreateStaffAssignmentCommandHandlerTests
         Substitute.For<IEntityExistenceRegistry>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
+    private readonly IStaffMemberRepository _staffRepository =
+        Substitute.For<IStaffMemberRepository>();
+    private readonly IOperationalScopeAccessResolver _scopeResolver =
+        Substitute.For<IOperationalScopeAccessResolver>();
     private readonly CreateStaffAssignmentCommandHandler _handler;
 
     public CreateStaffAssignmentCommandHandlerTests()
     {
+        _scopeResolver
+            .HasTenantWideScopeAsync(
+                Arg.Any<Guid>(),
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
+        _scopeResolver
+            .CanAccessBranchAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<Guid>(),
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
         // A single fake OrganizationCore-owned type so OrganizationUnitValidator has
         // something to iterate -- individual tests stub IEntityExistenceRegistry per case.
         _entityTypes
@@ -50,7 +69,9 @@ public sealed class CreateStaffAssignmentCommandHandlerTests
             _entityTypes,
             _entityExistence,
             _l,
-            _currentUser
+            _currentUser,
+            _staffRepository,
+            _scopeResolver
         );
     }
 
@@ -73,6 +94,9 @@ public sealed class CreateStaffAssignmentCommandHandlerTests
             .Returns(
                 new StaffSummary(staffMemberId, tenantId, "Test Staff", "test@example.com", true)
             );
+        _staffRepository
+            .GetByIdAsync(staffMemberId, Arg.Any<CancellationToken>())
+            .Returns(new StaffMember { Id = staffMemberId, TenantId = tenantId });
         _entityExistence
             .ExistsAsync(
                 "organization.site",
@@ -119,6 +143,9 @@ public sealed class CreateStaffAssignmentCommandHandlerTests
             .Returns(
                 new StaffSummary(staffMemberId, tenantId, "Test Staff", "test@example.com", true)
             );
+        _staffRepository
+            .GetByIdAsync(staffMemberId, Arg.Any<CancellationToken>())
+            .Returns(new StaffMember { Id = staffMemberId, TenantId = tenantId });
         _entityExistence
             .ExistsAsync(
                 "organization.site",
@@ -261,6 +288,9 @@ public sealed class CreateStaffAssignmentCommandHandlerTests
             .Returns(
                 new StaffSummary(staffMemberId, tenantId, "Test Staff", "test@example.com", true)
             );
+        _staffRepository
+            .GetByIdAsync(staffMemberId, Arg.Any<CancellationToken>())
+            .Returns(new StaffMember { Id = staffMemberId, TenantId = tenantId });
         var command = new CreateStaffAssignmentCommand(
             "stf_1",
             "not-a-real-token",
@@ -295,6 +325,9 @@ public sealed class CreateStaffAssignmentCommandHandlerTests
             .Returns(
                 new StaffSummary(staffMemberId, tenantId, "Test Staff", "test@example.com", true)
             );
+        _staffRepository
+            .GetByIdAsync(staffMemberId, Arg.Any<CancellationToken>())
+            .Returns(new StaffMember { Id = staffMemberId, TenantId = tenantId });
         _entityExistence
             .ExistsAsync(
                 "organization.site",

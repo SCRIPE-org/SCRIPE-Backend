@@ -107,7 +107,7 @@ public static class FacilityResourceProfileValidation
         {
             return new List<FacilityResourceUsageType>
             {
-                new() { Code = "STANDARD", Label = "Standard Match" },
+                new() { Code = "STANDARD", Label = "Standard Booking" },
             };
         }
 

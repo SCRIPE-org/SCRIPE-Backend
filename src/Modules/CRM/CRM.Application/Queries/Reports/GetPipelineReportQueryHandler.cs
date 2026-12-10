@@ -103,27 +103,6 @@ public sealed partial class GetPipelineReportQueryHandler
             oppGrants
         );
 
-        var visibleOpportunities = new List<CrmOpportunity>();
-        for (var page = 1; page <= MaxSafetyPages; page++)
-        {
-            var (pageItems, totalCount) = await _opportunityRepository.GetPagedAsync(
-                page,
-                MaxReportPageSize,
-                oppPredicate,
-                null,
-                null,
-                null,
-                null,
-                ct
-            );
-            if (pageItems.Count == 0)
-                break;
-
-            visibleOpportunities.AddRange(pageItems);
-            if (visibleOpportunities.Count >= totalCount || pageItems.Count < MaxReportPageSize)
-                break;
-        }
-
         var oppRestrictedFields = await _restrictedFieldsResolver.GetRestrictedFieldsAsync(
             "crm.opportunities",
             ct
@@ -133,20 +112,66 @@ public sealed partial class GetPipelineReportQueryHandler
             StringComparer.OrdinalIgnoreCase
         );
 
-        var currencyBreakdowns = await PipelineReportMetricsCalculator.BuildCurrencyBreakdownsAsync(
-            visibleOpportunities,
-            orderedStages,
-            proposalSortOrder,
-            isAmountMasked,
-            request.CurrencyCode,
-            _currencyExchangeService
+        var oppAggregate = await _opportunityRepository.GetScopedReportAggregateAsync(
+            oppPredicate,
+            ct
         );
+        IReadOnlyList<CrmOpportunity>? visibleOpportunities = null;
+        IReadOnlyList<CurrencyPipelineBreakdownDto> currencyBreakdowns;
+
+        if (oppAggregate is not null)
+        {
+            currencyBreakdowns =
+                await PipelineReportMetricsCalculator.BuildCurrencyBreakdownsFromBucketsAsync(
+                    oppAggregate.StageBuckets,
+                    orderedStages,
+                    proposalSortOrder,
+                    isAmountMasked,
+                    request.CurrencyCode,
+                    _currencyExchangeService
+                );
+        }
+        else
+        {
+            var pagedOpps = new List<CrmOpportunity>();
+            for (var page = 1; page <= MaxSafetyPages; page++)
+            {
+                var (pageItems, totalCount) = await _opportunityRepository.GetPagedAsync(
+                    page,
+                    MaxReportPageSize,
+                    oppPredicate,
+                    null,
+                    null,
+                    null,
+                    null,
+                    ct
+                );
+                if (pageItems.Count == 0)
+                    break;
+
+                pagedOpps.AddRange(pageItems);
+                if (pagedOpps.Count >= totalCount || pageItems.Count < MaxReportPageSize)
+                    break;
+            }
+
+            visibleOpportunities = pagedOpps;
+            currencyBreakdowns = await PipelineReportMetricsCalculator.BuildCurrencyBreakdownsAsync(
+                pagedOpps,
+                orderedStages,
+                proposalSortOrder,
+                isAmountMasked,
+                request.CurrencyCode,
+                _currencyExchangeService
+            );
+        }
 
         return await BuildFullReportAsync(
             pipeline,
             isAmountMasked,
             currencyBreakdowns,
+            oppAggregate,
             visibleOpportunities,
+            oppPredicate,
             tenantId.Value,
             callerUserId.Value,
             callerTeamIds,

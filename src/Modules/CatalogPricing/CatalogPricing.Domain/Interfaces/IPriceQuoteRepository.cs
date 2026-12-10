@@ -5,10 +5,17 @@ namespace CatalogPricing.Domain.Interfaces;
 
 using Entity = Entities.PriceQuote;
 
+/// <summary>Lightweight scope candidate coordinates for a PriceQuote row.</summary>
+public sealed record PriceQuoteScopeCandidate(
+    Guid Id,
+    Guid? BranchId,
+    Guid? SiteId,
+    Guid? DepartmentId,
+    Guid? FacilityResourceProfileId,
+    Guid? SchedulableResourceId
+);
+
 /// <summary>PriceQuote repository interface.</summary>
-/// <summary>
-/// Represents the IPriceQuoteRepository type.
-/// </summary>
 public interface IPriceQuoteRepository : IRepository<Entity, Guid>
 {
     /// <summary>True when <paramref name="quoteNumber"/> is already used by a non-deleted quote for
@@ -43,6 +50,28 @@ public interface IPriceQuoteRepository : IRepository<Entity, Guid>
     /// tenant boundary. Historic quotes without a key are never returned.</summary>
     Task<Entity?> GetByCalculationIdempotencyKeyAsync(
         string idempotencyKey,
+        CancellationToken ct = default
+    );
+
+    /// <summary>Lightweight scope coordinate candidates for authorization pre-resolution.</summary>
+    Task<IReadOnlyList<PriceQuoteScopeCandidate>> GetScopeCandidatesAsync(
+        PriceQuoteStatus? status,
+        Guid? branchFilterId,
+        CancellationToken ct = default
+    );
+
+    /// <summary>Returns a SQL-filtered, paged slice of non-deleted quotes within caller scope.</summary>
+    Task<(IReadOnlyList<Entity> Items, int TotalCount)> GetScopedPagedAsync(
+        PriceQuoteStatus? status,
+        Guid? branchFilterId,
+        bool isTenantWide,
+        IReadOnlyCollection<Guid> allowedBranchIds,
+        IReadOnlyCollection<Guid> allowedDepartmentIds,
+        IReadOnlyCollection<Guid> allowedSiteIds,
+        IReadOnlyCollection<Guid> allowedProfileIds,
+        IReadOnlyCollection<Guid> allowedResourceIds,
+        int page,
+        int pageSize,
         CancellationToken ct = default
     );
 }

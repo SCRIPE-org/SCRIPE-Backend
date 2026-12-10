@@ -54,4 +54,15 @@ public interface IOperationalScopeAccessResolver
         string? overridePermission = "branches.scope-override",
         CancellationToken ct = default
     ) => Task.FromResult<IReadOnlyCollection<Guid>>(Array.Empty<Guid>());
+
+    /// <summary>
+    /// Returns <see langword="true"/> only when the current actor holds explicit tenant-wide scope
+    /// for <paramref name="tenantId"/> (never returning true for branch-restricted operators and
+    /// never consulting <c>venue.scope.override</c>).
+    /// </summary>
+    Task<bool> HasTenantWideScopeAsync(
+        Guid tenantId,
+        string? overridePermission = "branches.scope-override",
+        CancellationToken ct = default
+    ) => Task.FromResult(false);
 }

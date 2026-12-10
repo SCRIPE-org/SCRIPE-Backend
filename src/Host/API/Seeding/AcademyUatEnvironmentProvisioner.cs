@@ -2654,7 +2654,7 @@ public static class AcademyUatEnvironmentProvisioner
                     IssuedAtUtc = DateTime.UtcNow.AddDays(-5),
                     DueAtUtc = DateTime.UtcNow.AddDays(25),
                     Source = "AcademyEnrollment",
-                    SourceReference = EnrollmentTariqId.ToString(),
+                    SourceReference = $"academy-enrollment:{EnrollmentTariqId:N}",
                     CreatedAt = DateTime.UtcNow.AddDays(-5),
                 },
                 ct

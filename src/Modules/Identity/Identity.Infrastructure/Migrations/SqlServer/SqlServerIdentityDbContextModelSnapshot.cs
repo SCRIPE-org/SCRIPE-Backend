@@ -3928,6 +3928,11 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("PermissionId");
 
+                    b.Property<string>("RecordScope")
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)")
+                        .HasColumnName("RecordScope");
+
                     b.Property<string>("RestrictedFieldsJson")
                         .HasMaxLength(2000)
                         .HasColumnType("nvarchar(2000)")
@@ -4063,6 +4068,10 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("CreatedBy");
 
+                    b.Property<Guid?>("DelegationId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("DelegationId");
+
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("datetime2")
                         .HasColumnName("DeletedAt");
@@ -4117,6 +4126,11 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         .HasColumnType("nvarchar(500)")
                         .HasColumnName("Reason");
 
+                    b.Property<string>("RecordScope")
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)")
+                        .HasColumnName("RecordScope");
+
                     b.Property<DateTime?>("RevokedAt")
                         .HasColumnType("datetime2")
                         .HasColumnName("RevokedAt");
@@ -4138,6 +4152,8 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                     b.HasKey("Id");
 
                     b.HasIndex("AdminId");
+
+                    b.HasIndex("DelegationId");
 
                     b.HasIndex("ExpiresAt");
 

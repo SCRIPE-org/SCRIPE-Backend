@@ -5,6 +5,7 @@ using Core.Application.Idempotency;
 using FluentValidation;
 using Hrms.Application.Abstractions;
 using Hrms.Application.DTOs;
+using Hrms.Application.Services;
 using Hrms.Domain.Entities;
 using Hrms.Domain.Interfaces;
 
@@ -46,13 +47,17 @@ public sealed class TerminateEmploymentContractCommandHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly IHrmsUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
+    private readonly IStaffMemberRepository? _staffRepository;
+    private readonly IOperationalScopeAccessResolver? _scopeResolver;
 
     public TerminateEmploymentContractCommandHandler(
         IEmploymentContractRepository contractRepository,
         IEmploymentLifecycleChangeRepository lifecycleRepository,
         IIdEncryptionService idEncryption,
         IHrmsUnitOfWork unitOfWork,
-        ICurrentUser currentUser
+        ICurrentUser currentUser,
+        IStaffMemberRepository? staffRepository = null,
+        IOperationalScopeAccessResolver? scopeResolver = null
     )
     {
         _contractRepository = contractRepository;
@@ -60,6 +65,8 @@ public sealed class TerminateEmploymentContractCommandHandler
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _currentUser = currentUser;
+        _staffRepository = staffRepository;
+        _scopeResolver = scopeResolver;
     }
 
     public async Task<Result> Handle(
@@ -77,6 +84,29 @@ public sealed class TerminateEmploymentContractCommandHandler
         if (contract is null)
         {
             return Result.Failure(Error.NotFound("NotFound", "Contract not found."));
+        }
+
+        var tenantError = HrmsBranchScopeHelper.VerifyTenantOwnership(
+            _currentUser,
+            contract.TenantId
+        );
+        if (tenantError is not null)
+        {
+            return Result.Failure(tenantError);
+        }
+
+        var staffAccess = await HrmsBranchScopeHelper.EnsureCanAccessStaffByIdAsync(
+            _staffRepository,
+            _scopeResolver,
+            _currentUser,
+            contract.StaffMemberId,
+            ct,
+            "StaffNotFound",
+            "Operational branch scope denies terminating this employment contract."
+        );
+        if (staffAccess.IsFailure)
+        {
+            return Result.Failure(staffAccess.Error);
         }
 
         var req = command.Request;

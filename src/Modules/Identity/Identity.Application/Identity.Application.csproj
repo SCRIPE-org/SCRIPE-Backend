@@ -38,5 +38,6 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="Identity.Application.Tests" />
+    <InternalsVisibleTo Include="API.UnitTests" />
   </ItemGroup>
 </Project>

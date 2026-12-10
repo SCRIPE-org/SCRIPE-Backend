@@ -1,4 +1,5 @@
 using Core.Application.Abstractions;
+using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.DTOs.Role;
@@ -14,7 +15,12 @@ internal static partial class RolePermissionAssignmentValidator
 {
     internal static async Task<
         Result<(
-            List<(Guid PermissionId, string? Scope, List<string>? Restrictions)> Assignments,
+            List<(
+                Guid PermissionId,
+                string? Scope,
+                List<string>? Restrictions,
+                string? RecordScope
+            )> Assignments,
             HashSet<string> PermissionCodes
         )>
     > ValidateAndResolveAsync(
@@ -35,7 +41,12 @@ internal static partial class RolePermissionAssignmentValidator
         );
 
         var requestedAssignments =
-            new List<(Guid PermissionId, string? Scope, List<string>? Restrictions)>();
+            new List<(
+                Guid PermissionId,
+                string? Scope,
+                List<string>? Restrictions,
+                string? RecordScope
+            )>();
         var seenPermissionIds = new HashSet<Guid>();
 
         if (assignments is not null)
@@ -63,7 +74,10 @@ internal static partial class RolePermissionAssignmentValidator
                     (
                         permissionId,
                         assignment.ScopeOverride,
-                        NormalizeRestrictedFields(assignment.RestrictedFields)
+                        NormalizeRestrictedFields(assignment.RestrictedFields),
+                        string.IsNullOrWhiteSpace(assignment.RecordScope)
+                            ? null
+                            : assignment.RecordScope.Trim().ToLowerInvariant()
                     )
                 );
             }
@@ -87,14 +101,19 @@ internal static partial class RolePermissionAssignmentValidator
                 if (!seenPermissionIds.Add(permissionId))
                     continue;
 
-                requestedAssignments.Add((permissionId, null, null));
+                requestedAssignments.Add((permissionId, null, null, null));
             }
         }
 
         if (requestedAssignments.Count == 0)
         {
             return (
-                new List<(Guid PermissionId, string? Scope, List<string>? Restrictions)>(),
+                new List<(
+                    Guid PermissionId,
+                    string? Scope,
+                    List<string>? Restrictions,
+                    string? RecordScope
+                )>(),
                 new HashSet<string>(StringComparer.OrdinalIgnoreCase)
             );
         }
@@ -114,8 +133,13 @@ internal static partial class RolePermissionAssignmentValidator
         }
 
         var validAssignments =
-            new List<(Guid PermissionId, string? Scope, List<string>? Restrictions)>();
-        foreach (var (permissionId, scope, restrictions) in requestedAssignments)
+            new List<(
+                Guid PermissionId,
+                string? Scope,
+                List<string>? Restrictions,
+                string? RecordScope
+            )>();
+        foreach (var (permissionId, scope, restrictions, recordScope) in requestedAssignments)
         {
             if (!permissionsById.TryGetValue(permissionId, out var permission))
             {
@@ -156,6 +180,18 @@ internal static partial class RolePermissionAssignmentValidator
 
             var effectiveScope = string.IsNullOrWhiteSpace(scope) ? null : scope.Trim();
             var effectiveRestrictions = NormalizeRestrictedFields(restrictions);
+            var recordScopeResult = ResolveValidatedRecordScope(
+                recordScope,
+                permissionCode,
+                currentUser,
+                localizer
+            );
+            if (recordScopeResult.IsFailure)
+            {
+                return recordScopeResult.Error!;
+            }
+
+            var effectiveRecordScope = recordScopeResult.Value;
 
             if (!currentUser.IsSystemProtectedAdmin)
             {
@@ -209,7 +245,9 @@ internal static partial class RolePermissionAssignmentValidator
                 }
             }
 
-            validAssignments.Add((permissionId, effectiveScope, effectiveRestrictions));
+            validAssignments.Add(
+                (permissionId, effectiveScope, effectiveRestrictions, effectiveRecordScope)
+            );
         }
 
         // R6 required custom field guard: reject before any persistence mutation.

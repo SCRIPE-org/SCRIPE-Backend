@@ -4,13 +4,15 @@ using CatalogPricing.Domain.Interfaces;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace CatalogPricing.Infrastructure.Services;
 
 /// <summary>
-/// Sovereign implementation of ICatalogPricingContract in CatalogPricing.Infrastructure.
-/// Enforces commercial price authority: only CatalogPricing may validate quotes,
-/// establish commercial price truth, and reject client-altered prices or expired quotes.
+/// Sovereign implementation of <see cref="ICatalogPricingContract"/> in CatalogPricing.Infrastructure.
+/// Enforces commercial price authority: validates existing quotes or creates authoritative non-colliding
+/// <see cref="PriceQuote"/> + <see cref="PriceQuoteLine"/> records from published offerings, agreement rates,
+/// and active price book entries.
 /// </summary>
 public sealed class CatalogPricingContract : ICatalogPricingContract
 {
@@ -18,18 +20,28 @@ public sealed class CatalogPricingContract : ICatalogPricingContract
     private readonly IPriceEntryRepository _priceEntries;
     private readonly ICustomerAgreementRateRepository _agreements;
     private readonly ICatalogPricingUnitOfWork _unitOfWork;
+    private readonly IPriceQuoteLineRepository? _quoteLines;
+    private readonly IOfferingRepository? _offerings;
+    private readonly IFeatureChecker? _featureChecker;
 
+    [ActivatorUtilitiesConstructor]
     public CatalogPricingContract(
         IPriceQuoteRepository quotes,
         IPriceEntryRepository priceEntries,
         ICustomerAgreementRateRepository agreements,
-        ICatalogPricingUnitOfWork unitOfWork
+        ICatalogPricingUnitOfWork unitOfWork,
+        IPriceQuoteLineRepository? quoteLines = null,
+        IOfferingRepository? offerings = null,
+        IFeatureChecker? featureChecker = null
     )
     {
         _quotes = quotes;
         _priceEntries = priceEntries;
         _agreements = agreements;
         _unitOfWork = unitOfWork;
+        _quoteLines = quoteLines;
+        _offerings = offerings;
+        _featureChecker = featureChecker;
     }
 
     public async Task<Result<CatalogQuoteValidationDto>> ValidateOrResolveQuoteAsync(
@@ -42,9 +54,23 @@ public sealed class CatalogPricingContract : ICatalogPricingContract
         CancellationToken ct = default
     )
     {
-        if (tenantId == Guid.Empty || offeringId == Guid.Empty)
+        if (tenantId == Guid.Empty || offeringId == Guid.Empty || partyId == Guid.Empty)
         {
-            return Error.Validation(ErrorCodes.Required, "TenantId and OfferingId are required.");
+            return Error.Validation(
+                ErrorCodes.Required,
+                "TenantId, OfferingId, and PartyId are required."
+            );
+        }
+
+        if (
+            _featureChecker is not null
+            && !await _featureChecker.IsEnabledAsync(tenantId, "CatalogPricing.Enabled", ct)
+        )
+        {
+            return Error.Forbidden(
+                ErrorCodes.FeatureDisabled,
+                "Catalog & Pricing module is disabled for this tenant."
+            );
         }
 
         var normalizedCurrency = string.IsNullOrWhiteSpace(requestedCurrency)
@@ -52,11 +78,10 @@ public sealed class CatalogPricingContract : ICatalogPricingContract
             : requestedCurrency.Trim().ToUpperInvariant();
         var nowUtc = DateTime.UtcNow;
 
-        // 1. If explicit quote reference was supplied, validate it against immutable CatalogPricing records
         if (quoteId.HasValue && quoteId.Value != Guid.Empty)
         {
             var quote = await _quotes.GetByIdAsync(quoteId.Value, ct);
-            if (quote == null || quote.TenantId != tenantId)
+            if (quote is null || quote.IsDeleted || quote.TenantId != tenantId)
             {
                 return Error.NotFound(
                     ErrorCodes.NotFound,
@@ -110,7 +135,6 @@ public sealed class CatalogPricingContract : ICatalogPricingContract
                 );
             }
 
-            // Reject client-altered prices (security invariant)
             if (clientPrice.HasValue && clientPrice.Value != quote.GrandTotal)
             {
                 return Error.Conflict(
@@ -130,10 +154,28 @@ public sealed class CatalogPricingContract : ICatalogPricingContract
             );
         }
 
-        // 2. Authoritative resolution: resolve price from agreements or published price entries
+        Offering? offering = null;
+        if (_offerings is not null)
+        {
+            offering = await _offerings.GetByIdAsync(offeringId, ct);
+            if (
+                offering is null
+                || offering.IsDeleted
+                || offering.TenantId != tenantId
+                || offering.Status != OfferingStatus.Published
+            )
+            {
+                return Error.NotFound(
+                    ErrorCodes.NotFound,
+                    $"No published offering found in CatalogPricing for offering {offeringId}."
+                );
+            }
+        }
+
         var agreements = await _agreements.GetByPartyAndOfferingAsync(partyId, offeringId, ct);
         var effectiveAgreement = agreements.FirstOrDefault(a =>
-            a.EffectiveFromUtc <= nowUtc
+            !a.IsDeleted
+            && a.EffectiveFromUtc <= nowUtc
             && (!a.EffectiveToUtc.HasValue || a.EffectiveToUtc.Value >= nowUtc)
             && string.Equals(a.CurrencyCode, normalizedCurrency, StringComparison.OrdinalIgnoreCase)
         );
@@ -154,7 +196,7 @@ public sealed class CatalogPricingContract : ICatalogPricingContract
             .OrderByDescending(e => e.Priority)
             .FirstOrDefault();
 
-        if (effectiveAgreement == null && matchingEntry == null)
+        if (effectiveAgreement is null && matchingEntry is null)
         {
             return Error.NotFound(
                 "PriceDefinitionNotFound",
@@ -163,7 +205,6 @@ public sealed class CatalogPricingContract : ICatalogPricingContract
         }
 
         var resolvedPrice = effectiveAgreement?.UnitPrice ?? matchingEntry!.UnitPrice;
-
         if (clientPrice.HasValue && clientPrice.Value != resolvedPrice)
         {
             return Error.Conflict(
@@ -172,15 +213,15 @@ public sealed class CatalogPricingContract : ICatalogPricingContract
             );
         }
 
-        // Produce and persist a genuine, immutable PriceQuote
-        var quoteNumber = $"QTE-{nowUtc:yyyyMMdd}-{Guid.NewGuid():N}"[..26];
+        var quoteIdNew = Guid.NewGuid();
+        var quoteNumber = $"QTE-{nowUtc:yyyyMMdd}-{quoteIdNew:N}"[..26];
         var newQuote = new PriceQuote
         {
-            Id = Guid.NewGuid(),
+            Id = quoteIdNew,
             TenantId = tenantId,
             QuoteNumber = quoteNumber,
-            CalculationIdempotencyKey =
-                $"AUTO-{tenantId:N}-{offeringId:N}-{partyId:N}-{nowUtc:yyyyMMddHH}",
+            // Per-quote unique key (103 chars <= 120) prevents hourly collisions across multiple enrollments/orders.
+            CalculationIdempotencyKey = $"AUTO-{tenantId:N}-{offeringId:N}-{quoteIdNew:N}",
             OfferingId = offeringId,
             PartyId = partyId,
             Quantity = 1,
@@ -194,9 +235,31 @@ public sealed class CatalogPricingContract : ICatalogPricingContract
             GrandTotal = resolvedPrice,
             Status = PriceQuoteStatus.Active,
             ExpiresAtUtc = nowUtc.AddDays(7),
+            BranchId = offering?.BranchId,
+            SiteId = offering?.SiteId,
+            DepartmentId = offering?.DepartmentId,
         };
 
         await _quotes.AddAsync(newQuote, ct);
+        if (_quoteLines is not null)
+        {
+            await _quoteLines.AddAsync(
+                new PriceQuoteLine
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = tenantId,
+                    PriceQuoteId = quoteIdNew,
+                    Description = effectiveAgreement is not null
+                        ? "Customer agreement base rate"
+                        : "Published catalog price entry",
+                    LineType = PriceQuoteLineType.BaseCharge,
+                    Amount = resolvedPrice,
+                    SortOrder = 1,
+                },
+                ct
+            );
+        }
+
         await _unitOfWork.SaveChangesAsync(ct);
 
         return new CatalogQuoteValidationDto(

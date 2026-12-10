@@ -7,7 +7,13 @@ namespace Core.Application.Abstractions;
 /// Site entity — no owning-module type, EF navigation, or repository crosses this
 /// boundary.
 /// </summary>
-public sealed record SiteSummary(Guid SiteId, Guid TenantId, string Name, string? TimeZone);
+public sealed record SiteSummary(
+    Guid SiteId,
+    Guid TenantId,
+    string Name,
+    string? TimeZone,
+    Guid? BranchId = null
+);
 
 /// <summary>
 /// Cross-module read access to OrganizationCore's Site aggregate.

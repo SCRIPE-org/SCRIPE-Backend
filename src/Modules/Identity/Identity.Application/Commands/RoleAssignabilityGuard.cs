@@ -20,7 +20,7 @@ namespace Identity.Application.Commands;
 /// set (see Identity.Infrastructure AdminRepository's AdminRoles/GroupRoles projections) -- so
 /// this must run before every one of those writes.
 /// </summary>
-public static class RoleAssignabilityGuard
+public static partial class RoleAssignabilityGuard
 {
     /// <summary>
     /// Validates role IDs for existence, tenant compatibility, SYSTEM_SUPER_ADMIN exclusivity, and caller privilege bounds.
@@ -254,17 +254,29 @@ public static class RoleAssignabilityGuard
                 ?.RolePermissions.Where(rp =>
                     !rp.IsDeleted && rp.Permission is { IsDeleted: false }
                 )
-                .Select(rp => rp.Permission!.PermissionCode)
+                .ToList()
                 ?? [];
 
-            foreach (var permission in rolePermissions)
+            foreach (var rp in rolePermissions)
             {
+                var permission = rp.Permission!.PermissionCode;
                 if (!currentPermissions.Contains(permission))
                 {
                     return Error.Forbidden(
                         ErrorCodes.PermissionEscalation,
                         l["role.permissionEscalation", new { permission }]
                     );
+                }
+
+                var scopeBoundsResult = ValidateRolePermissionScopeBounds(
+                    currentUser,
+                    rp,
+                    permission,
+                    l
+                );
+                if (scopeBoundsResult.IsFailure)
+                {
+                    return scopeBoundsResult;
                 }
             }
         }

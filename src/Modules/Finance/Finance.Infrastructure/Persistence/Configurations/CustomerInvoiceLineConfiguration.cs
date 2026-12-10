@@ -1,4 +1,5 @@
-﻿using Finance.Domain.Entities;
+﻿using Core.Domain.Enums;
+using Finance.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -21,6 +22,16 @@ public sealed class CustomerInvoiceLineConfiguration : IEntityTypeConfiguration<
             e.SortOrder,
         });
         builder.HasIndex(e => new { e.TenantId, e.PriceSnapshotLineId });
+        builder.HasIndex(e => new { e.TenantId, e.BranchId });
+        builder.HasIndex(e => new { e.TenantId, e.SiteId });
+        builder.HasIndex(e => new { e.TenantId, e.DepartmentId });
+        builder.HasIndex(e => new { e.TenantId, e.FacilityResourceProfileId });
+        builder.HasIndex(e => new
+        {
+            e.TenantId,
+            e.SourceEntityTypeKey,
+            e.SourceEntityId,
+        });
 
         builder.Property(e => e.InvoiceId).IsRequired();
         builder
@@ -36,5 +47,23 @@ public sealed class CustomerInvoiceLineConfiguration : IEntityTypeConfiguration<
         builder.Property(e => e.DiscountAmount).IsRequired().HasPrecision(18, 4);
         builder.Property(e => e.TaxAmount).IsRequired().HasPrecision(18, 4);
         builder.Property(e => e.TotalAmount).IsRequired().HasPrecision(18, 4);
+        builder
+            .Property(e => e.AllocatedAmount)
+            .IsRequired()
+            .HasPrecision(18, 4)
+            .HasDefaultValue(0m);
+        builder
+            .Property(e => e.RefundedAmount)
+            .IsRequired()
+            .HasPrecision(18, 4)
+            .HasDefaultValue(0m);
+        builder
+            .Property(e => e.ScopeLevel)
+            .IsRequired()
+            .HasDefaultValue(OperationalScopeLevel.Tenant);
+        builder.Property(e => e.SourceEntityTypeKey).HasMaxLength(128);
+
+        builder.Ignore(e => e.NetSettledAmount);
+        builder.Ignore(e => e.OutstandingAmount);
     }
 }

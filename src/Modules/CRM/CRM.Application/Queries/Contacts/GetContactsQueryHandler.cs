@@ -8,6 +8,7 @@ using CRM.Application.Common;
 using CRM.Application.DTOs.Contacts;
 using CRM.Application.Mapping;
 using CRM.Domain.Entities;
+using CRM.Domain.Enums;
 using CRM.Domain.Interfaces;
 
 namespace CRM.Application.Queries.Contacts;
@@ -84,7 +85,7 @@ public sealed class GetContactsQueryHandler
             tenantId.Value,
             callerUserId.Value,
             DateTime.UtcNow,
-            null,
+            CrmGrantEntityType.Contact,
             ct
         );
 
@@ -127,30 +128,19 @@ public sealed class GetContactsQueryHandler
             callerTeamIds,
             activeGrants
         );
+        visibilityPredicate = CrmViewNarrowingComposer.ApplyNarrowing(
+            visibilityPredicate,
+            callerUserId.Value,
+            callerTeamIds,
+            activeGrants,
+            _idEncryption,
+            request.Scope,
+            request.OwnerUserId,
+            request.OwnerTeamId
+        );
 
         var page = Math.Max(1, request.Page);
         var pageSize = Math.Clamp(request.PageSize, 1, 100);
-
-        IReadOnlyCollection<Guid>? matchedPartyIds = null;
-        if (!string.IsNullOrWhiteSpace(request.Search) && _partyReadService is not null)
-        {
-            try
-            {
-                matchedPartyIds = await _partyReadService.SearchPartyIdsAsync(
-                    request.Search.Trim(),
-                    "Person",
-                    includeDisplayName: true,
-                    includeEmail: true,
-                    includePhone: true,
-                    maxResults: 500,
-                    ct
-                );
-            }
-            catch
-            {
-                // Graceful fallback to CRM attribute search if PartyKernel lookup fails
-            }
-        }
 
         var restrictedFields = _restrictedFieldsResolver is not null
             ? await _restrictedFieldsResolver.GetRestrictedFieldsAsync("crm.contacts", ct)
@@ -173,6 +163,27 @@ public sealed class GetContactsQueryHandler
         var isDeptRestricted =
             restrictedFields.Contains("departmentName", StringComparer.OrdinalIgnoreCase)
             || restrictedFields.Contains("department", StringComparer.OrdinalIgnoreCase);
+
+        IReadOnlyCollection<Guid>? matchedPartyIds = null;
+        if (!string.IsNullOrWhiteSpace(request.Search) && _partyReadService is not null)
+        {
+            try
+            {
+                matchedPartyIds = await _partyReadService.SearchPartyIdsAsync(
+                    request.Search.Trim(),
+                    "Person",
+                    includeDisplayName: true,
+                    includeEmail: !isEmailRestricted,
+                    includePhone: !isPhoneRestricted,
+                    maxResults: 500,
+                    ct
+                );
+            }
+            catch
+            {
+                // Graceful fallback to CRM attribute search if PartyKernel lookup fails
+            }
+        }
 
         var normalizedSortKey = request.SortBy?.Trim().ToLowerInvariant();
         var effectiveSortBy =

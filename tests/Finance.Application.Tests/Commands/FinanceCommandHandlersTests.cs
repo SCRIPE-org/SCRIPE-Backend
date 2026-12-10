@@ -65,6 +65,9 @@ public sealed class FinanceCommandHandlersTests
         _receipts
             .ReceiptNumberExistsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(false);
+        _scopeResolver
+            .HasTenantWideScopeAsync(_tenantId, Arg.Any<string?>(), Arg.Any<CancellationToken>())
+            .Returns(true);
         _l[Arg.Any<string>()].Returns("localized");
         _l[Arg.Any<string>(), Arg.Any<object>()].Returns("localized");
     }

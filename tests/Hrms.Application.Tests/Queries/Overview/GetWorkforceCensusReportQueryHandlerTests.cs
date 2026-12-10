@@ -27,6 +27,13 @@ public sealed class GetWorkforceCensusReportQueryHandlerTests
         var deptId = Guid.NewGuid();
         _currentUser.TenantId.Returns(tenantId);
         _currentUser.HasPermission("branches.scope-override").Returns(true);
+        _scopeResolver
+            .HasTenantWideScopeAsync(
+                tenantId,
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
 
         _enc.Encrypt(staffId).Returns("enc-staff");
         _enc.Encrypt(branchId).Returns("enc-branch");

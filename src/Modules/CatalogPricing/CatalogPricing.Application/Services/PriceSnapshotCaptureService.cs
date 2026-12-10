@@ -5,15 +5,16 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 namespace CatalogPricing.Application.Services;
 
 /// <summary>
-/// Converts a still-valid quote into an immutable pending snapshot for the controlled RSB T06
-/// workflow. RSB supplies only trusted reservation facts; this service never reads RSB tables.
+/// Converts a still-valid quote into an immutable pending snapshot for controlled commercial
+/// confirmation workflows, validating source provenance fail-closed via <see cref="IEntityTypeRegistry"/>.
 /// </summary>
-public sealed class PriceSnapshotCaptureService
+public sealed partial class PriceSnapshotCaptureService
     : IPriceSnapshotCaptureService,
         IPriceSnapshotFinanceReader
 {
@@ -26,7 +27,10 @@ public sealed class PriceSnapshotCaptureService
     private readonly ICatalogPricingUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
     private readonly ILogger<PriceSnapshotCaptureService> _logger;
+    private readonly IEntityTypeRegistry? _entityTypes;
+    private readonly IFeatureChecker? _featureChecker;
 
+    [ActivatorUtilitiesConstructor]
     public PriceSnapshotCaptureService(
         IPriceQuoteRepository quotes,
         IPriceQuoteLineRepository quoteLines,
@@ -36,7 +40,9 @@ public sealed class PriceSnapshotCaptureService
         IOfferingRepository offerings,
         ICatalogPricingUnitOfWork unitOfWork,
         ILocalizer localizer,
-        ILogger<PriceSnapshotCaptureService> logger
+        ILogger<PriceSnapshotCaptureService> logger,
+        IEntityTypeRegistry? entityTypes = null,
+        IFeatureChecker? featureChecker = null
     )
     {
         _quotes = quotes;
@@ -48,6 +54,8 @@ public sealed class PriceSnapshotCaptureService
         _unitOfWork = unitOfWork;
         _l = localizer;
         _logger = logger;
+        _entityTypes = entityTypes;
+        _featureChecker = featureChecker;
     }
 
     public async Task<Result<PriceSnapshotCaptureResult>> CapturePendingAsync(
@@ -55,22 +63,16 @@ public sealed class PriceSnapshotCaptureService
         CancellationToken ct = default
     )
     {
+        var inputValidation = ValidateCaptureRequest(request, out var normalizedSourceTypeKey);
+        if (inputValidation is not null)
+            return inputValidation;
+
         if (
-            request.TenantId == Guid.Empty
-            || request.PriceQuoteId == Guid.Empty
-            || request.ReservationId == Guid.Empty
-            || request.ResourceId == Guid.Empty
-            || request.PayerPartyId == Guid.Empty
-            || request.Quantity < 1
-            || request.RequestedEndUtc <= request.RequestedStartUtc
-            || string.IsNullOrWhiteSpace(request.IdempotencyKey)
-            || request.IdempotencyKey.Length > 120
+            _featureChecker is not null
+            && !await _featureChecker.IsEnabledAsync(request.TenantId, "CatalogPricing.Enabled", ct)
         )
         {
-            return Error.Validation(
-                ErrorCodes.ValidationFailed,
-                _l["pricing.snapshotInputInvalid"]
-            );
+            return Error.Forbidden(ErrorCodes.FeatureDisabled, _l["pricing.featureDisabled"]);
         }
 
         var normalizedIdempotencyKey = request.IdempotencyKey.Trim();
@@ -81,26 +83,28 @@ public sealed class PriceSnapshotCaptureService
         );
         if (existing is not null)
         {
-            if (!MatchesCaptureIntent(existing, request))
-                return Error.Conflict(
+            return MatchesCaptureIntent(existing, request, normalizedSourceTypeKey)
+                ? new PriceSnapshotCaptureResult(existing.Id, WasIdempotentReplay: true)
+                : Error.Conflict(
                     ErrorCodes.OperationConflict,
                     _l["pricing.snapshotIdempotencyConflict"]
                 );
-
-            return new PriceSnapshotCaptureResult(existing.Id, WasIdempotentReplay: true);
         }
 
         var quote = await _quotes.GetByIdAsync(request.PriceQuoteId, ct);
         if (
             quote is null
             || quote.IsDeleted
+            || quote.TenantId != request.TenantId
             || quote.Status != PriceQuoteStatus.Active
             || quote.ExpiresAtUtc <= DateTime.UtcNow
         )
+        {
             return Error.Conflict(
                 ErrorCodes.OperationConflict,
                 _l["pricing.quoteUnavailableForSnapshot"]
             );
+        }
 
         if (
             quote.PartyId != request.PayerPartyId
@@ -120,11 +124,9 @@ public sealed class PriceSnapshotCaptureService
         if (
             offering is null
             || offering.IsDeleted
+            || offering.TenantId != request.TenantId
             || offering.Status != OfferingStatus.Published
-            || quote.SchedulableResourceId != request.ResourceId
-            || rental is null
-            || rental.IsDeleted
-            || rental.ResourceId != request.ResourceId
+            || !MatchesTargetResource(quote, rental, request.ResourceId, normalizedSourceTypeKey)
         )
         {
             return Error.Conflict(
@@ -137,28 +139,13 @@ public sealed class PriceSnapshotCaptureService
         if (quoteLines.Count == 0)
             return Error.Conflict(ErrorCodes.OperationConflict, _l["pricing.quoteLinesRequired"]);
 
-        var snapshot = new PriceSnapshot
-        {
-            Id = Guid.NewGuid(),
-            TenantId = request.TenantId,
-            PriceQuoteId = quote.Id,
-            OfferingId = quote.OfferingId,
-            ReservationId = request.ReservationId,
-            ResourceId = request.ResourceId,
-            PayerPartyId = request.PayerPartyId,
-            Quantity = request.Quantity,
-            RequestedStartUtc = request.RequestedStartUtc,
-            RequestedEndUtc = request.RequestedEndUtc,
-            CurrencyCode = quote.CurrencyCode,
-            SubtotalAmount = quote.SubtotalAmount,
-            DiscountAmount = quote.DiscountAmount,
-            TaxAmount = quote.TaxAmount,
-            RoundingAdjustment = quote.RoundingAdjustment,
-            GrandTotal = quote.GrandTotal,
-            CaptureIdempotencyKey = normalizedIdempotencyKey,
-            Status = PriceSnapshotStatus.PendingBinding,
-            CapturedAtUtc = DateTime.UtcNow,
-        };
+        var snapshot = BuildSnapshot(
+            request,
+            quote,
+            offering,
+            normalizedIdempotencyKey,
+            normalizedSourceTypeKey
+        );
         await _snapshots.AddAsync(snapshot, ct);
 
         foreach (var quoteLine in quoteLines)
@@ -189,7 +176,10 @@ public sealed class PriceSnapshotCaptureService
                 normalizedIdempotencyKey,
                 ct
             );
-            if (replay is not null && MatchesCaptureIntent(replay, request))
+            if (
+                replay is not null
+                && MatchesCaptureIntent(replay, request, normalizedSourceTypeKey)
+            )
                 return new PriceSnapshotCaptureResult(replay.Id, WasIdempotentReplay: true);
 
             return Error.Conflict(
@@ -199,7 +189,7 @@ public sealed class PriceSnapshotCaptureService
         }
 
         _logger.LogInformation(
-            "Price snapshot captured pending booking bind. SnapshotId={SnapshotId} TenantId={TenantId} ReservationId={ReservationId} QuoteId={QuoteId}",
+            "Price snapshot captured. SnapshotId={SnapshotId} TenantId={TenantId} ReservationId={ReservationId} QuoteId={QuoteId}",
             snapshot.Id,
             request.TenantId,
             request.ReservationId,
@@ -229,11 +219,6 @@ public sealed class PriceSnapshotCaptureService
         if (snapshot.Status != PriceSnapshotStatus.PendingBinding)
             return Error.Conflict(ErrorCodes.OperationConflict, _l["pricing.snapshotCannotBind"]);
 
-        // The snapshot is the immutable commercial evidence. The quote's lifecycle is advanced in
-        // the same Catalog transaction only after RSB has committed T06 and called this method;
-        // capture alone deliberately leaves the quote Active because its booking may still lose a
-        // later RSB CAS. A quote may pass its wall-clock expiry between capture and this call, but
-        // that does not invalidate the already captured, still-valid-at-capture commercial fact.
         var quote = await _quotes.GetByIdAsync(snapshot.PriceQuoteId, ct);
         if (quote is null || quote.IsDeleted || quote.TenantId != tenantId)
             return Error.NotFound(ErrorCodes.NotFound, _l["pricing.snapshotNotFound"]);
@@ -245,104 +230,11 @@ public sealed class PriceSnapshotCaptureService
         await _unitOfWork.SaveChangesAsync(ct);
 
         _logger.LogInformation(
-            "Price snapshot bound to confirmed reservation. SnapshotId={SnapshotId} TenantId={TenantId} ReservationId={ReservationId}",
+            "Price snapshot bound. SnapshotId={SnapshotId} TenantId={TenantId} ReservationId={ReservationId}",
             priceSnapshotId,
             tenantId,
             reservationId
         );
         return Result.Success();
     }
-
-    public async Task<Result<ConfirmedPriceSnapshotSummary>> GetConfirmedAsync(
-        Guid tenantId,
-        Guid priceSnapshotId,
-        CancellationToken ct = default
-    )
-    {
-        var snapshot = await _snapshots.GetByIdAsync(priceSnapshotId, ct);
-        if (
-            snapshot is null
-            || snapshot.IsDeleted
-            || snapshot.TenantId != tenantId
-            || snapshot.Status != PriceSnapshotStatus.Bound
-        )
-        {
-            return Error.NotFound(ErrorCodes.NotFound, _l["pricing.snapshotNotFound"]);
-        }
-
-        return new ConfirmedPriceSnapshotSummary(
-            snapshot.Id,
-            tenantId,
-            snapshot.ReservationId,
-            snapshot.ResourceId,
-            snapshot.PayerPartyId,
-            snapshot.CurrencyCode,
-            snapshot.GrandTotal,
-            IsBound: true
-        );
-    }
-
-    public async Task<Result<ConfirmedPriceSnapshotDetail>> GetConfirmedDetailAsync(
-        Guid tenantId,
-        Guid priceSnapshotId,
-        CancellationToken ct = default
-    )
-    {
-        var summary = await GetConfirmedAsync(tenantId, priceSnapshotId, ct);
-        if (!summary.IsSuccess)
-            return summary.Error;
-
-        var snapshot = await _snapshots.GetByIdAsync(priceSnapshotId, ct);
-        if (snapshot is null)
-            return Error.NotFound(ErrorCodes.NotFound, _l["pricing.snapshotNotFound"]);
-
-        var lines = await _snapshotLines.GetBySnapshotIdAsync(priceSnapshotId, ct);
-        if (lines.Count == 0)
-            return Error.Conflict(ErrorCodes.OperationConflict, _l["pricing.quoteLinesRequired"]);
-
-        return new ConfirmedPriceSnapshotDetail(
-            summary.Value,
-            snapshot.SubtotalAmount,
-            snapshot.DiscountAmount,
-            snapshot.TaxAmount,
-            snapshot.RoundingAdjustment,
-            lines
-                .Select(line => new ConfirmedPriceSnapshotLine(
-                    line.Id,
-                    line.Description,
-                    ToCommercialLineKind(line.LineType),
-                    line.Amount,
-                    line.SortOrder
-                ))
-                .ToArray()
-        );
-    }
-
-    private static CommercialSnapshotLineKind ToCommercialLineKind(PriceQuoteLineType lineType) =>
-        lineType switch
-        {
-            PriceQuoteLineType.BaseCharge => CommercialSnapshotLineKind.Charge,
-            PriceQuoteLineType.Discount => CommercialSnapshotLineKind.Discount,
-            PriceQuoteLineType.Tax => CommercialSnapshotLineKind.Tax,
-            PriceQuoteLineType.RoundingAdjustment => CommercialSnapshotLineKind.RoundingAdjustment,
-            PriceQuoteLineType.Fee => CommercialSnapshotLineKind.Fee,
-            _ => throw new ArgumentOutOfRangeException(
-                nameof(lineType),
-                lineType,
-                "Unknown commercial line kind."
-            ),
-        };
-
-    private static bool MatchesCaptureIntent(
-        PriceSnapshot snapshot,
-        PriceSnapshotCaptureRequest request
-    ) =>
-        snapshot.TenantId == request.TenantId
-        && snapshot.PriceQuoteId == request.PriceQuoteId
-        && snapshot.ReservationId == request.ReservationId
-        && snapshot.ResourceId == request.ResourceId
-        && snapshot.PayerPartyId == request.PayerPartyId
-        && snapshot.Quantity == request.Quantity
-        && snapshot.RequestedStartUtc == request.RequestedStartUtc
-        && snapshot.RequestedEndUtc == request.RequestedEndUtc;
 }

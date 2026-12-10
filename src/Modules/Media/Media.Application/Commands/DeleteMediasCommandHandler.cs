@@ -4,6 +4,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Abstractions;
 using Media.Application.Abstractions;
+using Media.Application.Services;
 using Media.Domain.Interfaces;
 
 namespace Media.Application.Commands;
@@ -17,18 +18,21 @@ public sealed class DeleteMediasCommandHandler : IRequestHandler<DeleteMediasCom
     private readonly IIdEncryptionService _idEncryption;
     private readonly IMediaUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
+    private readonly ICurrentUser? _currentUser;
 
     public DeleteMediasCommandHandler(
         IMediasRepository repository,
         IIdEncryptionService idEncryption,
         IMediaUnitOfWork unitOfWork,
-        ILocalizer localizer
+        ILocalizer localizer,
+        ICurrentUser? currentUser = null
     )
     {
         _repository = repository;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _l = localizer;
+        _currentUser = currentUser;
     }
 
     public async Task<Result> Handle(DeleteMediasCommand request, CancellationToken ct)
@@ -44,7 +48,11 @@ public sealed class DeleteMediasCommandHandler : IRequestHandler<DeleteMediasCom
         var id = decrypted.Value;
 
         var entity = await _repository.GetByIdAsync(id, ct);
-        if (entity == null || entity.IsDeleted)
+        if (
+            entity == null
+            || entity.IsDeleted
+            || !MediasAccessGuard.CanAccessTenant(_currentUser, entity.TenantId)
+        )
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("medias"));
         }

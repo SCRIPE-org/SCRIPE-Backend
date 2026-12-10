@@ -284,9 +284,10 @@ public sealed class ConfirmReservationCommandHandlerTests
             );
         reservation
             .DomainEvents.Should()
-            .ContainSingle()
-            .Which.Should()
-            .BeOfType<ReservationCommercialSnapshotBoundEvent>();
+            .Contain(e => e is ReservationCommercialSnapshotBoundEvent);
+        reservation
+            .DomainEvents.Should()
+            .Contain(e => e is ReservationCommercialCommitmentCreatedEvent);
     }
 
     [Fact]

@@ -6,6 +6,7 @@ using Core.Application.Localization;
 using Hrms.Application.Abstractions;
 using Hrms.Application.DTOs;
 using Hrms.Application.Mapping;
+using Hrms.Application.Services;
 using Hrms.Domain.Enums;
 using Hrms.Domain.Interfaces;
 
@@ -33,13 +34,15 @@ public sealed class GetStaffCompensationComponentsQueryHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly SecureIdMapper _ids;
     private readonly ICurrentUser _currentUser;
+    private readonly IOperationalScopeAccessResolver? _scopeResolver;
 
     public GetStaffCompensationComponentsQueryHandler(
         ICompensationComponentRepository componentRepository,
         IStaffMemberRepository staffRepository,
         IIdEncryptionService idEncryption,
         SecureIdMapper ids,
-        ICurrentUser currentUser
+        ICurrentUser currentUser,
+        IOperationalScopeAccessResolver? scopeResolver = null
     )
     {
         _componentRepository = componentRepository;
@@ -47,6 +50,7 @@ public sealed class GetStaffCompensationComponentsQueryHandler
         _idEncryption = idEncryption;
         _ids = ids;
         _currentUser = currentUser;
+        _scopeResolver = scopeResolver;
     }
 
     public async Task<Result<IReadOnlyList<CompensationComponentResponse>>> Handle(
@@ -77,6 +81,22 @@ public sealed class GetStaffCompensationComponentsQueryHandler
         else if (!_currentUser.IsSuperAdmin)
         {
             return Error.Forbidden(ErrorCodes.TenantAccessDenied, "Cross-tenant access forbidden.");
+        }
+
+        if (
+            !await HrmsBranchScopeHelper.CanAccessStaffBranchAsync(
+                _scopeResolver,
+                _currentUser,
+                staff.HomeBranchId,
+                ct,
+                staff.TenantId
+            )
+        )
+        {
+            return Error.Forbidden(
+                ErrorCodes.Forbidden,
+                "Access to this staff member's branch is not authorized."
+            );
         }
 
         var components = await _componentRepository.GetByStaffMemberIdAsync(

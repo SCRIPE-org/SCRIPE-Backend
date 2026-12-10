@@ -18,7 +18,11 @@ public sealed record GetOpportunitiesQuery(
     string? CurrencyCode = null,
     IReadOnlyCollection<Guid>? CallerTeamIds = null,
     string? SortBy = null,
-    string? SortDirection = null
+    string? SortDirection = null,
+    string? Scope = null,
+    string? OwnerUserId = null,
+    string? OwnerTeamId = null,
+    string? PipelineId = null
 ) : IQuery<Result<PagedResult<CrmOpportunityDto>>>, IRequireFeature
 {
     public string RequiredFeatureName => "CRM.Enabled";

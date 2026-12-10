@@ -29,6 +29,8 @@ public sealed class EmploymentLifecycleCommandTests
     private readonly IJobGradeRepository _jobGradeRepo = Substitute.For<IJobGradeRepository>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
+    private readonly IOperationalScopeAccessResolver _scopeResolver =
+        Substitute.For<IOperationalScopeAccessResolver>();
     private readonly SecureIdMapper _ids;
 
     private readonly Guid _tenantId = Guid.NewGuid();
@@ -38,6 +40,21 @@ public sealed class EmploymentLifecycleCommandTests
     public EmploymentLifecycleCommandTests()
     {
         _currentUser.TenantId.Returns(_tenantId);
+        _scopeResolver
+            .HasTenantWideScopeAsync(
+                _tenantId,
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
+        _scopeResolver
+            .CanAccessBranchAsync(
+                _tenantId,
+                Arg.Any<Guid>(),
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns(ci => $"enc-{ci.Arg<Guid>()}");
         _idEncryption.TryDecrypt("enc-staff-id").Returns(_staffId);
         _ids = new SecureIdMapper(new ScripeSecureIdCodec(_idEncryption));
@@ -90,7 +107,8 @@ public sealed class EmploymentLifecycleCommandTests
             _idEncryption,
             _unitOfWork,
             _l,
-            _currentUser
+            _currentUser,
+            _scopeResolver
         );
 
         var command = new TransferEmployeeCommand(
@@ -143,7 +161,8 @@ public sealed class EmploymentLifecycleCommandTests
             _idEncryption,
             _unitOfWork,
             _l,
-            _currentUser
+            _currentUser,
+            _scopeResolver
         );
 
         var command = new TransferEmployeeCommand(
@@ -199,7 +218,8 @@ public sealed class EmploymentLifecycleCommandTests
             _idEncryption,
             _unitOfWork,
             _l,
-            _currentUser
+            _currentUser,
+            _scopeResolver
         );
 
         var command = new TransferEmployeeCommand(
@@ -283,7 +303,8 @@ public sealed class EmploymentLifecycleCommandTests
             _idEncryption,
             _unitOfWork,
             _l,
-            _currentUser
+            _currentUser,
+            _scopeResolver
         );
 
         var command = new ChangeEmployeeJobCommand(
@@ -331,7 +352,8 @@ public sealed class EmploymentLifecycleCommandTests
             _idEncryption,
             _unitOfWork,
             _l,
-            _currentUser
+            _currentUser,
+            _scopeResolver
         );
 
         var command = new ChangeEmployeeManagerCommand(
@@ -377,7 +399,8 @@ public sealed class EmploymentLifecycleCommandTests
             _idEncryption,
             _unitOfWork,
             _l,
-            _currentUser
+            _currentUser,
+            _scopeResolver
         );
 
         var command = new ChangeEmployeeManagerCommand(
@@ -409,7 +432,8 @@ public sealed class EmploymentLifecycleCommandTests
             _idEncryption,
             _unitOfWork,
             _l,
-            _currentUser
+            _currentUser,
+            _scopeResolver
         );
 
         var extendedDate = new DateTime(2026, 7, 1, 0, 0, 0, DateTimeKind.Utc);
@@ -450,7 +474,8 @@ public sealed class EmploymentLifecycleCommandTests
             _idEncryption,
             _unitOfWork,
             _l,
-            _currentUser
+            _currentUser,
+            _scopeResolver
         );
 
         var endDate = new DateTime(2026, 5, 1, 0, 0, 0, DateTimeKind.Utc);

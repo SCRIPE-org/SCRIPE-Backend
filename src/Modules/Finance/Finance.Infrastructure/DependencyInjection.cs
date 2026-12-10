@@ -62,8 +62,10 @@ public static class DependencyInjection
         >();
         services.AddScoped<IRecordedPaymentRepository, RecordedPaymentRepository>();
         services.AddScoped<IPaymentAllocationRepository, PaymentAllocationRepository>();
+        services.AddScoped<IPaymentAllocationLineRepository, PaymentAllocationLineRepository>();
         services.AddScoped<IPaymentReceiptRepository, PaymentReceiptRepository>();
         services.AddScoped<IPaymentRefundRepository, PaymentRefundRepository>();
+        services.AddScoped<IPaymentRefundLineRepository, PaymentRefundLineRepository>();
         services.AddScoped<IFinanceAnalyticsRepository, FinanceAnalyticsRepository>();
         services.AddScoped<
             Core.Application.Abstractions.IFinanceReservationSummaryReader,

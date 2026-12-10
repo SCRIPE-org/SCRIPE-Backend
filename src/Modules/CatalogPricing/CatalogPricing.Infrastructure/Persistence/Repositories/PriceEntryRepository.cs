@@ -36,8 +36,19 @@ public class PriceEntryRepository : Repository<Entity, Guid>, IPriceEntryReposit
         Guid offeringId,
         DateTime asOfUtc,
         CancellationToken ct = default
-    ) =>
-        await (
+    ) => await GetEffectiveByOfferingIdsAsync([offeringId], asOfUtc, ct);
+
+    public async Task<IReadOnlyList<EffectivePriceBookEntry>> GetEffectiveByOfferingIdsAsync(
+        IReadOnlyCollection<Guid> offeringIds,
+        DateTime asOfUtc,
+        CancellationToken ct = default
+    )
+    {
+        var distinct = offeringIds.Where(id => id != Guid.Empty).Distinct().ToArray();
+        if (distinct.Length == 0)
+            return [];
+
+        return await (
             from entry in Context.Set<Entity>().AsNoTracking()
             join version in Context
                 .Set<CatalogPricing.Domain.Entities.PriceBookVersion>()
@@ -46,7 +57,10 @@ public class PriceEntryRepository : Repository<Entity, Guid>, IPriceEntryReposit
             join book in Context.Set<CatalogPricing.Domain.Entities.PriceBook>().AsNoTracking()
                 on version.PriceBookId equals book.Id
             where
-                entry.OfferingId == offeringId
+                !entry.IsDeleted
+                && !version.IsDeleted
+                && !book.IsDeleted
+                && distinct.Contains(entry.OfferingId)
                 && version.Status == CatalogPricing.Domain.Entities.PriceBookVersionStatus.Published
                 && book.Status == CatalogPricing.Domain.Entities.PriceBookStatus.Active
                 && version.EffectiveFromUtc <= asOfUtc
@@ -62,4 +76,5 @@ public class PriceEntryRepository : Repository<Entity, Guid>, IPriceEntryReposit
                 version.EffectiveToUtc
             )
         ).ToListAsync(ct);
+    }
 }

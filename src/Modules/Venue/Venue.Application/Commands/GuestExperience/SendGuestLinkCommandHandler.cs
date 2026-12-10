@@ -5,6 +5,7 @@ using Core.Application.Localization;
 using Core.Domain.Enums;
 using Microsoft.Extensions.Logging;
 using Venue.Application.Abstractions;
+using Venue.Application.Authorization;
 using Venue.Application.DTOs;
 using Venue.Domain.Interfaces;
 
@@ -18,6 +19,8 @@ public sealed class SendGuestLinkCommandHandler
 {
     private readonly ISender _mediator;
     private readonly IReservationRepository _reservationRepository;
+    private readonly ISchedulableResourceRepository _resourceRepository;
+    private readonly VenueOperationalScopeGuard _scopeGuard;
     private readonly IPartyReader _partyReader;
     private readonly IEmailSender _emailSender;
     private readonly ICurrentUser _currentUser;
@@ -31,6 +34,8 @@ public sealed class SendGuestLinkCommandHandler
     public SendGuestLinkCommandHandler(
         ISender mediator,
         IReservationRepository reservationRepository,
+        ISchedulableResourceRepository resourceRepository,
+        VenueOperationalScopeGuard scopeGuard,
         IPartyReader partyReader,
         IEmailSender emailSender,
         ICurrentUser currentUser,
@@ -41,6 +46,8 @@ public sealed class SendGuestLinkCommandHandler
     {
         _mediator = mediator;
         _reservationRepository = reservationRepository;
+        _resourceRepository = resourceRepository;
+        _scopeGuard = scopeGuard;
         _partyReader = partyReader;
         _emailSender = emailSender;
         _currentUser = currentUser;
@@ -80,6 +87,17 @@ public sealed class SendGuestLinkCommandHandler
 
         var reservation = await _reservationRepository.GetByIdAsync(reservationId.Value, ct);
         if (reservation is null || reservation.TenantId != tenantId.Value || reservation.IsDeleted)
+        {
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("reservation"));
+        }
+
+        var resource = await _resourceRepository.GetByIdAsync(reservation.ResourceId, ct);
+        if (
+            resource is null
+            || resource.IsDeleted
+            || resource.TenantId != tenantId.Value
+            || !(await _scopeGuard.EnsureCanAccessAsync(resource, ct)).IsSuccess
+        )
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("reservation"));
         }

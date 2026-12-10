@@ -40,4 +40,13 @@ public class Offering : AuditableEntity<Guid>, ITenantAwareEntity
     /// <summary>The billable unit convention (Architecture Map §8's <c>PricingRequest.Quantity</c>
     /// input is resolved against this).</summary>
     public PricingUnit PricingUnit { get; set; } = PricingUnit.PerHour;
+
+    /// <summary>Optional primary OrganizationCore branch ownership (plain scalar Id, zero cross-module FK).</summary>
+    public Guid? BranchId { get; set; }
+
+    /// <summary>Optional OrganizationCore site ownership (plain scalar Id, zero cross-module FK).</summary>
+    public Guid? SiteId { get; set; }
+
+    /// <summary>Optional OrganizationCore department ownership (plain scalar Id, zero cross-module FK).</summary>
+    public Guid? DepartmentId { get; set; }
 }

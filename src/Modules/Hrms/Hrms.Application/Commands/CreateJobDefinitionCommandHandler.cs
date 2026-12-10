@@ -4,6 +4,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Abstractions;
 using Hrms.Application.Abstractions;
+using Hrms.Application.Services;
 using Hrms.Domain.Entities;
 using Hrms.Domain.Interfaces;
 
@@ -16,18 +17,21 @@ public sealed class CreateJobDefinitionCommandHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly IHrmsUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
+    private readonly IOperationalScopeAccessResolver? _scopeResolver;
 
     public CreateJobDefinitionCommandHandler(
         IJobDefinitionRepository repository,
         IIdEncryptionService idEncryption,
         IHrmsUnitOfWork unitOfWork,
-        ICurrentUser currentUser
+        ICurrentUser currentUser,
+        IOperationalScopeAccessResolver? scopeResolver = null
     )
     {
         _repository = repository;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _currentUser = currentUser;
+        _scopeResolver = scopeResolver;
     }
 
     public async Task<Result<string>> Handle(
@@ -35,14 +39,26 @@ public sealed class CreateJobDefinitionCommandHandler
         CancellationToken ct
     )
     {
-        var tenantId = _currentUser.TenantId;
-        if (!tenantId.HasValue)
+        var tenantResult = HrmsBranchScopeHelper.RequireTenantContext(_currentUser);
+        if (tenantResult.IsFailure)
         {
-            return Error.Unauthorized(ErrorCodes.NotAuthenticated, "A tenant context is required.");
+            return tenantResult.Error;
+        }
+        var tenantId = tenantResult.Value;
+
+        var scopeError = await HrmsBranchScopeHelper.EnsureTenantWideScopeAsync(
+            _scopeResolver,
+            _currentUser,
+            ct,
+            tenantId
+        );
+        if (scopeError is not null)
+        {
+            return scopeError;
         }
 
         var code = request.Code.Trim();
-        var existing = await _repository.GetByCodeAsync(code, tenantId.Value, ct);
+        var existing = await _repository.GetByCodeAsync(code, tenantId, ct);
         if (existing != null)
         {
             return Error.Validation(
@@ -53,7 +69,7 @@ public sealed class CreateJobDefinitionCommandHandler
 
         var entity = new JobDefinition
         {
-            TenantId = tenantId.Value,
+            TenantId = tenantId,
             Code = code,
             Title = request.Title.Trim(),
             Description = request.Description?.Trim(),

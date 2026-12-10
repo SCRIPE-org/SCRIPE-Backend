@@ -335,6 +335,18 @@ public class MultiPeriodPayrollIntegrityTests
 
         _runRepository.GetByIdAsync(_runId, Arg.Any<CancellationToken>()).Returns(finalizedRun);
 
+        _currentUser.IsSuperAdmin.Returns(true);
+        _currentUser.IsSystemProtectedAdmin.Returns(true);
+
+        var scopeResolver = Substitute.For<IOperationalScopeAccessResolver>();
+        scopeResolver
+            .HasTenantWideScopeAsync(
+                Arg.Any<Guid>(),
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
+
         var handler = new RecalculateDraftPayrollRunCommandHandler(
             _periodRepository,
             _runRepository,
@@ -347,7 +359,9 @@ public class MultiPeriodPayrollIntegrityTests
             _personalRecordRepository,
             _idEncryption,
             _unitOfWork,
-            _recalcLogger
+            _recalcLogger,
+            _currentUser,
+            scopeResolver
         );
 
         var command = new RecalculateDraftPayrollRunCommand(

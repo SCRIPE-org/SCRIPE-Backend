@@ -214,7 +214,9 @@ public sealed partial class TenantMembershipContextResolver : ITenantMembershipC
                         rp.Permission.Resource,
                         rp.Permission.Action,
                         rp.ScopeOverride,
-                        rp.RestrictedFieldsJson
+                        rp.RestrictedFieldsJson,
+                        rp.RecordScope,
+                        ar.Role.Code
                     ))
                     .ToList(),
             })
@@ -252,7 +254,9 @@ public sealed partial class TenantMembershipContextResolver : ITenantMembershipC
                         rp.Permission.Resource,
                         rp.Permission.Action,
                         rp.ScopeOverride,
-                        rp.RestrictedFieldsJson
+                        rp.RestrictedFieldsJson,
+                        rp.RecordScope,
+                        ugr.Role.Code
                     ))
                     .ToList(),
             })
@@ -272,19 +276,23 @@ public sealed partial class TenantMembershipContextResolver : ITenantMembershipC
             grants.AddRange(role.PermissionGrants);
         }
 
-        var (permissions, permissionScopes, restrictedFields) = BuildAllowedSecurityContext(
-            grants,
-            allowedByPermissionId,
-            groupRestrictions,
-            codeToResource,
-            knownResources
-        );
+        var (permissions, permissionScopes, restrictedFields, permissionRecordScopes, boundGrants) =
+            BuildAllowedSecurityContext(
+                grants,
+                targetTenantId,
+                allowedByPermissionId,
+                groupRestrictions,
+                codeToResource,
+                knownResources
+            );
 
         return new TenantMembershipSecurityContext(
             roleCodes.ToList(),
             permissions,
             permissionScopes,
-            restrictedFields
+            restrictedFields,
+            permissionRecordScopes,
+            boundGrants
         );
     }
 }

@@ -110,7 +110,13 @@
     "slotStartUnaligned": "The requested start time does not align with the resource's booking slot policy.",
     "slotDurationInvalid": "The requested booking duration does not match the resource's booking slot policy.",
     "slotPolicyTimeZoneMissing": "A valid timezone is required to validate the resource's booking slot policy.",
-    "slotPolicyInvalid": "Slot duration and start increment must be at least 1 minute."
+    "slotPolicyInvalid": "Slot duration and start increment must be at least 1 minute.",
+    "catalogPricingUnavailable": "CatalogPricing is not available for price quote snapshots on this tenant.",
+    "snapshotUnavailable": "Price snapshot verification is required for native commercial bookings.",
+    "externalSettlementReferenceInvalid": "An external settlement reference between 1 and 200 characters is required.",
+    "externalSettlementInvalidMode": "External settlement confirmation is only permitted for externally settled reservations.",
+    "externalSettlementInvalidStatus": "External settlement can only be confirmed for active confirmed reservations.",
+    "externalSettlementConflict": "This reservation's external settlement has already been confirmed with a different reference."
   },
   "usageType": {
     "invalidSportId": "The specified sport identifier is invalid or inactive."

@@ -24,6 +24,7 @@ public sealed class PermissionResponseProjection : IProjection<Permission, Permi
             permission.NameAr,
             permission.Category,
             permission.DisplayOrder,
-            permission.PlatformOnly
+            permission.PlatformOnly,
+            (IReadOnlyList<string>?)null
         );
 }

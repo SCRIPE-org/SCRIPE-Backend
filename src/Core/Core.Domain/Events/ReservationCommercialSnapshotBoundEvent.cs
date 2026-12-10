@@ -1,3 +1,5 @@
+using Core.Domain.Enums;
+
 namespace Core.Domain.Events;
 
 /// <summary>
@@ -13,5 +15,9 @@ public sealed record ReservationCommercialSnapshotBoundEvent(
     Guid SchedulableResourceId,
     Guid FacilityResourceProfileId,
     Guid CustomerPartyId,
-    Guid PayerPartyId
+    Guid PayerPartyId,
+    Guid? BranchId = null,
+    Guid? SiteId = null,
+    Guid? DepartmentId = null,
+    CommercialSettlementMode SettlementMode = CommercialSettlementMode.NativeFinance
 ) : DomainEvent;

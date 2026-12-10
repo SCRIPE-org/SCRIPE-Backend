@@ -14,8 +14,7 @@ using Microsoft.AspNetCore.RateLimiting;
 namespace API.Controllers;
 
 /// <summary>
-/// Manual/external payment facts and their explicit allocations. This endpoint does not collect
-/// card data, invoke a provider, or infer payment from a reservation lifecycle transition.
+/// Manual/external payment facts and their explicit header and line-level allocations/refunds.
 /// </summary>
 [ApiController]
 [ApiVersion("1.0")]
@@ -41,18 +40,24 @@ public sealed class RecordedPaymentsController : ControllerBase
         [FromQuery] string? payerPartyId = null,
         [FromQuery] string? sortBy = null,
         [FromQuery] string? sortDirection = null,
+        [FromQuery] string? branchId = null,
+        [FromQuery] string? siteId = null,
+        [FromQuery] string? departmentId = null,
         CancellationToken ct = default
     )
     {
-        pageSize = Math.Min(pageSize, 100);
+        pageSize = Math.Clamp(pageSize, 1, 100);
         var result = await _mediator.Send(
             new GetRecordedPaymentsQuery(
                 page,
-                Math.Clamp(pageSize, 1, 100),
+                pageSize,
                 reservationId,
                 payerPartyId,
                 sortBy,
-                sortDirection
+                sortDirection,
+                branchId,
+                siteId,
+                departmentId
             ),
             ct
         );
@@ -98,8 +103,15 @@ public sealed class RecordedPaymentsController : ControllerBase
                 request.Method,
                 request.CurrencyCode,
                 request.Amount,
+                string.Empty,
                 request.ExternalReference,
-                request.Reason
+                request.Reason,
+                request.ScopeLevel,
+                request.BranchId,
+                request.SiteId,
+                request.DepartmentId,
+                request.SourceEntityTypeKey,
+                request.SourceEntityId
             ),
             ct
         );
@@ -126,7 +138,12 @@ public sealed class RecordedPaymentsController : ControllerBase
     )
     {
         var result = await _mediator.Send(
-            new AllocatePaymentCommand(id, request.InvoiceId, request.Amount),
+            new AllocatePaymentCommand(
+                id,
+                request.InvoiceId,
+                request.Amount,
+                LineAllocations: request.LineAllocations
+            ),
             ct
         );
         return result.IsSuccess
@@ -170,8 +187,10 @@ public sealed class RecordedPaymentsController : ControllerBase
                 id,
                 request.InvoiceId,
                 request.Amount,
+                string.Empty,
                 request.Reason,
-                request.ExternalReference
+                request.ExternalReference,
+                request.LineRefunds
             ),
             ct
         );
