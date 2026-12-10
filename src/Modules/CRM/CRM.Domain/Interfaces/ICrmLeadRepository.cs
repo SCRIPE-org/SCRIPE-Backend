@@ -94,4 +94,13 @@ public interface ICrmLeadRepository : IRepository<CrmLead, Guid>
     /// Counts leads created today (UTC).
     /// </summary>
     Task<int> CountTodayAsync(CancellationToken ct = default);
+
+    /// <summary>
+    /// Computes SQL-pushed lead status counts for the supplied D4 visibility predicate.
+    /// Returns <see langword="null"/> only on default/unconfigured test doubles.
+    /// </summary>
+    Task<CrmLeadFunnelAggregate?> GetScopedFunnelAggregateAsync(
+        Expression<Func<CrmLead, bool>> visibilityFilter,
+        CancellationToken ct = default
+    ) => Task.FromResult<CrmLeadFunnelAggregate?>(null);
 }

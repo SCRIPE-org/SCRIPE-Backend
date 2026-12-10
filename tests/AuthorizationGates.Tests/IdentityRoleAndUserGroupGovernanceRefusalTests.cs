@@ -1062,4 +1062,42 @@ public sealed class IdentityRoleAndUserGroupGovernanceRefusalTests
         result.IsFailure.Should().BeTrue();
         result.Error.Code.Should().Be(ErrorCodes.NotFound);
     }
+
+    [Fact]
+    [AuthorizationRefusal(
+        typeof(CreateRoleFromTemplateCommandHandler),
+        "refuses role template provisioning when required module feature is disabled or caller lacks template permissions"
+    )]
+    public async Task CreateRoleFromTemplate_ShouldRefuse_WhenFeatureDisabledOrCallerLacksTemplatePermissions()
+    {
+        var permRepo = Substitute.For<IPermissionRepository>();
+        var tenantPermRepo = Substitute.For<ITenantPermissionRepository>();
+        var features = Substitute.For<IFeatureChecker>();
+        features
+            .IsEnabledAsync(TenantA, Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(false);
+
+        var idEncryption = Substitute.For<IIdEncryptionService>();
+        idEncryption.TryDecrypt("tenant-a-token").Returns(TenantA);
+        var caller = FakeCurrentUser.Authenticated().WithId(CallerId).ForTenant(TenantA);
+        var handler = new CreateRoleFromTemplateCommandHandler(
+            Substitute.For<AstraFlow.Mediator.ISender>(),
+            permRepo,
+            tenantPermRepo,
+            idEncryption,
+            caller,
+            features
+        );
+
+        var result = await handler.Handle(
+            new CreateRoleFromTemplateCommand(
+                Identity.Application.Services.RoleTemplateCatalog.All[0].Key,
+                TenantId: "tenant-a-token"
+            ),
+            CancellationToken.None
+        );
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Type.Should().Be(ErrorType.Forbidden);
+    }
 }

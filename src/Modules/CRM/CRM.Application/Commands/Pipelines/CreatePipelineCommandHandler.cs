@@ -7,6 +7,7 @@ using CRM.Application.Common;
 using CRM.Application.DTOs.Pipelines;
 using CRM.Application.Queries.Pipelines;
 using CRM.Domain.Entities;
+using CRM.Domain.Enums;
 using CRM.Domain.Interfaces;
 
 namespace CRM.Application.Commands.Pipelines;
@@ -74,6 +75,14 @@ public sealed class CreatePipelineCommandHandler
             }
         }
 
+        var accessMode = string.Equals(
+            request.AccessMode,
+            "Restricted",
+            StringComparison.OrdinalIgnoreCase
+        )
+            ? CrmPipelineAccessMode.Restricted
+            : template?.AccessMode ?? CrmPipelineAccessMode.Standard;
+
         var pipelineId = Guid.NewGuid();
         var pipeline = new CrmPipeline
         {
@@ -82,6 +91,7 @@ public sealed class CreatePipelineCommandHandler
             Key = code,
             EntityType = template?.EntityType ?? entityType,
             IsDefault = false,
+            AccessMode = accessMode,
             NameEn = request.NameEn.Trim(),
             NameAr = request.NameAr?.Trim() ?? request.NameEn.Trim(),
             PropertiesJson = request.PropertiesJson ?? template?.PropertiesJson,

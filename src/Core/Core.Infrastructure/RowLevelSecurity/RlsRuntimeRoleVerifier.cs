@@ -1,5 +1,6 @@
 using System.Data;
 using Core.Domain.RowLevelSecurity;
+using Core.Infrastructure.Database;
 using Core.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -23,6 +24,7 @@ public sealed class RlsRuntimeRoleVerifier : IHostedService
     private readonly ILogger<RlsRuntimeRoleVerifier> _logger;
     private readonly IHostEnvironment? _environment;
     private readonly RlsDbContextRegistry? _contextRegistry;
+    private readonly RlsPolicyRegistry? _policyRegistry;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="RlsRuntimeRoleVerifier"/> class.
@@ -32,12 +34,14 @@ public sealed class RlsRuntimeRoleVerifier : IHostedService
     /// <param name="logger">Structured logger for verification diagnostics.</param>
     /// <param name="environment">Optional host environment used to guard development-only bypass overrides.</param>
     /// <param name="contextRegistry">Optional registry of all module <see cref="DbContext"/> types for Multi-DB startup verification.</param>
+    /// <param name="policyRegistry">Optional declarative RLS table manifest for verifying <c>pg_class</c> enforcement.</param>
     public RlsRuntimeRoleVerifier(
         IServiceScopeFactory scopeFactory,
         IOptions<RowLevelSecurityOptions> options,
         ILogger<RlsRuntimeRoleVerifier> logger,
         IHostEnvironment? environment = null,
-        RlsDbContextRegistry? contextRegistry = null
+        RlsDbContextRegistry? contextRegistry = null,
+        RlsPolicyRegistry? policyRegistry = null
     )
     {
         _scopeFactory = scopeFactory ?? throw new ArgumentNullException(nameof(scopeFactory));
@@ -45,6 +49,7 @@ public sealed class RlsRuntimeRoleVerifier : IHostedService
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         _environment = environment;
         _contextRegistry = contextRegistry;
+        _policyRegistry = policyRegistry;
     }
 
     /// <inheritdoc />
@@ -216,6 +221,57 @@ public sealed class RlsRuntimeRoleVerifier : IHostedService
                 provider.Value,
                 cancellationToken
             );
+
+            if (!result.HasBypassPrivilege && provider.Value == DatabaseProvider.PostgreSql)
+            {
+                var policyRegistry = _policyRegistry;
+                if (policyRegistry is null)
+                {
+                    await using var scope = _scopeFactory.CreateAsyncScope();
+                    policyRegistry = scope.ServiceProvider.GetService<RlsPolicyRegistry>();
+                }
+
+                if (policyRegistry is not null)
+                {
+                    var contextType = dbContext.GetType();
+                    var registryForLookup = _contextRegistry;
+                    var resolvedModule = registryForLookup
+                        ?.GetAll()
+                        .FirstOrDefault(r =>
+                            r.ContextType == contextType
+                            || r.ContextType.IsAssignableFrom(contextType)
+                        )
+                        ?.ModuleName
+                        ?? RlsPolicyRegistry.AllModuleNames.FirstOrDefault(m =>
+                            contextType.Name.Contains(m, StringComparison.OrdinalIgnoreCase)
+                        )
+                        ?? "Core";
+
+                    var requiredTables = policyRegistry
+                        .ResolveAllFromModel(dbContext.Model, resolvedModule)
+                        .Where(t => t.RequiresRlsPolicy)
+                        .ToList();
+
+                    var unprotected =
+                        await RlsRuntimeRoleSqlProbes.ProbePostgreSqlTableEnforcementAsync(
+                            connection,
+                            requiredTables,
+                            cancellationToken
+                        );
+
+                    if (unprotected.Count > 0)
+                    {
+                        var tableResult = result with
+                        {
+                            HasBypassPrivilege = true,
+                            Detail =
+                                $"{result.Detail}; tables missing ENABLE/FORCE ROW LEVEL SECURITY: {string.Join(", ", unprotected)}",
+                        };
+                        HandleUnrestrictedRole(tableResult, opts);
+                        return tableResult;
+                    }
+                }
+            }
 
             if (!result.HasBypassPrivilege)
             {

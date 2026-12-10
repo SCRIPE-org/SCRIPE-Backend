@@ -35,6 +35,17 @@ public static class TenantContextRequestItemKeys
     /// </summary>
     public const string EffectiveRestrictedFields = "Scripe.EffectiveContextRestrictedFields";
 
+    /// <summary>
+    /// Scoped target-tenant per-action record scopes resolved by middleware for membership-based tenant switching.
+    /// </summary>
+    public const string EffectivePermissionRecordScopes =
+        "Scripe.EffectiveContextPermissionRecordScopes";
+
+    /// <summary>
+    /// Scoped target-tenant indivisible BoundGrant tuples resolved by middleware for membership-based tenant switching.
+    /// </summary>
+    public const string EffectiveBoundGrants = "Scripe.EffectiveContextBoundGrants";
+
     /// <summary>Marker value for hierarchy or grant-backed <c>tenants.drill_down</c> switching.</summary>
     public const string DrillDownMode = "DrillDown";
 

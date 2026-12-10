@@ -10,11 +10,38 @@ namespace CRM.Domain.Entities;
 /// Governed by D4/B row-level security (Owner, Team, and Manager grants).
 /// </summary>
 public class CrmOpportunity
-    : AuditableEntity<Guid>,
+    : AggregateRoot<Guid>,
         ITenantAwareEntity,
         ICrmScopedRecord,
         IConcurrencyAwareEntity
 {
+    /// <summary>
+    /// Enqueues a transactional Outbox event when a workflow transition executes <c>action.emit_event_webhook</c>.
+    /// </summary>
+    public void RaiseWorkflowTransitionEvent(
+        string pipelineKey,
+        string fromStageKey,
+        string toStageKey,
+        string domainEventKey,
+        Guid actorUserId,
+        DateTime occurredAtUtc
+    )
+    {
+        AddDomainEvent(
+            new CRM.Domain.Events.CrmWorkflowTransitionEvent(
+                TenantId ?? Guid.Empty,
+                "opportunity",
+                Id,
+                pipelineKey,
+                fromStageKey,
+                toStageKey,
+                domainEventKey,
+                actorUserId,
+                occurredAtUtc
+            )
+        );
+    }
+
     public Guid? TenantId { get; set; }
 
     /// <summary>
@@ -131,11 +158,13 @@ public class CrmOpportunity
     /// <summary>
     /// Executive win/loss rationale (protected under Field-Level Security).
     /// </summary>
+    [AuditRedacted]
     public string? CloseNotes { get; set; }
 
     /// <summary>
     /// External document or contract verification reference link.
     /// </summary>
+    [AuditRedacted]
     public string? ApprovalEvidenceRef { get; set; }
 
     /// <summary>
@@ -156,6 +185,7 @@ public class CrmOpportunity
     /// <summary>
     /// Justification text required for direct deal creation without prior lead.
     /// </summary>
+    [AuditRedacted]
     public string? DirectCreateRationale { get; set; }
 
     /// <summary>

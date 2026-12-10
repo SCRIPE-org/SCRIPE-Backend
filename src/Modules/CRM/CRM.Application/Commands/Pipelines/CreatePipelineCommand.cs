@@ -20,7 +20,8 @@ public sealed record CreatePipelineCommand(
     IReadOnlyList<UpdatePipelineStageItemDto>? Stages = null,
     string? TransitionsJson = null,
     string? PropertiesJson = null,
-    string? IdempotencyKey = null
+    string? IdempotencyKey = null,
+    string? AccessMode = null
 ) : ICommand<PipelineDefinitionDto>, IRequireFeature, IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } =

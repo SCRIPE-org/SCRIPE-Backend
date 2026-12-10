@@ -1,4 +1,4 @@
-﻿using CatalogPricing.Infrastructure.Persistence;
+using CatalogPricing.Infrastructure.Persistence;
 using Core.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
@@ -73,7 +73,7 @@ public abstract class BaseCatalogPricingDbContextFactory<TContext>
             ) ?? "";
         }
 
-        var connectionString = databaseOptions.GetConnectionString("CatalogPricing");
+        var connectionString = databaseOptions.GetMigrationConnectionString("CatalogPricing");
 
         if (string.IsNullOrEmpty(connectionString))
         {
@@ -89,6 +89,7 @@ public abstract class BaseCatalogPricingDbContextFactory<TContext>
         {
             Provider = ProviderName,
             ConnectionString = connectionString,
+            MigrationConnectionString = connectionString,
             Schema = databaseOptions.GetSchema("CatalogPricing"),
             EnableRetryOnFailure = databaseOptions.EnableRetryOnFailure,
             MaxRetryCount = databaseOptions.MaxRetryCount,

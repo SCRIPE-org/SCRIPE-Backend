@@ -28,5 +28,11 @@ public sealed record UpdateCrmTenantSettingsRequestDto(
     string DefaultDealViewMode = "Kanban",
     string DefaultPipelineCode = "default",
     string CardDensity = "Comfortable",
-    string? ExchangeRatesJson = null
+    string? ExchangeRatesJson = null,
+    string? LeadVisibilityDefault = null,
+    string? OpportunityVisibilityDefault = null,
+    string? AccountVisibilityDefault = null,
+    string? ContactVisibilityDefault = null,
+    string? ActivityVisibilityDefault = null,
+    string? DefaultInboundTeamId = null
 );

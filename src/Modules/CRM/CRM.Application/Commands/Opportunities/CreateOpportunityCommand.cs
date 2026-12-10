@@ -24,7 +24,8 @@ public sealed record CreateOpportunityCommand(
     string? OwnerTeamId = null,
     string? DirectCreateSource = null,
     [property: RestrictableFieldAlias("Rationale")] string? DirectCreateRationale = null,
-    string IdempotencyKey = ""
+    string IdempotencyKey = "",
+    string? PipelineId = null
 )
     : ICommand<CrmOpportunityDto>,
         IRequireFeature,

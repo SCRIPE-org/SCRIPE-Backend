@@ -160,6 +160,347 @@ public sealed class StaffReader : IStaffReader
         return unitIds;
     }
 
+    public async Task<IReadOnlySet<Guid>> GetAssignedDepartmentIdsForUserAsync(
+        Guid tenantId,
+        Guid identityUserId,
+        CancellationToken ct = default
+    )
+    {
+        if (tenantId == Guid.Empty || identityUserId == Guid.Empty)
+        {
+            return new HashSet<Guid>();
+        }
+
+        var staffRows = await _repository
+            .AsNoTracking()
+            .Where(staff =>
+                staff.TenantId == tenantId
+                && staff.IdentityUserId == identityUserId
+                && staff.IsActive
+                && !staff.IsDeleted
+            )
+            .Select(staff => new { staff.PrimaryDepartmentId, staff.AdditionalDepartmentIds })
+            .ToListAsync(ct);
+
+        var departments = new HashSet<Guid>();
+        foreach (var row in staffRows)
+        {
+            if (row.PrimaryDepartmentId.HasValue && row.PrimaryDepartmentId.Value != Guid.Empty)
+            {
+                departments.Add(row.PrimaryDepartmentId.Value);
+            }
+
+            if (row.AdditionalDepartmentIds is { Count: > 0 })
+            {
+                foreach (var deptId in row.AdditionalDepartmentIds)
+                {
+                    if (deptId != Guid.Empty)
+                    {
+                        departments.Add(deptId);
+                    }
+                }
+            }
+        }
+
+        return departments;
+    }
+
+    public async Task<IReadOnlySet<Guid>> GetSubordinateUserIdsAsync(
+        Guid tenantId,
+        Guid managerIdentityUserId,
+        int maxDepth = 1,
+        CancellationToken ct = default
+    )
+    {
+        if (tenantId == Guid.Empty || managerIdentityUserId == Guid.Empty || maxDepth <= 0)
+        {
+            return new HashSet<Guid>();
+        }
+
+        var boundedDepth = Math.Clamp(maxDepth, 1, 10);
+
+        // Single tenant-scoped projection for cycle-safe BFS traversal (bounded by tenant staff count).
+        var tenantStaff = await _repository
+            .AsNoTracking()
+            .Where(staff =>
+                staff.TenantId == tenantId
+                && staff.IsActive
+                && !staff.IsDeleted
+            )
+            .Select(staff => new
+            {
+                staff.Id,
+                staff.IdentityUserId,
+                staff.DirectManagerId,
+            })
+            .ToListAsync(ct);
+
+        var managerStaffIds = tenantStaff
+            .Where(s => s.IdentityUserId == managerIdentityUserId)
+            .Select(s => s.Id)
+            .ToHashSet();
+
+        if (managerStaffIds.Count == 0)
+        {
+            return new HashSet<Guid>();
+        }
+
+        var childrenByManager = tenantStaff
+            .Where(s => s.DirectManagerId.HasValue)
+            .GroupBy(s => s.DirectManagerId!.Value)
+            .ToDictionary(g => g.Key, g => g.ToList());
+
+        var visitedStaff = new HashSet<Guid>(managerStaffIds);
+        var subordinateUsers = new HashSet<Guid>();
+        var frontier = new Queue<(Guid StaffId, int Depth)>();
+
+        foreach (var rootId in managerStaffIds)
+        {
+            frontier.Enqueue((rootId, 0));
+        }
+
+        while (frontier.Count > 0)
+        {
+            var (currentStaffId, depth) = frontier.Dequeue();
+            if (depth >= boundedDepth)
+            {
+                continue;
+            }
+
+            if (!childrenByManager.TryGetValue(currentStaffId, out var directReports))
+            {
+                continue;
+            }
+
+            foreach (var report in directReports)
+            {
+                if (!visitedStaff.Add(report.Id))
+                {
+                    continue; // Cycle guard
+                }
+
+                if (
+                    report.IdentityUserId.HasValue
+                    && report.IdentityUserId.Value != Guid.Empty
+                    && report.IdentityUserId.Value != managerIdentityUserId
+                )
+                {
+                    subordinateUsers.Add(report.IdentityUserId.Value);
+                }
+
+                if (depth + 1 < boundedDepth)
+                {
+                    frontier.Enqueue((report.Id, depth + 1));
+                }
+            }
+        }
+
+        return subordinateUsers;
+    }
+
+    public async Task<Guid?> GetManagerUserIdForUserAsync(
+        Guid tenantId,
+        Guid identityUserId,
+        CancellationToken ct = default
+    )
+    {
+        if (tenantId == Guid.Empty || identityUserId == Guid.Empty)
+        {
+            return null;
+        }
+
+        var managerStaffId = await _repository
+            .AsNoTracking()
+            .Where(staff =>
+                staff.TenantId == tenantId
+                && staff.IdentityUserId == identityUserId
+                && staff.IsActive
+                && !staff.IsDeleted
+                && staff.DirectManagerId != null
+            )
+            .Select(staff => staff.DirectManagerId)
+            .FirstOrDefaultAsync(ct);
+
+        if (!managerStaffId.HasValue || managerStaffId.Value == Guid.Empty)
+        {
+            return null;
+        }
+
+        return await _repository
+            .AsNoTracking()
+            .Where(staff =>
+                staff.TenantId == tenantId
+                && staff.Id == managerStaffId.Value
+                && staff.IsActive
+                && !staff.IsDeleted
+            )
+            .Select(staff => staff.IdentityUserId)
+            .FirstOrDefaultAsync(ct);
+    }
+
+    public async Task<IReadOnlySet<Guid>> GetColleagueUserIdsInSameBranchesAsync(
+        Guid tenantId,
+        Guid identityUserId,
+        CancellationToken ct = default
+    )
+    {
+        if (tenantId == Guid.Empty || identityUserId == Guid.Empty)
+        {
+            return new HashSet<Guid>();
+        }
+
+        var callerBranches = (
+            await GetAssignedOrganizationUnitIdsForUserAsync(tenantId, identityUserId, ct)
+        ).ToHashSet();
+
+        if (callerBranches.Count == 0)
+        {
+            return new HashSet<Guid>();
+        }
+
+        var tenantStaff = await _repository
+            .AsNoTracking()
+            .Where(staff =>
+                staff.TenantId == tenantId
+                && staff.IsActive
+                && !staff.IsDeleted
+                && staff.IdentityUserId != null
+            )
+            .Select(staff => new
+            {
+                staff.Id,
+                staff.IdentityUserId,
+                staff.HomeBranchId,
+            })
+            .ToListAsync(ct);
+
+        var colleagueUserIds = new HashSet<Guid>();
+        var userIdByStaffId = new Dictionary<Guid, Guid>();
+        foreach (var s in tenantStaff)
+        {
+            if (!s.IdentityUserId.HasValue || s.IdentityUserId.Value == Guid.Empty)
+            {
+                continue;
+            }
+
+            userIdByStaffId[s.Id] = s.IdentityUserId.Value;
+            if (
+                s.HomeBranchId.HasValue
+                && callerBranches.Contains(s.HomeBranchId.Value)
+                && s.IdentityUserId.Value != identityUserId
+            )
+            {
+                colleagueUserIds.Add(s.IdentityUserId.Value);
+            }
+        }
+
+        if (_assignmentRepository is not null && userIdByStaffId.Count > 0)
+        {
+            var utcNow = DateTime.UtcNow;
+            var activeAssignments = await _assignmentRepository
+                .AsNoTracking()
+                .Where(assignment =>
+                    assignment.TenantId == tenantId
+                    && !assignment.IsDeleted
+                    && assignment.ValidFrom <= utcNow
+                    && (!assignment.ValidTo.HasValue || assignment.ValidTo.Value >= utcNow)
+                )
+                .Select(assignment => new
+                {
+                    assignment.StaffMemberId,
+                    assignment.OrganizationUnitId,
+                })
+                .ToListAsync(ct);
+
+            foreach (var assignment in activeAssignments)
+            {
+                var unitId = TryResolveGuid(assignment.OrganizationUnitId);
+                if (!unitId.HasValue || !callerBranches.Contains(unitId.Value))
+                {
+                    continue;
+                }
+
+                var staffId = TryResolveGuid(assignment.StaffMemberId);
+                if (
+                    staffId.HasValue
+                    && userIdByStaffId.TryGetValue(staffId.Value, out var uid)
+                    && uid != identityUserId
+                )
+                {
+                    colleagueUserIds.Add(uid);
+                }
+            }
+        }
+
+        return colleagueUserIds;
+    }
+
+    public async Task<IReadOnlySet<Guid>> GetColleagueUserIdsInSameDepartmentsAsync(
+        Guid tenantId,
+        Guid identityUserId,
+        CancellationToken ct = default
+    )
+    {
+        if (tenantId == Guid.Empty || identityUserId == Guid.Empty)
+        {
+            return new HashSet<Guid>();
+        }
+
+        var callerDepts = await GetAssignedDepartmentIdsForUserAsync(tenantId, identityUserId, ct);
+        if (callerDepts.Count == 0)
+        {
+            return new HashSet<Guid>();
+        }
+
+        var tenantStaff = await _repository
+            .AsNoTracking()
+            .Where(staff =>
+                staff.TenantId == tenantId
+                && staff.IsActive
+                && !staff.IsDeleted
+                && staff.IdentityUserId != null
+            )
+            .Select(staff => new
+            {
+                staff.IdentityUserId,
+                staff.PrimaryDepartmentId,
+                staff.AdditionalDepartmentIds,
+            })
+            .ToListAsync(ct);
+
+        var colleagueUserIds = new HashSet<Guid>();
+        foreach (var s in tenantStaff)
+        {
+            if (
+                !s.IdentityUserId.HasValue
+                || s.IdentityUserId.Value == Guid.Empty
+                || s.IdentityUserId.Value == identityUserId
+            )
+            {
+                continue;
+            }
+
+            if (
+                s.PrimaryDepartmentId.HasValue
+                && callerDepts.Contains(s.PrimaryDepartmentId.Value)
+            )
+            {
+                colleagueUserIds.Add(s.IdentityUserId.Value);
+                continue;
+            }
+
+            if (
+                s.AdditionalDepartmentIds is { Count: > 0 }
+                && s.AdditionalDepartmentIds.Any(callerDepts.Contains)
+            )
+            {
+                colleagueUserIds.Add(s.IdentityUserId.Value);
+            }
+        }
+
+        return colleagueUserIds;
+    }
+
     private Guid? TryResolveGuid(string? rawOrEncrypted)
     {
         if (string.IsNullOrWhiteSpace(rawOrEncrypted))

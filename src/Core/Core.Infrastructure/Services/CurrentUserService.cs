@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Core.Application.Abstractions;
+using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Application.Constants;
 using Core.Application.DataExchange;
@@ -51,6 +52,8 @@ public class CurrentUserService : ICurrentUser
     private HashSet<string>? _cachedPermissions;
     private IReadOnlyDictionary<string, List<string>>? _cachedRestrictedFields;
     private IReadOnlyDictionary<string, string>? _cachedPermissionScopes;
+    private IReadOnlyDictionary<string, string>? _cachedPermissionRecordScopes;
+    private IReadOnlyList<BoundGrant>? _cachedBoundGrants;
     private DataTransferActorSnapshot? _cachedAmbientSnapshot;
     private bool? _cachedIsSystemProtected;
     private bool _isResolvingPermissions;
@@ -567,6 +570,8 @@ public class CurrentUserService : ICurrentUser
             _cachedPermissions = null;
             _cachedRestrictedFields = null;
             _cachedPermissionScopes = null;
+            _cachedPermissionRecordScopes = null;
+            _cachedBoundGrants = null;
         }
     }
 
@@ -781,6 +786,169 @@ public class CurrentUserService : ICurrentUser
             {
                 _isResolvingPermissions = false;
             }
+        }
+    }
+
+    /// <summary>
+    /// Gets intra-tenant per-action record scopes (Option D Axis 2) from server-side cache or membership context.
+    /// </summary>
+    public IReadOnlyDictionary<string, string> PermissionRecordScopes
+    {
+        get
+        {
+            IReadOnlyDictionary<string, string> resolved;
+            if (Ambient is { } ambient)
+            {
+                SyncAmbientCache(ambient);
+                _cachedPermissionRecordScopes ??= ambient.PermissionRecordScopes is not null
+                    ? ambient.PermissionRecordScopes.ToDictionary(
+                        kv => kv.Key,
+                        kv => kv.Value,
+                        StringComparer.OrdinalIgnoreCase
+                    )
+                    : new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                resolved = _cachedPermissionRecordScopes;
+            }
+            else if (IsMembershipContext)
+            {
+                if (
+                    _httpContextAccessor.HttpContext?.Items.TryGetValue(
+                        TenantContextRequestItemKeys.EffectivePermissionRecordScopes,
+                        out var effectiveRecordScopesObj
+                    ) == true
+                    && effectiveRecordScopesObj
+                        is IReadOnlyDictionary<string, string> effectiveRecordScopes
+                )
+                {
+                    resolved = effectiveRecordScopes;
+                }
+                else
+                {
+                    resolved = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                }
+            }
+            else if (!Id.HasValue || Id.Value == Guid.Empty || _isResolvingPermissions)
+            {
+                return new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            }
+            else
+            {
+                _isResolvingPermissions = true;
+                try
+                {
+                    _cachedPermissionRecordScopes ??= _permissionCache
+                        .GetPermissionRecordScopesAsync(Id.Value)
+                        .GetAwaiter()
+                        .GetResult();
+                    resolved = _cachedPermissionRecordScopes;
+                }
+                finally
+                {
+                    _isResolvingPermissions = false;
+                }
+            }
+
+            if (!IsPersonalAccessToken)
+            {
+                return resolved;
+            }
+
+            var patScopes = GetPatScopes();
+            if (patScopes.Count == 0)
+            {
+                return new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            }
+
+            return resolved
+                .Where(kv => patScopes.Contains(kv.Key))
+                .ToDictionary(kv => kv.Key, kv => kv.Value, StringComparer.OrdinalIgnoreCase);
+        }
+    }
+
+    /// <summary>
+    /// Gets indivisible 8-tuple <see cref="BoundGrant"/> records for DNF evaluation via <see cref="IBoundGrantEvaluator"/>.
+    /// </summary>
+    public IReadOnlyList<BoundGrant> BoundGrants
+    {
+        get
+        {
+            IReadOnlyList<BoundGrant> resolved;
+            if (Ambient is { } ambient)
+            {
+                SyncAmbientCache(ambient);
+                _cachedBoundGrants ??= ambient.BoundGrants is not null
+                    ? ambient.BoundGrants.ToArray()
+                    : Array.Empty<BoundGrant>();
+                resolved = _cachedBoundGrants;
+            }
+            else if (IsMembershipContext)
+            {
+                if (
+                    _httpContextAccessor.HttpContext?.Items.TryGetValue(
+                        TenantContextRequestItemKeys.EffectiveBoundGrants,
+                        out var effectiveGrantsObj
+                    ) == true
+                    && effectiveGrantsObj is IReadOnlyList<BoundGrant> effectiveGrants
+                )
+                {
+                    resolved = effectiveGrants;
+                }
+                else
+                {
+                    resolved = Array.Empty<BoundGrant>();
+                }
+            }
+            else if (!Id.HasValue || Id.Value == Guid.Empty || _isResolvingPermissions)
+            {
+                return Array.Empty<BoundGrant>();
+            }
+            else
+            {
+                _isResolvingPermissions = true;
+                try
+                {
+                    _cachedBoundGrants ??= _permissionCache
+                        .GetBoundGrantsAsync(Id.Value)
+                        .GetAwaiter()
+                        .GetResult();
+                    resolved = _cachedBoundGrants;
+                }
+                finally
+                {
+                    _isResolvingPermissions = false;
+                }
+            }
+
+            if (!IsPersonalAccessToken)
+            {
+                return resolved;
+            }
+
+            var patScopes = GetPatScopes();
+            if (patScopes.Count == 0)
+            {
+                return Array.Empty<BoundGrant>();
+            }
+
+            var hasRestrictedOverrideScope = patScopes.Contains(
+                "crm.pipelines.restricted.override"
+            );
+            return resolved
+                .Where(g => patScopes.Contains(g.ActionCode))
+                .Select(g =>
+                    g with
+                    {
+                        TenantBinding =
+                            g.TenantBinding.Kind == TenantBindingKind.PlatformAll
+                            && ClaimTenantId.HasValue
+                                ? TenantBinding.Exact(ClaimTenantId.Value)
+                                : g.TenantBinding,
+                        CeilingApplied = true,
+                        AllowsRestrictedResourceOverride =
+                            g.AllowsRestrictedResourceOverride && hasRestrictedOverrideScope,
+                    }
+                )
+                .ToArray();
         }
     }
 

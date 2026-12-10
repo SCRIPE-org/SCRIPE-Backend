@@ -20,7 +20,8 @@ public sealed partial class CRMPermissionProvider
                 Category: "CRM Activities",
                 RequiredModule: "CRM",
                 RequiredFeature: "CRM.Activities.Enabled",
-                DefaultRoles: StandardCrmRoles
+                DefaultRoles: StandardCrmRoles,
+                SupportedRecordScopes: StandardRecordSupportedScopes
             ),
             new(
                 Resource: "crm.activities",
@@ -32,7 +33,8 @@ public sealed partial class CRMPermissionProvider
                 Category: "CRM Activities",
                 RequiredModule: "CRM",
                 RequiredFeature: "CRM.Activities.Enabled",
-                DefaultRoles: StandardCrmRoles
+                DefaultRoles: StandardCrmRoles,
+                SupportedRecordScopes: StandardRecordSupportedScopes
             ),
             new(
                 Resource: "crm.activities",
@@ -44,7 +46,8 @@ public sealed partial class CRMPermissionProvider
                 Category: "CRM Activities",
                 RequiredModule: "CRM",
                 RequiredFeature: "CRM.Activities.Enabled",
-                DefaultRoles: StandardCrmRoles
+                DefaultRoles: StandardCrmRoles,
+                SupportedRecordScopes: StandardRecordSupportedScopes
             ),
             // === 21: crm.communications (HTTP Route/Action) ===
             new(
@@ -57,7 +60,8 @@ public sealed partial class CRMPermissionProvider
                 Category: "CRM Communications",
                 RequiredModule: "CRM",
                 RequiredFeature: "CRM.Enabled",
-                DefaultRoles: StandardCrmRoles
+                DefaultRoles: StandardCrmRoles,
+                SupportedRecordScopes: StandardRecordSupportedScopes
             ),
             // === 22..23: crm.pipelines (HTTP Route/Action) ===
             new(
@@ -70,7 +74,8 @@ public sealed partial class CRMPermissionProvider
                 Category: "CRM Configuration",
                 RequiredModule: "CRM",
                 RequiredFeature: "CRM.Enabled",
-                DefaultRoles: StandardCrmRoles
+                DefaultRoles: StandardCrmRoles,
+                SupportedRecordScopes: OpportunitySupportedRecordScopes
             ),
             new(
                 Resource: "crm.pipelines",
@@ -110,16 +115,67 @@ public sealed partial class CRMPermissionProvider
                 DefaultRoles: ManagerAndAdminRoles
             ),
             new(
-                Resource: "crm.roles",
-                Action: "manage_scoped",
-                NameEn: "Manage Scoped CRM Roles",
-                NameAr: "إدارة أدوار المبيعات المخصصة",
-                DescriptionEn: "Create and configure tenant-scoped CRM roles with crm.* permissions and workflow approval bindings",
-                DescriptionAr: "إنشاء وتهيئة أدوار المبيعات المخصصة بصلاحيات crm.* وربطها باعتمادات مسارات العمل",
+                Resource: "crm.leads",
+                Action: "triage_unassigned",
+                NameEn: "Triage & Claim Unassigned Leads",
+                NameAr: "فرز واستلام العملاء المحتملين غير المعينين",
+                DescriptionEn: "View and claim unassigned inbound leads in triage queues",
+                DescriptionAr: "عرض واستلام العملاء المحتملين غير المعينين في قوائم الفرز",
+                Category: "CRM Leads",
+                RequiredModule: "CRM",
+                RequiredFeature: "CRM.Enabled",
+                DefaultRoles: StandardCrmRoles,
+                SupportedRecordScopes: LeadSupportedRecordScopes
+            ),
+            new(
+                Resource: "crm.grants",
+                Action: "manage",
+                NameEn: "Manage CRM Access Grants",
+                NameAr: "إدارة صلاحيات ومنح الوصول في CRM",
+                DescriptionEn: "Grant and revoke explicit manager visibility grants across teams, owners, and records",
+                DescriptionAr: "منح وإلغاء صلاحيات وصول المديرين للفرق والمسؤولين والسجلات",
+                Category: "CRM Administration",
+                RequiredModule: "CRM",
+                RequiredFeature: "CRM.ManagerGrants.Enabled",
+                DefaultRoles: ManagerAndAdminRoles
+            ),
+            new(
+                Resource: "crm.approvals",
+                Action: "decide",
+                NameEn: "Decide CRM Commercial Approvals",
+                NameAr: "البت في الاعتمادات التجارية",
+                DescriptionEn: "Approve or reject commercial stage transitions requiring executive or finance sign-off",
+                DescriptionAr: "اعتماد أو رفض انتقالات المراحل التجارية التي تتطلب موافقة إدارية أو مالية",
                 Category: "CRM Administration",
                 RequiredModule: "CRM",
                 RequiredFeature: "CRM.Enabled",
-                DefaultRoles: ManagerAndAdminRoles
+                DefaultRoles: ManagerAndAdminRoles,
+                SupportedRecordScopes: OpportunitySupportedRecordScopes
+            ),
+            new(
+                Resource: "crm.fulfillment",
+                Action: "request",
+                NameEn: "Request Deal Fulfillment Handoff",
+                NameAr: "طلب تسليم وتنفيذ الصفقة",
+                DescriptionEn: "Initiate downstream venue, academy, or billing fulfillment from closed-won opportunities",
+                DescriptionAr: "بدء إجراءات تسليم وتنفيذ الصفقات المربوحة مع الوحدات الأخرى",
+                Category: "CRM Administration",
+                RequiredModule: "CRM",
+                RequiredFeature: "CRM.Enabled",
+                DefaultRoles: ManagerAndAdminRoles,
+                SupportedRecordScopes: OpportunitySupportedRecordScopes
+            ),
+            new(
+                Resource: "crm.pipelines",
+                Action: "restricted.override",
+                NameEn: "Audit Override for Restricted Pipelines",
+                NameAr: "تجاوز تدقيقي لخطوط البيع المقيدة",
+                DescriptionEn: "Explicit, audited administrative override to inspect restricted pipelines without direct ACL membership",
+                DescriptionAr: "تجاوز إداري صريح وخاضع للتدقيق للاطلاع على خطوط البيع المقيدة دون عضوية ACL مباشرة",
+                Category: "CRM Configuration",
+                RequiredModule: "CRM",
+                RequiredFeature: "CRM.Enabled",
+                DefaultRoles: AdminOnlyRole
             ),
             // === 25..26: crm.reports (HTTP Route/Action) ===
             new(
@@ -132,7 +188,8 @@ public sealed partial class CRMPermissionProvider
                 Category: "CRM Reports",
                 RequiredModule: "CRM",
                 RequiredFeature: "CRM.Enabled",
-                DefaultRoles: StandardCrmRoles
+                DefaultRoles: StandardCrmRoles,
+                SupportedRecordScopes: StandardRecordSupportedScopes
             ),
             new(
                 Resource: "crm.reports",
@@ -144,7 +201,8 @@ public sealed partial class CRMPermissionProvider
                 Category: "CRM Reports",
                 RequiredModule: "CRM",
                 RequiredFeature: "CRM.Enabled",
-                DefaultRoles: ManagerAndAdminRoles
+                DefaultRoles: ManagerAndAdminRoles,
+                SupportedRecordScopes: StandardRecordSupportedScopes
             ),
             // === 27: provider.sales.fulfillment (HTTP Route/Action - PlatformOnly) ===
             new(
@@ -171,7 +229,8 @@ public sealed partial class CRMPermissionProvider
                 Category: "CRM Polymorphic Bridge",
                 RequiredModule: "CRM",
                 RequiredFeature: "CRM.Enabled",
-                DefaultRoles: StandardCrmRoles
+                DefaultRoles: StandardCrmRoles,
+                SupportedRecordScopes: LeadSupportedRecordScopes
             ),
             new(
                 Resource: "crm.accounts",
@@ -183,7 +242,8 @@ public sealed partial class CRMPermissionProvider
                 Category: "CRM Polymorphic Bridge",
                 RequiredModule: "CRM",
                 RequiredFeature: "CRM.Enabled",
-                DefaultRoles: StandardCrmRoles
+                DefaultRoles: StandardCrmRoles,
+                SupportedRecordScopes: StandardRecordSupportedScopes
             ),
             new(
                 Resource: "crm.contacts",
@@ -195,7 +255,8 @@ public sealed partial class CRMPermissionProvider
                 Category: "CRM Polymorphic Bridge",
                 RequiredModule: "CRM",
                 RequiredFeature: "CRM.Enabled",
-                DefaultRoles: StandardCrmRoles
+                DefaultRoles: StandardCrmRoles,
+                SupportedRecordScopes: StandardRecordSupportedScopes
             ),
             new(
                 Resource: "crm.contacts",
@@ -207,7 +268,8 @@ public sealed partial class CRMPermissionProvider
                 Category: "CRM Polymorphic Bridge",
                 RequiredModule: "CRM",
                 RequiredFeature: "CRM.Enabled",
-                DefaultRoles: StandardCrmRoles
+                DefaultRoles: StandardCrmRoles,
+                SupportedRecordScopes: StandardRecordSupportedScopes
             ),
             new(
                 Resource: "crm.opportunities",
@@ -219,7 +281,8 @@ public sealed partial class CRMPermissionProvider
                 Category: "CRM Polymorphic Bridge",
                 RequiredModule: "CRM",
                 RequiredFeature: "CRM.Enabled",
-                DefaultRoles: StandardCrmRoles
+                DefaultRoles: StandardCrmRoles,
+                SupportedRecordScopes: OpportunitySupportedRecordScopes
             ),
             new(
                 Resource: "crm.activities",
@@ -231,7 +294,8 @@ public sealed partial class CRMPermissionProvider
                 Category: "CRM Polymorphic Bridge",
                 RequiredModule: "CRM",
                 RequiredFeature: "CRM.Activities.Enabled",
-                DefaultRoles: StandardCrmRoles
+                DefaultRoles: StandardCrmRoles,
+                SupportedRecordScopes: StandardRecordSupportedScopes
             ),
         ];
 }

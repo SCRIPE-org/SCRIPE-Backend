@@ -101,6 +101,7 @@ public partial class IdentityDevDataSeeder
                         RoleId = superRoleId,
                         PermissionId = perm.Id,
                         ScopeOverride = "hierarchy",
+                        RecordScope = "tenant_all",
                         RestrictedFieldsJson = "[]",
                         IsActive = true,
                         IsDeleted = false,
@@ -112,10 +113,12 @@ public partial class IdentityDevDataSeeder
                 rp.IsDeleted
                 || !rp.IsActive
                 || rp.ScopeOverride != "hierarchy"
+                || !string.Equals(rp.RecordScope, "tenant_all", StringComparison.OrdinalIgnoreCase)
                 || rp.RestrictedFieldsJson != "[]"
             )
             {
                 rp.ScopeOverride = "hierarchy";
+                rp.RecordScope = "tenant_all";
                 rp.RestrictedFieldsJson = "[]";
                 rp.IsActive = true;
                 rp.IsDeleted = false;

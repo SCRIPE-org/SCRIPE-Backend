@@ -14,6 +14,7 @@ public class CrmLeadConfiguration : IEntityTypeConfiguration<CrmLead>
     {
         builder.ToTable("crm_leads");
         builder.HasKey(e => e.Id);
+        builder.Ignore(e => e.DomainEvents);
 
         builder.Property(e => e.TenantId).IsRequired();
         builder.HasIndex(e => e.TenantId);
@@ -22,6 +23,22 @@ public class CrmLeadConfiguration : IEntityTypeConfiguration<CrmLead>
         builder.HasIndex(e => new { e.TenantId, e.Status });
         builder.HasIndex(e => new { e.TenantId, e.Email });
         builder.HasIndex(e => new { e.TenantId, e.CreatedAt });
+        builder
+            .HasIndex(e => new
+            {
+                e.TenantId,
+                e.OwnerUserId,
+                e.StageKey,
+            })
+            .HasDatabaseName("IX_CRM_LEAD_TEN_OWN_STG");
+        builder
+            .HasIndex(e => new
+            {
+                e.TenantId,
+                e.Status,
+                e.CreatedAt,
+            })
+            .HasDatabaseName("IX_CRM_LEAD_TEN_STAT_CRT");
 
         builder.Property(e => e.Title).HasMaxLength(200);
 

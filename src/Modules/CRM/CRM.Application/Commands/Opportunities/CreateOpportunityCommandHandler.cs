@@ -1,12 +1,15 @@
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
+using Core.Application.Authorization;
 using Core.Application.Common;
 using CRM.Application.Abstractions;
 using CRM.Application.Authorization;
+using CRM.Application.Commands.Pipelines;
 using CRM.Application.Common;
 using CRM.Application.DTOs.Opportunities;
 using CRM.Application.Mapping;
 using CRM.Domain.Entities;
+using CRM.Domain.Enums;
 using CRM.Domain.Interfaces;
 
 namespace CRM.Application.Commands.Opportunities;
@@ -32,6 +35,7 @@ public sealed partial class CreateOpportunityCommandHandler
     private readonly IFeatureChecker? _featureChecker;
     private readonly IQuotaCounterService? _quotaCounterService;
     private readonly ICrmTenantReferenceGuard? _referenceGuard;
+    private readonly ITeamMembershipReader? _teamMembershipReader;
 
     public CreateOpportunityCommandHandler(
         ICrmOpportunityRepository opportunityRepository,
@@ -46,7 +50,8 @@ public sealed partial class CreateOpportunityCommandHandler
         IRestrictedFieldsResolver restrictedFieldsResolver,
         IFeatureChecker? featureChecker = null,
         IQuotaCounterService? quotaCounterService = null,
-        ICrmTenantReferenceGuard? referenceGuard = null
+        ICrmTenantReferenceGuard? referenceGuard = null,
+        ITeamMembershipReader? teamMembershipReader = null
     )
     {
         _opportunityRepository = opportunityRepository;
@@ -62,6 +67,7 @@ public sealed partial class CreateOpportunityCommandHandler
         _featureChecker = featureChecker;
         _quotaCounterService = quotaCounterService;
         _referenceGuard = referenceGuard;
+        _teamMembershipReader = teamMembershipReader;
     }
 
     public async Task<Result<CrmOpportunityDto>> Handle(
@@ -143,7 +149,15 @@ public sealed partial class CreateOpportunityCommandHandler
         )
             return flsErr;
 
-        var pipeline = await _pipelineRepository.EnsureDefaultPipelineAsync(ct);
+        var pipelineResult = await ResolveTargetPipelineAsync(
+            request.PipelineId,
+            tenantId.Value,
+            callerUserId.Value,
+            ct
+        );
+        if (pipelineResult.IsFailure)
+            return pipelineResult.Error;
+        var pipeline = pipelineResult.Value;
         var stageResult = CreateOpportunityStageAndPartyHelper.ResolveInitialTargetStage(
             pipeline,
             request.TargetStageKey

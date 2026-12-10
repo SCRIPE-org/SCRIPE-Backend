@@ -1,5 +1,6 @@
 using Core.Application.Common;
 using Core.Application.Idempotency;
+using CRM.Application.Abstractions;
 using CRM.Application.Common;
 using CRM.Application.DTOs.Activities;
 using CRM.Domain.Entities;
@@ -19,25 +20,22 @@ public sealed partial class CreateActivityFollowUpCommandHandler
         CancellationToken ct
     )
     {
-        var activeGrants = await _visibilityPolicy.ResolveActiveGrantsAsync(
-            tenantId,
-            callerUserId,
-            DateTime.UtcNow,
-            null,
-            ct
-        );
+        var utcNow = DateTime.UtcNow;
 
         if (activity.LeadId.HasValue)
         {
             var lead = await _leadRepository.GetByIdAsync(activity.LeadId.Value, ct);
             if (
                 lead == null
-                || !_visibilityPolicy.IsVisible(
+                || !await _visibilityPolicy.CanPerformActionOnRecordAsync(
                     lead,
                     tenantId,
                     callerUserId,
                     Array.Empty<Guid>(),
-                    activeGrants
+                    utcNow,
+                    [OperationKey],
+                    CrmGrantEntityType.Lead,
+                    ct
                 )
             )
             {
@@ -53,12 +51,15 @@ public sealed partial class CreateActivityFollowUpCommandHandler
             var account = await _accountRepository.GetByIdAsync(activity.AccountId.Value, ct);
             if (
                 account == null
-                || !_visibilityPolicy.IsVisible(
+                || !await _visibilityPolicy.CanPerformActionOnRecordAsync(
                     account,
                     tenantId,
                     callerUserId,
                     Array.Empty<Guid>(),
-                    activeGrants
+                    utcNow,
+                    [OperationKey],
+                    CrmGrantEntityType.Account,
+                    ct
                 )
             )
             {
@@ -74,12 +75,15 @@ public sealed partial class CreateActivityFollowUpCommandHandler
             var opp = await _opportunityRepository.GetByIdAsync(activity.OpportunityId.Value, ct);
             if (
                 opp == null
-                || !_visibilityPolicy.IsVisible(
+                || !await _visibilityPolicy.CanPerformActionOnRecordAsync(
                     opp,
                     tenantId,
                     callerUserId,
                     Array.Empty<Guid>(),
-                    activeGrants
+                    utcNow,
+                    [OperationKey],
+                    CrmGrantEntityType.Opportunity,
+                    ct
                 )
             )
             {

@@ -105,7 +105,7 @@ public sealed class GetContactByIdQueryHandler
             tenantId.Value,
             callerUserId.Value,
             DateTime.UtcNow,
-            null,
+            CrmGrantEntityType.Contact,
             ct
         );
 
@@ -119,9 +119,9 @@ public sealed class GetContactByIdQueryHandler
             )
         )
         {
-            return Error.Forbidden(
-                "CRM_CONTACT_ACCESS_DENIED",
-                "You do not have permission to view this contact under record scoping rules."
+            return Error.NotFound(
+                "CRM_CONTACT_NOT_FOUND",
+                "The specified commercial contact does not exist."
             );
         }
 

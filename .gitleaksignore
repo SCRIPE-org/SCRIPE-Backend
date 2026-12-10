@@ -14,3 +14,15 @@
 
 # Synthetic test-fixture API key in Track 0 P0 containment commit (14ff27343)
 14ff27343cef255b1d511ba2d941ed17eed1d4c4:tests/API.UnitTests/Security/AuthMiddlewareSecurityRemediationTests.cs:generic-api-key:361
+
+# Synthetic test-fixture IdempotencyKey placeholder in AuthorizationGates refusal test (935c4bfef)
+935c4bfef8cdfa3197b96a38dd562b437f6b1857:tests/AuthorizationGates.Tests/CrmGovernanceAndAccessRefusalTests.cs:generic-api-key:31
+
+# Synthetic test-fixture IdempotencyKey literals in CrmWorkflowBypassAndGovernanceHardeningTests (1bd96ee85)
+1bd96ee854f917379aff61363955a97d0198ee4a:tests/CRM.Application.Tests/Workflows/CrmWorkflowBypassAndGovernanceHardeningTests.cs:generic-api-key:349
+1bd96ee854f917379aff61363955a97d0198ee4a:tests/CRM.Application.Tests/Workflows/CrmWorkflowBypassAndGovernanceHardeningTests.cs:generic-api-key:579
+1bd96ee854f917379aff61363955a97d0198ee4a:tests/CRM.Application.Tests/Workflows/CrmWorkflowBypassAndGovernanceHardeningTests.cs:generic-api-key:628
+1bd96ee854f917379aff61363955a97d0198ee4a:tests/CRM.Application.Tests/Workflows/CrmWorkflowBypassAndGovernanceHardeningTests.cs:generic-api-key:1014
+1bd96ee854f917379aff61363955a97d0198ee4a:tests/CRM.Application.Tests/Workflows/CrmWorkflowBypassAndGovernanceHardeningTests.cs:generic-api-key:1065
+
+

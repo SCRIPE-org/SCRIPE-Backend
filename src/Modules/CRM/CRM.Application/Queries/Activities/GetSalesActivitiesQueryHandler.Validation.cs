@@ -19,7 +19,8 @@ public sealed partial class GetSalesActivitiesQueryHandler
         Guid tenantId,
         Guid callerUserId,
         IReadOnlyCollection<Guid> callerTeamIds,
-        CrmActiveGrants activeGrants,
+        DateTime utcNow,
+        CrmActiveGrants fallbackGrants,
         CancellationToken ct
     )
     {
@@ -42,13 +43,21 @@ public sealed partial class GetSalesActivitiesQueryHandler
                 return Error.NotFound("CRM_RECORD_NOT_FOUND", "The specified lead does not exist.");
             }
 
+            var leadGrants = await _visibilityPolicy.ResolveActiveGrantsAsync(
+                tenantId,
+                callerUserId,
+                utcNow,
+                CrmGrantEntityType.Lead,
+                ct
+            ) ?? fallbackGrants;
+
             if (
                 !_visibilityPolicy.IsVisible(
                     lead,
                     tenantId,
                     callerUserId,
                     callerTeamIds,
-                    activeGrants
+                    leadGrants
                 )
             )
             {
@@ -82,13 +91,21 @@ public sealed partial class GetSalesActivitiesQueryHandler
                 );
             }
 
+            var accountGrants = await _visibilityPolicy.ResolveActiveGrantsAsync(
+                tenantId,
+                callerUserId,
+                utcNow,
+                CrmGrantEntityType.Account,
+                ct
+            ) ?? fallbackGrants;
+
             if (
                 !_visibilityPolicy.IsVisible(
                     account,
                     tenantId,
                     callerUserId,
                     callerTeamIds,
-                    activeGrants
+                    accountGrants
                 )
             )
             {
@@ -122,15 +139,15 @@ public sealed partial class GetSalesActivitiesQueryHandler
                 );
             }
 
-            if (
-                !_visibilityPolicy.IsVisible(
-                    opp,
-                    tenantId,
-                    callerUserId,
-                    callerTeamIds,
-                    activeGrants
-                )
-            )
+            var oppGrants = await _visibilityPolicy.ResolveActiveGrantsAsync(
+                tenantId,
+                callerUserId,
+                utcNow,
+                CrmGrantEntityType.Opportunity,
+                ct
+            ) ?? fallbackGrants;
+
+            if (!_visibilityPolicy.IsVisible(opp, tenantId, callerUserId, callerTeamIds, oppGrants))
             {
                 return Error.NotFound(
                     "CRM_RECORD_NOT_FOUND",

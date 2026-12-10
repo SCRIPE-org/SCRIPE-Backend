@@ -32,6 +32,12 @@ public interface ICrmPipelineRepository : IRepository<CrmPipeline, Guid>
     Task<CrmPipeline> EnsureDefaultPipelineAsync(CancellationToken ct = default);
 
     /// <summary>
+    /// Idempotently seeds the canonical Deal and Lead workflow pipeline catalog for the specified tenant.
+    /// </summary>
+    Task EnsureSeedCatalogAsync(Guid tenantId, CancellationToken ct = default) =>
+        Task.CompletedTask;
+
+    /// <summary>
     /// Retrieves all pipelines (Deal and Lead) for the current tenant with stages, transitions, and rules.
     /// </summary>
     async Task<IReadOnlyList<CrmPipeline>> GetAllPipelinesAsync(CancellationToken ct = default)

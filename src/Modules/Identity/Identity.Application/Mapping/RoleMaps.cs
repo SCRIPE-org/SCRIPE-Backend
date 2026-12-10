@@ -59,6 +59,7 @@ public static partial class RoleMaps
             DescriptionEn = entity.Permission.DescriptionEn,
             DescriptionAr = entity.Permission.DescriptionAr,
             Scope = entity.ScopeOverride ?? entity.Permission.DefaultScope,
+            RecordScope = entity.RecordScope,
             RestrictedFields =
                 entity.RestrictedFieldsJson != null
                     ? JsonSerializer.Deserialize<List<string>>(entity.RestrictedFieldsJson)
@@ -79,7 +80,8 @@ public static partial class RoleMaps
             dto.DescriptionEn,
             dto.DescriptionAr,
             dto.Scope,
-            dto.RestrictedFields
+            dto.RestrictedFields,
+            dto.RecordScope
         );
     }
 

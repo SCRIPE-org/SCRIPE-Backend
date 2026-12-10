@@ -1,5 +1,6 @@
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
+using Core.Application.Authorization;
 using Core.Application.Common;
 using CRM.Application.Abstractions;
 using CRM.Application.Authorization;
@@ -28,6 +29,7 @@ public sealed partial class CreateLeadCommandHandler
     private readonly IQuotaCounterService? _quotaCounterService;
     private readonly ICrmTenantReferenceGuard? _referenceGuard;
     private readonly ICrmPipelineRepository? _pipelineRepository;
+    private readonly ITeamMembershipReader? _teamMembershipReader;
 
     public CreateLeadCommandHandler(
         ICrmLeadRepository leadRepository,
@@ -40,7 +42,8 @@ public sealed partial class CreateLeadCommandHandler
         IFeatureChecker? featureChecker = null,
         IQuotaCounterService? quotaCounterService = null,
         ICrmTenantReferenceGuard? referenceGuard = null,
-        ICrmPipelineRepository? pipelineRepository = null
+        ICrmPipelineRepository? pipelineRepository = null,
+        ITeamMembershipReader? teamMembershipReader = null
     )
     {
         _leadRepository = leadRepository;
@@ -54,6 +57,7 @@ public sealed partial class CreateLeadCommandHandler
         _quotaCounterService = quotaCounterService;
         _referenceGuard = referenceGuard;
         _pipelineRepository = pipelineRepository;
+        _teamMembershipReader = teamMembershipReader;
     }
 
     public async Task<Result<CrmLeadDto>> Handle(CreateLeadCommand request, CancellationToken ct)
@@ -128,8 +132,10 @@ public sealed partial class CreateLeadCommandHandler
             request,
             tenantId.Value,
             callerUserId.Value,
+            _currentUser,
             _idEncryption,
             _referenceGuard,
+            _teamMembershipReader,
             ct
         );
         if (ownerResult.IsFailure)

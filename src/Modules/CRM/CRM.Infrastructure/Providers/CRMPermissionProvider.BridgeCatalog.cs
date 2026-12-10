@@ -20,7 +20,8 @@ public sealed partial class CRMPermissionProvider
                 Category: "CRM Data Exchange",
                 RequiredModule: "CRM",
                 RequiredFeature: "CRM.DataImport",
-                DefaultRoles: ManagerAndAdminRoles
+                DefaultRoles: ManagerAndAdminRoles,
+                SupportedRecordScopes: LeadSupportedRecordScopes
             ),
             new(
                 Resource: "crm.leads",
@@ -32,7 +33,8 @@ public sealed partial class CRMPermissionProvider
                 Category: "CRM Data Exchange",
                 RequiredModule: "CRM",
                 RequiredFeature: "CRM.Enabled",
-                DefaultRoles: StandardCrmRoles
+                DefaultRoles: StandardCrmRoles,
+                SupportedRecordScopes: LeadSupportedRecordScopes
             ),
             new(
                 Resource: "crm.accounts",
@@ -44,7 +46,8 @@ public sealed partial class CRMPermissionProvider
                 Category: "CRM Data Exchange",
                 RequiredModule: "CRM",
                 RequiredFeature: "CRM.DataImport",
-                DefaultRoles: ManagerAndAdminRoles
+                DefaultRoles: ManagerAndAdminRoles,
+                SupportedRecordScopes: StandardRecordSupportedScopes
             ),
             new(
                 Resource: "crm.accounts",
@@ -56,7 +59,8 @@ public sealed partial class CRMPermissionProvider
                 Category: "CRM Data Exchange",
                 RequiredModule: "CRM",
                 RequiredFeature: "CRM.Enabled",
-                DefaultRoles: StandardCrmRoles
+                DefaultRoles: StandardCrmRoles,
+                SupportedRecordScopes: StandardRecordSupportedScopes
             ),
             new(
                 Resource: "crm.contacts",
@@ -68,7 +72,8 @@ public sealed partial class CRMPermissionProvider
                 Category: "CRM Data Exchange",
                 RequiredModule: "CRM",
                 RequiredFeature: "CRM.DataImport",
-                DefaultRoles: ManagerAndAdminRoles
+                DefaultRoles: ManagerAndAdminRoles,
+                SupportedRecordScopes: StandardRecordSupportedScopes
             ),
             new(
                 Resource: "crm.contacts",
@@ -80,7 +85,8 @@ public sealed partial class CRMPermissionProvider
                 Category: "CRM Data Exchange",
                 RequiredModule: "CRM",
                 RequiredFeature: "CRM.Enabled",
-                DefaultRoles: StandardCrmRoles
+                DefaultRoles: StandardCrmRoles,
+                SupportedRecordScopes: StandardRecordSupportedScopes
             ),
             new(
                 Resource: "crm.opportunities",
@@ -92,7 +98,8 @@ public sealed partial class CRMPermissionProvider
                 Category: "CRM Data Exchange",
                 RequiredModule: "CRM",
                 RequiredFeature: "CRM.DataImport",
-                DefaultRoles: ManagerAndAdminRoles
+                DefaultRoles: ManagerAndAdminRoles,
+                SupportedRecordScopes: OpportunitySupportedRecordScopes
             ),
             new(
                 Resource: "crm.opportunities",
@@ -104,7 +111,8 @@ public sealed partial class CRMPermissionProvider
                 Category: "CRM Data Exchange",
                 RequiredModule: "CRM",
                 RequiredFeature: "CRM.Enabled",
-                DefaultRoles: StandardCrmRoles
+                DefaultRoles: StandardCrmRoles,
+                SupportedRecordScopes: OpportunitySupportedRecordScopes
             ),
             new(
                 Resource: "crm.activities",
@@ -116,7 +124,8 @@ public sealed partial class CRMPermissionProvider
                 Category: "CRM Data Exchange",
                 RequiredModule: "CRM",
                 RequiredFeature: "CRM.DataImport",
-                DefaultRoles: ManagerAndAdminRoles
+                DefaultRoles: ManagerAndAdminRoles,
+                SupportedRecordScopes: StandardRecordSupportedScopes
             ),
             new(
                 Resource: "crm.activities",
@@ -128,7 +137,8 @@ public sealed partial class CRMPermissionProvider
                 Category: "CRM Data Exchange",
                 RequiredModule: "CRM",
                 RequiredFeature: "CRM.Activities.Enabled",
-                DefaultRoles: StandardCrmRoles
+                DefaultRoles: StandardCrmRoles,
+                SupportedRecordScopes: StandardRecordSupportedScopes
             ),
         ];
 }

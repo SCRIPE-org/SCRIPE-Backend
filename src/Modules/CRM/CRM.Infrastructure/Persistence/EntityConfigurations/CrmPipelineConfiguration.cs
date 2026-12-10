@@ -1,4 +1,5 @@
 using CRM.Domain.Entities;
+using CRM.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -31,6 +32,11 @@ public class CrmPipelineConfiguration : IEntityTypeConfiguration<CrmPipeline>
         builder.Property(e => e.EntityType).IsRequired().HasMaxLength(32).HasDefaultValue("deal");
 
         builder.Property(e => e.IsDefault).HasDefaultValue(true);
+
+        builder
+            .Property(e => e.AccessMode)
+            .HasConversion<int>()
+            .HasDefaultValue(CrmPipelineAccessMode.Standard);
 
         builder.Property(e => e.PropertiesJson).HasMaxLength(16000);
 

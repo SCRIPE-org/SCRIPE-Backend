@@ -37,20 +37,11 @@ public sealed partial class SubmitContactSalesLeadCommandHandler
     private readonly ILocalizer _localizer;
     private readonly ITenantInfoResolver _tenantInfoResolver;
     private readonly ILogger<SubmitContactSalesLeadCommandHandler> _logger;
+    private readonly ICrmSettingsRepository? _settingsRepository;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="SubmitContactSalesLeadCommandHandler"/> class.
     /// </summary>
-    /// <param name="leadRepository">Repository for persisting and deduplicating CRM leads.</param>
-    /// <param name="activityRepository">Repository for recording initial sales timeline activities.</param>
-    /// <param name="unitOfWork">CRM unit of work managing transactional persistence.</param>
-    /// <param name="idEncryption">Service for encrypting returned lead identifiers.</param>
-    /// <param name="emailSender">Email dispatch service scoped by sender role.</param>
-    /// <param name="urlResolver">Platform URL resolver for email links and logos.</param>
-    /// <param name="configuration">Application configuration supplying HQ tenant and sales inbox overrides.</param>
-    /// <param name="localizer">Localization provider for conflict and validation messages.</param>
-    /// <param name="tenantInfoResolver">Cross-module tenant resolver used for workspace collision checks.</param>
-    /// <param name="logger">Structured logger for diagnostics and security events.</param>
     public SubmitContactSalesLeadCommandHandler(
         ICrmLeadRepository leadRepository,
         ICrmSalesActivityRepository activityRepository,
@@ -61,7 +52,8 @@ public sealed partial class SubmitContactSalesLeadCommandHandler
         IConfiguration configuration,
         ILocalizer localizer,
         ITenantInfoResolver tenantInfoResolver,
-        ILogger<SubmitContactSalesLeadCommandHandler> logger
+        ILogger<SubmitContactSalesLeadCommandHandler> logger,
+        ICrmSettingsRepository? settingsRepository = null
     )
     {
         _leadRepository = leadRepository;
@@ -74,6 +66,7 @@ public sealed partial class SubmitContactSalesLeadCommandHandler
         _localizer = localizer;
         _tenantInfoResolver = tenantInfoResolver;
         _logger = logger;
+        _settingsRepository = settingsRepository;
     }
 
     /// <summary>
@@ -105,6 +98,19 @@ public sealed partial class SubmitContactSalesLeadCommandHandler
             return collisionError;
         }
 
+        var hqTenantId = await ResolveHqTenantIdAsync(ct);
+        var tenantSettings =
+            hqTenantId.HasValue
+            && hqTenantId.Value != Guid.Empty
+            && _settingsRepository != null
+                ? await _settingsRepository.GetOrCreateTenantSettingsAsync(hqTenantId.Value, ct)
+                : null;
+        var isAdvisoryDuplicateMode = string.Equals(
+            tenantSettings?.DuplicateDetectionMode,
+            "advisory",
+            StringComparison.OrdinalIgnoreCase
+        );
+
         var activeLead = await _leadRepository.FindActiveLeadByCompanyOrEmailAsync(
             company,
             email,
@@ -126,11 +132,21 @@ public sealed partial class SubmitContactSalesLeadCommandHandler
                     );
                 }
 
-                _logger.LogInformation(
-                    "Contact-sales active lead check matched duplicate lead {LeadId}",
-                    activeLead.Id
-                );
-                return Error.Conflict("duplicate_lead", _localizer["error.duplicateLead"]);
+                if (isAdvisoryDuplicateMode)
+                {
+                    _logger.LogWarning(
+                        "Contact-sales advisory duplicate mode allowed new lead alongside existing lead {LeadId}",
+                        activeLead.Id
+                    );
+                }
+                else
+                {
+                    _logger.LogInformation(
+                        "Contact-sales active lead check matched duplicate lead {LeadId}",
+                        activeLead.Id
+                    );
+                    return Error.Conflict("duplicate_lead", _localizer["error.duplicateLead"]);
+                }
             }
         }
 
@@ -149,7 +165,6 @@ public sealed partial class SubmitContactSalesLeadCommandHandler
             );
         }
 
-        var hqTenantId = await ResolveHqTenantIdAsync(ct);
         if (!hqTenantId.HasValue || hqTenantId.Value == Guid.Empty)
         {
             return Error.Problem(
@@ -185,10 +200,15 @@ public sealed partial class SubmitContactSalesLeadCommandHandler
             ? "SCRIPE Enterprise"
             : request.EditionKey.Trim();
 
+        var defaultSource = !string.IsNullOrWhiteSpace(tenantSettings?.DefaultLeadSource)
+            ? tenantSettings.DefaultLeadSource.Trim()
+            : "Website";
+
         var lead = new CrmLead
         {
             Id = Guid.NewGuid(),
             TenantId = hqTenantId.Value,
+            OwnerTeamId = tenantSettings?.DefaultInboundTeamId,
             CompanyName = company,
             ContactName = request.ContactName.Trim(),
             Title = $"Contact Sales Inquiry — {cleanCompany}",
@@ -196,8 +216,8 @@ public sealed partial class SubmitContactSalesLeadCommandHandler
             Phone = request.Phone?.Trim(),
             Notes = combinedNotes.Length > 4000 ? combinedNotes[..4000] : combinedNotes,
             Status = LeadStatus.New,
-            Source = "Website",
-            SourceCode = "Website",
+            Source = defaultSource,
+            SourceCode = defaultSource,
             SourceReference = request.EditionKey?.Trim(),
             Currency = "USD",
         };

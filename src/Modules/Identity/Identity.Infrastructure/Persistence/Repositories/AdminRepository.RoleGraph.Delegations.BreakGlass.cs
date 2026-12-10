@@ -53,6 +53,7 @@ public partial class AdminRepository
                     {
                         Code = rp.Permission!.Resource + "." + rp.Permission.Action,
                         rp.ScopeOverride,
+                        rp.RecordScope,
                         rp.RestrictedFieldsJson,
                     })
                     .ToList(),
@@ -66,6 +67,7 @@ public partial class AdminRepository
                 x.IsSovereign,
                 x.DirectPerms.Where(p =>
                         !string.Equals(p.ScopeOverride, "own", StringComparison.OrdinalIgnoreCase)
+                        && !string.Equals(p.RecordScope, "own", StringComparison.OrdinalIgnoreCase)
                         && (
                             string.IsNullOrWhiteSpace(p.RestrictedFieldsJson)
                             || p.RestrictedFieldsJson == "[]"

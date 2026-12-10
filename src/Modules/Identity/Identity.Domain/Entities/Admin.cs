@@ -215,6 +215,18 @@ public partial class Admin : AggregateRoot<Guid>, IConcurrencyAwareEntity
     public IReadOnlyList<string> ActiveDelegatedPermissions { get; set; } = [];
 
     /// <summary>
+    /// Active, non-revoked, non-expired ScopeGrant records hydrated for BoundGrant evaluation.
+    /// </summary>
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+    public IReadOnlyList<ScopeGrant> ActiveScopeGrants { get; set; } = [];
+
+    /// <summary>
+    /// Active, non-revoked, non-expired OperationalScopeGrant records hydrated for OrgConstraintSet binding.
+    /// </summary>
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+    public IReadOnlyList<OperationalScopeGrant> ActiveOperationalScopeGrants { get; set; } = [];
+
+    /// <summary>
     /// Earliest future UTC boundary at which an active delegation expires or a scheduled delegation
     /// starts, used to cap permission-cache TTL so temporary grants never outlive their window.
     /// </summary>

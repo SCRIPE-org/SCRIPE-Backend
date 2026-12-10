@@ -53,6 +53,7 @@ public class CrmAccountPartyRef
     /// <summary>
     /// General commercial account background and relationship notes.
     /// </summary>
+    [AuditRedacted]
     public string? CommercialNotes { get; set; }
 
     /// <summary>

@@ -6,11 +6,17 @@ using CRM.Domain.Enums;
 namespace CRM.Domain.Interfaces;
 
 /// <summary>
-/// Repository interface for append-only CRM Sales Activities.
-/// Enforces chronological interaction tracking without cross-module physical dependencies (D5/B).
+/// Append-only repository interface for CRM Sales Activities.
+/// Excludes <c>Update</c> and <c>Delete</c> mutations from the domain contract while enforcing chronological
+/// interaction tracking without cross-module physical dependencies (D5/B).
 /// </summary>
-public interface ICrmSalesActivityRepository : IRepository<CrmSalesActivity, Guid>
+public interface ICrmSalesActivityRepository : IReadRepository<CrmSalesActivity, Guid>
 {
+    /// <summary>
+    /// Appends a new immutable sales activity record to the timeline.
+    /// </summary>
+    Task<CrmSalesActivity> AddAsync(CrmSalesActivity entity, CancellationToken ct = default);
+
     /// <summary>
     /// Gets a paged list of activities filtered by parent entity and activity classification.
     /// </summary>
@@ -105,4 +111,17 @@ public interface ICrmSalesActivityRepository : IRepository<CrmSalesActivity, Gui
             activityKind,
             ct
         );
+
+    /// <summary>
+    /// Computes SQL-pushed activity kind and cross-module link counts for visible records.
+    /// Returns <see langword="null"/> only on default/unconfigured test doubles.
+    /// </summary>
+    Task<CrmActivitySummaryAggregate?> GetScopedActivitySummaryAggregateAsync(
+        Guid tenantId,
+        Guid callerUserId,
+        Expression<Func<CrmLead, bool>> leadVisibility,
+        Expression<Func<CrmAccountPartyRef, bool>> accountVisibility,
+        Expression<Func<CrmOpportunity, bool>> oppVisibility,
+        CancellationToken ct = default
+    ) => Task.FromResult<CrmActivitySummaryAggregate?>(null);
 }

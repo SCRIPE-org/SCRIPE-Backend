@@ -94,11 +94,17 @@ public static class DependencyInjection
             OrganizationBranchOwnershipVerifier
         >();
         services.AddScoped<
+            IOperationalScopeTargetOwnershipVerifier,
+            DepartmentOperationalScopeOwnershipVerifier
+        >();
+        services.AddScoped<ITeamMembershipReader, TeamMembershipReader>();
+        services.AddScoped<
             Core.Application.Abstractions.Crm.ICrmTenantTeamLookupReader,
             Services.CrmTenantTeamLookupReader
         >();
         services.AddScoped<IDepartmentRepository, DepartmentRepository>();
         services.AddScoped<ITeamRepository, TeamRepository>();
+        services.AddScoped<ITeamMembershipRepository, TeamMembershipRepository>();
 
         return services;
     }

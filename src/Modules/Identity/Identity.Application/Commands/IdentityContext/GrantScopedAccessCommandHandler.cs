@@ -15,7 +15,7 @@ namespace Identity.Application.Commands.IdentityContext;
 /// <summary>
 /// Represents the GrantScopedAccessCommandHandler type.
 /// </summary>
-public sealed class GrantScopedAccessCommandHandler
+public sealed partial class GrantScopedAccessCommandHandler
     : IRequestHandler<GrantScopedAccessCommand, Result<string>>
 {
     private static readonly string[] ValidScopes =
@@ -205,12 +205,26 @@ public sealed class GrantScopedAccessCommandHandler
             }
         }
 
+        var recordScopeResult = ResolveValidatedRecordScope(
+            request.RecordScope,
+            permission,
+            isProtected
+        );
+        if (recordScopeResult.IsFailure)
+        {
+            return recordScopeResult.Error!;
+        }
+
+        string? normalizedRecordScope = recordScopeResult.Value;
+
         var grant = new ScopeGrant
         {
             AdminId = adminId,
             TenantId = targetTenantId,
             PermissionId = permission.Id,
             Scope = request.Scope,
+            RecordScope = normalizedRecordScope,
+            DelegationId = request.DelegationId,
             Reason = request.Reason,
             GrantedAt = DateTime.UtcNow,
             ExpiresAt = request.ExpiresAt,

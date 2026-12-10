@@ -85,7 +85,7 @@ public abstract class BaseIdentityDbContextFactory<TContext> : IDesignTimeDbCont
             ) ?? "";
         }
 
-        var connectionString = databaseOptions.GetConnectionString("Identity");
+        var connectionString = databaseOptions.GetMigrationConnectionString("Identity");
 
         if (string.IsNullOrEmpty(connectionString))
         {
@@ -101,6 +101,7 @@ public abstract class BaseIdentityDbContextFactory<TContext> : IDesignTimeDbCont
         {
             Provider = ProviderName,
             ConnectionString = connectionString,
+            MigrationConnectionString = connectionString,
             Schema = databaseOptions.GetSchema("Identity"),
             EnableRetryOnFailure = databaseOptions.EnableRetryOnFailure,
             MaxRetryCount = databaseOptions.MaxRetryCount,

@@ -100,11 +100,12 @@ public sealed partial class GetSalesActivitiesQueryHandler
         }
 
         var callerTeamIds = request.CallerTeamIds ?? Array.Empty<Guid>();
+        var utcNow = DateTime.UtcNow;
         var activeGrants = await _visibilityPolicy.ResolveActiveGrantsAsync(
             tenantId.Value,
             callerUserId.Value,
-            DateTime.UtcNow,
-            null,
+            utcNow,
+            CrmGrantEntityType.Activity,
             ct
         );
 
@@ -123,6 +124,7 @@ public sealed partial class GetSalesActivitiesQueryHandler
                 tenantId.Value,
                 callerUserId.Value,
                 callerTeamIds,
+                utcNow,
                 activeGrants,
                 ct
             );
@@ -148,91 +150,16 @@ public sealed partial class GetSalesActivitiesQueryHandler
             && !parentOpportunityId.HasValue
         )
         {
-            var leadGrants = await _visibilityPolicy.ResolveActiveGrantsAsync(
-                tenantId.Value,
-                callerUserId.Value,
-                DateTime.UtcNow,
-                CrmGrantEntityType.Lead,
-                ct
-            ) ?? activeGrants;
-            var accountGrants = await _visibilityPolicy.ResolveActiveGrantsAsync(
-                tenantId.Value,
-                callerUserId.Value,
-                DateTime.UtcNow,
-                CrmGrantEntityType.Account,
-                ct
-            ) ?? activeGrants;
-            var oppGrants = await _visibilityPolicy.ResolveActiveGrantsAsync(
-                tenantId.Value,
-                callerUserId.Value,
-                DateTime.UtcNow,
-                CrmGrantEntityType.Opportunity,
-                ct
-            ) ?? activeGrants;
-
-            var leadVisibility = _visibilityPolicy.BuildVisibilityPredicate<CrmLead>(
+            (activities, totalCount) = await FetchAllVisibleFeedAsync(
+                request,
+                page,
+                pageSize,
                 tenantId.Value,
                 callerUserId.Value,
                 callerTeamIds,
-                leadGrants
+                activeGrants,
+                ct
             );
-            var accountVisibility = _visibilityPolicy.BuildVisibilityPredicate<CrmAccountPartyRef>(
-                tenantId.Value,
-                callerUserId.Value,
-                callerTeamIds,
-                accountGrants
-            );
-            var oppVisibility = _visibilityPolicy.BuildVisibilityPredicate<CrmOpportunity>(
-                tenantId.Value,
-                callerUserId.Value,
-                callerTeamIds,
-                oppGrants
-            );
-
-            (activities, totalCount) =
-                leadVisibility != null && accountVisibility != null && oppVisibility != null
-                    ? await FetchVisibleActivitiesPageAsync(
-                        page,
-                        pageSize,
-                        tenantId.Value,
-                        callerUserId.Value,
-                        leadVisibility,
-                        accountVisibility,
-                        oppVisibility,
-                        request.ActivityKind,
-                        request.SortBy,
-                        request.SortDirection,
-                        ct
-                    )
-                    : await FetchActivitiesPageAsync(
-                        page,
-                        pageSize,
-                        null,
-                        null,
-                        null,
-                        request.ActivityKind,
-                        request.SortBy,
-                        request.SortDirection,
-                        ct
-                    );
-
-            var filtered = activities
-                .Where(a =>
-                    !a.IsDeleted
-                    && a.TenantId == tenantId.Value
-                    && (
-                        a.LeadId.HasValue
-                        || a.AccountId.HasValue
-                        || a.OpportunityId.HasValue
-                        || a.ActorUserId == callerUserId.Value
-                    )
-                )
-                .ToList();
-            if (filtered.Count != activities.Count)
-            {
-                totalCount = Math.Max(0, totalCount - (activities.Count - filtered.Count));
-                activities = filtered;
-            }
         }
         else
         {
@@ -251,6 +178,18 @@ public sealed partial class GetSalesActivitiesQueryHandler
             var tenantScoped = activities
                 .Where(a => !a.IsDeleted && a.TenantId == tenantId.Value)
                 .ToList();
+            tenantScoped = await FilterConjunctiveCrossParentsAsync(
+                tenantScoped,
+                tenantId.Value,
+                callerUserId.Value,
+                callerTeamIds,
+                parentLeadId,
+                parentAccountId,
+                parentOpportunityId,
+                utcNow,
+                activeGrants,
+                ct
+            );
             if (tenantScoped.Count != activities.Count)
             {
                 totalCount = Math.Max(0, totalCount - (activities.Count - tenantScoped.Count));

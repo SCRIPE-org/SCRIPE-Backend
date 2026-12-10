@@ -1,4 +1,5 @@
 using Core.Application.Abstractions;
+using Core.Application.Authorization;
 using Core.Application.Common;
 using CRM.Application.Abstractions;
 using CRM.Domain.Entities;
@@ -17,8 +18,10 @@ internal static class CreateLeadPartyResolutionHelper
         CreateLeadCommand request,
         Guid tenantId,
         Guid callerUserId,
+        ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
         ICrmTenantReferenceGuard? referenceGuard,
+        ITeamMembershipReader? teamMembershipReader,
         CancellationToken ct
     )
     {
@@ -31,6 +34,18 @@ internal static class CreateLeadPartyResolutionHelper
                     "CRM_INVALID_USER_ID",
                     "The specified owner user ID is invalid."
                 );
+
+            if (
+                decryptedOwner.Value != callerUserId
+                && !currentUser.IsSystemProtectedAdmin
+                && !currentUser.HasPermission("crm.records.assign")
+            )
+            {
+                return Error.Forbidden(
+                    "CRM_FORBIDDEN",
+                    "Assigning a new lead to another owner requires permission: crm.records.assign."
+                );
+            }
 
             if (referenceGuard != null)
             {
@@ -76,6 +91,19 @@ internal static class CreateLeadPartyResolutionHelper
             );
             if (teamErr != null)
                 return teamErr;
+        }
+        else if (!ownerTeamId.HasValue && teamMembershipReader != null)
+        {
+            var memberTeams = await teamMembershipReader.GetMemberTeamIdsAsync(
+                tenantId,
+                ownerUserId,
+                ct
+            );
+            var primaryTeamId = memberTeams.FirstOrDefault();
+            if (primaryTeamId != Guid.Empty)
+            {
+                ownerTeamId = primaryTeamId;
+            }
         }
 
         return (ownerUserId, ownerTeamId);

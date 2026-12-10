@@ -51,6 +51,9 @@ public class AccountsController : ControllerBase
         [FromQuery] string? tierCode = null,
         [FromQuery] string? sortBy = null,
         [FromQuery] string? sortDirection = null,
+        [FromQuery] string? scope = null,
+        [FromQuery] string? ownerUserId = null,
+        [FromQuery] string? ownerTeamId = null,
         CancellationToken ct = default
     )
     {
@@ -61,7 +64,10 @@ public class AccountsController : ControllerBase
             Search: search,
             TierCode: tierCode,
             SortBy: sortBy,
-            SortDirection: sortDirection
+            SortDirection: sortDirection,
+            Scope: scope,
+            OwnerUserId: ownerUserId,
+            OwnerTeamId: ownerTeamId
         );
         var result = await _mediator.Send(query, ct);
 
@@ -72,6 +78,7 @@ public class AccountsController : ControllerBase
     /// Searches or lists candidate Organization or Person records from the platform directory for CRM dropdowns.
     /// </summary>
     [HttpGet("parties")]
+    [PermissionRequired("crm.overview.read")]
     public async Task<IActionResult> LookupCandidateParties(
         [FromQuery] string? search = null,
         [FromQuery] string? partyKind = null,

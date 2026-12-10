@@ -42,6 +42,38 @@ public class CrmTenantSettingsConfiguration : IEntityTypeConfiguration<CrmTenant
 
         builder.Property(e => e.CardDensity).IsRequired().HasMaxLength(32);
 
+        builder
+            .Property(e => e.LeadVisibilityDefault)
+            .IsRequired()
+            .HasMaxLength(32)
+            .HasDefaultValue("own");
+
+        builder
+            .Property(e => e.OpportunityVisibilityDefault)
+            .IsRequired()
+            .HasMaxLength(32)
+            .HasDefaultValue("own");
+
+        builder
+            .Property(e => e.AccountVisibilityDefault)
+            .IsRequired()
+            .HasMaxLength(32)
+            .HasDefaultValue("team");
+
+        builder
+            .Property(e => e.ContactVisibilityDefault)
+            .IsRequired()
+            .HasMaxLength(32)
+            .HasDefaultValue("team");
+
+        builder
+            .Property(e => e.ActivityVisibilityDefault)
+            .IsRequired()
+            .HasMaxLength(32)
+            .HasDefaultValue("team");
+
+        builder.Property(e => e.DefaultInboundTeamId);
+
         builder.Property(e => e.RowVersion).HasMaxLength(16).IsConcurrencyToken();
 
         builder.HasQueryFilter(e => !e.IsDeleted);

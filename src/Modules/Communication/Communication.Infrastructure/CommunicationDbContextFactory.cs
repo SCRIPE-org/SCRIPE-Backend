@@ -1,4 +1,4 @@
-﻿using Communication.Infrastructure.Persistence;
+using Communication.Infrastructure.Persistence;
 using Core.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
@@ -74,7 +74,7 @@ public abstract class BaseCommunicationDbContextFactory<TContext>
             ) ?? "";
         }
 
-        var connectionString = databaseOptions.GetConnectionString("Communication");
+        var connectionString = databaseOptions.GetMigrationConnectionString("Communication");
 
         if (string.IsNullOrEmpty(connectionString))
         {
@@ -90,6 +90,7 @@ public abstract class BaseCommunicationDbContextFactory<TContext>
         {
             Provider = ProviderName,
             ConnectionString = connectionString,
+            MigrationConnectionString = connectionString,
             Schema = databaseOptions.GetSchema("Communication"),
             EnableRetryOnFailure = databaseOptions.EnableRetryOnFailure,
             MaxRetryCount = databaseOptions.MaxRetryCount,

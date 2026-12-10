@@ -139,7 +139,8 @@ internal static class RlsCoreAndIdentityManifest
             "OpenIddictEntityFrameworkCoreScope"
         );
 
-        // ORGANIZATIONCORE (7 domain entities + 3 shared = 10)
+        // ORGANIZATIONCORE (8 domain entities + 3 shared = 11)
+        builder.Strict("OrganizationCore", "TeamMembership");
         builder.Hybrid(
             "OrganizationCore",
             "Branch",

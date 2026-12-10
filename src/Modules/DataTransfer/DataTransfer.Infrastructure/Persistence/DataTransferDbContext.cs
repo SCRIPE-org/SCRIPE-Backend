@@ -44,6 +44,5 @@ public abstract class DataTransferDbContext : BaseDbContext
         base.OnModelCreating(modelBuilder);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(DataTransferDbContext).Assembly);
         ApplyTenantFilters(modelBuilder);
-        ApplyRowSecurityFilters(modelBuilder);
     }
 }

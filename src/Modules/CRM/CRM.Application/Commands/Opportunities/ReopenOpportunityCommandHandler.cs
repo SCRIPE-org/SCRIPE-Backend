@@ -7,6 +7,7 @@ using CRM.Application.Authorization;
 using CRM.Application.Common;
 using CRM.Application.DTOs.Opportunities;
 using CRM.Application.Mapping;
+using CRM.Application.Services;
 using CRM.Domain.Entities;
 using CRM.Domain.Enums;
 using CRM.Domain.Interfaces;
@@ -29,6 +30,9 @@ public sealed partial class ReopenOpportunityCommandHandler
     private readonly ICrmRecordVisibilityPolicy _visibilityPolicy;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver;
+    private readonly IWorkflowEngine _workflowEngine;
+    private readonly ICrmSalesActivityRepository? _activityRepository;
+    private readonly CrmStageGovernanceDependencies? _governanceDependencies;
 
     public ReopenOpportunityCommandHandler(
         ICrmOpportunityRepository opportunityRepository,
@@ -38,7 +42,10 @@ public sealed partial class ReopenOpportunityCommandHandler
         ICurrentUser currentUser,
         ICrmRecordVisibilityPolicy visibilityPolicy,
         IIdEncryptionService idEncryption,
-        IRestrictedFieldsResolver restrictedFieldsResolver
+        IRestrictedFieldsResolver restrictedFieldsResolver,
+        IWorkflowEngine? workflowEngine = null,
+        ICrmSalesActivityRepository? activityRepository = null,
+        CrmStageGovernanceDependencies? governanceDependencies = null
     )
     {
         _opportunityRepository = opportunityRepository;
@@ -49,6 +56,9 @@ public sealed partial class ReopenOpportunityCommandHandler
         _visibilityPolicy = visibilityPolicy;
         _idEncryption = idEncryption;
         _restrictedFieldsResolver = restrictedFieldsResolver;
+        _workflowEngine = workflowEngine ?? new UniversalWorkflowEngine();
+        _activityRepository = activityRepository;
+        _governanceDependencies = governanceDependencies;
     }
 
     public async Task<Result<CrmOpportunityDto>> Handle(
@@ -135,17 +145,18 @@ public sealed partial class ReopenOpportunityCommandHandler
             return Error.NotFound("NotFound", "Opportunity was not found.");
         }
 
-        var canView = await _visibilityPolicy.CanViewRecordAsync(
+        var canReopen = await _visibilityPolicy.CanPerformActionOnRecordAsync(
             opportunity,
             tenantId.Value,
             callerUserId.Value,
             Array.Empty<Guid>(),
             DateTime.UtcNow,
+            ["crm.opportunities.reopen"],
             CrmGrantEntityType.Opportunity,
             ct
         );
 
-        if (!canView)
+        if (!canReopen)
         {
             return Error.NotFound("NotFound", "Opportunity was not found.");
         }
@@ -208,6 +219,28 @@ public sealed partial class ReopenOpportunityCommandHandler
         var oldStatus = opportunity.Status;
         var fromStageKey =
             oldStatus == OpportunityStatus.Won ? "default.closed_won" : "default.closed_lost";
+
+        if (WorkflowPipelineMapper.HasConfiguredTransitions(pipeline))
+        {
+            var wfResult = await CrmWorkflowTransitionGuard.EvaluateOpportunityTransitionAsync(
+                _workflowEngine,
+                opportunity,
+                pipeline,
+                fromStageKey,
+                restoredStage.StageKey,
+                request.Reason.Trim(),
+                _currentUser,
+                _idEncryption,
+                _visibilityPolicy,
+                _activityRepository,
+                _governanceDependencies,
+                ct
+            );
+            if (wfResult.IsFailure)
+            {
+                return wfResult.Error;
+            }
+        }
 
         var history = new CrmOpportunityStageHistory
         {

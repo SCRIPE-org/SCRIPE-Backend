@@ -73,7 +73,7 @@ public abstract class BaseCoreDbContextFactory<TContext> : IDesignTimeDbContextF
             ) ?? "";
         }
 
-        var connectionString = databaseOptions.GetConnectionString("Core");
+        var connectionString = databaseOptions.GetMigrationConnectionString("Core");
 
         if (string.IsNullOrEmpty(connectionString))
         {
@@ -89,6 +89,7 @@ public abstract class BaseCoreDbContextFactory<TContext> : IDesignTimeDbContextF
         {
             Provider = ProviderName,
             ConnectionString = connectionString,
+            MigrationConnectionString = connectionString,
             Schema = databaseOptions.GetSchema("Core"),
             EnableRetryOnFailure = databaseOptions.EnableRetryOnFailure,
             MaxRetryCount = databaseOptions.MaxRetryCount,

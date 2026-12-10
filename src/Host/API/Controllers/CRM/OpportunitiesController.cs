@@ -27,7 +27,7 @@ namespace API.Controllers.CRM;
 [Resource("crm.opportunities")]
 [Authorize]
 [EnableRateLimiting("per-user")]
-public class OpportunitiesController : ControllerBase
+public partial class OpportunitiesController : ControllerBase
 {
     private readonly ISender _mediator;
 
@@ -49,6 +49,10 @@ public class OpportunitiesController : ControllerBase
         [FromQuery] OpportunityStatus? status = null,
         [FromQuery] string? sortBy = null,
         [FromQuery] string? sortDirection = null,
+        [FromQuery] string? scope = null,
+        [FromQuery] string? ownerUserId = null,
+        [FromQuery] string? ownerTeamId = null,
+        [FromQuery] string? pipelineId = null,
         CancellationToken ct = default
     )
     {
@@ -61,7 +65,11 @@ public class OpportunitiesController : ControllerBase
             Status: status,
             StageKey: stageKey,
             SortBy: sortBy,
-            SortDirection: sortDirection
+            SortDirection: sortDirection,
+            Scope: scope,
+            OwnerUserId: ownerUserId,
+            OwnerTeamId: ownerTeamId,
+            PipelineId: pipelineId
         );
         var result = await _mediator.Send(query, ct);
 
@@ -104,7 +112,8 @@ public class OpportunitiesController : ControllerBase
             OwnerUserId: request.OwnerUserId,
             OwnerTeamId: request.OwnerTeamId,
             DirectCreateSource: request.DirectCreateSource,
-            DirectCreateRationale: request.DirectCreateRationale
+            DirectCreateRationale: request.DirectCreateRationale,
+            PipelineId: request.PipelineId
         );
 
         var result = await _mediator.Send(command, ct);

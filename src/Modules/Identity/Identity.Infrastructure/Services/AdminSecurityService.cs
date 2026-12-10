@@ -1,4 +1,5 @@
 using Core.Application.Abstractions;
+using Core.Application.Authorization;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
 using Identity.Domain.Entities;
@@ -9,7 +10,7 @@ namespace Identity.Infrastructure.Services;
 /// Service for extracting security-related data from admin roles for token generation.
 /// Centralizes logic that was previously duplicated across auth handlers.
 /// </summary>
-public sealed class AdminSecurityService : IAdminSecurityService
+public sealed partial class AdminSecurityService : IAdminSecurityService
 {
     /// <inheritdoc />
     public TokenGenerationModel ExtractTokenData(Admin admin)
@@ -30,13 +31,13 @@ public sealed class AdminSecurityService : IAdminSecurityService
         // Extract role codes
         var roles = activeRoles.Select(ar => ar.Role.Code).Distinct().ToList();
 
-        // Preserve role attribution per RolePermission grant before entitlement filtering.
+        // Preserve role attribution + tenant binding per RolePermission grant before entitlement filtering.
         var entitledGrants = activeRoles
             .SelectMany(ar =>
                 ar.Role.RolePermissions.Where(rp =>
                         !rp.IsDeleted && rp.Permission is { IsDeleted: false, IsActive: true }
                     )
-                    .Select(rp => (ar.RoleId, RolePermission: rp))
+                    .Select(rp => (AdminRole: ar, ar.RoleId, RolePermission: rp))
             )
             .ToList();
 
@@ -225,6 +226,14 @@ public sealed class AdminSecurityService : IAdminSecurityService
             }
         }
 
+        // Build indivisible 8-tuple BoundGrants preserving each AdminRole's exact TenantBinding,
+        // RecordScope, and provenance (Theorem 1 Non-Escalation: never flatten across tenant boundaries).
+        var (permissionRecordScopes, boundGrants) = BuildBoundGrantsAndRecordScopes(
+            admin,
+            isSystemProtectedAdmin,
+            entitledGrants
+        );
+
         return new TokenGenerationModel(
             Roles: roles,
             Permissions: permissions,
@@ -234,28 +243,9 @@ public sealed class AdminSecurityService : IAdminSecurityService
             PermissionScopes: permissionScopes,
             IsSystemProtectedAdmin: admin.IsProtected
                 && admin.IsSuperAdmin
-                && admin.TenantId == null
+                && admin.TenantId == null,
+            PermissionRecordScopes: permissionRecordScopes,
+            BoundGrants: boundGrants
         );
-    }
-
-    /// <summary>
-    /// Computes precedence rank for a permission scope override.
-    /// Rank: own (1) &lt; own_tenant / null (2) &lt; hierarchy (3) &lt; all_tenants / all / global (4).
-    /// </summary>
-    private static int GetScopeRank(string? scope)
-    {
-        if (string.IsNullOrWhiteSpace(scope))
-        {
-            return 2;
-        }
-
-        return scope.Trim().ToLowerInvariant() switch
-        {
-            "own" => 1,
-            "own_tenant" => 2,
-            "hierarchy" or "context_tenant" => 3,
-            "all_tenants" or "all" or "global" => 4,
-            _ => 0,
-        };
     }
 }

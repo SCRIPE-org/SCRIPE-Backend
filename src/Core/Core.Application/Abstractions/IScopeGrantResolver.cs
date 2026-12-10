@@ -20,4 +20,8 @@ public interface IScopeGrantResolver
     );
 }
 
-public sealed record ActiveScopeGrant(string Scope, DateTime? ExpiresAt);
+public sealed record ActiveScopeGrant(
+    string Scope,
+    DateTime? ExpiresAt,
+    string? RecordScope = null
+);

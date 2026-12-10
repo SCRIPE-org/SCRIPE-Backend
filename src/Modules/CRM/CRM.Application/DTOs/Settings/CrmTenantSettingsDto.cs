@@ -28,5 +28,11 @@ public sealed record CrmTenantSettingsDto(
     string RowVersion,
     string DefaultDealViewMode = "Kanban",
     string DefaultPipelineCode = "default",
-    string CardDensity = "Comfortable"
+    string CardDensity = "Comfortable",
+    string LeadVisibilityDefault = "own",
+    string OpportunityVisibilityDefault = "own",
+    string AccountVisibilityDefault = "team",
+    string ContactVisibilityDefault = "team",
+    string ActivityVisibilityDefault = "team",
+    string? DefaultInboundTeamId = null
 );

@@ -38,5 +38,6 @@ public partial class IdentityDevDataSeeder
             .. GetFinanceAndEngRoleTemplates(),
             .. GetSecurityComplianceMediaRoleTemplates(),
             .. GetRetailItAndCrmRoleTemplates(),
+            .. GetCrmRoleTemplates(),
         ];
 }

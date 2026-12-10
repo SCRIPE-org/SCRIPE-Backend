@@ -6,5 +6,6 @@ namespace Identity.Application.DTOs.Role;
 public sealed record PermissionAssignment(
     string PermissionId,
     string? ScopeOverride,
-    IReadOnlyList<string>? RestrictedFields
+    IReadOnlyList<string>? RestrictedFields,
+    string? RecordScope = null
 );

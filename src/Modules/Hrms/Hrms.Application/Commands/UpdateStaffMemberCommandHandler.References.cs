@@ -55,6 +55,21 @@ public sealed partial class UpdateStaffMemberCommandHandler
                         return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user"));
                     }
                 }
+
+                if (
+                    await _repository.ExistsByIdentityUserIdAsync(
+                        entity.TenantId.Value,
+                        decryptedIdentityUserId.Value,
+                        entity.Id,
+                        ct
+                    )
+                )
+                {
+                    return Error.Conflict(
+                        ErrorCodes.AlreadyExists,
+                        "This Identity user is already linked to another active staff profile."
+                    );
+                }
             }
 
             return decryptedIdentityUserId.Value;

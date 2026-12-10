@@ -36,6 +36,7 @@ public sealed class GetCrmSettingsQueryHandler
     private readonly ICurrentUser _currentUser;
     private readonly ICurrencyExchangeService? _currencyExchangeService;
     private readonly ICommercialCapabilityResolver? _capabilityResolver;
+    private readonly IIdEncryptionService? _idEncryption;
 
     /// <summary>
     /// Initializes a new instance of GetCrmSettingsQueryHandler.
@@ -44,13 +45,15 @@ public sealed class GetCrmSettingsQueryHandler
         ICrmSettingsRepository settingsRepository,
         ICurrentUser currentUser,
         ICurrencyExchangeService? currencyExchangeService = null,
-        ICommercialCapabilityResolver? capabilityResolver = null
+        ICommercialCapabilityResolver? capabilityResolver = null,
+        IIdEncryptionService? idEncryption = null
     )
     {
         _settingsRepository = settingsRepository;
         _currentUser = currentUser;
         _currencyExchangeService = currencyExchangeService;
         _capabilityResolver = capabilityResolver;
+        _idEncryption = idEncryption;
     }
 
     /// <summary>
@@ -100,7 +103,8 @@ public sealed class GetCrmSettingsQueryHandler
             _currencyExchangeService,
             _capabilityResolver,
             tenantId.Value,
-            ct
+            ct,
+            _idEncryption
         );
     }
 
@@ -114,7 +118,8 @@ public sealed class GetCrmSettingsQueryHandler
         ICurrencyExchangeService? currencyExchangeService,
         ICommercialCapabilityResolver? capabilityResolver = null,
         Guid? tenantId = null,
-        CancellationToken ct = default
+        CancellationToken ct = default,
+        IIdEncryptionService? idEncryption = null
     )
     {
         var rates = new Dictionary<string, decimal>(
@@ -183,7 +188,19 @@ public sealed class GetCrmSettingsQueryHandler
             ),
             DefaultDealViewMode: tenantSettings.DefaultDealViewMode,
             DefaultPipelineCode: tenantSettings.DefaultPipelineCode,
-            CardDensity: tenantSettings.CardDensity
+            CardDensity: tenantSettings.CardDensity,
+            LeadVisibilityDefault: tenantSettings.LeadVisibilityDefault,
+            OpportunityVisibilityDefault: tenantSettings.OpportunityVisibilityDefault,
+            AccountVisibilityDefault: tenantSettings.AccountVisibilityDefault,
+            ContactVisibilityDefault: tenantSettings.ContactVisibilityDefault,
+            ActivityVisibilityDefault: tenantSettings.ActivityVisibilityDefault,
+            DefaultInboundTeamId: tenantSettings.DefaultInboundTeamId.HasValue
+                ? (
+                    idEncryption is not null
+                        ? idEncryption.Encrypt(tenantSettings.DefaultInboundTeamId.Value)
+                        : tenantSettings.DefaultInboundTeamId.Value.ToString()
+                )
+                : null
         );
 
         var userDto = new CrmUserPreferencesDto(

@@ -82,21 +82,12 @@ public sealed class GetTenantPermissionsQueryHandler
         CancellationToken ct
     )
     {
-        // Resolve tenant ID — supports both encrypted IDs and raw GUIDs
         var decrypted = _idEncryption.TryDecrypt(request.TenantId);
-        Guid tenantId;
-        if (decrypted.HasValue && decrypted.Value != Guid.Empty)
-        {
-            tenantId = decrypted.Value;
-        }
-        else if (Guid.TryParse(request.TenantId, out var rawGuid))
-        {
-            tenantId = rawGuid;
-        }
-        else
+        if (!decrypted.HasValue || decrypted.Value == Guid.Empty)
         {
             return Error.Validation(ErrorCodes.InvalidId, _l.NotFound("tenant"));
         }
+        var tenantId = decrypted.Value;
 
         if (!_currentUser.HasPermission("tenants.view") || !_currentUser.CanAccessTenant(tenantId))
         {
@@ -165,7 +156,19 @@ public sealed class GetTenantPermissionsQueryHandler
 
         // Map to response
         var result = tenantPermissions
-            .Select(p => _mapper.Map<PermissionResponse>(p))
+            .Select(p =>
+            {
+                var dto = _mapper.Map<PermissionResponse>(p);
+                var supportedScopes = _permissionCatalog
+                    ?.GetByCode(dto.Code)
+                    ?.SupportedRecordScopes;
+                return supportedScopes is not null
+                    ? dto with
+                    {
+                        SupportedRecordScopes = supportedScopes,
+                    }
+                    : dto;
+            })
             .OrderBy(p => p.Resource)
             .ThenBy(p => p.Action)
             .ToList();

@@ -53,6 +53,15 @@ internal static partial class CrmLeadImportChunkExecutor
 
         var existingById = await LoadExistingByIdsAsync(db, rows, context);
         var existingByEmail = await LoadExistingByEmailAsync(db, rows, context);
+        var leadPipeline = await db
+            .Pipelines.AsNoTracking()
+            .Include(p => p.Stages)
+            .Include(p => p.Transitions)
+                .ThenInclude(t => t.Rules)
+            .AsSplitQuery()
+            .Where(p => p.TenantId == context.TenantId && !p.IsDeleted && p.EntityType == "lead")
+            .OrderByDescending(p => p.IsDefault)
+            .FirstOrDefaultAsync(context.CancellationToken);
 
         foreach (var row in rows)
         {
@@ -171,6 +180,24 @@ internal static partial class CrmLeadImportChunkExecutor
                             "Converted or disqualified leads cannot be modified via bulk import."
                         )
                     );
+                    continue;
+                }
+
+                if (
+                    CrmDataExchangeWorkflowHelper.EvaluateLeadImportStatusTransition(
+                        row,
+                        context,
+                        existing,
+                        leadPipeline,
+                        parsedStatus,
+                        parsedDecision,
+                        parsedEstimatedValue,
+                        currentUser
+                    ) is
+                    { } wfOutcome
+                )
+                {
+                    outcomes.Add(wfOutcome);
                     continue;
                 }
 

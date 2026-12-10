@@ -92,7 +92,7 @@ public class CloseOpportunityCommandValidatorTests
     }
 
     [Fact]
-    public void Validate_WonWithoutCloseNotes_ShouldFailValidation()
+    public void Validate_WonWithoutCloseNotes_ShouldPassValidator_BecauseHandlerEnforcesTenantSetting()
     {
         var command = new CloseOpportunityCommand(
             OpportunityId: "enc_opp_123",
@@ -104,7 +104,7 @@ public class CloseOpportunityCommandValidatorTests
 
         var result = _validator.TestValidate(command);
 
-        result.ShouldHaveValidationErrorFor(x => x.CloseNotes);
+        result.ShouldNotHaveValidationErrorFor(x => x.CloseNotes);
     }
 
     [Fact]
