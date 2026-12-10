@@ -767,6 +767,10 @@ public sealed class OrganizationCoreOwnershipRefusalTests
     // ── TeamMembership (HasPermissionForTenant NotFound-surface) ────────────────
 
     [Fact]
+    [AuthorizationRefusal(
+        typeof(UpsertTeamMemberCommandHandler),
+        "caller lacking organization.teams.edit for team tenant receives NotFound"
+    )]
     public async Task UpsertTeamMember_ShouldReturnNotFound_WhenCallerLacksTeamsEditForTeamTenant()
     {
         var teamId = Guid.NewGuid();
@@ -794,6 +798,10 @@ public sealed class OrganizationCoreOwnershipRefusalTests
     }
 
     [Fact]
+    [AuthorizationRefusal(
+        typeof(RevokeTeamMemberCommandHandler),
+        "caller lacking organization.teams.edit for team tenant receives NotFound"
+    )]
     public async Task RevokeTeamMember_ShouldReturnNotFound_WhenCallerLacksTeamsEditForTeamTenant()
     {
         var teamId = Guid.NewGuid();

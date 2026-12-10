@@ -303,4 +303,51 @@ public sealed class CrmGovernanceAndAccessRefusalTests
         result.IsFailure.Should().BeTrue();
         result.Error.Type.Should().Be(ErrorType.Forbidden);
     }
+
+    [Fact]
+    [AuthorizationRefusal(
+        typeof(UpdatePipelineCommandHandler),
+        "caller lacking crm.pipelines.manage and SystemProtectedAdmin cannot create or update CRM pipelines"
+    )]
+    public async Task UpdatePipeline_ShouldRefuse_WhenCallerLacksPipelinesManage()
+    {
+        var handler = new UpdatePipelineCommandHandler(
+            Substitute.For<ICrmPipelineRepository>(),
+            _unitOfWork,
+            UnprivilegedCaller(),
+            _enc
+        );
+
+        var result = await handler.Handle(
+            new UpdatePipelineCommand(
+                PipelineId.ToString(),
+                "Enterprise Sales",
+                null,
+                [],
+                IdempotencyKey: IdempotencyToken
+            ),
+            CancellationToken.None
+        );
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Type.Should().Be(ErrorType.Forbidden);
+    }
+
+    [Fact]
+    [AuthorizationRefusal(
+        typeof(GetPipelineTemplatesQueryHandler),
+        "caller lacking crm.pipelines.read and SystemProtectedAdmin cannot list pipeline workflow templates"
+    )]
+    public async Task GetPipelineTemplates_ShouldRefuse_WhenCallerLacksPipelinesRead()
+    {
+        var handler = new GetPipelineTemplatesQueryHandler(
+            Substitute.For<ICrmPipelineTemplateProvider>(),
+            UnprivilegedCaller()
+        );
+
+        var result = await handler.Handle(new GetPipelineTemplatesQuery(), CancellationToken.None);
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Type.Should().Be(ErrorType.Forbidden);
+    }
 }

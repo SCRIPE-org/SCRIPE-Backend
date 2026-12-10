@@ -944,12 +944,10 @@ public sealed class AuthorizationRefusalCoverageTests
             "HasPermissionForTenant gates a real refusal (NotFound, not Forbidden) for unauthorized user group detail lookup.",
         [typeof(Identity.Application.Queries.UserGroup.GetUserGroupsByTenantQueryHandler)] =
             "CanAccessTenant and HasPermission gate a real refusal (NotFound, not Forbidden) for unauthorized tenant user groups lookup.",
+        [typeof(Identity.Application.Commands.IdentityContext.GrantScopedAccessCommandHandler)] =
+            "AccountScopePolicyHelper.IsSystemProtectedAdmin and RecordScope escalation validation gate self-grant, AllTenants, PlatformOnly, and non-protected tenant_wide/hierarchy/delegation overrides. Covered by tests/AuthorizationGates.Tests/IdentityAuthorizationRefusalTests.cs::GrantScopedAccess_ShouldRefuse_WhenNonProtectedCallerGrantsSelfOrAllTenants.",
 
-        // ── OrganizationCore TeamMembership NotFound-surface handlers ──────────────
-        [typeof(OrganizationCore.Application.Commands.UpsertTeamMemberCommandHandler)] =
-            "HasPermissionForTenant gates a real refusal (NotFound, not Forbidden) for unauthorized or cross-tenant team membership mutation. Covered by tests/AuthorizationGates.Tests/OrganizationCoreOwnershipRefusalTests.cs::UpsertTeamMember_ShouldReturnNotFound_WhenCallerLacksTeamsEditForTeamTenant.",
-        [typeof(OrganizationCore.Application.Commands.RevokeTeamMemberCommandHandler)] =
-            "HasPermissionForTenant gates a real refusal (NotFound, not Forbidden) for unauthorized or cross-tenant team membership revocation. Covered by tests/AuthorizationGates.Tests/OrganizationCoreOwnershipRefusalTests.cs::RevokeTeamMember_ShouldReturnNotFound_WhenCallerLacksTeamsEditForTeamTenant.",
+        // ── OrganizationCore TeamMembership NotFound-surface query ────────────────
         [typeof(OrganizationCore.Application.Queries.GetTeamMembersQueryHandler)] =
             "HasPermissionForTenant gates a real refusal (NotFound, not Forbidden) for unauthorized or cross-tenant team membership lookup. Covered by tests/AuthorizationGates.Tests/OrganizationCoreOwnershipRefusalTests.cs::GetTeamMembers_ShouldReturnNotFound_WhenCallerLacksTeamsViewForTeamTenant.",
     };
