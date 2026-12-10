@@ -47,6 +47,17 @@ public sealed class OrganizationCoreMenuProvider : IModuleMenuProvider
                         FeatureFlag: "OrganizationCore.Access",
                         RequiresTenantContext: true
                     ),
+                    new(
+                        Slug: "organization-teams",
+                        NameEn: "Teams",
+                        NameAr: "الفرق",
+                        Route: "/organization/teams",
+                        Icon: "Users",
+                        SortOrder: 2,
+                        Resource: "teams",
+                        FeatureFlag: "OrganizationCore.Access",
+                        RequiresTenantContext: true
+                    ),
                 }.AsReadOnly()
             ),
         }.AsReadOnly();
