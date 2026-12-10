@@ -7,6 +7,7 @@ using CRM.Application.Authorization;
 using CRM.Application.Common;
 using CRM.Application.DTOs.Opportunities;
 using CRM.Application.Mapping;
+using CRM.Application.Services;
 using CRM.Domain.Entities;
 using CRM.Domain.Enums;
 using CRM.Domain.Interfaces;
@@ -30,6 +31,8 @@ public sealed partial class AssignOpportunityOwnerCommandHandler
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver;
     private readonly Core.Application.Abstractions.Crm.ICrmTenantUserLookupReader? _tenantUserLookupReader;
     private readonly Core.Application.Abstractions.Crm.ICrmTenantTeamLookupReader? _tenantTeamLookupReader;
+    private readonly ICrmSalesActivityRepository? _activityRepository;
+    private readonly INotificationService? _notificationService;
 
     public AssignOpportunityOwnerCommandHandler(
         ICrmOpportunityRepository opportunityRepository,
@@ -40,7 +43,9 @@ public sealed partial class AssignOpportunityOwnerCommandHandler
         IIdEncryptionService idEncryption,
         IRestrictedFieldsResolver restrictedFieldsResolver,
         Core.Application.Abstractions.Crm.ICrmTenantUserLookupReader? tenantUserLookupReader = null,
-        Core.Application.Abstractions.Crm.ICrmTenantTeamLookupReader? tenantTeamLookupReader = null
+        Core.Application.Abstractions.Crm.ICrmTenantTeamLookupReader? tenantTeamLookupReader = null,
+        ICrmSalesActivityRepository? activityRepository = null,
+        INotificationService? notificationService = null
     )
     {
         _opportunityRepository = opportunityRepository;
@@ -52,6 +57,8 @@ public sealed partial class AssignOpportunityOwnerCommandHandler
         _restrictedFieldsResolver = restrictedFieldsResolver;
         _tenantUserLookupReader = tenantUserLookupReader;
         _tenantTeamLookupReader = tenantTeamLookupReader;
+        _activityRepository = activityRepository;
+        _notificationService = notificationService;
     }
 
     public async Task<Result<CrmOpportunityDto>> Handle(
@@ -223,6 +230,17 @@ public sealed partial class AssignOpportunityOwnerCommandHandler
             ownerTeamId = decryptedTeam.Value;
         }
 
+        var previousOwnerId = opportunity.OwnerUserId;
+        var previousTeamId = opportunity.OwnerTeamId;
+        var dangerErr = CrmOwnershipTransferGovernanceService.ValidateDangerTransfer(
+            previousOwnerId,
+            decryptedOwner.Value,
+            callerUserId.Value,
+            request.AssignmentReason
+        );
+        if (dangerErr is not null)
+            return dangerErr;
+
         opportunity.OwnerUserId = decryptedOwner.Value;
         opportunity.OwnerTeamId = ownerTeamId;
         opportunity.AdvanceRowVersion();
@@ -241,12 +259,33 @@ public sealed partial class AssignOpportunityOwnerCommandHandler
             _tenantTeamLookupReader,
             ct
         );
+        var resolvedDisplay = displayNames.GetValueOrDefault(opportunity.Id);
+        var actorDisplay = _currentUser.Username ?? "Manager";
+        await CrmOwnershipTransferGovernanceService.RecordOwnershipAuditActivityAsync(
+            _activityRepository,
+            tenantId.Value,
+            "opportunity",
+            opportunity.Id,
+            opportunity.Id,
+            opportunity.LeadId,
+            opportunity.AccountId,
+            opportunity.PartyId,
+            previousOwnerId,
+            decryptedOwner.Value,
+            previousTeamId,
+            ownerTeamId,
+            callerUserId.Value,
+            actorDisplay,
+            resolvedDisplay?.OwnerDisplayName,
+            request.AssignmentReason,
+            ct
+        );
         var dto = CrmOpportunityDtoMapper.MapToDto(
             opportunity,
             restrictedFields,
             _idEncryption,
             isReplay: false,
-            displayNames.GetValueOrDefault(opportunity.Id)
+            resolvedDisplay
         );
 
         var receipt = new CrmIdempotencyReceipt
@@ -287,6 +326,22 @@ public sealed partial class AssignOpportunityOwnerCommandHandler
         {
             return raceResult.Value;
         }
+
+        await CrmOwnershipTransferGovernanceService.DispatchOwnershipTransferNotificationsAsync(
+            _notificationService,
+            tenantId.Value,
+            "opportunity",
+            opportunity.Title,
+            $"/crm/opportunities/{_idEncryption.Encrypt(opportunity.Id)}",
+            idempotencyKeyHash,
+            previousOwnerId,
+            decryptedOwner.Value,
+            callerUserId.Value,
+            actorDisplay,
+            resolvedDisplay?.OwnerDisplayName,
+            request.AssignmentReason,
+            ct
+        );
 
         return dto;
     }
