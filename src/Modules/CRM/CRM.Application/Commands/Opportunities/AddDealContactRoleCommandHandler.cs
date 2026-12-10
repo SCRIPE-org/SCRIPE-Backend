@@ -91,19 +91,28 @@ public sealed class AddDealContactRoleCommandHandler
             && !_currentUser.IsSystemProtectedAdmin
         )
         {
-            var canView = await _visibilityPolicy.CanViewRecordAsync(
+            var canModify = await _visibilityPolicy.CanPerformActionOnRecordAsync(
                 opportunity,
                 tenantId.Value,
                 _currentUser.Id.Value,
                 request.CallerTeamIds ?? Array.Empty<Guid>(),
                 DateTime.UtcNow,
+                ["crm.opportunities.update", "crm.opportunities.stage"],
                 CrmGrantEntityType.Opportunity,
                 ct
             );
-            if (!canView)
+            if (!canModify)
             {
                 return Error.NotFound("NotFound", "Opportunity was not found.");
             }
+        }
+
+        if (opportunity.IsClosed)
+        {
+            return Error.Validation(
+                "CRM_DEAL_CLOSED",
+                "Cannot modify the buying committee on a closed opportunity."
+            );
         }
 
         Guid contactPartyGuid;

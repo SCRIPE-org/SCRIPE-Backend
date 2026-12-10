@@ -77,7 +77,7 @@ public abstract class BaseCRMDbContextFactory<TContext> : IDesignTimeDbContextFa
             ) ?? string.Empty;
         }
 
-        var connectionString = databaseOptions.GetConnectionString("CRM");
+        var connectionString = databaseOptions.GetMigrationConnectionString("CRM");
 
         if (
             string.IsNullOrEmpty(connectionString)
@@ -100,6 +100,7 @@ public abstract class BaseCRMDbContextFactory<TContext> : IDesignTimeDbContextFa
         {
             Provider = ProviderName,
             ConnectionString = connectionString,
+            MigrationConnectionString = connectionString,
             Schema = databaseOptions.GetSchema("CRM"),
             EnableRetryOnFailure = databaseOptions.EnableRetryOnFailure,
             MaxRetryCount = databaseOptions.MaxRetryCount,

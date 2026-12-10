@@ -11,7 +11,7 @@ public partial class IdentityDevDataSeeder
     private static async Task<int> SyncSingleScripeRolePermissionsAsync(
         IdentityDbContext context,
         Role role,
-        Dictionary<Guid, (string Scope, string FlsJson)> desiredByPermId,
+        Dictionary<Guid, (string Scope, string FlsJson, string? RecordScope)> desiredByPermId,
         HashSet<Guid> disallowedPermIds,
         bool hasFullCatalog,
         bool isInMemory,
@@ -35,7 +35,7 @@ public partial class IdentityDevDataSeeder
         var toAdd = new List<RolePermission>();
         var updatedCount = 0;
 
-        foreach (var (permId, (scope, flsJson)) in desiredByPermId)
+        foreach (var (permId, (scope, flsJson, recordScope)) in desiredByPermId)
         {
             if (!existingByPermId.TryGetValue(permId, out var rp))
             {
@@ -46,6 +46,7 @@ public partial class IdentityDevDataSeeder
                         RoleId = role.Id,
                         PermissionId = permId,
                         ScopeOverride = scope,
+                        RecordScope = recordScope,
                         RestrictedFieldsJson = flsJson,
                         IsActive = true,
                         IsDeleted = false,
@@ -57,10 +58,12 @@ public partial class IdentityDevDataSeeder
                 rp.IsDeleted
                 || !rp.IsActive
                 || !string.Equals(rp.ScopeOverride, scope, StringComparison.Ordinal)
+                || !string.Equals(rp.RecordScope, recordScope, StringComparison.Ordinal)
                 || !string.Equals(rp.RestrictedFieldsJson, flsJson, StringComparison.Ordinal)
             )
             {
                 rp.ScopeOverride = scope;
+                rp.RecordScope = recordScope;
                 rp.RestrictedFieldsJson = flsJson;
                 rp.IsActive = true;
                 rp.IsDeleted = false;

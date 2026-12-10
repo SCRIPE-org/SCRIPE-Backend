@@ -13,11 +13,28 @@ public class CrmOpportunityConfiguration : IEntityTypeConfiguration<CrmOpportuni
     {
         builder.ToTable("crm_opportunities");
         builder.HasKey(e => e.Id);
+        builder.Ignore(e => e.DomainEvents);
 
         builder.Property(e => e.TenantId).IsRequired();
         builder.HasIndex(e => e.TenantId);
         builder.HasIndex(e => new { e.TenantId, e.OwnerUserId });
         builder.HasIndex(e => new { e.TenantId, e.OwnerTeamId });
+        builder
+            .HasIndex(e => new
+            {
+                e.TenantId,
+                e.PipelineId,
+                e.StageKey,
+            })
+            .HasDatabaseName("IX_CRM_OPP_TEN_PIPE_STG");
+        builder
+            .HasIndex(e => new
+            {
+                e.TenantId,
+                e.PipelineId,
+                e.OwnerUserId,
+            })
+            .HasDatabaseName("IX_CRM_OPP_TEN_PIPE_OWN");
         builder.HasIndex(e => new
         {
             e.TenantId,

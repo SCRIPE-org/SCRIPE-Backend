@@ -1,5 +1,7 @@
 using System.Text.Json;
 using Core.Application.Common;
+using CRM.Application.Abstractions;
+using CRM.Application.Commands.Pipelines;
 using CRM.Application.Common;
 using CRM.Application.DTOs.Opportunities;
 using CRM.Application.Mapping;
@@ -233,8 +235,74 @@ public sealed partial class CreateOpportunityCommandHandler
             request.OwnerTeamId,
             DirectCreateSource = request.DirectCreateSource?.Trim(),
             DirectCreateRationale = request.DirectCreateRationale?.Trim(),
+            PipelineId = request.PipelineId?.Trim(),
         };
         var json = JsonSerializer.Serialize(canonical);
         return CrmIdempotencyHelper.ComputeSha256(json);
+    }
+
+    private async Task<Result<CrmPipeline>> ResolveTargetPipelineAsync(
+        string? rawPipelineId,
+        Guid tenantId,
+        Guid callerUserId,
+        CancellationToken ct
+    )
+    {
+        if (string.IsNullOrWhiteSpace(rawPipelineId))
+        {
+            return await _pipelineRepository.EnsureDefaultPipelineAsync(ct);
+        }
+
+        var requestedPipeline = await PipelineCommandResolutionHelper.ResolvePipelineAsync(
+            _pipelineRepository,
+            _idEncryption,
+            rawPipelineId.Trim(),
+            ct
+        );
+        if (
+            requestedPipeline is null
+            || requestedPipeline.IsDeleted
+            || requestedPipeline.TenantId != tenantId
+        )
+        {
+            return Error.NotFound("CRM_PIPELINE_NOT_FOUND", "Specified pipeline was not found.");
+        }
+
+        if (
+            !string.Equals(requestedPipeline.EntityType, "deal", StringComparison.OrdinalIgnoreCase)
+        )
+        {
+            return Error.Validation(
+                "CRM_PIPELINE_ENTITY_MISMATCH",
+                "Specified pipeline is not configured for opportunities."
+            );
+        }
+
+        if (requestedPipeline.AccessMode == CrmPipelineAccessMode.Restricted)
+        {
+            var actionGrants = await _visibilityPolicy.ResolveActiveGrantsForActionsAsync(
+                tenantId,
+                callerUserId,
+                DateTime.UtcNow,
+                ["crm.opportunities.create"],
+                CrmGrantEntityType.Opportunity,
+                ct
+            );
+            if (
+                !actionGrants.HasRestrictedPipelineOverride
+                && (
+                    actionGrants.AccessiblePipelineIds is null
+                    || !actionGrants.AccessiblePipelineIds.Contains(requestedPipeline.Id)
+                )
+            )
+            {
+                return Error.Forbidden(
+                    "CRM_FORBIDDEN",
+                    "Creating opportunities in this Restricted pipeline requires Participant or Manager access."
+                );
+            }
+        }
+
+        return requestedPipeline;
     }
 }

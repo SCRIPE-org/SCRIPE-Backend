@@ -11,7 +11,9 @@ public sealed record GrantScopedAccessCommand(
     string PermissionAction,
     string Scope,
     string? Reason,
-    DateTime? ExpiresAt
+    DateTime? ExpiresAt,
+    string? RecordScope = null,
+    Guid? DelegationId = null
 ) : ICommand<string>, IInvalidatesCache, IIdempotentCommand
 {
     /// <summary>Gets the idempotency key for this request.</summary>

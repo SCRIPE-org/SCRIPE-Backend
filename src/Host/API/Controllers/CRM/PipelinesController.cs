@@ -46,6 +46,18 @@ public class PipelinesController : ControllerBase
     }
 
     /// <summary>
+    /// Gets canonical bilingual CRM Deal and Lead pipeline templates from the backend seed catalog.
+    /// </summary>
+    [HttpGet("templates")]
+    [PermissionRequired("crm.pipelines.read")]
+    [ProducesResponseType(typeof(IReadOnlyList<PipelineDefinitionDto>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetPipelineTemplates(CancellationToken ct = default)
+    {
+        var result = await _mediator.Send(new GetPipelineTemplatesQuery(), ct);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+    }
+
+    /// <summary>
     /// Creates or clones a Deal or Lead pipeline workflow.
     /// </summary>
     [HttpPost]
@@ -63,7 +75,8 @@ public class PipelinesController : ControllerBase
             CloneFromIdOrCode: request.CloneFromIdOrCode,
             Stages: request.Stages,
             TransitionsJson: request.TransitionsJson,
-            PropertiesJson: request.PropertiesJson
+            PropertiesJson: request.PropertiesJson,
+            AccessMode: request.AccessMode
         );
         var result = await _mediator.Send(command, ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
@@ -89,7 +102,8 @@ public class PipelinesController : ControllerBase
             TransitionsJson: request.TransitionsJson,
             PropertiesJson: request.PropertiesJson,
             EntityType: request.EntityType,
-            IsActive: request.IsActive
+            IsActive: request.IsActive,
+            AccessMode: request.AccessMode
         );
         var result = await _mediator.Send(command, ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
@@ -177,5 +191,60 @@ public class PipelinesController : ControllerBase
 
         var result = await _mediator.Send(command, ct);
         return this.ToIdempotentOkResult(result);
+    }
+
+    /// <summary>
+    /// Lists active user and team ACL entries for a CRM pipeline.
+    /// </summary>
+    [HttpGet("{id}/access")]
+    [PermissionRequired("crm.pipelines.read")]
+    [ProducesResponseType(typeof(IReadOnlyList<CrmPipelineAccessDto>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetPipelineAccess(
+        [FromRoute] string id,
+        CancellationToken ct = default
+    )
+    {
+        var result = await _mediator.Send(new GetPipelineAccessQuery(id), ct);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+    }
+
+    /// <summary>
+    /// Grants or updates a user or team's ACL entry on a CRM pipeline.
+    /// </summary>
+    [HttpPost("{id}/access")]
+    [PermissionRequired("crm.pipelines.read")]
+    [ProducesResponseType(typeof(CrmPipelineAccessDto), StatusCodes.Status200OK)]
+    public async Task<IActionResult> UpsertPipelineAccess(
+        [FromRoute] string id,
+        [FromBody] UpsertPipelineAccessRequestDto request,
+        CancellationToken ct = default
+    )
+    {
+        var command = new UpsertPipelineAccessCommand(
+            PipelineIdOrCode: id,
+            PrincipalKind: request.PrincipalKind,
+            PrincipalId: request.PrincipalId,
+            AccessLevel: request.AccessLevel,
+            ExpiresAtUtc: request.ExpiresAtUtc
+        );
+        var result = await _mediator.Send(command, ct);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+    }
+
+    /// <summary>
+    /// Revokes an active ACL entry on a CRM pipeline.
+    /// </summary>
+    [HttpDelete("{id}/access/{accessEntryId}")]
+    [PermissionRequired("crm.pipelines.read")]
+    public async Task<IActionResult> RevokePipelineAccess(
+        [FromRoute] string id,
+        [FromRoute] string accessEntryId,
+        CancellationToken ct = default
+    )
+    {
+        var result = await _mediator.Send(new RevokePipelineAccessCommand(id, accessEntryId), ct);
+        return result.IsSuccess
+            ? Ok(new { revoked = result.Value })
+            : this.ErrorResult(result.Error);
     }
 }

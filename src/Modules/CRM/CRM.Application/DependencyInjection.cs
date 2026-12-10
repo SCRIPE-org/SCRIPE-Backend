@@ -26,6 +26,7 @@ public static class DependencyInjection
             CRM.Application.Abstractions.ICrmTenantReferenceGuard,
             CRM.Application.Services.CrmTenantReferenceGuard
         >();
+        services.AddScoped<CrmStageGovernanceDependencies>();
 
         return services;
     }

@@ -1,7 +1,10 @@
 using System.Globalization;
 using System.Text.Json;
 using Core.Application.Abstractions;
+using Core.Application.Abstractions.Crm;
+using CRM.Application.Common;
 using CRM.Application.DTOs.Workflows;
+using CRM.Application.Services;
 using CRM.Domain.Entities;
 using CRM.Domain.Enums;
 using CRM.Domain.Interfaces;
@@ -21,7 +24,17 @@ internal static class LeadWorkflowPostActionRunner
         Guid callerUserId,
         ICurrentUser currentUser,
         ICrmSalesActivityRepository? activityRepository,
-        CancellationToken ct
+        CancellationToken ct,
+        IIdEncryptionService? idEncryption = null,
+        ICrmSettingsRepository? settingsRepository = null,
+        IStaffReader? staffReader = null,
+        ITeamMembershipReader? teamMembershipReader = null,
+        ICrmTenantUserLookupReader? tenantUserLookupReader = null,
+        INotificationService? notificationService = null,
+        ICrmFollowUpTaskService? followUpTaskService = null,
+        List<Func<CancellationToken, Task>>? postCommitActions = null,
+        string? pipelineKey = null,
+        string? fromStageKey = null
     )
     {
         if (evalResult is null)
@@ -65,7 +78,38 @@ internal static class LeadWorkflowPostActionRunner
                     currentUser,
                     utcNow,
                     activityRepository,
+                    followUpTaskService,
+                    postCommitActions,
                     ct
+                );
+            }
+            else if (
+                string.Equals(
+                    actionKey,
+                    "action.assign_role_action",
+                    StringComparison.OrdinalIgnoreCase
+                )
+                && idEncryption != null
+            )
+            {
+                await CrmWorkflowRoleActionExecutor.ExecuteLeadRoleActionAsync(
+                    lead,
+                    targetStage,
+                    evalResult.MatchedTransition,
+                    rule,
+                    tenantId,
+                    callerUserId,
+                    currentUser,
+                    idEncryption,
+                    activityRepository,
+                    settingsRepository,
+                    staffReader,
+                    teamMembershipReader,
+                    tenantUserLookupReader,
+                    notificationService,
+                    ct,
+                    followUpTaskService,
+                    postCommitActions
                 );
             }
             else if (
@@ -73,23 +117,32 @@ internal static class LeadWorkflowPostActionRunner
                     actionKey,
                     "action.emit_event_webhook",
                     StringComparison.OrdinalIgnoreCase
-                )
-                && activityRepository != null
-                && !string.IsNullOrWhiteSpace(evalResult.DomainEventToEmit)
+                ) && !string.IsNullOrWhiteSpace(evalResult.DomainEventToEmit)
             )
             {
-                await AddWebhookEventActivityAsync(
-                    lead,
-                    targetStage,
-                    evalResult,
-                    stageLabel,
-                    tenantId,
+                lead.RaiseWorkflowTransitionEvent(
+                    pipelineKey ?? "lead.default",
+                    fromStageKey ?? lead.StageKey ?? "lead.new",
+                    targetStage?.StageKey ?? lead.StageKey ?? "updated",
+                    evalResult.DomainEventToEmit,
                     callerUserId,
-                    currentUser,
-                    utcNow,
-                    activityRepository,
-                    ct
+                    utcNow
                 );
+                if (activityRepository != null)
+                {
+                    await AddWebhookEventActivityAsync(
+                        lead,
+                        targetStage,
+                        evalResult,
+                        stageLabel,
+                        tenantId,
+                        callerUserId,
+                        currentUser,
+                        utcNow,
+                        activityRepository,
+                        ct
+                    );
+                }
             }
         }
     }
@@ -162,6 +215,8 @@ internal static class LeadWorkflowPostActionRunner
         ICurrentUser currentUser,
         DateTime utcNow,
         ICrmSalesActivityRepository activityRepository,
+        ICrmFollowUpTaskService? followUpTaskService,
+        List<Func<CancellationToken, Task>>? postCommitActions,
         CancellationToken ct
     )
     {
@@ -181,6 +236,7 @@ internal static class LeadWorkflowPostActionRunner
                 dueInDays = dd;
         }
 
+        var activityBody = $"Auto-created workflow follow-up task (Due in {dueInDays} days)";
         await activityRepository.AddAsync(
             new CrmSalesActivity
             {
@@ -192,7 +248,7 @@ internal static class LeadWorkflowPostActionRunner
                 PartyId = lead.VerifiedPartyId ?? lead.OrganizationPartyId ?? lead.PersonPartyId,
                 ActivityKind = SalesActivityKind.FollowUpLinked,
                 Summary = taskSubject,
-                BodyText = $"Auto-created workflow follow-up task (Due in {dueInDays} days)",
+                BodyText = activityBody,
                 MetadataJson = JsonSerializer.Serialize(
                     new
                     {
@@ -210,6 +266,38 @@ internal static class LeadWorkflowPostActionRunner
             },
             ct
         );
+
+        if (followUpTaskService is not null)
+        {
+            var assigneeId = lead.OwnerUserId ?? callerUserId;
+            var parsedDue = int.TryParse(dueInDays, out var dd) && dd > 0 ? dd : 2;
+            var dueAtUtc = utcNow.AddDays(parsedDue);
+            var leadId = lead.Id;
+            var targetKey = targetStage?.StageKey ?? lead.StageKey ?? "updated";
+            var taskKeyHash = CrmIdempotencyHelper.ComputeSha256(
+                $"crm-wf-lead-task:{leadId:N}:{targetKey}:{taskSubject}"
+            );
+            Func<CancellationToken, Task> createWorkItem = postCt =>
+                followUpTaskService.CreateFollowUpWorkItemAsync(
+                    "crm.lead",
+                    leadId,
+                    taskSubject,
+                    activityBody,
+                    assigneeId,
+                    dueAtUtc,
+                    taskKeyHash,
+                    taskKeyHash,
+                    postCt
+                );
+            if (postCommitActions is not null)
+            {
+                postCommitActions.Add(createWorkItem);
+            }
+            else
+            {
+                await createWorkItem(ct);
+            }
+        }
     }
 
     private static async Task AddWebhookEventActivityAsync(

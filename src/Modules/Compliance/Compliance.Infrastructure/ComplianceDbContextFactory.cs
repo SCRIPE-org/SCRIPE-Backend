@@ -1,4 +1,4 @@
-﻿using Compliance.Infrastructure.Persistence;
+using Compliance.Infrastructure.Persistence;
 using Core.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
@@ -76,7 +76,7 @@ public abstract class BaseComplianceDbContextFactory<TContext>
             ) ?? "";
         }
 
-        var connectionString = databaseOptions.GetConnectionString("Compliance");
+        var connectionString = databaseOptions.GetMigrationConnectionString("Compliance");
 
         if (string.IsNullOrEmpty(connectionString))
         {
@@ -92,6 +92,7 @@ public abstract class BaseComplianceDbContextFactory<TContext>
         {
             Provider = ProviderName,
             ConnectionString = connectionString,
+            MigrationConnectionString = connectionString,
             Schema = databaseOptions.GetSchema("Compliance"),
             EnableRetryOnFailure = databaseOptions.EnableRetryOnFailure,
             MaxRetryCount = databaseOptions.MaxRetryCount,

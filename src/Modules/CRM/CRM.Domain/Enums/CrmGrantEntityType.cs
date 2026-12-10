@@ -16,4 +16,7 @@ public enum CrmGrantEntityType
 
     /// <summary>Commercial Opportunity entity target.</summary>
     Opportunity = 4,
+
+    /// <summary>Commercial Sales Activity entity target.</summary>
+    Activity = 5,
 }

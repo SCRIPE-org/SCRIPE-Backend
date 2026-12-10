@@ -181,19 +181,10 @@ public sealed partial class CreateSalesActivityCommandHandler
             );
         }
 
-        var activeGrants = await _visibilityPolicy.ResolveActiveGrantsAsync(
-            tenantId.Value,
-            callerUserId.Value,
-            DateTime.UtcNow,
-            null,
-            ct
-        );
-
         var parentsResult = await ResolveAndValidateParentsAsync(
             request,
             tenantId.Value,
             callerUserId.Value,
-            activeGrants,
             ct
         );
         if (!parentsResult.IsSuccess)

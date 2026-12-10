@@ -1,3 +1,4 @@
+using Core.Application.Authorization;
 using Core.Domain.ReferenceData;
 using Identity.Domain.Entities;
 using Identity.Domain.Enums;
@@ -76,57 +77,100 @@ public static partial class RoleAndAdminSeeder
                     )
                 );
 
-            var targetPermissions = isInternalScripe
-                ? scripeEligiblePermissions
-                : nonPlatformPermissions;
-            var targetPermIds = isInternalScripe ? scripeEligibleIds : nonPlatformIds;
-
-            // 1. Ensure tenant has all active eligible permissions and prune retired/disallowed grants
-            var staleTenantPerms = await context
-                .Set<TenantPermission>()
-                .IgnoreQueryFilters()
-                .Where(tp => tp.TenantId == tenantId && !targetPermIds.Contains(tp.PermissionId))
-                .ToListAsync(ct);
-
-            if (staleTenantPerms.Count > 0)
-            {
-                context.Set<TenantPermission>().RemoveRange(staleTenantPerms);
-                await context.SaveChangesAsync(ct);
-                context.ChangeTracker.Clear();
-            }
-
-            var existingTenantPermIds = await context
+            var existingTenantPerms = await context
                 .Set<TenantPermission>()
                 .IgnoreQueryFilters()
                 .Where(tp => tp.TenantId == tenantId && !tp.IsDeleted)
                 .Select(tp => tp.PermissionId)
-                .ToHashSetAsync(ct);
+                .ToListAsync(ct);
 
-            var newTenantPerms = new List<TenantPermission>();
-            foreach (var perm in targetPermissions)
+            List<Permission> targetPermissions;
+            HashSet<Guid> targetPermIds;
+
+            if (isInternalScripe)
             {
-                if (!existingTenantPermIds.Contains(perm.Id))
+                targetPermissions = scripeEligiblePermissions;
+                targetPermIds = scripeEligibleIds;
+
+                // Ensure internal SCRIPE tenant retains all eligible permissions and prunes retired/platform-only grants
+                var staleTenantPerms = await context
+                    .Set<TenantPermission>()
+                    .IgnoreQueryFilters()
+                    .Where(tp =>
+                        tp.TenantId == tenantId && !targetPermIds.Contains(tp.PermissionId)
+                    )
+                    .ToListAsync(ct);
+
+                if (staleTenantPerms.Count > 0)
                 {
-                    newTenantPerms.Add(
-                        new TenantPermission
-                        {
-                            Id = Guid.NewGuid(),
-                            TenantId = tenantId,
-                            PermissionId = perm.Id,
-                            AssignedBy = role.Id,
-                            AssignedAt = DateTime.UtcNow,
-                            CreatedAt = DateTime.UtcNow,
-                            IsDeleted = false,
-                        }
-                    );
+                    context.Set<TenantPermission>().RemoveRange(staleTenantPerms);
+                    await context.SaveChangesAsync(ct);
+                    context.ChangeTracker.Clear();
+                }
+
+                var existingTenantPermIds = existingTenantPerms.ToHashSet();
+                var newTenantPerms = new List<TenantPermission>();
+                foreach (var perm in targetPermissions)
+                {
+                    if (!existingTenantPermIds.Contains(perm.Id))
+                    {
+                        newTenantPerms.Add(
+                            new TenantPermission
+                            {
+                                Id = Guid.NewGuid(),
+                                TenantId = tenantId,
+                                PermissionId = perm.Id,
+                                AssignedBy = role.Id,
+                                AssignedAt = DateTime.UtcNow,
+                                CreatedAt = DateTime.UtcNow,
+                                IsDeleted = false,
+                            }
+                        );
+                    }
+                }
+
+                if (newTenantPerms.Count > 0)
+                {
+                    await context.Set<TenantPermission>().AddRangeAsync(newTenantPerms, ct);
+                    await context.SaveChangesAsync(ct);
+                    context.ChangeTracker.Clear();
                 }
             }
-
-            if (newTenantPerms.Count > 0)
+            else if (existingTenantPerms.Count > 0)
             {
-                await context.Set<TenantPermission>().AddRangeAsync(newTenantPerms, ct);
-                await context.SaveChangesAsync(ct);
-                context.ChangeTracker.Clear();
+                // Commercial tenants with Edition-managed TenantPermission rows MUST keep their Edition boundaries.
+                // Never overwrite TenantPermission with all nonPlatformPermissions on startup restart.
+                var existingSet = existingTenantPerms.ToHashSet();
+                targetPermissions = nonPlatformPermissions
+                    .Where(p => existingSet.Contains(p.Id))
+                    .ToList();
+                targetPermIds = targetPermissions.Select(p => p.Id).ToHashSet();
+            }
+            else
+            {
+                // Legacy fallback only when a tenant has zero seeded TenantPermission rows at all
+                targetPermissions = nonPlatformPermissions;
+                targetPermIds = nonPlatformIds;
+
+                var newTenantPerms = targetPermissions
+                    .Select(perm => new TenantPermission
+                    {
+                        Id = Guid.NewGuid(),
+                        TenantId = tenantId,
+                        PermissionId = perm.Id,
+                        AssignedBy = role.Id,
+                        AssignedAt = DateTime.UtcNow,
+                        CreatedAt = DateTime.UtcNow,
+                        IsDeleted = false,
+                    })
+                    .ToList();
+
+                if (newTenantPerms.Count > 0)
+                {
+                    await context.Set<TenantPermission>().AddRangeAsync(newTenantPerms, ct);
+                    await context.SaveChangesAsync(ct);
+                    context.ChangeTracker.Clear();
+                }
             }
 
             var isInMemory =
@@ -137,27 +181,7 @@ public static partial class RoleAndAdminSeeder
             var isLocked = role.IsPermissionLocked;
             if (isLocked)
             {
-                if (isInMemory)
-                {
-                    var trackedRole = await context
-                        .Roles.IgnoreQueryFilters()
-                        .FirstOrDefaultAsync(r => r.Id == role.Id, ct);
-                    if (trackedRole != null)
-                    {
-                        trackedRole.IsPermissionLocked = false;
-                        await context.SaveChangesAsync(ct);
-                    }
-                }
-                else
-                {
-                    await context
-                        .Roles.IgnoreQueryFilters()
-                        .Where(r => r.Id == role.Id)
-                        .ExecuteUpdateAsync(
-                            s => s.SetProperty(r => r.IsPermissionLocked, false),
-                            ct
-                        );
-                }
+                await SetRolePermissionLockAsync(context, role.Id, false, isInMemory, ct);
             }
 
             var staleRolePerms = await context
@@ -173,12 +197,30 @@ public static partial class RoleAndAdminSeeder
                 context.ChangeTracker.Clear();
             }
 
-            var existingRolePermIds = await context
+            var existingRolePerms = await context
                 .Set<RolePermission>()
                 .IgnoreQueryFilters()
                 .Where(rp => rp.RoleId == role.Id && !rp.IsDeleted)
-                .Select(rp => rp.PermissionId)
-                .ToHashSetAsync(ct);
+                .ToListAsync(ct);
+
+            var backfilledRecordScopeCount = 0;
+            foreach (var existingRp in existingRolePerms)
+            {
+                if (string.IsNullOrWhiteSpace(existingRp.RecordScope))
+                {
+                    existingRp.RecordScope = RecordScopeNames.TenantAll;
+                    existingRp.ModifiedAt = DateTime.UtcNow;
+                    backfilledRecordScopeCount++;
+                }
+            }
+
+            if (backfilledRecordScopeCount > 0)
+            {
+                await context.SaveChangesAsync(ct);
+                context.ChangeTracker.Clear();
+            }
+
+            var existingRolePermIds = existingRolePerms.Select(rp => rp.PermissionId).ToHashSet();
 
             var newRolePerms = new List<RolePermission>();
             foreach (var perm in targetPermissions)
@@ -192,6 +234,7 @@ public static partial class RoleAndAdminSeeder
                             RoleId = role.Id,
                             PermissionId = perm.Id,
                             ScopeOverride = "hierarchy",
+                            RecordScope = RecordScopeNames.TenantAll,
                             RestrictedFieldsJson = "[]",
                             IsActive = true,
                             CreatedAt = DateTime.UtcNow,
@@ -217,27 +260,7 @@ public static partial class RoleAndAdminSeeder
 
             if (isLocked)
             {
-                if (isInMemory)
-                {
-                    var trackedRole = await context
-                        .Roles.IgnoreQueryFilters()
-                        .FirstOrDefaultAsync(r => r.Id == role.Id, ct);
-                    if (trackedRole != null)
-                    {
-                        trackedRole.IsPermissionLocked = true;
-                        await context.SaveChangesAsync(ct);
-                    }
-                }
-                else
-                {
-                    await context
-                        .Roles.IgnoreQueryFilters()
-                        .Where(r => r.Id == role.Id)
-                        .ExecuteUpdateAsync(
-                            s => s.SetProperty(r => r.IsPermissionLocked, true),
-                            ct
-                        );
-                }
+                await SetRolePermissionLockAsync(context, role.Id, true, isInMemory, ct);
             }
         }
     }

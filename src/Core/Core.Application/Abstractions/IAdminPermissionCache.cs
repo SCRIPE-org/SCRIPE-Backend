@@ -1,3 +1,5 @@
+using Core.Application.Authorization;
+
 namespace Core.Application.Abstractions;
 
 /// <summary>
@@ -31,6 +33,25 @@ public interface IAdminPermissionCache
         Guid adminId,
         CancellationToken ct = default
     );
+
+    /// <summary>
+    /// Get cached intra-tenant per-action record scopes (Option D Axis 2).
+    /// </summary>
+    Task<IReadOnlyDictionary<string, string>> GetPermissionRecordScopesAsync(
+        Guid adminId,
+        CancellationToken ct = default
+    ) =>
+        Task.FromResult<IReadOnlyDictionary<string, string>>(
+            new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        );
+
+    /// <summary>
+    /// Get cached indivisible 8-tuple <see cref="BoundGrant"/> set for this admin.
+    /// </summary>
+    Task<IReadOnlyList<BoundGrant>> GetBoundGrantsAsync(
+        Guid adminId,
+        CancellationToken ct = default
+    ) => Task.FromResult<IReadOnlyList<BoundGrant>>(Array.Empty<BoundGrant>());
 
     /// <summary>
     /// Get whether the admin is the system protected admin (the ONE god-mode admin).
@@ -99,6 +120,17 @@ public interface IAdminPermissionCache
         IReadOnlyDictionary<string, string>? permissionScopes = null,
         bool isSystemProtectedAdmin = false
     );
+
+    /// <summary>
+    /// Prime cached per-action record scopes and indivisible <see cref="BoundGrant"/> tuples alongside
+    /// the primary admin cache entry.
+    /// </summary>
+    void PrimeRecordScopesAndGrants(
+        Guid adminId,
+        IReadOnlyDictionary<string, string>? permissionRecordScopes,
+        IReadOnlyList<BoundGrant>? boundGrants,
+        DateTime? nearestDelegationBoundaryUtc = null
+    ) { }
 
     /// <summary>
     /// Invalidate cache for a specific admin (called on role/permission changes).

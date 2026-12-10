@@ -1,4 +1,5 @@
 using AstraFlow.Assertions;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -9,6 +10,7 @@ using Identity.Application.Commands.Menu;
 using Identity.Application.Commands.Tenant;
 using Identity.Application.Queries.Tenant;
 using Identity.Application.Queries.Workspace;
+using Identity.Application.Services;
 using Identity.Domain.Entities;
 using Identity.Domain.Enums;
 using Identity.Domain.Interfaces;
@@ -868,5 +870,70 @@ public sealed class IdentityAuthorizationRefusalTests
         result.IsSuccess.Should().BeTrue();
         tenant.Name.Should().Be("Org A Updated");
         await uow.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task GrantScopedAccess_ShouldRefuse_WhenNonProtectedCallerGrantsSelfOrAllTenants()
+    {
+        var permissions = Substitute.For<IPermissionRepository>();
+        permissions
+            .GetByCodeAsync("leads", "view", Arg.Any<CancellationToken>())
+            .Returns(
+                new Permission
+                {
+                    Id = Guid.NewGuid(),
+                    Resource = "leads",
+                    Action = "view",
+                }
+            );
+        var uow = Substitute.For<IIdentityUnitOfWork>();
+        var caller = FakeCurrentUser
+            .Authenticated()
+            .WithId(CallerId)
+            .ForTenant(TenantA)
+            .WithPermissions("identity_context.scopes_manage", "leads.view");
+
+        var handler = new GrantScopedAccessCommandHandler(
+            Substitute.For<IScopeGrantRepository>(),
+            permissions,
+            uow,
+            caller,
+            _enc,
+            Substitute.For<IAdminPermissionCache>(),
+            Substitute.For<IPublisher>(),
+            _l
+        );
+
+        var selfGrantResult = await handler.Handle(
+            new GrantScopedAccessCommand(
+                _enc.Encrypt(CallerId),
+                "leads",
+                "view",
+                "own_tenant",
+                "Self grant check",
+                null
+            ),
+            CancellationToken.None
+        );
+
+        selfGrantResult.IsSuccess.Should().BeFalse();
+        selfGrantResult.Error.Code.Should().Be(ErrorCodes.Forbidden);
+        selfGrantResult.Error.Message.Should().Be("identityContext.cannotGrantToSelf");
+
+        var allTenantsResult = await handler.Handle(
+            new GrantScopedAccessCommand(
+                _enc.Encrypt(OtherAdminId),
+                "leads",
+                "view",
+                "all_tenants",
+                "Cross-tenant grant escalation check",
+                null
+            ),
+            CancellationToken.None
+        );
+
+        allTenantsResult.IsSuccess.Should().BeFalse();
+        allTenantsResult.Error.Code.Should().Be(ErrorCodes.Forbidden);
+        await uow.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 }

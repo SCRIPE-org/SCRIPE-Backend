@@ -1,4 +1,4 @@
-﻿using Core.Infrastructure.Database;
+using Core.Infrastructure.Database;
 using CustomFields.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
@@ -73,7 +73,7 @@ public abstract class BaseCustomFieldsDbContextFactory<TContext>
             ) ?? "";
         }
 
-        var connectionString = databaseOptions.GetConnectionString("CustomFields");
+        var connectionString = databaseOptions.GetMigrationConnectionString("CustomFields");
 
         if (string.IsNullOrEmpty(connectionString))
         {
@@ -89,6 +89,7 @@ public abstract class BaseCustomFieldsDbContextFactory<TContext>
         {
             Provider = ProviderName,
             ConnectionString = connectionString,
+            MigrationConnectionString = connectionString,
             Schema = databaseOptions.GetSchema("CustomFields"),
             EnableRetryOnFailure = databaseOptions.EnableRetryOnFailure,
             MaxRetryCount = databaseOptions.MaxRetryCount,

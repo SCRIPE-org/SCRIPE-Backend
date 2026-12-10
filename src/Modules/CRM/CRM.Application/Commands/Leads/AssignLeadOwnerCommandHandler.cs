@@ -7,6 +7,7 @@ using CRM.Application.Authorization;
 using CRM.Application.Common;
 using CRM.Application.DTOs.Leads;
 using CRM.Application.Mapping;
+using CRM.Application.Services;
 using CRM.Domain.Entities;
 using CRM.Domain.Enums;
 using CRM.Domain.Interfaces;
@@ -31,6 +32,8 @@ public sealed class AssignLeadOwnerCommandHandler
     private readonly ICrmIdempotencyStore? _idempotencyStore;
     private readonly ICrmTenantUserLookupReader? _tenantUserLookupReader;
     private readonly ICrmTenantTeamLookupReader? _tenantTeamLookupReader;
+    private readonly ICrmSalesActivityRepository? _activityRepository;
+    private readonly INotificationService? _notificationService;
 
     public AssignLeadOwnerCommandHandler(
         ICrmLeadRepository leadRepository,
@@ -41,7 +44,9 @@ public sealed class AssignLeadOwnerCommandHandler
         IRestrictedFieldsResolver restrictedFieldsResolver,
         ICrmIdempotencyStore? idempotencyStore = null,
         ICrmTenantUserLookupReader? tenantUserLookupReader = null,
-        ICrmTenantTeamLookupReader? tenantTeamLookupReader = null
+        ICrmTenantTeamLookupReader? tenantTeamLookupReader = null,
+        ICrmSalesActivityRepository? activityRepository = null,
+        INotificationService? notificationService = null
     )
     {
         _leadRepository = leadRepository;
@@ -53,6 +58,8 @@ public sealed class AssignLeadOwnerCommandHandler
         _idempotencyStore = idempotencyStore;
         _tenantUserLookupReader = tenantUserLookupReader;
         _tenantTeamLookupReader = tenantTeamLookupReader;
+        _activityRepository = activityRepository;
+        _notificationService = notificationService;
     }
 
     public async Task<Result<CrmLeadDto>> Handle(
@@ -77,7 +84,6 @@ public sealed class AssignLeadOwnerCommandHandler
         if (
             !_currentUser.IsSystemProtectedAdmin
             && !_currentUser.HasPermission("crm.records.assign")
-            && !_currentUser.HasPermission("crm.leads.update")
         )
             return Error.Forbidden("Forbidden", "You do not have permission to assign leads.");
 
@@ -134,16 +140,17 @@ public sealed class AssignLeadOwnerCommandHandler
         if (lead == null || lead.IsDeleted || lead.TenantId != tenantId.Value)
             return Error.NotFound("NotFound", "Lead was not found.");
 
-        var canView = await _visibilityPolicy.CanViewRecordAsync(
+        var canAssign = await _visibilityPolicy.CanPerformActionOnRecordAsync(
             lead,
             tenantId.Value,
             callerUserId.Value,
             Array.Empty<Guid>(),
             DateTime.UtcNow,
+            ["crm.records.assign"],
             CrmGrantEntityType.Lead,
             ct
         );
-        if (!canView)
+        if (!canAssign)
             return Error.NotFound("NotFound", "Lead was not found.");
 
         if (string.IsNullOrWhiteSpace(request.ExpectedRowVersion))
@@ -159,6 +166,17 @@ public sealed class AssignLeadOwnerCommandHandler
                 "CRM_CONCURRENCY_CONFLICT",
                 "The lead was modified by another operation."
             );
+
+        var previousOwnerId = lead.OwnerUserId;
+        var previousTeamId = lead.OwnerTeamId;
+        var dangerErr = CrmOwnershipTransferGovernanceService.ValidateDangerTransfer(
+            previousOwnerId,
+            ownerUserId,
+            callerUserId.Value,
+            request.AssignmentReason
+        );
+        if (dangerErr is not null)
+            return dangerErr;
 
         lead.AssignOwner(ownerUserId, teamId);
         lead.RowVersion = Guid.NewGuid().ToByteArray();
@@ -177,6 +195,29 @@ public sealed class AssignLeadOwnerCommandHandler
             ct
         );
         var resolvedDisplay = displayNames.GetValueOrDefault(lead.Id);
+        var actorDisplay = _currentUser.Username ?? "Manager";
+        var leadLabel = !string.IsNullOrWhiteSpace(lead.Title)
+            ? lead.Title
+            : $"{lead.FirstName} {lead.LastName}".Trim();
+        await CrmOwnershipTransferGovernanceService.RecordOwnershipAuditActivityAsync(
+            _activityRepository,
+            tenantId.Value,
+            "lead",
+            lead.Id,
+            null,
+            lead.Id,
+            lead.AccountId,
+            lead.VerifiedPartyId ?? lead.OrganizationPartyId ?? lead.PersonPartyId,
+            previousOwnerId,
+            ownerUserId,
+            previousTeamId,
+            teamId,
+            callerUserId.Value,
+            actorDisplay,
+            resolvedDisplay?.OwnerDisplayName,
+            request.AssignmentReason,
+            ct
+        );
         var responseDto = CrmLeadDtoMapper.MapToDto(
             lead,
             restrictedFields,
@@ -222,7 +263,29 @@ public sealed class AssignLeadOwnerCommandHandler
             ct
         );
 
-        return raceOutcome.HasValue ? raceOutcome.Value : responseDto;
+        if (raceOutcome.HasValue)
+            return raceOutcome.Value;
+
+        var correlation = !string.IsNullOrEmpty(keyHash)
+            ? keyHash
+            : $"{lead.Id:N}:{Convert.ToHexString(lead.RowVersion ?? Array.Empty<byte>())}";
+        await CrmOwnershipTransferGovernanceService.DispatchOwnershipTransferNotificationsAsync(
+            _notificationService,
+            tenantId.Value,
+            "lead",
+            string.IsNullOrWhiteSpace(leadLabel) ? "Lead" : leadLabel,
+            $"/crm/leads/{_idEncryption.Encrypt(lead.Id)}",
+            correlation,
+            previousOwnerId,
+            ownerUserId,
+            callerUserId.Value,
+            actorDisplay,
+            resolvedDisplay?.OwnerDisplayName,
+            request.AssignmentReason,
+            ct
+        );
+
+        return responseDto;
     }
 
     private async Task<Result<CrmLeadDto>> RehydrateReplayResponseAsync(

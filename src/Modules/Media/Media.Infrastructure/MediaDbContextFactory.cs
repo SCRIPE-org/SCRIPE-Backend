@@ -1,4 +1,4 @@
-﻿using Core.Infrastructure.Database;
+using Core.Infrastructure.Database;
 using Media.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
@@ -73,7 +73,7 @@ public abstract class BaseMediaDbContextFactory<TContext> : IDesignTimeDbContext
             ) ?? "";
         }
 
-        var connectionString = databaseOptions.GetConnectionString("Media");
+        var connectionString = databaseOptions.GetMigrationConnectionString("Media");
 
         if (string.IsNullOrEmpty(connectionString))
         {
@@ -89,6 +89,7 @@ public abstract class BaseMediaDbContextFactory<TContext> : IDesignTimeDbContext
         {
             Provider = ProviderName,
             ConnectionString = connectionString,
+            MigrationConnectionString = connectionString,
             Schema = databaseOptions.GetSchema("Media"),
             EnableRetryOnFailure = databaseOptions.EnableRetryOnFailure,
             MaxRetryCount = databaseOptions.MaxRetryCount,

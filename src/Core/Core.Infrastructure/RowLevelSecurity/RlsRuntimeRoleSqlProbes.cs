@@ -2,6 +2,8 @@ using System.Data;
 using System.Data.Common;
 using System.Globalization;
 using Core.Infrastructure.Database;
+using Core.Infrastructure.RowLevelSecurity.Provisioning;
+using Core.Infrastructure.RowLevelSecurity.Provisioning.Verification;
 
 namespace Core.Infrastructure.RowLevelSecurity;
 
@@ -163,5 +165,46 @@ internal static class RlsRuntimeRoleSqlProbes
                 ? "SESSION_PRIVS contains EXEMPT ACCESS POLICY"
                 : "EXEMPT ACCESS POLICY not granted"
         );
+    }
+
+    /// <summary>
+    /// Verifies that every existing PostgreSQL physical table requiring RLS in <paramref name="requiredTables"/>
+    /// has both <c>relrowsecurity</c> and <c>relforcerowsecurity</c> enabled in <c>pg_catalog.pg_class</c>.
+    /// Tables not yet present in <c>pg_class</c> are ignored until created by migrations.
+    /// </summary>
+    public static async Task<IReadOnlyList<string>> ProbePostgreSqlTableEnforcementAsync(
+        DbConnection connection,
+        IReadOnlyList<ResolvedRlsTableSpec> requiredTables,
+        CancellationToken ct
+    )
+    {
+        if (requiredTables.Count == 0)
+        {
+            return Array.Empty<string>();
+        }
+
+        var liveStates = await RlsLiveCatalogProbe.QueryLiveTableStatesAsync(
+            connection,
+            DatabaseProvider.PostgreSql,
+            requiredTables,
+            ct
+        );
+
+        var unprotected = new List<string>();
+        foreach (var table in requiredTables)
+        {
+            var key = RlsLiveCatalogProbe.BuildTableLookupKey(table.Schema, table.TableName);
+            if (
+                liveStates.TryGetValue(key, out var state)
+                && (!state.RlsEnabled || !state.RlsForced)
+            )
+            {
+                unprotected.Add(
+                    $"{table.Schema}.{table.TableName} (rls={state.RlsEnabled}, force={state.RlsForced})"
+                );
+            }
+        }
+
+        return unprotected;
     }
 }

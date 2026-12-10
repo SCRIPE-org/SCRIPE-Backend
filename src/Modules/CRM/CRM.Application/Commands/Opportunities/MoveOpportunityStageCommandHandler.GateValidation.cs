@@ -10,13 +10,46 @@ namespace CRM.Application.Commands.Opportunities;
 /// </summary>
 public sealed partial class MoveOpportunityStageCommandHandler
 {
+    private async Task<Error?> EvaluateStageExitGatesWithTenantSettingsAsync(
+        Guid tenantId,
+        CrmOpportunity opportunity,
+        List<CrmPipelineStage> stages,
+        CrmPipelineStage? currentStage,
+        CrmPipelineStage targetStage,
+        bool hasConfiguredTransitions,
+        CancellationToken ct
+    )
+    {
+        var dealContactRoles = await _opportunityRepository.GetContactRolesAsync(opportunity.Id, ct);
+        var tenantSettings = _settingsRepository != null
+            ? await _settingsRepository.GetOrCreateTenantSettingsAsync(tenantId, ct)
+            : null;
+        var isAdvisory = string.Equals(tenantSettings?.StageGateStrictness, "advisory", StringComparison.OrdinalIgnoreCase);
+        var canBypass = isAdvisory && (_currentUser.IsSystemProtectedAdmin || _currentUser.HasPermission("crm.opportunities.stage.override"));
+        return ValidateStageExitGates(
+            opportunity, stages, currentStage, targetStage, hasConfiguredTransitions,
+            hasDealContactRole: dealContactRoles.Count > 0,
+            requireVerifiedPartyOnProposal: tenantSettings?.RequireVerifiedPartyOnProposal ?? true,
+            allowAdvisoryGateBypass: canBypass
+        );
+    }
+
+    private static string? ResolveUserProvidedReason(MoveOpportunityStageCommand request) =>
+        !string.IsNullOrWhiteSpace(request.Reason) ? request.Reason.Trim()
+        : !string.IsNullOrWhiteSpace(request.StageTransitionNote) ? request.StageTransitionNote.Trim()
+        : !string.IsNullOrWhiteSpace(request.CloseNotes) ? request.CloseNotes.Trim()
+        : !string.IsNullOrWhiteSpace(request.LossReasonCode) ? request.LossReasonCode.Trim()
+        : null;
+
     private static Error? ValidateStageExitGates(
         CrmOpportunity opportunity,
         List<CrmPipelineStage> stages,
         CrmPipelineStage? currentStage,
         CrmPipelineStage targetStage,
         bool hasConfiguredTransitions = false,
-        bool hasDealContactRole = false
+        bool hasDealContactRole = false,
+        bool requireVerifiedPartyOnProposal = true,
+        bool allowAdvisoryGateBypass = false
     )
     {
         var isTargetLost = string.Equals(
@@ -30,6 +63,12 @@ public sealed partial class MoveOpportunityStageCommandHandler
             return null;
         }
 
+        var isTargetDone = string.Equals(
+            targetStage.StatusCategory,
+            "done",
+            StringComparison.OrdinalIgnoreCase
+        );
+
         var requiresVerifiedParty = hasConfiguredTransitions
             ? targetStage.RequiresVerifiedParty()
             : targetStage.RequiresVerifiedParty(
@@ -39,12 +78,21 @@ public sealed partial class MoveOpportunityStageCommandHandler
                     ?.SortOrder
             );
 
-        if (requiresVerifiedParty && !opportunity.PartyId.HasValue)
+        if (
+            requiresVerifiedParty
+            && (isTargetDone || requireVerifiedPartyOnProposal)
+            && !opportunity.PartyId.HasValue
+        )
         {
             return Error.Validation(
                 "CRM_OPPORTUNITY_PARTY_REQUIRED",
                 "A verified Customer Account or Contact must be linked before advancing to Proposal, closing Won, or requesting fulfillment."
             );
+        }
+
+        if (allowAdvisoryGateBypass && !isTargetDone)
+        {
+            return null;
         }
 
         var isForwardToDone =

@@ -1,6 +1,7 @@
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Commercial;
+using Core.Application.Abstractions.Crm;
 using Core.Application.Common;
 using CRM.Application.DTOs.Settings;
 using CRM.Application.Queries.Settings;
@@ -30,10 +31,31 @@ public sealed partial class UpdateCrmTenantSettingsCommandHandler
         "OMR",
     };
 
+    private static readonly HashSet<string> AllowedVisibilityDefaults = new(
+        StringComparer.OrdinalIgnoreCase
+    )
+    {
+        "own",
+        "team",
+        "tenant_all",
+    };
+
+    private static readonly HashSet<string> AllowedActivityVisibilityDefaults = new(
+        StringComparer.OrdinalIgnoreCase
+    )
+    {
+        "own",
+        "team",
+        "tenant_all",
+        "parent_inherited",
+    };
+
     private readonly ICrmSettingsRepository _settingsRepository;
     private readonly ICurrentUser _currentUser;
     private readonly ICurrencyExchangeService? _currencyExchangeService;
     private readonly ICommercialCapabilityResolver? _capabilityResolver;
+    private readonly IIdEncryptionService? _idEncryption;
+    private readonly ICrmTenantTeamLookupReader? _tenantTeamLookupReader;
 
     /// <summary>
     /// Initializes a new instance of UpdateCrmTenantSettingsCommandHandler.
@@ -42,13 +64,17 @@ public sealed partial class UpdateCrmTenantSettingsCommandHandler
         ICrmSettingsRepository settingsRepository,
         ICurrentUser currentUser,
         ICurrencyExchangeService? currencyExchangeService = null,
-        ICommercialCapabilityResolver? capabilityResolver = null
+        ICommercialCapabilityResolver? capabilityResolver = null,
+        IIdEncryptionService? idEncryption = null,
+        ICrmTenantTeamLookupReader? tenantTeamLookupReader = null
     )
     {
         _settingsRepository = settingsRepository;
         _currentUser = currentUser;
         _currencyExchangeService = currencyExchangeService;
         _capabilityResolver = capabilityResolver;
+        _idEncryption = idEncryption;
+        _tenantTeamLookupReader = tenantTeamLookupReader;
     }
 
     /// <summary>
@@ -192,6 +218,17 @@ public sealed partial class UpdateCrmTenantSettingsCommandHandler
             ? "Compact"
             : "Comfortable";
 
+        var visibilityError = await ApplyVisibilityDefaultsAndInboundTeamAsync(
+            tenantSettings,
+            request,
+            tenantId.Value,
+            ct
+        );
+        if (visibilityError is not null)
+        {
+            return visibilityError;
+        }
+
         if (request.CustomFieldsConfigJson is not null)
         {
             var mergedConfigResult = ResolveAndProtectCustomFieldsConfigJson(
@@ -237,7 +274,8 @@ public sealed partial class UpdateCrmTenantSettingsCommandHandler
             _currencyExchangeService,
             _capabilityResolver,
             tenantId.Value,
-            ct
+            ct,
+            _idEncryption
         );
     }
 }

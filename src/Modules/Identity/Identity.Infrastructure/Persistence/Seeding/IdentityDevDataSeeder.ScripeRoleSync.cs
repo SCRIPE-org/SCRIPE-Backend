@@ -106,7 +106,7 @@ public partial class IdentityDevDataSeeder
         foreach (var spec in specs)
         {
             var role = rolesByCode[spec.Code];
-            var desiredByPermId = BuildDesiredPermissionsById(spec.Permissions, permByCode);
+            var desiredByPermId = BuildDesiredPermissionsById(spec.Code, spec.Permissions, permByCode);
 
             syncedPermCount += await SyncSingleScripeRolePermissionsAsync(
                 context,
@@ -208,19 +208,62 @@ public partial class IdentityDevDataSeeder
         return changed;
     }
 
-    private static Dictionary<Guid, (string Scope, string FlsJson)> BuildDesiredPermissionsById(
+    private static Dictionary<Guid, (string Scope, string FlsJson, string? RecordScope)> BuildDesiredPermissionsById(
+        string roleCode,
         IReadOnlyDictionary<string, (string Scope, string FlsJson)> specPermissions,
         IReadOnlyDictionary<string, Guid> permByCode
     )
     {
-        var desired = new Dictionary<Guid, (string Scope, string FlsJson)>();
-        foreach (var (code, entry) in specPermissions)
+        var desired = new Dictionary<Guid, (string Scope, string FlsJson, string? RecordScope)>();
+        foreach (var (code, (scope, flsJson)) in specPermissions)
         {
             if (permByCode.TryGetValue(code, out var permId))
             {
-                desired[permId] = entry;
+                var recordScope = ResolveScripeRoleRecordScope(roleCode, code, scope);
+                desired[permId] = (scope, flsJson, recordScope);
             }
         }
         return desired;
+    }
+
+    private static string? ResolveScripeRoleRecordScope(
+        string roleCode,
+        string permissionCode,
+        string scopeOverride
+    )
+    {
+        if (!permissionCode.StartsWith("crm.", StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        if (permissionCode.Equals("crm.leads.triage_unassigned", StringComparison.OrdinalIgnoreCase))
+        {
+            return roleCode.Equals("T_SCRIPE_CRM_MANAGER", StringComparison.OrdinalIgnoreCase)
+                ? "tenant_all"
+                : "unassigned";
+        }
+
+        return roleCode.ToUpperInvariant() switch
+        {
+            "T_SCRIPE_CRM_MANAGER" => "tenant_all",
+            "T_SCRIPE_EXEC_LEAD" => "tenant_all",
+            "T_SCRIPE_AUDITOR" => "tenant_all",
+            "T_SCRIPE_FIN_CTRL" => "tenant_all",
+            "T_SCRIPE_CRM_SALES_REP" =>
+                permissionCode.StartsWith("crm.accounts.", StringComparison.OrdinalIgnoreCase)
+                || permissionCode.StartsWith("crm.contacts.", StringComparison.OrdinalIgnoreCase)
+                || permissionCode.StartsWith("crm.activities.", StringComparison.OrdinalIgnoreCase)
+                    ? "team"
+                    : "own",
+            "T_SCRIPE_CRM_SDR" =>
+                permissionCode.StartsWith("crm.accounts.", StringComparison.OrdinalIgnoreCase)
+                || permissionCode.StartsWith("crm.contacts.", StringComparison.OrdinalIgnoreCase)
+                    ? "team"
+                    : "own",
+            _ => string.Equals(scopeOverride, "own", StringComparison.OrdinalIgnoreCase)
+                ? "own"
+                : "tenant_all",
+        };
     }
 }

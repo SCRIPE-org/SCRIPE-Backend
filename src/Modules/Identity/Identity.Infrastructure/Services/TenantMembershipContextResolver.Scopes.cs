@@ -1,4 +1,5 @@
 using Core.Application.Abstractions;
+using Core.Application.Authorization;
 using Core.Domain.RowLevelSecurity;
 using Core.Infrastructure.RowLevelSecurity;
 using Microsoft.EntityFrameworkCore;
@@ -44,6 +45,7 @@ public sealed partial class TenantMembershipContextResolver
             {
                 r.Id,
                 r.Code,
+                r.IsTenantSuperAdmin,
                 PermissionGrants = r
                     .RolePermissions.Where(rp =>
                         !rp.IsDeleted
@@ -57,7 +59,10 @@ public sealed partial class TenantMembershipContextResolver
                         rp.Permission.Resource,
                         rp.Permission.Action,
                         rp.ScopeOverride,
-                        rp.RestrictedFieldsJson
+                        rp.RestrictedFieldsJson,
+                        rp.RecordScope,
+                        r.Code,
+                        r.IsTenantSuperAdmin
                     ))
                     .ToList(),
             })
@@ -68,19 +73,23 @@ public sealed partial class TenantMembershipContextResolver
             return EmptyContext();
         }
 
-        var (permissions, permissionScopes, restrictedFields) = BuildAllowedSecurityContext(
-            role.PermissionGrants,
-            allowedByPermissionId,
-            groupRestrictions,
-            codeToResource,
-            knownResources
-        );
+        var (permissions, permissionScopes, restrictedFields, permissionRecordScopes, boundGrants) =
+            BuildAllowedSecurityContext(
+                role.PermissionGrants,
+                targetTenantId,
+                allowedByPermissionId,
+                groupRestrictions,
+                codeToResource,
+                knownResources
+            );
 
         return new TenantMembershipSecurityContext(
             [role.Code],
             permissions,
             permissionScopes,
-            restrictedFields
+            restrictedFields,
+            permissionRecordScopes,
+            boundGrants
         );
     }
 
@@ -89,15 +98,20 @@ public sealed partial class TenantMembershipContextResolver
             Array.Empty<string>(),
             new HashSet<string>(StringComparer.OrdinalIgnoreCase),
             new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase),
-            new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase)
+            new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase),
+            new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase),
+            Array.Empty<BoundGrant>()
         );
 
     private static (
         HashSet<string> Permissions,
         Dictionary<string, string> PermissionScopes,
-        Dictionary<string, List<string>> RestrictedFields
+        Dictionary<string, List<string>> RestrictedFields,
+        Dictionary<string, string> PermissionRecordScopes,
+        List<BoundGrant> BoundGrants
     ) BuildAllowedSecurityContext(
         IEnumerable<RolePermissionGrant> grants,
+        Guid targetTenantId,
         IReadOnlyDictionary<Guid, string> allowedByPermissionId,
         IReadOnlyList<KeyValuePair<string, string>> groupRestrictions,
         IReadOnlyDictionary<string, string> codeToResource,
@@ -106,6 +120,10 @@ public sealed partial class TenantMembershipContextResolver
     {
         var permissions = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var winningScopes = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+        var permissionRecordScopes = new Dictionary<string, string>(
+            StringComparer.OrdinalIgnoreCase
+        );
+        var boundGrants = new List<BoundGrant>();
         var flsGrants = new List<RoleFieldRestrictionGrant>();
 
         foreach (var grant in grants)
@@ -128,6 +146,53 @@ public sealed partial class TenantMembershipContextResolver
             var candidate = string.IsNullOrWhiteSpace(grant.ScopeOverride)
                 ? null
                 : grant.ScopeOverride.Trim();
+
+            var recordScope = RecordScopeKind.None;
+            if (RecordScopeNames.TryParse(grant.RecordScope, out var parsedRs))
+            {
+                recordScope = parsedRs;
+            }
+            else if (grant.IsTenantSuperAdmin)
+            {
+                recordScope = RecordScopeKind.TenantAll;
+            }
+            else if (string.Equals(candidate, "own", StringComparison.OrdinalIgnoreCase))
+            {
+                recordScope = RecordScopeKind.Own;
+            }
+
+            if (recordScope != RecordScopeKind.None)
+            {
+                var canonicalRs = RecordScopeNames.ToCanonicalString(recordScope);
+                if (
+                    !permissionRecordScopes.TryGetValue(code, out var existingRsRaw)
+                    || (
+                        RecordScopeNames.TryParse(existingRsRaw, out var existingRs)
+                        && BoundGrantEvaluator.ScopeDominates(recordScope, existingRs)
+                    )
+                )
+                {
+                    permissionRecordScopes[code] = canonicalRs;
+                }
+
+                boundGrants.Add(
+                    new BoundGrant(
+                        ActionCode: code,
+                        TenantBinding: TenantBinding.Membership(targetTenantId),
+                        RecordScope: recordScope,
+                        OrgConstraints: OrgConstraintSet.Unrestricted,
+                        ResourceConstraints: ResourceConstraintSet.Unrestricted,
+                        Provenance: new GrantProvenance(
+                            SourceKind: GrantSourceKind.TenantMembership,
+                            SourceId: grant.RoleId,
+                            SourceLabel: grant.RoleCode ?? "MEMBERSHIP_ROLE",
+                            SourceTenantId: targetTenantId
+                        ),
+                        CeilingApplied: true,
+                        AllowsRestrictedResourceOverride: false
+                    )
+                );
+            }
 
             if (!winningScopes.TryGetValue(code, out var existing))
             {
@@ -162,7 +227,13 @@ public sealed partial class TenantMembershipContextResolver
             knownResources
         );
 
-        return (permissions, permissionScopes, restrictedFields);
+        return (
+            permissions,
+            permissionScopes,
+            restrictedFields,
+            permissionRecordScopes,
+            boundGrants
+        );
     }
 
     private static int ScopeRank(string? scope)
@@ -179,7 +250,7 @@ public sealed partial class TenantMembershipContextResolver
             "own_tenant" => 2,
             "hierarchy" or "context_tenant" => 3,
             "all" or "all_tenants" or "global" => 4,
-            _ => 2,
+            _ => 0,
         };
     }
 
@@ -189,6 +260,9 @@ public sealed partial class TenantMembershipContextResolver
         string Resource,
         string Action,
         string? ScopeOverride,
-        string? RestrictedFieldsJson
+        string? RestrictedFieldsJson,
+        string? RecordScope = null,
+        string? RoleCode = null,
+        bool IsTenantSuperAdmin = false
     );
 }

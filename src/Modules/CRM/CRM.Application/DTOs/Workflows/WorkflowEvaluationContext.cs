@@ -30,5 +30,6 @@ public sealed record WorkflowEvaluationContext(
     Guid? OwnerManagerUserId = null,
     Guid? TeamLeadUserId = null,
     IReadOnlyCollection<string>? ApprovedByRoles = null,
-    string? TransitionId = null
+    string? TransitionId = null,
+    bool IsPipelineManager = false
 );

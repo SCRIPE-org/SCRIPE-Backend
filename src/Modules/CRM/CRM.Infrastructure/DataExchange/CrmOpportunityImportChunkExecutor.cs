@@ -57,6 +57,9 @@ internal static partial class CrmOpportunityImportChunkExecutor
         var tenantPipelines = await db
             .Pipelines.AsNoTracking()
             .Include(p => p.Stages)
+            .Include(p => p.Transitions)
+                .ThenInclude(t => t.Rules)
+            .AsSplitQuery()
             .Where(p => p.TenantId == context.TenantId && !p.IsDeleted)
             .ToListAsync(context.CancellationToken);
         var pipelinesById = tenantPipelines.ToDictionary(p => p.Id);
@@ -268,7 +271,8 @@ internal static partial class CrmOpportunityImportChunkExecutor
                     currency,
                     parsedCloseDate,
                     parsedSolutionFit,
-                    utcNow
+                    utcNow,
+                    currentUser
                 );
                 outcomes.Add(outcome);
             }

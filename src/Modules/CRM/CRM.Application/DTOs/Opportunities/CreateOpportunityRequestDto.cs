@@ -18,5 +18,6 @@ public sealed record CreateOpportunityRequestDto(
     string? OwnerUserId = null,
     string? OwnerTeamId = null,
     string? DirectCreateSource = null,
-    string? DirectCreateRationale = null
+    string? DirectCreateRationale = null,
+    string? PipelineId = null
 );

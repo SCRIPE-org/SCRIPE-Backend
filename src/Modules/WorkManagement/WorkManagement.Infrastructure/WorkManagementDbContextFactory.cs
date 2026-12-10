@@ -1,4 +1,4 @@
-﻿using Core.Infrastructure.Database;
+using Core.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 using Microsoft.Extensions.Configuration;
@@ -73,7 +73,7 @@ public abstract class BaseWorkManagementDbContextFactory<TContext>
             ) ?? "";
         }
 
-        var connectionString = databaseOptions.GetConnectionString("WorkManagement");
+        var connectionString = databaseOptions.GetMigrationConnectionString("WorkManagement");
 
         if (string.IsNullOrEmpty(connectionString))
         {
@@ -89,6 +89,7 @@ public abstract class BaseWorkManagementDbContextFactory<TContext>
         {
             Provider = ProviderName,
             ConnectionString = connectionString,
+            MigrationConnectionString = connectionString,
             Schema = databaseOptions.GetSchema("WorkManagement"),
             EnableRetryOnFailure = databaseOptions.EnableRetryOnFailure,
             MaxRetryCount = databaseOptions.MaxRetryCount,

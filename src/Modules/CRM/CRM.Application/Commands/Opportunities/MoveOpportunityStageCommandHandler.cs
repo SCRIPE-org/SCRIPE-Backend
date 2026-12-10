@@ -39,6 +39,12 @@ public sealed partial class MoveOpportunityStageCommandHandler
     private readonly ICrmContactPartyRefRepository? _contactPartyRefRepository;
     private readonly ICrmTenantUserLookupReader? _tenantUserLookupReader;
     private readonly ICrmFollowUpTaskService? _followUpTaskService;
+    private readonly ICrmSettingsRepository? _settingsRepository;
+    private readonly ICrmApprovalDecisionRepository? _approvalRepository;
+    private readonly IStaffReader? _staffReader;
+    private readonly ITeamMembershipReader? _teamMembershipReader;
+    private readonly INotificationService? _notificationService;
+    private readonly ICatalogQuoteLookupReader? _catalogQuoteLookupReader;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="MoveOpportunityStageCommandHandler"/> class.
@@ -58,7 +64,7 @@ public sealed partial class MoveOpportunityStageCommandHandler
         ICrmPartyReadService? partyReadService = null,
         ICrmContactPartyRefRepository? contactPartyRefRepository = null,
         ICrmTenantUserLookupReader? tenantUserLookupReader = null,
-        ICrmFollowUpTaskService? followUpTaskService = null
+        CrmStageGovernanceDependencies? governanceDependencies = null
     )
     {
         _opportunityRepository = opportunityRepository;
@@ -75,7 +81,13 @@ public sealed partial class MoveOpportunityStageCommandHandler
         _partyReadService = partyReadService;
         _contactPartyRefRepository = contactPartyRefRepository;
         _tenantUserLookupReader = tenantUserLookupReader;
-        _followUpTaskService = followUpTaskService;
+        _followUpTaskService = governanceDependencies?.FollowUpTaskService;
+        _settingsRepository = governanceDependencies?.SettingsRepository;
+        _approvalRepository = governanceDependencies?.ApprovalDecisionRepository;
+        _staffReader = governanceDependencies?.StaffReader;
+        _teamMembershipReader = governanceDependencies?.TeamMembershipReader;
+        _notificationService = governanceDependencies?.NotificationService;
+        _catalogQuoteLookupReader = governanceDependencies?.CatalogQuoteLookupReader;
     }
 
     /// <summary>
@@ -165,17 +177,18 @@ public sealed partial class MoveOpportunityStageCommandHandler
             return Error.NotFound("NotFound", "Opportunity was not found.");
         }
 
-        var canView = await _visibilityPolicy.CanViewRecordAsync(
+        var canStage = await _visibilityPolicy.CanPerformActionOnRecordAsync(
             opportunity,
             tenantId.Value,
             callerUserId.Value,
             Array.Empty<Guid>(),
             DateTime.UtcNow,
+            ["crm.opportunities.stage"],
             CrmGrantEntityType.Opportunity,
             ct
         );
 
-        if (!canView)
+        if (!canStage)
         {
             return Error.NotFound("NotFound", "Opportunity was not found.");
         }
@@ -231,39 +244,21 @@ public sealed partial class MoveOpportunityStageCommandHandler
         }
 
         var hasConfiguredTransitions = WorkflowPipelineMapper.HasConfiguredTransitions(pipeline);
-        var dealContactRoles = await _opportunityRepository.GetContactRolesAsync(
-            opportunity.Id,
-            ct
-        );
-        var gateError = ValidateStageExitGates(
+        var gateError = await EvaluateStageExitGatesWithTenantSettingsAsync(
+            tenantId.Value,
             opportunity,
             stages,
             currentStage,
             targetStage,
             hasConfiguredTransitions,
-            hasDealContactRole: dealContactRoles.Count > 0
+            ct
         );
         if (gateError is not null)
         {
             return gateError;
         }
 
-        var userProvidedReason = !string.IsNullOrWhiteSpace(request.Reason)
-            ? request.Reason.Trim()
-            : (
-                !string.IsNullOrWhiteSpace(request.StageTransitionNote)
-                    ? request.StageTransitionNote.Trim()
-                    : (
-                        !string.IsNullOrWhiteSpace(request.CloseNotes)
-                            ? request.CloseNotes.Trim()
-                            : (
-                                !string.IsNullOrWhiteSpace(request.LossReasonCode)
-                                    ? request.LossReasonCode.Trim()
-                                    : null
-                            )
-                    )
-            );
-
+        var userProvidedReason = ResolveUserProvidedReason(request);
         var effectiveReason = userProvidedReason ?? "Moved stage via Kanban drag-and-drop";
 
         var (transitionError, transitionKind, usedOverride, evalResult) =
@@ -293,6 +288,7 @@ public sealed partial class MoveOpportunityStageCommandHandler
         var utcNow = DateTime.UtcNow;
         var fromStatus = opportunity.Status;
 
+        var postCommitActions = new List<Func<CancellationToken, Task>>();
         var executionError = await ExecuteStageChangeAndPostActionsAsync(
             opportunity,
             pipeline,
@@ -309,6 +305,7 @@ public sealed partial class MoveOpportunityStageCommandHandler
             tenantId.Value,
             callerUserId.Value,
             utcNow,
+            postCommitActions,
             ct
         );
 
@@ -317,7 +314,7 @@ public sealed partial class MoveOpportunityStageCommandHandler
             return executionError;
         }
 
-        return await FinalizeOpportunityResponseAsync(
+        var finalized = await FinalizeOpportunityResponseAsync(
             opportunity,
             opportunityId,
             tenantId.Value,
@@ -327,5 +324,15 @@ public sealed partial class MoveOpportunityStageCommandHandler
             utcNow,
             ct
         );
+
+        if (finalized.IsSuccess && !finalized.Value.IsReplay)
+        {
+            foreach (var postAction in postCommitActions)
+            {
+                await postAction(ct);
+            }
+        }
+
+        return finalized;
     }
 }

@@ -1,4 +1,4 @@
-﻿using Core.Infrastructure.Database;
+using Core.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 using Microsoft.Extensions.Configuration;
@@ -78,10 +78,10 @@ public abstract class BaseVenueDbContextFactory<TContext> : IDesignTimeDbContext
             ) ?? "";
         }
 
-        var connectionString = databaseOptions.GetConnectionString("Venue");
+        var connectionString = databaseOptions.GetMigrationConnectionString("Venue");
         if (string.IsNullOrEmpty(connectionString))
         {
-            connectionString = databaseOptions.GetConnectionString("FacilityOperations");
+            connectionString = databaseOptions.GetMigrationConnectionString("FacilityOperations");
         }
 
         if (string.IsNullOrEmpty(connectionString))
@@ -98,6 +98,7 @@ public abstract class BaseVenueDbContextFactory<TContext> : IDesignTimeDbContext
         {
             Provider = ProviderName,
             ConnectionString = connectionString,
+            MigrationConnectionString = connectionString,
             Schema = databaseOptions.GetSchema("Venue")
                 ?? databaseOptions.GetSchema("FacilityOperations"),
             EnableRetryOnFailure = databaseOptions.EnableRetryOnFailure,

@@ -186,6 +186,12 @@ public class TenantContextMiddleware
                     context.Items[TenantContextRequestItemKeys.EffectiveRestrictedFields] =
                         membershipSecurity.RestrictedFields
                         ?? new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+                    context.Items[TenantContextRequestItemKeys.EffectivePermissionRecordScopes] =
+                        membershipSecurity.PermissionRecordScopes
+                        ?? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                    context.Items[TenantContextRequestItemKeys.EffectiveBoundGrants] =
+                        membershipSecurity.BoundGrants
+                        ?? Array.Empty<Core.Application.Authorization.BoundGrant>();
                     await _next(context);
                     return;
                 }
@@ -214,6 +220,8 @@ public class TenantContextMiddleware
         context.Items.Remove(TenantContextRequestItemKeys.EffectivePermissions);
         context.Items.Remove(TenantContextRequestItemKeys.EffectivePermissionScopes);
         context.Items.Remove(TenantContextRequestItemKeys.EffectiveRestrictedFields);
+        context.Items.Remove(TenantContextRequestItemKeys.EffectivePermissionRecordScopes);
+        context.Items.Remove(TenantContextRequestItemKeys.EffectiveBoundGrants);
     }
 
     private static async Task<bool> IsDrillDownPermittedAsync(

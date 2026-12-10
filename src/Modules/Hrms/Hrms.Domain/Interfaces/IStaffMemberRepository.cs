@@ -185,4 +185,14 @@ public interface IStaffMemberRepository : IRepository<StaffMember, Guid>
         Task.FromResult<(IReadOnlyList<StaffMember> Items, int TotalCount)>(
             (Array.Empty<StaffMember>(), 0)
         );
+
+    /// <summary>
+    /// Returns true if another non-deleted staff member in the same tenant already references <paramref name="identityUserId"/>.
+    /// </summary>
+    Task<bool> ExistsByIdentityUserIdAsync(
+        Guid tenantId,
+        Guid identityUserId,
+        Guid? excludeStaffMemberId = null,
+        CancellationToken ct = default
+    ) => Task.FromResult(false);
 }

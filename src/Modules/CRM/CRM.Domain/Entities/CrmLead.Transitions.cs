@@ -6,7 +6,7 @@ namespace CRM.Domain.Entities;
 /// <summary>
 /// Workflow stage movement and stage transitions for <see cref="CrmLead"/>.
 /// </summary>
-public partial class CrmLead : AuditableEntity<Guid>
+public partial class CrmLead : AggregateRoot<Guid>
 {
     /// <summary>
     /// Transitions a non-converted lead to the requested active status.

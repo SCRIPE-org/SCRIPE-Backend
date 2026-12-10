@@ -105,7 +105,7 @@ public sealed class GetAccountByIdQueryHandler
             tenantId.Value,
             callerUserId.Value,
             DateTime.UtcNow,
-            null,
+            CrmGrantEntityType.Account,
             ct
         );
 
@@ -119,9 +119,9 @@ public sealed class GetAccountByIdQueryHandler
             )
         )
         {
-            return Error.Forbidden(
-                "CRM_ACCOUNT_ACCESS_DENIED",
-                "You do not have permission to view this account under record scoping rules."
+            return Error.NotFound(
+                "CRM_ACCOUNT_NOT_FOUND",
+                "The specified commercial account does not exist."
             );
         }
 

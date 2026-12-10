@@ -43,12 +43,25 @@ public partial class IdentityDevDataSeeder
         }
 
         // Assign all tenant-eligible permissions to Tenant Super Admin role (idempotently)
-        var existingSuperRolePermIds = await context
+        var existingSuperRolePerms = await context
             .RolePermissions.IgnoreQueryFilters()
             .Where(rp => rp.RoleId == superRole.Id)
-            .Select(rp => rp.PermissionId)
             .ToListAsync(ct);
-        var existingSuperRolePermSet = existingSuperRolePermIds.ToHashSet();
+        var existingSuperRolePermSet = existingSuperRolePerms.Select(rp => rp.PermissionId).ToHashSet();
+
+        var backfilledSuperScope = false;
+        foreach (var rp in existingSuperRolePerms)
+        {
+            if (string.IsNullOrWhiteSpace(rp.RecordScope))
+            {
+                rp.RecordScope = "tenant_all";
+                backfilledSuperScope = true;
+            }
+        }
+        if (backfilledSuperScope)
+        {
+            await context.SaveChangesAsync(ct);
+        }
 
         var missingSuperRolePerms = tenantEligiblePerms
             .Where(p => !existingSuperRolePermSet.Contains(p.Id))
@@ -60,6 +73,7 @@ public partial class IdentityDevDataSeeder
                 RoleId = superRole.Id,
                 PermissionId = p.Id,
                 ScopeOverride = "own_tenant",
+                RecordScope = "tenant_all",
                 RestrictedFieldsJson = "[]",
                 IsActive = true,
                 CreatedAt = DateTime.UtcNow.AddMonths(-10),

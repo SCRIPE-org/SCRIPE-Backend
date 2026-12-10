@@ -25,7 +25,7 @@ namespace API.Controllers.CRM;
 [Resource("crm.leads")]
 [Authorize]
 [EnableRateLimiting("per-user")]
-public class LeadsController : ControllerBase
+public partial class LeadsController : ControllerBase
 {
     private readonly ISender _mediator;
 
@@ -49,6 +49,9 @@ public class LeadsController : ControllerBase
         [FromQuery] LeadStatus? status = null,
         [FromQuery] string? sortBy = null,
         [FromQuery] string? sortDirection = null,
+        [FromQuery] string? scope = null,
+        [FromQuery] string? ownerUserId = null,
+        [FromQuery] string? ownerTeamId = null,
         CancellationToken ct = default
     )
     {
@@ -60,7 +63,10 @@ public class LeadsController : ControllerBase
                 Search: search,
                 Status: status,
                 SortBy: sortBy,
-                SortDirection: sortDirection
+                SortDirection: sortDirection,
+                Scope: scope,
+                OwnerUserId: ownerUserId,
+                OwnerTeamId: ownerTeamId
             ),
             ct
         );
@@ -254,40 +260,5 @@ public class LeadsController : ControllerBase
         return this.ToIdempotentCreatedResult(result, dto =>
             dto.Lead.IsReplay || dto.Opportunity.IsReplay
         );
-    }
-
-    /// <summary>
-    /// Moves a CRM Lead across dynamic 2..N workflow stages (`SCRIPE-752`), evaluating exit gates and 4-category workflow rules.
-    /// </summary>
-    [HttpPost("{id}/move-stage")]
-    [PermissionRequired("crm.leads.update")]
-    public async Task<IActionResult> MoveLeadStage(
-        string id,
-        [FromBody] MoveLeadStageRequestDto request,
-        CancellationToken ct = default
-    )
-    {
-        var command = new MoveLeadStageCommand(
-            LeadId: id,
-            TargetStageKey: request.TargetStageKey,
-            Reason: request.Reason,
-            AuditNote: request.AuditNote,
-            QualificationNotes: request.QualificationNotes,
-            DisqualificationReasonCode: request.DisqualificationReasonCode,
-            ExpectedRowVersion: request.ExpectedRowVersion,
-            CustomFields: request.CustomFields,
-            PartyId: request.PartyId,
-            AccountId: request.AccountId,
-            EstimatedValue: request.EstimatedValue,
-            Currency: request.Currency,
-            ConvertDealTitle: request.ConvertDealTitle,
-            TargetDealPipelineId: request.TargetDealPipelineId,
-            TransitionId: request.TransitionId,
-            ContactId: request.ContactId,
-            OwnerUserId: request.OwnerUserId,
-            NextStepSummary: request.NextStepSummary
-        );
-        var result = await _mediator.Send(command, ct);
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 }

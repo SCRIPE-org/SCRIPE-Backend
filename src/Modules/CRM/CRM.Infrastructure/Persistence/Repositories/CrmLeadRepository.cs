@@ -187,4 +187,35 @@ public class CrmLeadRepository : Repository<CrmLead, Guid>, ICrmLeadRepository
             .Where(x => x.CreatedAt >= todayUtc)
             .CountAsync(ct);
     }
+
+    public async Task<CrmLeadFunnelAggregate?> GetScopedFunnelAggregateAsync(
+        Expression<Func<CrmLead, bool>> visibilityFilter,
+        CancellationToken ct = default
+    )
+    {
+        var grouped = await _context
+            .Leads.AsNoTracking()
+            .Where(new NotDeletedSpec<CrmLead>())
+            .Where(visibilityFilter)
+            .GroupBy(x => x.Status)
+            .Select(g => new { Status = g.Key, Count = g.Count() })
+            .ToListAsync(ct);
+
+        var counts = grouped.ToDictionary(g => g.Status, g => g.Count);
+        var newCount = counts.GetValueOrDefault(LeadStatus.New);
+        var workingCount = counts.GetValueOrDefault(LeadStatus.Working);
+        var qualifiedCount = counts.GetValueOrDefault(LeadStatus.Qualified);
+        var convertedCount = counts.GetValueOrDefault(LeadStatus.Converted);
+        var disqualifiedCount = counts.GetValueOrDefault(LeadStatus.Disqualified);
+        var total = newCount + workingCount + qualifiedCount + convertedCount + disqualifiedCount;
+
+        return new CrmLeadFunnelAggregate(
+            total,
+            newCount,
+            workingCount,
+            qualifiedCount,
+            convertedCount,
+            disqualifiedCount
+        );
+    }
 }

@@ -158,6 +158,7 @@ public static partial class PermissionSeeder
                             RoleId = grant.RoleId,
                             PermissionId = target.Id,
                             ScopeOverride = grant.ScopeOverride,
+                            RecordScope = grant.RecordScope,
                             RestrictedFieldsJson = grant.RestrictedFieldsJson,
                             IsActive = grant.IsActive,
                             CreatedAt = now,

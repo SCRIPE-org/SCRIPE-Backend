@@ -40,6 +40,12 @@ public sealed partial class MoveLeadStageCommandHandler
     private readonly Core.Application.Abstractions.Crm.ICrmTenantUserLookupReader? _tenantUserLookupReader;
     private readonly Core.Application.Abstractions.Crm.ICrmPartyWriteFacade? _partyWriteFacade;
     private readonly ICrmSalesActivityRepository? _activityRepository;
+    private readonly ICrmSettingsRepository? _settingsRepository;
+    private readonly IStaffReader? _staffReader;
+    private readonly ITeamMembershipReader? _teamMembershipReader;
+    private readonly INotificationService? _notificationService;
+    private readonly ICatalogQuoteLookupReader? _catalogQuoteLookupReader;
+    private readonly ICrmFollowUpTaskService? _followUpTaskService;
 
     public MoveLeadStageCommandHandler(
         ICrmLeadRepository leadRepository,
@@ -55,8 +61,8 @@ public sealed partial class MoveLeadStageCommandHandler
         ICrmRecordVisibilityPolicy? visibilityPolicy = null,
         ICrmContactPartyRefRepository? contactPartyRefRepository = null,
         Core.Application.Abstractions.Crm.ICrmTenantUserLookupReader? tenantUserLookupReader = null,
-        Core.Application.Abstractions.Crm.ICrmPartyWriteFacade? partyWriteFacade = null,
-        ICrmSalesActivityRepository? activityRepository = null
+        ICrmSalesActivityRepository? activityRepository = null,
+        CrmStageGovernanceDependencies? governanceDependencies = null
     )
     {
         _leadRepository = leadRepository;
@@ -72,8 +78,14 @@ public sealed partial class MoveLeadStageCommandHandler
         _visibilityPolicy = visibilityPolicy;
         _contactPartyRefRepository = contactPartyRefRepository;
         _tenantUserLookupReader = tenantUserLookupReader;
-        _partyWriteFacade = partyWriteFacade;
+        _partyWriteFacade = governanceDependencies?.PartyWriteFacade;
         _activityRepository = activityRepository;
+        _settingsRepository = governanceDependencies?.SettingsRepository;
+        _staffReader = governanceDependencies?.StaffReader;
+        _teamMembershipReader = governanceDependencies?.TeamMembershipReader;
+        _notificationService = governanceDependencies?.NotificationService;
+        _catalogQuoteLookupReader = governanceDependencies?.CatalogQuoteLookupReader;
+        _followUpTaskService = governanceDependencies?.FollowUpTaskService;
     }
 
     public async Task<Result<CrmLeadDto>> Handle(MoveLeadStageCommand request, CancellationToken ct)
@@ -89,7 +101,6 @@ public sealed partial class MoveLeadStageCommandHandler
             !_currentUser.IsSystemProtectedAdmin
             && !_currentUser.HasPermission("crm.leads.update")
             && !_currentUser.HasPermission("crm.leads.qualify")
-            && !_currentUser.HasPermission("crm.leads.convert")
         )
         {
             return Error.Forbidden(
@@ -118,16 +129,17 @@ public sealed partial class MoveLeadStageCommandHandler
 
         if (_visibilityPolicy is not null && _currentUser.Id.HasValue)
         {
-            var canView = await _visibilityPolicy.CanViewRecordAsync(
+            var canStage = await _visibilityPolicy.CanPerformActionOnRecordAsync(
                 lead,
                 tenantId.Value,
                 _currentUser.Id.Value,
                 Array.Empty<Guid>(),
                 DateTime.UtcNow,
+                ["crm.leads.update", "crm.leads.qualify"],
                 CrmGrantEntityType.Lead,
                 ct
             );
-            if (!canView)
+            if (!canStage)
             {
                 return Error.NotFound("NotFound", "Lead was not found.");
             }
@@ -285,12 +297,16 @@ public sealed partial class MoveLeadStageCommandHandler
             triggersDealConversion: triggersDealConversion
         );
 
+        var postCommitActions = new List<Func<CancellationToken, Task>>();
         await ExecuteLeadPostActionsAsync(
             lead,
+            pipeline,
+            currentStageKey,
             targetStage,
             workflowEvaluation,
             tenantId.Value,
             _currentUser.Id ?? Guid.Empty,
+            postCommitActions,
             ct
         );
 
@@ -298,6 +314,11 @@ public sealed partial class MoveLeadStageCommandHandler
         lead.ModifiedAt = DateTime.UtcNow;
 
         await _unitOfWork.SaveChangesAsync(ct);
+
+        foreach (var postAction in postCommitActions)
+        {
+            await postAction(ct);
+        }
 
         return await MapUpdatedLeadDtoAsync(lead, tenantId.Value, triggersDealConversion, ct);
     }

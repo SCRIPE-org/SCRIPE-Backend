@@ -30,4 +30,9 @@ public enum OperationalScopeTargetKind
     /// Organization branch target within the tenant hierarchy.
     /// </summary>
     Branch = 4,
+
+    /// <summary>
+    /// Organizational department target within the tenant hierarchy (Option D Axis 3).
+    /// </summary>
+    Department = 5,
 }

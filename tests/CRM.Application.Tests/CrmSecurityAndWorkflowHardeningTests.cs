@@ -2927,7 +2927,7 @@ public sealed class CrmSecurityAndWorkflowHardeningTests
             accountPartyRefRepository: accountRepo,
             visibilityPolicy: visibility,
             contactPartyRefRepository: contactRepo,
-            partyWriteFacade: partyWrite
+            governanceDependencies: new CrmStageGovernanceDependencies(partyWriteFacade: partyWrite)
         );
 
         var moveLeadRes = await moveLeadHandler.Handle(

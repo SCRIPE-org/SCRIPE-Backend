@@ -56,6 +56,9 @@ public sealed class GetPermissionsQueryHandler
                 permission with
                 {
                     Id = _idEncryption.Encrypt(Guid.Parse(permission.Id)),
+                    SupportedRecordScopes = _permissionCatalog
+                        ?.GetByCode(permission.Code)
+                        ?.SupportedRecordScopes,
                 }
             )
             .ToList();

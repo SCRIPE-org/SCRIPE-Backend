@@ -15,5 +15,6 @@ public sealed record PermissionResponse(
     string? NameAr,
     string? Category,
     int DisplayOrder,
-    bool PlatformOnly = false
+    bool PlatformOnly = false,
+    IReadOnlyList<string>? SupportedRecordScopes = null
 );

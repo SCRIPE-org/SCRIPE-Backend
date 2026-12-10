@@ -15,6 +15,7 @@ public class ScopeGrantConfiguration : IEntityTypeConfiguration<ScopeGrant>
         builder.HasKey(g => g.Id);
 
         builder.Property(g => g.Scope).IsRequired().HasMaxLength(50);
+        builder.Property(g => g.RecordScope).HasMaxLength(32);
         builder.Property(g => g.Reason).HasMaxLength(500);
 
         builder.HasIndex(g => new
@@ -25,6 +26,7 @@ public class ScopeGrantConfiguration : IEntityTypeConfiguration<ScopeGrant>
         });
         builder.HasIndex(g => g.AdminId);
         builder.HasIndex(g => g.TenantId).HasDatabaseName("IX_scope_grants_tenant_id");
+        builder.HasIndex(g => g.DelegationId);
         builder.HasIndex(g => g.ExpiresAt);
         builder.HasIndex(g => g.IsDeleted);
 

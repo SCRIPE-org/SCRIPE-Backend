@@ -18,12 +18,13 @@ public partial class IdentityDevDataSeeder
             crm.activities.view crm.communications.send crm.contacts.create
             crm.contacts.export crm.contacts.import crm.contacts.read crm.contacts.update
             crm.contacts.view crm.leads.create crm.leads.export crm.leads.import
-            crm.leads.qualify crm.leads.read crm.leads.update crm.leads.view
+            crm.leads.qualify crm.leads.read crm.leads.triage_unassigned crm.leads.update crm.leads.view
             crm.opportunities.close crm.opportunities.create crm.opportunities.export
             crm.opportunities.import crm.opportunities.read crm.opportunities.reopen
             crm.opportunities.stage crm.opportunities.stage.override crm.opportunities.update
             crm.opportunities.view crm.overview.read crm.pipelines.manage crm.pipelines.read
-            crm.records.assign crm.reports.export crm.reports.read crm.roles.manage_scoped
+            crm.records.assign crm.reports.export crm.reports.read crm.grants.manage
+            crm.approvals.decide crm.fulfillment.request
             crm.settings.manage crm.workflow_roles.manage
             """,
             (
@@ -70,7 +71,7 @@ public partial class IdentityDevDataSeeder
             catalog-pricing.retire-offering.manage catalog-pricing.set-price-rule.manage
             catalog-pricing.snapshot-price.manage catalog-pricing.validate-eligibility.view
             catalog-pricing.view-commercials.view contact-points.view crm.accounts.read
-            crm.opportunities.read crm.opportunities.stage.override crm.overview.read
+            crm.approvals.decide crm.opportunities.read crm.overview.read
             crm.reports.export crm.reports.read dashboard.view datatransfer.jobs.view
             datatransfer.presets.view emails.view facilities.view
             finance.payment-allocations.update finance.payments.create finance.payments.view
@@ -112,7 +113,7 @@ public partial class IdentityDevDataSeeder
             crm.activities.followup crm.activities.read crm.activities.view
             crm.communications.send crm.contacts.create crm.contacts.read crm.contacts.update
             crm.contacts.view crm.leads.create crm.leads.qualify crm.leads.read
-            crm.leads.update crm.leads.view crm.overview.read crm.pipelines.read
+            crm.leads.triage_unassigned crm.leads.update crm.leads.view crm.overview.read crm.pipelines.read
             crm.reports.read dashboard.view emails.create emails.view
             identity_context.devices_manage identity_context.scopes_manage
             identity_context.scopes_view identity_context.switch medias.view
@@ -166,7 +167,7 @@ public partial class IdentityDevDataSeeder
             crm.activities.create crm.activities.followup crm.activities.read
             crm.activities.view crm.communications.send crm.contacts.create crm.contacts.read
             crm.contacts.update crm.contacts.view crm.leads.create crm.leads.qualify
-            crm.leads.read crm.leads.update crm.leads.view crm.overview.read
+            crm.leads.read crm.leads.triage_unassigned crm.leads.update crm.leads.view crm.overview.read
             crm.pipelines.read dashboard.view identity_context.devices_manage
             identity_context.scopes_manage identity_context.scopes_view
             identity_context.switch notifications.view parties.create parties.view

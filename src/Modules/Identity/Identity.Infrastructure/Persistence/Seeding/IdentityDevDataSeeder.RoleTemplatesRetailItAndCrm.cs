@@ -75,36 +75,7 @@ public partial class IdentityDevDataSeeder
                     p.Resource.Contains("integration", StringComparison.OrdinalIgnoreCase)
                     || p.Resource.Contains("webhook", StringComparison.OrdinalIgnoreCase)
             ),
-            // Commercial & CRM Operations
-            (
-                "CRM_MANAGER",
-                "Commercial CRM Manager",
-                "مدير علاقات العملاء والمبيعات",
-                "Manages end-to-end commercial pipeline, leads, opportunities, deals, stage overrides, and pipeline structures",
-                "إدارة خطوط المبيعات والفرص البيعية وتجاوز المراحل وإعدادات نظام العملاء",
-                p =>
-                    p.Resource.StartsWith("crm.", StringComparison.OrdinalIgnoreCase)
-                    || p.Resource == "workspaces.crm.access"
-            ),
-            (
-                "CRM_SALES_REP",
-                "Commercial Sales Representative",
-                "مندوب المبيعات والفرص التجارية",
-                "Manages leads, commercial accounts, contacts, and opportunities with stage progression without stage override or pipeline management privileges",
-                "متابعة العملاء والفرص البيعية وتحديث المراحل دون صلاحية التجاوز أو تعديل خطوط البيع",
-                p =>
-                    (
-                        p.Resource.StartsWith("crm.", StringComparison.OrdinalIgnoreCase)
-                        || p.Resource == "workspaces.crm.access"
-                    )
-                    && !p.Resource.Equals("crm.settings", StringComparison.OrdinalIgnoreCase)
-                    && !(p.Resource == "crm.pipelines" && p.Action == "manage")
-                    && !(
-                        p.Resource == "crm.opportunities"
-                        && (p.Action == "stage.override" || p.Action == "reopen")
-                    )
-                    && !(p.Resource == "crm.reports" && p.Action == "export")
-            ),
+            // Commercial & CRM templates are defined in IdentityDevDataSeeder.RoleTemplatesCrm.cs
             (
                 "HR_MGR",
                 "HR & Workforce Operations Manager",

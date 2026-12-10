@@ -40,6 +40,7 @@ public abstract class OrganizationCoreDbContext : BaseDbContext
     public DbSet<Site> Sites => Set<Site>();
     public DbSet<Department> Departments => Set<Department>();
     public DbSet<Team> Teams => Set<Team>();
+    public DbSet<TeamMembership> TeamMemberships => Set<TeamMembership>();
 
     public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
     {

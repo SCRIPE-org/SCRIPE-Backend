@@ -89,11 +89,35 @@ public static partial class CrmGovernanceCatalog
                 "إدارة أدوار خطوط البيع ومسارات العمل",
                 "Governance"
             ),
+            new(
+                "crm.leads.triage_unassigned",
+                "Triage & Claim Unassigned Leads",
+                "فرز واستلام العملاء المحتملين غير المعينين",
+                "Leads"
+            ),
             new("crm.settings.manage", "Manage CRM Settings", "إدارة إعدادات CRM", "Governance"),
             new(
-                "crm.roles.manage_scoped",
-                "Manage Scoped CRM Roles",
-                "إدارة أدوار المبيعات المخصصة",
+                "crm.grants.manage",
+                "Manage CRM Access Grants",
+                "إدارة منح وصول CRM",
+                "Governance"
+            ),
+            new(
+                "crm.approvals.decide",
+                "Decide Commercial Approvals",
+                "البت في الاعتمادات التجارية",
+                "Governance"
+            ),
+            new(
+                "crm.fulfillment.request",
+                "Request Deal Fulfillment",
+                "طلب تسليم الصفقة",
+                "Governance"
+            ),
+            new(
+                "crm.pipelines.restricted.override",
+                "Restricted Pipeline Override",
+                "تجاوز خطوط البيع المقيدة",
                 "Governance"
             ),
             new(

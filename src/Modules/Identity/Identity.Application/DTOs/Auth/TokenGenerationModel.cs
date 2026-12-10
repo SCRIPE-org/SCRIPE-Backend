@@ -1,3 +1,5 @@
+using Core.Application.Authorization;
+
 namespace Identity.Application.DTOs.Auth;
 
 /// <summary>
@@ -11,5 +13,7 @@ public sealed record TokenGenerationModel(
     string? HierarchyPath,
     Dictionary<string, List<string>> RestrictedFields,
     Dictionary<string, string> PermissionScopes,
-    bool IsSystemProtectedAdmin
+    bool IsSystemProtectedAdmin,
+    Dictionary<string, string>? PermissionRecordScopes = null,
+    IReadOnlyList<BoundGrant>? BoundGrants = null
 );

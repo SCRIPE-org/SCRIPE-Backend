@@ -29,13 +29,14 @@ public class DataScopeService : IDataScopeService
         CancellationToken ct = default
     )
     {
-        var (scope, _) = await ResolveEffectiveScopeInternalAsync(permissionCode, ct);
+        var (scope, _, _) = await ResolveEffectiveScopeInternalAsync(permissionCode, ct);
         return scope;
     }
 
     private async Task<(
         string Scope,
-        bool FromActiveScopeGrant
+        bool FromActiveScopeGrant,
+        bool IsDeniedInContext
     )> ResolveEffectiveScopeInternalAsync(string permissionCode, CancellationToken ct)
     {
         // Priority 1: Drill-down context ALWAYS wins.
@@ -43,13 +44,13 @@ public class DataScopeService : IDataScopeService
         // regardless of their own scope overrides or super admin status.
         if (_currentUser.ContextTenantId.HasValue)
         {
-            var contextScope = _currentUser.HasPermissionForTenant(
+            var hasContextPerm = _currentUser.HasPermissionForTenant(
                 permissionCode,
                 _currentUser.ContextTenantId.Value
-            )
-                ? DataScope.ContextTenant
-                : DataScope.Own;
-            return (contextScope, false);
+            );
+            return hasContextPerm
+                ? (DataScope.ContextTenant, false, false)
+                : (DataScope.Own, false, true);
         }
 
         // Priority 2 (Wave 2A-02): ad-hoc ScopeGrant override, if one is active for this admin
@@ -76,7 +77,7 @@ public class DataScopeService : IDataScopeService
                 )
             )
             {
-                return (NormalizeScope(grantedScope.Scope), true);
+                return (NormalizeScope(grantedScope.Scope), true, false);
             }
         }
 
@@ -84,13 +85,13 @@ public class DataScopeService : IDataScopeService
         if (_currentUser.PermissionScopes.TryGetValue(permissionCode, out var scopeOverride))
         {
             // Normalize scope alias for backward compatibility
-            return (NormalizeScope(scopeOverride), false);
+            return (NormalizeScope(scopeOverride), false, false);
         }
 
         // Priority 4: System protected admin always has all_tenants scope
         if (_currentUser.IsSystemProtectedAdmin)
         {
-            return (DataScope.AllTenants, false);
+            return (DataScope.AllTenants, false, false);
         }
 
         // Priority 5: Check if user has hierarchy access via their claims
@@ -99,19 +100,19 @@ public class DataScopeService : IDataScopeService
             && !string.IsNullOrEmpty(_currentUser.TenantHierarchyPath)
         )
         {
-            return (DataScope.Hierarchy, false);
+            return (DataScope.Hierarchy, false, false);
         }
 
         // Default: own tenant scope
         if (_currentUser.TenantId.HasValue)
         {
-            return (DataScope.OwnTenant, false);
+            return (DataScope.OwnTenant, false, false);
         }
 
         // A tenantless principal is not automatically a platform-wide principal.
         // Only the system-protected admin or an explicit active ScopeGrant receives unrestricted tenant scope.
         // ResolveAllTenantsAsync returns an empty set for other tenantless callers.
-        return (DataScope.OwnTenant, false);
+        return (DataScope.OwnTenant, false, false);
     }
 
     public bool CanAccessScope(string requiredScope)
@@ -140,10 +141,13 @@ public class DataScopeService : IDataScopeService
         CancellationToken ct = default
     )
     {
-        var (scope, fromActiveScopeGrant) = await ResolveEffectiveScopeInternalAsync(
-            permissionCode,
-            ct
-        );
+        var (scope, fromActiveScopeGrant, isDeniedInContext) =
+            await ResolveEffectiveScopeInternalAsync(permissionCode, ct);
+
+        if (isDeniedInContext)
+        {
+            return Array.Empty<Guid>();
+        }
 
         return scope switch
         {
@@ -151,7 +155,9 @@ public class DataScopeService : IDataScopeService
             DataScope.ContextTenant when _currentUser.ContextTenantId.HasValue =>
                 await GetContextTenantWithChildrenAsync(ct),
             DataScope.Hierarchy => await GetHierarchyTenantIdsAsync(ct),
-            DataScope.OwnTenant when _currentUser.TenantId.HasValue => new[]
+            // Option D Axis 1 vs Axis 2 separation: legacy ScopeOverride="own" restricts intra-tenant
+            // record visibility (Axis 2), NEVER inter-tenant reachability for a valid tenant principal.
+            DataScope.OwnTenant or DataScope.Own when _currentUser.TenantId.HasValue => new[]
             {
                 _currentUser.TenantId.Value,
             },

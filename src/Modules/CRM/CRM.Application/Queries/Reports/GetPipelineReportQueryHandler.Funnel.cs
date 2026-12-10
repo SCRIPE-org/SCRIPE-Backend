@@ -1,7 +1,9 @@
+using System.Linq.Expressions;
 using Core.Application.Common;
 using CRM.Application.DTOs.Reports;
 using CRM.Domain.Entities;
 using CRM.Domain.Enums;
+using CRM.Domain.Interfaces;
 
 namespace CRM.Application.Queries.Reports;
 
@@ -14,7 +16,9 @@ public sealed partial class GetPipelineReportQueryHandler
         CrmPipeline pipeline,
         bool isAmountMasked,
         IReadOnlyList<CurrencyPipelineBreakdownDto> currencyBreakdowns,
-        IReadOnlyList<CrmOpportunity> visibleOpportunities,
+        CrmOpportunityReportAggregate? oppAggregate,
+        IReadOnlyList<CrmOpportunity>? visibleOpportunities,
+        Expression<Func<CrmOpportunity, bool>> oppPredicate,
         Guid tenantId,
         Guid callerUserId,
         IReadOnlyCollection<Guid> callerTeamIds,
@@ -37,39 +41,60 @@ public sealed partial class GetPipelineReportQueryHandler
             leadGrants
         );
 
-        var visibleLeads = new List<CrmLead>();
-        for (var page = 1; page <= MaxSafetyPages; page++)
+        IReadOnlyList<Guid>? visibleLeadIds = null;
+        int totalLeads,
+            newCount,
+            workingCount,
+            qualifiedCount,
+            convertedCount,
+            disqualifiedCount;
+
+        var leadAggregate = await _leadRepository.GetScopedFunnelAggregateAsync(leadPredicate, ct);
+        if (leadAggregate is not null)
         {
-            var (pageLeads, totalLeadCount) = await _leadRepository.GetPagedAsync(
-                page,
-                MaxReportPageSize,
-                leadPredicate,
-                null,
-                null,
-                false,
-                false,
-                ct
-            );
-
-            if (pageLeads.Count == 0)
-            {
-                break;
-            }
-
-            visibleLeads.AddRange(pageLeads);
-            if (visibleLeads.Count >= totalLeadCount || pageLeads.Count < MaxReportPageSize)
-            {
-                break;
-            }
+            totalLeads = leadAggregate.TotalLeads;
+            newCount = leadAggregate.NewCount;
+            workingCount = leadAggregate.WorkingCount;
+            qualifiedCount = leadAggregate.QualifiedCount;
+            convertedCount = leadAggregate.ConvertedCount;
+            disqualifiedCount = leadAggregate.DisqualifiedCount;
         }
+        else
+        {
+            var visibleLeads = new List<CrmLead>();
+            for (var page = 1; page <= MaxSafetyPages; page++)
+            {
+                var (pageLeads, totalLeadCount) = await _leadRepository.GetPagedAsync(
+                    page,
+                    MaxReportPageSize,
+                    leadPredicate,
+                    null,
+                    null,
+                    false,
+                    false,
+                    ct
+                );
 
-        var leadStatuses = visibleLeads.Select(l => new { l.Id, l.Status }).ToList();
-        var totalLeads = leadStatuses.Count;
-        var newCount = leadStatuses.Count(l => l.Status == LeadStatus.New);
-        var workingCount = leadStatuses.Count(l => l.Status == LeadStatus.Working);
-        var qualifiedCount = leadStatuses.Count(l => l.Status == LeadStatus.Qualified);
-        var convertedCount = leadStatuses.Count(l => l.Status == LeadStatus.Converted);
-        var disqualifiedCount = leadStatuses.Count(l => l.Status == LeadStatus.Disqualified);
+                if (pageLeads.Count == 0)
+                {
+                    break;
+                }
+
+                visibleLeads.AddRange(pageLeads);
+                if (visibleLeads.Count >= totalLeadCount || pageLeads.Count < MaxReportPageSize)
+                {
+                    break;
+                }
+            }
+
+            visibleLeadIds = visibleLeads.Select(l => l.Id).ToList();
+            totalLeads = visibleLeads.Count;
+            newCount = visibleLeads.Count(l => l.Status == LeadStatus.New);
+            workingCount = visibleLeads.Count(l => l.Status == LeadStatus.Working);
+            qualifiedCount = visibleLeads.Count(l => l.Status == LeadStatus.Qualified);
+            convertedCount = visibleLeads.Count(l => l.Status == LeadStatus.Converted);
+            disqualifiedCount = visibleLeads.Count(l => l.Status == LeadStatus.Disqualified);
+        }
 
         var progressedOrQualified = qualifiedCount + convertedCount;
         var qualificationRate =
@@ -88,122 +113,103 @@ public sealed partial class GetPipelineReportQueryHandler
             ConversionRatePercent: conversionRate
         );
 
-        var wonDeals = visibleOpportunities.Where(o => o.Status == OpportunityStatus.Won).ToList();
-        var lostDeals = visibleOpportunities
-            .Where(o => o.Status == OpportunityStatus.Lost)
-            .ToList();
-        var totalClosed = wonDeals.Count + lostDeals.Count;
-        var winRate =
-            totalClosed > 0 ? Math.Round((decimal)wonDeals.Count / totalClosed * 100m, 1) : 0m;
-
-        var closedWithDates = visibleOpportunities
-            .Where(o =>
-                (o.Status == OpportunityStatus.Won || o.Status == OpportunityStatus.Lost)
-                && o.ClosedAtUtc.HasValue
-            )
-            .Select(o => Math.Max(1.0, (o.ClosedAtUtc!.Value - o.CreatedAt).TotalDays))
-            .ToList();
-
-        var avgCycleDays =
-            closedWithDates.Count > 0 ? Math.Round((decimal)closedWithDates.Average(), 1) : 0m;
-
-        var winLoss = new WinLossSummaryDto(
-            TotalClosedCount: totalClosed,
-            WonCount: wonDeals.Count,
-            LostCount: lostDeals.Count,
-            WinRatePercent: winRate,
-            AverageDealCycleDays: avgCycleDays
-        );
-
-        ActivitySummaryDto activitySummary;
-        if (_activityRepository is not null)
+        WinLossSummaryDto winLoss;
+        if (oppAggregate is not null)
         {
-            var allActivities = new List<CrmSalesActivity>();
-            for (var page = 1; page <= MaxSafetyPages; page++)
-            {
-                var (pageActivities, totalActivityCount) =
-                    await _activityRepository.GetPagedActivitiesAsync(
-                        page,
-                        MaxReportPageSize,
-                        null,
-                        null,
-                        null,
-                        null,
-                        ct
-                    );
-
-                if (pageActivities.Count == 0)
-                {
-                    break;
-                }
-
-                allActivities.AddRange(pageActivities);
-                if (
-                    allActivities.Count >= totalActivityCount
-                    || pageActivities.Count < MaxReportPageSize
-                )
-                {
-                    break;
-                }
-            }
-
-            var visibleOppIds = visibleOpportunities.Select(o => o.Id).ToHashSet();
-            var visibleLeadIds = leadStatuses.Select(l => l.Id).ToHashSet();
-            var visibleAccountIds = visibleOpportunities
-                .Where(o => o.AccountId.HasValue)
-                .Select(o => o.AccountId!.Value)
-                .ToHashSet();
-
-            var scopedActivities = allActivities
-                .Where(a =>
-                    a.TenantId == tenantId
-                    && (
-                        (a.OpportunityId.HasValue && visibleOppIds.Contains(a.OpportunityId.Value))
-                        || (a.LeadId.HasValue && visibleLeadIds.Contains(a.LeadId.Value))
-                        || (a.AccountId.HasValue && visibleAccountIds.Contains(a.AccountId.Value))
-                        || (
-                            !a.OpportunityId.HasValue
-                            && !a.LeadId.HasValue
-                            && !a.AccountId.HasValue
-                            && a.ActorUserId == callerUserId
-                        )
+            var aggWinRate =
+                oppAggregate.TotalClosedCount > 0
+                    ? Math.Round(
+                        (decimal)oppAggregate.WonCount / oppAggregate.TotalClosedCount * 100m,
+                        1
                     )
-                )
-                .Select(a => new
-                {
-                    a.ActivityKind,
-                    HasCommRef = a.CommunicationRefId.HasValue,
-                    HasWorkItemRef = a.WorkItemRefId.HasValue,
-                })
-                .ToList();
-
-            activitySummary = new ActivitySummaryDto(
-                TotalActivitiesCount: scopedActivities.Count,
-                NotesCount: scopedActivities.Count(a => a.ActivityKind == SalesActivityKind.Note),
-                CallsCount: scopedActivities.Count(a =>
-                    a.ActivityKind == SalesActivityKind.CallLog
-                ),
-                MeetingsCount: scopedActivities.Count(a =>
-                    a.ActivityKind == SalesActivityKind.MeetingLog
-                ),
-                CommunicationsSentCount: scopedActivities.Count(a =>
-                    a.ActivityKind == SalesActivityKind.CommunicationSent || a.HasCommRef
-                ),
-                FollowUpsScheduledCount: scopedActivities.Count(a =>
-                    a.ActivityKind == SalesActivityKind.FollowUpLinked || a.HasWorkItemRef
-                )
+                    : 0m;
+            winLoss = new WinLossSummaryDto(
+                TotalClosedCount: oppAggregate.TotalClosedCount,
+                WonCount: oppAggregate.WonCount,
+                LostCount: oppAggregate.LostCount,
+                WinRatePercent: aggWinRate,
+                AverageDealCycleDays: oppAggregate.AverageDealCycleDays
             );
         }
         else
         {
-            activitySummary = new ActivitySummaryDto(
-                TotalActivitiesCount: 0,
-                NotesCount: 0,
-                CallsCount: 0,
-                MeetingsCount: 0,
-                CommunicationsSentCount: 0,
-                FollowUpsScheduledCount: 0
+            var opps = visibleOpportunities ?? Array.Empty<CrmOpportunity>();
+            var wonDeals = opps.Where(o => o.Status == OpportunityStatus.Won).ToList();
+            var lostDeals = opps.Where(o => o.Status == OpportunityStatus.Lost).ToList();
+            var totalClosed = wonDeals.Count + lostDeals.Count;
+            var winRate =
+                totalClosed > 0 ? Math.Round((decimal)wonDeals.Count / totalClosed * 100m, 1) : 0m;
+
+            var closedWithDates = opps.Where(o =>
+                    (o.Status == OpportunityStatus.Won || o.Status == OpportunityStatus.Lost)
+                    && o.ClosedAtUtc.HasValue
+                )
+                .Select(o => Math.Max(1.0, (o.ClosedAtUtc!.Value - o.CreatedAt).TotalDays))
+                .ToList();
+
+            var avgCycleDays =
+                closedWithDates.Count > 0 ? Math.Round((decimal)closedWithDates.Average(), 1) : 0m;
+
+            winLoss = new WinLossSummaryDto(
+                TotalClosedCount: totalClosed,
+                WonCount: wonDeals.Count,
+                LostCount: lostDeals.Count,
+                WinRatePercent: winRate,
+                AverageDealCycleDays: avgCycleDays
             );
+        }
+
+        ActivitySummaryDto activitySummary;
+        if (_activityRepository is not null)
+        {
+            var accountGrants = await _visibilityPolicy.ResolveActiveGrantsAsync(
+                tenantId,
+                callerUserId,
+                utcNow,
+                CrmGrantEntityType.Account,
+                ct
+            );
+            var accountPredicate = _visibilityPolicy.BuildVisibilityPredicate<CrmAccountPartyRef>(
+                tenantId,
+                callerUserId,
+                callerTeamIds,
+                accountGrants
+            );
+            var activityAggregate =
+                await _activityRepository.GetScopedActivitySummaryAggregateAsync(
+                    tenantId,
+                    callerUserId,
+                    leadPredicate,
+                    accountPredicate,
+                    oppPredicate,
+                    ct
+                );
+
+            if (activityAggregate is not null)
+            {
+                activitySummary = new ActivitySummaryDto(
+                    TotalActivitiesCount: activityAggregate.TotalActivitiesCount,
+                    NotesCount: activityAggregate.NotesCount,
+                    CallsCount: activityAggregate.CallsCount,
+                    MeetingsCount: activityAggregate.MeetingsCount,
+                    CommunicationsSentCount: activityAggregate.CommunicationsSentCount,
+                    FollowUpsScheduledCount: activityAggregate.FollowUpsScheduledCount
+                );
+            }
+            else
+            {
+                activitySummary = await BuildActivitySummaryFallbackAsync(
+                    tenantId,
+                    callerUserId,
+                    visibleOpportunities ?? Array.Empty<CrmOpportunity>(),
+                    visibleLeadIds ?? Array.Empty<Guid>(),
+                    ct
+                );
+            }
+        }
+        else
+        {
+            activitySummary = new ActivitySummaryDto(0, 0, 0, 0, 0, 0);
         }
 
         return new PipelineReportDto(
@@ -215,6 +221,87 @@ public sealed partial class GetPipelineReportQueryHandler
             WinLoss: winLoss,
             Activities: activitySummary,
             GeneratedAtUtc: utcNow
+        );
+    }
+
+    private async Task<ActivitySummaryDto> BuildActivitySummaryFallbackAsync(
+        Guid tenantId,
+        Guid callerUserId,
+        IReadOnlyList<CrmOpportunity> visibleOpportunities,
+        IReadOnlyList<Guid> visibleLeadIdList,
+        CancellationToken ct
+    )
+    {
+        var allActivities = new List<CrmSalesActivity>();
+        for (var page = 1; page <= MaxSafetyPages; page++)
+        {
+            var (pageActivities, totalActivityCount) =
+                await _activityRepository!.GetPagedActivitiesAsync(
+                    page,
+                    MaxReportPageSize,
+                    null,
+                    null,
+                    null,
+                    null,
+                    ct
+                );
+
+            if (pageActivities.Count == 0)
+            {
+                break;
+            }
+
+            allActivities.AddRange(pageActivities);
+            if (
+                allActivities.Count >= totalActivityCount
+                || pageActivities.Count < MaxReportPageSize
+            )
+            {
+                break;
+            }
+        }
+
+        var visibleOppIds = visibleOpportunities.Select(o => o.Id).ToHashSet();
+        var visibleLeadIds = visibleLeadIdList.ToHashSet();
+        var visibleAccountIds = visibleOpportunities
+            .Where(o => o.AccountId.HasValue)
+            .Select(o => o.AccountId!.Value)
+            .ToHashSet();
+
+        var scopedActivities = allActivities
+            .Where(a =>
+                a.TenantId == tenantId
+                && (
+                    a.OpportunityId.HasValue
+                    || a.LeadId.HasValue
+                    || a.AccountId.HasValue
+                    || a.ActorUserId == callerUserId
+                )
+                && (!a.OpportunityId.HasValue || visibleOppIds.Contains(a.OpportunityId.Value))
+                && (!a.LeadId.HasValue || visibleLeadIds.Contains(a.LeadId.Value))
+                && (!a.AccountId.HasValue || visibleAccountIds.Contains(a.AccountId.Value))
+            )
+            .Select(a => new
+            {
+                a.ActivityKind,
+                HasCommRef = a.CommunicationRefId.HasValue,
+                HasWorkItemRef = a.WorkItemRefId.HasValue,
+            })
+            .ToList();
+
+        return new ActivitySummaryDto(
+            TotalActivitiesCount: scopedActivities.Count,
+            NotesCount: scopedActivities.Count(a => a.ActivityKind == SalesActivityKind.Note),
+            CallsCount: scopedActivities.Count(a => a.ActivityKind == SalesActivityKind.CallLog),
+            MeetingsCount: scopedActivities.Count(a =>
+                a.ActivityKind == SalesActivityKind.MeetingLog
+            ),
+            CommunicationsSentCount: scopedActivities.Count(a =>
+                a.ActivityKind == SalesActivityKind.CommunicationSent || a.HasCommRef
+            ),
+            FollowUpsScheduledCount: scopedActivities.Count(a =>
+                a.ActivityKind == SalesActivityKind.FollowUpLinked || a.HasWorkItemRef
+            )
         );
     }
 }

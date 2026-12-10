@@ -1,4 +1,4 @@
-﻿using Core.Infrastructure.Database;
+using Core.Infrastructure.Database;
 using Hrms.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
@@ -72,7 +72,7 @@ public abstract class BaseHrmsDbContextFactory<TContext> : IDesignTimeDbContextF
             ) ?? "";
         }
 
-        var connectionString = databaseOptions.GetConnectionString("Hrms");
+        var connectionString = databaseOptions.GetMigrationConnectionString("Hrms");
 
         if (string.IsNullOrEmpty(connectionString))
         {
@@ -88,6 +88,7 @@ public abstract class BaseHrmsDbContextFactory<TContext> : IDesignTimeDbContextF
         {
             Provider = ProviderName,
             ConnectionString = connectionString,
+            MigrationConnectionString = connectionString,
             Schema = databaseOptions.GetSchema("Hrms"),
             EnableRetryOnFailure = databaseOptions.EnableRetryOnFailure,
             MaxRetryCount = databaseOptions.MaxRetryCount,

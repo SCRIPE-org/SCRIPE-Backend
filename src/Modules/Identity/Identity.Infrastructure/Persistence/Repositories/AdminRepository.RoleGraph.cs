@@ -214,6 +214,8 @@ public partial class AdminRepository
             .Select(r => (r.PermissionCode, r.RestrictedFieldsJson))
             .ToList();
 
+        await PopulateActiveScopeGrantsAsync(admin, id, now, ct);
+
         await PopulateActiveDelegationsAsync(
             admin,
             id,

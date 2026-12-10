@@ -1,3 +1,4 @@
+using Core.Application.Abstractions;
 using Core.Application.DataExchange;
 using CRM.Domain.Entities;
 using CRM.Domain.Enums;
@@ -26,7 +27,8 @@ internal static partial class CrmOpportunityImportUpsertHelper
         string? currency,
         DateTime? parsedCloseDate,
         bool? parsedSolutionFit,
-        DateTime utcNow
+        DateTime utcNow,
+        ICurrentUser? currentUser = null
     )
     {
         Guid? effectivePartyId =
@@ -106,6 +108,24 @@ internal static partial class CrmOpportunityImportUpsertHelper
                 )
             )
             {
+                if (
+                    CrmDataExchangeWorkflowHelper.EvaluateOpportunityImportStageTransition(
+                        row,
+                        context,
+                        existing,
+                        oppPipeline,
+                        targetStage,
+                        effectivePartyId,
+                        parsedAmount,
+                        parsedCloseDate,
+                        currentUser
+                    ) is
+                    { } workflowOutcome
+                )
+                {
+                    return workflowOutcome;
+                }
+
                 var fromSort = oppPipeline
                     .Stages.FirstOrDefault(s => s.Id == existing.StageId)
                     ?.SortOrder

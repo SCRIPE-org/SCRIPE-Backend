@@ -91,25 +91,29 @@ public sealed partial class AdminDataExchangeProvider
                 continue;
             }
 
-            IEnumerable<string> rolePerms = role
+            var rolePerms = role
                 .RolePermissions.Where(rp =>
                     !rp.IsDeleted && rp.Permission is not null && !rp.Permission.IsDeleted
                 )
-                .Select(rp => rp.Permission.PermissionCode)
                 .ToList();
 
-            if (!rolePerms.Any())
+            if (rolePerms.Count == 0)
             {
                 var hydrated = await roleRepository.GetWithPermissionsAsync(
                     role.Id,
                     context.CancellationToken
                 );
                 if (hydrated is not null)
-                    rolePerms = hydrated.RolePermissions.Select(rp => rp.Permission.PermissionCode);
+                    rolePerms = hydrated
+                        .RolePermissions.Where(rp =>
+                            !rp.IsDeleted && rp.Permission is not null && !rp.Permission.IsDeleted
+                        )
+                        .ToList();
             }
 
-            foreach (var permission in rolePerms)
+            foreach (var rp in rolePerms)
             {
+                var permission = rp.Permission!.PermissionCode;
                 if (!currentPermissions.Contains(permission))
                 {
                     roleErrors[role.Id] = NonEmptyLocalized(
@@ -117,6 +121,39 @@ public sealed partial class AdminDataExchangeProvider
                         $"Role '{role.Code}' grants permission '{permission}' not held by caller."
                     );
                     break;
+                }
+
+                if (
+                    !actorProxy.IsSuperAdmin
+                    && !string.IsNullOrWhiteSpace(rp.RecordScope)
+                    && Core.Application.Authorization.RecordScopeNames.TryParse(
+                        rp.RecordScope,
+                        out var roleRecordScope
+                    )
+                    && roleRecordScope != Core.Application.Authorization.RecordScopeKind.None
+                )
+                {
+                    if (
+                        !actorProxy.PermissionRecordScopes.TryGetValue(
+                            permission,
+                            out var callerRecordScopeRaw
+                        )
+                        || !Core.Application.Authorization.RecordScopeNames.TryParse(
+                            callerRecordScopeRaw,
+                            out var callerRecordScope
+                        )
+                        || !Core.Application.Authorization.BoundGrantEvaluator.ScopeDominates(
+                            callerRecordScope,
+                            roleRecordScope
+                        )
+                    )
+                    {
+                        roleErrors[role.Id] = NonEmptyLocalized(
+                            localizer["role.permissionEscalation", new { permission }],
+                            $"Role '{role.Code}' record scope exceeds caller ceiling on '{permission}'."
+                        );
+                        break;
+                    }
                 }
             }
         }
