@@ -1,6 +1,7 @@
 using Core.Application.Common;
 using CRM.Application.DTOs.Workflows;
 using CRM.Application.Mapping;
+using CRM.Application.Services;
 using CRM.Domain.Entities;
 
 namespace CRM.Application.Commands.Leads;
@@ -61,15 +62,33 @@ public sealed partial class MoveLeadStageCommandHandler
             || lead.AccountId.HasValue;
 
         var recordFields = BuildLeadRecordFields(lead, request.CustomFields);
-        var userRoles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        if (_currentUser.Roles != null)
+        var tenantId = lead.TenantId ?? _currentUser.EffectiveTenantId ?? Guid.Empty;
+        IReadOnlyList<CrmWorkflowRoleDefinition> configuredRoles =
+            Array.Empty<CrmWorkflowRoleDefinition>();
+        if (_settingsRepository is not null && tenantId != Guid.Empty)
         {
-            foreach (var r in _currentUser.Roles)
-            {
-                if (!string.IsNullOrWhiteSpace(r))
-                    userRoles.Add(r.Trim());
-            }
+            var tenantSettings = await _settingsRepository.GetOrCreateTenantSettingsAsync(tenantId, ct);
+            configuredRoles = CrmWorkflowPrincipalResolver.ParseConfiguredRoles(
+                tenantSettings?.CustomFieldsConfigJson,
+                _idEncryption
+            );
         }
+
+        var userRoles = CrmWorkflowPrincipalResolver.ResolveCallerWorkflowRoles(
+            _currentUser,
+            configuredRoles,
+            _idEncryption
+        );
+
+        var (ownerManagerUserId, teamLeadUserId) =
+            await CrmWorkflowPrincipalResolver.ResolveOrgPrincipalsAsync(
+                tenantId,
+                lead.OwnerUserId,
+                lead.OwnerTeamId,
+                _staffReader,
+                _teamMembershipReader,
+                ct
+            );
 
         var visitedStageKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
@@ -143,6 +162,8 @@ public sealed partial class MoveLeadStageCommandHandler
             RecordFields: recordFields,
             RecordOwnerUserId: lead.OwnerUserId,
             RecordCreatorUserId: lead.CreatedBy,
+            OwnerManagerUserId: ownerManagerUserId,
+            TeamLeadUserId: teamLeadUserId,
             ApprovedByRoles: hasManagerApproval
                 ? userRoles
                 : new HashSet<string>(StringComparer.OrdinalIgnoreCase),

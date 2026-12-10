@@ -40,6 +40,10 @@ public sealed partial class MoveOpportunityStageCommandHandler
     private readonly ICrmTenantUserLookupReader? _tenantUserLookupReader;
     private readonly ICrmFollowUpTaskService? _followUpTaskService;
     private readonly ICrmSettingsRepository? _settingsRepository;
+    private readonly ICrmApprovalDecisionRepository? _approvalRepository;
+    private readonly IStaffReader? _staffReader;
+    private readonly ITeamMembershipReader? _teamMembershipReader;
+    private readonly INotificationService? _notificationService;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="MoveOpportunityStageCommandHandler"/> class.
@@ -78,6 +82,10 @@ public sealed partial class MoveOpportunityStageCommandHandler
         _tenantUserLookupReader = tenantUserLookupReader;
         _followUpTaskService = governanceDependencies?.FollowUpTaskService;
         _settingsRepository = governanceDependencies?.SettingsRepository;
+        _approvalRepository = governanceDependencies?.ApprovalDecisionRepository;
+        _staffReader = governanceDependencies?.StaffReader;
+        _teamMembershipReader = governanceDependencies?.TeamMembershipReader;
+        _notificationService = governanceDependencies?.NotificationService;
     }
 
     /// <summary>

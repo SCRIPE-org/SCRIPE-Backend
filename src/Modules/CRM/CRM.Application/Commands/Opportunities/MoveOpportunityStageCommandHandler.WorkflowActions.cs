@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Core.Domain.Enums;
 using CRM.Application.DTOs.Workflows;
 using CRM.Domain.Entities;
 using CRM.Domain.Enums;
@@ -192,6 +193,35 @@ public sealed partial class MoveOpportunityStageCommandHandler
         if (checklistDict.Count > 0)
         {
             opportunity.ExitChecklistJson = JsonSerializer.Serialize(checklistDict);
+        }
+
+        if (
+            _notificationService is not null
+            && opportunity.OwnerUserId.HasValue
+            && opportunity.OwnerUserId.Value != Guid.Empty
+            && opportunity.OwnerUserId.Value != callerUserId
+        )
+        {
+            var actorLabel = _currentUser.Username ?? "A team member";
+            var stageLabelEn = targetStage.LabelEn ?? targetStage.StageKey;
+            var stageLabelAr = targetStage.LabelAr ?? stageLabelEn;
+            var encryptedOppId = _idEncryption.Encrypt(opportunity.Id);
+            await _notificationService.SendAsync(
+                title: $"Deal Stage Updated: {opportunity.Title}",
+                body: $"{actorLabel} moved \"{opportunity.Title}\" to stage {stageLabelEn}.",
+                type: NotificationType.Info,
+                target: NotificationTarget.User,
+                userId: opportunity.OwnerUserId.Value,
+                tenantId: tenantId,
+                category: NotificationCategory.General,
+                actionUrl: $"/crm/opportunities/{encryptedOppId}",
+                ct: ct,
+                idempotencyKey: $"crm:opp:stage:{opportunity.Id:N}:{targetStage.StageKey}:{utcNow.Ticks}",
+                titleEn: $"Deal Stage Updated: {opportunity.Title}",
+                titleAr: $"تم تحديث مرحلة الصفقة: {opportunity.Title}",
+                bodyEn: $"{actorLabel} moved \"{opportunity.Title}\" to stage {stageLabelEn}.",
+                bodyAr: $"قام {actorLabel} بنقل الصفقة \"{opportunity.Title}\" إلى مرحلة {stageLabelAr}."
+            );
         }
     }
 }

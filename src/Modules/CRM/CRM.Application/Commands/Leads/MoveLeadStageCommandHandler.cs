@@ -40,6 +40,9 @@ public sealed partial class MoveLeadStageCommandHandler
     private readonly Core.Application.Abstractions.Crm.ICrmTenantUserLookupReader? _tenantUserLookupReader;
     private readonly Core.Application.Abstractions.Crm.ICrmPartyWriteFacade? _partyWriteFacade;
     private readonly ICrmSalesActivityRepository? _activityRepository;
+    private readonly ICrmSettingsRepository? _settingsRepository;
+    private readonly IStaffReader? _staffReader;
+    private readonly ITeamMembershipReader? _teamMembershipReader;
 
     public MoveLeadStageCommandHandler(
         ICrmLeadRepository leadRepository,
@@ -55,8 +58,8 @@ public sealed partial class MoveLeadStageCommandHandler
         ICrmRecordVisibilityPolicy? visibilityPolicy = null,
         ICrmContactPartyRefRepository? contactPartyRefRepository = null,
         Core.Application.Abstractions.Crm.ICrmTenantUserLookupReader? tenantUserLookupReader = null,
-        Core.Application.Abstractions.Crm.ICrmPartyWriteFacade? partyWriteFacade = null,
-        ICrmSalesActivityRepository? activityRepository = null
+        ICrmSalesActivityRepository? activityRepository = null,
+        CrmStageGovernanceDependencies? governanceDependencies = null
     )
     {
         _leadRepository = leadRepository;
@@ -72,8 +75,11 @@ public sealed partial class MoveLeadStageCommandHandler
         _visibilityPolicy = visibilityPolicy;
         _contactPartyRefRepository = contactPartyRefRepository;
         _tenantUserLookupReader = tenantUserLookupReader;
-        _partyWriteFacade = partyWriteFacade;
+        _partyWriteFacade = governanceDependencies?.PartyWriteFacade;
         _activityRepository = activityRepository;
+        _settingsRepository = governanceDependencies?.SettingsRepository;
+        _staffReader = governanceDependencies?.StaffReader;
+        _teamMembershipReader = governanceDependencies?.TeamMembershipReader;
     }
 
     public async Task<Result<CrmLeadDto>> Handle(MoveLeadStageCommand request, CancellationToken ct)
