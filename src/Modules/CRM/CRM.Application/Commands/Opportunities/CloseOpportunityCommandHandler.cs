@@ -110,7 +110,7 @@ public sealed partial class CloseOpportunityCommandHandler
         {
             return Error.Validation(
                 "CRM_VALIDATION_FAILED",
-                "HQ outcome kind and approval evidence reference are only valid for SCRIPE HQ tenant."
+                "HQ outcome kind and approval evidence reference require provider sales fulfillment authorization."
             );
         }
 
