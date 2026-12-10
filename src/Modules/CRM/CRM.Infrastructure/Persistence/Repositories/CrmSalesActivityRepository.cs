@@ -182,14 +182,18 @@ public class CrmSalesActivityRepository
         var query = AsNoTracking()
             .Where(a => !a.IsDeleted && a.TenantId == tenantId)
             .Where(a =>
-                (a.LeadId.HasValue && visibleLeads.Any(l => l.Id == a.LeadId.Value))
-                || (a.AccountId.HasValue && visibleAccounts.Any(acc => acc.Id == a.AccountId.Value))
-                || (a.OpportunityId.HasValue && visibleOpps.Any(o => o.Id == a.OpportunityId.Value))
-                || (
-                    !a.LeadId.HasValue
-                    && !a.AccountId.HasValue
-                    && !a.OpportunityId.HasValue
-                    && a.ActorUserId == callerUserId
+                (
+                    a.LeadId.HasValue
+                    || a.AccountId.HasValue
+                    || a.OpportunityId.HasValue
+                    || a.ActorUserId == callerUserId
+                )
+                && (!a.LeadId.HasValue || visibleLeads.Any(l => l.Id == a.LeadId.Value))
+                && (
+                    !a.AccountId.HasValue || visibleAccounts.Any(acc => acc.Id == a.AccountId.Value)
+                )
+                && (
+                    !a.OpportunityId.HasValue || visibleOpps.Any(o => o.Id == a.OpportunityId.Value)
                 )
             );
 

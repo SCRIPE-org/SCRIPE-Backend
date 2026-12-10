@@ -131,11 +131,13 @@ public class CrmOpportunity
     /// <summary>
     /// Executive win/loss rationale (protected under Field-Level Security).
     /// </summary>
+    [AuditRedacted]
     public string? CloseNotes { get; set; }
 
     /// <summary>
     /// External document or contract verification reference link.
     /// </summary>
+    [AuditRedacted]
     public string? ApprovalEvidenceRef { get; set; }
 
     /// <summary>
@@ -156,6 +158,7 @@ public class CrmOpportunity
     /// <summary>
     /// Justification text required for direct deal creation without prior lead.
     /// </summary>
+    [AuditRedacted]
     public string? DirectCreateRationale { get; set; }
 
     /// <summary>

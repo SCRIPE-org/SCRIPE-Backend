@@ -206,7 +206,13 @@ public sealed class CrmWorkflowPrincipalAndApprovalGovernanceTests
         var settingsRepo = Substitute.For<ICrmSettingsRepository>();
         settingsRepo
             .GetOrCreateTenantSettingsAsync(tenantId, Arg.Any<CancellationToken>())
-            .Returns(new CrmTenantSettings { TenantId = tenantId, CustomFieldsConfigJson = SampleRolesJson });
+            .Returns(
+                new CrmTenantSettings
+                {
+                    TenantId = tenantId,
+                    CustomFieldsConfigJson = SampleRolesJson,
+                }
+            );
 
         var repUser = BuildUser(tenantId, repId, "rep@club.org", null, "crm.approvals.decide");
         var handler = new RecordOpportunityApprovalCommandHandler(
@@ -216,7 +222,9 @@ public sealed class CrmWorkflowPrincipalAndApprovalGovernanceTests
             vis,
             repUser,
             CreateEncryptor(),
-            governanceDependencies: new CrmStageGovernanceDependencies(settingsRepository: settingsRepo)
+            governanceDependencies: new CrmStageGovernanceDependencies(
+                settingsRepository: settingsRepo
+            )
         );
 
         var result = await handler.Handle(
@@ -233,7 +241,9 @@ public sealed class CrmWorkflowPrincipalAndApprovalGovernanceTests
 
         result.IsFailure.Should().BeTrue();
         result.Error.Code.Should().Be("CRM_APPROVAL_ROLE_FORBIDDEN");
-        await approvalRepo.DidNotReceive().AddAsync(Arg.Any<CrmApprovalDecision>(), Arg.Any<CancellationToken>());
+        await approvalRepo
+            .DidNotReceive()
+            .AddAsync(Arg.Any<CrmApprovalDecision>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -279,7 +289,13 @@ public sealed class CrmWorkflowPrincipalAndApprovalGovernanceTests
         var settingsRepo = Substitute.For<ICrmSettingsRepository>();
         settingsRepo
             .GetOrCreateTenantSettingsAsync(tenantId, Arg.Any<CancellationToken>())
-            .Returns(new CrmTenantSettings { TenantId = tenantId, CustomFieldsConfigJson = SampleRolesJson });
+            .Returns(
+                new CrmTenantSettings
+                {
+                    TenantId = tenantId,
+                    CustomFieldsConfigJson = SampleRolesJson,
+                }
+            );
 
         var deps = new CrmStageGovernanceDependencies(
             settingsRepository: settingsRepo,
@@ -287,7 +303,13 @@ public sealed class CrmWorkflowPrincipalAndApprovalGovernanceTests
         );
 
         // 1. Deal Desk user is capped at 100k -> blocked with threshold exceeded error
-        var dealDeskUser = BuildUser(tenantId, dealDeskId, "dealdesk@club.org", null, "crm.approvals.decide");
+        var dealDeskUser = BuildUser(
+            tenantId,
+            dealDeskId,
+            "dealdesk@club.org",
+            null,
+            "crm.approvals.decide"
+        );
         var dealDeskHandler = new RecordOpportunityApprovalCommandHandler(
             oppRepo,
             approvalRepo,
@@ -314,7 +336,13 @@ public sealed class CrmWorkflowPrincipalAndApprovalGovernanceTests
         cappedResult.Error.Code.Should().Be("CRM_APPROVAL_THRESHOLD_EXCEEDED");
 
         // 2. Commercial Director (backupRoleKey with 1M cap) approves cleanly -> logs activity & notifies owner
-        var directorUser = BuildUser(tenantId, directorId, "director@club.org", null, "crm.approvals.decide");
+        var directorUser = BuildUser(
+            tenantId,
+            directorId,
+            "director@club.org",
+            null,
+            "crm.approvals.decide"
+        );
         var directorHandler = new RecordOpportunityApprovalCommandHandler(
             oppRepo,
             approvalRepo,
@@ -339,8 +367,12 @@ public sealed class CrmWorkflowPrincipalAndApprovalGovernanceTests
         );
 
         okResult.IsSuccess.Should().BeTrue();
-        await approvalRepo.Received(1).AddAsync(Arg.Any<CrmApprovalDecision>(), Arg.Any<CancellationToken>());
-        await activityRepo.Received(1).AddAsync(Arg.Any<CrmSalesActivity>(), Arg.Any<CancellationToken>());
+        await approvalRepo
+            .Received(1)
+            .AddAsync(Arg.Any<CrmApprovalDecision>(), Arg.Any<CancellationToken>());
+        await activityRepo
+            .Received(1)
+            .AddAsync(Arg.Any<CrmSalesActivity>(), Arg.Any<CancellationToken>());
         await notifier
             .Received(1)
             .SendAsync(
@@ -496,7 +528,13 @@ public sealed class CrmWorkflowPrincipalAndApprovalGovernanceTests
         var settingsRepo = Substitute.For<ICrmSettingsRepository>();
         settingsRepo
             .GetOrCreateTenantSettingsAsync(tenantId, Arg.Any<CancellationToken>())
-            .Returns(new CrmTenantSettings { TenantId = tenantId, CustomFieldsConfigJson = SampleRolesJson });
+            .Returns(
+                new CrmTenantSettings
+                {
+                    TenantId = tenantId,
+                    CustomFieldsConfigJson = SampleRolesJson,
+                }
+            );
 
         var lookup = Substitute.For<Core.Application.Abstractions.Crm.ICrmTenantUserLookupReader>();
         lookup
@@ -504,7 +542,13 @@ public sealed class CrmWorkflowPrincipalAndApprovalGovernanceTests
             .Returns(
                 new List<Core.Application.Abstractions.Crm.CrmAssigneeCandidateDto>
                 {
-                    new(directorId, "User", "Commercial Director", "Commercial", "director@club.org"),
+                    new(
+                        directorId,
+                        "User",
+                        "Commercial Director",
+                        "Commercial",
+                        "director@club.org"
+                    ),
                 }
             );
 
@@ -532,33 +576,37 @@ public sealed class CrmWorkflowPrincipalAndApprovalGovernanceTests
         );
 
         opp.OwnerUserId.Should().Be(repId);
-        await activityRepo.Received(1).AddAsync(
-            Arg.Is<CrmSalesActivity>(a =>
-                a.Summary == "Review enterprise MSA clauses"
-                && a.ActivityKind == SalesActivityKind.FollowUpLinked
-                && a.MetadataJson != null
-                && a.MetadataJson.Contains("assign_role_action")
-            ),
-            Arg.Any<CancellationToken>()
-        );
+        await activityRepo
+            .Received(1)
+            .AddAsync(
+                Arg.Is<CrmSalesActivity>(a =>
+                    a.Summary == "Review enterprise MSA clauses"
+                    && a.ActivityKind == SalesActivityKind.FollowUpLinked
+                    && a.MetadataJson != null
+                    && a.MetadataJson.Contains("assign_role_action")
+                ),
+                Arg.Any<CancellationToken>()
+            );
         var expectedUrl = $"/crm/opportunities/{oppId:D}";
-        await notifier.Received(1).SendAsync(
-            Arg.Any<string>(),
-            Arg.Any<string>(),
-            NotificationType.Info,
-            NotificationTarget.User,
-            directorId,
-            tenantId,
-            NotificationCategory.General,
-            expectedUrl,
-            Arg.Any<string?>(),
-            Arg.Any<CancellationToken>(),
-            Arg.Any<string?>(),
-            Arg.Any<string?>(),
-            Arg.Any<string?>(),
-            Arg.Any<string?>(),
-            Arg.Any<string?>()
-        );
+        await notifier
+            .Received(1)
+            .SendAsync(
+                Arg.Any<string>(),
+                Arg.Any<string>(),
+                NotificationType.Info,
+                NotificationTarget.User,
+                directorId,
+                tenantId,
+                NotificationCategory.General,
+                expectedUrl,
+                Arg.Any<string?>(),
+                Arg.Any<CancellationToken>(),
+                Arg.Any<string?>(),
+                Arg.Any<string?>(),
+                Arg.Any<string?>(),
+                Arg.Any<string?>(),
+                Arg.Any<string?>()
+            );
 
         // Now verify reassignOwner=true triggered by another actor transfers ownership and alerts displaced rep with Warning
         var managerId = Guid.NewGuid();
@@ -592,23 +640,26 @@ public sealed class CrmWorkflowPrincipalAndApprovalGovernanceTests
             CancellationToken.None
         );
 
+        var expectedDisplacedUrl = "/crm/opportunities";
         opp.OwnerUserId.Should().Be(directorId);
-        await notifier.Received(1).SendAsync(
-            Arg.Any<string>(),
-            Arg.Any<string>(),
-            NotificationType.Warning,
-            NotificationTarget.User,
-            repId,
-            tenantId,
-            NotificationCategory.General,
-            expectedUrl,
-            Arg.Any<string?>(),
-            Arg.Any<CancellationToken>(),
-            Arg.Any<string?>(),
-            Arg.Any<string?>(),
-            Arg.Any<string?>(),
-            Arg.Any<string?>(),
-            Arg.Any<string?>()
-        );
+        await notifier
+            .Received(1)
+            .SendAsync(
+                Arg.Any<string>(),
+                Arg.Any<string>(),
+                NotificationType.Warning,
+                NotificationTarget.User,
+                repId,
+                tenantId,
+                NotificationCategory.General,
+                expectedDisplacedUrl,
+                Arg.Any<string?>(),
+                Arg.Any<CancellationToken>(),
+                Arg.Any<string?>(),
+                Arg.Any<string?>(),
+                Arg.Any<string?>(),
+                Arg.Any<string?>(),
+                Arg.Any<string?>()
+            );
     }
 }

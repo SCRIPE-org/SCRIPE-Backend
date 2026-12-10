@@ -41,7 +41,7 @@ public static class CrmRecordVisibilityPolicyExtensions
         );
     }
 
-    public static Task<bool> CanPerformActionOnRecordAsync<TEntity>(
+    public static async Task<bool> CanPerformActionOnRecordAsync<TEntity>(
         this ICrmRecordVisibilityPolicy policy,
         TEntity record,
         Guid tenantId,
@@ -56,7 +56,7 @@ public static class CrmRecordVisibilityPolicyExtensions
     {
         if (policy is ICrmRecordActionPolicy actionPolicy)
         {
-            return actionPolicy.CanPerformActionOnRecordAsync(
+            return await actionPolicy.CanPerformActionOnRecordAsync(
                 record,
                 tenantId,
                 callerUserId,
@@ -68,14 +68,28 @@ public static class CrmRecordVisibilityPolicyExtensions
             );
         }
 
-        return policy.CanViewRecordAsync(
-            record,
+        if (
+            await policy.CanViewRecordAsync(
+                record,
+                tenantId,
+                callerUserId,
+                callerAssignedTeamIds,
+                utcNow,
+                targetEntityType,
+                ct
+            )
+        )
+        {
+            return true;
+        }
+
+        var grants = await policy.ResolveActiveGrantsAsync(
             tenantId,
             callerUserId,
-            callerAssignedTeamIds,
             utcNow,
             targetEntityType,
             ct
         );
+        return policy.IsVisible(record, tenantId, callerUserId, callerAssignedTeamIds, grants);
     }
 }

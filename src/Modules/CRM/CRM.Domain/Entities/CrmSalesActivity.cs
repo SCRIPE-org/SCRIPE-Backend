@@ -48,6 +48,7 @@ public class CrmSalesActivity : Entity<Guid>, ITenantAwareEntity
     /// <summary>
     /// Detailed notes or meeting minutes.
     /// </summary>
+    [AuditRedacted]
     public string? BodyText { get; set; }
 
     /// <summary>

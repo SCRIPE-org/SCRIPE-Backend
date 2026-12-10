@@ -58,89 +58,6 @@ public sealed partial class CrmRecordVisibilityPolicy
         );
     }
 
-    private async Task<CrmActiveGrants> ResolveActiveGrantsInternalAsync(
-        Guid tenantId,
-        Guid callerUserId,
-        DateTime utcNow,
-        IReadOnlyCollection<string> actionCodes,
-        bool isWriteAction,
-        CrmGrantEntityType? targetEntityType,
-        CancellationToken ct
-    )
-    {
-        var teamIds = new HashSet<Guid>();
-        var ownerIds = new HashSet<Guid>();
-        var recordIds = new HashSet<Guid>();
-        var provenanceParts = new List<string>();
-
-        await LoadManagerGrantsAsync(
-            tenantId,
-            callerUserId,
-            utcNow,
-            targetEntityType,
-            teamIds,
-            ownerIds,
-            recordIds,
-            ct
-        );
-
-        var (
-            hasTenantAll,
-            canViewUnassigned,
-            hasPipelineAll,
-            hasRestrictedOverride,
-            effectiveScope,
-            callerTeamIds
-        ) = await EvaluateCallerBoundGrantsAsync(
-            tenantId,
-            callerUserId,
-            utcNow,
-            actionCodes,
-            isWriteAction,
-            targetEntityType,
-            teamIds,
-            ownerIds,
-            recordIds,
-            provenanceParts,
-            ct
-        );
-
-        var (restrictedPipelineIds, accessiblePipelineIds, managedPipelineIds) =
-            await LoadPipelineAccessGrantsAsync(
-                tenantId,
-                callerUserId,
-                utcNow,
-                callerTeamIds,
-                teamIds,
-                hasPipelineAll,
-                isWriteAction,
-                ct
-            );
-
-        if (managedPipelineIds.Count > 0 && effectiveScope == RecordScopeNames.Own)
-        {
-            effectiveScope = RecordScopeNames.PipelineAll;
-            provenanceParts.Add("Pipeline Manager ACL");
-        }
-
-        var provenanceLabel =
-            provenanceParts.Count > 0 ? string.Join(" · ", provenanceParts.Distinct()) : null;
-
-        return new CrmActiveGrants(
-            teamIds,
-            ownerIds,
-            recordIds,
-            HasTenantAll: hasTenantAll,
-            CanViewUnassigned: canViewUnassigned,
-            RestrictedPipelineIds: restrictedPipelineIds,
-            AccessiblePipelineIds: accessiblePipelineIds,
-            ManagedPipelineIds: managedPipelineIds,
-            HasRestrictedPipelineOverride: hasRestrictedOverride,
-            EffectiveScope: effectiveScope,
-            ProvenanceLabel: provenanceLabel
-        );
-    }
-
     private static bool IsReadActionCode(string actionCode) =>
         actionCode.EndsWith(".read", StringComparison.OrdinalIgnoreCase)
         || actionCode.EndsWith(".view", StringComparison.OrdinalIgnoreCase);
@@ -197,30 +114,45 @@ public sealed partial class CrmRecordVisibilityPolicy
         if (_currentUser.IsSystemProtectedAdmin)
         {
             provenanceParts.Add("System Protected Admin");
-            return (
-                true,
-                true,
-                false,
-                true,
-                RecordScopeNames.TenantAll,
-                callerTeamIds
-            );
+            return (true, true, false, true, RecordScopeNames.TenantAll, callerTeamIds);
         }
 
         var evaluator = _boundGrantEvaluator ?? new BoundGrantEvaluator();
-        var ceiling = _currentUser.IsMembershipContext
-            ? new GrantCeiling(ConfinedTenantId: tenantId, IsMembershipMode: true)
+        var patAllowedActions = _currentUser.IsPersonalAccessToken
+            ? _currentUser.Permissions.ToHashSet(StringComparer.OrdinalIgnoreCase)
             : null;
+        GrantCeiling? ceiling =
+            (_currentUser.IsMembershipContext || _currentUser.IsPersonalAccessToken)
+                ? new GrantCeiling(
+                    AllowedActionCodes: patAllowedActions,
+                    ConfinedTenantId: _currentUser.IsMembershipContext ? tenantId : null,
+                    IsMembershipMode: _currentUser.IsMembershipContext
+                )
+                : null;
         var rawGrants = _currentUser.BoundGrants;
         var resolvedScopes = new HashSet<RecordScopeKind>();
 
         foreach (var actionCode in actionCodes)
         {
+            IReadOnlySet<Guid>? actionHierarchy = null;
+            if (_dataScopeService is not null)
+            {
+                var accessible = await _dataScopeService.GetAccessibleTenantIdsAsync(
+                    actionCode,
+                    ct
+                );
+                if (accessible is { Count: > 0 })
+                {
+                    actionHierarchy = accessible.ToHashSet();
+                }
+            }
+
             var effective = evaluator.Evaluate(
                 rawGrants,
                 actionCode,
                 tenantId,
                 ceiling: ceiling,
+                callerHierarchyDescendants: actionHierarchy,
                 utcNow: utcNow
             );
 
@@ -271,37 +203,34 @@ public sealed partial class CrmRecordVisibilityPolicy
             }
         }
 
-        var triageEval = evaluator.Evaluate(
-            rawGrants,
-            LeadsTriageUnassignedPermission,
-            tenantId,
-            ceiling: ceiling,
-            utcNow: utcNow
-        );
-        if (triageEval.HasAnyGrant || _currentUser.HasPermission(LeadsTriageUnassignedPermission))
+        if (targetEntityType is null or CrmGrantEntityType.Lead)
         {
-            canViewUnassigned = true;
+            canViewUnassigned = await EvaluateBoundPermissionAsync(
+                evaluator,
+                rawGrants,
+                LeadsTriageUnassignedPermission,
+                tenantId,
+                ceiling,
+                utcNow,
+                ct
+            );
         }
 
-        var overrideEval = evaluator.Evaluate(
+        hasRestrictedOverride = await EvaluateBoundPermissionAsync(
+            evaluator,
             rawGrants,
             RestrictedPipelineOverridePermission,
             tenantId,
-            ceiling: ceiling,
-            utcNow: utcNow
+            ceiling,
+            utcNow,
+            ct
         );
-        if (
-            overrideEval.HasAnyGrant
-            || _currentUser.HasPermission(RestrictedPipelineOverridePermission)
-        )
-        {
-            hasRestrictedOverride = true;
-        }
 
         await ExpandOrgAndHierarchyScopesAsync(
             tenantId,
             callerUserId,
             resolvedScopes,
+            isWriteAction,
             callerTeamIds,
             teamIds,
             ownerIds,
@@ -314,7 +243,10 @@ public sealed partial class CrmRecordVisibilityPolicy
             canViewUnassigned = true;
         }
 
-        if (resolvedScopes.Contains(RecordScopeKind.Unassigned))
+        if (
+            (targetEntityType is null or CrmGrantEntityType.Lead)
+            && resolvedScopes.Contains(RecordScopeKind.Unassigned)
+        )
         {
             canViewUnassigned = true;
         }

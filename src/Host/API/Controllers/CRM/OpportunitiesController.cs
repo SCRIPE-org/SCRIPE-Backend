@@ -112,7 +112,8 @@ public partial class OpportunitiesController : ControllerBase
             OwnerUserId: request.OwnerUserId,
             OwnerTeamId: request.OwnerTeamId,
             DirectCreateSource: request.DirectCreateSource,
-            DirectCreateRationale: request.DirectCreateRationale
+            DirectCreateRationale: request.DirectCreateRationale,
+            PipelineId: request.PipelineId
         );
 
         var result = await _mediator.Send(command, ct);

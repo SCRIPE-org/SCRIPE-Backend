@@ -49,7 +49,34 @@ public sealed partial class CrmRecordVisibilityPolicy
                 );
                 entityScopes[kind.ToString().ToLowerInvariant()] = perEntity.EffectiveScope;
             }
-            entityScopes["activity"] = grants.EffectiveScope;
+
+            var activityOwdRaw = await _dbContext
+                .TenantSettings.Where(s => s.TenantId == tenantId && !s.IsDeleted)
+                .AsNoTracking()
+                .Select(s => s.ActivityVisibilityDefault)
+                .FirstOrDefaultAsync(ct);
+
+            if (
+                string.Equals(
+                    activityOwdRaw,
+                    "parent_inherited",
+                    StringComparison.OrdinalIgnoreCase
+                )
+            )
+            {
+                entityScopes["activity"] = "parent_inherited";
+            }
+            else
+            {
+                var activityGrants = await ResolveActiveGrantsAsync(
+                    tenantId,
+                    callerUserId,
+                    utcNow,
+                    CrmGrantEntityType.Activity,
+                    ct
+                );
+                entityScopes["activity"] = activityGrants.EffectiveScope;
+            }
         }
 
         var isBroaderThanOwn =
@@ -93,6 +120,7 @@ public sealed partial class CrmRecordVisibilityPolicy
         Guid tenantId,
         Guid callerUserId,
         DateTime utcNow,
+        bool isWriteAction,
         CrmGrantEntityType? targetEntityType,
         HashSet<Guid> teamIds,
         HashSet<Guid> ownerIds,
@@ -100,6 +128,12 @@ public sealed partial class CrmRecordVisibilityPolicy
         CancellationToken ct
     )
     {
+        // CrmRecordManagerGrant authorizes delegated oversight visibility only; write/assign actions
+        // remain strictly governed by explicit write BoundGrants.
+        if (isWriteAction)
+        {
+            return;
+        }
         var managerGrants = await _dbContext
             .RecordManagerGrants.Where(g =>
                 g.TenantId == tenantId
@@ -173,7 +207,13 @@ public sealed partial class CrmRecordVisibilityPolicy
             && (restrictedPipelineIds.Count > 0 || hasPipelineAll)
         )
         {
-            foreach (var tid in await _teamMembershipReader.GetMemberTeamIdsAsync(tenantId, callerUserId, ct))
+            foreach (
+                var tid in await _teamMembershipReader.GetMemberTeamIdsAsync(
+                    tenantId,
+                    callerUserId,
+                    ct
+                )
+            )
             {
                 callerTeamIds.Add(tid);
             }
@@ -202,10 +242,7 @@ public sealed partial class CrmRecordVisibilityPolicy
         foreach (var entry in aclEntries)
         {
             accessiblePipelineIds.Add(entry.PipelineId);
-            if (
-                entry.AccessLevel >= CrmPipelineAccessLevel.Manager
-                || (hasPipelineAll && entry.AccessLevel >= requiredAccessLevel)
-            )
+            if (entry.AccessLevel >= CrmPipelineAccessLevel.Manager)
             {
                 managedPipelineIds.Add(entry.PipelineId);
             }
@@ -221,6 +258,7 @@ public sealed partial class CrmRecordVisibilityPolicy
             CrmGrantEntityType.Opportunity => ["crm.opportunities.read", "crm.opportunities.view"],
             CrmGrantEntityType.Account => ["crm.accounts.read", "crm.accounts.view"],
             CrmGrantEntityType.Contact => ["crm.contacts.read", "crm.contacts.view"],
+            CrmGrantEntityType.Activity => ["crm.activities.read", "crm.activities.view"],
             _ =>
             [
                 "crm.opportunities.read",
@@ -279,6 +317,7 @@ public sealed partial class CrmRecordVisibilityPolicy
             CrmGrantEntityType.Opportunity => settings.OpportunityVisibilityDefault,
             CrmGrantEntityType.Account => settings.AccountVisibilityDefault,
             CrmGrantEntityType.Contact => settings.ContactVisibilityDefault,
+            CrmGrantEntityType.Activity => settings.ActivityVisibilityDefault,
             _ => settings.OpportunityVisibilityDefault,
         };
 

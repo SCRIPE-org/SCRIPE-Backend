@@ -99,13 +99,29 @@ public sealed class UpdatePipelineCommandHandler
         }
         if (!string.IsNullOrWhiteSpace(request.AccessMode))
         {
-            pipeline.AccessMode = string.Equals(
+            var requestedMode = string.Equals(
                 request.AccessMode.Trim(),
                 "Restricted",
                 StringComparison.OrdinalIgnoreCase
             )
                 ? CrmPipelineAccessMode.Restricted
                 : CrmPipelineAccessMode.Standard;
+
+            if (
+                !isNew
+                && pipeline.AccessMode == CrmPipelineAccessMode.Restricted
+                && requestedMode == CrmPipelineAccessMode.Standard
+                && !_currentUser.IsSystemProtectedAdmin
+                && !_currentUser.HasPermission("crm.pipelines.restricted.override")
+            )
+            {
+                return Error.Forbidden(
+                    "CRM_FORBIDDEN",
+                    "Downgrading a Restricted pipeline to Standard requires permission: crm.pipelines.restricted.override."
+                );
+            }
+
+            pipeline.AccessMode = requestedMode;
         }
         pipeline.NameEn = request.NameEn.Trim();
         if (

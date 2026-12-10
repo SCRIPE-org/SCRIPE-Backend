@@ -96,10 +96,9 @@ public static class CrmOwnershipTransferGovernanceService
         var summary = isCrossOwner
             ? $"Ownership reassigned to {targetLabel}"
             : $"Ownership assigned to {targetLabel}";
-        var body =
-            trimmedReason is not null
-                ? $"{actorDisplayName} transferred {entityKind} ownership to {targetLabel}. Reason: {trimmedReason}"
-                : $"{actorDisplayName} assigned {entityKind} ownership to {targetLabel}.";
+        var body = trimmedReason is not null
+            ? $"{actorDisplayName} transferred {entityKind} ownership to {targetLabel}. Reason: {trimmedReason}"
+            : $"{actorDisplayName} assigned {entityKind} ownership to {targetLabel}.";
 
         var activity = new CrmSalesActivity
         {
@@ -175,18 +174,22 @@ public static class CrmOwnershipTransferGovernanceService
         var assigneeLabelAr = string.IsNullOrWhiteSpace(newOwnerDisplayName)
             ? "عضو آخر في الفريق"
             : newOwnerDisplayName;
-        var reasonSuffixEn = trimmedReason is not null ? $" Reason: {trimmedReason}" : string.Empty;
-        var reasonSuffixAr = trimmedReason is not null ? $" السبب: {trimmedReason}" : string.Empty;
+        // Omit raw manager assignment remarks from push payloads; the full reason remains
+        // recorded solely inside the immutable CrmSalesActivity audit trail.
+        var collectionRoute = entityKind.Equals("lead", StringComparison.OrdinalIgnoreCase)
+            ? "/crm/leads"
+            : "/crm/opportunities";
 
-        // 1. Displaced previous owner receives a high-visibility Warning alert
+        // 1. Displaced previous owner receives a high-visibility Warning alert linked to collection root
+        // (since they may no longer hold record access to the reassigned entity).
         if (IsCrossOwnerTakeover(previousOwnerId, newOwnerId, callerUserId))
         {
             var titleEn = $"Ownership Reassigned: {recordTitle}";
             var titleAr = $"تم نقل ملكية {entityLabelAr}: {recordTitle}";
             var bodyEn =
-                $"{actorDisplayName} reassigned {entityLabelEn} \"{recordTitle}\" from you to {assigneeLabel}.{reasonSuffixEn}";
+                $"{actorDisplayName} reassigned {entityLabelEn} \"{recordTitle}\" from you to {assigneeLabel}.";
             var bodyAr =
-                $"قام {actorDisplayName} بنقل ملكية {entityLabelAr} \"{recordTitle}\" منك إلى {assigneeLabelAr}.{reasonSuffixAr}";
+                $"قام {actorDisplayName} بنقل ملكية {entityLabelAr} \"{recordTitle}\" منك إلى {assigneeLabelAr}.";
 
             await notificationService.SendAsync(
                 title: titleEn,
@@ -196,7 +199,7 @@ public static class CrmOwnershipTransferGovernanceService
                 userId: previousOwnerId!.Value,
                 tenantId: tenantId,
                 category: NotificationCategory.General,
-                actionUrl: actionUrl,
+                actionUrl: collectionRoute,
                 ct: ct,
                 idempotencyKey: $"crm:{entityKind}:transfer:{transferCorrelationId}:displaced",
                 titleEn: titleEn,
@@ -211,10 +214,8 @@ public static class CrmOwnershipTransferGovernanceService
         {
             var titleEn = $"Record Assigned to You: {recordTitle}";
             var titleAr = $"تم إسناد {entityLabelAr} إليك: {recordTitle}";
-            var bodyEn =
-                $"{actorDisplayName} assigned {entityLabelEn} \"{recordTitle}\" to you.{reasonSuffixEn}";
-            var bodyAr =
-                $"قام {actorDisplayName} بإسناد {entityLabelAr} \"{recordTitle}\" إليك.{reasonSuffixAr}";
+            var bodyEn = $"{actorDisplayName} assigned {entityLabelEn} \"{recordTitle}\" to you.";
+            var bodyAr = $"قام {actorDisplayName} بإسناد {entityLabelAr} \"{recordTitle}\" إليك.";
 
             await notificationService.SendAsync(
                 title: titleEn,

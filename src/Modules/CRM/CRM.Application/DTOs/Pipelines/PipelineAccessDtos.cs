@@ -13,5 +13,6 @@ public sealed record CrmPipelineAccessDto(
     string GrantedByUserId,
     DateTime GrantedAtUtc,
     DateTime? ExpiresAtUtc,
-    string RowVersion
+    string RowVersion,
+    string? PrincipalSubtitle = null
 );

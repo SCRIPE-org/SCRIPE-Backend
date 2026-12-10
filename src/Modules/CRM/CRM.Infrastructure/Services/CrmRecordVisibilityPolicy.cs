@@ -34,13 +34,15 @@ public sealed partial class CrmRecordVisibilityPolicy
     private readonly IBoundGrantEvaluator? _boundGrantEvaluator;
     private readonly ITeamMembershipReader? _teamMembershipReader;
     private readonly IStaffReader? _staffReader;
+    private readonly IDataScopeService? _dataScopeService;
 
     public CrmRecordVisibilityPolicy(
         CRMDbContext dbContext,
         ICurrentUser? currentUser = null,
         IBoundGrantEvaluator? boundGrantEvaluator = null,
         ITeamMembershipReader? teamMembershipReader = null,
-        IStaffReader? staffReader = null
+        IStaffReader? staffReader = null,
+        IDataScopeService? dataScopeService = null
     )
     {
         _dbContext = dbContext;
@@ -48,6 +50,7 @@ public sealed partial class CrmRecordVisibilityPolicy
         _boundGrantEvaluator = boundGrantEvaluator;
         _teamMembershipReader = teamMembershipReader;
         _staffReader = staffReader;
+        _dataScopeService = dataScopeService;
     }
 
     public Expression<Func<TEntity, bool>> BuildVisibilityPredicate<TEntity>(
@@ -63,12 +66,12 @@ public sealed partial class CrmRecordVisibilityPolicy
         var recordIds = activeGrants.GrantedRecordIds.ToHashSet();
         var hasTenantAll = activeGrants.HasTenantAll;
         var canViewUnassigned = activeGrants.CanViewUnassigned;
-        var restrictedPipelineIds =
-            activeGrants.RestrictedPipelineIds?.ToHashSet() ?? new HashSet<Guid>();
-        var accessiblePipelineIds =
-            activeGrants.AccessiblePipelineIds?.ToHashSet() ?? new HashSet<Guid>();
-        var managedPipelineIds =
-            activeGrants.ManagedPipelineIds?.ToHashSet() ?? new HashSet<Guid>();
+        var restrictedPipelineIds = activeGrants.RestrictedPipelineIds?.ToHashSet()
+            ?? new HashSet<Guid>();
+        var accessiblePipelineIds = activeGrants.AccessiblePipelineIds?.ToHashSet()
+            ?? new HashSet<Guid>();
+        var managedPipelineIds = activeGrants.ManagedPipelineIds?.ToHashSet()
+            ?? new HashSet<Guid>();
         var hasRestrictedOverride = activeGrants.HasRestrictedPipelineOverride;
 
         // Opportunity carries PipelineId and participates in Section 2B Mandatory Restricted Pipeline gates
@@ -101,6 +104,34 @@ public sealed partial class CrmRecordVisibilityPolicy
             return (Expression<Func<TEntity, bool>>)(object)oppPredicate;
         }
 
+        if (typeof(TEntity) == typeof(CrmLead))
+        {
+            Expression<Func<CrmLead, bool>> leadPredicate = r =>
+                r.TenantId == tenantId
+                && !r.IsDeleted
+                // Section 2B Mandatory Restricted Resource Gate:
+                // Leads assigned to a Restricted pipeline respect pipeline ACLs and override privileges.
+                && (
+                    hasRestrictedOverride
+                    || restrictedPipelineIds.Count == 0
+                    || !r.PipelineId.HasValue
+                    || !restrictedPipelineIds.Contains(r.PipelineId.Value)
+                    || accessiblePipelineIds.Contains(r.PipelineId.Value)
+                )
+                // Bound Grant DNF visibility disjunction:
+                && (
+                    hasTenantAll
+                    || r.OwnerUserId == callerUserId
+                    || (canViewUnassigned && r.OwnerUserId == null)
+                    || (r.OwnerTeamId != null && teamIds.Contains(r.OwnerTeamId.Value))
+                    || (r.OwnerUserId != null && ownerIds.Contains(r.OwnerUserId.Value))
+                    || recordIds.Contains(r.Id)
+                    || (r.PipelineId.HasValue && managedPipelineIds.Contains(r.PipelineId.Value))
+                );
+
+            return (Expression<Func<TEntity, bool>>)(object)leadPredicate;
+        }
+
         return r =>
             r.TenantId == tenantId
             && !r.IsDeleted
@@ -128,18 +159,25 @@ public sealed partial class CrmRecordVisibilityPolicy
             return false;
         }
 
+        var recordPipelineId = record switch
+        {
+            CrmOpportunity opp => (Guid?)opp.PipelineId,
+            CrmLead lead => lead.PipelineId,
+            _ => null,
+        };
+
         // Section 2B Mandatory Restricted Pipeline Gate (non-bypassable by TenantAll)
-        if (record is CrmOpportunity opp)
+        if (recordPipelineId.HasValue)
         {
             var restricted = activeGrants.RestrictedPipelineIds;
             if (
                 !activeGrants.HasRestrictedPipelineOverride
                 && restricted is { Count: > 0 }
-                && restricted.Contains(opp.PipelineId)
+                && restricted.Contains(recordPipelineId.Value)
             )
             {
                 var accessible = activeGrants.AccessiblePipelineIds;
-                if (accessible is null || !accessible.Contains(opp.PipelineId))
+                if (accessible is null || !accessible.Contains(recordPipelineId.Value))
                 {
                     return false;
                 }
@@ -192,11 +230,11 @@ public sealed partial class CrmRecordVisibilityPolicy
             return true;
         }
 
-        // 7. Pipeline Manager / PipelineAll visibility on Opportunities
+        // 7. Pipeline Manager / PipelineAll visibility on Pipeline-scoped records
         if (
-            record is CrmOpportunity opportunity
+            recordPipelineId.HasValue
             && activeGrants.ManagedPipelineIds is { Count: > 0 }
-            && activeGrants.ManagedPipelineIds.Contains(opportunity.PipelineId)
+            && activeGrants.ManagedPipelineIds.Contains(recordPipelineId.Value)
         )
         {
             return true;

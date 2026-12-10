@@ -100,11 +100,12 @@ public sealed partial class GetSalesActivitiesQueryHandler
         }
 
         var callerTeamIds = request.CallerTeamIds ?? Array.Empty<Guid>();
+        var utcNow = DateTime.UtcNow;
         var activeGrants = await _visibilityPolicy.ResolveActiveGrantsAsync(
             tenantId.Value,
             callerUserId.Value,
-            DateTime.UtcNow,
-            null,
+            utcNow,
+            CrmGrantEntityType.Activity,
             ct
         );
 
@@ -123,6 +124,7 @@ public sealed partial class GetSalesActivitiesQueryHandler
                 tenantId.Value,
                 callerUserId.Value,
                 callerTeamIds,
+                utcNow,
                 activeGrants,
                 ct
             );
@@ -176,6 +178,18 @@ public sealed partial class GetSalesActivitiesQueryHandler
             var tenantScoped = activities
                 .Where(a => !a.IsDeleted && a.TenantId == tenantId.Value)
                 .ToList();
+            tenantScoped = await FilterConjunctiveCrossParentsAsync(
+                tenantScoped,
+                tenantId.Value,
+                callerUserId.Value,
+                callerTeamIds,
+                parentLeadId,
+                parentAccountId,
+                parentOpportunityId,
+                utcNow,
+                activeGrants,
+                ct
+            );
             if (tenantScoped.Count != activities.Count)
             {
                 totalCount = Math.Max(0, totalCount - (activities.Count - tenantScoped.Count));

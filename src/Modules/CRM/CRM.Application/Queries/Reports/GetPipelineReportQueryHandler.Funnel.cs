@@ -158,16 +158,14 @@ public sealed partial class GetPipelineReportQueryHandler
                 .Where(a =>
                     a.TenantId == tenantId
                     && (
-                        (a.OpportunityId.HasValue && visibleOppIds.Contains(a.OpportunityId.Value))
-                        || (a.LeadId.HasValue && visibleLeadIds.Contains(a.LeadId.Value))
-                        || (a.AccountId.HasValue && visibleAccountIds.Contains(a.AccountId.Value))
-                        || (
-                            !a.OpportunityId.HasValue
-                            && !a.LeadId.HasValue
-                            && !a.AccountId.HasValue
-                            && a.ActorUserId == callerUserId
-                        )
+                        a.OpportunityId.HasValue
+                        || a.LeadId.HasValue
+                        || a.AccountId.HasValue
+                        || a.ActorUserId == callerUserId
                     )
+                    && (!a.OpportunityId.HasValue || visibleOppIds.Contains(a.OpportunityId.Value))
+                    && (!a.LeadId.HasValue || visibleLeadIds.Contains(a.LeadId.Value))
+                    && (!a.AccountId.HasValue || visibleAccountIds.Contains(a.AccountId.Value))
                 )
                 .Select(a => new
                 {

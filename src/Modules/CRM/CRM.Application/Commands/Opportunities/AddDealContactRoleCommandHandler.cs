@@ -107,6 +107,14 @@ public sealed class AddDealContactRoleCommandHandler
             }
         }
 
+        if (opportunity.IsClosed)
+        {
+            return Error.Validation(
+                "CRM_DEAL_CLOSED",
+                "Cannot modify the buying committee on a closed opportunity."
+            );
+        }
+
         Guid contactPartyGuid;
         if (string.IsNullOrWhiteSpace(request.ContactPartyId))
         {

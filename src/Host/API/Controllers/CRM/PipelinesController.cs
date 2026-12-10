@@ -185,6 +185,7 @@ public class PipelinesController : ControllerBase
     /// Lists active user and team ACL entries for a CRM pipeline.
     /// </summary>
     [HttpGet("{id}/access")]
+    [PermissionRequired("crm.pipelines.read")]
     [ProducesResponseType(typeof(IReadOnlyList<CrmPipelineAccessDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetPipelineAccess(
         [FromRoute] string id,
@@ -199,6 +200,7 @@ public class PipelinesController : ControllerBase
     /// Grants or updates a user or team's ACL entry on a CRM pipeline.
     /// </summary>
     [HttpPost("{id}/access")]
+    [PermissionRequired("crm.pipelines.read")]
     [ProducesResponseType(typeof(CrmPipelineAccessDto), StatusCodes.Status200OK)]
     public async Task<IActionResult> UpsertPipelineAccess(
         [FromRoute] string id,
@@ -221,6 +223,7 @@ public class PipelinesController : ControllerBase
     /// Revokes an active ACL entry on a CRM pipeline.
     /// </summary>
     [HttpDelete("{id}/access/{accessEntryId}")]
+    [PermissionRequired("crm.pipelines.read")]
     public async Task<IActionResult> RevokePipelineAccess(
         [FromRoute] string id,
         [FromRoute] string accessEntryId,
@@ -228,6 +231,8 @@ public class PipelinesController : ControllerBase
     )
     {
         var result = await _mediator.Send(new RevokePipelineAccessCommand(id, accessEntryId), ct);
-        return result.IsSuccess ? Ok(new { revoked = result.Value }) : this.ErrorResult(result.Error);
+        return result.IsSuccess
+            ? Ok(new { revoked = result.Value })
+            : this.ErrorResult(result.Error);
     }
 }

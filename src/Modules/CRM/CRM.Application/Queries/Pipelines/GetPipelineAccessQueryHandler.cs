@@ -49,9 +49,15 @@ public sealed class GetPipelineAccessQueryHandler
         var tenantId = _currentUser.EffectiveTenantId;
         var callerUserId = _currentUser.Id;
         if (!tenantId.HasValue || tenantId.Value == Guid.Empty)
-            return Error.Forbidden("CRM_TENANT_CONTEXT_REQUIRED", "A valid tenant context is required.");
+            return Error.Forbidden(
+                "CRM_TENANT_CONTEXT_REQUIRED",
+                "A valid tenant context is required."
+            );
         if (!callerUserId.HasValue || callerUserId.Value == Guid.Empty)
-            return Error.Unauthorized("NotAuthenticated", "An authenticated user context is required.");
+            return Error.Unauthorized(
+                "NotAuthenticated",
+                "An authenticated user context is required."
+            );
 
         var pipeline = await PipelineCommandResolutionHelper.ResolvePipelineAsync(
             _pipelineRepository,
@@ -63,7 +69,10 @@ public sealed class GetPipelineAccessQueryHandler
             return Error.NotFound("CRM_PIPELINE_NOT_FOUND", "Pipeline was not found.");
 
         if (!await CanManagePipelineAclAsync(tenantId.Value, callerUserId.Value, pipeline.Id, ct))
-            return Error.Forbidden("CRM_FORBIDDEN", "You do not have permission to view pipeline access control.");
+            return Error.Forbidden(
+                "CRM_FORBIDDEN",
+                "You do not have permission to view pipeline access control."
+            );
 
         var entries = await _accessRepository.GetByPipelineAsync(tenantId.Value, pipeline.Id, ct);
 
@@ -87,12 +96,33 @@ public sealed class GetPipelineAccessQueryHandler
                 ? await _teamLookupReader.GetTeamDisplayNamesAsync(tenantId.Value, teamIds, ct)
                 : new Dictionary<Guid, string>();
 
+        var teamCandidates =
+            _teamLookupReader is not null && teamIds.Count > 0
+                ? (
+                    await _teamLookupReader.SearchActiveTeamsAsync(tenantId.Value, null, 200, ct)
+                ).ToDictionary(t => t.Id, t => t.PrimaryRoleOrDepartment)
+                : new Dictionary<Guid, string?>();
+        var userCandidates =
+            _userLookupReader is not null && userIds.Count > 0
+                ? (
+                    await _userLookupReader.SearchActiveUsersAsync(tenantId.Value, null, 200, ct)
+                ).ToDictionary(u => u.Id, u => u.PrimaryRoleOrDepartment)
+                : new Dictionary<Guid, string?>();
+
         IReadOnlyList<CrmPipelineAccessDto> dtos = entries
             .Select(e =>
             {
-                string? displayName = string.Equals(e.PrincipalKind, "Team", StringComparison.OrdinalIgnoreCase)
+                var isTeam = string.Equals(
+                    e.PrincipalKind,
+                    "Team",
+                    StringComparison.OrdinalIgnoreCase
+                );
+                string? displayName = isTeam
                     ? teamNames.GetValueOrDefault(e.PrincipalId)
                     : userNames.GetValueOrDefault(e.PrincipalId);
+                string? subtitle = isTeam
+                    ? teamCandidates.GetValueOrDefault(e.PrincipalId) ?? "Organizational Team"
+                    : userCandidates.GetValueOrDefault(e.PrincipalId) ?? "Tenant Member";
 
                 return new CrmPipelineAccessDto(
                     Id: _idEncryption.Encrypt(e.Id),
@@ -106,7 +136,8 @@ public sealed class GetPipelineAccessQueryHandler
                     ExpiresAtUtc: e.ExpiresAtUtc,
                     RowVersion: e.RowVersion is { Length: > 0 }
                         ? Convert.ToBase64String(e.RowVersion)
-                        : string.Empty
+                        : string.Empty,
+                    PrincipalSubtitle: subtitle
                 );
             })
             .ToList();
@@ -137,6 +168,7 @@ public sealed class GetPipelineAccessQueryHandler
             CrmGrantEntityType.Opportunity,
             ct
         );
-        return grants.ManagedPipelineIds is not null && grants.ManagedPipelineIds.Contains(pipelineId);
+        return grants.ManagedPipelineIds is not null
+            && grants.ManagedPipelineIds.Contains(pipelineId);
     }
 }

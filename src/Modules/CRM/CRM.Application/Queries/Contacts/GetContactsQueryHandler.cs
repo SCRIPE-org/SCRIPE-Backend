@@ -142,27 +142,6 @@ public sealed class GetContactsQueryHandler
         var page = Math.Max(1, request.Page);
         var pageSize = Math.Clamp(request.PageSize, 1, 100);
 
-        IReadOnlyCollection<Guid>? matchedPartyIds = null;
-        if (!string.IsNullOrWhiteSpace(request.Search) && _partyReadService is not null)
-        {
-            try
-            {
-                matchedPartyIds = await _partyReadService.SearchPartyIdsAsync(
-                    request.Search.Trim(),
-                    "Person",
-                    includeDisplayName: true,
-                    includeEmail: true,
-                    includePhone: true,
-                    maxResults: 500,
-                    ct
-                );
-            }
-            catch
-            {
-                // Graceful fallback to CRM attribute search if PartyKernel lookup fails
-            }
-        }
-
         var restrictedFields = _restrictedFieldsResolver is not null
             ? await _restrictedFieldsResolver.GetRestrictedFieldsAsync("crm.contacts", ct)
             : (IReadOnlyCollection<string>)Array.Empty<string>();
@@ -184,6 +163,27 @@ public sealed class GetContactsQueryHandler
         var isDeptRestricted =
             restrictedFields.Contains("departmentName", StringComparer.OrdinalIgnoreCase)
             || restrictedFields.Contains("department", StringComparer.OrdinalIgnoreCase);
+
+        IReadOnlyCollection<Guid>? matchedPartyIds = null;
+        if (!string.IsNullOrWhiteSpace(request.Search) && _partyReadService is not null)
+        {
+            try
+            {
+                matchedPartyIds = await _partyReadService.SearchPartyIdsAsync(
+                    request.Search.Trim(),
+                    "Person",
+                    includeDisplayName: true,
+                    includeEmail: !isEmailRestricted,
+                    includePhone: !isPhoneRestricted,
+                    maxResults: 500,
+                    ct
+                );
+            }
+            catch
+            {
+                // Graceful fallback to CRM attribute search if PartyKernel lookup fails
+            }
+        }
 
         var normalizedSortKey = request.SortBy?.Trim().ToLowerInvariant();
         var effectiveSortBy =

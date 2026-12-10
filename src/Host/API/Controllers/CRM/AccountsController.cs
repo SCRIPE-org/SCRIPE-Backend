@@ -78,6 +78,7 @@ public class AccountsController : ControllerBase
     /// Searches or lists candidate Organization or Person records from the platform directory for CRM dropdowns.
     /// </summary>
     [HttpGet("parties")]
+    [PermissionRequired("crm.overview.read")]
     public async Task<IActionResult> LookupCandidateParties(
         [FromQuery] string? search = null,
         [FromQuery] string? partyKind = null,

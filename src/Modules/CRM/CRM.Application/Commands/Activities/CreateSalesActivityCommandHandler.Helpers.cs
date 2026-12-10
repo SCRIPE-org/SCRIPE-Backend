@@ -2,6 +2,7 @@ using Core.Application.Common;
 using CRM.Application.Abstractions;
 using CRM.Application.Authorization;
 using CRM.Application.DTOs.Activities;
+using CRM.Domain.Enums;
 
 namespace CRM.Application.Commands.Activities;
 
@@ -16,7 +17,6 @@ public sealed partial class CreateSalesActivityCommandHandler
         CreateSalesActivityCommand request,
         Guid tenantId,
         Guid callerUserId,
-        CrmActiveGrants activeGrants,
         CancellationToken ct
     )
     {
@@ -24,6 +24,7 @@ public sealed partial class CreateSalesActivityCommandHandler
         Guid? parentAccountId = null;
         Guid? parentOppId = null;
         Guid? linkedPartyId = null;
+        var utcNow = DateTime.UtcNow;
 
         if (!string.IsNullOrWhiteSpace(request.LeadId))
         {
@@ -38,12 +39,15 @@ public sealed partial class CreateSalesActivityCommandHandler
             }
 
             if (
-                !_visibilityPolicy.IsVisible(
+                !await _visibilityPolicy.CanPerformActionOnRecordAsync(
                     lead,
                     tenantId,
                     callerUserId,
                     Array.Empty<Guid>(),
-                    activeGrants
+                    utcNow,
+                    [OperationKey],
+                    CrmGrantEntityType.Lead,
+                    ct
                 )
             )
             {
@@ -76,12 +80,15 @@ public sealed partial class CreateSalesActivityCommandHandler
             }
 
             if (
-                !_visibilityPolicy.IsVisible(
+                !await _visibilityPolicy.CanPerformActionOnRecordAsync(
                     account,
                     tenantId,
                     callerUserId,
                     Array.Empty<Guid>(),
-                    activeGrants
+                    utcNow,
+                    [OperationKey],
+                    CrmGrantEntityType.Account,
+                    ct
                 )
             )
             {
@@ -114,12 +121,15 @@ public sealed partial class CreateSalesActivityCommandHandler
             }
 
             if (
-                !_visibilityPolicy.IsVisible(
+                !await _visibilityPolicy.CanPerformActionOnRecordAsync(
                     opp,
                     tenantId,
                     callerUserId,
                     Array.Empty<Guid>(),
-                    activeGrants
+                    utcNow,
+                    [OperationKey],
+                    CrmGrantEntityType.Opportunity,
+                    ct
                 )
             )
             {

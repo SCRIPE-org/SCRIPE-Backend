@@ -12,6 +12,7 @@ public sealed partial class CrmRecordVisibilityPolicy
         Guid tenantId,
         Guid callerUserId,
         IReadOnlySet<RecordScopeKind> resolvedScopes,
+        bool isWriteAction,
         HashSet<Guid> callerTeamIds,
         HashSet<Guid> teamIds,
         HashSet<Guid> ownerIds,
@@ -21,7 +22,8 @@ public sealed partial class CrmRecordVisibilityPolicy
         var needsTeamMembership =
             resolvedScopes.Contains(RecordScopeKind.Team)
             || resolvedScopes.Contains(RecordScopeKind.ManagedTeams)
-            || resolvedScopes.Contains(RecordScopeKind.PipelineAll);
+            || resolvedScopes.Contains(RecordScopeKind.PipelineAll)
+            || resolvedScopes.Contains(RecordScopeKind.TenantAll);
 
         if (needsTeamMembership && _teamMembershipReader is not null)
         {
@@ -45,20 +47,35 @@ public sealed partial class CrmRecordVisibilityPolicy
             }
         }
 
-        if (
-            resolvedScopes.Contains(RecordScopeKind.ManagedTeams)
-            && _teamMembershipReader is not null
-        )
+        if (resolvedScopes.Contains(RecordScopeKind.ManagedTeams))
         {
-            foreach (
-                var tid in await _teamMembershipReader.GetLedTeamIdsAsync(
-                    tenantId,
-                    callerUserId,
-                    ct
-                )
-            )
+            if (_teamMembershipReader is not null)
             {
-                teamIds.Add(tid);
+                foreach (
+                    var tid in await _teamMembershipReader.GetLedTeamIdsAsync(
+                        tenantId,
+                        callerUserId,
+                        ct
+                    )
+                )
+                {
+                    teamIds.Add(tid);
+                }
+            }
+
+            if (!isWriteAction && _staffReader is not null)
+            {
+                foreach (
+                    var uid in await _staffReader.GetSubordinateUserIdsAsync(
+                        tenantId,
+                        callerUserId,
+                        maxDepth: 1,
+                        ct: ct
+                    )
+                )
+                {
+                    ownerIds.Add(uid);
+                }
             }
         }
 
@@ -77,7 +94,13 @@ public sealed partial class CrmRecordVisibilityPolicy
             }
         }
 
-        if (resolvedScopes.Contains(RecordScopeKind.ReportingTree) && _staffReader is not null)
+        // Security invariant: multi-level indirect reporting tree grants read oversight only,
+        // never implicit mutation authority across 10 hierarchy levels.
+        if (
+            !isWriteAction
+            && resolvedScopes.Contains(RecordScopeKind.ReportingTree)
+            && _staffReader is not null
+        )
         {
             foreach (
                 var uid in await _staffReader.GetSubordinateUserIdsAsync(
@@ -96,8 +119,7 @@ public sealed partial class CrmRecordVisibilityPolicy
             (
                 resolvedScopes.Contains(RecordScopeKind.Branch)
                 || resolvedScopes.Contains(RecordScopeKind.OperationalUnit)
-            )
-            && _staffReader is not null
+            ) && _staffReader is not null
         )
         {
             foreach (

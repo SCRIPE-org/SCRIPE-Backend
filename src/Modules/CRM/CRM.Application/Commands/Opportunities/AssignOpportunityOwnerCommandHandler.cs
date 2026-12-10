@@ -87,12 +87,11 @@ public sealed partial class AssignOpportunityOwnerCommandHandler
         if (
             !_currentUser.IsSystemProtectedAdmin
             && !_currentUser.HasPermission("crm.records.assign")
-            && !_currentUser.HasPermission("crm.opportunities.update")
         )
         {
             return Error.Forbidden(
                 "CRM_FORBIDDEN",
-                "Missing required permission: crm.records.assign or crm.opportunities.update."
+                "Missing required permission: crm.records.assign."
             );
         }
 
@@ -152,7 +151,7 @@ public sealed partial class AssignOpportunityOwnerCommandHandler
             callerUserId.Value,
             Array.Empty<Guid>(),
             DateTime.UtcNow,
-            ["crm.records.assign", "crm.opportunities.update"],
+            ["crm.records.assign"],
             CrmGrantEntityType.Opportunity,
             ct
         );

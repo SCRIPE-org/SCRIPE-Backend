@@ -80,6 +80,7 @@ public class SettingsController : ControllerBase
     /// Enforces CRM PBAC inside the query handler across active CRM read/assign/followup permissions.
     /// </summary>
     [HttpGet("assignees")]
+    [PermissionRequired("crm.overview.read")]
     [ProducesResponseType(typeof(IReadOnlyList<CrmAssigneeLookupItemDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> LookupAssignees(
         [FromQuery] string? search = null,

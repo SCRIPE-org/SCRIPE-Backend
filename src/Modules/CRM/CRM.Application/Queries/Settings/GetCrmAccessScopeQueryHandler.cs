@@ -72,6 +72,7 @@ public sealed class GetCrmAccessScopeQueryHandler
             "opportunity" or "opportunities" or "deal" or "deals" => CrmGrantEntityType.Opportunity,
             "account" or "accounts" => CrmGrantEntityType.Account,
             "contact" or "contacts" => CrmGrantEntityType.Contact,
+            "activity" or "activities" => CrmGrantEntityType.Activity,
             _ => null,
         };
     }

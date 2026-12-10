@@ -33,7 +33,12 @@ public sealed class CrmOwnershipTransferGovernanceTests
         user.Username.Returns(username);
         user.IsSystemProtectedAdmin.Returns(false);
         user.HasPermission(Arg.Any<string>())
-            .Returns(ci => ci.Arg<string>() is "crm.records.assign" or "crm.opportunities.update" or "crm.leads.update");
+            .Returns(ci =>
+                ci.Arg<string>()
+                    is "crm.records.assign"
+                        or "crm.opportunities.update"
+                        or "crm.leads.update"
+            );
         return user;
     }
 
@@ -45,7 +50,10 @@ public sealed class CrmOwnershipTransferGovernanceTests
             .Returns(ci =>
             {
                 var raw = ci.Arg<string>();
-                if (raw.StartsWith("enc_", StringComparison.Ordinal) && Guid.TryParse(raw[4..], out var g))
+                if (
+                    raw.StartsWith("enc_", StringComparison.Ordinal)
+                    && Guid.TryParse(raw[4..], out var g)
+                )
                     return g;
                 return null;
             });
@@ -90,9 +98,15 @@ public sealed class CrmOwnershipTransferGovernanceTests
             )
             .Returns(true);
         var userReader = Substitute.For<ICrmTenantUserLookupReader>();
-        userReader.IsActiveUserInTenantAsync(tenantId, newOwnerId, Arg.Any<CancellationToken>()).Returns(true);
         userReader
-            .GetUserDisplayNamesAsync(tenantId, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .IsActiveUserInTenantAsync(tenantId, newOwnerId, Arg.Any<CancellationToken>())
+            .Returns(true);
+        userReader
+            .GetUserDisplayNamesAsync(
+                tenantId,
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new Dictionary<Guid, string> { [newOwnerId] = "Tariq Mansour" });
 
         var activityRepo = Substitute.For<ICrmSalesActivityRepository>();
@@ -126,7 +140,9 @@ public sealed class CrmOwnershipTransferGovernanceTests
         );
         blocked.IsFailure.Should().BeTrue();
         blocked.Error.Code.Should().Be("CRM_REASSIGNMENT_REASON_REQUIRED");
-        await activityRepo.DidNotReceive().AddAsync(Arg.Any<CrmSalesActivity>(), Arg.Any<CancellationToken>());
+        await activityRepo
+            .DidNotReceive()
+            .AddAsync(Arg.Any<CrmSalesActivity>(), Arg.Any<CancellationToken>());
 
         // 2. Valid audit reason succeeds, writes immutable activity, and notifies BOTH displaced owner & new owner
         var ok = await handler.Handle(
@@ -142,54 +158,77 @@ public sealed class CrmOwnershipTransferGovernanceTests
         ok.IsSuccess.Should().BeTrue();
         opp.OwnerUserId.Should().Be(newOwnerId);
 
-        await activityRepo.Received(1).AddAsync(
-            Arg.Is<CrmSalesActivity>(a =>
-                a.OpportunityId == oppId
-                && a.MetadataJson != null
-                && a.MetadataJson.Contains("ownership_transfer")
-                && a.MetadataJson.Contains("Territory realignment")
-            ),
-            Arg.Any<CancellationToken>()
-        );
+        await activityRepo
+            .Received(1)
+            .AddAsync(
+                Arg.Is<CrmSalesActivity>(a =>
+                    a.OpportunityId == oppId
+                    && a.MetadataJson != null
+                    && a.MetadataJson.Contains("ownership_transfer")
+                    && a.MetadataJson.Contains("Territory realignment")
+                ),
+                Arg.Any<CancellationToken>()
+            );
 
+        var expectedDisplacedUrl = "/crm/opportunities";
         var expectedOppUrl = $"/crm/opportunities/{enc.Encrypt(oppId)}";
-        // Warning to displaced original owner
-        await notifier.Received(1).SendAsync(
-            Arg.Any<string>(),
-            Arg.Any<string>(),
-            NotificationType.Warning,
-            NotificationTarget.User,
-            originalOwnerId,
-            tenantId,
-            NotificationCategory.General,
-            expectedOppUrl,
-            Arg.Any<string?>(),
-            Arg.Any<CancellationToken>(),
-            Arg.Is<string?>(k => k != null && k.EndsWith(":displaced")),
-            Arg.Any<string?>(),
-            Arg.Is<string?>(ar => !string.IsNullOrWhiteSpace(ar)),
-            Arg.Any<string?>(),
-            Arg.Is<string?>(ar => !string.IsNullOrWhiteSpace(ar))
-        );
+        // Warning to displaced original owner (linked safely to collection route without leaking raw reason)
+        await notifier
+            .Received(1)
+            .SendAsync(
+                Arg.Any<string>(),
+                Arg.Is<string>(b =>
+                    !b.Contains("Territory realignment", StringComparison.OrdinalIgnoreCase)
+                ),
+                NotificationType.Warning,
+                NotificationTarget.User,
+                originalOwnerId,
+                tenantId,
+                NotificationCategory.General,
+                expectedDisplacedUrl,
+                Arg.Any<string?>(),
+                Arg.Any<CancellationToken>(),
+                Arg.Is<string?>(k => k != null && k.EndsWith(":displaced")),
+                Arg.Any<string?>(),
+                Arg.Is<string?>(ar => !string.IsNullOrWhiteSpace(ar)),
+                Arg.Is<string?>(b =>
+                    b != null
+                    && !b.Contains("Territory realignment", StringComparison.OrdinalIgnoreCase)
+                ),
+                Arg.Is<string?>(ar =>
+                    !string.IsNullOrWhiteSpace(ar)
+                    && !ar.Contains("Territory realignment", StringComparison.OrdinalIgnoreCase)
+                )
+            );
 
         // Info to new owner
-        await notifier.Received(1).SendAsync(
-            Arg.Any<string>(),
-            Arg.Any<string>(),
-            NotificationType.Info,
-            NotificationTarget.User,
-            newOwnerId,
-            tenantId,
-            NotificationCategory.General,
-            expectedOppUrl,
-            Arg.Any<string?>(),
-            Arg.Any<CancellationToken>(),
-            Arg.Is<string?>(k => k != null && k.EndsWith(":assigned")),
-            Arg.Any<string?>(),
-            Arg.Is<string?>(ar => !string.IsNullOrWhiteSpace(ar)),
-            Arg.Any<string?>(),
-            Arg.Is<string?>(ar => !string.IsNullOrWhiteSpace(ar))
-        );
+        await notifier
+            .Received(1)
+            .SendAsync(
+                Arg.Any<string>(),
+                Arg.Is<string>(b =>
+                    !b.Contains("Territory realignment", StringComparison.OrdinalIgnoreCase)
+                ),
+                NotificationType.Info,
+                NotificationTarget.User,
+                newOwnerId,
+                tenantId,
+                NotificationCategory.General,
+                expectedOppUrl,
+                Arg.Any<string?>(),
+                Arg.Any<CancellationToken>(),
+                Arg.Is<string?>(k => k != null && k.EndsWith(":assigned")),
+                Arg.Any<string?>(),
+                Arg.Is<string?>(ar => !string.IsNullOrWhiteSpace(ar)),
+                Arg.Is<string?>(b =>
+                    b != null
+                    && !b.Contains("Territory realignment", StringComparison.OrdinalIgnoreCase)
+                ),
+                Arg.Is<string?>(ar =>
+                    !string.IsNullOrWhiteSpace(ar)
+                    && !ar.Contains("Territory realignment", StringComparison.OrdinalIgnoreCase)
+                )
+            );
     }
 
     [Fact]
@@ -269,27 +308,50 @@ public sealed class CrmOwnershipTransferGovernanceTests
         ok.IsSuccess.Should().BeTrue();
         lead.OwnerUserId.Should().Be(newOwnerId);
 
-        await activityRepo.Received(1).AddAsync(
-            Arg.Is<CrmSalesActivity>(a => a.LeadId == leadId && a.MetadataJson!.Contains("ownership_transfer")),
-            Arg.Any<CancellationToken>()
-        );
-        var expectedLeadUrl = $"/crm/leads/{enc.Encrypt(leadId)}";
-        await notifier.Received(1).SendAsync(
-            Arg.Any<string>(),
-            Arg.Any<string>(),
-            NotificationType.Warning,
-            NotificationTarget.User,
-            originalOwnerId,
-            tenantId,
-            NotificationCategory.General,
-            expectedLeadUrl,
-            Arg.Any<string?>(),
-            Arg.Any<CancellationToken>(),
-            Arg.Any<string?>(),
-            Arg.Any<string?>(),
-            Arg.Any<string?>(),
-            Arg.Any<string?>(),
-            Arg.Any<string?>()
-        );
+        await activityRepo
+            .Received(1)
+            .AddAsync(
+                Arg.Is<CrmSalesActivity>(a =>
+                    a.LeadId == leadId && a.MetadataJson!.Contains("ownership_transfer")
+                ),
+                Arg.Any<CancellationToken>()
+            );
+        var expectedDisplacedLeadUrl = "/crm/leads";
+        await notifier
+            .Received(1)
+            .SendAsync(
+                Arg.Any<string>(),
+                Arg.Is<string>(b =>
+                    !b.Contains(
+                        "Original owner on annual leave",
+                        StringComparison.OrdinalIgnoreCase
+                    )
+                ),
+                NotificationType.Warning,
+                NotificationTarget.User,
+                originalOwnerId,
+                tenantId,
+                NotificationCategory.General,
+                expectedDisplacedLeadUrl,
+                Arg.Any<string?>(),
+                Arg.Any<CancellationToken>(),
+                Arg.Any<string?>(),
+                Arg.Any<string?>(),
+                Arg.Any<string?>(),
+                Arg.Is<string?>(b =>
+                    b != null
+                    && !b.Contains(
+                        "Original owner on annual leave",
+                        StringComparison.OrdinalIgnoreCase
+                    )
+                ),
+                Arg.Is<string?>(b =>
+                    b != null
+                    && !b.Contains(
+                        "Original owner on annual leave",
+                        StringComparison.OrdinalIgnoreCase
+                    )
+                )
+            );
     }
 }

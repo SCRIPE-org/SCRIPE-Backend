@@ -100,6 +100,14 @@ public sealed class RemoveDealContactRoleCommandHandler
             }
         }
 
+        if (opportunity.IsClosed)
+        {
+            return Error.Validation(
+                "CRM_DEAL_CLOSED",
+                "Cannot modify the buying committee on a closed opportunity."
+            );
+        }
+
         var removed = await _opportunityRepository.RemoveContactRoleAsync(oppId, roleGuid, ct);
         if (!removed)
         {
