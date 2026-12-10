@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Core.Domain.Enums;
 using CRM.Application.DTOs.Workflows;
+using CRM.Application.Services;
 using CRM.Domain.Entities;
 using CRM.Domain.Enums;
 
@@ -186,6 +187,32 @@ public sealed partial class MoveOpportunityStageCommandHandler
                         IsActive = true,
                     };
                     await _activityRepository.AddAsync(followUpActivity, ct);
+                }
+                else if (
+                    string.Equals(
+                        actionKey,
+                        "action.assign_role_action",
+                        StringComparison.OrdinalIgnoreCase
+                    )
+                )
+                {
+                    await CrmWorkflowRoleActionExecutor.ExecuteOpportunityRoleActionAsync(
+                        opportunity,
+                        targetStage,
+                        evalResult.MatchedTransition,
+                        rule,
+                        tenantId,
+                        callerUserId,
+                        _currentUser,
+                        _idEncryption,
+                        _activityRepository,
+                        _settingsRepository,
+                        _staffReader,
+                        _teamMembershipReader,
+                        _tenantUserLookupReader,
+                        _notificationService,
+                        ct
+                    );
                 }
             }
         }

@@ -43,6 +43,7 @@ public sealed partial class MoveLeadStageCommandHandler
     private readonly ICrmSettingsRepository? _settingsRepository;
     private readonly IStaffReader? _staffReader;
     private readonly ITeamMembershipReader? _teamMembershipReader;
+    private readonly INotificationService? _notificationService;
 
     public MoveLeadStageCommandHandler(
         ICrmLeadRepository leadRepository,
@@ -80,6 +81,7 @@ public sealed partial class MoveLeadStageCommandHandler
         _settingsRepository = governanceDependencies?.SettingsRepository;
         _staffReader = governanceDependencies?.StaffReader;
         _teamMembershipReader = governanceDependencies?.TeamMembershipReader;
+        _notificationService = governanceDependencies?.NotificationService;
     }
 
     public async Task<Result<CrmLeadDto>> Handle(MoveLeadStageCommand request, CancellationToken ct)

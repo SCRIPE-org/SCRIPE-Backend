@@ -206,7 +206,13 @@ public sealed partial class MoveLeadStageCommandHandler
             callerUserId,
             _currentUser,
             _activityRepository,
-            ct
+            ct,
+            _idEncryption,
+            _settingsRepository,
+            _staffReader,
+            _teamMembershipReader,
+            _tenantUserLookupReader,
+            _notificationService
         );
 
     private Task<Error?> ExecuteAtomicDealConversionAsync(

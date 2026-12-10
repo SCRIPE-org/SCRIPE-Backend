@@ -262,19 +262,24 @@ public sealed partial class UniversalWorkflowEngine
 
     private static bool IsApprovalTokenGranted(string token, WorkflowEvaluationContext context)
     {
-        if (
-            context.ApprovedByRoles != null
-            && context.ApprovedByRoles.Contains(token, StringComparer.OrdinalIgnoreCase)
-        )
+        if (context.ApprovedByRoles is null || context.ApprovedByRoles.Count == 0)
+        {
+            return false;
+        }
+
+        if (context.ApprovedByRoles.Contains(token, StringComparer.OrdinalIgnoreCase))
         {
             return true;
         }
 
-        var normalized = token.StartsWith("role:", StringComparison.OrdinalIgnoreCase)
-            ? token.Substring("role:".Length)
-            : $"role:{token}";
+        var bare = token.StartsWith("pipe_role:", StringComparison.OrdinalIgnoreCase)
+            ? token.Substring("pipe_role:".Length)
+            : token.StartsWith("role:", StringComparison.OrdinalIgnoreCase)
+                ? token.Substring("role:".Length)
+                : token;
 
-        return context.ApprovedByRoles != null
-            && context.ApprovedByRoles.Contains(normalized, StringComparer.OrdinalIgnoreCase);
+        return context.ApprovedByRoles.Contains(bare, StringComparer.OrdinalIgnoreCase)
+            || context.ApprovedByRoles.Contains($"role:{bare}", StringComparer.OrdinalIgnoreCase)
+            || context.ApprovedByRoles.Contains($"pipe_role:{bare}", StringComparer.OrdinalIgnoreCase);
     }
 }

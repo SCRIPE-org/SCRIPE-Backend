@@ -1,7 +1,9 @@
 using System.Globalization;
 using System.Text.Json;
 using Core.Application.Abstractions;
+using Core.Application.Abstractions.Crm;
 using CRM.Application.DTOs.Workflows;
+using CRM.Application.Services;
 using CRM.Domain.Entities;
 using CRM.Domain.Enums;
 using CRM.Domain.Interfaces;
@@ -21,7 +23,13 @@ internal static class LeadWorkflowPostActionRunner
         Guid callerUserId,
         ICurrentUser currentUser,
         ICrmSalesActivityRepository? activityRepository,
-        CancellationToken ct
+        CancellationToken ct,
+        IIdEncryptionService? idEncryption = null,
+        ICrmSettingsRepository? settingsRepository = null,
+        IStaffReader? staffReader = null,
+        ITeamMembershipReader? teamMembershipReader = null,
+        ICrmTenantUserLookupReader? tenantUserLookupReader = null,
+        INotificationService? notificationService = null
     )
     {
         if (evalResult is null)
@@ -65,6 +73,33 @@ internal static class LeadWorkflowPostActionRunner
                     currentUser,
                     utcNow,
                     activityRepository,
+                    ct
+                );
+            }
+            else if (
+                string.Equals(
+                    actionKey,
+                    "action.assign_role_action",
+                    StringComparison.OrdinalIgnoreCase
+                )
+                && idEncryption != null
+            )
+            {
+                await CrmWorkflowRoleActionExecutor.ExecuteLeadRoleActionAsync(
+                    lead,
+                    targetStage,
+                    evalResult.MatchedTransition,
+                    rule,
+                    tenantId,
+                    callerUserId,
+                    currentUser,
+                    idEncryption,
+                    activityRepository,
+                    settingsRepository,
+                    staffReader,
+                    teamMembershipReader,
+                    tenantUserLookupReader,
+                    notificationService,
                     ct
                 );
             }

@@ -394,4 +394,221 @@ public sealed class CrmWorkflowPrincipalAndApprovalGovernanceTests
         resolvedManager.Should().Be(managerId);
         resolvedLead.Should().Be(teamLeadId);
     }
+
+    [Fact]
+    public void WorkflowEngine_ApprovalRequired_MatchesPipeRolePrefixAgainstBareAndRoleTokens()
+    {
+        var engine = new UniversalWorkflowEngine();
+        var spec = new CRM.Application.DTOs.Workflows.WorkflowDefinitionSpec(
+            Id: Guid.NewGuid().ToString("D"),
+            Code: "enterprise_pipe",
+            EntityType: "deal",
+            NameEn: "Enterprise Pipeline",
+            NameAr: "مسار الشركات",
+            Version: 1,
+            Stages:
+            [
+                new("proposal", 1, "in_progress", "Proposal"),
+                new("negotiation", 2, "in_progress", "Negotiation"),
+            ],
+            Transitions:
+            [
+                new(
+                    Id: "tr-prop-neg",
+                    NameEn: "Advance to Negotiation",
+                    NameAr: "الانتقال إلى التفاوض",
+                    FromStageKeys: ["proposal"],
+                    ToStageKey: "negotiation",
+                    Rules:
+                    [
+                        new(
+                            "Restrict",
+                            "restrict.approval_required",
+                            new Dictionary<string, string>
+                            {
+                                ["principals"] = "pipe_role:deal_desk",
+                                ["quorum"] = "any",
+                            }
+                        ),
+                    ]
+                ),
+            ]
+        );
+
+        var bareApprovedCtx = new CRM.Application.DTOs.Workflows.WorkflowEvaluationContext(
+            CurrentStageKey: "proposal",
+            TargetStageKey: "negotiation",
+            ActorUserId: Guid.NewGuid(),
+            LastTransitionActorUserId: null,
+            UserPermissions: new HashSet<string>(StringComparer.OrdinalIgnoreCase),
+            UserRoles: new HashSet<string>(StringComparer.OrdinalIgnoreCase),
+            VisitedStageKeys: new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "proposal" },
+            HasVerifiedParty: true,
+            EstimatedAmount: 10000m,
+            TargetCloseDate: DateTime.UtcNow.AddDays(10),
+            BuyingCommitteeRoles: Array.Empty<string>(),
+            AllActivitiesCompleted: true,
+            HasManagerApproval: true,
+            HasActiveQuote: false,
+            IsSystemOrApiTrigger: false,
+            ApprovedByRoles: new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "deal_desk" }
+        );
+
+        engine.EvaluateTransition(spec, bareApprovedCtx).IsAllowed.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task RoleActionExecutor_AssignsActivityAndNotifiesMembers_WithoutReassignUnlessEnabled()
+    {
+        var tenantId = Guid.NewGuid();
+        var oppId = Guid.NewGuid();
+        var repId = Guid.NewGuid();
+        var directorId = Guid.NewGuid();
+
+        var opp = new CrmOpportunity
+        {
+            Id = oppId,
+            TenantId = tenantId,
+            PipelineId = Guid.NewGuid(),
+            OwnerUserId = repId,
+            StageKey = "negotiation",
+            Title = "Global Club Rollout",
+        };
+        var targetStage = new CrmPipelineStage
+        {
+            Id = Guid.NewGuid(),
+            StageKey = "legal_review",
+            LabelEn = "Legal Review",
+            LabelAr = "مراجعة قانونية",
+        };
+        var rule = new CRM.Application.DTOs.Workflows.WorkflowRuleSpec(
+            "PerformAction",
+            "action.assign_role_action",
+            new Dictionary<string, string>
+            {
+                ["targetRoleKey"] = "pipe_role:commercial_director",
+                ["actionTitle"] = "Review enterprise MSA clauses",
+                ["dueInDays"] = "3",
+                ["reassignOwner"] = "false",
+            }
+        );
+
+        var settingsRepo = Substitute.For<ICrmSettingsRepository>();
+        settingsRepo
+            .GetOrCreateTenantSettingsAsync(tenantId, Arg.Any<CancellationToken>())
+            .Returns(new CrmTenantSettings { TenantId = tenantId, CustomFieldsConfigJson = SampleRolesJson });
+
+        var lookup = Substitute.For<Core.Application.Abstractions.Crm.ICrmTenantUserLookupReader>();
+        lookup
+            .SearchActiveUsersAsync(tenantId, "director@club.org", 5, Arg.Any<CancellationToken>())
+            .Returns(
+                new List<Core.Application.Abstractions.Crm.CrmAssigneeCandidateDto>
+                {
+                    new(directorId, "User", "Commercial Director", "Commercial", "director@club.org"),
+                }
+            );
+
+        var activityRepo = Substitute.For<ICrmSalesActivityRepository>();
+        var notifier = Substitute.For<INotificationService>();
+        var repUser = BuildUser(tenantId, repId, "rep@club.org");
+        var enc = CreateEncryptor();
+
+        await CrmWorkflowRoleActionExecutor.ExecuteOpportunityRoleActionAsync(
+            opp,
+            targetStage,
+            null,
+            rule,
+            tenantId,
+            repId,
+            repUser,
+            enc,
+            activityRepo,
+            settingsRepo,
+            null,
+            null,
+            lookup,
+            notifier,
+            CancellationToken.None
+        );
+
+        opp.OwnerUserId.Should().Be(repId);
+        await activityRepo.Received(1).AddAsync(
+            Arg.Is<CrmSalesActivity>(a =>
+                a.Summary == "Review enterprise MSA clauses"
+                && a.ActivityKind == SalesActivityKind.FollowUpLinked
+                && a.MetadataJson != null
+                && a.MetadataJson.Contains("assign_role_action")
+            ),
+            Arg.Any<CancellationToken>()
+        );
+        var expectedUrl = $"/crm/opportunities/{oppId:D}";
+        await notifier.Received(1).SendAsync(
+            Arg.Any<string>(),
+            Arg.Any<string>(),
+            NotificationType.Info,
+            NotificationTarget.User,
+            directorId,
+            tenantId,
+            NotificationCategory.General,
+            expectedUrl,
+            Arg.Any<string?>(),
+            Arg.Any<CancellationToken>(),
+            Arg.Any<string?>(),
+            Arg.Any<string?>(),
+            Arg.Any<string?>(),
+            Arg.Any<string?>(),
+            Arg.Any<string?>()
+        );
+
+        // Now verify reassignOwner=true triggered by another actor transfers ownership and alerts displaced rep with Warning
+        var managerId = Guid.NewGuid();
+        var managerUser = BuildUser(tenantId, managerId, "manager@club.org");
+        var handoffRule = new CRM.Application.DTOs.Workflows.WorkflowRuleSpec(
+            "PerformAction",
+            "action.assign_role_action",
+            new Dictionary<string, string>
+            {
+                ["targetRoleKey"] = "pipe_role:commercial_director",
+                ["actionTitle"] = "Executive Takeover",
+                ["reassignOwner"] = "true",
+            }
+        );
+
+        await CrmWorkflowRoleActionExecutor.ExecuteOpportunityRoleActionAsync(
+            opp,
+            targetStage,
+            null,
+            handoffRule,
+            tenantId,
+            managerId,
+            managerUser,
+            enc,
+            activityRepo,
+            settingsRepo,
+            null,
+            null,
+            lookup,
+            notifier,
+            CancellationToken.None
+        );
+
+        opp.OwnerUserId.Should().Be(directorId);
+        await notifier.Received(1).SendAsync(
+            Arg.Any<string>(),
+            Arg.Any<string>(),
+            NotificationType.Warning,
+            NotificationTarget.User,
+            repId,
+            tenantId,
+            NotificationCategory.General,
+            expectedUrl,
+            Arg.Any<string?>(),
+            Arg.Any<CancellationToken>(),
+            Arg.Any<string?>(),
+            Arg.Any<string?>(),
+            Arg.Any<string?>(),
+            Arg.Any<string?>(),
+            Arg.Any<string?>()
+        );
+    }
 }
