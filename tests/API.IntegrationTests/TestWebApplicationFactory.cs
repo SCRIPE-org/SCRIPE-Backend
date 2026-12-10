@@ -183,6 +183,11 @@ public class TestWebApplicationFactory : WebApplicationFactory<Program>, IAsyncL
         });
 
         builder.UseSetting("BackgroundJobs:Enabled", EnableBackgroundJobs ? "true" : "false");
+        // Testing is intentionally a non-Development environment, so the production-shaped
+        // fail-closed policy remains active. Authorize only the loopback SPA origin used by
+        // mutation/CSRF acceptance tests; never source this from process-global state.
+        builder.UseSetting("Cors:AllowedOrigins:0", "http://localhost:3000");
+        builder.UseSetting("Cors:AllowCredentials", "true");
         builder.UseSetting(
             "Database:RowLevelSecurity:VerifyRuntimeRoleOnStartup",
             VerifyRuntimeRoleOnStartup ? "true" : "false"
