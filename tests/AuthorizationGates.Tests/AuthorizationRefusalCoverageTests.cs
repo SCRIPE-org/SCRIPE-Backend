@@ -944,6 +944,14 @@ public sealed class AuthorizationRefusalCoverageTests
             "HasPermissionForTenant gates a real refusal (NotFound, not Forbidden) for unauthorized user group detail lookup.",
         [typeof(Identity.Application.Queries.UserGroup.GetUserGroupsByTenantQueryHandler)] =
             "CanAccessTenant and HasPermission gate a real refusal (NotFound, not Forbidden) for unauthorized tenant user groups lookup.",
+
+        // ── OrganizationCore TeamMembership NotFound-surface handlers ──────────────
+        [typeof(OrganizationCore.Application.Commands.UpsertTeamMemberCommandHandler)] =
+            "HasPermissionForTenant gates a real refusal (NotFound, not Forbidden) for unauthorized or cross-tenant team membership mutation. Covered by tests/AuthorizationGates.Tests/OrganizationCoreOwnershipRefusalTests.cs::UpsertTeamMember_ShouldReturnNotFound_WhenCallerLacksTeamsEditForTeamTenant.",
+        [typeof(OrganizationCore.Application.Commands.RevokeTeamMemberCommandHandler)] =
+            "HasPermissionForTenant gates a real refusal (NotFound, not Forbidden) for unauthorized or cross-tenant team membership revocation. Covered by tests/AuthorizationGates.Tests/OrganizationCoreOwnershipRefusalTests.cs::RevokeTeamMember_ShouldReturnNotFound_WhenCallerLacksTeamsEditForTeamTenant.",
+        [typeof(OrganizationCore.Application.Queries.GetTeamMembersQueryHandler)] =
+            "HasPermissionForTenant gates a real refusal (NotFound, not Forbidden) for unauthorized or cross-tenant team membership lookup. Covered by tests/AuthorizationGates.Tests/OrganizationCoreOwnershipRefusalTests.cs::GetTeamMembers_ShouldReturnNotFound_WhenCallerLacksTeamsViewForTeamTenant.",
     };
 
     [Fact]

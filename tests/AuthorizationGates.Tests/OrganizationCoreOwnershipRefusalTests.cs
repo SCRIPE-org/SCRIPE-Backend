@@ -763,4 +763,86 @@ public sealed class OrganizationCoreOwnershipRefusalTests
         repo.GetByIdAsync(entity.Id, Arg.Any<CancellationToken>()).Returns(entity);
         return repo;
     }
+
+    // ── TeamMembership (HasPermissionForTenant NotFound-surface) ────────────────
+
+    [Fact]
+    public async Task UpsertTeamMember_ShouldReturnNotFound_WhenCallerLacksTeamsEditForTeamTenant()
+    {
+        var teamId = Guid.NewGuid();
+        var team = new Team
+        {
+            Id = teamId,
+            TenantId = Guid.NewGuid(),
+            Name = "Sales Pod A",
+        };
+        var handler = new UpsertTeamMemberCommandHandler(
+            TeamRepoReturning(team),
+            Substitute.For<ITeamMembershipRepository>(),
+            Substitute.For<IOrganizationCoreUnitOfWork>(),
+            _enc,
+            FakeCurrentUser.Authenticated()
+        );
+
+        var result = await handler.Handle(
+            new UpsertTeamMemberCommand(teamId.ToString(), Guid.NewGuid().ToString()),
+            CancellationToken.None
+        );
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Type.Should().Be(ErrorType.NotFound);
+    }
+
+    [Fact]
+    public async Task RevokeTeamMember_ShouldReturnNotFound_WhenCallerLacksTeamsEditForTeamTenant()
+    {
+        var teamId = Guid.NewGuid();
+        var team = new Team
+        {
+            Id = teamId,
+            TenantId = Guid.NewGuid(),
+            Name = "Sales Pod A",
+        };
+        var handler = new RevokeTeamMemberCommandHandler(
+            TeamRepoReturning(team),
+            Substitute.For<ITeamMembershipRepository>(),
+            Substitute.For<IOrganizationCoreUnitOfWork>(),
+            _enc,
+            FakeCurrentUser.Authenticated()
+        );
+
+        var result = await handler.Handle(
+            new RevokeTeamMemberCommand(teamId.ToString(), Guid.NewGuid().ToString()),
+            CancellationToken.None
+        );
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Type.Should().Be(ErrorType.NotFound);
+    }
+
+    [Fact]
+    public async Task GetTeamMembers_ShouldReturnNotFound_WhenCallerLacksTeamsViewForTeamTenant()
+    {
+        var teamId = Guid.NewGuid();
+        var team = new Team
+        {
+            Id = teamId,
+            TenantId = Guid.NewGuid(),
+            Name = "Sales Pod A",
+        };
+        var handler = new GetTeamMembersQueryHandler(
+            TeamRepoReturning(team),
+            Substitute.For<ITeamMembershipRepository>(),
+            _enc,
+            FakeCurrentUser.Authenticated()
+        );
+
+        var result = await handler.Handle(
+            new GetTeamMembersQuery(teamId.ToString()),
+            CancellationToken.None
+        );
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Type.Should().Be(ErrorType.NotFound);
+    }
 }
