@@ -1,7 +1,9 @@
 using System.Text.Json;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Crm;
+using Core.Application.Common;
 using Core.Domain.Enums;
+using CRM.Application.Common;
 using CRM.Application.DTOs.Workflows;
 using CRM.Domain.Entities;
 using CRM.Domain.Enums;
@@ -34,7 +36,9 @@ public static partial class CrmWorkflowRoleActionExecutor
         ITeamMembershipReader? teamMembershipReader,
         ICrmTenantUserLookupReader? tenantUserLookupReader,
         INotificationService? notificationService,
-        CancellationToken ct
+        CancellationToken ct,
+        ICrmFollowUpTaskService? followUpTaskService = null,
+        List<Func<CancellationToken, Task>>? postCommitActions = null
     )
     {
         if (rule?.Parameters is null)
@@ -50,8 +54,7 @@ public static partial class CrmWorkflowRoleActionExecutor
 
         var stageLabelEn = targetStage.LabelEn ?? targetStage.StageKey;
         var stageLabelAr = targetStage.LabelAr ?? stageLabelEn;
-        var actionTitle =
-            ResolveParam(rule.Parameters, "actionTitle", "taskSubject")
+        var actionTitle = ResolveParam(rule.Parameters, "actionTitle", "taskSubject")
             ?? $"Action required for stage {stageLabelEn}";
         var dueInDays = ResolveParam(rule.Parameters, "dueInDays") ?? "2";
         var reassignOwner = string.Equals(
@@ -112,33 +115,67 @@ public static partial class CrmWorkflowRoleActionExecutor
         var encryptedOppId = idEncryption.Encrypt(opportunity.Id);
         var actionUrl = $"/crm/opportunities/{encryptedOppId}";
         var actorDisplay = currentUser.Username ?? "CRM Workflow Engine";
-
-        if (notificationService is not null && recipientIds.Count > 0)
+        var oppTitle = opportunity.Title;
+        var oppId = opportunity.Id;
+        var targetStageKey = targetStage.StageKey;
+        var parsedDueDays = int.TryParse(dueInDays, out var d) && d > 0 ? d : 2;
+        var dueAtUtc = DateTime.UtcNow.AddDays(parsedDueDays);
+        var oppStageNotice = async (CancellationToken postCt) =>
         {
-            foreach (var recipientId in recipientIds)
+            if (followUpTaskService is not null && recipientIds.Count > 0)
             {
-                if (recipientId == Guid.Empty)
-                {
-                    continue;
-                }
-
-                await notificationService.SendAsync(
-                    title: $"Action Required: {opportunity.Title}",
-                    body: $"{actionTitle} — stage {stageLabelEn} requires attention from {targetRoleKey.Trim()}.",
-                    type: NotificationType.Info,
-                    target: NotificationTarget.User,
-                    userId: recipientId,
-                    tenantId: tenantId,
-                    category: NotificationCategory.General,
-                    actionUrl: actionUrl,
-                    ct: ct,
-                    idempotencyKey: $"crm:opp:roleaction:{opportunity.Id:N}:{targetStage.StageKey}:{recipientId:N}",
-                    titleEn: $"Action Required: {opportunity.Title}",
-                    titleAr: $"إجراء مطلوب: {opportunity.Title}",
-                    bodyEn: $"{actionTitle} — stage {stageLabelEn} requires attention from {targetRoleKey.Trim()}.",
-                    bodyAr: $"{actionTitle} — تتطلب مرحلة {stageLabelAr} إجراءً من الدور {targetRoleKey.Trim()}."
+                var keyHash = CrmIdempotencyHelper.ComputeSha256(
+                    $"opp-role-task:{oppId:N}:{targetStageKey}:{recipientIds[0]:N}"
+                );
+                await followUpTaskService.CreateFollowUpWorkItemAsync(
+                    "crm.opportunity",
+                    oppId,
+                    actionTitle,
+                    $"Workflow stage handoff assigned to '{targetRoleKey.Trim()}' for stage '{stageLabelEn}'.",
+                    recipientIds[0],
+                    dueAtUtc,
+                    keyHash,
+                    keyHash,
+                    postCt
                 );
             }
+
+            if (notificationService is not null && recipientIds.Count > 0)
+            {
+                foreach (var recipientId in recipientIds)
+                {
+                    if (recipientId == Guid.Empty)
+                    {
+                        continue;
+                    }
+
+                    await notificationService.SendAsync(
+                        title: $"Action Required: {oppTitle}",
+                        body: $"{actionTitle} — stage {stageLabelEn} requires attention from {targetRoleKey.Trim()}.",
+                        type: NotificationType.Info,
+                        target: NotificationTarget.User,
+                        userId: recipientId,
+                        tenantId: tenantId,
+                        category: NotificationCategory.General,
+                        actionUrl: actionUrl,
+                        ct: postCt,
+                        idempotencyKey: $"crm:opp:roleaction:{oppId:N}:{targetStageKey}:{recipientId:N}",
+                        titleEn: $"Action Required: {oppTitle}",
+                        titleAr: $"إجراء مطلوب: {oppTitle}",
+                        bodyEn: $"{actionTitle} — stage {stageLabelEn} requires attention from {targetRoleKey.Trim()}.",
+                        bodyAr: $"{actionTitle} — تتطلب مرحلة {stageLabelAr} إجراءً من الدور {targetRoleKey.Trim()}."
+                    );
+                }
+            }
+        };
+
+        if (postCommitActions is not null)
+        {
+            postCommitActions.Add(oppStageNotice);
+        }
+        else
+        {
+            await oppStageNotice(ct);
         }
 
         if (reassignOwner && recipientIds.Count == 1 && recipientIds[0] != Guid.Empty)
@@ -172,21 +209,30 @@ public static partial class CrmWorkflowRoleActionExecutor
                     ct
                 );
 
-                await CrmOwnershipTransferGovernanceService.DispatchOwnershipTransferNotificationsAsync(
-                    notificationService,
-                    tenantId,
-                    "opportunity",
-                    opportunity.Title,
-                    actionUrl,
-                    $"wf-{opportunity.Id:N}-{targetStage.StageKey}",
-                    previousOwnerId,
-                    newOwnerId,
-                    callerUserId,
-                    actorDisplay,
-                    null,
-                    handoffReason,
-                    ct
-                );
+                var xferNotice = (CancellationToken postCt) =>
+                    CrmOwnershipTransferGovernanceService.DispatchOwnershipTransferNotificationsAsync(
+                        notificationService,
+                        tenantId,
+                        "opportunity",
+                        oppTitle,
+                        actionUrl,
+                        $"wf-{oppId:N}-{targetStageKey}",
+                        previousOwnerId,
+                        newOwnerId,
+                        callerUserId,
+                        actorDisplay,
+                        null,
+                        handoffReason,
+                        postCt
+                    );
+                if (postCommitActions is not null)
+                {
+                    postCommitActions.Add(xferNotice);
+                }
+                else
+                {
+                    await xferNotice(ct);
+                }
             }
         }
     }

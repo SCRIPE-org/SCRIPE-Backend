@@ -9,7 +9,7 @@ namespace CRM.Domain.Entities;
 /// Domain lifecycle state transitions and qualification behaviors for <see cref="CrmLead"/>.
 /// </summary>
 public partial class CrmLead
-    : AuditableEntity<Guid>,
+    : AggregateRoot<Guid>,
         ITenantAwareEntity,
         ICrmScopedRecord,
         IConcurrencyAwareEntity

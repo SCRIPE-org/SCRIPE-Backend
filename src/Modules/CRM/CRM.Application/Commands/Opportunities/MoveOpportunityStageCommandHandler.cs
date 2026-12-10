@@ -44,6 +44,7 @@ public sealed partial class MoveOpportunityStageCommandHandler
     private readonly IStaffReader? _staffReader;
     private readonly ITeamMembershipReader? _teamMembershipReader;
     private readonly INotificationService? _notificationService;
+    private readonly ICatalogQuoteLookupReader? _catalogQuoteLookupReader;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="MoveOpportunityStageCommandHandler"/> class.
@@ -86,6 +87,7 @@ public sealed partial class MoveOpportunityStageCommandHandler
         _staffReader = governanceDependencies?.StaffReader;
         _teamMembershipReader = governanceDependencies?.TeamMembershipReader;
         _notificationService = governanceDependencies?.NotificationService;
+        _catalogQuoteLookupReader = governanceDependencies?.CatalogQuoteLookupReader;
     }
 
     /// <summary>
@@ -286,6 +288,7 @@ public sealed partial class MoveOpportunityStageCommandHandler
         var utcNow = DateTime.UtcNow;
         var fromStatus = opportunity.Status;
 
+        var postCommitActions = new List<Func<CancellationToken, Task>>();
         var executionError = await ExecuteStageChangeAndPostActionsAsync(
             opportunity,
             pipeline,
@@ -302,6 +305,7 @@ public sealed partial class MoveOpportunityStageCommandHandler
             tenantId.Value,
             callerUserId.Value,
             utcNow,
+            postCommitActions,
             ct
         );
 
@@ -310,7 +314,7 @@ public sealed partial class MoveOpportunityStageCommandHandler
             return executionError;
         }
 
-        return await FinalizeOpportunityResponseAsync(
+        var finalized = await FinalizeOpportunityResponseAsync(
             opportunity,
             opportunityId,
             tenantId.Value,
@@ -320,5 +324,15 @@ public sealed partial class MoveOpportunityStageCommandHandler
             utcNow,
             ct
         );
+
+        if (finalized.IsSuccess && !finalized.Value.IsReplay)
+        {
+            foreach (var postAction in postCommitActions)
+            {
+                await postAction(ct);
+            }
+        }
+
+        return finalized;
     }
 }

@@ -46,6 +46,18 @@ public class PipelinesController : ControllerBase
     }
 
     /// <summary>
+    /// Gets canonical bilingual CRM Deal and Lead pipeline templates from the backend seed catalog.
+    /// </summary>
+    [HttpGet("templates")]
+    [PermissionRequired("crm.pipelines.read")]
+    [ProducesResponseType(typeof(IReadOnlyList<PipelineDefinitionDto>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetPipelineTemplates(CancellationToken ct = default)
+    {
+        var result = await _mediator.Send(new GetPipelineTemplatesQuery(), ct);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+    }
+
+    /// <summary>
     /// Creates or clones a Deal or Lead pipeline workflow.
     /// </summary>
     [HttpPost]

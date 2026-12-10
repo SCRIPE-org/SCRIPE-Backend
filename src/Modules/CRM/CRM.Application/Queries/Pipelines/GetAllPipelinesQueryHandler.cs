@@ -62,6 +62,12 @@ public sealed class GetAllPipelinesQueryHandler
 
         var pipelines = await _pipelineRepository.GetAllPipelinesAsync(ct);
 
+        if (pipelines.Count == 0)
+        {
+            await _pipelineRepository.EnsureSeedCatalogAsync(tenantId.Value, ct);
+            pipelines = await _pipelineRepository.GetAllPipelinesAsync(ct);
+        }
+
         if (
             !_currentUser.IsSystemProtectedAdmin
             && !_currentUser.HasPermission("crm.pipelines.restricted.override")
@@ -92,7 +98,7 @@ public sealed class GetAllPipelinesQueryHandler
         return Result<IReadOnlyList<PipelineDefinitionDto>>.Success(dtos);
     }
 
-    internal static PipelineDefinitionDto MapPipeline(
+    public static PipelineDefinitionDto MapPipeline(
         CrmPipeline pipeline,
         IIdEncryptionService idEncryption
     )

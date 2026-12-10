@@ -6,6 +6,7 @@ using CRM.Application.Authorization;
 using CRM.Application.Common;
 using CRM.Application.DTOs.Opportunities;
 using CRM.Application.Mapping;
+using CRM.Application.Services;
 using CRM.Domain.Entities;
 using CRM.Domain.Enums;
 using CRM.Domain.Interfaces;
@@ -30,6 +31,8 @@ public sealed partial class CloseOpportunityCommandHandler
     private readonly ICrmSalesActivityRepository? _activityRepository;
     private readonly ICrmPipelineRepository? _pipelineRepository;
     private readonly ICrmSettingsRepository? _settingsRepository;
+    private readonly IWorkflowEngine _workflowEngine;
+    private readonly CrmStageGovernanceDependencies? _governanceDependencies;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="CloseOpportunityCommandHandler"/> class.
@@ -44,7 +47,9 @@ public sealed partial class CloseOpportunityCommandHandler
         IRestrictedFieldsResolver restrictedFieldsResolver,
         ICrmSalesActivityRepository? activityRepository = null,
         ICrmPipelineRepository? pipelineRepository = null,
-        ICrmSettingsRepository? settingsRepository = null
+        ICrmSettingsRepository? settingsRepository = null,
+        IWorkflowEngine? workflowEngine = null,
+        CrmStageGovernanceDependencies? governanceDependencies = null
     )
     {
         _opportunityRepository = opportunityRepository;
@@ -57,6 +62,8 @@ public sealed partial class CloseOpportunityCommandHandler
         _activityRepository = activityRepository;
         _pipelineRepository = pipelineRepository;
         _settingsRepository = settingsRepository;
+        _workflowEngine = workflowEngine ?? new UniversalWorkflowEngine();
+        _governanceDependencies = governanceDependencies;
     }
 
     /// <summary>

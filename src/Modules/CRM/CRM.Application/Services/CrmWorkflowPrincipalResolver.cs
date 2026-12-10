@@ -51,15 +51,8 @@ public static partial class CrmWorkflowPrincipalResolver
                 var permissions = ReadStringArray(item, "permissions");
                 var memberNames = ReadStringArray(item, "memberNames");
                 var identityRoleCodes = ReadStringArray(item, "identityRoleCodes");
-                var memberUserIds = new List<Guid>();
-                foreach (var rawId in ReadStringArray(item, "memberUserIds"))
-                {
-                    var resolved = TryResolveGuid(rawId, idEncryption);
-                    if (resolved.HasValue)
-                    {
-                        memberUserIds.Add(resolved.Value);
-                    }
-                }
+                var memberUserIds = ParseGuidArray(item, idEncryption, "memberUserIds");
+                var memberTeamIds = ParseGuidArray(item, idEncryption, "memberTeamIds", "teamIds");
 
                 decimal? maxThreshold = null;
                 if (
@@ -82,7 +75,8 @@ public static partial class CrmWorkflowPrincipalResolver
                         MemberUserIds: memberUserIds,
                         IdentityRoleCodes: identityRoleCodes,
                         MaxApprovalThresholdAmount: maxThreshold,
-                        BackupRoleKey: TryGetString(item, "backupRoleKey")
+                        BackupRoleKey: TryGetString(item, "backupRoleKey"),
+                        MemberTeamIds: memberTeamIds
                     )
                 );
             }
@@ -98,7 +92,8 @@ public static partial class CrmWorkflowPrincipalResolver
     public static HashSet<string> ResolveCallerWorkflowRoles(
         ICurrentUser currentUser,
         IReadOnlyList<CrmWorkflowRoleDefinition> configuredRoles,
-        IIdEncryptionService? idEncryption = null
+        IIdEncryptionService? idEncryption = null,
+        IReadOnlyCollection<Guid>? callerTeamIds = null
     )
     {
         var roles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -120,10 +115,8 @@ public static partial class CrmWorkflowPrincipalResolver
 
         var callerId = currentUser.Id;
         var callerIdentifiers = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        // Only match immutable login username for legacy MemberNames configs; never trust mutable JWT email/name/full_name claims.
         AddIdentifier(callerIdentifiers, currentUser.Username);
-        AddIdentifier(callerIdentifiers, currentUser.GetClaim("email"));
-        AddIdentifier(callerIdentifiers, currentUser.GetClaim("name"));
-        AddIdentifier(callerIdentifiers, currentUser.GetClaim("full_name"));
 
         foreach (var def in configuredRoles)
         {
@@ -133,6 +126,7 @@ public static partial class CrmWorkflowPrincipalResolver
                     currentUser,
                     callerId,
                     callerIdentifiers,
+                    callerTeamIds,
                     roles,
                     idEncryption
                 )
@@ -150,6 +144,7 @@ public static partial class CrmWorkflowPrincipalResolver
         ICurrentUser currentUser,
         Guid? callerId,
         HashSet<string> callerIdentifiers,
+        IReadOnlyCollection<Guid>? callerTeamIds,
         HashSet<string> identityRoles,
         IIdEncryptionService? idEncryption
     )
@@ -159,14 +154,25 @@ public static partial class CrmWorkflowPrincipalResolver
             return true;
         }
 
+        var hasMemberTeamIds = def.MemberTeamIds is { Count: > 0 };
         var hasExplicitMembershipConfig =
             def.MemberUserIds.Count > 0
+            || hasMemberTeamIds
             || def.MemberNames.Count > 0
             || def.IdentityRoleCodes.Count > 0;
 
         if (hasExplicitMembershipConfig)
         {
             if (callerId.HasValue && def.MemberUserIds.Contains(callerId.Value))
+            {
+                return true;
+            }
+
+            if (
+                hasMemberTeamIds
+                && callerTeamIds is { Count: > 0 }
+                && def.MemberTeamIds!.Any(callerTeamIds.Contains)
+            )
             {
                 return true;
             }
@@ -196,9 +202,35 @@ public static partial class CrmWorkflowPrincipalResolver
             return false;
         }
 
-        // Unassigned queue fallback: match callers holding all required permissions of this workflow role.
-        return def.Permissions.Count > 0
-            && def.Permissions.All(p => currentUser.HasPermission(p));
+        // Fail closed on empty pipe_role:* queues instead of granting everyone with generic permissions.
+        if (def.Key.StartsWith("pipe_role:", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        return def.Permissions.Count > 0 && def.Permissions.All(p => currentUser.HasPermission(p));
+    }
+
+    private static IReadOnlyList<Guid> ParseGuidArray(
+        JsonElement item,
+        IIdEncryptionService? idEncryption,
+        params string[] propertyNames
+    )
+    {
+        var result = new List<Guid>();
+        foreach (var propName in propertyNames)
+        {
+            foreach (var rawId in ReadStringArray(item, propName))
+            {
+                var resolved = TryResolveGuid(rawId, idEncryption);
+                if (resolved.HasValue && !result.Contains(resolved.Value))
+                {
+                    result.Add(resolved.Value);
+                }
+            }
+        }
+
+        return result;
     }
 
     private static void AddIdentifier(HashSet<string> set, string? value)
@@ -216,10 +248,7 @@ public static partial class CrmWorkflowPrincipalResolver
 
     private static IReadOnlyList<string> ReadStringArray(JsonElement element, string propName)
     {
-        if (
-            !element.TryGetProperty(propName, out var arr)
-            || arr.ValueKind != JsonValueKind.Array
-        )
+        if (!element.TryGetProperty(propName, out var arr) || arr.ValueKind != JsonValueKind.Array)
         {
             return Array.Empty<string>();
         }

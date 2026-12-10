@@ -82,6 +82,36 @@ public sealed class UpdatePipelineCommandHandler
                 Version = 0,
             };
         }
+        else
+        {
+            if (
+                !string.IsNullOrWhiteSpace(request.ExpectedRowVersion)
+                && !string.Equals(
+                    request.ExpectedRowVersion.Trim(),
+                    "auto",
+                    StringComparison.OrdinalIgnoreCase
+                )
+            )
+            {
+                var currentVersion =
+                    pipeline.RowVersion != null
+                        ? Convert.ToBase64String(pipeline.RowVersion)
+                        : string.Empty;
+                if (
+                    !string.Equals(
+                        request.ExpectedRowVersion.Trim(),
+                        currentVersion,
+                        StringComparison.Ordinal
+                    )
+                )
+                {
+                    return Error.Conflict(
+                        "CRM_CONCURRENCY_CONFLICT",
+                        "The pipeline was modified by another operation."
+                    );
+                }
+            }
+        }
 
         if (!string.IsNullOrWhiteSpace(request.EntityType))
         {

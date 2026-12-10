@@ -8,6 +8,7 @@ using CRM.Application.Common;
 using CRM.Application.DTOs.Leads;
 using CRM.Application.DTOs.Opportunities;
 using CRM.Application.Mapping;
+using CRM.Application.Services;
 using CRM.Domain.Entities;
 using CRM.Domain.Enums;
 using CRM.Domain.Interfaces;
@@ -33,6 +34,8 @@ public sealed partial class ConvertLeadToOpportunityCommandHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver;
     private readonly ICrmPartyWriteFacade? _partyWriteFacade;
+    private readonly IWorkflowEngine _workflowEngine;
+    private readonly CrmStageGovernanceDependencies? _governanceDependencies;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="ConvertLeadToOpportunityCommandHandler"/> class.
@@ -50,7 +53,9 @@ public sealed partial class ConvertLeadToOpportunityCommandHandler
         ICrmRecordVisibilityPolicy visibilityPolicy,
         IIdEncryptionService idEncryption,
         IRestrictedFieldsResolver restrictedFieldsResolver,
-        ICrmPartyWriteFacade? partyWriteFacade = null
+        ICrmPartyWriteFacade? partyWriteFacade = null,
+        IWorkflowEngine? workflowEngine = null,
+        CrmStageGovernanceDependencies? governanceDependencies = null
     )
     {
         _leadRepository = leadRepository;
@@ -66,6 +71,8 @@ public sealed partial class ConvertLeadToOpportunityCommandHandler
         _idEncryption = idEncryption;
         _restrictedFieldsResolver = restrictedFieldsResolver;
         _partyWriteFacade = partyWriteFacade;
+        _workflowEngine = workflowEngine ?? new UniversalWorkflowEngine();
+        _governanceDependencies = governanceDependencies;
     }
 
     /// <summary>
@@ -174,6 +181,12 @@ public sealed partial class ConvertLeadToOpportunityCommandHandler
         }
 
         var (lead, pipeline, stage) = prereqResult.Value;
+
+        var convertWorkflowErr = await EvaluateConvertWorkflowGateAsync(lead, request, ct);
+        if (convertWorkflowErr is not null)
+        {
+            return convertWorkflowErr;
+        }
 
         if (
             await CrmWriteFlsGuard.EnsureAllowedAsync(

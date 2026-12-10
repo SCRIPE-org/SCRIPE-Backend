@@ -14,6 +14,7 @@ public class CrmLeadConfiguration : IEntityTypeConfiguration<CrmLead>
     {
         builder.ToTable("crm_leads");
         builder.HasKey(e => e.Id);
+        builder.Ignore(e => e.DomainEvents);
 
         builder.Property(e => e.TenantId).IsRequired();
         builder.HasIndex(e => e.TenantId);

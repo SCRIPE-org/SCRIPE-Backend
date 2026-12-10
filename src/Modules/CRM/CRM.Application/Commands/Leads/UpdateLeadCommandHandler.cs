@@ -6,6 +6,7 @@ using CRM.Application.Authorization;
 using CRM.Application.Common;
 using CRM.Application.DTOs.Leads;
 using CRM.Application.Mapping;
+using CRM.Application.Services;
 using CRM.Domain.Entities;
 using CRM.Domain.Enums;
 using CRM.Domain.Interfaces;
@@ -33,6 +34,8 @@ public sealed partial class UpdateLeadCommandHandler
     private readonly ICrmIdempotencyStore? _idempotencyStore;
     private readonly ICrmOpportunityRepository? _opportunityRepository;
     private readonly ICrmPipelineRepository? _pipelineRepository;
+    private readonly IWorkflowEngine _workflowEngine;
+    private readonly CrmStageGovernanceDependencies? _governanceDependencies;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="UpdateLeadCommandHandler"/> class.
@@ -46,7 +49,9 @@ public sealed partial class UpdateLeadCommandHandler
         IRestrictedFieldsResolver restrictedFieldsResolver,
         ICrmIdempotencyStore? idempotencyStore = null,
         ICrmOpportunityRepository? opportunityRepository = null,
-        ICrmPipelineRepository? pipelineRepository = null
+        ICrmPipelineRepository? pipelineRepository = null,
+        IWorkflowEngine? workflowEngine = null,
+        CrmStageGovernanceDependencies? governanceDependencies = null
     )
     {
         _leadRepository = leadRepository;
@@ -58,6 +63,8 @@ public sealed partial class UpdateLeadCommandHandler
         _idempotencyStore = idempotencyStore;
         _opportunityRepository = opportunityRepository;
         _pipelineRepository = pipelineRepository;
+        _workflowEngine = workflowEngine ?? new UniversalWorkflowEngine();
+        _governanceDependencies = governanceDependencies;
     }
 
     /// <summary>
@@ -273,6 +280,11 @@ public sealed partial class UpdateLeadCommandHandler
             );
         }
 
+        if (await EvaluateLeadStatusWorkflowGateAsync(lead, request, ct) is { } wfGateErr)
+        {
+            return wfGateErr;
+        }
+
         if (
             isRevertingConverted
             && lead.ConvertedOpportunityId.HasValue
@@ -290,58 +302,13 @@ public sealed partial class UpdateLeadCommandHandler
         }
 
         ApplyLeadFieldMutations(lead, request, callerUserId.Value, isRevertingConverted);
-
-        var restrictedFields = await _restrictedFieldsResolver.GetRestrictedFieldsAsync(
-            "crm.leads",
-            ct
-        );
-        var responseDto = CrmLeadDtoMapper.MapToDto(
+        return await PersistLeadUpdateAndBuildResponseAsync(
             lead,
-            restrictedFields,
-            _idEncryption,
-            isReplay: false
-        );
-
-        if (!string.IsNullOrEmpty(keyHash) && _idempotencyStore is not null)
-        {
-            var replayDto = CrmLeadDtoMapper.MapToDto(
-                lead,
-                restrictedFields,
-                _idEncryption,
-                isReplay: true
-            );
-            var receipt = new CrmIdempotencyReceipt
-            {
-                Id = Guid.NewGuid(),
-                TenantId = tenantId.Value,
-                OperationKey = OperationKey,
-                IdempotencyKeyHash = keyHash,
-                PayloadHash = payloadHash,
-                TargetEntityId = lead.Id,
-                StatusCode = 200,
-                ResponsePayloadJson = CrmIdempotencyHelper.SerializeSnapshot(replayDto),
-                ExpiresAtUtc = DateTime.UtcNow.AddHours(24),
-                ReplayCount = 0,
-            };
-            _idempotencyStore.AddReceipt(receipt);
-        }
-
-        var raceOutcome = await CrmIdempotencyHelper.SaveWithRaceRecoveryAsync(
-            _unitOfWork,
-            _idempotencyStore,
+            decryptedId.Value,
             tenantId.Value,
-            OperationKey,
             keyHash,
             payloadHash,
-            winningReceipt => RehydrateReplayResponseAsync(winningReceipt, decryptedId.Value, ct),
             ct
         );
-
-        if (raceOutcome.HasValue)
-        {
-            return raceOutcome.Value;
-        }
-
-        return responseDto;
     }
 }

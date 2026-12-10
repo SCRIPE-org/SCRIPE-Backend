@@ -44,6 +44,8 @@ public sealed partial class MoveLeadStageCommandHandler
     private readonly IStaffReader? _staffReader;
     private readonly ITeamMembershipReader? _teamMembershipReader;
     private readonly INotificationService? _notificationService;
+    private readonly ICatalogQuoteLookupReader? _catalogQuoteLookupReader;
+    private readonly ICrmFollowUpTaskService? _followUpTaskService;
 
     public MoveLeadStageCommandHandler(
         ICrmLeadRepository leadRepository,
@@ -82,6 +84,8 @@ public sealed partial class MoveLeadStageCommandHandler
         _staffReader = governanceDependencies?.StaffReader;
         _teamMembershipReader = governanceDependencies?.TeamMembershipReader;
         _notificationService = governanceDependencies?.NotificationService;
+        _catalogQuoteLookupReader = governanceDependencies?.CatalogQuoteLookupReader;
+        _followUpTaskService = governanceDependencies?.FollowUpTaskService;
     }
 
     public async Task<Result<CrmLeadDto>> Handle(MoveLeadStageCommand request, CancellationToken ct)
@@ -293,12 +297,16 @@ public sealed partial class MoveLeadStageCommandHandler
             triggersDealConversion: triggersDealConversion
         );
 
+        var postCommitActions = new List<Func<CancellationToken, Task>>();
         await ExecuteLeadPostActionsAsync(
             lead,
+            pipeline,
+            currentStageKey,
             targetStage,
             workflowEvaluation,
             tenantId.Value,
             _currentUser.Id ?? Guid.Empty,
+            postCommitActions,
             ct
         );
 
@@ -306,6 +314,11 @@ public sealed partial class MoveLeadStageCommandHandler
         lead.ModifiedAt = DateTime.UtcNow;
 
         await _unitOfWork.SaveChangesAsync(ct);
+
+        foreach (var postAction in postCommitActions)
+        {
+            await postAction(ct);
+        }
 
         return await MapUpdatedLeadDtoAsync(lead, tenantId.Value, triggersDealConversion, ct);
     }

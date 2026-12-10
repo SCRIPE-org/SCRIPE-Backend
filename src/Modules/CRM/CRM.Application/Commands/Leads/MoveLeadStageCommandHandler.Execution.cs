@@ -3,6 +3,7 @@ using CRM.Application.DTOs.Workflows;
 using CRM.Application.Mapping;
 using CRM.Application.Services;
 using CRM.Domain.Entities;
+using CRM.Domain.Enums;
 
 namespace CRM.Application.Commands.Leads;
 
@@ -67,17 +68,36 @@ public sealed partial class MoveLeadStageCommandHandler
             Array.Empty<CrmWorkflowRoleDefinition>();
         if (_settingsRepository is not null && tenantId != Guid.Empty)
         {
-            var tenantSettings = await _settingsRepository.GetOrCreateTenantSettingsAsync(tenantId, ct);
+            var tenantSettings = await _settingsRepository.GetOrCreateTenantSettingsAsync(
+                tenantId,
+                ct
+            );
             configuredRoles = CrmWorkflowPrincipalResolver.ParseConfiguredRoles(
                 tenantSettings?.CustomFieldsConfigJson,
                 _idEncryption
             );
         }
 
+        var callerTeamIds = await CrmWorkflowTransitionGuard.ResolveCallerTeamIdsAsync(
+            tenantId,
+            _currentUser.Id,
+            _teamMembershipReader,
+            ct
+        );
         var userRoles = CrmWorkflowPrincipalResolver.ResolveCallerWorkflowRoles(
             _currentUser,
             configuredRoles,
-            _idEncryption
+            _idEncryption,
+            callerTeamIds
+        );
+
+        var isPipelineManager = await CrmWorkflowTransitionGuard.ResolveIsPipelineManagerAsync(
+            _visibilityPolicy,
+            tenantId,
+            _currentUser.Id,
+            pipeline.Id,
+            CrmGrantEntityType.Lead,
+            ct
         );
 
         var (ownerManagerUserId, teamLeadUserId) =
@@ -138,10 +158,27 @@ public sealed partial class MoveLeadStageCommandHandler
             }
         }
 
-        var hasManagerApproval =
-            _currentUser.IsSystemProtectedAdmin
-            || _currentUser.HasPermission("crm.opportunities.stage.override")
-            || _currentUser.HasPermission("crm.approvals.decide");
+        var (hasManagerApproval, approvedByRoles) =
+            CrmWorkflowTransitionGuard.ResolveLeadApprovalTokens(
+                _currentUser,
+                lead,
+                configuredRoles,
+                userRoles,
+                ownerManagerUserId,
+                teamLeadUserId,
+                isPipelineManager
+            );
+
+        var leadPartyId = lead.VerifiedPartyId ?? lead.OrganizationPartyId ?? lead.PersonPartyId;
+        var hasActiveQuote =
+            _catalogQuoteLookupReader is not null
+            && await _catalogQuoteLookupReader.HasActiveQuoteAsync(
+                tenantId,
+                leadPartyId,
+                lead.Id,
+                DateTime.UtcNow,
+                ct
+            );
 
         var evalContext = new WorkflowEvaluationContext(
             CurrentStageKey: currentStageKey,
@@ -155,7 +192,7 @@ public sealed partial class MoveLeadStageCommandHandler
             EstimatedAmount: lead.EstimatedValue,
             AllActivitiesCompleted: allActivitiesCompleted,
             HasManagerApproval: hasManagerApproval,
-            HasActiveQuote: false,
+            HasActiveQuote: hasActiveQuote,
             IsSystemOrApiTrigger: _currentUser.IsSystemProtectedAdmin,
             Reason: userProvidedReason,
             AuditNote: request.AuditNote?.Trim() ?? userProvidedReason,
@@ -164,11 +201,10 @@ public sealed partial class MoveLeadStageCommandHandler
             RecordCreatorUserId: lead.CreatedBy,
             OwnerManagerUserId: ownerManagerUserId,
             TeamLeadUserId: teamLeadUserId,
-            ApprovedByRoles: hasManagerApproval
-                ? userRoles
-                : new HashSet<string>(StringComparer.OrdinalIgnoreCase),
+            ApprovedByRoles: approvedByRoles,
             ValidateInputProvided: true,
-            TransitionId: request.TransitionId
+            TransitionId: request.TransitionId,
+            IsPipelineManager: isPipelineManager
         );
 
         var evalResult = _workflowEngine.EvaluateTransition(spec, evalContext);
@@ -192,10 +228,13 @@ public sealed partial class MoveLeadStageCommandHandler
 
     private Task ExecuteLeadPostActionsAsync(
         CrmLead lead,
+        CrmPipeline? pipeline,
+        string fromStageKey,
         CrmPipelineStage? targetStage,
         WorkflowEvaluationResult? evalResult,
         Guid tenantId,
         Guid callerUserId,
+        List<Func<CancellationToken, Task>> postCommitActions,
         CancellationToken ct
     ) =>
         LeadWorkflowPostActionRunner.ExecuteLeadPostActionsAsync(
@@ -212,7 +251,11 @@ public sealed partial class MoveLeadStageCommandHandler
             _staffReader,
             _teamMembershipReader,
             _tenantUserLookupReader,
-            _notificationService
+            _notificationService,
+            _followUpTaskService,
+            postCommitActions,
+            pipeline?.Key,
+            fromStageKey
         );
 
     private Task<Error?> ExecuteAtomicDealConversionAsync(

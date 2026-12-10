@@ -1,5 +1,7 @@
 using System.Text.Json;
+using Core.Application.Abstractions.Crm;
 using Core.Domain.Enums;
+using CRM.Application.Common;
 using CRM.Application.DTOs.Workflows;
 using CRM.Application.Services;
 using CRM.Domain.Entities;
@@ -14,11 +16,14 @@ public sealed partial class MoveOpportunityStageCommandHandler
 {
     private async Task ExecuteWorkflowPostActionsAsync(
         CrmOpportunity opportunity,
+        CrmPipeline pipeline,
+        string fromStageKey,
         CrmPipelineStage targetStage,
         WorkflowEvaluationResult? evalResult,
         Guid tenantId,
         Guid callerUserId,
         DateTime utcNow,
+        List<Func<CancellationToken, Task>> postCommitActions,
         CancellationToken ct
     )
     {
@@ -187,6 +192,48 @@ public sealed partial class MoveOpportunityStageCommandHandler
                         IsActive = true,
                     };
                     await _activityRepository.AddAsync(followUpActivity, ct);
+
+                    if (_followUpTaskService is not null)
+                    {
+                        var assigneeId = opportunity.OwnerUserId ?? callerUserId;
+                        var parsedDue = int.TryParse(dueInDays, out var dd) && dd > 0 ? dd : 2;
+                        var dueAtUtc = utcNow.AddDays(parsedDue);
+                        var oppId = opportunity.Id;
+                        var bodyText = followUpActivity.BodyText;
+                        var taskKeyHash = CrmIdempotencyHelper.ComputeSha256(
+                            $"crm-wf-opp-task:{oppId:N}:{targetStage.StageKey}:{taskSubject}"
+                        );
+                        postCommitActions.Add(postCt =>
+                            _followUpTaskService.CreateFollowUpWorkItemAsync(
+                                "crm.opportunity",
+                                oppId,
+                                taskSubject,
+                                bodyText,
+                                assigneeId,
+                                dueAtUtc,
+                                taskKeyHash,
+                                taskKeyHash,
+                                postCt
+                            )
+                        );
+                    }
+                }
+                else if (
+                    string.Equals(
+                        actionKey,
+                        "action.emit_event_webhook",
+                        StringComparison.OrdinalIgnoreCase
+                    ) && !string.IsNullOrWhiteSpace(evalResult.DomainEventToEmit)
+                )
+                {
+                    opportunity.RaiseWorkflowTransitionEvent(
+                        pipeline.Key,
+                        fromStageKey,
+                        targetStage.StageKey,
+                        evalResult.DomainEventToEmit,
+                        callerUserId,
+                        utcNow
+                    );
                 }
                 else if (
                     string.Equals(
@@ -211,7 +258,9 @@ public sealed partial class MoveOpportunityStageCommandHandler
                         _teamMembershipReader,
                         _tenantUserLookupReader,
                         _notificationService,
-                        ct
+                        ct,
+                        _followUpTaskService,
+                        postCommitActions
                     );
                 }
             }
@@ -233,21 +282,27 @@ public sealed partial class MoveOpportunityStageCommandHandler
             var stageLabelEn = targetStage.LabelEn ?? targetStage.StageKey;
             var stageLabelAr = targetStage.LabelAr ?? stageLabelEn;
             var encryptedOppId = _idEncryption.Encrypt(opportunity.Id);
-            await _notificationService.SendAsync(
-                title: $"Deal Stage Updated: {opportunity.Title}",
-                body: $"{actorLabel} moved \"{opportunity.Title}\" to stage {stageLabelEn}.",
-                type: NotificationType.Info,
-                target: NotificationTarget.User,
-                userId: opportunity.OwnerUserId.Value,
-                tenantId: tenantId,
-                category: NotificationCategory.General,
-                actionUrl: $"/crm/opportunities/{encryptedOppId}",
-                ct: ct,
-                idempotencyKey: $"crm:opp:stage:{opportunity.Id:N}:{targetStage.StageKey}:{utcNow.Ticks}",
-                titleEn: $"Deal Stage Updated: {opportunity.Title}",
-                titleAr: $"تم تحديث مرحلة الصفقة: {opportunity.Title}",
-                bodyEn: $"{actorLabel} moved \"{opportunity.Title}\" to stage {stageLabelEn}.",
-                bodyAr: $"قام {actorLabel} بنقل الصفقة \"{opportunity.Title}\" إلى مرحلة {stageLabelAr}."
+            var ownerUserId = opportunity.OwnerUserId.Value;
+            var oppTitle = opportunity.Title;
+            var targetStageKey = targetStage.StageKey;
+            var oppId = opportunity.Id;
+            postCommitActions.Add(postCt =>
+                _notificationService.SendAsync(
+                    title: $"Deal Stage Updated: {oppTitle}",
+                    body: $"{actorLabel} moved \"{oppTitle}\" to stage {stageLabelEn}.",
+                    type: NotificationType.Info,
+                    target: NotificationTarget.User,
+                    userId: ownerUserId,
+                    tenantId: tenantId,
+                    category: NotificationCategory.General,
+                    actionUrl: $"/crm/opportunities/{encryptedOppId}",
+                    ct: postCt,
+                    idempotencyKey: $"crm:opp:stage:{oppId:N}:{targetStageKey}:{utcNow.Ticks}",
+                    titleEn: $"Deal Stage Updated: {oppTitle}",
+                    titleAr: $"تم تحديث مرحلة الصفقة: {oppTitle}",
+                    bodyEn: $"{actorLabel} moved \"{oppTitle}\" to stage {stageLabelEn}.",
+                    bodyAr: $"قام {actorLabel} بنقل الصفقة \"{oppTitle}\" إلى مرحلة {stageLabelAr}."
+                )
             );
         }
     }

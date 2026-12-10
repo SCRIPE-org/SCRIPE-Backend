@@ -2,6 +2,7 @@ using System.Text.Json;
 using Core.Application.Common;
 using CRM.Application.DTOs.Leads;
 using CRM.Application.Mapping;
+using CRM.Application.Services;
 using CRM.Domain.Entities;
 using CRM.Domain.Enums;
 
@@ -90,6 +91,62 @@ public sealed partial class QualifyLeadCommandHandler
         );
 
         return null;
+    }
+
+    private async Task<Error?> EvaluateQualifyWorkflowGateAsync(
+        CrmLead lead,
+        QualifyLeadCommand request,
+        CancellationToken ct
+    )
+    {
+        if (_pipelineRepository is null)
+        {
+            return null;
+        }
+
+        var leadPipeline = lead.PipelineId.HasValue
+            ? await _pipelineRepository.GetByIdWithStagesAsync(lead.PipelineId.Value, ct)
+            : await _pipelineRepository.GetActivePipelineAsync("lead", ct);
+        if (leadPipeline is null || !WorkflowPipelineMapper.HasConfiguredTransitions(leadPipeline))
+        {
+            return null;
+        }
+
+        var targetStatus =
+            request.Decision == QualificationDecision.Disqualified
+                ? LeadStatus.Disqualified
+                : LeadStatus.Qualified;
+        var fromKey = lead.StageKey
+            ?? CrmWorkflowTransitionGuard.MapLeadStatusToCanonicalStageKey(lead.Status);
+        var targetKey = CrmWorkflowTransitionGuard.MapLeadStatusToCanonicalStageKey(targetStatus);
+        if (string.Equals(fromKey, targetKey, StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        var wfResult = await CrmWorkflowTransitionGuard.EvaluateLeadTransitionAsync(
+            _workflowEngine,
+            lead,
+            leadPipeline,
+            fromKey,
+            targetKey,
+            request.DisqualificationReason ?? request.QualificationNotes,
+            request.QualificationNotes,
+            null,
+            new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["qualificationNotes"] = request.QualificationNotes ?? string.Empty,
+                ["disqualificationReasonCode"] = request.DisqualificationReasonCode ?? string.Empty,
+            },
+            [fromKey],
+            true,
+            _currentUser,
+            _idEncryption,
+            _visibilityPolicy,
+            _governanceDependencies,
+            ct
+        );
+        return wfResult.IsFailure ? wfResult.Error : null;
     }
 
     private async Task<Result<CrmLeadDto>> BuildReplayResponseAsync(

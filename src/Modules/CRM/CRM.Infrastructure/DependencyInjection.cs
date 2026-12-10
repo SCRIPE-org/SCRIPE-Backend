@@ -71,6 +71,7 @@ public static class DependencyInjection
 
         // Register D4/B Record Visibility Policy and Idempotency Store
         services.AddScoped<ICrmRecordVisibilityPolicy, CrmRecordVisibilityPolicy>();
+        services.AddScoped<ICrmPipelineTemplateProvider, CrmPipelineTemplateProvider>();
         services.AddScoped<ICrmSportsContract, CrmSportsContract>();
         services.AddScoped<ICrmIdempotencyStore, CrmIdempotencyStore>();
         services.AddScoped<
@@ -98,6 +99,10 @@ public static class DependencyInjection
         Microsoft.Extensions.DependencyInjection.Extensions.ServiceCollectionDescriptorExtensions.TryAddScoped<
             Core.Application.Abstractions.Crm.ICrmTenantTeamLookupReader,
             FallbackCrmTenantTeamLookupReader
+        >(services);
+        Microsoft.Extensions.DependencyInjection.Extensions.ServiceCollectionDescriptorExtensions.TryAddScoped<
+            Core.Application.Abstractions.Crm.ICatalogQuoteLookupReader,
+            FallbackCatalogQuoteLookupReader
         >(services);
 
         // Register soft-delete cleanup background job (IAutoRegisteredJob — auto-discovered by all providers)

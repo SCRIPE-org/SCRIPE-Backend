@@ -141,11 +141,29 @@ public sealed class RecordOpportunityApprovalCommandHandler
             );
         }
 
+        var callerTeamIds = _governanceDependencies?.TeamMembershipReader is not null
+            ? await _governanceDependencies.TeamMembershipReader.GetMemberTeamIdsAsync(
+                tenantId.Value,
+                callerUserId.Value,
+                ct
+            )
+            : null;
         var callerEffectiveRoles = CrmWorkflowPrincipalResolver.ResolveCallerWorkflowRoles(
             _currentUser,
             configuredRoles,
-            _idEncryption
+            _idEncryption,
+            callerTeamIds
         );
+        var oppGrants = await _visibilityPolicy.ResolveActiveGrantsAsync(
+            tenantId.Value,
+            callerUserId.Value,
+            DateTime.UtcNow,
+            CrmGrantEntityType.Opportunity,
+            ct
+        );
+        var isPipelineManager =
+            opp.PipelineId != Guid.Empty
+            && (oppGrants?.ManagedPipelineIds?.Contains(opp.PipelineId) ?? false);
         var (ownerManagerUserId, teamLeadUserId) =
             await CrmWorkflowPrincipalResolver.ResolveOrgPrincipalsAsync(
                 tenantId.Value,
@@ -164,7 +182,10 @@ public sealed class RecordOpportunityApprovalCommandHandler
             configuredRoles,
             callerEffectiveRoles,
             ownerManagerUserId,
-            teamLeadUserId
+            teamLeadUserId,
+            opp.OwnerUserId,
+            opp.CreatedBy,
+            isPipelineManager
         );
         if (authorityError is not null)
             return authorityError;
@@ -230,8 +251,7 @@ public sealed class RecordOpportunityApprovalCommandHandler
                 PartyId = opp.PartyId,
                 ActivityKind = SalesActivityKind.Note,
                 Summary = $"Stage approval {status}: {fromStage} → {toStage} ({roleKey})",
-                BodyText =
-                    decision.DecisionNotes
+                BodyText = decision.DecisionNotes
                     ?? $"Approval decision '{status}' recorded for transition {fromStage} → {toStage} at {opp.EstimatedAmount:0.00} {currencyCode}.",
                 MetadataJson = JsonSerializer.Serialize(
                     new

@@ -336,4 +336,10 @@ public class CrmPipelineRepository : Repository<CrmPipeline, Guid>, ICrmPipeline
             throw;
         }
     }
+
+    /// <inheritdoc />
+    public Task EnsureSeedCatalogAsync(Guid tenantId, CancellationToken ct = default) =>
+        tenantId == Guid.Empty
+            ? Task.CompletedTask
+            : CrmPipelineSeeder.SeedDefaultPipelinesAsync(_context, null, tenantId, ct);
 }

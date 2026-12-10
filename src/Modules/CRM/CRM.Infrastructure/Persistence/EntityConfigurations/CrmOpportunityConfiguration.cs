@@ -13,6 +13,7 @@ public class CrmOpportunityConfiguration : IEntityTypeConfiguration<CrmOpportuni
     {
         builder.ToTable("crm_opportunities");
         builder.HasKey(e => e.Id);
+        builder.Ignore(e => e.DomainEvents);
 
         builder.Property(e => e.TenantId).IsRequired();
         builder.HasIndex(e => e.TenantId);

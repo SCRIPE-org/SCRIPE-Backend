@@ -18,6 +18,7 @@ public sealed class CrmStageGovernanceDependencies
     public ITeamMembershipReader? TeamMembershipReader { get; }
     public INotificationService? NotificationService { get; }
     public ICrmPartyWriteFacade? PartyWriteFacade { get; }
+    public ICatalogQuoteLookupReader? CatalogQuoteLookupReader { get; }
 
     public CrmStageGovernanceDependencies(
         ICrmSettingsRepository? settingsRepository = null,
@@ -26,7 +27,8 @@ public sealed class CrmStageGovernanceDependencies
         IStaffReader? staffReader = null,
         ITeamMembershipReader? teamMembershipReader = null,
         INotificationService? notificationService = null,
-        ICrmPartyWriteFacade? partyWriteFacade = null
+        ICrmPartyWriteFacade? partyWriteFacade = null,
+        ICatalogQuoteLookupReader? catalogQuoteLookupReader = null
     )
     {
         SettingsRepository = settingsRepository;
@@ -36,5 +38,6 @@ public sealed class CrmStageGovernanceDependencies
         TeamMembershipReader = teamMembershipReader;
         NotificationService = notificationService;
         PartyWriteFacade = partyWriteFacade;
+        CatalogQuoteLookupReader = catalogQuoteLookupReader;
     }
 }

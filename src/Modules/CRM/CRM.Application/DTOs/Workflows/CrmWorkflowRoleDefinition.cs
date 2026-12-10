@@ -13,5 +13,6 @@ public sealed record CrmWorkflowRoleDefinition(
     IReadOnlyList<Guid> MemberUserIds,
     IReadOnlyList<string> IdentityRoleCodes,
     decimal? MaxApprovalThresholdAmount,
-    string? BackupRoleKey
+    string? BackupRoleKey,
+    IReadOnlyList<Guid>? MemberTeamIds = null
 );

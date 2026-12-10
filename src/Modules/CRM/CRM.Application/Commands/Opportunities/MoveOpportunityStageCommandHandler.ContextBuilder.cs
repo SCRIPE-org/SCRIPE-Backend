@@ -1,6 +1,7 @@
 using CRM.Application.DTOs.Workflows;
 using CRM.Application.Services;
 using CRM.Domain.Entities;
+using CRM.Domain.Enums;
 
 namespace CRM.Application.Commands.Opportunities;
 
@@ -80,17 +81,35 @@ public sealed partial class MoveOpportunityStageCommandHandler
             Array.Empty<CrmWorkflowRoleDefinition>();
         if (_settingsRepository is not null && tenantId != Guid.Empty)
         {
-            var tenantSettings = await _settingsRepository.GetOrCreateTenantSettingsAsync(tenantId, ct);
+            var tenantSettings = await _settingsRepository.GetOrCreateTenantSettingsAsync(
+                tenantId,
+                ct
+            );
             configuredRoles = CrmWorkflowPrincipalResolver.ParseConfiguredRoles(
                 tenantSettings?.CustomFieldsConfigJson,
                 _idEncryption
             );
         }
 
+        var callerTeamIds = await CrmWorkflowTransitionGuard.ResolveCallerTeamIdsAsync(
+            tenantId,
+            _currentUser.Id,
+            _teamMembershipReader,
+            ct
+        );
         var userRoles = CrmWorkflowPrincipalResolver.ResolveCallerWorkflowRoles(
             _currentUser,
             configuredRoles,
-            _idEncryption
+            _idEncryption,
+            callerTeamIds
+        );
+        var isPipelineManager = await CrmWorkflowTransitionGuard.ResolveIsPipelineManagerAsync(
+            _visibilityPolicy,
+            tenantId,
+            _currentUser.Id,
+            opportunity.PipelineId,
+            CrmGrantEntityType.Opportunity,
+            ct
         );
 
         var (ownerManagerUserId, teamLeadUserId) =
@@ -116,7 +135,8 @@ public sealed partial class MoveOpportunityStageCommandHandler
                 opportunity,
                 fromStageKey,
                 targetStage.StageKey,
-                ct
+                ct,
+                configuredRoles
             );
 
         bool hasManagerApproval = hasOverrideAuthority || hasPersistedApproval;
@@ -214,9 +234,16 @@ public sealed partial class MoveOpportunityStageCommandHandler
             }
         }
 
-        // Active quote status must be backed by server verification, never unverified strings
-        // in ApprovalEvidenceRef or custom field payloads.
-        bool hasActiveQuote = false;
+        // Query live CatalogPricing CPQ quote status (fails closed to false if CatalogPricing is unregistered).
+        bool hasActiveQuote =
+            _catalogQuoteLookupReader is not null
+            && await _catalogQuoteLookupReader.HasActiveQuoteAsync(
+                tenantId,
+                opportunity.PartyId,
+                opportunity.Id,
+                DateTime.UtcNow,
+                ct
+            );
 
         return new WorkflowEvaluationContext(
             CurrentStageKey: fromStageKey,
@@ -243,7 +270,8 @@ public sealed partial class MoveOpportunityStageCommandHandler
             TeamLeadUserId: teamLeadUserId,
             ApprovedByRoles: approvedByRoles,
             ValidateInputProvided: true,
-            TransitionId: transitionId
+            TransitionId: transitionId,
+            IsPipelineManager: isPipelineManager
         );
     }
 }

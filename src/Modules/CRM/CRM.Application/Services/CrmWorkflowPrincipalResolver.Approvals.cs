@@ -23,7 +23,10 @@ public static partial class CrmWorkflowPrincipalResolver
         IReadOnlyList<CrmWorkflowRoleDefinition> configuredRoles,
         HashSet<string> callerEffectiveRoles,
         Guid? ownerManagerUserId,
-        Guid? teamLeadUserId
+        Guid? teamLeadUserId,
+        Guid? recordOwnerUserId = null,
+        Guid? recordCreatorUserId = null,
+        bool isPipelineManager = false
     )
     {
         if (currentUser.IsSystemProtectedAdmin)
@@ -32,6 +35,59 @@ public static partial class CrmWorkflowPrincipalResolver
         }
 
         var normalizedKey = requestedRoleKey.Trim();
+        if (
+            string.Equals(
+                normalizedKey,
+                "principal:record.owner",
+                StringComparison.OrdinalIgnoreCase
+            )
+        )
+        {
+            return
+                currentUser.Id.HasValue
+                && recordOwnerUserId.HasValue
+                && currentUser.Id.Value == recordOwnerUserId.Value
+                ? null
+                : Error.Forbidden(
+                    "CRM_APPROVAL_ROLE_FORBIDDEN",
+                    "Only the record owner can approve under principal:record.owner."
+                );
+        }
+
+        if (
+            string.Equals(
+                normalizedKey,
+                "principal:record.creator",
+                StringComparison.OrdinalIgnoreCase
+            )
+        )
+        {
+            return
+                currentUser.Id.HasValue
+                && recordCreatorUserId.HasValue
+                && currentUser.Id.Value == recordCreatorUserId.Value
+                ? null
+                : Error.Forbidden(
+                    "CRM_APPROVAL_ROLE_FORBIDDEN",
+                    "Only the record creator can approve under principal:record.creator."
+                );
+        }
+
+        if (
+            string.Equals(
+                normalizedKey,
+                "principal:pipeline.manager",
+                StringComparison.OrdinalIgnoreCase
+            )
+        )
+        {
+            return isPipelineManager
+                ? null
+                : Error.Forbidden(
+                    "CRM_APPROVAL_ROLE_FORBIDDEN",
+                    "Only a Pipeline Manager can approve under principal:pipeline.manager."
+                );
+        }
         if (
             string.Equals(
                 normalizedKey,
@@ -144,153 +200,5 @@ public static partial class CrmWorkflowPrincipalResolver
         var fingerprint =
             $"{tenantId:N}|{opportunityId:N}|{fromStageKey}|{toStageKey}|{roleKey}|{estimatedAmount:0.00}|{currencyCode}";
         return CrmIdempotencyHelper.ComputeSha256(fingerprint);
-    }
-
-    public static async Task<(
-        bool HasValidPersistedApproval,
-        HashSet<string> ValidApprovedRoles
-    )> ResolveValidPersistedApprovalsAsync(
-        ICrmApprovalDecisionRepository? approvalRepository,
-        Guid tenantId,
-        CrmOpportunity opportunity,
-        string fromStageKey,
-        string toStageKey,
-        CancellationToken ct
-    )
-    {
-        var approvedRoles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        if (approvalRepository is null)
-        {
-            return (false, approvedRoles);
-        }
-
-        var decisions = await approvalRepository.GetByOpportunityAsync(tenantId, opportunity.Id, ct);
-        if (decisions is null || decisions.Count == 0)
-        {
-            return (false, approvedRoles);
-        }
-
-        var matchingByRole = decisions
-            .Where(d =>
-                !d.IsDeleted
-                && string.Equals(d.FromStageKey, fromStageKey, StringComparison.OrdinalIgnoreCase)
-                && string.Equals(d.ToStageKey, toStageKey, StringComparison.OrdinalIgnoreCase)
-                && !string.IsNullOrWhiteSpace(d.RoleKey)
-            )
-            .GroupBy(d => d.RoleKey.Trim(), StringComparer.OrdinalIgnoreCase);
-
-        foreach (var group in matchingByRole)
-        {
-            var latest = group.OrderByDescending(d => d.DecidedAtUtc).First();
-            if (latest.Status != CrmApprovalDecisionStatus.Approved)
-            {
-                continue;
-            }
-
-            var expectedHash = ComputeApprovalPayloadHash(
-                tenantId,
-                opportunity.Id,
-                fromStageKey,
-                toStageKey,
-                group.Key,
-                opportunity.EstimatedAmount,
-                opportunity.CurrencyCode
-            );
-
-            if (
-                !string.IsNullOrWhiteSpace(latest.PayloadHash)
-                && !string.Equals(
-                    latest.PayloadHash,
-                    expectedHash,
-                    StringComparison.OrdinalIgnoreCase
-                )
-            )
-            {
-                continue; // Commercial terms changed since approval — stale approval invalidated
-            }
-
-            approvedRoles.Add(group.Key);
-        }
-
-        return (approvedRoles.Count > 0, approvedRoles);
-    }
-
-    public static async Task<(
-        Guid? OwnerManagerUserId,
-        Guid? TeamLeadUserId
-    )> ResolveOrgPrincipalsAsync(
-        Guid tenantId,
-        Guid? ownerUserId,
-        Guid? ownerTeamId,
-        IStaffReader? staffReader,
-        ITeamMembershipReader? teamMembershipReader,
-        CancellationToken ct
-    )
-    {
-        Guid? ownerManagerUserId = null;
-        Guid? teamLeadUserId = null;
-
-        if (ownerUserId.HasValue && ownerUserId.Value != Guid.Empty && staffReader is not null)
-        {
-            ownerManagerUserId = await staffReader.GetManagerUserIdForUserAsync(
-                tenantId,
-                ownerUserId.Value,
-                ct
-            );
-        }
-
-        if (
-            ownerTeamId.HasValue
-            && ownerTeamId.Value != Guid.Empty
-            && teamMembershipReader is not null
-        )
-        {
-            teamLeadUserId = await teamMembershipReader.GetTeamLeadAdminIdAsync(
-                tenantId,
-                ownerTeamId.Value,
-                ct
-            );
-        }
-
-        return (ownerManagerUserId, teamLeadUserId);
-    }
-
-    private static CrmWorkflowRoleDefinition? ResolveHoldingRoleOrBackup(
-        CrmWorkflowRoleDefinition targetRole,
-        IReadOnlyList<CrmWorkflowRoleDefinition> configuredRoles,
-        HashSet<string> callerEffectiveRoles
-    )
-    {
-        if (callerEffectiveRoles.Contains(targetRole.Key))
-        {
-            return targetRole;
-        }
-
-        if (string.IsNullOrWhiteSpace(targetRole.BackupRoleKey))
-        {
-            return null;
-        }
-
-        var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { targetRole.Key };
-        var nextKey = targetRole.BackupRoleKey;
-        while (!string.IsNullOrWhiteSpace(nextKey) && visited.Add(nextKey))
-        {
-            var backupDef = configuredRoles.FirstOrDefault(r =>
-                string.Equals(r.Key, nextKey, StringComparison.OrdinalIgnoreCase)
-            );
-            if (backupDef is null)
-            {
-                break;
-            }
-
-            if (callerEffectiveRoles.Contains(backupDef.Key))
-            {
-                return backupDef;
-            }
-
-            nextKey = backupDef.BackupRoleKey;
-        }
-
-        return null;
     }
 }

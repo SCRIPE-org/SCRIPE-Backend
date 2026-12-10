@@ -10,11 +10,38 @@ namespace CRM.Domain.Entities;
 /// Governed by D4/B row-level security (Owner, Team, and Manager grants).
 /// </summary>
 public class CrmOpportunity
-    : AuditableEntity<Guid>,
+    : AggregateRoot<Guid>,
         ITenantAwareEntity,
         ICrmScopedRecord,
         IConcurrencyAwareEntity
 {
+    /// <summary>
+    /// Enqueues a transactional Outbox event when a workflow transition executes <c>action.emit_event_webhook</c>.
+    /// </summary>
+    public void RaiseWorkflowTransitionEvent(
+        string pipelineKey,
+        string fromStageKey,
+        string toStageKey,
+        string domainEventKey,
+        Guid actorUserId,
+        DateTime occurredAtUtc
+    )
+    {
+        AddDomainEvent(
+            new CRM.Domain.Events.CrmWorkflowTransitionEvent(
+                TenantId ?? Guid.Empty,
+                "opportunity",
+                Id,
+                pipelineKey,
+                fromStageKey,
+                toStageKey,
+                domainEventKey,
+                actorUserId,
+                occurredAtUtc
+            )
+        );
+    }
+
     public Guid? TenantId { get; set; }
 
     /// <summary>

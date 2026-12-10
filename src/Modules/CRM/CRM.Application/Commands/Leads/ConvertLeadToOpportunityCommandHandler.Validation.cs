@@ -1,6 +1,8 @@
 using Core.Application.Common;
 using CRM.Application.Abstractions;
 using CRM.Application.DTOs.Leads;
+using CRM.Application.Mapping;
+using CRM.Application.Services;
 using CRM.Domain.Entities;
 using CRM.Domain.Enums;
 
@@ -139,5 +141,47 @@ public sealed partial class ConvertLeadToOpportunityCommandHandler
         }
 
         return (lead, pipeline, stage);
+    }
+
+    private async Task<Error?> EvaluateConvertWorkflowGateAsync(
+        CrmLead lead,
+        ConvertLeadToOpportunityCommand request,
+        CancellationToken ct
+    )
+    {
+        var leadPipeline = lead.PipelineId.HasValue
+            ? await _pipelineRepository.GetByIdWithStagesAsync(lead.PipelineId.Value, ct)
+            : await _pipelineRepository.GetActivePipelineAsync("lead", ct);
+        if (leadPipeline is null || !WorkflowPipelineMapper.HasConfiguredTransitions(leadPipeline))
+        {
+            return null;
+        }
+
+        var fromKey = lead.StageKey
+            ?? CrmWorkflowTransitionGuard.MapLeadStatusToCanonicalStageKey(lead.Status);
+        var wfResult = await CrmWorkflowTransitionGuard.EvaluateLeadTransitionAsync(
+            _workflowEngine,
+            lead,
+            leadPipeline,
+            fromKey,
+            "lead.converted",
+            null,
+            null,
+            null,
+            new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["estimatedAmount"] = request.EstimatedAmount.ToString(
+                    System.Globalization.CultureInfo.InvariantCulture
+                ),
+            },
+            [fromKey],
+            true,
+            _currentUser,
+            _idEncryption,
+            _visibilityPolicy,
+            _governanceDependencies,
+            ct
+        );
+        return wfResult.IsFailure ? wfResult.Error : null;
     }
 }

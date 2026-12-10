@@ -3,6 +3,7 @@ using Core.Application.Common;
 using CRM.Application.Common;
 using CRM.Application.DTOs.Opportunities;
 using CRM.Application.Mapping;
+using CRM.Application.Services;
 using CRM.Domain.Entities;
 using CRM.Domain.Enums;
 
@@ -98,6 +99,27 @@ public sealed partial class CloseOpportunityCommandHandler
                 string.Equals(s.StatusCategory, "done", StringComparison.OrdinalIgnoreCase)
             );
             toStageKey = doneStage?.StageKey ?? "default.closed_won";
+            if (pipeline != null && WorkflowPipelineMapper.HasConfiguredTransitions(pipeline))
+            {
+                var wfResult = await CrmWorkflowTransitionGuard.EvaluateOpportunityTransitionAsync(
+                    _workflowEngine,
+                    opportunity,
+                    pipeline,
+                    opportunity.StageKey,
+                    toStageKey,
+                    closeNotes,
+                    _currentUser,
+                    _idEncryption,
+                    _visibilityPolicy,
+                    _activityRepository,
+                    _governanceDependencies,
+                    ct
+                );
+                if (wfResult.IsFailure)
+                {
+                    return wfResult.Error;
+                }
+            }
             toStageLabelEn = doneStage?.LabelEn ?? "Closed Won";
             toStageLabelAr = doneStage?.LabelAr ?? "مغلقة — رابحة";
             toStatus = OpportunityStatus.Won;
@@ -162,6 +184,27 @@ public sealed partial class CloseOpportunityCommandHandler
                 string.Equals(s.StatusCategory, "lost", StringComparison.OrdinalIgnoreCase)
             );
             toStageKey = lostStage?.StageKey ?? "default.closed_lost";
+            if (pipeline != null && WorkflowPipelineMapper.HasConfiguredTransitions(pipeline))
+            {
+                var wfResult = await CrmWorkflowTransitionGuard.EvaluateOpportunityTransitionAsync(
+                    _workflowEngine,
+                    opportunity,
+                    pipeline,
+                    opportunity.StageKey,
+                    toStageKey,
+                    request.CloseNotes?.Trim() ?? lossCode,
+                    _currentUser,
+                    _idEncryption,
+                    _visibilityPolicy,
+                    _activityRepository,
+                    _governanceDependencies,
+                    ct
+                );
+                if (wfResult.IsFailure)
+                {
+                    return wfResult.Error;
+                }
+            }
             toStageLabelEn = lostStage?.LabelEn ?? "Closed Lost";
             toStageLabelAr = lostStage?.LabelAr ?? "مغلقة — خاسرة";
             toStatus = OpportunityStatus.Lost;
