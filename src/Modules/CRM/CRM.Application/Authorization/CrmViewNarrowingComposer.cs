@@ -96,10 +96,7 @@ public static class CrmViewNarrowingComposer
             {
                 var param = Expression.Parameter(typeof(TEntity), "e");
                 var prop = Expression.Property(param, nameof(CrmOpportunity.PipelineId));
-                var eq = Expression.Equal(
-                    prop,
-                    Expression.Constant(targetPipelineId, prop.Type)
-                );
+                var eq = Expression.Equal(prop, Expression.Constant(targetPipelineId, prop.Type));
                 var pipelinePred = Expression.Lambda<Func<TEntity, bool>>(eq, param);
                 result = CrmDisplayNameResolutionHelper.CombineAnd(result, pipelinePred);
             }
@@ -119,18 +116,14 @@ public static class CrmViewNarrowingComposer
         out Guid resolved
     )
     {
-        var trimmed = raw.Trim();
-        var decrypted = idEncryption.TryDecrypt(trimmed);
-        if (decrypted.HasValue && decrypted.Value != Guid.Empty)
+        if (!string.IsNullOrWhiteSpace(raw))
         {
-            resolved = decrypted.Value;
-            return true;
-        }
-
-        if (Guid.TryParse(trimmed, out var parsed) && parsed != Guid.Empty)
-        {
-            resolved = parsed;
-            return true;
+            var decrypted = idEncryption.TryDecrypt(raw.Trim());
+            if (decrypted.HasValue && decrypted.Value != Guid.Empty)
+            {
+                resolved = decrypted.Value;
+                return true;
+            }
         }
 
         resolved = Guid.Empty;

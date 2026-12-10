@@ -43,6 +43,16 @@ public class CrmApprovalDecisionConfiguration : IEntityTypeConfiguration<CrmAppr
             e.ToStageKey,
             e.Status,
         });
+        builder
+            .HasIndex(e => new
+            {
+                e.TenantId,
+                e.OpportunityId,
+                e.FromStageKey,
+                e.ToStageKey,
+                e.DecidedAtUtc,
+            })
+            .HasDatabaseName("IX_CRM_APR_TEN_OPP_STG_DEC");
 
         builder.HasQueryFilter(e => !e.IsDeleted);
     }

@@ -196,17 +196,28 @@ public class CrmContactPartyRefRepository
             return new Dictionary<Guid, CrmContactPartyRef>();
         }
 
-        var distinctIds = ids.Where(id => id != Guid.Empty).Distinct().Take(200).ToList();
+        var distinctIds = ids.Where(id => id != Guid.Empty).Distinct().ToList();
         if (distinctIds.Count == 0)
         {
             return new Dictionary<Guid, CrmContactPartyRef>();
         }
 
-        return await _context
-            .ContactPartyRefs.AsNoTracking()
-            .Where(new NotDeletedSpec<CrmContactPartyRef>())
-            .Where(x => distinctIds.Contains(x.Id))
-            .ToDictionaryAsync(x => x.Id, ct);
+        var result = new Dictionary<Guid, CrmContactPartyRef>(distinctIds.Count);
+        foreach (var batch in distinctIds.Chunk(500))
+        {
+            var chunkRows = await _context
+                .ContactPartyRefs.AsNoTracking()
+                .Where(new NotDeletedSpec<CrmContactPartyRef>())
+                .Where(x => batch.Contains(x.Id))
+                .ToListAsync(ct);
+
+            foreach (var row in chunkRows)
+            {
+                result.TryAdd(row.Id, row);
+            }
+        }
+
+        return result;
     }
 
     public async Task<IReadOnlyDictionary<Guid, CrmContactPartyRef>> GetByPersonPartyIdsAsync(
@@ -214,26 +225,25 @@ public class CrmContactPartyRefRepository
         CancellationToken ct = default
     )
     {
-        var distinctIds = personPartyIds
-            .Where(id => id != Guid.Empty)
-            .Distinct()
-            .Take(200)
-            .ToList();
+        var distinctIds = personPartyIds.Where(id => id != Guid.Empty).Distinct().ToList();
         if (distinctIds.Count == 0)
         {
             return new Dictionary<Guid, CrmContactPartyRef>();
         }
 
-        var rows = await _context
-            .ContactPartyRefs.AsNoTracking()
-            .Where(new NotDeletedSpec<CrmContactPartyRef>())
-            .Where(x => distinctIds.Contains(x.PersonPartyId))
-            .ToListAsync(ct);
-
-        var result = new Dictionary<Guid, CrmContactPartyRef>(rows.Count);
-        foreach (var row in rows)
+        var result = new Dictionary<Guid, CrmContactPartyRef>(distinctIds.Count);
+        foreach (var batch in distinctIds.Chunk(500))
         {
-            result.TryAdd(row.PersonPartyId, row);
+            var rows = await _context
+                .ContactPartyRefs.AsNoTracking()
+                .Where(new NotDeletedSpec<CrmContactPartyRef>())
+                .Where(x => batch.Contains(x.PersonPartyId))
+                .ToListAsync(ct);
+
+            foreach (var row in rows)
+            {
+                result.TryAdd(row.PersonPartyId, row);
+            }
         }
 
         return result;
@@ -251,23 +261,32 @@ public class CrmContactPartyRefRepository
             return new Dictionary<Guid, int>();
         }
 
-        var query = _context
-            .ContactPartyRefs.AsNoTracking()
-            .Where(new NotDeletedSpec<CrmContactPartyRef>())
-            .Where(x =>
-                x.PrimaryAccountId.HasValue && distinctIds.Contains(x.PrimaryAccountId.Value)
-            );
-
-        if (visibilityFilter != null)
+        var result = new Dictionary<Guid, int>();
+        foreach (var batch in distinctIds.Chunk(500))
         {
-            query = query.Where(visibilityFilter);
+            var query = _context
+                .ContactPartyRefs.AsNoTracking()
+                .Where(new NotDeletedSpec<CrmContactPartyRef>())
+                .Where(x =>
+                    x.PrimaryAccountId.HasValue && batch.Contains(x.PrimaryAccountId.Value)
+                );
+
+            if (visibilityFilter != null)
+            {
+                query = query.Where(visibilityFilter);
+            }
+
+            var rows = await query
+                .GroupBy(x => x.PrimaryAccountId!.Value)
+                .Select(g => new { AccountId = g.Key, Count = g.Count() })
+                .ToListAsync(ct);
+
+            foreach (var row in rows)
+            {
+                result[row.AccountId] = row.Count;
+            }
         }
 
-        var rows = await query
-            .GroupBy(x => x.PrimaryAccountId!.Value)
-            .Select(g => new { AccountId = g.Key, Count = g.Count() })
-            .ToListAsync(ct);
-
-        return rows.ToDictionary(r => r.AccountId, r => r.Count);
+        return result;
     }
 }

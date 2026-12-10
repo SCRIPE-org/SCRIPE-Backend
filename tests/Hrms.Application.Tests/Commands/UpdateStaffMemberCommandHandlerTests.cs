@@ -1039,4 +1039,145 @@ public sealed class UpdateStaffMemberCommandHandlerTests
         existing.FullName.Should().BeNull();
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
+
+    [Fact]
+    public async Task Handle_DuplicateIdentityUserId_ShouldReturnConflict()
+    {
+        var id = Guid.NewGuid();
+        var tenantId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
+        var existing = new Entity
+        {
+            Id = id,
+            TenantId = tenantId,
+            FirstName = "Hana",
+            LastName = "Adel",
+            IsActive = true,
+        };
+
+        _currentUser.TenantId.Returns(tenantId);
+        _idEncryption.TryDecrypt("enc-id").Returns(id);
+        _idEncryption.TryDecrypt("enc-user").Returns(userId);
+        _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
+        _adminReader
+            .GetByIdAsync(tenantId, userId, Arg.Any<CancellationToken>())
+            .Returns(Result.Success(new AdminSummary(userId, tenantId, "hana", "hana@academy.eg")));
+        _repository
+            .ExistsByIdentityUserIdAsync(tenantId, userId, id, Arg.Any<CancellationToken>())
+            .Returns(true);
+
+        var command = new UpdateStaffMemberCommand(
+            Id: "enc-id",
+            IdentityUserId: "enc-user",
+            FirstName: "Hana",
+            LastName: "Adel",
+            Email: "hana@academy.eg"
+        );
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be(ErrorCodes.AlreadyExists);
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_InactiveDirectManager_ShouldReturnValidationError()
+    {
+        var id = Guid.NewGuid();
+        var tenantId = Guid.NewGuid();
+        var mgrId = Guid.NewGuid();
+        var existing = new Entity
+        {
+            Id = id,
+            TenantId = tenantId,
+            FirstName = "Omar",
+            LastName = "Sami",
+            IsActive = true,
+        };
+        var inactiveManager = new Entity
+        {
+            Id = mgrId,
+            TenantId = tenantId,
+            FirstName = "Former",
+            LastName = "Lead",
+            IsActive = false,
+        };
+
+        _currentUser.TenantId.Returns(tenantId);
+        _idEncryption.TryDecrypt("enc-id").Returns(id);
+        _idEncryption.TryDecrypt("enc-mgr").Returns(mgrId);
+        _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
+        _repository.GetByIdAsync(mgrId, Arg.Any<CancellationToken>()).Returns(inactiveManager);
+
+        var command = new UpdateStaffMemberCommand(
+            Id: "enc-id",
+            IdentityUserId: null,
+            FirstName: "Omar",
+            LastName: "Sami",
+            Email: "omar@academy.eg",
+            DirectManagerId: "enc-mgr"
+        );
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Type.Should().Be(ErrorType.Validation);
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_OutOfScopeDirectManagerBranch_ShouldReturnForbidden()
+    {
+        var id = Guid.NewGuid();
+        var tenantId = Guid.NewGuid();
+        var mgrId = Guid.NewGuid();
+        var foreignBranchId = Guid.NewGuid();
+        var existing = new Entity
+        {
+            Id = id,
+            TenantId = tenantId,
+            FirstName = "Omar",
+            LastName = "Sami",
+            IsActive = true,
+        };
+        var foreignManager = new Entity
+        {
+            Id = mgrId,
+            TenantId = tenantId,
+            FirstName = "Other",
+            LastName = "Lead",
+            HomeBranchId = foreignBranchId,
+            IsActive = true,
+        };
+
+        _currentUser.TenantId.Returns(tenantId);
+        _idEncryption.TryDecrypt("enc-id").Returns(id);
+        _idEncryption.TryDecrypt("enc-mgr").Returns(mgrId);
+        _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
+        _repository.GetByIdAsync(mgrId, Arg.Any<CancellationToken>()).Returns(foreignManager);
+        _scopeResolver
+            .CanAccessBranchAsync(
+                tenantId,
+                foreignBranchId,
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(false);
+
+        var command = new UpdateStaffMemberCommand(
+            Id: "enc-id",
+            IdentityUserId: null,
+            FirstName: "Omar",
+            LastName: "Sami",
+            Email: "omar@academy.eg",
+            DirectManagerId: "enc-mgr"
+        );
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Type.Should().Be(ErrorType.Forbidden);
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
 }

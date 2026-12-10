@@ -23,17 +23,26 @@ public class CrmPipelineRepository : Repository<CrmPipeline, Guid>, ICrmPipeline
         _context = context;
     }
 
+    private IQueryable<CrmPipeline> BuildPipelineGraphQuery(bool asNoTracking)
+    {
+        IQueryable<CrmPipeline> query = asNoTracking
+            ? _context.Pipelines.AsNoTracking()
+            : _context.Pipelines;
+
+        return query
+            .Include(p => p.Stages)
+            .Include(p => p.Transitions)
+                .ThenInclude(t => t.Rules)
+            .AsSplitQuery()
+            .Where(new NotDeletedSpec<CrmPipeline>());
+    }
+
     /// <summary>
     /// Retrieves the tenant's default commercial pipeline with its ordered stages (untracked).
     /// </summary>
     public async Task<CrmPipeline?> GetDefaultPipelineAsync(CancellationToken ct = default)
     {
-        var activeDeal = await _context
-            .Pipelines.AsNoTracking()
-            .Include(p => p.Stages)
-            .Include(p => p.Transitions)
-                .ThenInclude(t => t.Rules)
-            .Where(new NotDeletedSpec<CrmPipeline>())
+        var activeDeal = await BuildPipelineGraphQuery(asNoTracking: true)
             .FirstOrDefaultAsync(p => p.EntityType == "deal" && p.IsDefault, ct);
 
         if (activeDeal != null)
@@ -41,12 +50,7 @@ public class CrmPipelineRepository : Repository<CrmPipeline, Guid>, ICrmPipeline
             return activeDeal;
         }
 
-        return await _context
-            .Pipelines.AsNoTracking()
-            .Include(p => p.Stages)
-            .Include(p => p.Transitions)
-                .ThenInclude(t => t.Rules)
-            .Where(new NotDeletedSpec<CrmPipeline>())
+        return await BuildPipelineGraphQuery(asNoTracking: true)
             .FirstOrDefaultAsync(p => p.Key == "default", ct);
     }
 
@@ -57,11 +61,7 @@ public class CrmPipelineRepository : Repository<CrmPipeline, Guid>, ICrmPipeline
         CancellationToken ct = default
     )
     {
-        var activeDeal = await _context
-            .Pipelines.Include(p => p.Stages)
-            .Include(p => p.Transitions)
-                .ThenInclude(t => t.Rules)
-            .Where(new NotDeletedSpec<CrmPipeline>())
+        var activeDeal = await BuildPipelineGraphQuery(asNoTracking: false)
             .FirstOrDefaultAsync(p => p.EntityType == "deal" && p.IsDefault, ct);
 
         if (activeDeal != null)
@@ -69,11 +69,7 @@ public class CrmPipelineRepository : Repository<CrmPipeline, Guid>, ICrmPipeline
             return activeDeal;
         }
 
-        return await _context
-            .Pipelines.Include(p => p.Stages)
-            .Include(p => p.Transitions)
-                .ThenInclude(t => t.Rules)
-            .Where(new NotDeletedSpec<CrmPipeline>())
+        return await BuildPipelineGraphQuery(asNoTracking: false)
             .FirstOrDefaultAsync(p => p.Key == "default", ct);
     }
 
@@ -82,12 +78,7 @@ public class CrmPipelineRepository : Repository<CrmPipeline, Guid>, ICrmPipeline
     /// </summary>
     public async Task<CrmPipeline?> GetByIdWithStagesAsync(Guid id, CancellationToken ct = default)
     {
-        return await _context
-            .Pipelines.AsNoTracking()
-            .Include(p => p.Stages)
-            .Include(p => p.Transitions)
-                .ThenInclude(t => t.Rules)
-            .Where(new NotDeletedSpec<CrmPipeline>())
+        return await BuildPipelineGraphQuery(asNoTracking: true)
             .FirstOrDefaultAsync(p => p.Id == id, ct);
     }
 
@@ -99,11 +90,7 @@ public class CrmPipelineRepository : Repository<CrmPipeline, Guid>, ICrmPipeline
         CancellationToken ct = default
     )
     {
-        return await _context
-            .Pipelines.Include(p => p.Stages)
-            .Include(p => p.Transitions)
-                .ThenInclude(t => t.Rules)
-            .Where(new NotDeletedSpec<CrmPipeline>())
+        return await BuildPipelineGraphQuery(asNoTracking: false)
             .FirstOrDefaultAsync(p => p.Id == id, ct);
     }
 
@@ -115,12 +102,7 @@ public class CrmPipelineRepository : Repository<CrmPipeline, Guid>, ICrmPipeline
         CancellationToken ct = default
     )
     {
-        return await _context
-            .Pipelines.AsNoTracking()
-            .Include(p => p.Stages)
-            .Include(p => p.Transitions)
-                .ThenInclude(t => t.Rules)
-            .Where(new NotDeletedSpec<CrmPipeline>())
+        return await BuildPipelineGraphQuery(asNoTracking: true)
             .FirstOrDefaultAsync(p => p.Key == key, ct);
     }
 
@@ -132,11 +114,7 @@ public class CrmPipelineRepository : Repository<CrmPipeline, Guid>, ICrmPipeline
         CancellationToken ct = default
     )
     {
-        return await _context
-            .Pipelines.Include(p => p.Stages)
-            .Include(p => p.Transitions)
-                .ThenInclude(t => t.Rules)
-            .Where(new NotDeletedSpec<CrmPipeline>())
+        return await BuildPipelineGraphQuery(asNoTracking: false)
             .FirstOrDefaultAsync(p => p.Key == key, ct);
     }
 
@@ -151,12 +129,7 @@ public class CrmPipelineRepository : Repository<CrmPipeline, Guid>, ICrmPipeline
         var normalizedType = string.Equals(entityType, "lead", StringComparison.OrdinalIgnoreCase)
             ? "lead"
             : "deal";
-        var active = await _context
-            .Pipelines.AsNoTracking()
-            .Include(p => p.Stages)
-            .Include(p => p.Transitions)
-                .ThenInclude(t => t.Rules)
-            .Where(new NotDeletedSpec<CrmPipeline>())
+        var active = await BuildPipelineGraphQuery(asNoTracking: true)
             .FirstOrDefaultAsync(p => p.EntityType == normalizedType && p.IsDefault, ct);
 
         if (active != null)
@@ -184,12 +157,7 @@ public class CrmPipelineRepository : Repository<CrmPipeline, Guid>, ICrmPipeline
         CancellationToken ct = default
     )
     {
-        return await _context
-            .Pipelines.AsNoTracking()
-            .Include(p => p.Stages)
-            .Include(p => p.Transitions)
-                .ThenInclude(t => t.Rules)
-            .Where(new NotDeletedSpec<CrmPipeline>())
+        return await BuildPipelineGraphQuery(asNoTracking: true)
             .OrderBy(p => p.EntityType)
             .ThenByDescending(p => p.IsDefault)
             .ThenBy(p => p.Key)

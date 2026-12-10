@@ -111,4 +111,17 @@ public interface ICrmSalesActivityRepository : IReadRepository<CrmSalesActivity,
             activityKind,
             ct
         );
+
+    /// <summary>
+    /// Computes SQL-pushed activity kind and cross-module link counts for visible records.
+    /// Returns <see langword="null"/> only on default/unconfigured test doubles.
+    /// </summary>
+    Task<CrmActivitySummaryAggregate?> GetScopedActivitySummaryAggregateAsync(
+        Guid tenantId,
+        Guid callerUserId,
+        Expression<Func<CrmLead, bool>> leadVisibility,
+        Expression<Func<CrmAccountPartyRef, bool>> accountVisibility,
+        Expression<Func<CrmOpportunity, bool>> oppVisibility,
+        CancellationToken ct = default
+    ) => Task.FromResult<CrmActivitySummaryAggregate?>(null);
 }

@@ -733,8 +733,14 @@ namespace OrganizationCore.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId", "TeamId");
 
+                    b.HasIndex("TenantId", "AdminId", "IsActive")
+                        .HasDatabaseName("IX_ORG_TM_TEN_ADM_ACT");
+
                     b.HasIndex("TenantId", "TeamId", "AdminId")
                         .IsUnique();
+
+                    b.HasIndex("TenantId", "TeamId", "IsActive")
+                        .HasDatabaseName("IX_ORG_TM_TEN_TM_ACT");
 
                     b.ToTable("TEAM_MEMBERSHIPS", "ORGANIZATIONCORE");
                 });

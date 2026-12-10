@@ -20,7 +20,30 @@ public sealed class TeamMembershipConfiguration : IEntityTypeConfiguration<TeamM
 
         builder.HasIndex(e => new { e.TenantId, e.AdminId });
         builder.HasIndex(e => new { e.TenantId, e.TeamId });
-        builder.HasIndex(e => new { e.TenantId, e.TeamId, e.AdminId }).IsUnique();
+        builder
+            .HasIndex(e => new
+            {
+                e.TenantId,
+                e.AdminId,
+                e.IsActive,
+            })
+            .HasDatabaseName("IX_ORG_TM_TEN_ADM_ACT");
+        builder
+            .HasIndex(e => new
+            {
+                e.TenantId,
+                e.TeamId,
+                e.IsActive,
+            })
+            .HasDatabaseName("IX_ORG_TM_TEN_TM_ACT");
+        builder
+            .HasIndex(e => new
+            {
+                e.TenantId,
+                e.TeamId,
+                e.AdminId,
+            })
+            .IsUnique();
         builder.HasIndex(e => e.IsDeleted);
 
         builder

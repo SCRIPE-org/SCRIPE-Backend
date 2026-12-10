@@ -44,6 +44,11 @@ internal sealed class RlsCommandContextBinder
         {
             if (command.Transaction is not null)
             {
+                if (command.Transaction.Connection is null)
+                {
+                    return;
+                }
+
                 if (!_tracker.IsTransactionStamped(command.Transaction, fingerprint))
                 {
                     RlsProviderSqlAdapter.ApplyContext(
@@ -110,6 +115,11 @@ internal sealed class RlsCommandContextBinder
         {
             if (command.Transaction is not null)
             {
+                if (command.Transaction.Connection is null)
+                {
+                    return;
+                }
+
                 if (!_tracker.IsTransactionStamped(command.Transaction, fingerprint))
                 {
                     await RlsProviderSqlAdapter.ApplyContextAsync(

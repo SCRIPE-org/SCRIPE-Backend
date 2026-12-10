@@ -200,6 +200,30 @@ public sealed partial class UpdateStaffMemberCommandHandler
             {
                 return Error.NotFound(ErrorCodes.NotFound, "Direct manager not found in tenant.");
             }
+            if (!manager.IsActive)
+            {
+                return Error.Validation(
+                    ErrorCodes.ValidationFailed,
+                    "Direct manager must be an active staff member."
+                );
+            }
+            if (
+                _scopeResolver is not null
+                && tenantId.HasValue
+                && manager.HomeBranchId.HasValue
+                && !await _scopeResolver.CanAccessBranchAsync(
+                    tenantId.Value,
+                    manager.HomeBranchId.Value,
+                    "branches.scope-override",
+                    ct
+                )
+            )
+            {
+                return Error.Forbidden(
+                    ErrorCodes.Forbidden,
+                    "Direct manager belongs to a branch outside your operational scope."
+                );
+            }
             return decMgr.Value;
         }
 

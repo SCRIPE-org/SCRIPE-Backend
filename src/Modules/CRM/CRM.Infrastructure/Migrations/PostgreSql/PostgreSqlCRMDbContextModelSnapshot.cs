@@ -239,6 +239,9 @@ namespace CRM.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("TenantId", "OpportunityId", "ToStageKey", "Status");
 
+                    b.HasIndex("TenantId", "OpportunityId", "FromStageKey", "ToStageKey", "DecidedAtUtc")
+                        .HasDatabaseName("IX_CRM_APR_TEN_OPP_STG_DEC");
+
                     b.ToTable("crm_approval_decisions", "crm");
                 });
 
@@ -793,7 +796,13 @@ namespace CRM.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("TenantId", "Status");
 
+                    b.HasIndex("TenantId", "OwnerUserId", "StageKey")
+                        .HasDatabaseName("IX_CRM_LEAD_TEN_OWN_STG");
+
                     b.HasIndex("TenantId", "PipelineId", "StageKey");
+
+                    b.HasIndex("TenantId", "Status", "CreatedAt")
+                        .HasDatabaseName("IX_CRM_LEAD_TEN_STAT_CRT");
 
                     b.ToTable("crm_leads", "crm");
                 });
@@ -1098,6 +1107,12 @@ namespace CRM.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("TenantId", "PartyId");
 
                     b.HasIndex("TenantId", "CurrencyCode", "Status");
+
+                    b.HasIndex("TenantId", "PipelineId", "OwnerUserId")
+                        .HasDatabaseName("IX_CRM_OPP_TEN_PIPE_OWN");
+
+                    b.HasIndex("TenantId", "PipelineId", "StageKey")
+                        .HasDatabaseName("IX_CRM_OPP_TEN_PIPE_STG");
 
                     b.HasIndex("TenantId", "Status", "StageKey");
 
@@ -2070,6 +2085,12 @@ namespace CRM.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("TenantId", "OccurredAtUtc");
 
                     b.HasIndex("TenantId", "OpportunityId");
+
+                    b.HasIndex("TenantId", "LeadId", "OccurredAtUtc")
+                        .HasDatabaseName("IX_CRM_ACT_TEN_LEAD_OCC");
+
+                    b.HasIndex("TenantId", "OpportunityId", "OccurredAtUtc")
+                        .HasDatabaseName("IX_CRM_ACT_TEN_OPP_OCC");
 
                     b.ToTable("crm_sales_activities", "crm");
                 });

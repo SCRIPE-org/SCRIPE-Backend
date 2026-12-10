@@ -76,11 +76,6 @@ public sealed class GetTeamMembersQueryHandler
             return null;
         }
 
-        if (Guid.TryParse(raw.Trim(), out var direct) && direct != Guid.Empty)
-        {
-            return direct;
-        }
-
         var decrypted = idEncryption.TryDecrypt(raw.Trim());
         return decrypted.HasValue && decrypted.Value != Guid.Empty ? decrypted.Value : null;
     }

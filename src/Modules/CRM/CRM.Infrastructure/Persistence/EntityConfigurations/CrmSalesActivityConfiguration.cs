@@ -20,6 +20,22 @@ public class CrmSalesActivityConfiguration : IEntityTypeConfiguration<CrmSalesAc
         builder.HasIndex(e => new { e.TenantId, e.AccountId });
         builder.HasIndex(e => new { e.TenantId, e.OpportunityId });
         builder.HasIndex(e => new { e.TenantId, e.OccurredAtUtc });
+        builder
+            .HasIndex(e => new
+            {
+                e.TenantId,
+                e.OpportunityId,
+                e.OccurredAtUtc,
+            })
+            .HasDatabaseName("IX_CRM_ACT_TEN_OPP_OCC");
+        builder
+            .HasIndex(e => new
+            {
+                e.TenantId,
+                e.LeadId,
+                e.OccurredAtUtc,
+            })
+            .HasDatabaseName("IX_CRM_ACT_TEN_LEAD_OCC");
 
         builder.Property(e => e.Summary).IsRequired().HasMaxLength(500);
 
