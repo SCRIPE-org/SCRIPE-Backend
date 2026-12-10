@@ -88,7 +88,6 @@ public sealed partial class PermissionFeatureCatalogIntegrityTests
         ["plugins_installed.update"] = UnreferencedPermissionCategory.PolymorphicEntityBridge,
         ["reservations.update"] = UnreferencedPermissionCategory.PolymorphicEntityBridge,
         ["availability-exceptions.update"] = UnreferencedPermissionCategory.PolymorphicEntityBridge,
-        ["crm.activities.view"] = UnreferencedPermissionCategory.PolymorphicEntityBridge,
 
         // MenuPermissionEvaluator resolves "{MenuItem.Resource}.view" dynamically
         ["themes.view"] = UnreferencedPermissionCategory.MenuResourceConvention,
