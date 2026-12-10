@@ -196,7 +196,10 @@ public sealed partial class ConvertLeadToOpportunityCommandHandler
                 ct,
                 ("title", !string.IsNullOrWhiteSpace(request.OpportunityTitle)),
                 ("opportunityTitle", !string.IsNullOrWhiteSpace(request.OpportunityTitle)),
-                ("estimatedAmount", request.EstimatedAmount != 0m),
+                (
+                    "estimatedAmount",
+                    request.IsEstimatedAmountProvided || request.EstimatedAmount != 0m
+                ),
                 ("currencyCode", request.CurrencyCode is not null),
                 ("targetStageKey", request.TargetStageKey is not null),
                 ("targetCloseDate", request.TargetCloseDate.HasValue),

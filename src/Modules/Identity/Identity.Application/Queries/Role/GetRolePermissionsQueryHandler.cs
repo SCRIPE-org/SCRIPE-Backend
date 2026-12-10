@@ -54,23 +54,15 @@ public sealed class GetRolePermissionsQueryHandler
         CancellationToken ct
     )
     {
-        Guid id;
-        if (Guid.TryParse(request.RoleId, out var directGuid))
+        var idDecrypted = _idEncryption.TryDecrypt(request.RoleId);
+        if (idDecrypted is null || idDecrypted == Guid.Empty)
         {
-            id = directGuid;
+            return Error.NotFound(
+                ErrorCodes.InvalidId,
+                _l["entity.invalidId", new { entity = _l.Entity("role") }]
+            );
         }
-        else
-        {
-            var idDecrypted = _idEncryption.TryDecrypt(request.RoleId);
-            if (idDecrypted is null || idDecrypted == Guid.Empty)
-            {
-                return Error.NotFound(
-                    ErrorCodes.InvalidId,
-                    _l["entity.invalidId", new { entity = _l.Entity("role") }]
-                );
-            }
-            id = idDecrypted.Value;
-        }
+        var id = idDecrypted.Value;
 
         var role = await _roleRepository.GetWithPermissionsAsync(id, ct);
         if (role == null)

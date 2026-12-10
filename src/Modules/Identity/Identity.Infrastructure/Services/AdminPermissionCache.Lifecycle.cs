@@ -5,6 +5,7 @@ using Core.Infrastructure.RowLevelSecurity;
 using Identity.Application.Abstractions;
 using Identity.Application.Services;
 using Identity.Domain.Interfaces;
+using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -97,6 +98,18 @@ public sealed partial class AdminPermissionCache
         );
         _cache.Set(IsSystemProtectedKey(adminId), isSystemProtectedAdmin, cacheOptions);
 
+        // Always clear stale BoundGrants / PermissionRecordScopes when base cache is primed so
+        // re-login, impersonation, or deactivation never inherits stale grants from an earlier snapshot.
+        if (roles.Count == 0 && permissions.Count == 0)
+        {
+            PrimeRecordScopesAndGrants(adminId, null, null, nearestDelegationBoundaryUtc);
+        }
+        else
+        {
+            _cache.Remove(PermissionRecordScopesKey(adminId));
+            _cache.Remove(BoundGrantsKey(adminId));
+        }
+
         _logger.LogDebug(
             "Primed permission cache for admin {AdminId} with {Count} permissions (SystemProtected={IsProtected})",
             adminId,
@@ -120,23 +133,14 @@ public sealed partial class AdminPermissionCache
                 ?? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase),
             cacheOptions
         );
-        _cache.Set(
-            BoundGrantsKey(adminId),
-            boundGrants ?? Array.Empty<BoundGrant>(),
-            cacheOptions
-        );
+        _cache.Set(BoundGrantsKey(adminId), boundGrants ?? Array.Empty<BoundGrant>(), cacheOptions);
     }
 
     /// <inheritdoc />
     public void InvalidateAdmin(Guid adminId)
     {
-        _cache.Remove(PermissionsKey(adminId));
-        _cache.Remove(RolesKey(adminId));
-        _cache.Remove(RestrictedFieldsKey(adminId));
-        _cache.Remove(PermissionScopesKey(adminId));
-        _cache.Remove(PermissionRecordScopesKey(adminId));
-        _cache.Remove(BoundGrantsKey(adminId));
-        _cache.Remove(IsSystemProtectedKey(adminId));
+        EvictLocalAdminEntries(adminId);
+        PublishDistributedAdminEpoch(adminId);
         PrincipalResponseCacheHelper.InvalidateAdmin(_cache, adminId);
         _auditHubSubscriptions?.RequestAdminRevocation(adminId);
 
@@ -153,13 +157,8 @@ public sealed partial class AdminPermissionCache
     /// <inheritdoc />
     public void InvalidateAll()
     {
-        lock (_evictionLock)
-        {
-            _globalEvictionSource.Cancel();
-            _globalEvictionSource.Dispose();
-            _globalEvictionSource = new CancellationTokenSource();
-        }
-
+        EvictLocalAllEntries();
+        PublishDistributedGlobalEpoch();
         PrincipalResponseCacheHelper.InvalidateAll(_cache);
         _auditHubSubscriptions?.RequestAllRevocation();
         _logger.LogInformation("Invalidated ALL admin permission cache entries");
@@ -167,12 +166,23 @@ public sealed partial class AdminPermissionCache
 
     private async Task LoadAndCacheAsync(Guid adminId, CancellationToken ct)
     {
+        var singleflight = _loadLocks.GetOrAdd(adminId, _ => new SemaphoreSlim(1, 1));
+        await singleflight.WaitAsync(ct);
         try
         {
+            if (
+                _cache.TryGetValue(PermissionsKey(adminId), out HashSet<string>? _)
+                && _cache.TryGetValue(BoundGrantsKey(adminId), out IReadOnlyList<BoundGrant>? _)
+            )
+            {
+                return;
+            }
+
             // Create a scope since this service is singleton while repositories are scoped.
             using var scope = _serviceProvider.CreateScope();
-            using var rlsScope =
-                scope.ServiceProvider.GetService<IRlsElevationScope>()?.Begin(
+            using var rlsScope = scope
+                .ServiceProvider.GetService<IRlsElevationScope>()
+                ?.Begin(
                     RlsElevationReason.IdentityResolution,
                     "AdminPermissionCache.LoadAndCacheAsync"
                 )
@@ -239,6 +249,10 @@ public sealed partial class AdminPermissionCache
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to load permissions from DB for admin {AdminId}", adminId);
+        }
+        finally
+        {
+            singleflight.Release();
         }
     }
 }

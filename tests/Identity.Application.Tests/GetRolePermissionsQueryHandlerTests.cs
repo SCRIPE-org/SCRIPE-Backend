@@ -67,25 +67,12 @@ public sealed class GetRolePermissionsQueryHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShouldSupportRawGuidRoleIdWithoutEncryption()
+    public async Task Handle_ShouldRejectRawGuidRoleIdWithoutEncryption()
     {
         var roleId = Guid.NewGuid();
         var rawGuidString = roleId.ToString();
-        // _idEncryption.TryDecrypt will return null for raw GUID, but Guid.TryParse should succeed!
+        // BE-037: raw GUID wire inputs must be rejected fail-closed when decryption fails.
         _idEncryption.TryDecrypt(rawGuidString).Returns((Guid?)null);
-
-        var role = new Role
-        {
-            Id = roleId,
-            Code = "Admin",
-            NameEn = "Admin",
-            NameAr = "Admin",
-        };
-        _roleRepository.GetWithPermissionsAsync(roleId, Arg.Any<CancellationToken>()).Returns(role);
-        _currentUser.HasPermissionForTenant("roles.view", (Guid?)null).Returns(true);
-        _mapper
-            .Map<List<RolePermissionResponse>>(Arg.Any<List<RolePermission>>())
-            .Returns(new List<RolePermissionResponse>());
 
         var handler = CreateHandler();
         var result = await handler.Handle(
@@ -93,10 +80,11 @@ public sealed class GetRolePermissionsQueryHandlerTests
             CancellationToken.None
         );
 
-        result.IsSuccess.Should().BeTrue();
+        result.IsSuccess.Should().BeFalse();
+        result.Error!.Code.Should().Be(ErrorCodes.InvalidId);
         await _roleRepository
-            .Received(1)
-            .GetWithPermissionsAsync(roleId, Arg.Any<CancellationToken>());
+            .DidNotReceive()
+            .GetWithPermissionsAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]

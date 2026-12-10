@@ -796,7 +796,20 @@ public class CurrentUserService : ICurrentUser
     {
         get
         {
-            if (IsMembershipContext)
+            IReadOnlyDictionary<string, string> resolved;
+            if (Ambient is { } ambient)
+            {
+                SyncAmbientCache(ambient);
+                _cachedPermissionRecordScopes ??= ambient.PermissionRecordScopes is not null
+                    ? ambient.PermissionRecordScopes.ToDictionary(
+                        kv => kv.Key,
+                        kv => kv.Value,
+                        StringComparer.OrdinalIgnoreCase
+                    )
+                    : new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                resolved = _cachedPermissionRecordScopes;
+            }
+            else if (IsMembershipContext)
             {
                 if (
                     _httpContextAccessor.HttpContext?.Items.TryGetValue(
@@ -807,29 +820,48 @@ public class CurrentUserService : ICurrentUser
                         is IReadOnlyDictionary<string, string> effectiveRecordScopes
                 )
                 {
-                    return effectiveRecordScopes;
+                    resolved = effectiveRecordScopes;
                 }
-
-                return new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                else
+                {
+                    resolved = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                }
             }
-
-            if (!Id.HasValue || Id.Value == Guid.Empty)
-                return new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            if (_isResolvingPermissions)
-                return new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            _isResolvingPermissions = true;
-            try
+            else if (!Id.HasValue || Id.Value == Guid.Empty || _isResolvingPermissions)
             {
-                _cachedPermissionRecordScopes ??= _permissionCache
-                    .GetPermissionRecordScopesAsync(Id.Value)
-                    .GetAwaiter()
-                    .GetResult();
-                return _cachedPermissionRecordScopes;
+                return new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             }
-            finally
+            else
             {
-                _isResolvingPermissions = false;
+                _isResolvingPermissions = true;
+                try
+                {
+                    _cachedPermissionRecordScopes ??= _permissionCache
+                        .GetPermissionRecordScopesAsync(Id.Value)
+                        .GetAwaiter()
+                        .GetResult();
+                    resolved = _cachedPermissionRecordScopes;
+                }
+                finally
+                {
+                    _isResolvingPermissions = false;
+                }
             }
+
+            if (!IsPersonalAccessToken)
+            {
+                return resolved;
+            }
+
+            var patScopes = GetPatScopes();
+            if (patScopes.Count == 0)
+            {
+                return new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            }
+
+            return resolved
+                .Where(kv => patScopes.Contains(kv.Key))
+                .ToDictionary(kv => kv.Key, kv => kv.Value, StringComparer.OrdinalIgnoreCase);
         }
     }
 
@@ -840,7 +872,16 @@ public class CurrentUserService : ICurrentUser
     {
         get
         {
-            if (IsMembershipContext)
+            IReadOnlyList<BoundGrant> resolved;
+            if (Ambient is { } ambient)
+            {
+                SyncAmbientCache(ambient);
+                _cachedBoundGrants ??= ambient.BoundGrants is not null
+                    ? ambient.BoundGrants.ToArray()
+                    : Array.Empty<BoundGrant>();
+                resolved = _cachedBoundGrants;
+            }
+            else if (IsMembershipContext)
             {
                 if (
                     _httpContextAccessor.HttpContext?.Items.TryGetValue(
@@ -850,29 +891,64 @@ public class CurrentUserService : ICurrentUser
                     && effectiveGrantsObj is IReadOnlyList<BoundGrant> effectiveGrants
                 )
                 {
-                    return effectiveGrants;
+                    resolved = effectiveGrants;
                 }
-
-                return Array.Empty<BoundGrant>();
+                else
+                {
+                    resolved = Array.Empty<BoundGrant>();
+                }
             }
-
-            if (!Id.HasValue || Id.Value == Guid.Empty)
-                return Array.Empty<BoundGrant>();
-            if (_isResolvingPermissions)
-                return Array.Empty<BoundGrant>();
-            _isResolvingPermissions = true;
-            try
+            else if (!Id.HasValue || Id.Value == Guid.Empty || _isResolvingPermissions)
             {
-                _cachedBoundGrants ??= _permissionCache
-                    .GetBoundGrantsAsync(Id.Value)
-                    .GetAwaiter()
-                    .GetResult();
-                return _cachedBoundGrants;
+                return Array.Empty<BoundGrant>();
             }
-            finally
+            else
             {
-                _isResolvingPermissions = false;
+                _isResolvingPermissions = true;
+                try
+                {
+                    _cachedBoundGrants ??= _permissionCache
+                        .GetBoundGrantsAsync(Id.Value)
+                        .GetAwaiter()
+                        .GetResult();
+                    resolved = _cachedBoundGrants;
+                }
+                finally
+                {
+                    _isResolvingPermissions = false;
+                }
             }
+
+            if (!IsPersonalAccessToken)
+            {
+                return resolved;
+            }
+
+            var patScopes = GetPatScopes();
+            if (patScopes.Count == 0)
+            {
+                return Array.Empty<BoundGrant>();
+            }
+
+            var hasRestrictedOverrideScope = patScopes.Contains(
+                "crm.pipelines.restricted.override"
+            );
+            return resolved
+                .Where(g => patScopes.Contains(g.ActionCode))
+                .Select(g =>
+                    g with
+                    {
+                        TenantBinding =
+                            g.TenantBinding.Kind == TenantBindingKind.PlatformAll
+                            && ClaimTenantId.HasValue
+                                ? TenantBinding.Exact(ClaimTenantId.Value)
+                                : g.TenantBinding,
+                        CeilingApplied = true,
+                        AllowsRestrictedResourceOverride =
+                            g.AllowsRestrictedResourceOverride && hasRestrictedOverrideScope,
+                    }
+                )
+                .ToArray();
         }
     }
 

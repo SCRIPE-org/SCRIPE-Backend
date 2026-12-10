@@ -31,13 +31,15 @@ public class ScopeGrantResolver : IScopeGrantResolver
         CancellationToken ct = default
     )
     {
-        var parts = permissionCode.Split('.', 2);
-        if (parts.Length != 2)
+        var lastDot = permissionCode.LastIndexOf('.');
+        if (lastDot <= 0 || lastDot >= permissionCode.Length - 1)
         {
             return null;
         }
 
-        var permission = await _permissions.GetByCodeAsync(parts[0], parts[1], ct);
+        var resource = permissionCode[..lastDot];
+        var action = permissionCode[(lastDot + 1)..];
+        var permission = await _permissions.GetByCodeAsync(resource, action, ct);
         if (permission is null)
         {
             return null;

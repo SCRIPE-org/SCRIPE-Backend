@@ -84,21 +84,12 @@ public sealed class GetTenantPermissionsGroupedQueryHandler
         CancellationToken ct
     )
     {
-        // Resolve tenant ID — supports both encrypted IDs and raw GUIDs
         var decrypted = _idEncryption.TryDecrypt(request.TenantId);
-        Guid tenantId;
-        if (decrypted.HasValue && decrypted.Value != Guid.Empty)
-        {
-            tenantId = decrypted.Value;
-        }
-        else if (Guid.TryParse(request.TenantId, out var rawGuid))
-        {
-            tenantId = rawGuid;
-        }
-        else
+        if (!decrypted.HasValue || decrypted.Value == Guid.Empty)
         {
             return Error.Validation(ErrorCodes.InvalidId, _l.NotFound("tenant"));
         }
+        var tenantId = decrypted.Value;
 
         if (!_currentUser.HasPermission("tenants.view") || !_currentUser.CanAccessTenant(tenantId))
         {
@@ -164,7 +155,8 @@ public sealed class GetTenantPermissionsGroupedQueryHandler
         // Reuse the shared grouping logic — consistent with all other grouped endpoints
         var grouped = GetGroupedPermissionsQueryHandler.BuildModuleGroups(
             tenantPermissions,
-            _mapper
+            _mapper,
+            _permissionCatalog
         );
         return grouped;
     }

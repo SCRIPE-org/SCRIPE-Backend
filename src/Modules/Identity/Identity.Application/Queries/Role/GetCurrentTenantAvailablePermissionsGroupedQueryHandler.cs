@@ -113,6 +113,10 @@ public sealed class GetCurrentTenantAvailablePermissionsGroupedQueryHandler
         }
 
         // Delegate to shared grouping utility
-        return GetGroupedPermissionsQueryHandler.BuildModuleGroups(permissions, _mapper);
+        return GetGroupedPermissionsQueryHandler.BuildModuleGroups(
+            permissions,
+            _mapper,
+            _permissionCatalog
+        );
     }
 }

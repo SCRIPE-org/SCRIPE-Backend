@@ -13,6 +13,7 @@ public class PermissionChecker : IPermissionChecker
     private readonly HashSet<string> _permissions;
     private readonly Guid? _tenantId;
     private readonly bool _isSystemProtectedAdmin;
+    private readonly bool _bypassPermissionChecks;
 
     public PermissionChecker(
         ICurrentUser currentUser,
@@ -21,18 +22,25 @@ public class PermissionChecker : IPermissionChecker
     {
         _currentUser = currentUser;
         _tenantHierarchyService = tenantHierarchyService;
-        _permissions = currentUser.Permissions?.ToHashSet() ?? [];
+        _permissions = currentUser.Permissions is not null
+            ? new HashSet<string>(currentUser.Permissions, StringComparer.OrdinalIgnoreCase)
+            : new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         _tenantId = currentUser.TenantId;
         _isSystemProtectedAdmin = currentUser.IsSystemProtectedAdmin;
+        _bypassPermissionChecks =
+            currentUser.IsSystemProtectedAdmin
+            && !currentUser.IsPersonalAccessToken
+            && !currentUser.IsMembershipContext;
     }
 
-    public bool HasPermission(string permission) => _permissions.Contains(permission);
+    public bool HasPermission(string permission) =>
+        _bypassPermissionChecks || _permissions.Contains(permission);
 
     public bool HasAnyPermission(params string[] permissions) =>
-        permissions.Any(p => _permissions.Contains(p));
+        _bypassPermissionChecks || permissions.Any(p => _permissions.Contains(p));
 
     public bool HasAllPermissions(params string[] permissions) =>
-        permissions.All(p => _permissions.Contains(p));
+        _bypassPermissionChecks || permissions.All(p => _permissions.Contains(p));
 
     public Guid? GetCurrentTenantId() => _tenantId;
 

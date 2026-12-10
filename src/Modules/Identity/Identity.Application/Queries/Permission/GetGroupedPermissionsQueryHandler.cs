@@ -79,13 +79,14 @@ public sealed class GetGroupedPermissionsQueryHandler
             );
         }
 
-        return BuildModuleGroups(filtered, _mapper);
+        return BuildModuleGroups(filtered, _mapper, _permissionCatalog);
     }
 
     // ── Shared grouping logic (used by other handlers too) ─────────────────────
     internal static List<PermissionModuleGroup> BuildModuleGroups(
         IEnumerable<Identity.Domain.Entities.Permission> permissions,
-        IMapper mapper
+        IMapper mapper,
+        IPermissionCatalogCache? permissionCatalog = null
     )
     {
         // Group by module (RequiredModule), then by category
@@ -108,7 +109,19 @@ public sealed class GetGroupedPermissionsQueryHandler
                 {
                     var perms = catGroup
                         .OrderBy(p => p.DisplayOrder)
-                        .Select(p => mapper.Map<PermissionResponse>(p))
+                        .Select(p =>
+                        {
+                            var dto = mapper.Map<PermissionResponse>(p);
+                            var supportedScopes = permissionCatalog
+                                ?.GetByCode(dto.Code)
+                                ?.SupportedRecordScopes;
+                            return supportedScopes is not null
+                                ? dto with
+                                {
+                                    SupportedRecordScopes = supportedScopes,
+                                }
+                                : dto;
+                        })
                         .ToList();
 
                     return new PermissionCategoryGroup(catGroup.Key, perms);

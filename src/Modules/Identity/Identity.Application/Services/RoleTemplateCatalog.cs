@@ -106,6 +106,15 @@ public static class RoleTemplateCatalog
         || p.Resource.Equals("crm.workflow_roles", StringComparison.OrdinalIgnoreCase)
         || p.Resource.Equals("crm.approvals", StringComparison.OrdinalIgnoreCase)
         || (
+            p.Resource.Equals("crm.fulfillment", StringComparison.OrdinalIgnoreCase)
+            && p.Action.Equals("request", StringComparison.OrdinalIgnoreCase)
+        )
+        || p.Action.Equals("import", StringComparison.OrdinalIgnoreCase)
+        || (
+            p.Resource.Equals("crm.leads", StringComparison.OrdinalIgnoreCase)
+            && p.Action.Equals("triage_unassigned", StringComparison.OrdinalIgnoreCase)
+        )
+        || (
             p.Resource.Equals("crm.pipelines", StringComparison.OrdinalIgnoreCase)
             && (
                 p.Action.Equals("manage", StringComparison.OrdinalIgnoreCase)
@@ -164,8 +173,16 @@ public static class RoleTemplateCatalog
             return (false, null);
 
         if (
-            p.Resource.Equals("crm.pipelines", StringComparison.OrdinalIgnoreCase)
-            && p.Action.Equals("restricted.override", StringComparison.OrdinalIgnoreCase)
+            p.Resource.Equals("crm.settings", StringComparison.OrdinalIgnoreCase)
+            || p.Resource.Equals("crm.workflow_roles", StringComparison.OrdinalIgnoreCase)
+            || p.Resource.Equals("crm.grants", StringComparison.OrdinalIgnoreCase)
+            || (
+                p.Resource.Equals("crm.pipelines", StringComparison.OrdinalIgnoreCase)
+                && (
+                    p.Action.Equals("manage", StringComparison.OrdinalIgnoreCase)
+                    || p.Action.Equals("restricted.override", StringComparison.OrdinalIgnoreCase)
+                )
+            )
         )
         {
             return (false, null);

@@ -212,6 +212,23 @@ public partial class TenantGuardianService : ITenantGuardianService
         if (admin == null)
             return Error.NotFound("GUARDIAN_ADMIN_NOT_FOUND", "Admin not found");
 
+        if (admin.IsProtected)
+        {
+            await LogGuardianBlockedAction(
+                AuditEventTypes.GuardianAdminDeactivateBlocked,
+                "Admin",
+                adminId,
+                "Protected admin cannot be deactivated",
+                admin.TenantId,
+                ct
+            );
+            return new Error(
+                "GUARDIAN_PROTECTED_ADMIN",
+                "Protected admin cannot be deactivated",
+                ErrorType.Forbidden
+            );
+        }
+
         if (admin.IsLastSuperAdminInTenant)
         {
             await LogGuardianBlockedAction(

@@ -92,11 +92,9 @@ public sealed partial class AssignPermissionsToRoleCommandHandler
         CancellationToken ct
     )
     {
-        Guid? roleId = Guid.TryParse(request.RoleId, out var directRoleId)
-            ? directRoleId
-            : _idEncryption.TryDecrypt(request.RoleId);
+        Guid? roleId = _idEncryption.TryDecrypt(request.RoleId);
 
-        if (!roleId.HasValue)
+        if (!roleId.HasValue || roleId.Value == Guid.Empty)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("role"));
         }

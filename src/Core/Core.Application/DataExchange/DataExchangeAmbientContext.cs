@@ -1,4 +1,5 @@
 using Core.Application.Abstractions;
+using Core.Application.Authorization;
 
 namespace Core.Application.DataExchange;
 
@@ -25,7 +26,9 @@ public sealed record DataTransferActorSnapshot(
     Dictionary<string, string>? PermissionScopes = null,
     bool CanViewSensitiveCustomFields = false,
     HashSet<string>? EffectivePermissions = null,
-    bool IsPersonalAccessToken = false
+    bool IsPersonalAccessToken = false,
+    IReadOnlyDictionary<string, string>? PermissionRecordScopes = null,
+    IReadOnlyList<BoundGrant>? BoundGrants = null
 );
 
 /// <summary>
@@ -67,6 +70,13 @@ public static class DataExchangeAmbientContext
             || effectivePermissions.Contains("custom-fields.view-sensitive")
             || currentUser.HasPermission("custom-fields.view-sensitive");
 
+        var permissionRecordScopes = currentUser.PermissionRecordScopes.ToDictionary(
+            kv => kv.Key,
+            kv => kv.Value,
+            StringComparer.OrdinalIgnoreCase
+        );
+        var boundGrants = currentUser.BoundGrants.ToArray();
+
         return new DataTransferActorSnapshot(
             UserId: currentUser.Id.Value,
             Username: currentUser.Username ?? "system",
@@ -89,7 +99,9 @@ public static class DataExchangeAmbientContext
                 effectivePermissions,
                 StringComparer.OrdinalIgnoreCase
             ),
-            IsPersonalAccessToken: currentUser.IsPersonalAccessToken
+            IsPersonalAccessToken: currentUser.IsPersonalAccessToken,
+            PermissionRecordScopes: permissionRecordScopes,
+            BoundGrants: boundGrants
         );
     }
 

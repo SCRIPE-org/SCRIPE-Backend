@@ -14,6 +14,8 @@ public partial class AdminPermissionCache
         CancellationToken ct = default
     )
     {
+        await EnsureDistributedEpochFreshAsync(adminId, ct);
+
         if (
             _cache.TryGetValue(
                 PermissionRecordScopesKey(adminId),
@@ -43,11 +45,10 @@ public partial class AdminPermissionCache
         CancellationToken ct = default
     )
     {
+        await EnsureDistributedEpochFreshAsync(adminId, ct);
+
         if (
-            _cache.TryGetValue(
-                BoundGrantsKey(adminId),
-                out IReadOnlyList<BoundGrant>? cached
-            )
+            _cache.TryGetValue(BoundGrantsKey(adminId), out IReadOnlyList<BoundGrant>? cached)
             && cached != null
         )
         {
@@ -57,10 +58,7 @@ public partial class AdminPermissionCache
         await LoadAndCacheAsync(adminId, ct);
 
         return
-            _cache.TryGetValue(
-                BoundGrantsKey(adminId),
-                out IReadOnlyList<BoundGrant>? loaded
-            )
+            _cache.TryGetValue(BoundGrantsKey(adminId), out IReadOnlyList<BoundGrant>? loaded)
             && loaded != null
             ? loaded
             : Array.Empty<BoundGrant>();

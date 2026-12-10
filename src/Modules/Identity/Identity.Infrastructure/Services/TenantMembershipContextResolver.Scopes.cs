@@ -250,7 +250,7 @@ public sealed partial class TenantMembershipContextResolver
             "own_tenant" => 2,
             "hierarchy" or "context_tenant" => 3,
             "all" or "all_tenants" or "global" => 4,
-            _ => 2,
+            _ => 0,
         };
     }
 

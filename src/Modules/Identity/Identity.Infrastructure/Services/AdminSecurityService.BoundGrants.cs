@@ -1,5 +1,6 @@
 using Core.Application.Authorization;
 using Identity.Domain.Entities;
+using Identity.Domain.Enums;
 
 namespace Identity.Infrastructure.Services;
 
@@ -15,10 +16,16 @@ public sealed partial class AdminSecurityService
     ) BuildBoundGrantsAndRecordScopes(
         Admin admin,
         bool isSystemProtectedAdmin,
-        IReadOnlyList<(AdminRole AdminRole, Guid RoleId, RolePermission RolePermission)> entitledGrants
+        IReadOnlyList<(
+            AdminRole AdminRole,
+            Guid RoleId,
+            RolePermission RolePermission
+        )> entitledGrants
     )
     {
-        var boundGrants = new List<BoundGrant>(entitledGrants.Count);
+        var boundGrants = new List<BoundGrant>(
+            entitledGrants.Count + (admin.ActiveScopeGrants?.Count ?? 0)
+        );
         var permissionRecordScopes = new Dictionary<string, string>(
             StringComparer.OrdinalIgnoreCase
         );
@@ -54,12 +61,9 @@ public sealed partial class AdminSecurityService
             {
                 tenantBinding = TenantBinding.Exact(grantTenantId.Value);
             }
-            else if (normalizedScopeOverride is "all_tenants" or "all" or "global")
-            {
-                tenantBinding = TenantBinding.Platform();
-            }
             else
             {
+                // ADR-037 fail-closed: tenantless non-protected roles never synthesize PlatformAll.
                 continue;
             }
 
@@ -83,24 +87,20 @@ public sealed partial class AdminSecurityService
 
             if (recordScope != RecordScopeKind.None)
             {
-                var canonicalRecordScope = RecordScopeNames.ToCanonicalString(recordScope);
-                if (
-                    !permissionRecordScopes.TryGetValue(code, out var existingRecordScopeRaw)
-                    || (
-                        RecordScopeNames.TryParse(existingRecordScopeRaw, out var existingRs)
-                        && BoundGrantEvaluator.ScopeDominates(recordScope, existingRs)
-                    )
-                )
-                {
-                    permissionRecordScopes[code] = canonicalRecordScope;
-                }
+                RegisterWinningRecordScope(permissionRecordScopes, code, recordScope);
+
+                var orgConstraints = BuildOrgConstraintsForScope(
+                    recordScope,
+                    grantTenantId,
+                    admin.ActiveOperationalScopeGrants
+                );
 
                 boundGrants.Add(
                     new BoundGrant(
                         ActionCode: code,
                         TenantBinding: tenantBinding,
                         RecordScope: recordScope,
-                        OrgConstraints: OrgConstraintSet.Unrestricted,
+                        OrgConstraints: orgConstraints,
                         ResourceConstraints: ResourceConstraintSet.Unrestricted,
                         Provenance: new GrantProvenance(
                             SourceKind: isSystemProtectedAdmin
@@ -123,27 +123,100 @@ public sealed partial class AdminSecurityService
             }
         }
 
-        return (permissionRecordScopes, boundGrants);
-    }
-
-    /// <summary>
-    /// Computes precedence rank for a permission scope override.
-    /// Rank: own (1) &lt; own_tenant / null (2) &lt; hierarchy (3) &lt; all_tenants / all / global (4).
-    /// </summary>
-    private static int GetScopeRank(string? scope)
-    {
-        if (string.IsNullOrWhiteSpace(scope))
+        if (admin.ActiveScopeGrants is { Count: > 0 })
         {
-            return 2;
+            foreach (var sg in admin.ActiveScopeGrants)
+            {
+                if (sg.Permission is null)
+                {
+                    continue;
+                }
+
+                var code =
+                    $"{sg.Permission.Resource.ToLowerInvariant()}.{sg.Permission.Action.ToLowerInvariant()}";
+                var grantTenantId = sg.TenantId ?? admin.TenantId;
+                var normalizedScope = string.IsNullOrWhiteSpace(sg.Scope)
+                    ? string.Empty
+                    : sg.Scope.Trim().ToLowerInvariant();
+
+                TenantBinding tenantBinding;
+                if (isSystemProtectedAdmin && normalizedScope is "all" or "all_tenants" or "global")
+                {
+                    tenantBinding = TenantBinding.Platform();
+                }
+                else if (
+                    grantTenantId.HasValue && normalizedScope is "hierarchy" or "context_tenant"
+                )
+                {
+                    tenantBinding = TenantBinding.Hierarchy(grantTenantId.Value);
+                }
+                else if (grantTenantId.HasValue)
+                {
+                    tenantBinding = TenantBinding.Exact(grantTenantId.Value);
+                }
+                else
+                {
+                    continue;
+                }
+
+                RecordScopeKind recordScope;
+                if (RecordScopeNames.TryParse(sg.RecordScope, out var parsedSgScope))
+                {
+                    recordScope = parsedSgScope;
+                }
+                else if (normalizedScope == "own")
+                {
+                    recordScope = RecordScopeKind.Own;
+                }
+                else
+                {
+                    continue;
+                }
+
+                if (recordScope == RecordScopeKind.None)
+                {
+                    continue;
+                }
+
+                RegisterWinningRecordScope(permissionRecordScopes, code, recordScope);
+
+                var orgConstraints = BuildOrgConstraintsForScope(
+                    recordScope,
+                    grantTenantId,
+                    admin.ActiveOperationalScopeGrants
+                );
+
+                boundGrants.Add(
+                    new BoundGrant(
+                        ActionCode: code,
+                        TenantBinding: tenantBinding,
+                        RecordScope: recordScope,
+                        OrgConstraints: orgConstraints,
+                        ResourceConstraints: ResourceConstraintSet.Unrestricted,
+                        Provenance: new GrantProvenance(
+                            SourceKind: sg.DelegationId.HasValue
+                                ? GrantSourceKind.Delegation
+                                : GrantSourceKind.ScopeGrant,
+                            SourceId: sg.DelegationId ?? sg.Id,
+                            SourceLabel: sg.DelegationId.HasValue
+                                ? "DELEGATION_SCOPE_GRANT"
+                                : "SCOPE_GRANT",
+                            SourceTenantId: grantTenantId,
+                            ExpiresAtUtc: sg.ExpiresAt,
+                            DelegationId: sg.DelegationId
+                        ),
+                        CeilingApplied: sg.DelegationId.HasValue,
+                        AllowsRestrictedResourceOverride: isSystemProtectedAdmin
+                            || string.Equals(
+                                code,
+                                "crm.pipelines.restricted.override",
+                                StringComparison.OrdinalIgnoreCase
+                            )
+                    )
+                );
+            }
         }
 
-        return scope.Trim().ToLowerInvariant() switch
-        {
-            "own" => 1,
-            "own_tenant" => 2,
-            "hierarchy" or "context_tenant" => 3,
-            "all_tenants" or "all" or "global" => 4,
-            _ => 0,
-        };
+        return (permissionRecordScopes, boundGrants);
     }
 }

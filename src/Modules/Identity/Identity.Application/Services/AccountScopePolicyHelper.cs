@@ -132,6 +132,7 @@ internal static partial class AccountScopePolicyHelper
                 .Where(g =>
                     g.All(rp =>
                         string.Equals(rp.ScopeOverride, "own", StringComparison.OrdinalIgnoreCase)
+                        || string.Equals(rp.RecordScope, "own", StringComparison.OrdinalIgnoreCase)
                     )
                 )
                 .Select(g => g.Key)

@@ -101,17 +101,20 @@ public sealed class CreateRoleFromTemplateCommandHandler
                 ct
             );
             var tenantPermSet = tenantPermIds.ToHashSet();
-            candidatePool = allPermissions.Where(p => !p.PlatformOnly && tenantPermSet.Contains(p.Id));
+            candidatePool = allPermissions.Where(p =>
+                !p.PlatformOnly && tenantPermSet.Contains(p.Id)
+            );
 
             if (_featureChecker is not null && _permissionCatalog is not null)
             {
-                candidatePool = await PermissionCatalogTenantScopeHelper.FilterForExplicitTenantAsync(
-                    candidatePool,
-                    targetTenantId.Value,
-                    _featureChecker,
-                    _permissionCatalog,
-                    ct
-                );
+                candidatePool =
+                    await PermissionCatalogTenantScopeHelper.FilterForExplicitTenantAsync(
+                        candidatePool,
+                        targetTenantId.Value,
+                        _featureChecker,
+                        _permissionCatalog,
+                        ct
+                    );
             }
         }
 
@@ -148,9 +151,15 @@ public sealed class CreateRoleFromTemplateCommandHandler
         }
 
         var createCommand = new CreateRoleCommand(
-            NameEn: string.IsNullOrWhiteSpace(request.NameEn) ? template.NameEn : request.NameEn.Trim(),
-            NameAr: string.IsNullOrWhiteSpace(request.NameAr) ? template.NameAr : request.NameAr.Trim(),
-            Code: string.IsNullOrWhiteSpace(request.Code) ? template.DefaultCode : request.Code.Trim(),
+            NameEn: string.IsNullOrWhiteSpace(request.NameEn)
+                ? template.NameEn
+                : request.NameEn.Trim(),
+            NameAr: string.IsNullOrWhiteSpace(request.NameAr)
+                ? template.NameAr
+                : request.NameAr.Trim(),
+            Code: string.IsNullOrWhiteSpace(request.Code)
+                ? template.DefaultCode
+                : request.Code.Trim(),
             DescriptionEn: string.IsNullOrWhiteSpace(request.DescriptionEn)
                 ? template.DescriptionEn
                 : request.DescriptionEn.Trim(),
@@ -174,22 +183,29 @@ public sealed class CreateRoleFromTemplateCommandHandler
 
     private string? ClampRecordScopeToCallerCeiling(string? templateScope, string permissionCode)
     {
-        if (string.IsNullOrWhiteSpace(templateScope))
-            return null;
-
-        if (_currentUser.IsSystemProtectedAdmin)
-            return templateScope;
+        if (_currentUser.IsSystemProtectedAdmin || _currentUser.IsSuperAdmin)
+            return string.IsNullOrWhiteSpace(templateScope) ? null : templateScope;
 
         if (
             _currentUser.PermissionRecordScopes.TryGetValue(permissionCode, out var callerScopeRaw)
             && RecordScopeNames.TryParse(callerScopeRaw, out var callerScope)
-            && RecordScopeNames.TryParse(templateScope, out var requestedScope)
-            && !BoundGrantEvaluator.ScopeDominates(callerScope, requestedScope)
+            && callerScope != RecordScopeKind.None
         )
         {
-            return callerScopeRaw.Trim().ToLowerInvariant();
+            if (string.IsNullOrWhiteSpace(templateScope))
+                return callerScopeRaw.Trim().ToLowerInvariant();
+
+            if (
+                RecordScopeNames.TryParse(templateScope, out var requestedScope)
+                && !BoundGrantEvaluator.ScopeDominates(callerScope, requestedScope)
+            )
+            {
+                return callerScopeRaw.Trim().ToLowerInvariant();
+            }
+
+            return templateScope;
         }
 
-        return templateScope;
+        return RecordScopeNames.Own;
     }
 }

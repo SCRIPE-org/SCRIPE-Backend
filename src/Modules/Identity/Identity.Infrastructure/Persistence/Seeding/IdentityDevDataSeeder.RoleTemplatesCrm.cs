@@ -7,6 +7,29 @@ namespace Identity.Infrastructure.Persistence.Seeding;
 /// </summary>
 public partial class IdentityDevDataSeeder
 {
+    private static bool IsStandardRepCrmPermission(Permission p) =>
+        (
+            p.Resource.StartsWith("crm.", StringComparison.OrdinalIgnoreCase)
+            || p.Resource == "workspaces.crm.access"
+        )
+        && !p.Resource.Equals("crm.settings", StringComparison.OrdinalIgnoreCase)
+        && !p.Resource.Equals("crm.grants", StringComparison.OrdinalIgnoreCase)
+        && !p.Resource.Equals("crm.workflow_roles", StringComparison.OrdinalIgnoreCase)
+        && !p.Resource.Equals("crm.approvals", StringComparison.OrdinalIgnoreCase)
+        && !(p.Resource == "crm.fulfillment" && p.Action == "request")
+        && !p.Action.Equals("import", StringComparison.OrdinalIgnoreCase)
+        && !(p.Resource == "crm.leads" && p.Action == "triage_unassigned")
+        && !(
+            p.Resource == "crm.pipelines"
+            && (p.Action == "manage" || p.Action == "restricted.override")
+        )
+        && !(
+            p.Resource == "crm.opportunities"
+            && (p.Action == "stage.override" || p.Action == "reopen")
+        )
+        && !(p.Resource == "crm.records" && p.Action == "assign")
+        && !(p.Resource == "crm.reports" && p.Action == "export");
+
     private static IReadOnlyList<(
         string Suffix,
         string NameEn,
@@ -32,18 +55,7 @@ public partial class IdentityDevDataSeeder
                 "مندوب المبيعات والفرص التجارية",
                 "Manages leads, commercial accounts, contacts, and opportunities with stage progression without stage override or pipeline management privileges",
                 "متابعة العملاء والفرص البيعية وتحديث المراحل دون صلاحية التجاوز أو تعديل خطوط البيع",
-                p =>
-                    (
-                        p.Resource.StartsWith("crm.", StringComparison.OrdinalIgnoreCase)
-                        || p.Resource == "workspaces.crm.access"
-                    )
-                    && !p.Resource.Equals("crm.settings", StringComparison.OrdinalIgnoreCase)
-                    && !(p.Resource == "crm.pipelines" && p.Action == "manage")
-                    && !(
-                        p.Resource == "crm.opportunities"
-                        && (p.Action == "stage.override" || p.Action == "reopen")
-                    )
-                    && !(p.Resource == "crm.reports" && p.Action == "export")
+                IsStandardRepCrmPermission
             ),
             (
                 "CRM_SALES_REP_COLLAB",
@@ -51,23 +63,7 @@ public partial class IdentityDevDataSeeder
                 "مندوب مبيعات تعاوني",
                 "Open-tenant read collaboration across leads, accounts, contacts, and deals with own-record write control",
                 "قراءة تعاونية عبر المنشأة للعملاء والحسابات والفرص مع صلاحية التعديل على السجلات المملوكة فقط",
-                p =>
-                    (
-                        p.Resource.StartsWith("crm.", StringComparison.OrdinalIgnoreCase)
-                        || p.Resource == "workspaces.crm.access"
-                    )
-                    && !p.Resource.Equals("crm.settings", StringComparison.OrdinalIgnoreCase)
-                    && !p.Resource.Equals("crm.grants", StringComparison.OrdinalIgnoreCase)
-                    && !p.Resource.Equals("crm.workflow_roles", StringComparison.OrdinalIgnoreCase)
-                    && !(
-                        p.Resource == "crm.pipelines"
-                        && (p.Action == "manage" || p.Action == "restricted.override")
-                    )
-                    && !(
-                        p.Resource == "crm.opportunities"
-                        && (p.Action == "stage.override" || p.Action == "reopen")
-                    )
-                    && !(p.Resource == "crm.reports" && p.Action == "export")
+                IsStandardRepCrmPermission
             ),
             (
                 "CRM_SALES_REP_TEAM",
@@ -75,23 +71,7 @@ public partial class IdentityDevDataSeeder
                 "مندوب مبيعات الفريق",
                 "Team-scoped visibility across assigned sales teams with own-record mutation discipline",
                 "رؤية على مستوى فرق المبيعات المسندة مع تعديل السجلات المملوكة فقط",
-                p =>
-                    (
-                        p.Resource.StartsWith("crm.", StringComparison.OrdinalIgnoreCase)
-                        || p.Resource == "workspaces.crm.access"
-                    )
-                    && !p.Resource.Equals("crm.settings", StringComparison.OrdinalIgnoreCase)
-                    && !p.Resource.Equals("crm.grants", StringComparison.OrdinalIgnoreCase)
-                    && !p.Resource.Equals("crm.workflow_roles", StringComparison.OrdinalIgnoreCase)
-                    && !(
-                        p.Resource == "crm.pipelines"
-                        && (p.Action == "manage" || p.Action == "restricted.override")
-                    )
-                    && !(
-                        p.Resource == "crm.opportunities"
-                        && (p.Action == "stage.override" || p.Action == "reopen")
-                    )
-                    && !(p.Resource == "crm.reports" && p.Action == "export")
+                IsStandardRepCrmPermission
             ),
             (
                 "CRM_SALES_REP_PRIVATE",
@@ -99,23 +79,7 @@ public partial class IdentityDevDataSeeder
                 "مندوب مبيعات بمحفظة خاصة",
                 "Strict own-record isolation for leads and opportunities with team-shared accounts and contacts",
                 "عزل كامل للعملاء المحتملين والفرص المملوكة فقط مع مشاركة الحسابات وجهات الاتصال داخل الفريق",
-                p =>
-                    (
-                        p.Resource.StartsWith("crm.", StringComparison.OrdinalIgnoreCase)
-                        || p.Resource == "workspaces.crm.access"
-                    )
-                    && !p.Resource.Equals("crm.settings", StringComparison.OrdinalIgnoreCase)
-                    && !p.Resource.Equals("crm.grants", StringComparison.OrdinalIgnoreCase)
-                    && !p.Resource.Equals("crm.workflow_roles", StringComparison.OrdinalIgnoreCase)
-                    && !(
-                        p.Resource == "crm.pipelines"
-                        && (p.Action == "manage" || p.Action == "restricted.override")
-                    )
-                    && !(
-                        p.Resource == "crm.opportunities"
-                        && (p.Action == "stage.override" || p.Action == "reopen")
-                    )
-                    && !(p.Resource == "crm.reports" && p.Action == "export")
+                IsStandardRepCrmPermission
             ),
             (
                 "CRM_SALES_MANAGER",
@@ -128,7 +92,13 @@ public partial class IdentityDevDataSeeder
                         p.Resource.StartsWith("crm.", StringComparison.OrdinalIgnoreCase)
                         || p.Resource == "workspaces.crm.access"
                     )
-                    && !(p.Resource == "crm.pipelines" && p.Action == "restricted.override")
+                    && !p.Resource.Equals("crm.settings", StringComparison.OrdinalIgnoreCase)
+                    && !p.Resource.Equals("crm.grants", StringComparison.OrdinalIgnoreCase)
+                    && !p.Resource.Equals("crm.workflow_roles", StringComparison.OrdinalIgnoreCase)
+                    && !(
+                        p.Resource == "crm.pipelines"
+                        && (p.Action == "manage" || p.Action == "restricted.override")
+                    )
             ),
             (
                 "CRM_EXEC_VIEWER",

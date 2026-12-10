@@ -18,7 +18,8 @@ public sealed record ConvertLeadToOpportunityCommand(
     DealKind DealKind = DealKind.NewBusiness,
     string? DirectCreateRationale = null,
     string ExpectedRowVersion = "",
-    string IdempotencyKey = ""
+    string IdempotencyKey = "",
+    bool IsEstimatedAmountProvided = false
 )
     : ICommand<ConvertLeadResultDto>,
         IRequireFeature,
