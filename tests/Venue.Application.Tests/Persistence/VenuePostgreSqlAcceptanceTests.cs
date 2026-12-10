@@ -259,7 +259,7 @@ public sealed class VenuePostgreSqlAcceptanceTests
     }
 
     [VenuePostgreSqlFact]
-    public async Task Concurrent_first_use_holds_commit_one_booking_and_one_capacity_allocation()
+    public async Task Concurrent_first_use_holds_with_retry_strategy_commit_one_booking_and_one_capacity_allocation()
     {
         var connectionString = RequireApprovedConnection();
         var tenantId = Guid.NewGuid();
@@ -319,13 +319,13 @@ public sealed class VenuePostgreSqlAcceptanceTests
             }
 
             var barrier = new TwoSaveBarrierInterceptor();
-            await using var firstContext = CreateContext(
+            await using var firstContext = CreateRetryContext(
                 connectionString,
                 tenantId,
                 actorId,
                 barrier
             );
-            await using var secondContext = CreateContext(
+            await using var secondContext = CreateRetryContext(
                 connectionString,
                 tenantId,
                 actorId,
@@ -531,7 +531,7 @@ public sealed class VenuePostgreSqlAcceptanceTests
     /// confirmation receipt and lifecycle effects commit once and survive a lost-response retry.
     /// </summary>
     [VenuePostgreSqlFact]
-    public async Task Confirm_reservation_persists_one_receipt_and_replays_without_repeating_effects()
+    public async Task Confirm_reservation_with_retry_strategy_persists_one_receipt_and_replays_without_repeating_effects()
     {
         var connectionString = RequireApprovedConnection();
         var tenantId = Guid.NewGuid();
@@ -621,7 +621,7 @@ public sealed class VenuePostgreSqlAcceptanceTests
             // committed receipt recovery are tested under contention, not only sequential replay.
             var holdConversionBarrier = new HoldConversionCommandBarrier();
             await using (
-                var concurrentContextA = CreateContext(
+                var concurrentContextA = CreateRetryContext(
                     connectionString,
                     tenantId,
                     actorId,
@@ -629,7 +629,7 @@ public sealed class VenuePostgreSqlAcceptanceTests
                 )
             )
             await using (
-                var concurrentContextB = CreateContext(
+                var concurrentContextB = CreateRetryContext(
                     connectionString,
                     tenantId,
                     actorId,
@@ -670,7 +670,9 @@ public sealed class VenuePostgreSqlAcceptanceTests
             }
 
             // A new context models a retry after the first response was lost.
-            await using (var replayContext = CreateContext(connectionString, tenantId, actorId))
+            await using (
+                var replayContext = CreateRetryContext(connectionString, tenantId, actorId)
+            )
             {
                 var replayResult = await CreateConfirmReservationHandler(
                         replayContext,
@@ -779,7 +781,8 @@ public sealed class VenuePostgreSqlAcceptanceTests
                 );
 
             await ExerciseConcurrentConfirmPayloadConflictAsync(
-                (cs, tenant, actor, interceptors) => CreateContext(cs, tenant, actor, interceptors),
+                (cs, tenant, actor, interceptors) =>
+                    CreateRetryContext(cs, tenant, actor, interceptors),
                 connectionString,
                 tenantId,
                 actorId,
@@ -2847,14 +2850,47 @@ public sealed class VenuePostgreSqlAcceptanceTests
         Guid tenantId,
         Guid actorId,
         params IInterceptor[] interceptors
+    ) =>
+        CreateContext(
+            connectionString,
+            tenantId,
+            actorId,
+            enableRetryOnFailure: false,
+            interceptors
+        );
+
+    private static PostgreSqlVenueDbContext CreateRetryContext(
+        string connectionString,
+        Guid tenantId,
+        Guid actorId,
+        params IInterceptor[] interceptors
+    ) =>
+        CreateContext(
+            connectionString,
+            tenantId,
+            actorId,
+            enableRetryOnFailure: true,
+            interceptors
+        );
+
+    private static PostgreSqlVenueDbContext CreateContext(
+        string connectionString,
+        Guid tenantId,
+        Guid actorId,
+        bool enableRetryOnFailure,
+        IInterceptor[] interceptors
     )
     {
         var optionsBuilder = new DbContextOptionsBuilder<PostgreSqlVenueDbContext>().UseNpgsql(
             connectionString,
             provider =>
+            {
                 provider.MigrationsAssembly(
                     typeof(PostgreSqlVenueDbContext).Assembly.GetName().Name
-                )
+                );
+                if (enableRetryOnFailure)
+                    provider.EnableRetryOnFailure(3, TimeSpan.FromSeconds(1), null);
+            }
         );
         if (interceptors.Length > 0)
             optionsBuilder.AddInterceptors(interceptors);
@@ -2869,7 +2905,7 @@ public sealed class VenuePostgreSqlAcceptanceTests
                 Mode = "Multi",
                 Provider = "PostgreSql",
                 ConnectionString = connectionString,
-                EnableRetryOnFailure = false,
+                EnableRetryOnFailure = enableRetryOnFailure,
             },
             currentUser
         );
