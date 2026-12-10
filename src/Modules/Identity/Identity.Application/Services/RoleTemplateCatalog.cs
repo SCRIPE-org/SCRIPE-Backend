@@ -4,25 +4,6 @@ using Identity.Domain.Entities;
 namespace Identity.Application.Services;
 
 /// <summary>
-/// Curated, tenant-agnostic enterprise role template descriptor with per-action <see cref="RecordScopeNames"/> resolution.
-/// </summary>
-public sealed record RoleTemplateDefinition(
-    string Key,
-    string DefaultCode,
-    string Category,
-    string RequiredFeatureName,
-    string NameEn,
-    string NameAr,
-    string DescriptionEn,
-    string DescriptionAr,
-    string ReadScopeSummary,
-    string WriteScopeSummary,
-    string RecommendedForEn,
-    string RecommendedForAr,
-    Func<Permission, (bool Included, string? RecordScope)> ResolvePermission
-);
-
-/// <summary>
 /// Production, tenant-agnostic catalog of curated enterprise role templates.
 /// Templates are filtered at runtime by each tenant's active Edition features and permission pool
 /// and never hardcode any tenant identifier.
@@ -211,7 +192,5 @@ public static class RoleTemplateCatalog
     }
 
     private static (bool Included, string? RecordScope) ResolveCrmOpsAdmin(Permission p) =>
-        IsCrmOrWorkspacePermission(p)
-            ? (true, RecordScopeNames.TenantAll)
-            : (false, null);
+        IsCrmOrWorkspacePermission(p) ? (true, RecordScopeNames.TenantAll) : (false, null);
 }
