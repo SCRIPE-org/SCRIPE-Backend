@@ -75,7 +75,7 @@ public abstract class BaseDataTransferDbContextFactory<TContext>
             ) ?? "";
         }
 
-        var connectionString = databaseOptions.GetConnectionString("DataTransfer");
+        var connectionString = databaseOptions.GetMigrationConnectionString("DataTransfer");
 
         if (string.IsNullOrEmpty(connectionString))
         {
@@ -91,6 +91,7 @@ public abstract class BaseDataTransferDbContextFactory<TContext>
         {
             Provider = ProviderName,
             ConnectionString = connectionString,
+            MigrationConnectionString = connectionString,
             Schema = databaseOptions.GetSchema("DataTransfer"),
             EnableRetryOnFailure = databaseOptions.EnableRetryOnFailure,
             MaxRetryCount = databaseOptions.MaxRetryCount,

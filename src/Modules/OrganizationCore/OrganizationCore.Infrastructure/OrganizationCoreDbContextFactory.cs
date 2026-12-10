@@ -1,4 +1,4 @@
-﻿using Core.Infrastructure.Database;
+using Core.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 using Microsoft.Extensions.Configuration;
@@ -73,7 +73,7 @@ public abstract class BaseOrganizationCoreDbContextFactory<TContext>
             ) ?? "";
         }
 
-        var connectionString = databaseOptions.GetConnectionString("OrganizationCore");
+        var connectionString = databaseOptions.GetMigrationConnectionString("OrganizationCore");
 
         if (string.IsNullOrEmpty(connectionString))
         {
@@ -89,6 +89,7 @@ public abstract class BaseOrganizationCoreDbContextFactory<TContext>
         {
             Provider = ProviderName,
             ConnectionString = connectionString,
+            MigrationConnectionString = connectionString,
             Schema = databaseOptions.GetSchema("OrganizationCore"),
             EnableRetryOnFailure = databaseOptions.EnableRetryOnFailure,
             MaxRetryCount = databaseOptions.MaxRetryCount,
