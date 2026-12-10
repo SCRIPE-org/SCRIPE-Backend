@@ -204,6 +204,22 @@ public sealed class CorsProductionConfigurationTests
         }
     }
 
+    [Fact]
+    public void Testing_cors_validator_allows_https_loopback_only_when_explicitly_allowed_and_rejects_http_or_lookalike()
+    {
+        var testingOrigins = new[] { "https://localhost:3000" };
+
+        CorsOriginValidator.IsAllowed("https://localhost:3000", testingOrigins).Should().BeTrue();
+        CorsOriginValidator
+            .IsAllowed("http://localhost:3000", ["http://localhost:3000"])
+            .Should()
+            .BeFalse();
+        CorsOriginValidator
+            .IsAllowed("https://localhost.attacker.example", testingOrigins)
+            .Should()
+            .BeFalse();
+    }
+
     private static string? FindHostApiDirectory()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
