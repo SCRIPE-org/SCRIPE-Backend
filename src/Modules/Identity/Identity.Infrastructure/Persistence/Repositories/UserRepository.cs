@@ -45,6 +45,58 @@ public partial class UserRepository : Repository<User, Guid>, IUserRepository
             );
     }
 
+    /// <inheritdoc />
+    public async Task RecordSuccessfulSessionAsync(
+        Guid userId,
+        DateTime utcNow,
+        bool recordLoginActivity,
+        bool markPasswordExpired,
+        CancellationToken ct = default
+    )
+    {
+        using var _ = BeginPreAuthLookup("UserRepository.RecordSuccessfulSession");
+        var query = DbSet
+            .IgnoreQueryFilters()
+            .Where(u => u.Id == userId && !u.IsDeleted);
+
+        if (recordLoginActivity && markPasswordExpired)
+        {
+            await query.ExecuteUpdateAsync(
+                setters =>
+                    setters
+                        .SetProperty(u => u.LastLoginAt, utcNow)
+                        .SetProperty(u => u.FailedLoginAttempts, 0)
+                        .SetProperty(u => u.LockoutEnd, (DateTime?)null)
+                        .SetProperty(u => u.MustChangePassword, true)
+                        .SetProperty(u => u.RowVersion, Guid.NewGuid().ToByteArray()),
+                ct
+            );
+            return;
+        }
+
+        if (recordLoginActivity)
+        {
+            await query.ExecuteUpdateAsync(
+                setters =>
+                    setters
+                        .SetProperty(u => u.LastLoginAt, utcNow)
+                        .SetProperty(u => u.FailedLoginAttempts, 0)
+                        .SetProperty(u => u.LockoutEnd, (DateTime?)null)
+                        .SetProperty(u => u.RowVersion, Guid.NewGuid().ToByteArray()),
+                ct
+            );
+            return;
+        }
+
+        await query.ExecuteUpdateAsync(
+            setters =>
+                setters
+                    .SetProperty(u => u.MustChangePassword, true)
+                    .SetProperty(u => u.RowVersion, Guid.NewGuid().ToByteArray()),
+            ct
+        );
+    }
+
     /// <summary>
     /// Retrieves a user by email without tracking, optionally scoped to a specific tenant.
     /// </summary>

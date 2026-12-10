@@ -116,6 +116,58 @@ public partial class AdminRepository : Repository<Admin, Guid>, IAdminRepository
             .ExecuteUpdateAsync(s => s.SetProperty(a => a.LastLoginAt, utcNow), ct);
     }
 
+    /// <inheritdoc />
+    public async Task RecordSuccessfulSessionAsync(
+        Guid adminId,
+        DateTime utcNow,
+        bool recordLoginActivity,
+        bool markPasswordExpired,
+        CancellationToken ct = default
+    )
+    {
+        using var _ = BeginPreAuthLookup("AdminRepository.RecordSuccessfulSession");
+        var query = DbSet
+            .IgnoreQueryFilters()
+            .Where(a => a.Id == adminId && !a.IsDeleted);
+
+        if (recordLoginActivity && markPasswordExpired)
+        {
+            await query.ExecuteUpdateAsync(
+                setters =>
+                    setters
+                        .SetProperty(a => a.LastLoginAt, utcNow)
+                        .SetProperty(a => a.FailedLoginAttempts, 0)
+                        .SetProperty(a => a.LockoutEnd, (DateTime?)null)
+                        .SetProperty(a => a.MustChangePassword, true)
+                        .SetProperty(a => a.RowVersion, Guid.NewGuid().ToByteArray()),
+                ct
+            );
+            return;
+        }
+
+        if (recordLoginActivity)
+        {
+            await query.ExecuteUpdateAsync(
+                setters =>
+                    setters
+                        .SetProperty(a => a.LastLoginAt, utcNow)
+                        .SetProperty(a => a.FailedLoginAttempts, 0)
+                        .SetProperty(a => a.LockoutEnd, (DateTime?)null)
+                        .SetProperty(a => a.RowVersion, Guid.NewGuid().ToByteArray()),
+                ct
+            );
+            return;
+        }
+
+        await query.ExecuteUpdateAsync(
+            setters =>
+                setters
+                    .SetProperty(a => a.MustChangePassword, true)
+                    .SetProperty(a => a.RowVersion, Guid.NewGuid().ToByteArray()),
+            ct
+        );
+    }
+
     /// <summary>
     /// Checks whether a username is already taken globally across all tenants, optionally excluding an administrator ID.
     /// </summary>

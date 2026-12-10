@@ -12,6 +12,18 @@ public interface IUserRepository : IRepository<User, Guid>
     Task<User?> GetByUsernameOrEmailAsync(string identifier, CancellationToken ct = default);
 
     /// <summary>
+    /// Records a successful interactive session with a set-based update so parallel sign-ins do not
+    /// contend on the user aggregate's optimistic concurrency token.
+    /// </summary>
+    Task RecordSuccessfulSessionAsync(
+        Guid userId,
+        DateTime utcNow,
+        bool recordLoginActivity,
+        bool markPasswordExpired,
+        CancellationToken ct = default
+    );
+
+    /// <summary>
     /// Get user by email. When tenantId is provided, filters to that tenant only.
     /// When tenantId is null, searches across all tenants (bypasses the ambient tenant
     /// filter — only safe to call unscoped from a context that has independently verified
