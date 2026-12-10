@@ -28,7 +28,7 @@ public sealed class CrmGovernanceAndAccessRefusalTests
     private static readonly Guid CallerId = Guid.Parse("11111111-1111-1111-1111-111111111111");
     private static readonly Guid RecordId = Guid.Parse("22222222-2222-2222-2222-222222222222");
     private static readonly Guid PipelineId = Guid.Parse("33333333-3333-3333-3333-333333333333");
-    private const string Key = "1234567890abcdef";
+    private const string IdempotencyToken = "idem-crm-refusal-0001";
 
     private readonly FakeIdEncryptionService _enc = new();
     private readonly ICRMUnitOfWork _unitOfWork = Substitute.For<ICRMUnitOfWork>();
@@ -89,7 +89,7 @@ public sealed class CrmGovernanceAndAccessRefusalTests
             new CreateCrmManagerGrantCommand(
                 CallerId.ToString(),
                 "UserDirect",
-                IdempotencyKey: Key
+                IdempotencyKey: IdempotencyToken
             ),
             CancellationToken.None
         );
@@ -113,7 +113,7 @@ public sealed class CrmGovernanceAndAccessRefusalTests
         );
 
         var result = await handler.Handle(
-            new RevokeCrmManagerGrantCommand(RecordId.ToString(), IdempotencyKey: Key),
+            new RevokeCrmManagerGrantCommand(RecordId.ToString(), IdempotencyKey: IdempotencyToken),
             CancellationToken.None
         );
 
@@ -157,7 +157,7 @@ public sealed class CrmGovernanceAndAccessRefusalTests
         );
 
         var result = await handler.Handle(
-            new ClaimUnassignedLeadCommand(RecordId.ToString(), IdempotencyKey: Key),
+            new ClaimUnassignedLeadCommand(RecordId.ToString(), IdempotencyKey: IdempotencyToken),
             CancellationToken.None
         );
 
@@ -187,7 +187,7 @@ public sealed class CrmGovernanceAndAccessRefusalTests
                 "default.negotiation",
                 "pipe_role:deal_desk",
                 "Approved",
-                IdempotencyKey: Key
+                IdempotencyKey: IdempotencyToken
             ),
             CancellationToken.None
         );
@@ -242,7 +242,7 @@ public sealed class CrmGovernanceAndAccessRefusalTests
                 "User",
                 CallerId.ToString(),
                 "Participant",
-                IdempotencyKey: Key
+                IdempotencyKey: IdempotencyToken
             ),
             CancellationToken.None
         );
@@ -271,7 +271,7 @@ public sealed class CrmGovernanceAndAccessRefusalTests
             new RevokePipelineAccessCommand(
                 PipelineId.ToString(),
                 RecordId.ToString(),
-                IdempotencyKey: Key
+                IdempotencyKey: IdempotencyToken
             ),
             CancellationToken.None
         );
