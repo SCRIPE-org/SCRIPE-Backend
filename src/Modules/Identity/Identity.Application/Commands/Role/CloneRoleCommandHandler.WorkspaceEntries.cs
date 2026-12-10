@@ -178,6 +178,48 @@ public sealed partial class CloneRoleCommandHandler
                         ) ?? [];
                 }
 
+                var recordScope = rp.RecordScope;
+                if (!isSystemProtected && !string.IsNullOrWhiteSpace(recordScope))
+                {
+                    if (
+                        Core.Application.Authorization.RecordScopeNames.TryParse(
+                            recordScope,
+                            out var requestedRs
+                        )
+                    )
+                    {
+                        if (
+                            _currentUser.PermissionRecordScopes.TryGetValue(
+                                permCode,
+                                out var callerRsRaw
+                            )
+                            && Core.Application.Authorization.RecordScopeNames.TryParse(
+                                callerRsRaw,
+                                out var callerRs
+                            )
+                        )
+                        {
+                            if (
+                                requestedRs != callerRs
+                                && !Core.Application.Authorization.BoundGrantEvaluator.ScopeDominates(
+                                    callerRs,
+                                    requestedRs
+                                )
+                            )
+                            {
+                                recordScope =
+                                    Core.Application.Authorization.RecordScopeNames.ToCanonicalString(
+                                        callerRs
+                                    );
+                            }
+                        }
+                        else if (!_currentUser.IsSuperAdmin)
+                        {
+                            recordScope = Core.Application.Authorization.RecordScopeNames.Own;
+                        }
+                    }
+                }
+
                 var normalized = RolePermissionAssignmentValidator.NormalizeRestrictedFields(
                     mergedRestrictions
                 );
@@ -187,6 +229,7 @@ public sealed partial class CloneRoleCommandHandler
                     RoleId = newRoleId,
                     PermissionId = rp.PermissionId,
                     ScopeOverride = scopeOverride,
+                    RecordScope = recordScope,
                     RestrictedFieldsJson = normalized is { Count: > 0 }
                         ? JsonSerializer.Serialize(normalized)
                         : null,

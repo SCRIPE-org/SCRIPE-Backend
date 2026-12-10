@@ -45,6 +45,7 @@ public sealed partial class TenantMembershipContextResolver
             {
                 r.Id,
                 r.Code,
+                r.IsTenantSuperAdmin,
                 PermissionGrants = r
                     .RolePermissions.Where(rp =>
                         !rp.IsDeleted
@@ -60,7 +61,8 @@ public sealed partial class TenantMembershipContextResolver
                         rp.ScopeOverride,
                         rp.RestrictedFieldsJson,
                         rp.RecordScope,
-                        r.Code
+                        r.Code,
+                        r.IsTenantSuperAdmin
                     ))
                     .ToList(),
             })
@@ -149,6 +151,10 @@ public sealed partial class TenantMembershipContextResolver
             if (RecordScopeNames.TryParse(grant.RecordScope, out var parsedRs))
             {
                 recordScope = parsedRs;
+            }
+            else if (grant.IsTenantSuperAdmin)
+            {
+                recordScope = RecordScopeKind.TenantAll;
             }
             else if (string.Equals(candidate, "own", StringComparison.OrdinalIgnoreCase))
             {
@@ -256,6 +262,7 @@ public sealed partial class TenantMembershipContextResolver
         string? ScopeOverride,
         string? RestrictedFieldsJson,
         string? RecordScope = null,
-        string? RoleCode = null
+        string? RoleCode = null,
+        bool IsTenantSuperAdmin = false
     );
 }

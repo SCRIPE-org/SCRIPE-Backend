@@ -1,3 +1,4 @@
+using Core.Application.Authorization;
 using Core.Domain.RowLevelSecurity;
 using Identity.Domain.Entities;
 using Microsoft.Extensions.Logging;
@@ -54,6 +55,7 @@ public sealed partial class SubscriptionChangedEventHandler
                 RoleId = superAdminRole.Id,
                 PermissionId = permId,
                 ScopeOverride = "hierarchy",
+                RecordScope = RecordScopeNames.TenantAll,
                 RestrictedFieldsJson = null,
             });
 

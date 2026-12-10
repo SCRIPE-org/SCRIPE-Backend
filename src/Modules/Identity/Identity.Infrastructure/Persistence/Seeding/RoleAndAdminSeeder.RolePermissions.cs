@@ -216,6 +216,9 @@ public static partial class RoleAndAdminSeeder
                             PermissionId = permission.Id,
                             RestrictedFieldsJson = "[]",
                             ScopeOverride = "own_tenant",
+                            RecordScope = role.IsTenantSuperAdmin
+                                ? RecordScopeNames.TenantAll
+                                : null,
                             IsActive = true,
                             CreatedAt = DateTime.UtcNow,
                             IsDeleted = false,
