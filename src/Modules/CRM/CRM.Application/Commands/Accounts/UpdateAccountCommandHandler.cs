@@ -8,6 +8,7 @@ using CRM.Application.Common;
 using CRM.Application.DTOs.Accounts;
 using CRM.Application.Mapping;
 using CRM.Domain.Entities;
+using CRM.Domain.Enums;
 using CRM.Domain.Interfaces;
 
 namespace CRM.Application.Commands.Accounts;
@@ -146,11 +147,12 @@ public sealed partial class UpdateAccountCommandHandler
             );
         }
 
-        var activeGrants = await _visibilityPolicy.ResolveActiveGrantsAsync(
+        var activeGrants = await _visibilityPolicy.ResolveActiveGrantsForActionsAsync(
             tenantId.Value,
             callerUserId.Value,
             DateTime.UtcNow,
-            null,
+            ["crm.accounts.update"],
+            CrmGrantEntityType.Account,
             ct
         );
 

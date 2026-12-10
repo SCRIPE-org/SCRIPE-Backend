@@ -175,17 +175,18 @@ public sealed partial class CloseOpportunityCommandHandler
             return Error.NotFound("NotFound", "Opportunity was not found.");
         }
 
-        var canView = await _visibilityPolicy.CanViewRecordAsync(
+        var canClose = await _visibilityPolicy.CanPerformActionOnRecordAsync(
             opportunity,
             tenantId.Value,
             callerUserId.Value,
             Array.Empty<Guid>(),
             DateTime.UtcNow,
+            ["crm.opportunities.close"],
             CrmGrantEntityType.Opportunity,
             ct
         );
 
-        if (!canView)
+        if (!canClose)
         {
             return Error.NotFound("NotFound", "Opportunity was not found.");
         }

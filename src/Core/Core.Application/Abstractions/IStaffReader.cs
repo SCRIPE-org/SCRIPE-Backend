@@ -80,4 +80,26 @@ public interface IStaffReader
         Guid identityUserId,
         CancellationToken ct = default
     ) => Task.FromResult<Guid?>(null);
+
+    /// <summary>
+    /// Opt-in HRMS branch/operational-unit colleague resolver: returns active linked Identity user IDs of
+    /// staff members sharing at least one assigned branch or organization unit with <paramref name="identityUserId"/>
+    /// inside <paramref name="tenantId"/>.
+    /// </summary>
+    Task<IReadOnlySet<Guid>> GetColleagueUserIdsInSameBranchesAsync(
+        Guid tenantId,
+        Guid identityUserId,
+        CancellationToken ct = default
+    ) => Task.FromResult<IReadOnlySet<Guid>>(new HashSet<Guid>());
+
+    /// <summary>
+    /// Opt-in HRMS department colleague resolver: returns active linked Identity user IDs of staff members
+    /// sharing at least one primary or additional department with <paramref name="identityUserId"/>
+    /// inside <paramref name="tenantId"/>.
+    /// </summary>
+    Task<IReadOnlySet<Guid>> GetColleagueUserIdsInSameDepartmentsAsync(
+        Guid tenantId,
+        Guid identityUserId,
+        CancellationToken ct = default
+    ) => Task.FromResult<IReadOnlySet<Guid>>(new HashSet<Guid>());
 }

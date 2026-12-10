@@ -135,17 +135,18 @@ public sealed partial class ReopenOpportunityCommandHandler
             return Error.NotFound("NotFound", "Opportunity was not found.");
         }
 
-        var canView = await _visibilityPolicy.CanViewRecordAsync(
+        var canReopen = await _visibilityPolicy.CanPerformActionOnRecordAsync(
             opportunity,
             tenantId.Value,
             callerUserId.Value,
             Array.Empty<Guid>(),
             DateTime.UtcNow,
+            ["crm.opportunities.reopen"],
             CrmGrantEntityType.Opportunity,
             ct
         );
 
-        if (!canView)
+        if (!canReopen)
         {
             return Error.NotFound("NotFound", "Opportunity was not found.");
         }

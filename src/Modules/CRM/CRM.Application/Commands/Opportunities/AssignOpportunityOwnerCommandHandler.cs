@@ -139,17 +139,18 @@ public sealed partial class AssignOpportunityOwnerCommandHandler
             return Error.NotFound("NotFound", "Opportunity was not found.");
         }
 
-        var canView = await _visibilityPolicy.CanViewRecordAsync(
+        var canAssign = await _visibilityPolicy.CanPerformActionOnRecordAsync(
             opportunity,
             tenantId.Value,
             callerUserId.Value,
             Array.Empty<Guid>(),
             DateTime.UtcNow,
+            ["crm.records.assign", "crm.opportunities.update"],
             CrmGrantEntityType.Opportunity,
             ct
         );
 
-        if (!canView)
+        if (!canAssign)
         {
             return Error.NotFound("NotFound", "Opportunity was not found.");
         }

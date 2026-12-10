@@ -22,7 +22,9 @@ namespace CRM.Infrastructure.Services;
 /// <item>Enforces active <see cref="CrmRecordManagerGrant"/> records with strict <c>TargetEntityType</c> matching.</item>
 /// </list>
 /// </summary>
-public sealed partial class CrmRecordVisibilityPolicy : ICrmRecordVisibilityPolicy
+public sealed partial class CrmRecordVisibilityPolicy
+    : ICrmRecordVisibilityPolicy,
+        ICrmRecordActionPolicy
 {
     private const string RestrictedPipelineOverridePermission = "crm.pipelines.restricted.override";
     private const string LeadsTriageUnassignedPermission = "crm.leads.triage_unassigned";
@@ -218,6 +220,29 @@ public sealed partial class CrmRecordVisibilityPolicy : ICrmRecordVisibilityPoli
             tenantId,
             callerUserId,
             utcNow,
+            targetEntityType,
+            ct
+        );
+        return IsVisible(record, tenantId, callerUserId, callerAssignedTeamIds, grants);
+    }
+
+    public async Task<bool> CanPerformActionOnRecordAsync<TEntity>(
+        TEntity record,
+        Guid tenantId,
+        Guid callerUserId,
+        IReadOnlyCollection<Guid> callerAssignedTeamIds,
+        DateTime utcNow,
+        IReadOnlyCollection<string> actionCodes,
+        CrmGrantEntityType? targetEntityType = null,
+        CancellationToken ct = default
+    )
+        where TEntity : class, ICrmScopedRecord
+    {
+        var grants = await ResolveActiveGrantsForActionsAsync(
+            tenantId,
+            callerUserId,
+            utcNow,
+            actionCodes,
             targetEntityType,
             ct
         );

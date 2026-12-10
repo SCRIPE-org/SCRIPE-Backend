@@ -134,16 +134,17 @@ public sealed class AssignLeadOwnerCommandHandler
         if (lead == null || lead.IsDeleted || lead.TenantId != tenantId.Value)
             return Error.NotFound("NotFound", "Lead was not found.");
 
-        var canView = await _visibilityPolicy.CanViewRecordAsync(
+        var canAssign = await _visibilityPolicy.CanPerformActionOnRecordAsync(
             lead,
             tenantId.Value,
             callerUserId.Value,
             Array.Empty<Guid>(),
             DateTime.UtcNow,
+            ["crm.records.assign", "crm.leads.update"],
             CrmGrantEntityType.Lead,
             ct
         );
-        if (!canView)
+        if (!canAssign)
             return Error.NotFound("NotFound", "Lead was not found.");
 
         if (string.IsNullOrWhiteSpace(request.ExpectedRowVersion))

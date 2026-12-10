@@ -148,6 +148,7 @@ public sealed partial class CrmRecordVisibilityPolicy
         HashSet<Guid> callerTeamIds,
         HashSet<Guid> teamIds,
         bool hasPipelineAll,
+        bool isWriteAction,
         CancellationToken ct
     )
     {
@@ -178,6 +179,10 @@ public sealed partial class CrmRecordVisibilityPolicy
             }
         }
 
+        var requiredAccessLevel = isWriteAction
+            ? CrmPipelineAccessLevel.Participant
+            : CrmPipelineAccessLevel.Viewer;
+
         var teamIdsForAcl = callerTeamIds.Concat(teamIds).ToHashSet();
         var aclEntries = await _dbContext
             .PipelineAccessEntries.Where(a =>
@@ -185,7 +190,7 @@ public sealed partial class CrmRecordVisibilityPolicy
                 && !a.IsDeleted
                 && a.RevokedAtUtc == null
                 && (a.ExpiresAtUtc == null || a.ExpiresAtUtc > utcNow)
-                && a.AccessLevel >= CrmPipelineAccessLevel.Viewer
+                && a.AccessLevel >= requiredAccessLevel
                 && (
                     (a.PrincipalKind == "User" && a.PrincipalId == callerUserId)
                     || (a.PrincipalKind == "Team" && teamIdsForAcl.Contains(a.PrincipalId))
@@ -197,7 +202,10 @@ public sealed partial class CrmRecordVisibilityPolicy
         foreach (var entry in aclEntries)
         {
             accessiblePipelineIds.Add(entry.PipelineId);
-            if (entry.AccessLevel >= CrmPipelineAccessLevel.Manager || hasPipelineAll)
+            if (
+                entry.AccessLevel >= CrmPipelineAccessLevel.Manager
+                || (hasPipelineAll && entry.AccessLevel >= requiredAccessLevel)
+            )
             {
                 managedPipelineIds.Add(entry.PipelineId);
             }

@@ -117,16 +117,17 @@ public sealed partial class MoveLeadStageCommandHandler
 
         if (_visibilityPolicy is not null && _currentUser.Id.HasValue)
         {
-            var canView = await _visibilityPolicy.CanViewRecordAsync(
+            var canStage = await _visibilityPolicy.CanPerformActionOnRecordAsync(
                 lead,
                 tenantId.Value,
                 _currentUser.Id.Value,
                 Array.Empty<Guid>(),
                 DateTime.UtcNow,
+                ["crm.leads.update", "crm.leads.qualify"],
                 CrmGrantEntityType.Lead,
                 ct
             );
-            if (!canView)
+            if (!canStage)
             {
                 return Error.NotFound("NotFound", "Lead was not found.");
             }

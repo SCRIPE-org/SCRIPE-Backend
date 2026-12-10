@@ -11,12 +11,61 @@ namespace CRM.Infrastructure.Services;
 /// </summary>
 public sealed partial class CrmRecordVisibilityPolicy
 {
-    public async Task<CrmActiveGrants> ResolveActiveGrantsAsync(
+    public Task<CrmActiveGrants> ResolveActiveGrantsAsync(
         Guid tenantId,
         Guid callerUserId,
         DateTime utcNow,
         CrmGrantEntityType? targetEntityType = null,
         CancellationToken ct = default
+    ) =>
+        ResolveActiveGrantsInternalAsync(
+            tenantId,
+            callerUserId,
+            utcNow,
+            ResolveReadActionCodes(targetEntityType),
+            isWriteAction: false,
+            targetEntityType,
+            ct
+        );
+
+    public Task<CrmActiveGrants> ResolveActiveGrantsForActionsAsync(
+        Guid tenantId,
+        Guid callerUserId,
+        DateTime utcNow,
+        IReadOnlyCollection<string> actionCodes,
+        CrmGrantEntityType? targetEntityType = null,
+        CancellationToken ct = default
+    )
+    {
+        var normalized = actionCodes
+            .Where(c => !string.IsNullOrWhiteSpace(c))
+            .Select(c => c.Trim())
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+
+        var isWriteAction = normalized.Length > 0 && !normalized.All(IsReadActionCode);
+        var effectiveActions =
+            normalized.Length > 0 ? normalized : ResolveReadActionCodes(targetEntityType);
+
+        return ResolveActiveGrantsInternalAsync(
+            tenantId,
+            callerUserId,
+            utcNow,
+            effectiveActions,
+            isWriteAction,
+            targetEntityType,
+            ct
+        );
+    }
+
+    private async Task<CrmActiveGrants> ResolveActiveGrantsInternalAsync(
+        Guid tenantId,
+        Guid callerUserId,
+        DateTime utcNow,
+        IReadOnlyCollection<string> actionCodes,
+        bool isWriteAction,
+        CrmGrantEntityType? targetEntityType,
+        CancellationToken ct
     )
     {
         var teamIds = new HashSet<Guid>();
@@ -46,6 +95,8 @@ public sealed partial class CrmRecordVisibilityPolicy
             tenantId,
             callerUserId,
             utcNow,
+            actionCodes,
+            isWriteAction,
             targetEntityType,
             teamIds,
             ownerIds,
@@ -62,6 +113,7 @@ public sealed partial class CrmRecordVisibilityPolicy
                 callerTeamIds,
                 teamIds,
                 hasPipelineAll,
+                isWriteAction,
                 ct
             );
 
@@ -89,6 +141,10 @@ public sealed partial class CrmRecordVisibilityPolicy
         );
     }
 
+    private static bool IsReadActionCode(string actionCode) =>
+        actionCode.EndsWith(".read", StringComparison.OrdinalIgnoreCase)
+        || actionCode.EndsWith(".view", StringComparison.OrdinalIgnoreCase);
+
     private async Task<(
         bool HasTenantAll,
         bool CanViewUnassigned,
@@ -100,6 +156,8 @@ public sealed partial class CrmRecordVisibilityPolicy
         Guid tenantId,
         Guid callerUserId,
         DateTime utcNow,
+        IReadOnlyCollection<string> actionCodes,
+        bool isWriteAction,
         CrmGrantEntityType? targetEntityType,
         HashSet<Guid> teamIds,
         HashSet<Guid> ownerIds,
@@ -149,7 +207,6 @@ public sealed partial class CrmRecordVisibilityPolicy
             );
         }
 
-        var actionCodes = ResolveReadActionCodes(targetEntityType);
         var evaluator = _boundGrantEvaluator ?? new BoundGrantEvaluator();
         var ceiling = _currentUser.IsMembershipContext
             ? new GrantCeiling(ConfinedTenantId: tenantId, IsMembershipMode: true)
@@ -191,6 +248,13 @@ public sealed partial class CrmRecordVisibilityPolicy
                 {
                     resolvedScopes.Add(RecordScopeKind.TenantAll);
                     provenanceParts.Add("Super Admin (tenant_all)");
+                }
+                else if (isWriteAction)
+                {
+                    // Fail-closed: read-only Organization-Wide Default visibility must never
+                    // implicitly escalate write/stage/assign permissions beyond own records.
+                    resolvedScopes.Add(RecordScopeKind.Own);
+                    provenanceParts.Add("Write Default (own)");
                 }
                 else
                 {
@@ -273,61 +337,5 @@ public sealed partial class CrmRecordVisibilityPolicy
             effectiveScope,
             callerTeamIds
         );
-    }
-
-    private async Task ExpandOrgAndHierarchyScopesAsync(
-        Guid tenantId,
-        Guid callerUserId,
-        IReadOnlySet<RecordScopeKind> resolvedScopes,
-        HashSet<Guid> callerTeamIds,
-        HashSet<Guid> teamIds,
-        HashSet<Guid> ownerIds,
-        CancellationToken ct
-    )
-    {
-        var needsTeamMembership =
-            resolvedScopes.Contains(RecordScopeKind.Team)
-            || resolvedScopes.Contains(RecordScopeKind.ManagedTeams)
-            || resolvedScopes.Contains(RecordScopeKind.PipelineAll);
-
-        if (needsTeamMembership && _teamMembershipReader is not null)
-        {
-            foreach (var tid in await _teamMembershipReader.GetMemberTeamIdsAsync(tenantId, callerUserId, ct))
-            {
-                callerTeamIds.Add(tid);
-            }
-        }
-
-        if (resolvedScopes.Contains(RecordScopeKind.Team))
-        {
-            foreach (var tid in callerTeamIds)
-            {
-                teamIds.Add(tid);
-            }
-        }
-
-        if (resolvedScopes.Contains(RecordScopeKind.ManagedTeams) && _teamMembershipReader is not null)
-        {
-            foreach (var tid in await _teamMembershipReader.GetLedTeamIdsAsync(tenantId, callerUserId, ct))
-            {
-                teamIds.Add(tid);
-            }
-        }
-
-        if (resolvedScopes.Contains(RecordScopeKind.DirectReports) && _staffReader is not null)
-        {
-            foreach (var uid in await _staffReader.GetSubordinateUserIdsAsync(tenantId, callerUserId, maxDepth: 1, ct: ct))
-            {
-                ownerIds.Add(uid);
-            }
-        }
-
-        if (resolvedScopes.Contains(RecordScopeKind.ReportingTree) && _staffReader is not null)
-        {
-            foreach (var uid in await _staffReader.GetSubordinateUserIdsAsync(tenantId, callerUserId, maxDepth: 10, ct: ct))
-            {
-                ownerIds.Add(uid);
-            }
-        }
     }
 }

@@ -1,4 +1,5 @@
 using Core.Application.Common;
+using CRM.Application.Abstractions;
 using CRM.Application.DTOs.Leads;
 using CRM.Domain.Entities;
 using CRM.Domain.Enums;
@@ -26,17 +27,18 @@ public sealed partial class ConvertLeadToOpportunityCommandHandler
             return Error.NotFound("NotFound", "Lead was not found.");
         }
 
-        var canView = await _visibilityPolicy.CanViewRecordAsync(
+        var canConvert = await _visibilityPolicy.CanPerformActionOnRecordAsync(
             lead,
             tenantId,
             callerUserId,
             Array.Empty<Guid>(),
             DateTime.UtcNow,
+            ["crm.opportunities.create", "crm.leads.qualify"],
             CrmGrantEntityType.Lead,
             ct
         );
 
-        if (!canView)
+        if (!canConvert)
         {
             return Error.NotFound("NotFound", "Lead was not found.");
         }
