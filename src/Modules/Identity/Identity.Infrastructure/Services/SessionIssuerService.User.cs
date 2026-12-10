@@ -75,7 +75,6 @@ public sealed partial class SessionIssuerService
         {
             mustChangePassword = true;
             passwordNewlyExpired = true;
-            user.MustChangePassword = true;
         }
 
         // Strict ordering: MustChangePassword completes before RequireMfaEnrollment wall activates.
@@ -109,12 +108,6 @@ public sealed partial class SessionIssuerService
             IpAddress = request.IpAddress,
         };
 
-        if (request.RecordLoginActivity)
-        {
-            user.LastLoginAt = now;
-            user.ResetFailedAttempts();
-        }
-
         var persistResult = await PersistSessionMutationsAsync(
             request.ReplaceRefreshToken,
             request.ReplaceReason,
@@ -122,23 +115,13 @@ public sealed partial class SessionIssuerService
             syncTrackedPrincipalState: (request.RecordLoginActivity || passwordNewlyExpired)
                 ? async txCt =>
                 {
-                    var tracked = await _userRepository.GetByIdTrackedWithTenantAsync(
+                    await _userRepository.RecordSuccessfulSessionAsync(
                         user.Id,
+                        now,
+                        request.RecordLoginActivity,
+                        passwordNewlyExpired,
                         txCt
                     );
-                    if (tracked is not null)
-                    {
-                        if (request.RecordLoginActivity)
-                        {
-                            tracked.LastLoginAt = now;
-                            tracked.ResetFailedAttempts();
-                        }
-
-                        if (passwordNewlyExpired)
-                        {
-                            tracked.MustChangePassword = true;
-                        }
-                    }
                 }
                 : null,
             pruneConcurrentAsync: txCt =>

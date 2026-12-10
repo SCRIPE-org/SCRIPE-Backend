@@ -84,7 +84,7 @@ public class TestWebApplicationFactory : WebApplicationFactory<Program>, IAsyncL
         {
             Environment.SetEnvironmentVariable(
                 "SCRIPE_Cors__AllowedOrigins__0",
-                "http://localhost:3000"
+                "https://localhost:3000"
             );
         }
     }
@@ -195,6 +195,11 @@ public class TestWebApplicationFactory : WebApplicationFactory<Program>, IAsyncL
 
         builder.UseSetting("Cors:AllowedOrigins:0", "http://localhost:3000");
         builder.UseSetting("BackgroundJobs:Enabled", EnableBackgroundJobs ? "true" : "false");
+        // Testing is intentionally a non-Development environment, so the production-shaped
+        // fail-closed HTTPS-only policy remains active. Authorize only the explicit HTTPS loopback
+        // SPA origin used by integration acceptance tests; never source this from process-global state.
+        builder.UseSetting("Cors:AllowedOrigins:0", "https://localhost:3000");
+        builder.UseSetting("Cors:AllowCredentials", "true");
         builder.UseSetting(
             "Database:RowLevelSecurity:VerifyRuntimeRoleOnStartup",
             VerifyRuntimeRoleOnStartup ? "true" : "false"
@@ -383,16 +388,13 @@ public class TestWebApplicationFactory : WebApplicationFactory<Program>, IAsyncL
         bool retryOnFailure
     )
     {
-        opt.UseNpgsql(
-            ModuleConnectionString(connectionString, moduleName),
-            npgsql =>
+        opt.UseNpgsql(ModuleConnectionString(connectionString, moduleName), npgsql =>
+        {
+            if (retryOnFailure)
             {
-                if (retryOnFailure)
-                {
-                    npgsql.EnableRetryOnFailure(3, TimeSpan.FromSeconds(1), null);
-                }
+                npgsql.EnableRetryOnFailure(3, TimeSpan.FromSeconds(1), null);
             }
-        );
+        });
 
         var rlsConn = sp.GetService<RlsDbConnectionInterceptor>();
         var rlsTx = sp.GetService<RlsDbTransactionInterceptor>();

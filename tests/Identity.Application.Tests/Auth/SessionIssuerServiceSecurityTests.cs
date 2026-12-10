@@ -92,6 +92,11 @@ public sealed class SessionIssuerServiceSecurityTests
             .Returns(c =>
                 c.ArgAt<Func<CancellationToken, Task<bool>>>(0)(c.ArgAt<CancellationToken>(1))
             );
+        _uow.ExecuteInTransactionAsync(
+                Arg.Any<Func<CancellationToken, Task>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(c => c.ArgAt<Func<CancellationToken, Task>>(0)(c.ArgAt<CancellationToken>(1)));
 
         return new SessionIssuerService(
             _adminRepo,
@@ -374,6 +379,11 @@ public sealed class SessionIssuerServiceSecurityTests
             .Returns(c =>
                 c.ArgAt<Func<CancellationToken, Task<bool>>>(0)(c.ArgAt<CancellationToken>(1))
             );
+        _uow.ExecuteInTransactionAsync(
+                Arg.Any<Func<CancellationToken, Task>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(c => c.ArgAt<Func<CancellationToken, Task>>(0)(c.ArgAt<CancellationToken>(1)));
 
         var mutationSvc = Substitute.For<IPasswordMutationService>();
         mutationSvc

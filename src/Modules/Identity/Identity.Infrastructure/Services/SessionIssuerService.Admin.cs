@@ -94,7 +94,6 @@ public sealed partial class SessionIssuerService
         {
             mustChangePassword = true;
             passwordNewlyExpired = true;
-            admin.MustChangePassword = true;
             adminWithRoles.MustChangePassword = true;
         }
 
@@ -159,11 +158,7 @@ public sealed partial class SessionIssuerService
         };
 
         if (request.RecordLoginActivity)
-        {
-            admin.LastLoginAt = now;
-            admin.ResetFailedAttempts();
             adminWithRoles.LastLoginAt = now;
-        }
 
         var persistResult = await PersistSessionMutationsAsync(
             request.ReplaceRefreshToken,
@@ -172,23 +167,13 @@ public sealed partial class SessionIssuerService
             syncTrackedPrincipalState: (request.RecordLoginActivity || passwordNewlyExpired)
                 ? async txCt =>
                 {
-                    var tracked = await _adminRepository.GetByIdTrackedIgnoreFiltersAsync(
+                    await _adminRepository.RecordSuccessfulSessionAsync(
                         admin.Id,
+                        now,
+                        request.RecordLoginActivity,
+                        passwordNewlyExpired,
                         txCt
                     );
-                    if (tracked is not null)
-                    {
-                        if (request.RecordLoginActivity)
-                        {
-                            tracked.LastLoginAt = now;
-                            tracked.ResetFailedAttempts();
-                        }
-
-                        if (passwordNewlyExpired)
-                        {
-                            tracked.MustChangePassword = true;
-                        }
-                    }
                 }
                 : null,
             pruneConcurrentAsync: txCt =>

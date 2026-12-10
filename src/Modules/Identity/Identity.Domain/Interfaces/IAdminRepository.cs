@@ -29,6 +29,18 @@ public partial interface IAdminRepository : IRepository<Admin, Guid>
     /// </summary>
     Task UpdateLastLoginAtAsync(Guid adminId, DateTime utcNow, CancellationToken ct = default);
 
+    /// <summary>
+    /// Records a successful interactive session with a set-based update so parallel sign-ins do not
+    /// contend on the administrator aggregate's optimistic concurrency token.
+    /// </summary>
+    Task RecordSuccessfulSessionAsync(
+        Guid adminId,
+        DateTime utcNow,
+        bool recordLoginActivity,
+        bool markPasswordExpired,
+        CancellationToken ct = default
+    );
+
     /// <summary>Checks whether the username is already claimed by another admin.</summary>
     Task<bool> UsernameExistsAsync(
         string username,
