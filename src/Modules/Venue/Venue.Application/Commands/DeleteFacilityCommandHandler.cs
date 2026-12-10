@@ -19,6 +19,7 @@ public sealed class DeleteFacilityCommandHandler : IRequestHandler<DeleteFacilit
     private readonly IVenueUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
     private readonly FacilityOperationalScopeGuard _scopeGuard;
+    private readonly IDistributedLock _distributedLock;
 
     /// <summary>
     /// Initializes a new instance of <see cref="DeleteFacilityCommandHandler"/>.
@@ -28,7 +29,8 @@ public sealed class DeleteFacilityCommandHandler : IRequestHandler<DeleteFacilit
         IIdEncryptionService idEncryption,
         IVenueUnitOfWork unitOfWork,
         ILocalizer localizer,
-        FacilityOperationalScopeGuard scopeGuard
+        FacilityOperationalScopeGuard scopeGuard,
+        IDistributedLock distributedLock
     )
     {
         _repository = repository;
@@ -36,10 +38,11 @@ public sealed class DeleteFacilityCommandHandler : IRequestHandler<DeleteFacilit
         _unitOfWork = unitOfWork;
         _l = localizer;
         _scopeGuard = scopeGuard;
+        _distributedLock = distributedLock;
     }
 
     /// <summary>
-    /// Soft-deletes the specified facility after enforcing scope and concurrency checks.
+    /// Soft-deletes the specified facility after enforcing scope, concurrency locks, and dependent resource checks.
     /// </summary>
     public async Task<Result> Handle(DeleteFacilityCommand request, CancellationToken ct)
     {
@@ -63,18 +66,59 @@ public sealed class DeleteFacilityCommandHandler : IRequestHandler<DeleteFacilit
         if (!scopeResult.IsSuccess)
             return scopeResult.Error;
 
-        if (await _repository.HasActiveSchedulableResourcesAsync(id, ct))
+        IAsyncDisposable? quotaLock;
+        IAsyncDisposable? profileLock = null;
+        try
         {
-            return Error.Conflict(
-                ErrorCodes.HasDependentChildren,
-                _l["facility.hasResourceProfiles"]
+            // Canonical lock ordering prevents TOCTOU races with concurrent court/profile creation.
+            quotaLock = await _distributedLock.AcquireAsync(
+                $"resource-quota:{entity.TenantId}",
+                expiry: TimeSpan.FromSeconds(10),
+                waitTimeout: TimeSpan.FromSeconds(5),
+                ct
             );
+            try
+            {
+                profileLock = await _distributedLock.AcquireAsync(
+                    $"facility-resource-profile-code:{id}",
+                    expiry: TimeSpan.FromSeconds(10),
+                    waitTimeout: TimeSpan.FromSeconds(5),
+                    ct
+                );
+            }
+            catch
+            {
+                await quotaLock.DisposeAsync();
+                throw;
+            }
+        }
+        catch (TimeoutException)
+        {
+            return Error.Conflict(ErrorCodes.ConcurrencyConflict, _l["facility.deleteBusy"]);
         }
 
-        await _repository.ArchiveOrphanedResourceProfilesAsync(id, ct);
-        _repository.Delete(entity);
-        await _unitOfWork.SaveChangesAsync(ct);
+        await using (quotaLock)
+        await using (profileLock)
+        {
+            return await _unitOfWork.ExecuteInTransactionAsync<Result>(
+                async txCt =>
+                {
+                    if (await _repository.HasActiveSchedulableResourcesAsync(id, txCt))
+                    {
+                        return Error.Conflict(
+                            ErrorCodes.HasDependentChildren,
+                            _l["facility.hasResourceProfiles"]
+                        );
+                    }
 
-        return Result.Success();
+                    await _repository.ArchiveOrphanedResourceProfilesAsync(id, txCt);
+                    _repository.Delete(entity);
+                    await _unitOfWork.SaveChangesAsync(txCt);
+
+                    return Result.Success();
+                },
+                ct
+            );
+        }
     }
 }
