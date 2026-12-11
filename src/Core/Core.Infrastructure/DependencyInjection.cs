@@ -4,6 +4,7 @@ using Core.Application.Abstractions;
 using Core.Application.Abstractions.Payment;
 using Core.Application.Authorization;
 using Core.Application.DataExchange;
+using Core.Application.Documents;
 using Core.Application.Events;
 using Core.Application.Idempotency;
 using Core.Application.RowLevelSecurity;
@@ -28,6 +29,7 @@ using Core.Infrastructure.Security;
 using Core.Infrastructure.Services;
 using Core.Infrastructure.Services.Export;
 using Core.Infrastructure.Settings;
+using Core.Infrastructure.Storage;
 using MassTransit;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -154,8 +156,9 @@ public static class DependencyInjection
         // Register Notification Service
         services.AddScoped<INotificationService, NotificationService>();
 
-        // Register Export Service (Excel, PDF, CSV) and bundled OFL fonts
-        DocumentFontRegistry.EnsureInitialized();
+        // Register Export Service (Excel, PDF, CSV), centralized QuestPDF license, and bundled OFL fonts
+        QuestPdfLicenseInitializer.Configure(configuration);
+        DocumentFontRegistry.EnsureInitialized(configuration);
         services.AddSingleton<IExportService, AuditExportService>();
 
         // Register Sequence Generator (durable 3-DB counters via CoreDbContext) & canonical QR generator
@@ -256,7 +259,10 @@ public static class DependencyInjection
         services.AddScoped<IDataScopeService, DataScopeService>();
 
         // Register Option D 4-Axis Bound Grant Evaluator (pure, stateless DNF evaluator)
-        services.AddSingleton<Core.Application.Authorization.IBoundGrantEvaluator, Core.Application.Authorization.BoundGrantEvaluator>();
+        services.AddSingleton<
+            Core.Application.Authorization.IBoundGrantEvaluator,
+            Core.Application.Authorization.BoundGrantEvaluator
+        >();
 
         // Register default (no-op) or HTTP-based Feature Checker for edition-based feature gating.
         if (isMonolith || activeServices.Contains("Entitlements", StringComparer.OrdinalIgnoreCase))
@@ -323,8 +329,15 @@ public static class DependencyInjection
         services.AddSingleton<IUploadService, UploadService>();
         services.AddScoped<IDownloadService, DownloadService>();
         services.AddScoped<IImageService, ImageService>();
+        services.TryAddSingleton<IDateTimeProvider, DateTimeProvider>();
         services.AddSingleton<OwaspSpreadsheetSecurityValidator>();
-        services.AddSingleton<ISpreadsheetStreamEngine, SpreadsheetStreamEngine>();
+        services.TryAddSingleton<SpreadsheetStreamEngine>();
+        services.AddSingleton<ISpreadsheetStreamEngine>(sp =>
+            sp.GetRequiredService<SpreadsheetStreamEngine>()
+        );
+        services.TryAddSingleton<QuestPdfDocumentRenderer>();
+        services.AddSingleton<IDocumentRenderEngine, DocumentRenderEngine>();
+        services.AddSingleton<IArtifactStorageService, ArtifactStorageService>();
         services.AddScoped<
             ICustomFieldBatchDataExchangeBridge,
             NoOpCustomFieldBatchDataExchangeBridge

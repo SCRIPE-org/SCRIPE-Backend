@@ -1,4 +1,5 @@
 using System.Reflection;
+using Microsoft.Extensions.Configuration;
 using QuestPDF.Drawing;
 using QuestPDF.Infrastructure;
 using SkiaSharp;
@@ -72,8 +73,20 @@ public static class DocumentFontRegistry
     /// Registers all embedded OFL <c>Inter</c> and <c>Cairo</c> fonts with QuestPDF and SkiaSharp once at startup.
     /// Safe to invoke concurrently from multiple threads.
     /// </summary>
-    public static void EnsureInitialized()
+    public static void EnsureInitialized() => EnsureInitialized(null);
+
+    /// <summary>
+    /// Registers all embedded OFL <c>Inter</c> and <c>Cairo</c> fonts with QuestPDF and SkiaSharp once at startup,
+    /// and configures the QuestPDF license from <paramref name="configuration"/> when supplied.
+    /// Safe to invoke concurrently from multiple threads.
+    /// </summary>
+    public static void EnsureInitialized(IConfiguration? configuration)
     {
+        if (configuration is not null)
+        {
+            QuestPdfLicenseInitializer.Configure(configuration);
+        }
+
         if (_initialized)
         {
             return;
@@ -86,7 +99,7 @@ public static class DocumentFontRegistry
                 return;
             }
 
-            QuestPDF.Settings.License = LicenseType.Community;
+            QuestPdfLicenseInitializer.Configure(configuration);
 
             var assembly = typeof(DocumentFontRegistry).Assembly;
 
