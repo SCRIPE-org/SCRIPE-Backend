@@ -1,9 +1,9 @@
 using System.Linq.Expressions;
 using Academy.Application.Abstractions;
-using Academy.Application.DataExchange;
 using Academy.Application.Search;
 using Academy.Domain.Entities;
 using Academy.Domain.Enums;
+using Academy.Infrastructure.DataExchange;
 using ClosedXML.Excel;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Sports;

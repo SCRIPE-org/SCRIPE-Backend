@@ -4,7 +4,7 @@ using Academy.Application.Abstractions;
 using Core.Application.Abstractions;
 using Core.Application.DataExchange;
 
-namespace Academy.Application.DataExchange;
+namespace Academy.Infrastructure.DataExchange;
 
 /// <summary>
 /// Shared helper primitives for Academy <see cref="IEntityDataExchangeProvider"/> implementations.
@@ -315,6 +315,57 @@ internal static class AcademyDataExchangeHelpers
         }
 
         return allowedBranches is null || allowedBranches.Contains(validBranch);
+    }
+
+    public static async Task PopulateBranchAccessCacheAsync(
+        IOperationalScopeAccessResolver scopeAccessResolver,
+        Guid tenantId,
+        IEnumerable<Guid?> candidateBranchIds,
+        Dictionary<Guid, bool> branchAccessCache,
+        CancellationToken ct
+    )
+    {
+        var uncached = candidateBranchIds
+            .Where(b => b is { } val && val != Guid.Empty && !branchAccessCache.ContainsKey(val))
+            .Select(b => b!.Value)
+            .Distinct()
+            .ToList();
+
+        if (uncached.Count == 0)
+            return;
+
+        var allowed = await scopeAccessResolver.GetAccessibleBranchIdsAsync(
+            tenantId,
+            uncached,
+            BranchOverridePermission,
+            ct
+        );
+        var allowedSet = allowed?.ToHashSet();
+        foreach (var branchId in uncached)
+        {
+            branchAccessCache[branchId] = allowedSet is null || allowedSet.Contains(branchId);
+        }
+    }
+
+    public static bool IsBranchPermitted(
+        Guid? branchId,
+        IReadOnlyDictionary<Guid, bool> branchAccessCache,
+        ICurrentUser? currentUser = null,
+        Guid? tenantId = null
+    )
+    {
+        if (branchId is not { } validBranch || validBranch == Guid.Empty)
+        {
+            return currentUser is not null
+                && tenantId is { } validTenant
+                && validTenant != Guid.Empty
+                && (
+                    currentUser.IsSystemProtectedAdmin
+                    || currentUser.HasPermissionForTenant(BranchOverridePermission, validTenant)
+                );
+        }
+
+        return branchAccessCache.TryGetValue(validBranch, out var permitted) && permitted;
     }
 
     public static Task<int> ResolveNumericQuotaLimitAsync(

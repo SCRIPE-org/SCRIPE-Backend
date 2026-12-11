@@ -4,13 +4,15 @@ using Academy.Application.Abstractions;
 using Academy.Application.Policies;
 using Academy.Application.Services;
 using Academy.Domain.Entities;
+using Academy.Infrastructure.Persistence;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Commercial;
 using Core.Application.DataExchange;
 using Core.Domain.Enums;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace Academy.Application.DataExchange;
+namespace Academy.Infrastructure.DataExchange;
 
 /// <summary>
 /// Strictly <c>ExportOnly</c> SCRIPE Data Exchange provider for Academy Fees &amp; Receivables
@@ -30,6 +32,7 @@ public sealed class AcademyFeesReceivableDataExchangeProvider : IEntityDataExcha
     private readonly IOperationalScopeAccessResolver scopeAccessResolver;
     private readonly IIdEncryptionService idEncryption;
     private readonly IRestrictedFieldsResolver restrictedFieldsResolver;
+    private readonly AcademyDbContext? dbContext;
 
     public AcademyFeesReceivableDataExchangeProvider(
         IAcademyRepository<AcademyEnrollment> enrollmentRepository,
@@ -50,7 +53,8 @@ public sealed class AcademyFeesReceivableDataExchangeProvider : IEntityDataExcha
             idEncryption,
             restrictedFieldsResolver,
             financeContract,
-            capabilityResolver: null
+            capabilityResolver: null,
+            dbContext: null
         ) { }
 
     [ActivatorUtilitiesConstructor]
@@ -63,7 +67,8 @@ public sealed class AcademyFeesReceivableDataExchangeProvider : IEntityDataExcha
         IIdEncryptionService idEncryption,
         IRestrictedFieldsResolver restrictedFieldsResolver,
         IFinanceContract? financeContract = null,
-        ICommercialCapabilityResolver? capabilityResolver = null
+        ICommercialCapabilityResolver? capabilityResolver = null,
+        AcademyDbContext? dbContext = null
     )
     {
         this.enrollmentRepository = enrollmentRepository;
@@ -75,6 +80,7 @@ public sealed class AcademyFeesReceivableDataExchangeProvider : IEntityDataExcha
         this.scopeAccessResolver = scopeAccessResolver;
         this.idEncryption = idEncryption;
         this.restrictedFieldsResolver = restrictedFieldsResolver;
+        this.dbContext = dbContext;
     }
 
     public string EntityKey => "academy.fees-receivable";
@@ -369,6 +375,176 @@ public sealed class AcademyFeesReceivableDataExchangeProvider : IEntityDataExcha
             restricted.Add(field);
         }
 
+        var maxRows = Math.Max(1, query.MaxRows);
+        var emitted = 0;
+
+        var capabilities = await EnrollmentCommercialHelper.ResolveCapabilitiesAsync(
+            query.TenantId,
+            capabilityResolver,
+            hasCatalogPricingService: true,
+            hasFinanceService: financeContract is not null,
+            ct
+        );
+        var canUseNativeFinance = capabilities.CanUseNativeFinance && financeContract is not null;
+
+        if (dbContext is not null)
+        {
+            const int batchSize = 500;
+            var offeringCache = new Dictionary<Guid, ProgramOffering>();
+            var programCache = new Dictionary<Guid, AcademyProgram>();
+            var athleteCache = new Dictionary<Guid, AcademyAthlete>();
+            var branchAccessCache = new Dictionary<Guid, bool>();
+            DateOnly? lastEnrollmentDate = null;
+            Guid? lastId = null;
+
+            while (emitted < maxRows)
+            {
+                if (ct.IsCancellationRequested)
+                    yield break;
+
+                var baseQuery = dbContext
+                    .Enrollments.AsNoTracking()
+                    .Where(e => e.TenantId == query.TenantId && !e.IsDeleted);
+
+                if (lastEnrollmentDate.HasValue && lastId.HasValue)
+                {
+                    var cursorDate = lastEnrollmentDate.Value;
+                    var cursorId = lastId.Value;
+                    baseQuery = baseQuery.Where(e =>
+                        e.EnrollmentDate < cursorDate
+                        || (e.EnrollmentDate == cursorDate && e.Id.CompareTo(cursorId) > 0)
+                    );
+                }
+
+                var batch = await baseQuery
+                    .OrderByDescending(e => e.EnrollmentDate)
+                    .ThenBy(e => e.Id)
+                    .Take(batchSize)
+                    .ToListAsync(ct);
+
+                if (batch.Count == 0)
+                    yield break;
+
+                var missingOfferingIds = batch
+                    .Select(e => e.OfferingId)
+                    .Where(id => !offeringCache.ContainsKey(id))
+                    .Distinct()
+                    .ToList();
+
+                if (missingOfferingIds.Count > 0)
+                {
+                    var loadedOfferings = await dbContext
+                        .Offerings.AsNoTracking()
+                        .Where(o =>
+                            o.TenantId == query.TenantId
+                            && !o.IsDeleted
+                            && missingOfferingIds.Contains(o.Id)
+                        )
+                        .ToListAsync(ct);
+
+                    foreach (var off in loadedOfferings)
+                        offeringCache[off.Id] = off;
+
+                    await AcademyDataExchangeHelpers.PopulateBranchAccessCacheAsync(
+                        scopeAccessResolver,
+                        query.TenantId,
+                        loadedOfferings.Select(o => (Guid?)o.BranchId),
+                        branchAccessCache,
+                        ct
+                    );
+
+                    var missingProgramIds = loadedOfferings
+                        .Select(o => o.ProgramId)
+                        .Where(id => !programCache.ContainsKey(id))
+                        .Distinct()
+                        .ToList();
+
+                    if (missingProgramIds.Count > 0)
+                    {
+                        var loadedPrograms = await dbContext
+                            .Programs.AsNoTracking()
+                            .Where(p =>
+                                p.TenantId == query.TenantId
+                                && !p.IsDeleted
+                                && missingProgramIds.Contains(p.Id)
+                            )
+                            .ToListAsync(ct);
+
+                        foreach (var prog in loadedPrograms)
+                            programCache[prog.Id] = prog;
+                    }
+                }
+
+                var missingAthleteIds = batch
+                    .Select(e => e.AthleteId)
+                    .Where(id => !athleteCache.ContainsKey(id))
+                    .Distinct()
+                    .ToList();
+
+                if (missingAthleteIds.Count > 0)
+                {
+                    var loadedAthletes = await dbContext
+                        .Athletes.AsNoTracking()
+                        .Where(a =>
+                            a.TenantId == query.TenantId
+                            && !a.IsDeleted
+                            && missingAthleteIds.Contains(a.Id)
+                        )
+                        .ToListAsync(ct);
+
+                    foreach (var ath in loadedAthletes)
+                        athleteCache[ath.Id] = ath;
+                }
+
+                var batchFinanceMap = await FetchFinanceMapForBatchAsync(
+                    query.TenantId,
+                    batch,
+                    canUseNativeFinance,
+                    ct
+                );
+
+                foreach (var enrollment in batch)
+                {
+                    if (ct.IsCancellationRequested || emitted >= maxRows)
+                        yield break;
+
+                    if (!offeringCache.TryGetValue(enrollment.OfferingId, out var offering))
+                        continue;
+                    if (
+                        !AcademyDataExchangeHelpers.IsBranchPermitted(
+                            offering.BranchId,
+                            branchAccessCache
+                        )
+                    )
+                        continue;
+
+                    programCache.TryGetValue(offering.ProgramId, out var program);
+                    athleteCache.TryGetValue(enrollment.AthleteId, out var athlete);
+
+                    emitted++;
+                    yield return BuildExportRow(
+                        enrollment,
+                        offering,
+                        program,
+                        athlete,
+                        canUseNativeFinance,
+                        batchFinanceMap,
+                        selected,
+                        restricted
+                    );
+                }
+
+                var last = batch[^1];
+                lastEnrollmentDate = last.EnrollmentDate;
+                lastId = last.Id;
+
+                if (batch.Count < batchSize)
+                    yield break;
+            }
+
+            yield break;
+        }
+
         var enrollments = (
             await enrollmentRepository.FindAsync(
                 e => e.TenantId == query.TenantId && !e.IsDeleted,
@@ -404,53 +580,16 @@ public sealed class AcademyFeesReceivableDataExchangeProvider : IEntityDataExcha
             ct
         );
 
-        var capabilities = await EnrollmentCommercialHelper.ResolveCapabilitiesAsync(
+        var financeMap = await FetchFinanceMapForBatchAsync(
             query.TenantId,
-            capabilityResolver,
-            hasCatalogPricingService: true,
-            hasFinanceService: financeContract is not null,
+            enrollments,
+            canUseNativeFinance,
             ct
         );
-        var canUseNativeFinance = capabilities.CanUseNativeFinance && financeContract is not null;
 
-        var financeMap = new Dictionary<string, FinanceReceivableDetailsDto>(
-            StringComparer.OrdinalIgnoreCase
-        );
-        if (canUseNativeFinance && financeContract is not null)
-        {
-            var sourceRefs = enrollments
-                .Select(e =>
-                    string.IsNullOrWhiteSpace(e.FinanceInvoiceReference)
-                        ? EnrollmentCommercialHelper.FormatSourceReference(e.Id)
-                        : e.FinanceInvoiceReference!
-                )
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .ToList();
-
-            if (sourceRefs.Count > 0)
-            {
-                var financeRes = await financeContract.GetReceivablesBySourceReferencesAsync(
-                    query.TenantId,
-                    sourceRefs,
-                    ct
-                );
-                if (financeRes.IsSuccess)
-                {
-                    foreach (var rec in financeRes.Value)
-                    {
-                        if (!string.IsNullOrWhiteSpace(rec.InvoiceNumber))
-                            financeMap[rec.InvoiceNumber] = rec;
-                        if (!string.IsNullOrWhiteSpace(rec.SourceReference))
-                            financeMap[rec.SourceReference] = rec;
-                    }
-                }
-            }
-        }
-
-        var emitted = 0;
         foreach (var enrollment in enrollments)
         {
-            if (ct.IsCancellationRequested || emitted >= query.MaxRows)
+            if (ct.IsCancellationRequested || emitted >= maxRows)
                 yield break;
 
             if (!offeringMap.TryGetValue(enrollment.OfferingId, out var offering))
@@ -461,224 +600,292 @@ public sealed class AcademyFeesReceivableDataExchangeProvider : IEntityDataExcha
             programMap.TryGetValue(offering.ProgramId, out var program);
             athleteMap.TryGetValue(enrollment.AthleteId, out var athlete);
 
-            FinanceReceivableDetailsDto? financeDetails = null;
-            if (canUseNativeFinance)
-            {
-                if (!string.IsNullOrWhiteSpace(enrollment.FinanceInvoiceReference))
-                    financeMap.TryGetValue(enrollment.FinanceInvoiceReference, out financeDetails);
-                financeDetails ??= financeMap.GetValueOrDefault(
-                    EnrollmentCommercialHelper.FormatSourceReference(enrollment.Id)
-                );
-            }
-
-            var athleteNameEn = athlete is null
-                ? null
-                : $"{athlete.FirstNameEn} {athlete.LastNameEn}".Trim();
-            var athleteNameAr = athlete is null
-                ? null
-                : $"{athlete.FirstNameAr} {athlete.LastNameAr}".Trim();
-
-            var totalInvoiced = financeDetails?.TotalAmount
-                ?? (
-                    enrollment.SettlementMode == CommercialSettlementMode.FreeNonCommercial
-                    || (
-                        enrollment.SettlementMode == CommercialSettlementMode.ExternalSettlement
-                        && enrollment.ExternalSettlementStatus
-                            == ExternalSettlementStatus.ExternallyConfirmed
-                    )
-                        ? 0m
-                        : enrollment.PriceAmount
-                );
-            var paidAmount = financeDetails?.PaidAmount ?? 0m;
-            var outstanding = financeDetails?.OutstandingAmount
-                ?? Math.Max(0m, totalInvoiced - paidAmount);
-
-            var dict = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
-            AcademyDataExchangeHelpers.TryAddEncryptedIdColumn(
-                dict,
-                selected,
-                restricted,
-                idEncryption,
-                "EnrollmentId",
-                enrollment.Id
-            );
-            AcademyDataExchangeHelpers.TryAddEncryptedIdColumn(
-                dict,
-                selected,
-                restricted,
-                idEncryption,
-                "AthleteId",
-                enrollment.AthleteId
-            );
-            AcademyDataExchangeHelpers.TryAddColumn(
-                dict,
-                selected,
-                restricted,
-                "AthleteNameEn",
-                athleteNameEn
-            );
-            AcademyDataExchangeHelpers.TryAddColumn(
-                dict,
-                selected,
-                restricted,
-                "AthleteNameAr",
-                athleteNameAr
-            );
-            AcademyDataExchangeHelpers.TryAddEncryptedIdColumn(
-                dict,
-                selected,
-                restricted,
-                idEncryption,
-                "OfferingId",
-                enrollment.OfferingId
-            );
-            AcademyDataExchangeHelpers.TryAddColumn(
-                dict,
-                selected,
-                restricted,
-                "OfferingNameEn",
-                offering.NameEn
-            );
-            AcademyDataExchangeHelpers.TryAddColumn(
-                dict,
-                selected,
-                restricted,
-                "OfferingNameAr",
-                offering.NameAr
-            );
-            AcademyDataExchangeHelpers.TryAddEncryptedIdColumn(
-                dict,
-                selected,
-                restricted,
-                idEncryption,
-                "ProgramId",
-                offering.ProgramId
-            );
-            AcademyDataExchangeHelpers.TryAddColumn(
-                dict,
-                selected,
-                restricted,
-                "ProgramNameEn",
-                program?.NameEn
-            );
-            AcademyDataExchangeHelpers.TryAddEncryptedIdColumn(
-                dict,
-                selected,
-                restricted,
-                idEncryption,
-                "BranchId",
-                offering.BranchId
-            );
-            AcademyDataExchangeHelpers.TryAddColumn(
-                dict,
-                selected,
-                restricted,
-                "EnrollmentDate",
-                enrollment.EnrollmentDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
-            );
-            AcademyDataExchangeHelpers.TryAddColumn(
-                dict,
-                selected,
-                restricted,
-                "EnrollmentStatus",
-                enrollment.Status.ToString()
-            );
-            AcademyDataExchangeHelpers.TryAddColumn(
-                dict,
-                selected,
-                restricted,
-                "BillingStatus",
-                enrollment.BillingStatus.ToString()
-            );
-            AcademyDataExchangeHelpers.TryAddColumn(
-                dict,
-                selected,
-                restricted,
-                "QuoteAmount",
-                enrollment.PriceAmount.ToString(CultureInfo.InvariantCulture)
-            );
-            AcademyDataExchangeHelpers.TryAddColumn(
-                dict,
-                selected,
-                restricted,
-                "PriceCurrency",
-                enrollment.PriceCurrency
-            );
-            AcademyDataExchangeHelpers.TryAddColumn(
-                dict,
-                selected,
-                restricted,
-                "FinanceInvoiceReference",
-                financeDetails?.InvoiceNumber ?? enrollment.FinanceInvoiceReference
-            );
-            AcademyDataExchangeHelpers.TryAddColumn(
-                dict,
-                selected,
-                restricted,
-                "FinanceInvoiceStatus",
-                financeDetails?.Status
-                    ?? (
-                        enrollment.SettlementMode == CommercialSettlementMode.ExternalSettlement
-                            ? enrollment.ExternalSettlementStatus.ToString()
-                        : !canUseNativeFinance
-                        && !string.IsNullOrWhiteSpace(enrollment.FinanceInvoiceReference)
-                            ? "Unavailable"
-                        : null
-                    )
-            );
-            AcademyDataExchangeHelpers.TryAddColumn(
-                dict,
-                selected,
-                restricted,
-                "TotalInvoicedAmount",
-                totalInvoiced.ToString(CultureInfo.InvariantCulture)
-            );
-            AcademyDataExchangeHelpers.TryAddColumn(
-                dict,
-                selected,
-                restricted,
-                "PaidAmount",
-                paidAmount.ToString(CultureInfo.InvariantCulture)
-            );
-            AcademyDataExchangeHelpers.TryAddColumn(
-                dict,
-                selected,
-                restricted,
-                "OutstandingAmount",
-                outstanding.ToString(CultureInfo.InvariantCulture)
-            );
-            AcademyDataExchangeHelpers.TryAddColumn(
-                dict,
-                selected,
-                restricted,
-                "DueAtUtc",
-                AcademyDataExchangeHelpers.FormatUtcTimestamp(financeDetails?.DueAtUtc)
-            );
-            AcademyDataExchangeHelpers.TryAddEncryptedIdColumn(
-                dict,
-                selected,
-                restricted,
-                idEncryption,
-                "PayerPartyId",
-                enrollment.PayerPartyId
-            );
-            AcademyDataExchangeHelpers.TryAddColumn(
-                dict,
-                selected,
-                restricted,
-                "Notes",
-                enrollment.Notes
-            );
-            AcademyDataExchangeHelpers.AddAuditTimestampColumns(
-                dict,
-                selected,
-                restricted,
-                enrollment.CreatedAt,
-                enrollment.ModifiedAt
-            );
-
             emitted++;
-            yield return dict;
+            yield return BuildExportRow(
+                enrollment,
+                offering,
+                program,
+                athlete,
+                canUseNativeFinance,
+                financeMap,
+                selected,
+                restricted
+            );
         }
+    }
+
+    private async Task<
+        Dictionary<string, FinanceReceivableDetailsDto>
+    > FetchFinanceMapForBatchAsync(
+        Guid tenantId,
+        IReadOnlyList<AcademyEnrollment> enrollments,
+        bool canUseNativeFinance,
+        CancellationToken ct
+    )
+    {
+        var financeMap = new Dictionary<string, FinanceReceivableDetailsDto>(
+            StringComparer.OrdinalIgnoreCase
+        );
+        if (!canUseNativeFinance || financeContract is null || enrollments.Count == 0)
+            return financeMap;
+
+        var sourceRefs = enrollments
+            .Select(e =>
+                string.IsNullOrWhiteSpace(e.FinanceInvoiceReference)
+                    ? EnrollmentCommercialHelper.FormatSourceReference(e.Id)
+                    : e.FinanceInvoiceReference!
+            )
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        if (sourceRefs.Count > 0)
+        {
+            var financeRes = await financeContract.GetReceivablesBySourceReferencesAsync(
+                tenantId,
+                sourceRefs,
+                ct
+            );
+            if (financeRes.IsSuccess)
+            {
+                foreach (var rec in financeRes.Value)
+                {
+                    if (!string.IsNullOrWhiteSpace(rec.InvoiceNumber))
+                        financeMap[rec.InvoiceNumber] = rec;
+                    if (!string.IsNullOrWhiteSpace(rec.SourceReference))
+                        financeMap[rec.SourceReference] = rec;
+                }
+            }
+        }
+
+        return financeMap;
+    }
+
+    private Dictionary<string, string?> BuildExportRow(
+        AcademyEnrollment enrollment,
+        ProgramOffering offering,
+        AcademyProgram? program,
+        AcademyAthlete? athlete,
+        bool canUseNativeFinance,
+        IReadOnlyDictionary<string, FinanceReceivableDetailsDto> financeMap,
+        IReadOnlySet<string>? selected,
+        IReadOnlySet<string> restricted
+    )
+    {
+        FinanceReceivableDetailsDto? financeDetails = null;
+        if (canUseNativeFinance)
+        {
+            if (!string.IsNullOrWhiteSpace(enrollment.FinanceInvoiceReference))
+                financeMap.TryGetValue(enrollment.FinanceInvoiceReference, out financeDetails);
+            financeDetails ??= financeMap.GetValueOrDefault(
+                EnrollmentCommercialHelper.FormatSourceReference(enrollment.Id)
+            );
+        }
+
+        var athleteNameEn = athlete is null
+            ? null
+            : $"{athlete.FirstNameEn} {athlete.LastNameEn}".Trim();
+        var athleteNameAr = athlete is null
+            ? null
+            : $"{athlete.FirstNameAr} {athlete.LastNameAr}".Trim();
+
+        var totalInvoiced = financeDetails?.TotalAmount
+            ?? (
+                enrollment.SettlementMode == CommercialSettlementMode.FreeNonCommercial
+                || (
+                    enrollment.SettlementMode == CommercialSettlementMode.ExternalSettlement
+                    && enrollment.ExternalSettlementStatus
+                        == ExternalSettlementStatus.ExternallyConfirmed
+                )
+                    ? 0m
+                    : enrollment.PriceAmount
+            );
+        var paidAmount = financeDetails?.PaidAmount ?? 0m;
+        var outstanding = financeDetails?.OutstandingAmount
+            ?? Math.Max(0m, totalInvoiced - paidAmount);
+
+        var dict = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+        AcademyDataExchangeHelpers.TryAddEncryptedIdColumn(
+            dict,
+            selected,
+            restricted,
+            idEncryption,
+            "EnrollmentId",
+            enrollment.Id
+        );
+        AcademyDataExchangeHelpers.TryAddEncryptedIdColumn(
+            dict,
+            selected,
+            restricted,
+            idEncryption,
+            "AthleteId",
+            enrollment.AthleteId
+        );
+        AcademyDataExchangeHelpers.TryAddColumn(
+            dict,
+            selected,
+            restricted,
+            "AthleteNameEn",
+            athleteNameEn
+        );
+        AcademyDataExchangeHelpers.TryAddColumn(
+            dict,
+            selected,
+            restricted,
+            "AthleteNameAr",
+            athleteNameAr
+        );
+        AcademyDataExchangeHelpers.TryAddEncryptedIdColumn(
+            dict,
+            selected,
+            restricted,
+            idEncryption,
+            "OfferingId",
+            enrollment.OfferingId
+        );
+        AcademyDataExchangeHelpers.TryAddColumn(
+            dict,
+            selected,
+            restricted,
+            "OfferingNameEn",
+            offering.NameEn
+        );
+        AcademyDataExchangeHelpers.TryAddColumn(
+            dict,
+            selected,
+            restricted,
+            "OfferingNameAr",
+            offering.NameAr
+        );
+        AcademyDataExchangeHelpers.TryAddEncryptedIdColumn(
+            dict,
+            selected,
+            restricted,
+            idEncryption,
+            "ProgramId",
+            offering.ProgramId
+        );
+        AcademyDataExchangeHelpers.TryAddColumn(
+            dict,
+            selected,
+            restricted,
+            "ProgramNameEn",
+            program?.NameEn
+        );
+        AcademyDataExchangeHelpers.TryAddEncryptedIdColumn(
+            dict,
+            selected,
+            restricted,
+            idEncryption,
+            "BranchId",
+            offering.BranchId
+        );
+        AcademyDataExchangeHelpers.TryAddColumn(
+            dict,
+            selected,
+            restricted,
+            "EnrollmentDate",
+            enrollment.EnrollmentDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
+        );
+        AcademyDataExchangeHelpers.TryAddColumn(
+            dict,
+            selected,
+            restricted,
+            "EnrollmentStatus",
+            enrollment.Status.ToString()
+        );
+        AcademyDataExchangeHelpers.TryAddColumn(
+            dict,
+            selected,
+            restricted,
+            "BillingStatus",
+            enrollment.BillingStatus.ToString()
+        );
+        AcademyDataExchangeHelpers.TryAddColumn(
+            dict,
+            selected,
+            restricted,
+            "QuoteAmount",
+            enrollment.PriceAmount.ToString(CultureInfo.InvariantCulture)
+        );
+        AcademyDataExchangeHelpers.TryAddColumn(
+            dict,
+            selected,
+            restricted,
+            "PriceCurrency",
+            enrollment.PriceCurrency
+        );
+        AcademyDataExchangeHelpers.TryAddColumn(
+            dict,
+            selected,
+            restricted,
+            "FinanceInvoiceReference",
+            financeDetails?.InvoiceNumber ?? enrollment.FinanceInvoiceReference
+        );
+        AcademyDataExchangeHelpers.TryAddColumn(
+            dict,
+            selected,
+            restricted,
+            "FinanceInvoiceStatus",
+            financeDetails?.Status
+                ?? (
+                    enrollment.SettlementMode == CommercialSettlementMode.ExternalSettlement
+                        ? enrollment.ExternalSettlementStatus.ToString()
+                    : !canUseNativeFinance
+                    && !string.IsNullOrWhiteSpace(enrollment.FinanceInvoiceReference)
+                        ? "Unavailable"
+                    : null
+                )
+        );
+        AcademyDataExchangeHelpers.TryAddColumn(
+            dict,
+            selected,
+            restricted,
+            "TotalInvoicedAmount",
+            totalInvoiced.ToString(CultureInfo.InvariantCulture)
+        );
+        AcademyDataExchangeHelpers.TryAddColumn(
+            dict,
+            selected,
+            restricted,
+            "PaidAmount",
+            paidAmount.ToString(CultureInfo.InvariantCulture)
+        );
+        AcademyDataExchangeHelpers.TryAddColumn(
+            dict,
+            selected,
+            restricted,
+            "OutstandingAmount",
+            outstanding.ToString(CultureInfo.InvariantCulture)
+        );
+        AcademyDataExchangeHelpers.TryAddColumn(
+            dict,
+            selected,
+            restricted,
+            "DueAtUtc",
+            AcademyDataExchangeHelpers.FormatUtcTimestamp(financeDetails?.DueAtUtc)
+        );
+        AcademyDataExchangeHelpers.TryAddEncryptedIdColumn(
+            dict,
+            selected,
+            restricted,
+            idEncryption,
+            "PayerPartyId",
+            enrollment.PayerPartyId
+        );
+        AcademyDataExchangeHelpers.TryAddColumn(
+            dict,
+            selected,
+            restricted,
+            "Notes",
+            enrollment.Notes
+        );
+        AcademyDataExchangeHelpers.AddAuditTimestampColumns(
+            dict,
+            selected,
+            restricted,
+            enrollment.CreatedAt,
+            enrollment.ModifiedAt
+        );
+        return dict;
     }
 }

@@ -3,10 +3,12 @@ using System.Runtime.CompilerServices;
 using Academy.Application.Abstractions;
 using Academy.Domain.Entities;
 using Academy.Domain.Enums;
+using Academy.Infrastructure.Persistence;
 using Core.Application.Abstractions;
 using Core.Application.DataExchange;
+using Microsoft.EntityFrameworkCore;
 
-namespace Academy.Application.DataExchange;
+namespace Academy.Infrastructure.DataExchange;
 
 /// <summary>
 /// SCRIPE Data Exchange provider for Academy training groups (<c>academy.group</c>).
@@ -20,7 +22,8 @@ public sealed class AcademyGroupDataExchangeProvider(
     IFeatureChecker featureChecker,
     IOperationalScopeAccessResolver scopeAccessResolver,
     IIdEncryptionService idEncryption,
-    IRestrictedFieldsResolver restrictedFieldsResolver
+    IRestrictedFieldsResolver restrictedFieldsResolver,
+    AcademyDbContext? dbContext = null
 ) : IEntityDataExchangeProvider
 {
     public string EntityKey => "academy.group";
@@ -466,6 +469,104 @@ public sealed class AcademyGroupDataExchangeProvider(
             restricted.Add(field);
         }
 
+        var maxRows = Math.Max(1, query.MaxRows);
+        var emitted = 0;
+
+        if (dbContext is not null)
+        {
+            const int batchSize = 500;
+            var offeringCache = new Dictionary<Guid, ProgramOffering>();
+            var branchAccessCache = new Dictionary<Guid, bool>();
+            DateTime? lastCreatedAt = null;
+            Guid? lastId = null;
+
+            while (emitted < maxRows)
+            {
+                if (ct.IsCancellationRequested)
+                    yield break;
+
+                var baseQuery = dbContext
+                    .TrainingGroups.AsNoTracking()
+                    .Where(g => g.TenantId == query.TenantId && !g.IsDeleted);
+
+                if (lastCreatedAt.HasValue && lastId.HasValue)
+                {
+                    var cursorCreatedAt = lastCreatedAt.Value;
+                    var cursorId = lastId.Value;
+                    baseQuery = baseQuery.Where(g =>
+                        g.CreatedAt < cursorCreatedAt
+                        || (g.CreatedAt == cursorCreatedAt && g.Id.CompareTo(cursorId) > 0)
+                    );
+                }
+
+                var batch = await baseQuery
+                    .OrderByDescending(g => g.CreatedAt)
+                    .ThenBy(g => g.Id)
+                    .Take(batchSize)
+                    .ToListAsync(ct);
+
+                if (batch.Count == 0)
+                    yield break;
+
+                var missingOfferingIds = batch
+                    .Select(g => g.OfferingId)
+                    .Where(id => !offeringCache.ContainsKey(id))
+                    .Distinct()
+                    .ToList();
+
+                if (missingOfferingIds.Count > 0)
+                {
+                    var loadedOfferings = await dbContext
+                        .Offerings.AsNoTracking()
+                        .Where(o =>
+                            o.TenantId == query.TenantId
+                            && !o.IsDeleted
+                            && missingOfferingIds.Contains(o.Id)
+                        )
+                        .ToListAsync(ct);
+
+                    foreach (var off in loadedOfferings)
+                        offeringCache[off.Id] = off;
+
+                    await AcademyDataExchangeHelpers.PopulateBranchAccessCacheAsync(
+                        scopeAccessResolver,
+                        query.TenantId,
+                        loadedOfferings.Select(o => (Guid?)o.BranchId),
+                        branchAccessCache,
+                        ct
+                    );
+                }
+
+                foreach (var group in batch)
+                {
+                    if (ct.IsCancellationRequested || emitted >= maxRows)
+                        yield break;
+
+                    if (!offeringCache.TryGetValue(group.OfferingId, out var offering))
+                        continue;
+                    if (
+                        !AcademyDataExchangeHelpers.IsBranchPermitted(
+                            offering.BranchId,
+                            branchAccessCache
+                        )
+                    )
+                        continue;
+
+                    emitted++;
+                    yield return BuildExportRow(group, query, selected, restricted);
+                }
+
+                var last = batch[^1];
+                lastCreatedAt = last.CreatedAt;
+                lastId = last.Id;
+
+                if (batch.Count < batchSize)
+                    yield break;
+            }
+
+            yield break;
+        }
+
         var offeringMap = (
             await offeringRepository.FindAsync(
                 o => o.TenantId == query.TenantId && !o.IsDeleted,
@@ -487,10 +588,9 @@ public sealed class AcademyGroupDataExchangeProvider(
             ct
         );
 
-        var emitted = 0;
         foreach (var group in rows)
         {
-            if (ct.IsCancellationRequested || emitted >= query.MaxRows)
+            if (ct.IsCancellationRequested || emitted >= maxRows)
                 yield break;
 
             if (!offeringMap.TryGetValue(group.OfferingId, out var offering))
@@ -498,110 +598,107 @@ public sealed class AcademyGroupDataExchangeProvider(
             if (!AcademyDataExchangeHelpers.IsBranchPermitted(offering.BranchId, allowedBranches))
                 continue;
 
-            var dict = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
-            AcademyDataExchangeHelpers.AddTransientEntityIdIfCustomFieldsRequested(
-                dict,
-                query,
-                group.Id
-            );
-            AcademyDataExchangeHelpers.TryAddEncryptedIdColumn(
-                dict,
-                selected,
-                restricted,
-                idEncryption,
-                "Id",
-                group.Id
-            );
-            AcademyDataExchangeHelpers.TryAddEncryptedIdColumn(
-                dict,
-                selected,
-                restricted,
-                idEncryption,
-                "OfferingId",
-                group.OfferingId
-            );
-            AcademyDataExchangeHelpers.TryAddColumn(dict, selected, restricted, "Code", group.Code);
-            AcademyDataExchangeHelpers.TryAddColumn(
-                dict,
-                selected,
-                restricted,
-                "NameEn",
-                group.NameEn
-            );
-            AcademyDataExchangeHelpers.TryAddColumn(
-                dict,
-                selected,
-                restricted,
-                "NameAr",
-                group.NameAr
-            );
-            AcademyDataExchangeHelpers.TryAddColumn(
-                dict,
-                selected,
-                restricted,
-                "MinCapacity",
-                group.MinCapacity.ToString(CultureInfo.InvariantCulture)
-            );
-            AcademyDataExchangeHelpers.TryAddColumn(
-                dict,
-                selected,
-                restricted,
-                "MaxCapacity",
-                group.MaxCapacity.ToString(CultureInfo.InvariantCulture)
-            );
-            AcademyDataExchangeHelpers.TryAddColumn(
-                dict,
-                selected,
-                restricted,
-                "Status",
-                group.Status.ToString()
-            );
-            AcademyDataExchangeHelpers.TryAddColumn(
-                dict,
-                selected,
-                restricted,
-                "ScheduleDaysOfWeek",
-                group.ScheduleDaysOfWeek
-            );
-            AcademyDataExchangeHelpers.TryAddColumn(
-                dict,
-                selected,
-                restricted,
-                "ScheduleStartTime",
-                group.ScheduleStartTime
-            );
-            AcademyDataExchangeHelpers.TryAddColumn(
-                dict,
-                selected,
-                restricted,
-                "ScheduleEndTime",
-                group.ScheduleEndTime
-            );
-            AcademyDataExchangeHelpers.TryAddColumn(
-                dict,
-                selected,
-                restricted,
-                "ScheduleTimeZoneId",
-                group.ScheduleTimeZoneId
-            );
-            AcademyDataExchangeHelpers.TryAddColumn(
-                dict,
-                selected,
-                restricted,
-                "ActiveMemberCount",
-                group.ActiveMemberCount.ToString(CultureInfo.InvariantCulture)
-            );
-            AcademyDataExchangeHelpers.AddAuditTimestampColumns(
-                dict,
-                selected,
-                restricted,
-                group.CreatedAt,
-                group.ModifiedAt
-            );
-
             emitted++;
-            yield return dict;
+            yield return BuildExportRow(group, query, selected, restricted);
         }
+    }
+
+    private Dictionary<string, string?> BuildExportRow(
+        TrainingGroup group,
+        DataExchangeExportQuery query,
+        IReadOnlySet<string>? selected,
+        IReadOnlySet<string> restricted
+    )
+    {
+        var dict = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+        AcademyDataExchangeHelpers.AddTransientEntityIdIfCustomFieldsRequested(
+            dict,
+            query,
+            group.Id
+        );
+        AcademyDataExchangeHelpers.TryAddEncryptedIdColumn(
+            dict,
+            selected,
+            restricted,
+            idEncryption,
+            "Id",
+            group.Id
+        );
+        AcademyDataExchangeHelpers.TryAddEncryptedIdColumn(
+            dict,
+            selected,
+            restricted,
+            idEncryption,
+            "OfferingId",
+            group.OfferingId
+        );
+        AcademyDataExchangeHelpers.TryAddColumn(dict, selected, restricted, "Code", group.Code);
+        AcademyDataExchangeHelpers.TryAddColumn(dict, selected, restricted, "NameEn", group.NameEn);
+        AcademyDataExchangeHelpers.TryAddColumn(dict, selected, restricted, "NameAr", group.NameAr);
+        AcademyDataExchangeHelpers.TryAddColumn(
+            dict,
+            selected,
+            restricted,
+            "MinCapacity",
+            group.MinCapacity.ToString(CultureInfo.InvariantCulture)
+        );
+        AcademyDataExchangeHelpers.TryAddColumn(
+            dict,
+            selected,
+            restricted,
+            "MaxCapacity",
+            group.MaxCapacity.ToString(CultureInfo.InvariantCulture)
+        );
+        AcademyDataExchangeHelpers.TryAddColumn(
+            dict,
+            selected,
+            restricted,
+            "Status",
+            group.Status.ToString()
+        );
+        AcademyDataExchangeHelpers.TryAddColumn(
+            dict,
+            selected,
+            restricted,
+            "ScheduleDaysOfWeek",
+            group.ScheduleDaysOfWeek
+        );
+        AcademyDataExchangeHelpers.TryAddColumn(
+            dict,
+            selected,
+            restricted,
+            "ScheduleStartTime",
+            group.ScheduleStartTime
+        );
+        AcademyDataExchangeHelpers.TryAddColumn(
+            dict,
+            selected,
+            restricted,
+            "ScheduleEndTime",
+            group.ScheduleEndTime
+        );
+        AcademyDataExchangeHelpers.TryAddColumn(
+            dict,
+            selected,
+            restricted,
+            "ScheduleTimeZoneId",
+            group.ScheduleTimeZoneId
+        );
+        AcademyDataExchangeHelpers.TryAddColumn(
+            dict,
+            selected,
+            restricted,
+            "ActiveMemberCount",
+            group.ActiveMemberCount.ToString(CultureInfo.InvariantCulture)
+        );
+        AcademyDataExchangeHelpers.AddAuditTimestampColumns(
+            dict,
+            selected,
+            restricted,
+            group.CreatedAt,
+            group.ModifiedAt
+        );
+        return dict;
     }
 
     public async ValueTask<int> GetCurrentUsageCountAsync(

@@ -1,20 +1,19 @@
 using Academy.Application.Search;
 using Core.Application.Abstractions;
-using Core.Application.DataExchange;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Academy.Application.DataExchange;
 
 /// <summary>
-/// Registers Academy's cross-module Search, Entity Catalog, Intake Duplicate Scorer,
-/// and all 5 Data Exchange providers for wiring by <c>Academy.Application.DependencyInjection</c>.
+/// Registers Academy's cross-module Search, Entity Catalog, and Intake Duplicate Scorer
+/// for wiring by <c>Academy.Application.DependencyInjection</c>.
+/// The 5 <c>IEntityDataExchangeProvider</c> implementations are registered in <c>Academy.Infrastructure</c>.
 /// </summary>
 public static class AcademySearchAndDataExchangeRegistration
 {
     /// <summary>
     /// Registers <see cref="AcademyEntityTypeCatalog"/>, <see cref="AcademyEntityExistenceChecker"/>,
-    /// <see cref="AcademyEntityLookupProvider"/>, <see cref="IAcademyIntakeDuplicateService"/>,
-    /// and the 5 Academy <see cref="IEntityDataExchangeProvider"/> implementations.
+    /// <see cref="AcademyEntityLookupProvider"/>, and <see cref="IAcademyIntakeDuplicateService"/>.
     /// </summary>
     public static IServiceCollection AddAcademySearchAndDataExchange(
         this IServiceCollection services
@@ -24,21 +23,6 @@ public static class AcademySearchAndDataExchangeRegistration
         services.AddScoped<IEntityExistenceChecker, AcademyEntityExistenceChecker>();
         services.AddScoped<IEntityLookupProvider, AcademyEntityLookupProvider>();
         services.AddScoped<IAcademyIntakeDuplicateService, AcademyIntakeDuplicateService>();
-
-        services.AddScoped<IEntityDataExchangeProvider, AcademyAthleteDataExchangeProvider>();
-        services.AddScoped<IEntityDataExchangeProvider, AcademyGroupDataExchangeProvider>();
-        services.AddScoped<
-            IEntityDataExchangeProvider,
-            AcademyGroupMembershipDataExchangeProvider
-        >();
-        services.AddScoped<
-            IEntityDataExchangeProvider,
-            AcademySessionAttendanceDataExchangeProvider
-        >();
-        services.AddScoped<
-            IEntityDataExchangeProvider,
-            AcademyFeesReceivableDataExchangeProvider
-        >();
 
         return services;
     }

@@ -12,7 +12,7 @@ namespace Academy.Application.Services;
 /// <summary>
 /// Shared DTO projection and commercial capability resolution helpers for Academy enrollment workflows.
 /// </summary>
-internal static class EnrollmentCommercialHelper
+public static class EnrollmentCommercialHelper
 {
     public static string FormatSourceReference(Guid enrollmentId) =>
         $"academy-enrollment:{enrollmentId:N}";

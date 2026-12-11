@@ -1,14 +1,19 @@
 using System.Linq.Expressions;
 using System.Text;
 using Academy.Application.Abstractions;
-using Academy.Application.Queries;
+using Academy.Application.Security;
 using Academy.Domain.Entities;
 using Academy.Domain.Enums;
+using Academy.Infrastructure.Reporting;
 using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Documents;
+using Core.Infrastructure.DataExchange;
+using Core.Infrastructure.Documents;
 using NSubstitute;
 using Xunit;
+using CoreDocumentFormat = Core.Application.Documents.DocumentFormat;
 
 namespace Academy.Application.Tests.Analytics;
 
@@ -124,14 +129,7 @@ public class AcademyExportSecurityTests
             )
             .Returns(new List<AcademyAthlete> { maliciousAthlete });
 
-        var handler = new ExportAcademyOperationalDataQueryHandler(
-            _enrollmentRepo,
-            _offeringRepo,
-            _programRepo,
-            _athleteRepo,
-            _groupRepo,
-            _membershipRepo,
-            _trialRepo,
+        var provider = CreateProvider(
             _currentUser,
             AcademyTestDoubles.AllowAllBranches(),
             AcademyTestDoubles.UnrestrictedScopeGuard(),
@@ -140,14 +138,11 @@ public class AcademyExportSecurityTests
         );
 
         // Act
-        var result = await handler.Handle(
-            new ExportAcademyOperationalDataQuery("athletes"),
-            CancellationToken.None
-        );
+        var csvResult = await RenderDatasetAsync(provider, "athletes", CoreDocumentFormat.Csv);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        var csvText = Encoding.UTF8.GetString(result.Value.CsvBytes);
+        csvResult.IsSuccess.Should().BeTrue();
+        var csvText = Encoding.UTF8.GetString(csvResult.Value.Content);
 
         // Raw malicious formula characters MUST be neutralized with single quote prefix
         csvText.Should().Contain("\"'=cmd|'/c calc'!A0\"");
@@ -200,14 +195,7 @@ public class AcademyExportSecurityTests
             )
             .Returns(new List<AcademyAthlete> { minorAthlete });
 
-        var handler = new ExportAcademyOperationalDataQueryHandler(
-            _enrollmentRepo,
-            _offeringRepo,
-            _programRepo,
-            _athleteRepo,
-            _groupRepo,
-            _membershipRepo,
-            _trialRepo,
+        var provider = CreateProvider(
             _currentUser,
             AcademyTestDoubles.AllowAllBranches(),
             AcademyTestDoubles.UnrestrictedScopeGuard(),
@@ -216,14 +204,11 @@ public class AcademyExportSecurityTests
         );
 
         // Act
-        var result = await handler.Handle(
-            new ExportAcademyOperationalDataQuery("athletes"),
-            CancellationToken.None
-        );
+        var result = await RenderDatasetAsync(provider, "athletes", CoreDocumentFormat.Csv);
 
         // Assert
         result.IsSuccess.Should().BeTrue();
-        var csvText = Encoding.UTF8.GetString(result.Value.CsvBytes);
+        var csvText = Encoding.UTF8.GetString(result.Value.Content);
 
         // Invariant: Minor guardian phone and sensitive medical notes MUST NOT leak in export
         csvText.Should().NotContain("+966501234567");
@@ -231,10 +216,10 @@ public class AcademyExportSecurityTests
         csvText.Should().NotContain("Fahad Al-Nasser");
 
         // Allowed aggregate metadata only
-        csvText.Should().Contain("\"Yousef\"");
-        csvText.Should().Contain("\"Al-Nasser\"");
+        csvText.Should().Contain("Yousef");
+        csvText.Should().Contain("Al-Nasser");
         csvText.Should().Contain("2014");
-        csvText.Should().Contain("\"Signed\"");
+        csvText.Should().Contain("Signed");
     }
 
     [Fact]
@@ -254,14 +239,7 @@ public class AcademyExportSecurityTests
             )
             .Returns(new List<AcademyAthlete>());
 
-        var handler = new ExportAcademyOperationalDataQueryHandler(
-            _enrollmentRepo,
-            _offeringRepo,
-            _programRepo,
-            _athleteRepo,
-            _groupRepo,
-            _membershipRepo,
-            _trialRepo,
+        var provider = CreateProvider(
             _currentUser,
             AcademyTestDoubles.AllowAllBranches(),
             AcademyTestDoubles.UnrestrictedScopeGuard(),
@@ -270,14 +248,11 @@ public class AcademyExportSecurityTests
         );
 
         // Act
-        var result = await handler.Handle(
-            new ExportAcademyOperationalDataQuery("athletes"),
-            CancellationToken.None
-        );
+        var result = await RenderDatasetAsync(provider, "athletes", CoreDocumentFormat.Csv);
 
         // Assert
         result.IsSuccess.Should().BeTrue();
-        var bytes = result.Value.CsvBytes;
+        var bytes = result.Value.Content;
 
         // UTF-8 BOM is 0xEF, 0xBB, 0xBF
         bytes.Length.Should().BeGreaterThanOrEqualTo(3);
@@ -365,7 +340,7 @@ public class AcademyExportSecurityTests
                 return enrollments.Where(predicate).ToList();
             });
 
-        var handler = new ExportAcademyOperationalDataQueryHandler(
+        var provider = new AcademyOperationalReportDatasetProvider(
             enrollmentRepo,
             offeringRepo,
             _programRepo,
@@ -381,13 +356,71 @@ public class AcademyExportSecurityTests
         );
 
         // Act: Export enrollments without specifying BranchId
-        var result = await handler.Handle(
-            new ExportAcademyOperationalDataQuery("enrollments", BranchId: null),
+        var result = await provider.BuildDatasetAsync(
+            new ReportExecutionContext(
+                _tenantId,
+                Guid.NewGuid(),
+                Filters: new Dictionary<string, string> { ["dataset"] = "enrollments" },
+                RequestedFormat: CoreDocumentFormat.Csv
+            ),
             CancellationToken.None
         );
 
         // Assert: Only 1 row exported (the authorized branch enrollment)
         result.IsSuccess.Should().BeTrue();
-        result.Value.RowCount.Should().Be(1);
+        result.Value.Sections!.Single().Rows.Count.Should().Be(1);
+    }
+
+    private AcademyOperationalReportDatasetProvider CreateProvider(
+        ICurrentUser user,
+        IOperationalScopeAccessResolver scopeResolver,
+        IAcademyAssignmentScopeGuard assignmentGuard,
+        IRestrictedFieldsResolver restrictedResolver,
+        IIdEncryptionService idEncryption
+    ) =>
+        new(
+            _enrollmentRepo,
+            _offeringRepo,
+            _programRepo,
+            _athleteRepo,
+            _groupRepo,
+            _membershipRepo,
+            _trialRepo,
+            user,
+            scopeResolver,
+            assignmentGuard,
+            restrictedResolver,
+            idEncryption
+        );
+
+    private async Task<Result<GeneratedDocumentFile>> RenderDatasetAsync(
+        AcademyOperationalReportDatasetProvider provider,
+        string dataset,
+        CoreDocumentFormat format
+    )
+    {
+        var modelResult = await provider.BuildDatasetAsync(
+            new ReportExecutionContext(
+                _tenantId,
+                Guid.NewGuid(),
+                Filters: new Dictionary<string, string> { ["dataset"] = dataset },
+                RequestedFormat: format
+            ),
+            CancellationToken.None
+        );
+        if (modelResult.IsFailure)
+            return Result.Failure<GeneratedDocumentFile>(modelResult.Error);
+
+        var renderer = new DocumentRenderEngine(
+            new QuestPdfDocumentRenderer(),
+            new SpreadsheetStreamEngine()
+        );
+        var rendered = await renderer.RenderReportAsync(
+            modelResult.Value,
+            DocumentBrandContext.CreateScripeDefault(),
+            format,
+            CancellationToken.None
+        );
+        return Result.Success(rendered);
     }
 }

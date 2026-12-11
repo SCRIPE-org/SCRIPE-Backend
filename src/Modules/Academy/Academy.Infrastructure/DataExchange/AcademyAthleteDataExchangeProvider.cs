@@ -4,12 +4,14 @@ using System.Security.Cryptography;
 using Academy.Application.Abstractions;
 using Academy.Application.Policies;
 using Academy.Domain.Entities;
+using Academy.Infrastructure.Persistence;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Sports;
 using Core.Application.DataExchange;
 using Core.Domain.Utilities;
+using Microsoft.EntityFrameworkCore;
 
-namespace Academy.Application.DataExchange;
+namespace Academy.Infrastructure.DataExchange;
 
 /// <summary>
 /// SCRIPE Data Exchange provider for Academy athletes (<c>academy.athlete</c>).
@@ -28,7 +30,8 @@ public sealed class AcademyAthleteDataExchangeProvider(
     ICurrentUser currentUser,
     IOperationalScopeAccessResolver scopeAccessResolver,
     IIdEncryptionService idEncryption,
-    IRestrictedFieldsResolver restrictedFieldsResolver
+    IRestrictedFieldsResolver restrictedFieldsResolver,
+    AcademyDbContext? dbContext = null
 ) : IEntityDataExchangeProvider
 {
     public string EntityKey => "academy.athlete";
@@ -672,6 +675,82 @@ public sealed class AcademyAthleteDataExchangeProvider(
         foreach (var field in runtimeRestricted)
             restricted.Add(field);
 
+        var maxRows = Math.Max(1, query.MaxRows);
+        var emitted = 0;
+
+        if (dbContext is not null)
+        {
+            const int batchSize = 500;
+            var branchAccessCache = new Dictionary<Guid, bool>();
+            DateTime? lastCreatedAt = null;
+            Guid? lastId = null;
+
+            while (emitted < maxRows)
+            {
+                if (ct.IsCancellationRequested)
+                    yield break;
+
+                var baseQuery = dbContext
+                    .Athletes.AsNoTracking()
+                    .Where(a => a.TenantId == query.TenantId && !a.IsDeleted);
+
+                if (lastCreatedAt.HasValue && lastId.HasValue)
+                {
+                    var cursorCreatedAt = lastCreatedAt.Value;
+                    var cursorId = lastId.Value;
+                    baseQuery = baseQuery.Where(a =>
+                        a.CreatedAt < cursorCreatedAt
+                        || (a.CreatedAt == cursorCreatedAt && a.Id.CompareTo(cursorId) > 0)
+                    );
+                }
+
+                var batch = await baseQuery
+                    .OrderByDescending(a => a.CreatedAt)
+                    .ThenBy(a => a.Id)
+                    .Take(batchSize)
+                    .ToListAsync(ct);
+
+                if (batch.Count == 0)
+                    yield break;
+
+                await AcademyDataExchangeHelpers.PopulateBranchAccessCacheAsync(
+                    scopeAccessResolver,
+                    query.TenantId,
+                    batch.Select(a => a.PrimaryBranchId),
+                    branchAccessCache,
+                    ct
+                );
+
+                foreach (var athlete in batch)
+                {
+                    if (ct.IsCancellationRequested || emitted >= maxRows)
+                        yield break;
+
+                    if (
+                        !AcademyDataExchangeHelpers.IsBranchPermitted(
+                            athlete.PrimaryBranchId,
+                            branchAccessCache,
+                            currentUser,
+                            query.TenantId
+                        )
+                    )
+                        continue;
+
+                    emitted++;
+                    yield return BuildExportRow(athlete, query, selected, restricted);
+                }
+
+                var last = batch[^1];
+                lastCreatedAt = last.CreatedAt;
+                lastId = last.Id;
+
+                if (batch.Count < batchSize)
+                    yield break;
+            }
+
+            yield break;
+        }
+
         var rows = (
             await athleteRepository.FindAsync(a => a.TenantId == query.TenantId && !a.IsDeleted, ct)
         )
@@ -686,10 +765,9 @@ public sealed class AcademyAthleteDataExchangeProvider(
             ct
         );
 
-        var emitted = 0;
         foreach (var athlete in rows)
         {
-            if (ct.IsCancellationRequested || emitted >= query.MaxRows)
+            if (ct.IsCancellationRequested || emitted >= maxRows)
                 yield break;
 
             if (
@@ -702,183 +780,192 @@ public sealed class AcademyAthleteDataExchangeProvider(
             )
                 continue;
 
-            var sanitized = YouthSafeguardingPolicy.SanitizeForUser(
-                new DTOs.YouthAthleteRecord(
-                    athlete.Id,
-                    $"{athlete.FirstNameEn} {athlete.LastNameEn}".Trim(),
-                    athlete.DateOfBirth,
-                    athlete.MembershipNumber,
-                    athlete.Status,
-                    athlete.NationalId,
-                    athlete.MedicalNotes,
-                    athlete.GuardianName,
-                    athlete.GuardianPhone,
-                    athlete.EmergencyContactName,
-                    athlete.EmergencyContactPhone
-                ),
-                currentUser,
-                query.TenantId
-            );
-
-            var dict = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
-            AcademyDataExchangeHelpers.AddTransientEntityIdIfCustomFieldsRequested(
-                dict,
-                query,
-                athlete.Id
-            );
-            AcademyDataExchangeHelpers.TryAddEncryptedIdColumn(
-                dict,
-                selected,
-                restricted,
-                idEncryption,
-                "Id",
-                athlete.Id
-            );
-            AcademyDataExchangeHelpers.TryAddColumn(
-                dict,
-                selected,
-                restricted,
-                "MembershipNumber",
-                athlete.MembershipNumber
-            );
-            AcademyDataExchangeHelpers.TryAddColumn(
-                dict,
-                selected,
-                restricted,
-                "FirstNameEn",
-                athlete.FirstNameEn
-            );
-            AcademyDataExchangeHelpers.TryAddColumn(
-                dict,
-                selected,
-                restricted,
-                "LastNameEn",
-                athlete.LastNameEn
-            );
-            AcademyDataExchangeHelpers.TryAddColumn(
-                dict,
-                selected,
-                restricted,
-                "FirstNameAr",
-                athlete.FirstNameAr
-            );
-            AcademyDataExchangeHelpers.TryAddColumn(
-                dict,
-                selected,
-                restricted,
-                "LastNameAr",
-                athlete.LastNameAr
-            );
-            AcademyDataExchangeHelpers.TryAddColumn(
-                dict,
-                selected,
-                restricted,
-                "DateOfBirth",
-                athlete.DateOfBirth.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
-            );
-            AcademyDataExchangeHelpers.TryAddColumn(
-                dict,
-                selected,
-                restricted,
-                "Gender",
-                athlete.Gender
-            );
-            AcademyDataExchangeHelpers.TryAddEncryptedIdColumn(
-                dict,
-                selected,
-                restricted,
-                idEncryption,
-                "PrimaryBranchId",
-                athlete.PrimaryBranchId
-            );
-            AcademyDataExchangeHelpers.TryAddColumn(
-                dict,
-                selected,
-                restricted,
-                "PhoneNumber",
-                athlete.IsMinor ? null : athlete.PhoneNumber
-            );
-            AcademyDataExchangeHelpers.TryAddColumn(
-                dict,
-                selected,
-                restricted,
-                "GuardianName",
-                sanitized.GuardianName
-            );
-            AcademyDataExchangeHelpers.TryAddColumn(
-                dict,
-                selected,
-                restricted,
-                "GuardianPhone",
-                sanitized.GuardianPhone
-            );
-            AcademyDataExchangeHelpers.TryAddColumn(
-                dict,
-                selected,
-                restricted,
-                "GuardianRelationship",
-                athlete.GuardianRelationship
-            );
-            AcademyDataExchangeHelpers.TryAddColumn(
-                dict,
-                selected,
-                restricted,
-                "NationalId",
-                sanitized.NationalId
-            );
-            AcademyDataExchangeHelpers.TryAddColumn(
-                dict,
-                selected,
-                restricted,
-                "EmergencyContactName",
-                sanitized.EmergencyContactName
-            );
-            AcademyDataExchangeHelpers.TryAddColumn(
-                dict,
-                selected,
-                restricted,
-                "EmergencyContactPhone",
-                sanitized.EmergencyContactPhone
-            );
-            AcademyDataExchangeHelpers.TryAddColumn(
-                dict,
-                selected,
-                restricted,
-                "MedicalClearanceSigned",
-                athlete.MedicalClearanceSigned ? "true" : "false"
-            );
-            AcademyDataExchangeHelpers.TryAddColumn(
-                dict,
-                selected,
-                restricted,
-                "MedicalNotes",
-                sanitized.MedicalNotes
-            );
-            AcademyDataExchangeHelpers.TryAddColumn(
-                dict,
-                selected,
-                restricted,
-                "GuardianConsentSigned",
-                athlete.GuardianConsentSigned ? "true" : "false"
-            );
-            AcademyDataExchangeHelpers.TryAddColumn(
-                dict,
-                selected,
-                restricted,
-                "Status",
-                athlete.Status
-            );
-            AcademyDataExchangeHelpers.AddAuditTimestampColumns(
-                dict,
-                selected,
-                restricted,
-                athlete.CreatedAt,
-                athlete.ModifiedAt
-            );
-
             emitted++;
-            yield return dict;
+            yield return BuildExportRow(athlete, query, selected, restricted);
         }
+    }
+
+    private Dictionary<string, string?> BuildExportRow(
+        AcademyAthlete athlete,
+        DataExchangeExportQuery query,
+        IReadOnlySet<string>? selected,
+        IReadOnlySet<string> restricted
+    )
+    {
+        var sanitized = YouthSafeguardingPolicy.SanitizeForUser(
+            new Application.DTOs.YouthAthleteRecord(
+                athlete.Id,
+                $"{athlete.FirstNameEn} {athlete.LastNameEn}".Trim(),
+                athlete.DateOfBirth,
+                athlete.MembershipNumber,
+                athlete.Status,
+                athlete.NationalId,
+                athlete.MedicalNotes,
+                athlete.GuardianName,
+                athlete.GuardianPhone,
+                athlete.EmergencyContactName,
+                athlete.EmergencyContactPhone
+            ),
+            currentUser,
+            query.TenantId
+        );
+
+        var dict = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+        AcademyDataExchangeHelpers.AddTransientEntityIdIfCustomFieldsRequested(
+            dict,
+            query,
+            athlete.Id
+        );
+        AcademyDataExchangeHelpers.TryAddEncryptedIdColumn(
+            dict,
+            selected,
+            restricted,
+            idEncryption,
+            "Id",
+            athlete.Id
+        );
+        AcademyDataExchangeHelpers.TryAddColumn(
+            dict,
+            selected,
+            restricted,
+            "MembershipNumber",
+            athlete.MembershipNumber
+        );
+        AcademyDataExchangeHelpers.TryAddColumn(
+            dict,
+            selected,
+            restricted,
+            "FirstNameEn",
+            athlete.FirstNameEn
+        );
+        AcademyDataExchangeHelpers.TryAddColumn(
+            dict,
+            selected,
+            restricted,
+            "LastNameEn",
+            athlete.LastNameEn
+        );
+        AcademyDataExchangeHelpers.TryAddColumn(
+            dict,
+            selected,
+            restricted,
+            "FirstNameAr",
+            athlete.FirstNameAr
+        );
+        AcademyDataExchangeHelpers.TryAddColumn(
+            dict,
+            selected,
+            restricted,
+            "LastNameAr",
+            athlete.LastNameAr
+        );
+        AcademyDataExchangeHelpers.TryAddColumn(
+            dict,
+            selected,
+            restricted,
+            "DateOfBirth",
+            athlete.DateOfBirth.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
+        );
+        AcademyDataExchangeHelpers.TryAddColumn(
+            dict,
+            selected,
+            restricted,
+            "Gender",
+            athlete.Gender
+        );
+        AcademyDataExchangeHelpers.TryAddEncryptedIdColumn(
+            dict,
+            selected,
+            restricted,
+            idEncryption,
+            "PrimaryBranchId",
+            athlete.PrimaryBranchId
+        );
+        AcademyDataExchangeHelpers.TryAddColumn(
+            dict,
+            selected,
+            restricted,
+            "PhoneNumber",
+            athlete.IsMinor ? null : athlete.PhoneNumber
+        );
+        AcademyDataExchangeHelpers.TryAddColumn(
+            dict,
+            selected,
+            restricted,
+            "GuardianName",
+            sanitized.GuardianName
+        );
+        AcademyDataExchangeHelpers.TryAddColumn(
+            dict,
+            selected,
+            restricted,
+            "GuardianPhone",
+            sanitized.GuardianPhone
+        );
+        AcademyDataExchangeHelpers.TryAddColumn(
+            dict,
+            selected,
+            restricted,
+            "GuardianRelationship",
+            athlete.GuardianRelationship
+        );
+        AcademyDataExchangeHelpers.TryAddColumn(
+            dict,
+            selected,
+            restricted,
+            "NationalId",
+            sanitized.NationalId
+        );
+        AcademyDataExchangeHelpers.TryAddColumn(
+            dict,
+            selected,
+            restricted,
+            "EmergencyContactName",
+            sanitized.EmergencyContactName
+        );
+        AcademyDataExchangeHelpers.TryAddColumn(
+            dict,
+            selected,
+            restricted,
+            "EmergencyContactPhone",
+            sanitized.EmergencyContactPhone
+        );
+        AcademyDataExchangeHelpers.TryAddColumn(
+            dict,
+            selected,
+            restricted,
+            "MedicalClearanceSigned",
+            athlete.MedicalClearanceSigned ? "true" : "false"
+        );
+        AcademyDataExchangeHelpers.TryAddColumn(
+            dict,
+            selected,
+            restricted,
+            "MedicalNotes",
+            sanitized.MedicalNotes
+        );
+        AcademyDataExchangeHelpers.TryAddColumn(
+            dict,
+            selected,
+            restricted,
+            "GuardianConsentSigned",
+            athlete.GuardianConsentSigned ? "true" : "false"
+        );
+        AcademyDataExchangeHelpers.TryAddColumn(
+            dict,
+            selected,
+            restricted,
+            "Status",
+            athlete.Status
+        );
+        AcademyDataExchangeHelpers.AddAuditTimestampColumns(
+            dict,
+            selected,
+            restricted,
+            athlete.CreatedAt,
+            athlete.ModifiedAt
+        );
+        return dict;
     }
 
     public async ValueTask<int> GetCurrentUsageCountAsync(

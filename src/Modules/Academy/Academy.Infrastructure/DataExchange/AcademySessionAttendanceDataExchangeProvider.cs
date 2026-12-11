@@ -2,10 +2,12 @@ using System.Runtime.CompilerServices;
 using Academy.Application.Abstractions;
 using Academy.Domain.Entities;
 using Academy.Domain.Enums;
+using Academy.Infrastructure.Persistence;
 using Core.Application.Abstractions;
 using Core.Application.DataExchange;
+using Microsoft.EntityFrameworkCore;
 
-namespace Academy.Application.DataExchange;
+namespace Academy.Infrastructure.DataExchange;
 
 /// <summary>
 /// SCRIPE Data Exchange provider for Academy session attendance (<c>academy.session-attendance</c>).
@@ -20,7 +22,8 @@ public sealed class AcademySessionAttendanceDataExchangeProvider(
     IAcademyUnitOfWork unitOfWork,
     IOperationalScopeAccessResolver scopeAccessResolver,
     IIdEncryptionService idEncryption,
-    IRestrictedFieldsResolver restrictedFieldsResolver
+    IRestrictedFieldsResolver restrictedFieldsResolver,
+    AcademyDbContext? dbContext = null
 ) : IEntityDataExchangeProvider
 {
     public string EntityKey => "academy.session-attendance";
@@ -435,6 +438,105 @@ public sealed class AcademySessionAttendanceDataExchangeProvider(
             restricted.Add(field);
         }
 
+        var maxRows = Math.Max(1, query.MaxRows);
+        var emitted = 0;
+
+        if (dbContext is not null)
+        {
+            const int batchSize = 500;
+            var sessionCache = new Dictionary<Guid, TrainingSession>();
+            var branchAccessCache = new Dictionary<Guid, bool>();
+            DateTime? lastRecordedAtUtc = null;
+            Guid? lastId = null;
+
+            while (emitted < maxRows)
+            {
+                if (ct.IsCancellationRequested)
+                    yield break;
+
+                var baseQuery = dbContext
+                    .SessionAttendances.AsNoTracking()
+                    .Where(e => e.TenantId == query.TenantId && !e.IsDeleted);
+
+                if (lastRecordedAtUtc.HasValue && lastId.HasValue)
+                {
+                    var cursorRecordedAt = lastRecordedAtUtc.Value;
+                    var cursorId = lastId.Value;
+                    baseQuery = baseQuery.Where(e =>
+                        e.RecordedAtUtc < cursorRecordedAt
+                        || (e.RecordedAtUtc == cursorRecordedAt && e.Id.CompareTo(cursorId) > 0)
+                    );
+                }
+
+                var batch = await baseQuery
+                    .OrderByDescending(e => e.RecordedAtUtc)
+                    .ThenBy(e => e.Id)
+                    .Take(batchSize)
+                    .ToListAsync(ct);
+
+                if (batch.Count == 0)
+                    yield break;
+
+                var missingSessionIds = batch
+                    .Select(e => e.SessionId)
+                    .Where(id => !sessionCache.ContainsKey(id))
+                    .Distinct()
+                    .ToList();
+
+                if (missingSessionIds.Count > 0)
+                {
+                    var loadedSessions = await dbContext
+                        .TrainingSessions.AsNoTracking()
+                        .Where(s =>
+                            s.TenantId == query.TenantId
+                            && !s.IsDeleted
+                            && missingSessionIds.Contains(s.Id)
+                        )
+                        .ToListAsync(ct);
+
+                    foreach (var s in loadedSessions)
+                        sessionCache[s.Id] = s;
+
+                    await AcademyDataExchangeHelpers.PopulateBranchAccessCacheAsync(
+                        scopeAccessResolver,
+                        query.TenantId,
+                        loadedSessions.Select(s => (Guid?)s.BranchId),
+                        branchAccessCache,
+                        ct
+                    );
+                }
+
+                foreach (var entry in batch)
+                {
+                    if (ct.IsCancellationRequested || emitted >= maxRows)
+                        yield break;
+
+                    if (
+                        !sessionCache.TryGetValue(entry.SessionId, out var session)
+                        || !AcademyDataExchangeHelpers.IsBranchPermitted(
+                            session.BranchId,
+                            branchAccessCache
+                        )
+                    )
+                    {
+                        continue;
+                    }
+
+                    emitted++;
+                    yield return BuildExportRow(entry, query, selected, restricted);
+                }
+
+                var last = batch[^1];
+                lastRecordedAtUtc = last.RecordedAtUtc;
+                lastId = last.Id;
+
+                if (batch.Count < batchSize)
+                    yield break;
+            }
+
+            yield break;
+        }
+
         var sessionMap = (
             await sessionRepository.FindAsync(s => s.TenantId == query.TenantId && !s.IsDeleted, ct)
         ).ToDictionary(s => s.Id);
@@ -456,10 +558,9 @@ public sealed class AcademySessionAttendanceDataExchangeProvider(
             .ThenBy(e => e.Id)
             .ToList();
 
-        var emitted = 0;
         foreach (var entry in rows)
         {
-            if (ct.IsCancellationRequested || emitted >= query.MaxRows)
+            if (ct.IsCancellationRequested || emitted >= maxRows)
                 yield break;
 
             if (
@@ -470,75 +571,78 @@ public sealed class AcademySessionAttendanceDataExchangeProvider(
                 continue;
             }
 
-            var dict = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
-            AcademyDataExchangeHelpers.AddTransientEntityIdIfCustomFieldsRequested(
-                dict,
-                query,
-                entry.Id
-            );
-            AcademyDataExchangeHelpers.TryAddEncryptedIdColumn(
-                dict,
-                selected,
-                restricted,
-                idEncryption,
-                "Id",
-                entry.Id
-            );
-            AcademyDataExchangeHelpers.TryAddEncryptedIdColumn(
-                dict,
-                selected,
-                restricted,
-                idEncryption,
-                "SessionId",
-                entry.SessionId
-            );
-            AcademyDataExchangeHelpers.TryAddEncryptedIdColumn(
-                dict,
-                selected,
-                restricted,
-                idEncryption,
-                "AthleteId",
-                entry.AthleteId
-            );
-            AcademyDataExchangeHelpers.TryAddColumn(
-                dict,
-                selected,
-                restricted,
-                "Status",
-                entry.Status.ToString()
-            );
-            AcademyDataExchangeHelpers.TryAddColumn(
-                dict,
-                selected,
-                restricted,
-                "Reason",
-                entry.Reason
-            );
-            AcademyDataExchangeHelpers.TryAddEncryptedIdColumn(
-                dict,
-                selected,
-                restricted,
-                idEncryption,
-                "RecordedBy",
-                entry.RecordedBy
-            );
-            AcademyDataExchangeHelpers.TryAddColumn(
-                dict,
-                selected,
-                restricted,
-                "RecordedAtUtc",
-                AcademyDataExchangeHelpers.FormatUtcTimestamp(entry.RecordedAtUtc)
-            );
-            AcademyDataExchangeHelpers.AddAuditTimestampColumns(
-                dict,
-                selected,
-                restricted,
-                entry.CreatedAt,
-                entry.ModifiedAt
-            );
-
             emitted++;
-            yield return dict;
+            yield return BuildExportRow(entry, query, selected, restricted);
         }
+    }
+
+    private Dictionary<string, string?> BuildExportRow(
+        SessionAttendance entry,
+        DataExchangeExportQuery query,
+        IReadOnlySet<string>? selected,
+        IReadOnlySet<string> restricted
+    )
+    {
+        var dict = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+        AcademyDataExchangeHelpers.AddTransientEntityIdIfCustomFieldsRequested(
+            dict,
+            query,
+            entry.Id
+        );
+        AcademyDataExchangeHelpers.TryAddEncryptedIdColumn(
+            dict,
+            selected,
+            restricted,
+            idEncryption,
+            "Id",
+            entry.Id
+        );
+        AcademyDataExchangeHelpers.TryAddEncryptedIdColumn(
+            dict,
+            selected,
+            restricted,
+            idEncryption,
+            "SessionId",
+            entry.SessionId
+        );
+        AcademyDataExchangeHelpers.TryAddEncryptedIdColumn(
+            dict,
+            selected,
+            restricted,
+            idEncryption,
+            "AthleteId",
+            entry.AthleteId
+        );
+        AcademyDataExchangeHelpers.TryAddColumn(
+            dict,
+            selected,
+            restricted,
+            "Status",
+            entry.Status.ToString()
+        );
+        AcademyDataExchangeHelpers.TryAddColumn(dict, selected, restricted, "Reason", entry.Reason);
+        AcademyDataExchangeHelpers.TryAddEncryptedIdColumn(
+            dict,
+            selected,
+            restricted,
+            idEncryption,
+            "RecordedBy",
+            entry.RecordedBy
+        );
+        AcademyDataExchangeHelpers.TryAddColumn(
+            dict,
+            selected,
+            restricted,
+            "RecordedAtUtc",
+            AcademyDataExchangeHelpers.FormatUtcTimestamp(entry.RecordedAtUtc)
+        );
+        AcademyDataExchangeHelpers.AddAuditTimestampColumns(
+            dict,
+            selected,
+            restricted,
+            entry.CreatedAt,
+            entry.ModifiedAt
+        );
+        return dict;
     }
 }
