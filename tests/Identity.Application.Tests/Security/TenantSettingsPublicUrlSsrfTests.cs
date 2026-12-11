@@ -28,6 +28,10 @@ public sealed class TenantSettingsPublicUrlSsrfTests
     [InlineData("https://[::ffff:169.254.169.254]/logo.png")]
     [InlineData("https://metadata.google.internal/computeMetadata/v1/")]
     [InlineData("https://user:pass@cdn.scripe.org/logo.png")]
+    [InlineData("file:///etc/passwd")]
+    [InlineData("//evil.example/logo.png")]
+    [InlineData("/assets/../etc/passwd")]
+    [InlineData("/\\evil.example/logo.png")]
     public void IsSafePublicUrl_PrivateLoopbackMetadataAndUlaUrls_ShouldBeRejected(string url)
     {
         TenantSettingsUrlRules.IsSafePublicUrl(url).Should().BeFalse();
