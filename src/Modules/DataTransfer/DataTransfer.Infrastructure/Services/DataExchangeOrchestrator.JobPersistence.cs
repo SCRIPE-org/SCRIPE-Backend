@@ -20,14 +20,17 @@ public sealed partial class DataExchangeOrchestrator
         if (runCt.IsCancellationRequested || hostCt.IsCancellationRequested)
             return true;
 
-        var status = await _db
-            .Jobs.IgnoreQueryFilters()
-            .AsNoTracking()
-            .Where(j => !j.IsDeleted && j.Id == jobId)
-            .Select(j => j.Status)
-            .FirstOrDefaultAsync(hostCt);
+        using (BeginDataExchangeScope("DataExchangeOrchestrator.IsCancellationRequested"))
+        {
+            var status = await _db
+                .Jobs.IgnoreQueryFilters()
+                .AsNoTracking()
+                .Where(j => !j.IsDeleted && j.Id == jobId)
+                .Select(j => j.Status)
+                .FirstOrDefaultAsync(hostCt);
 
-        return status == DataTransferJobStatus.Cancelled;
+            return status == DataTransferJobStatus.Cancelled;
+        }
     }
 
     private Task<bool> TrySaveChunkProgressAsync(
@@ -85,62 +88,8 @@ public sealed partial class DataExchangeOrchestrator
         applyMutation(job);
         job.RowVersion = Guid.NewGuid().ToByteArray();
 
-        try
+        using (BeginDataExchangeScope("DataExchangeOrchestrator.SaveJobMutation"))
         {
-            await _db.SaveChangesAsync(ct);
-            return true;
-        }
-        catch (DbUpdateConcurrencyException)
-        {
-            DetachPendingOutboxMessages();
-            job.ClearDomainEvents();
-            await _db.Entry(job).ReloadAsync(CancellationToken.None);
-
-            if (job.Status == DataTransferJobStatus.Cancelled)
-            {
-                if (applyOnConcurrentCancel is not null)
-                {
-                    applyOnConcurrentCancel(job);
-                    job.CompletedAtUtc ??= DateTime.UtcNow;
-                    job.RowVersion = Guid.NewGuid().ToByteArray();
-                    try
-                    {
-                        await _db.SaveChangesAsync(CancellationToken.None);
-                    }
-                    catch (DbUpdateConcurrencyException)
-                    {
-                        DetachPendingOutboxMessages();
-                        job.ClearDomainEvents();
-                        await _db.Entry(job).ReloadAsync(CancellationToken.None);
-                    }
-                }
-                else if (job.CompletedAtUtc is null)
-                {
-                    job.CompletedAtUtc = DateTime.UtcNow;
-                    job.RowVersion = Guid.NewGuid().ToByteArray();
-                    try
-                    {
-                        await _db.SaveChangesAsync(CancellationToken.None);
-                    }
-                    catch (DbUpdateConcurrencyException)
-                    {
-                        DetachPendingOutboxMessages();
-                        job.ClearDomainEvents();
-                        await _db.Entry(job).ReloadAsync(CancellationToken.None);
-                    }
-                }
-
-                return false;
-            }
-
-            // Never overwrite another worker's claim or terminal transition on reload.
-            if (expectedPreMutationStatus.HasValue && job.Status != expectedPreMutationStatus.Value)
-                return false;
-            if (verifyReloadedState is not null && !verifyReloadedState(job))
-                return false;
-
-            applyMutation(job);
-            job.RowVersion = Guid.NewGuid().ToByteArray();
             try
             {
                 await _db.SaveChangesAsync(ct);
@@ -151,7 +100,67 @@ public sealed partial class DataExchangeOrchestrator
                 DetachPendingOutboxMessages();
                 job.ClearDomainEvents();
                 await _db.Entry(job).ReloadAsync(CancellationToken.None);
-                return false;
+
+                if (job.Status == DataTransferJobStatus.Cancelled)
+                {
+                    if (applyOnConcurrentCancel is not null)
+                    {
+                        applyOnConcurrentCancel(job);
+                        job.CompletedAtUtc ??= DateTime.UtcNow;
+                        job.RowVersion = Guid.NewGuid().ToByteArray();
+                        try
+                        {
+                            await _db.SaveChangesAsync(CancellationToken.None);
+                        }
+                        catch (DbUpdateConcurrencyException)
+                        {
+                            DetachPendingOutboxMessages();
+                            job.ClearDomainEvents();
+                            await _db.Entry(job).ReloadAsync(CancellationToken.None);
+                        }
+                    }
+                    else if (job.CompletedAtUtc is null)
+                    {
+                        job.CompletedAtUtc = DateTime.UtcNow;
+                        job.RowVersion = Guid.NewGuid().ToByteArray();
+                        try
+                        {
+                            await _db.SaveChangesAsync(CancellationToken.None);
+                        }
+                        catch (DbUpdateConcurrencyException)
+                        {
+                            DetachPendingOutboxMessages();
+                            job.ClearDomainEvents();
+                            await _db.Entry(job).ReloadAsync(CancellationToken.None);
+                        }
+                    }
+
+                    return false;
+                }
+
+                // Never overwrite another worker's claim or terminal transition on reload.
+                if (
+                    expectedPreMutationStatus.HasValue
+                    && job.Status != expectedPreMutationStatus.Value
+                )
+                    return false;
+                if (verifyReloadedState is not null && !verifyReloadedState(job))
+                    return false;
+
+                applyMutation(job);
+                job.RowVersion = Guid.NewGuid().ToByteArray();
+                try
+                {
+                    await _db.SaveChangesAsync(ct);
+                    return true;
+                }
+                catch (DbUpdateConcurrencyException)
+                {
+                    DetachPendingOutboxMessages();
+                    job.ClearDomainEvents();
+                    await _db.Entry(job).ReloadAsync(CancellationToken.None);
+                    return false;
+                }
             }
         }
     }

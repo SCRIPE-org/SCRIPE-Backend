@@ -31,10 +31,14 @@ public sealed partial class DataExchangeOrchestrator
         if (chunkPayloads.Count == 0)
             return await SaveImportChunkProgressAsync(chunkRowCount, sheetCtx, state, hostCt);
 
-        var chunkResult = await sheetCtx.Provider.ExecuteChunkAsync(
-            chunkPayloads,
-            sheetCtx.ExecutionContext
-        );
+        DataExchangeChunkResult chunkResult;
+        using (BeginTenantScopedRls("DataExchangeOrchestrator.ExecuteChunk"))
+        {
+            chunkResult = await sheetCtx.Provider.ExecuteChunkAsync(
+                chunkPayloads,
+                sheetCtx.ExecutionContext
+            );
+        }
         if (
             sheetCtx.OnboardingMode == DataExchangeIdentityOnboardingMode.OneTimeAutoPassword
             && chunkResult.EphemeralCredentials is { Count: > 0 }

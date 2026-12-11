@@ -155,7 +155,7 @@ public sealed partial class DataExchangeOrchestrator
             ) quotaSnapshot;
             try
             {
-                using var rlsScope = BeginDataExchangeScope("DataExchangeOrchestrator.DryRun");
+                using var rlsScope = BeginTenantScopedRls("DataExchangeOrchestrator.DryRun");
                 (summary, quotaDenial, quotaSnapshot) = await EvaluateDryRunSheetAsync(
                     tenantId,
                     request,
@@ -491,7 +491,11 @@ public sealed partial class DataExchangeOrchestrator
                     }
                 }
 
-                var domainErrs = await provider.ValidateRowAsync(payload, execContext);
+                IReadOnlyList<DataExchangeRowValidationError> domainErrs;
+                using (BeginTenantScopedRls("DataExchangeOrchestrator.ValidateRow"))
+                {
+                    domainErrs = await provider.ValidateRowAsync(payload, execContext);
+                }
                 if (domainErrs.Count > 0)
                 {
                     sInvalid++;

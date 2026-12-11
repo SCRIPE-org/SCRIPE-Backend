@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.DataExchange;
@@ -7,6 +8,7 @@ using Core.Domain.RowLevelSecurity;
 using Core.Infrastructure.RowLevelSecurity;
 using DataTransfer.Application.Abstractions;
 using DataTransfer.Infrastructure.Persistence;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 
 namespace DataTransfer.Infrastructure.Services;
@@ -23,7 +25,53 @@ public sealed partial class DataExchangeOrchestrator : IDataExchangeOrchestrator
     private const int SyncRowThreshold = 250;
     private const int OneTimePasswordSyncLimit = 100;
 
-    private static readonly JsonSerializerOptions JsonOpts = new(JsonSerializerDefaults.Web);
+    private static readonly JsonSerializerOptions JsonOpts = CreateJsonOptions();
+
+    private static JsonSerializerOptions CreateJsonOptions()
+    {
+        var opts = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+        opts.Converters.Add(new ReadOnlySetJsonConverterFactory());
+        return opts;
+    }
+
+    private sealed class ReadOnlySetJsonConverterFactory : JsonConverterFactory
+    {
+        public override bool CanConvert(Type typeToConvert) =>
+            typeToConvert.IsGenericType
+            && typeToConvert.GetGenericTypeDefinition() == typeof(IReadOnlySet<>);
+
+        public override JsonConverter? CreateConverter(
+            Type typeToConvert,
+            JsonSerializerOptions options
+        )
+        {
+            var elementType = typeToConvert.GetGenericArguments()[0];
+            var converterType = typeof(ReadOnlySetJsonConverter<>).MakeGenericType(elementType);
+            return (JsonConverter?)Activator.CreateInstance(converterType);
+        }
+
+        private sealed class ReadOnlySetJsonConverter<T> : JsonConverter<IReadOnlySet<T>>
+        {
+            public override IReadOnlySet<T>? Read(
+                ref Utf8JsonReader reader,
+                Type typeToConvert,
+                JsonSerializerOptions options
+            )
+            {
+                if (reader.TokenType == JsonTokenType.Null)
+                    return null;
+
+                var set = JsonSerializer.Deserialize<HashSet<T>>(ref reader, options);
+                return set is null ? null : set;
+            }
+
+            public override void Write(
+                Utf8JsonWriter writer,
+                IReadOnlySet<T> value,
+                JsonSerializerOptions options
+            ) => JsonSerializer.Serialize(writer, (IEnumerable<T>)value, options);
+        }
+    }
 
     private readonly DataTransferDbContext _db;
     private readonly IReadOnlyDictionary<string, IEntityDataExchangeProvider> _providers;
@@ -44,6 +92,12 @@ public sealed partial class DataExchangeOrchestrator : IDataExchangeOrchestrator
     private readonly IAdminPermissionCache? _adminPermissionCache;
     private readonly ITenantMembershipContextResolver? _membershipContextResolver;
     private readonly IRlsElevationScope? _rlsElevation;
+    private readonly IIdEncryptionService? _idEncryption;
+    private readonly ITenantInfoResolver? _tenantInfoResolver;
+    private readonly IAccountRevocationCache? _accountRevocationCache;
+    private readonly IScopeGrantResolver? _scopeGrantResolver;
+    private readonly IPersonalAccessTokenAuthenticator? _patAuthenticator;
+    private readonly IConfiguration? _configuration;
     private readonly ILogger<DataExchangeOrchestrator> _logger;
 
     /// <summary>
@@ -88,7 +142,13 @@ public sealed partial class DataExchangeOrchestrator : IDataExchangeOrchestrator
         IAdminInfoResolver? adminInfoResolver = null,
         IAdminPermissionCache? adminPermissionCache = null,
         ITenantMembershipContextResolver? membershipContextResolver = null,
-        IRlsElevationScope? rlsElevation = null
+        IRlsElevationScope? rlsElevation = null,
+        IIdEncryptionService? idEncryption = null,
+        ITenantInfoResolver? tenantInfoResolver = null,
+        IAccountRevocationCache? accountRevocationCache = null,
+        IScopeGrantResolver? scopeGrantResolver = null,
+        IPersonalAccessTokenAuthenticator? patAuthenticator = null,
+        IConfiguration? configuration = null
     )
     {
         _db = db;
@@ -111,11 +171,20 @@ public sealed partial class DataExchangeOrchestrator : IDataExchangeOrchestrator
         _adminPermissionCache = adminPermissionCache;
         _membershipContextResolver = membershipContextResolver;
         _rlsElevation = rlsElevation;
+        _idEncryption = idEncryption;
+        _tenantInfoResolver = tenantInfoResolver;
+        _accountRevocationCache = accountRevocationCache;
+        _scopeGrantResolver = scopeGrantResolver;
+        _patAuthenticator = patAuthenticator;
+        _configuration = configuration;
     }
 
     private IDisposable BeginDataExchangeScope(string operation) =>
         _rlsElevation?.Begin(RlsElevationReason.DataExchange, operation)
         ?? RlsElevationScope.BeginAmbient(RlsElevationReason.DataExchange, operation);
+
+    private IDisposable BeginTenantScopedRls(string operation) =>
+        _rlsElevation?.Suppress(operation) ?? RlsElevationScope.SuppressAmbient(operation);
 
     private Result<IEntityDataExchangeProvider> ResolveProviderResult(string entityKey) =>
         TryResolveProvider(entityKey, out var provider)

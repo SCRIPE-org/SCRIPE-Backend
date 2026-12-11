@@ -264,22 +264,31 @@ public sealed partial class DataExchangeOrchestrator
                     return (BuildJobResult(job, 0), null);
                 }
 
+                if (desc.SupportedModes.Count == 0)
+                {
+                    await FailImportGateAsync(
+                        job,
+                        leaseSpecs,
+                        leaseTracker,
+                        $"Entity '{desc.EntityKey}' is configured as export-only and does not support import operations."
+                    );
+                    leasesReconciled = true;
+                    return (BuildJobResult(job, 0), null);
+                }
+
+                // Consistent with admission (DescriptorsAndGates.cs): Upsert requires BOTH Create and Update permissions.
+                var hasCreatePerm =
+                    string.IsNullOrWhiteSpace(desc.RequiredCreatePermission)
+                    || HasPerm(desc.RequiredCreatePermission);
+                var hasUpdatePerm =
+                    string.IsNullOrWhiteSpace(desc.RequiredUpdatePermission)
+                    || HasPerm(desc.RequiredUpdatePermission);
+
                 var hasModePerm = spec.Mode switch
                 {
-                    DataExchangeImportMode.Insert => string.IsNullOrWhiteSpace(
-                        desc.RequiredCreatePermission
-                    ) || HasPerm(desc.RequiredCreatePermission),
-                    DataExchangeImportMode.Update => string.IsNullOrWhiteSpace(
-                        desc.RequiredUpdatePermission
-                    ) || HasPerm(desc.RequiredUpdatePermission),
-                    _ => (
-                        string.IsNullOrWhiteSpace(desc.RequiredCreatePermission)
-                        || HasPerm(desc.RequiredCreatePermission)
-                    )
-                        || (
-                            string.IsNullOrWhiteSpace(desc.RequiredUpdatePermission)
-                            || HasPerm(desc.RequiredUpdatePermission)
-                        ),
+                    DataExchangeImportMode.Insert => hasCreatePerm,
+                    DataExchangeImportMode.Update => hasUpdatePerm,
+                    _ => hasCreatePerm && hasUpdatePerm,
                 };
 
                 if (!HasPerm(desc.RequiredImportPermission) || !hasModePerm)
@@ -721,10 +730,14 @@ public sealed partial class DataExchangeOrchestrator
                 primaryDisplayName = primaryDesc.DisplayNameEn;
             else if (TryResolveProvider(job.EntityKey, out var fallbackProvider))
             {
-                var fallbackDesc = await fallbackProvider.GetDescriptorAsync(
-                    tenantId,
-                    CancellationToken.None
-                );
+                DataExchangeEntityDescriptor fallbackDesc;
+                using (BeginTenantScopedRls("DataExchangeOrchestrator.GetCompletionDisplayName"))
+                {
+                    fallbackDesc = await fallbackProvider.GetDescriptorAsync(
+                        tenantId,
+                        CancellationToken.None
+                    );
+                }
                 primaryDisplayName = fallbackDesc.DisplayNameEn;
             }
             else if (

@@ -51,7 +51,11 @@ public sealed partial class DataExchangeOrchestrator
     {
         var colsByKey = desc.Columns.ToDictionary(c => c.Key, StringComparer.OrdinalIgnoreCase);
         var permissionResource = ResolvePermissionResource(desc);
-        var rawDesc = await provider.GetDescriptorAsync(tenantId, hostCt);
+        DataExchangeEntityDescriptor rawDesc;
+        using (BeginTenantScopedRls("DataExchangeOrchestrator.GetSheetDescriptor"))
+        {
+            rawDesc = await provider.GetDescriptorAsync(tenantId, hostCt);
+        }
         var flsRestricted = await _restrictedFieldsResolver.GetRestrictedFieldsAsync(
             permissionResource,
             hostCt
@@ -285,7 +289,10 @@ public sealed partial class DataExchangeOrchestrator
                         hostCt,
                         DataExchangeImportMode.Update
                     );
-                    await provider.ExecuteChunkAsync(payloads, pass2Context);
+                    using (BeginTenantScopedRls("DataExchangeOrchestrator.ExecutePass2Chunk"))
+                    {
+                        await provider.ExecuteChunkAsync(payloads, pass2Context);
+                    }
                 }
             }
         }

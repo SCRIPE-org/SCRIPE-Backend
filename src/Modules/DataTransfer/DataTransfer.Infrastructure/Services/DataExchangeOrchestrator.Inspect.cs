@@ -91,7 +91,11 @@ public sealed partial class DataExchangeOrchestrator
                 if (descriptors.ContainsKey(p.EntityKey))
                     continue;
 
-                var rawDesc = await p.GetDescriptorAsync(tenantId, ct);
+                DataExchangeEntityDescriptor rawDesc;
+                using (BeginTenantScopedRls("DataExchangeOrchestrator.InspectMultiSheetDescriptor"))
+                {
+                    rawDesc = await p.GetDescriptorAsync(tenantId, ct);
+                }
                 if (
                     !string.IsNullOrWhiteSpace(rawDesc.RequiredFeatureKey)
                     && !await IsFeatureEnabledAsync(tenantId, rawDesc.RequiredFeatureKey, ct)
