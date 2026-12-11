@@ -53,8 +53,7 @@ namespace CRM.Application.Tests.DataExchange;
 /// </summary>
 public sealed partial class CrmStructuredRoundTripTests
 {
-    private const string EvidenceRootDirectory =
-        @"C:\Users\seifmoustafa\.gemini\antigravity\brain\ab1821f0-ed06-482b-9f93-76faec10ddc8\phase2-evidence";
+    private const string EvidenceDirectoryEnvVar = "SCRIPE_EVIDENCE_DIR";
 
     [GeneratedRegex(
         @"\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b",
@@ -1192,15 +1191,12 @@ public sealed partial class CrmStructuredRoundTripTests
 
     private static void PersistEvidenceFile(string fileName, byte[] bytes)
     {
-        if (!OperatingSystem.IsWindows())
+        var evidenceDir = Environment.GetEnvironmentVariable(EvidenceDirectoryEnvVar);
+        if (string.IsNullOrWhiteSpace(evidenceDir))
             return;
 
-        var parent = Path.GetDirectoryName(EvidenceRootDirectory);
-        if (parent is null || !Directory.Exists(parent))
-            return;
-
-        Directory.CreateDirectory(EvidenceRootDirectory);
-        File.WriteAllBytes(Path.Combine(EvidenceRootDirectory, fileName), bytes);
+        Directory.CreateDirectory(evidenceDir);
+        File.WriteAllBytes(Path.Combine(evidenceDir, fileName), bytes);
     }
 
     private static async Task SeedLeadCustomFieldsAsync(
