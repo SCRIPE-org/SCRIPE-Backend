@@ -27,12 +27,28 @@ internal static class TenantSettingsUrlRules
         )
             return false;
 
+        // Handle app-rooted relative paths (e.g. "/assets/tenant/logo.svg") before UriKind.Absolute parsing,
+        // because on Unix/Linux a leading '/' parses as an absolute file:// URI.
+        if (trimmed.StartsWith('/'))
+        {
+            if (
+                trimmed.StartsWith("/\\", StringComparison.Ordinal)
+                || trimmed.Contains("..", StringComparison.Ordinal)
+                || trimmed.Contains('\\')
+            )
+                return false;
+
+            var colonAfterRoot = trimmed.IndexOf(':');
+            return colonAfterRoot < 0;
+        }
+
         if (Uri.TryCreate(trimmed, UriKind.Absolute, out _))
             return WebhookUrlPolicy.TryValidate(trimmed, out _);
 
         // No scheme parsed: reject anything that still looks like "scheme:" (e.g. "javascript:x").
         var colon = trimmed.IndexOf(':');
         var firstSlash = trimmed.IndexOf('/');
-        return colon < 0 || (firstSlash >= 0 && firstSlash < colon);
+        return (colon < 0 || (firstSlash >= 0 && firstSlash < colon))
+            && !trimmed.Contains("..", StringComparison.Ordinal);
     }
 }
