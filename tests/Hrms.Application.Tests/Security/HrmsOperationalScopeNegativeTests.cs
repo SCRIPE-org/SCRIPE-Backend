@@ -3,9 +3,11 @@ using AstraFlow.Mapper;
 using AstraFlow.Testing;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.DataExchange;
 using Core.Application.Localization;
 using Core.Application.Security;
 using Core.Infrastructure.Database;
+using Core.Infrastructure.DataExchange;
 using Hrms.Application.Abstractions;
 using Hrms.Application.Commands;
 using Hrms.Application.DTOs;
@@ -14,6 +16,7 @@ using Hrms.Application.Services;
 using Hrms.Domain.Entities;
 using Hrms.Domain.Enums;
 using Hrms.Domain.Interfaces;
+using Hrms.Infrastructure.DataExchange;
 using Hrms.Infrastructure.Persistence;
 using Hrms.Infrastructure.Persistence.Repositories;
 using Microsoft.EntityFrameworkCore;
@@ -856,20 +859,12 @@ public sealed class HrmsOperationalScopeNegativeTests
     public async Task AttendanceCsvPreview_AndImport_MaskAndSkipForeignAndNullBranchRows()
     {
         var caller = BranchACaller();
-        var staffRepo = Substitute.For<IStaffMemberRepository>();
-        var attRepo = Substitute.For<IAttendanceRecordRepository>();
+        await using var ctx = CreateContext(caller);
         var staffA = MakeStaff(_tenantId, _branchA, "Amr", "EMP-CSV-A");
         var staffB = MakeStaff(_tenantId, _branchB, "Bilal", "EMP-CSV-B");
         var staffNull = MakeStaff(_tenantId, null, "Noha", "EMP-CSV-N");
-        staffRepo
-            .GetByCodeAsync("EMP-CSV-A", _tenantId, Arg.Any<CancellationToken>())
-            .Returns(staffA);
-        staffRepo
-            .GetByCodeAsync("EMP-CSV-B", _tenantId, Arg.Any<CancellationToken>())
-            .Returns(staffB);
-        staffRepo
-            .GetByCodeAsync("EMP-CSV-N", _tenantId, Arg.Any<CancellationToken>())
-            .Returns(staffNull);
+        ctx.StaffMembers.AddRange(staffA, staffB, staffNull);
+        await ctx.SaveChangesAsync();
 
         var csv =
             "EmployeeCode,Date,CheckIn,CheckOut,Notes\n"
@@ -877,17 +872,15 @@ public sealed class HrmsOperationalScopeNegativeTests
             + "EMP-CSV-B,2026-06-01,08:00,16:00,BranchB\n"
             + "EMP-CSV-N,2026-06-01,08:00,16:00,NullBranch";
 
-        var previewHandler = new PreviewAttendanceCsvImportCommandHandler(
-            staffRepo,
-            attRepo,
+        var streamEngine = new SpreadsheetStreamEngine();
+        var previewService = new HrmsAttendanceBatchPreviewService(
+            ctx,
+            streamEngine,
             caller,
             _idEncryption,
             _branchAResolver
         );
-        var preview = await previewHandler.Handle(
-            new PreviewAttendanceCsvImportCommand(csv, "UTC"),
-            CancellationToken.None
-        );
+        var preview = await previewService.PreviewCsvAsync(csv, "UTC", CancellationToken.None);
         preview.IsSuccess.Should().BeTrue();
         preview.Value.ValidRows.Should().Be(1);
         preview.Value.InvalidRows.Should().Be(2);
@@ -899,40 +892,61 @@ public sealed class HrmsOperationalScopeNegativeTests
         preview.Value.Rows[2].StaffMemberId.Should().BeNull();
         preview.Value.Rows[2].StaffMemberName.Should().BeNull();
 
-        var uow = Substitute.For<IHrmsUnitOfWork>();
-        var importHandler = new ImportAttendanceCsvCommandHandler(
-            staffRepo,
-            attRepo,
-            Substitute.For<IStaffScheduleAssignmentRepository>(),
-            Substitute.For<IShiftTemplateRepository>(),
-            Substitute.For<IWorkScheduleRepository>(),
-            uow,
+        var provider = new HrmsAttendanceDataExchangeProvider(
+            ctx,
             caller,
-            _idEncryption,
-            _branchAResolver
+            _branchAResolver,
+            _idEncryption
         );
-        var importRes = await importHandler.Handle(
-            new ImportAttendanceCsvCommand(new ImportAttendanceCsvRequest(csv, "UTC")),
+        var payloads = new List<DataExchangeRowPayload>();
+        await using (var ms = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(csv)))
+        {
+            await foreach (var row in streamEngine.ReadRowsAsync(ms, "scope.csv", null))
+            {
+                payloads.Add(
+                    new DataExchangeRowPayload(
+                        row.SheetName,
+                        row.RowNumber,
+                        null,
+                        new Dictionary<string, string?>(
+                            row.Cells,
+                            StringComparer.OrdinalIgnoreCase
+                        ),
+                        new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase)
+                    )
+                );
+            }
+        }
+
+        var execCtx = new DataExchangeExecutionContext(
+            _tenantId,
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            DataExchangeImportMode.Insert,
+            new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            {
+                "EmployeeCode",
+                "Date",
+                "CheckInTime",
+                "CheckOutTime",
+                "Notes",
+            },
+            DataExchangeIdentityOnboardingMode.StagedPendingInvite,
+            false,
+            "UTC",
             CancellationToken.None
         );
-        importRes.IsSuccess.Should().BeTrue();
-        importRes.Value.CreatedCount.Should().Be(1);
-        importRes.Value.SkippedCount.Should().Be(2);
-        importRes.Value.Errors.Should().HaveCount(2);
-        await attRepo
-            .Received(1)
-            .AddAsync(
-                Arg.Is<AttendanceRecord>(r => r.StaffMemberId == staffA.Id),
-                Arg.Any<CancellationToken>()
-            );
-        await attRepo
-            .DidNotReceive()
-            .AddAsync(
-                Arg.Is<AttendanceRecord>(r =>
-                    r.StaffMemberId == staffB.Id || r.StaffMemberId == staffNull.Id
-                ),
-                Arg.Any<CancellationToken>()
-            );
+
+        var chunkRes = await provider.ExecuteChunkAsync(payloads, execCtx);
+        chunkRes.ConfirmedNewCount.Should().Be(1);
+        chunkRes.Outcomes.Count(o => o.Success).Should().Be(1);
+        chunkRes.Outcomes.Count(o => !o.Success).Should().Be(2);
+        chunkRes.Outcomes[0].Success.Should().BeTrue();
+        chunkRes.Outcomes[1].ErrorCode.Should().Be("BRANCH_SCOPE_DENIED");
+        chunkRes.Outcomes[2].ErrorCode.Should().Be("BRANCH_SCOPE_DENIED");
+
+        var saved = await ctx.AttendanceRecords.IgnoreQueryFilters().ToListAsync();
+        saved.Should().ContainSingle(r => r.StaffMemberId == staffA.Id);
     }
 
     [Fact]
