@@ -14,6 +14,7 @@ using Core.Infrastructure.Authentication;
 using Core.Infrastructure.BackgroundJobs;
 using Core.Infrastructure.Database;
 using Core.Infrastructure.DataExchange;
+using Core.Infrastructure.Documents;
 using Core.Infrastructure.Events;
 using Core.Infrastructure.Idempotency;
 using Core.Infrastructure.Localization;
@@ -153,7 +154,8 @@ public static class DependencyInjection
         // Register Notification Service
         services.AddScoped<INotificationService, NotificationService>();
 
-        // Register Export Service (Excel, PDF, CSV)
+        // Register Export Service (Excel, PDF, CSV) and bundled OFL fonts
+        DocumentFontRegistry.EnsureInitialized();
         services.AddSingleton<IExportService, AuditExportService>();
 
         // Register Sequence Generator (durable 3-DB counters via CoreDbContext) & canonical QR generator

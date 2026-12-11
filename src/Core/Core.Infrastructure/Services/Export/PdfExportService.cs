@@ -1,4 +1,5 @@
 using Core.Application.DTOs;
+using Core.Infrastructure.Documents;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
@@ -14,7 +15,7 @@ public sealed class PdfExportService
 {
     static PdfExportService()
     {
-        QuestPDF.Settings.License = LicenseType.Community;
+        DocumentFontRegistry.EnsureInitialized();
     }
 
     public Task<byte[]> GeneratePdfReportAsync(AuditExportData data, CancellationToken ct = default)
@@ -67,7 +68,9 @@ public sealed class PdfExportService
     {
         page.Size(PageSizes.A4);
         page.Margin(30);
-        page.DefaultTextStyle(x => x.FontSize(9));
+        page.DefaultTextStyle(x =>
+            x.FontSize(9).FontFamily(DocumentFontRegistry.DefaultPdfFontFamilies)
+        );
     }
 
     private static void BuildHeader(IContainer container, string title)
