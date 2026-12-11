@@ -88,6 +88,7 @@ public class ComplianceReportsController(
     public async Task<IActionResult> DownloadReport(
         string id,
         [FromQuery] string format = "csv",
+        [FromQuery] string locale = "en",
         CancellationToken ct = default
     )
     {
@@ -113,12 +114,19 @@ public class ComplianceReportsController(
         var tenantIdEnc = idEnc.Encrypt(
             currentUser.EffectiveTenantId ?? currentUser.TenantId ?? Guid.Empty
         );
-        var query = new DownloadComplianceReportQuery(reportId, tenantIdEnc, format);
+        var query = new DownloadComplianceReportQuery(reportId, tenantIdEnc, format, locale);
         var result = await mediator.Send(query, ct);
         if (!result.IsSuccess)
             return this.ErrorResult(result.Error);
 
-        HttpContext.Items[FieldLevelSecurityKeys.SelfEnforced] = true;
+        if (HttpContext?.Items is not null)
+        {
+            HttpContext.Items[FieldLevelSecurityKeys.SelfEnforced] = true;
+        }
+        if (Response?.Headers is not null)
+        {
+            Response.Headers.XContentTypeOptions = "nosniff";
+        }
         return File(result.Value.Content, result.Value.ContentType, result.Value.FileName);
     }
 
