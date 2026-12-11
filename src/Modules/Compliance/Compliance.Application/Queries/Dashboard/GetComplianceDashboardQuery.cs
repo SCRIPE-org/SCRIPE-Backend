@@ -1,5 +1,6 @@
 using AstraFlow.Mediator;
 using Compliance.Application.DTOs;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 
 namespace Compliance.Application.Queries.Dashboard;
@@ -9,4 +10,8 @@ namespace Compliance.Application.Queries.Dashboard;
 /// Contains fields such as TenantId.
 /// </summary>
 public sealed record GetComplianceDashboardQuery(Guid? TenantId)
-    : IQuery<Result<ComplianceDashboardResponse>>;
+    : IQuery<Result<ComplianceDashboardResponse>>,
+        IRequireFeature
+{
+    public string RequiredFeatureName => "Compliance.Enabled";
+}

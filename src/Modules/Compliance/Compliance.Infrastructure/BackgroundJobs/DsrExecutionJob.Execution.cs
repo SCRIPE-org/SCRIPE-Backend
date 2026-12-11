@@ -63,8 +63,15 @@ public partial class DsrExecutionJob
 
         if (allOk)
         {
+            if (idEncryption is null)
+            {
+                throw new InvalidOperationException(
+                    "IIdEncryptionService is required to generate an encrypted DSR export download URL."
+                );
+            }
+
             dsr.ExportDataJson = JsonSerializer.Serialize(exportData);
-            dsr.ExportFileUrl = $"/api/v1/compliance/dsr/{dsr.Id}/download";
+            dsr.ExportFileUrl = $"/api/v1/compliance/dsr/{idEncryption.Encrypt(dsr.Id)}/download";
             dsr.ExportGeneratedAt = DateTime.UtcNow;
         }
 
