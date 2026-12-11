@@ -152,6 +152,38 @@ public sealed class AzureBlobStorage : IBlobStorage
         }
     }
 
+    public async Task<IReadOnlyList<BlobObjectSummary>> ListAsync(
+        string container,
+        string? prefix = null,
+        CancellationToken ct = default
+    )
+    {
+        var containerClient = await GetContainerAsync(container, createIfMissing: false, ct);
+        try
+        {
+            if (!await containerClient.ExistsAsync(ct))
+                return [];
+
+            var results = new List<BlobObjectSummary>();
+            await foreach (
+                var item in containerClient.GetBlobsAsync(
+                    traits: BlobTraits.None,
+                    states: BlobStates.None,
+                    prefix: prefix,
+                    cancellationToken: ct
+                )
+            )
+            {
+                results.Add(new BlobObjectSummary(item.Name, item.Properties.LastModified));
+            }
+            return results;
+        }
+        catch (RequestFailedException ex) when (ex.Status == 404)
+        {
+            return [];
+        }
+    }
+
     private async Task<BlobContainerClient> GetContainerAsync(
         string container,
         bool createIfMissing,

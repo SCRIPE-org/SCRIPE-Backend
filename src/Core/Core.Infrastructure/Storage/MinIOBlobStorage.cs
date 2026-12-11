@@ -195,6 +195,64 @@ public sealed class MinIOBlobStorage : IBlobStorage, IDisposable
         }
     }
 
+    public async Task<IReadOnlyList<BlobObjectSummary>> ListAsync(
+        string container,
+        string? prefix = null,
+        CancellationToken ct = default
+    )
+    {
+        var resolvedContainer = ResolveContainer(container);
+        var hasSharedBucket = !string.IsNullOrEmpty(_settings.BucketName);
+        var bucket = hasSharedBucket ? _settings.BucketName! : resolvedContainer;
+        var containerPrefix = hasSharedBucket ? $"{resolvedContainer}/" : string.Empty;
+        var cleanPrefix = prefix?.TrimStart('/');
+        var minioPrefix = string.IsNullOrEmpty(cleanPrefix)
+            ? (hasSharedBucket ? containerPrefix : string.Empty)
+            : $"{containerPrefix}{cleanPrefix}";
+
+        var results = new List<BlobObjectSummary>();
+        try
+        {
+            var exists = await _client.Value.BucketExistsAsync(
+                new BucketExistsArgs().WithBucket(bucket),
+                ct
+            );
+            if (!exists)
+                return [];
+
+            var listArgs = new ListObjectsArgs().WithBucket(bucket).WithRecursive(true);
+            if (!string.IsNullOrEmpty(minioPrefix))
+                listArgs = listArgs.WithPrefix(minioPrefix);
+
+            await foreach (var item in _client.Value.ListObjectsEnumAsync(listArgs, ct))
+            {
+                if (item.IsDir)
+                    continue;
+
+                var logicalKey =
+                    hasSharedBucket
+                    && item.Key.StartsWith(containerPrefix, StringComparison.Ordinal)
+                        ? item.Key[containerPrefix.Length..]
+                        : item.Key;
+                DateTimeOffset? lastMod = item.LastModifiedDateTime.HasValue
+                    ? new DateTimeOffset(
+                        DateTime.SpecifyKind(
+                            item.LastModifiedDateTime.Value.ToUniversalTime(),
+                            DateTimeKind.Utc
+                        )
+                    )
+                    : null;
+                results.Add(new BlobObjectSummary(logicalKey, lastMod));
+            }
+        }
+        catch (BucketNotFoundException)
+        {
+            return [];
+        }
+
+        return results;
+    }
+
     private async Task EnsureBucketAsync(string bucket, CancellationToken ct)
     {
         if (_ensuredBuckets.ContainsKey(bucket))

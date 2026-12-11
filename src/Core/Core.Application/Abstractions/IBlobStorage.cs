@@ -53,4 +53,20 @@ public interface IBlobStorage
     /// Check if a file exists in blob storage.
     /// </summary>
     Task<bool> ExistsAsync(string container, string fileName, CancellationToken ct = default);
+
+    /// <summary>
+    /// Lists objects in <paramref name="container"/> matching optional <paramref name="prefix"/>.
+    /// </summary>
+    Task<IReadOnlyList<BlobObjectSummary>> ListAsync(
+        string container,
+        string? prefix = null,
+        CancellationToken ct = default
+    ) => Task.FromResult<IReadOnlyList<BlobObjectSummary>>(Array.Empty<BlobObjectSummary>());
 }
+
+/// <summary>
+/// Metadata summary for a stored blob object returned by <see cref="IBlobStorage.ListAsync"/>.
+/// </summary>
+/// <param name="Key">Container-relative object key.</param>
+/// <param name="LastModifiedUtc">Last modification or creation timestamp in UTC, when available.</param>
+public sealed record BlobObjectSummary(string Key, DateTimeOffset? LastModifiedUtc);
