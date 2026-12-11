@@ -260,6 +260,26 @@ internal sealed class ResilientDevelopmentBlobStorage
         }
     }
 
+    public async Task<IReadOnlyList<BlobObjectSummary>> ListAsync(
+        string container,
+        string? prefix = null,
+        CancellationToken ct = default
+    )
+    {
+        if (_latchedFallback)
+            return await _fallback.ListAsync(container, prefix, ct);
+
+        try
+        {
+            return await _primary.ListAsync(container, prefix, ct);
+        }
+        catch (Exception ex) when (ShouldFallback(ex, ct))
+        {
+            LatchFallback(ex);
+            return await _fallback.ListAsync(container, prefix, ct);
+        }
+    }
+
     private static bool ShouldFallback(Exception ex, CancellationToken callerCt)
     {
         if (callerCt.IsCancellationRequested)

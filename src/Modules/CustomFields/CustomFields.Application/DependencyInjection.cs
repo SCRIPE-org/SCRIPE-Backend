@@ -2,6 +2,7 @@ using System.Reflection;
 using Core.Application.Abstractions;
 using CustomFields.Application.Abstractions;
 using CustomFields.Application.Policies;
+using CustomFields.Application.Queries;
 using CustomFields.Application.Services;
 using CustomFields.Application.ValueTypes;
 using CustomFields.Application.VisibilityRules;
@@ -161,6 +162,15 @@ public static class DependencyInjection
         // would eventually disagree, and the refusal message would then describe data neither table
         // holds.
         services.AddScoped<IFieldUsageProbe, FieldUsageProbe>();
+
+        services.AddScoped<
+            ICustomFieldDefinitionsReportDatasetBuilder,
+            ExportCustomFieldDefinitionsQueryHandler
+        >();
+        services.AddScoped<
+            ICustomFieldValuesReportDatasetBuilder,
+            ExportCustomFieldValuesQueryHandler
+        >();
 
         return services;
     }

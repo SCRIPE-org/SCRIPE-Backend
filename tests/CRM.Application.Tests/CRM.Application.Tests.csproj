@@ -25,9 +25,16 @@
 
   <ItemGroup>
     <ProjectReference Include="../../src/Core/Core.Application/Core.Application.csproj" />
+    <ProjectReference Include="../../src/Core/Core.Infrastructure/Core.Infrastructure.csproj" />
     <ProjectReference Include="../../src/Modules/CRM/CRM.Domain/CRM.Domain.csproj" />
     <ProjectReference Include="../../src/Modules/CRM/CRM.Application/CRM.Application.csproj" />
     <ProjectReference Include="../../src/Modules/CRM/CRM.Infrastructure/CRM.Infrastructure.csproj" />
+    <ProjectReference Include="../../src/Modules/DataTransfer/DataTransfer.Domain/DataTransfer.Domain.csproj" />
+    <ProjectReference Include="../../src/Modules/DataTransfer/DataTransfer.Application/DataTransfer.Application.csproj" />
+    <ProjectReference Include="../../src/Modules/DataTransfer/DataTransfer.Infrastructure/DataTransfer.Infrastructure.csproj" />
+    <ProjectReference Include="../../src/Modules/CustomFields/CustomFields.Domain/CustomFields.Domain.csproj" />
+    <ProjectReference Include="../../src/Modules/CustomFields/CustomFields.Application/CustomFields.Application.csproj" />
+    <ProjectReference Include="../../src/Modules/CustomFields/CustomFields.Infrastructure/CustomFields.Infrastructure.csproj" />
     <ProjectReference Include="../TestCommon/TestCommon.csproj" />
   </ItemGroup>
 </Project>

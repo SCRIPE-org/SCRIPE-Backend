@@ -1,5 +1,6 @@
 using AstraFlow.Mediator;
 using Compliance.Application.DTOs;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 
 namespace Compliance.Application.Queries.Reports;
@@ -11,5 +12,9 @@ namespace Compliance.Application.Queries.Reports;
 public sealed record DownloadComplianceReportQuery(
     Guid ReportId,
     string TenantIdEncrypted,
-    string Format
-) : IQuery<Result<ReportFileDownload>>;
+    string Format,
+    string Locale = "en"
+) : IQuery<Result<ReportFileDownload>>, IRequireFeature
+{
+    public string RequiredFeatureName => "Compliance.Enabled";
+}

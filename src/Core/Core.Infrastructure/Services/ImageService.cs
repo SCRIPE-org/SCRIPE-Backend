@@ -114,15 +114,16 @@ public sealed class ImageService : IImageService
 
         using var cropped = new SKBitmap(maxDimension, maxDimension);
         using var canvas = new SKCanvas(cropped);
+        using var sourceImage = SKImage.FromBitmap(original);
 
         var sourceRect = SKRect.Create(cropX, cropY, size, size);
         var destRect = SKRect.Create(0, 0, maxDimension, maxDimension);
 
-        canvas.DrawBitmap(
-            original,
+        canvas.DrawImage(
+            sourceImage,
             sourceRect,
             destRect,
-            new SKPaint { FilterQuality = SKFilterQuality.High }
+            new SKSamplingOptions(SKCubicResampler.Mitchell)
         );
 
         // Encode to WebP

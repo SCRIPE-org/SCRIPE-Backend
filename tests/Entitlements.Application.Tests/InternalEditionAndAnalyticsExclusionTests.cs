@@ -4,6 +4,7 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Application.Common;
+using Core.Application.Documents;
 using Core.Application.DTOs;
 using Core.Application.Events;
 using Core.Application.Localization;
@@ -728,6 +729,19 @@ public sealed class InternalEditionAndAnalyticsExclusionTests
 
         var subRepo = Substitute.For<ISubscriptionRepository>();
         subRepo.GetAllSubscriptionsAsync(Arg.Any<CancellationToken>()).Returns(subs);
+        subRepo
+            .GetCommercialSubscriptionsPagedAsync(
+                Arg.Any<string?>(),
+                Arg.Any<string?>(),
+                Arg.Any<string?>(),
+                Arg.Any<DateTime?>(),
+                Arg.Any<DateTime?>(),
+                Arg.Any<int?>(),
+                1,
+                Arg.Any<int>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(subs);
 
         var editionRepo = Substitute.For<IEditionRepository>();
         editionRepo
@@ -762,19 +776,19 @@ public sealed class InternalEditionAndAnalyticsExclusionTests
             .NotContain(InternalTenantConstants.ScripeInternalEditionName);
         ltvResult.Value.Editions.Should().ContainSingle(e => e.EditionName == "sports-pro");
 
-        SubscriptionExportData? capturedExport = null;
-        var exportService = Substitute.For<ISubscriptionExportService>();
-        exportService
-            .GenerateCsvAsync(
-                Arg.Do<SubscriptionExportData>(d => capturedExport = d),
+        ReportDocumentRequest? capturedExport = null;
+        var docService = Substitute.For<IDocumentGenerationService>();
+        docService
+            .GenerateReportDocumentAsync(
+                Arg.Do<ReportDocumentRequest>(d => capturedExport = d),
                 Arg.Any<CancellationToken>()
             )
-            .Returns([1, 2, 3]);
+            .Returns(Result.Success(new GeneratedDocumentFile([1, 2, 3], "text/csv", "subs.csv")));
 
         var exportHandler = new ExportSubscriptionsQueryHandler(
             subRepo,
             resolver,
-            exportService,
+            docService,
             FakeCurrentUser.SystemProtectedAdmin().WithId(Guid.NewGuid()),
             Substitute.For<ICurrencyExchangeService>()
         );
@@ -785,10 +799,14 @@ public sealed class InternalEditionAndAnalyticsExclusionTests
 
         exportResult.IsSuccess.Should().BeTrue();
         capturedExport.Should().NotBeNull();
-        capturedExport!.TotalSubscriptions.Should().Be(1);
-        capturedExport.Rows.Should().ContainSingle(r => r.TenantName == "Al Ahly SC");
+        capturedExport!.Model.KpiCards![0].Value.Should().Be("1");
         capturedExport
-            .EditionDistribution.Select(d => d.EditionName)
+            .Model.Sections![0]
+            .Rows.Should()
+            .ContainSingle(r => r["tenantName"] == "Al Ahly SC");
+        capturedExport
+            .Model.Sections![0]
+            .Rows.Select(r => r["editionName"])
             .Should()
             .NotContain(InternalTenantConstants.ScripeInternalEditionName);
     }

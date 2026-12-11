@@ -119,6 +119,9 @@ public static class DataExchangeSecurityPolicy
             return true;
 
         var trimmed = fieldName.Trim();
+        if (DataExchangeInternalKeys.IsInternalKey(trimmed))
+            return true;
+
         if (HardDeniedNames.Contains(trimmed))
             return true;
 

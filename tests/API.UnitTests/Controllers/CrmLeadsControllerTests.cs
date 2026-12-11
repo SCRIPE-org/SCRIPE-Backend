@@ -3,6 +3,7 @@ using AstraFlow.Assertions;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.DataExchange;
 using CRM.Application.Commands.Leads;
 using CRM.Application.DTOs.Leads;
 using CRM.Application.DTOs.Opportunities;
@@ -256,17 +257,36 @@ public sealed class CrmLeadsControllerTests
     }
 
     [Fact]
-    public async Task ComplianceDashboardController_ExportDashboard_Returns501ErrorResponse()
+    public async Task ComplianceDashboardController_ExportDashboard_DelegatesToQueryAndSetsSelfEnforced()
     {
         var currentUser = Substitute.For<ICurrentUser>();
-        var controller = new API.Controllers.ComplianceDashboardController(_mediator, currentUser);
+        currentUser.EffectiveTenantId.Returns(Guid.NewGuid());
+        _mediator
+            .Send(
+                Arg.Any<Compliance.Application.Queries.Dashboard.ExportComplianceDashboardQuery>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                Result.Success(
+                    new Compliance.Application.DTOs.ReportFileDownload(
+                        [1, 2, 3],
+                        "text/csv; charset=utf-8",
+                        "compliance-dashboard.csv"
+                    )
+                )
+            );
 
-        var response = await controller.ExportDashboard(CancellationToken.None);
+        var controller = new API.Controllers.ComplianceDashboardController(_mediator, currentUser)
+        {
+            ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() },
+        };
 
-        var objectResult = response.Should().BeOfTypeAndWhich<ObjectResult>().Subject;
-        objectResult.StatusCode.Should().Be(StatusCodes.Status501NotImplemented);
-        var error = objectResult.Value.Should().BeOfTypeAndWhich<ErrorResponse>().Subject;
-        error.ErrorCode.Should().Be("NOT_IMPLEMENTED");
+        var response = await controller.ExportDashboard("csv", "en", CancellationToken.None);
+
+        var fileResult = response.Should().BeOfTypeAndWhich<FileContentResult>().Subject;
+        fileResult.ContentType.Should().Be("text/csv; charset=utf-8");
+        fileResult.FileDownloadName.Should().Be("compliance-dashboard.csv");
+        controller.HttpContext.Items[FieldLevelSecurityKeys.SelfEnforced].Should().Be(true);
     }
 
     [Fact]

@@ -6,6 +6,9 @@ using System.Threading.Tasks;
 using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.DataExchange;
+using Core.Infrastructure.Database;
+using Core.Infrastructure.DataExchange;
 using Hrms.Application.Abstractions;
 using Hrms.Application.Commands;
 using Hrms.Application.DTOs;
@@ -13,6 +16,9 @@ using Hrms.Application.Queries;
 using Hrms.Domain.Entities;
 using Hrms.Domain.Enums;
 using Hrms.Domain.Interfaces;
+using Hrms.Infrastructure.DataExchange;
+using Hrms.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
 using NSubstitute;
 using Xunit;
 
@@ -45,6 +51,9 @@ public class AttendanceTests
     public AttendanceTests()
     {
         _currentUser.TenantId.Returns(_tenantId);
+        _currentUser.EffectiveTenantId.Returns(_tenantId);
+        _currentUser.IsAuthenticated.Returns(true);
+        _currentUser.CanAccessTenant(Arg.Any<Guid>()).Returns(ci => ci.Arg<Guid>() == _tenantId);
         _scopeResolver
             .HasTenantWideScopeAsync(
                 _tenantId,
@@ -304,18 +313,19 @@ public class AttendanceTests
     [Fact]
     public async Task PreviewAttendanceCsvImport_WithValidAndDuplicateRows_ShouldEvaluateCorrectly()
     {
-        _staffRepo
-            .GetByCodeAsync("EMP-000001", _tenantId, Arg.Any<CancellationToken>())
-            .Returns(
-                new StaffMember
-                {
-                    Id = _staffMemberId,
-                    TenantId = _tenantId,
-                    FirstName = "Ahmed",
-                    LastName = "Hassan",
-                    EmployeeCode = "EMP-000001",
-                }
-            );
+        await using var db = CreateInMemoryDb();
+        db.StaffMembers.Add(
+            new StaffMember
+            {
+                Id = _staffMemberId,
+                TenantId = _tenantId,
+                FirstName = "Ahmed",
+                LastName = "Hassan",
+                EmployeeCode = "EMP-000001",
+                IsActive = true,
+            }
+        );
+        await db.SaveChangesAsync();
 
         string csv =
             @"EmployeeCode,Date,CheckInTime,CheckOutTime
@@ -323,16 +333,15 @@ EMP-000001,2026-06-01,08:00,16:30
 EMP-000001,2026-06-01,08:30,17:00
 EMP-000001,2026-06-02,22:00,06:00";
 
-        var handler = new PreviewAttendanceCsvImportCommandHandler(
-            _staffRepo,
-            _attendanceRepo,
+        var service = new HrmsAttendanceBatchPreviewService(
+            db,
+            new SpreadsheetStreamEngine(),
             _currentUser,
             _idEncryption,
             _scopeResolver
         );
-        var command = new PreviewAttendanceCsvImportCommand(csv, "UTC");
 
-        var result = await handler.Handle(command, CancellationToken.None);
+        var result = await service.PreviewCsvAsync(csv, "UTC", CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
         var preview = result.Value;
@@ -347,21 +356,21 @@ EMP-000001,2026-06-02,22:00,06:00";
     }
 
     [Fact]
-    public async Task ImportAttendanceCsv_WhenExistingRecordIsManuallyCorrected_ShouldNotOverwriteUnlessForced()
+    public async Task ImportAttendance_WhenExistingRecordIsManuallyCorrected_ShouldNeverOverwriteEvenInUpsertMode()
     {
         var date = new DateOnly(2026, 06, 01);
-        _staffRepo
-            .GetByCodeAsync("EMP-000001", _tenantId, Arg.Any<CancellationToken>())
-            .Returns(
-                new StaffMember
-                {
-                    Id = _staffMemberId,
-                    TenantId = _tenantId,
-                    FirstName = "Ahmed",
-                    LastName = "Hassan",
-                    EmployeeCode = "EMP-000001",
-                }
-            );
+        await using var db = CreateInMemoryDb();
+        db.StaffMembers.Add(
+            new StaffMember
+            {
+                Id = _staffMemberId,
+                TenantId = _tenantId,
+                FirstName = "Ahmed",
+                LastName = "Hassan",
+                EmployeeCode = "EMP-000001",
+                IsActive = true,
+            }
+        );
 
         var existingManuallyCorrected = new AttendanceRecord
         {
@@ -375,81 +384,103 @@ EMP-000001,2026-06-02,22:00,06:00";
             IsManuallyCorrected = true,
             Status = AttendanceStatus.Present,
         };
+        db.AttendanceRecords.Add(existingManuallyCorrected);
+        await db.SaveChangesAsync();
 
-        _attendanceRepo
-            .GetByStaffMemberAndDateAsync(_staffMemberId, date, Arg.Any<CancellationToken>())
-            .Returns(existingManuallyCorrected);
-
-        string csv =
-            @"EmployeeCode,Date,CheckInTime,CheckOutTime
-EMP-000001,2026-06-01,08:00,16:00";
-
-        var handler = new ImportAttendanceCsvCommandHandler(
-            _staffRepo,
-            _attendanceRepo,
-            _scheduleAssignmentRepo,
-            _shiftTemplateRepo,
-            _workScheduleRepo,
-            _unitOfWork,
+        var provider = new HrmsAttendanceDataExchangeProvider(
+            db,
             _currentUser,
-            _idEncryption,
-            _scopeResolver
+            _scopeResolver,
+            _idEncryption
         );
-
-        var request = new ImportAttendanceCsvRequest(
-            csv,
+        var payload = new DataExchangeRowPayload(
+            "Data",
+            2,
+            null,
+            new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["EmployeeCode"] = "EMP-000001",
+                ["Date"] = "2026-06-01",
+                ["CheckInTime"] = "08:00",
+                ["CheckOutTime"] = "16:00",
+            },
+            new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase)
+        );
+        var context = new DataExchangeExecutionContext(
+            _tenantId,
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            DataExchangeImportMode.Upsert,
+            new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            {
+                "EmployeeCode",
+                "Date",
+                "CheckInTime",
+                "CheckOutTime",
+            },
+            DataExchangeIdentityOnboardingMode.StagedPendingInvite,
+            false,
             "UTC",
-            OverwriteExistingNonCorrected: false
+            CancellationToken.None
         );
-        var command = new ImportAttendanceCsvCommand(request);
 
-        var result = await handler.Handle(command, CancellationToken.None);
+        var chunkResult = await provider.ExecuteChunkAsync([payload], context);
 
-        result.IsSuccess.Should().BeTrue();
-        result.Value.ProcessedCount.Should().Be(1);
-        result.Value.SkippedCount.Should().Be(1);
-        result.Value.UpdatedCount.Should().Be(0);
+        chunkResult.Outcomes.Should().ContainSingle();
+        chunkResult.Outcomes[0].Success.Should().BeFalse();
+        chunkResult.Outcomes[0].ErrorCode.Should().Be("MANUALLY_CORRECTED_PROTECTED");
 
         // Record kept original values
-        existingManuallyCorrected.TotalWorkedHours.Should().Be(9m);
-        existingManuallyCorrected.IsManuallyCorrected.Should().BeTrue();
+        var reloaded = await db.AttendanceRecords.FindAsync(existingManuallyCorrected.Id);
+        reloaded!.TotalWorkedHours.Should().Be(9m);
+        reloaded.IsManuallyCorrected.Should().BeTrue();
     }
 
     [Fact]
     public async Task PreviewAttendanceCsvImport_Rfc4180QuotedAndBidiPayload_ShouldParseSafely()
     {
-        _staffRepo
-            .GetByCodeAsync("EMP-000001", _tenantId, Arg.Any<CancellationToken>())
-            .Returns(
-                new StaffMember
-                {
-                    Id = _staffMemberId,
-                    TenantId = _tenantId,
-                    FirstName = "Ahmed",
-                    LastName = "Hassan",
-                    EmployeeCode = "EMP-000001",
-                }
-            );
+        await using var db = CreateInMemoryDb();
+        db.StaffMembers.Add(
+            new StaffMember
+            {
+                Id = _staffMemberId,
+                TenantId = _tenantId,
+                FirstName = "Ahmed",
+                LastName = "Hassan",
+                EmployeeCode = "EMP-000001",
+                IsActive = true,
+            }
+        );
+        await db.SaveChangesAsync();
 
         // RFC-4180 quoted field with embedded comma + BiDi U+202E override characters
         string csv =
             "EmployeeCode,Date,CheckInTime,CheckOutTime,Notes\n"
             + $"\"EMP-000001\",2026-06-03,08:00,16:00,\"\u202EEvening, overtime\"\"approved\"\"\"\n";
 
-        var handler = new PreviewAttendanceCsvImportCommandHandler(
-            _staffRepo,
-            _attendanceRepo,
+        var service = new HrmsAttendanceBatchPreviewService(
+            db,
+            new SpreadsheetStreamEngine(),
             _currentUser,
             _idEncryption,
             _scopeResolver
         );
-        var result = await handler.Handle(
-            new PreviewAttendanceCsvImportCommand(csv, "UTC"),
-            CancellationToken.None
-        );
+        var result = await service.PreviewCsvAsync(csv, "UTC", CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
         result.Value.TotalRows.Should().Be(1);
         result.Value.ValidRows.Should().Be(1);
+    }
+
+    private PostgreSqlHrmsDbContext CreateInMemoryDb()
+    {
+        var options = new DbContextOptionsBuilder<PostgreSqlHrmsDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString("N"))
+            .Options;
+        return new PostgreSqlHrmsDbContext(
+            options,
+            new DatabaseOptions { Mode = "Single", Provider = "PostgreSql" },
+            _currentUser
+        );
     }
 }

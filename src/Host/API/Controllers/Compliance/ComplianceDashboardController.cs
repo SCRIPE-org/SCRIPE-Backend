@@ -1,11 +1,13 @@
 using API.Extensions;
 using Asp.Versioning;
 using AstraFlow.Mediator;
+using Compliance.Application.Common;
 using Compliance.Application.DTOs;
 using Compliance.Application.Queries.Dashboard;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Application.Common;
+using Core.Application.DataExchange;
 using Core.Infrastructure.Architecture;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -45,22 +47,42 @@ public class ComplianceDashboardController(ISender mediator, ICurrentUser curren
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
-    /// <summary>Export a compliance dashboard summary (CSV/XLSX).</summary>
+    /// <summary>Export a compliance dashboard summary (CSV, XLSX, PDF, JSON).</summary>
     [HttpGet("export")]
     [PermissionRequired("compliance_dashboard.export")]
-    [ProducesResponseType(StatusCodes.Status501NotImplemented)]
-    public Task<IActionResult> ExportDashboard(CancellationToken ct)
+    [EnableRateLimiting("export-heavy")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> ExportDashboard(
+        [FromQuery] string format = "csv",
+        [FromQuery] string locale = "en",
+        CancellationToken ct = default
+    )
     {
-        // Dashboard export is a future feature — background PDF generation
-        return Task.FromResult<IActionResult>(
-            StatusCode(
-                StatusCodes.Status501NotImplemented,
-                new ErrorResponse(
-                    StatusCodes.Status501NotImplemented,
-                    "NOT_IMPLEMENTED",
-                    "Dashboard export is not yet available. This feature is planned for a future release."
-                )
-            )
+        var isPlatformCaller = ComplianceTenantScopeHelper.IsPlatformCaller(currentUser);
+        var tenantId = isPlatformCaller
+            ? (Guid?)null
+            : currentUser.EffectiveTenantId ?? currentUser.TenantId ?? Guid.Empty;
+
+        var result = await mediator.Send(
+            new ExportComplianceDashboardQuery(tenantId, format, locale),
+            ct
         );
+        if (!result.IsSuccess)
+        {
+            return this.ErrorResult(result.Error);
+        }
+
+        if (HttpContext?.Items is not null)
+        {
+            HttpContext.Items[FieldLevelSecurityKeys.SelfEnforced] = true;
+        }
+        if (Response?.Headers is not null)
+        {
+            Response.Headers.XContentTypeOptions = "nosniff";
+        }
+
+        return File(result.Value.Content, result.Value.ContentType, result.Value.FileName);
     }
 }

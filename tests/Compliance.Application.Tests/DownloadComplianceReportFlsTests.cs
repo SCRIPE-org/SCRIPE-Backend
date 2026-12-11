@@ -6,14 +6,25 @@ using Compliance.Domain.Entities;
 using Compliance.Domain.Interfaces;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
+using Core.Application.Documents;
+using Core.Infrastructure.DataExchange;
+using Core.Infrastructure.Documents;
+using DataTransfer.Application.Abstractions;
+using DataTransfer.Infrastructure.Services;
+using DocumentFormat.OpenXml;
+using DocumentFormat.OpenXml.Packaging;
+using DocumentFormat.OpenXml.Validation;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
+using CoreDocumentFormat = Core.Application.Documents.DocumentFormat;
 
 namespace Compliance.Application.Tests;
 
 /// <summary>
 /// Verifies that <see cref="DownloadComplianceReportQueryHandler"/> enforces field-level
-/// security (FLS) via <see cref="IRestrictedFieldsResolver"/> across CSV, JSON, TSV (XLSX),
-/// and TXT (PDF) downloads as well as export filenames.
+/// security (FLS) via <see cref="IRestrictedFieldsResolver"/> across genuine CSV (UTF-8 BOM),
+/// JSON, XLSX (OpenXmlValidator-valid), and PDF (QuestPDF) downloads as well as export filenames.
 /// </summary>
 public sealed class DownloadComplianceReportFlsTests
 {
@@ -34,9 +45,97 @@ public sealed class DownloadComplianceReportFlsTests
             IsReady = true,
         };
 
+    private static IDocumentGenerationService CreateDocumentGeneration(
+        out List<ReportDocumentModel> capturedModels
+    )
+    {
+        QuestPdfLicenseInitializer.Configure(new ConfigurationBuilder().Build());
+        DocumentFontRegistry.EnsureInitialized();
+
+        var models = new List<ReportDocumentModel>();
+        capturedModels = models;
+
+        var brandResolver = Substitute.For<IDocumentBrandContextResolver>();
+        brandResolver
+            .ResolveAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<string?>(),
+                Arg.Any<bool>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(ci => DocumentBrandContext.CreateScripeDefault(ci.ArgAt<string?>(1) ?? "en"));
+
+        var innerEngine = new DocumentRenderEngine(
+            new QuestPdfDocumentRenderer(),
+            new SpreadsheetStreamEngine()
+        );
+        var capturingEngine = new CapturingRenderEngine(innerEngine, models);
+
+        var currentUser = Substitute.For<ICurrentUser>();
+        currentUser.IsAuthenticated.Returns(false);
+
+        return new TransactionalDocumentOrchestrator(
+            brandResolver,
+            capturingEngine,
+            Substitute.For<IAuditService>(),
+            currentUser,
+            NullLogger<TransactionalDocumentOrchestrator>.Instance
+        );
+    }
+
+    private sealed class CapturingRenderEngine(
+        IDocumentRenderEngine inner,
+        List<ReportDocumentModel> captured
+    ) : IDocumentRenderEngine
+    {
+        public Task<GeneratedDocumentFile> RenderReportAsync(
+            ReportDocumentModel model,
+            DocumentBrandContext brand,
+            CoreDocumentFormat format,
+            CancellationToken ct = default
+        )
+        {
+            captured.Add(model);
+            return inner.RenderReportAsync(model, brand, format, ct);
+        }
+
+        public Task<GeneratedDocumentFile> RenderTransactionalDocumentAsync(
+            TransactionalDocumentModel model,
+            DocumentBrandContext brand,
+            CoreDocumentFormat format = CoreDocumentFormat.Pdf,
+            CancellationToken ct = default
+        ) => inner.RenderTransactionalDocumentAsync(model, brand, format, ct);
+
+        public Task RenderStyledSpreadsheetAsync(
+            Stream output,
+            CoreDocumentFormat format,
+            string sheetName,
+            IReadOnlyList<Core.Application.DataExchange.DataExchangeColumnDescriptor> columns,
+            IAsyncEnumerable<IReadOnlyDictionary<string, string?>> rows,
+            DocumentBrandContext brand,
+            string? entityKey = null,
+            string? schemaFingerprint = null,
+            IReadOnlyList<ReportKpiCard>? summaryKpis = null,
+            CancellationToken ct = default
+        ) =>
+            inner.RenderStyledSpreadsheetAsync(
+                output,
+                format,
+                sheetName,
+                columns,
+                rows,
+                brand,
+                entityKey,
+                schemaFingerprint,
+                summaryKpis,
+                ct
+            );
+    }
+
     private static (
         DownloadComplianceReportQueryHandler Handler,
-        IRestrictedFieldsResolver Resolver
+        IRestrictedFieldsResolver Resolver,
+        List<ReportDocumentModel> CapturedModels
     ) CreateHandler(bool isSystemProtectedAdmin, params string[] restrictedFields)
     {
         var repo = Substitute.For<IComplianceReportRepository>();
@@ -65,24 +164,35 @@ public sealed class DownloadComplianceReportFlsTests
             .GetRestrictedFieldsAsync("compliance.reports", Arg.Any<CancellationToken>())
             .Returns(new HashSet<string>(StringComparer.OrdinalIgnoreCase));
 
+        var docGen = CreateDocumentGeneration(out var capturedModels);
+
         var handler = new DownloadComplianceReportQueryHandler(
             repo,
             user,
             checker,
             idEnc,
-            resolver
+            resolver,
+            docGen
         );
-        return (handler, resolver);
+        return (handler, resolver, capturedModels);
     }
 
     [Theory]
-    [InlineData("csv")]
-    [InlineData("json")]
-    [InlineData("xlsx")]
-    [InlineData("pdf")]
-    public async Task Handle_RedactsRestrictedFieldsAcrossAllFormatsAndFilename(string format)
+    [InlineData("csv", ".csv", "text/csv")]
+    [InlineData("json", ".json", "application/json")]
+    [InlineData(
+        "xlsx",
+        ".xlsx",
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    )]
+    [InlineData("pdf", ".pdf", "application/pdf")]
+    public async Task Handle_RedactsRestrictedFieldsAcrossAllFormatsAndFilename(
+        string format,
+        string expectedExt,
+        string expectedMimePrefix
+    )
     {
-        var (handler, _) = CreateHandler(
+        var (handler, _, capturedModels) = CreateHandler(
             isSystemProtectedAdmin: false,
             "title",
             "regulation",
@@ -97,21 +207,55 @@ public sealed class DownloadComplianceReportFlsTests
         );
 
         result.IsSuccess.Should().BeTrue();
-        var body = Encoding.UTF8.GetString(result.Value.Content);
-        body.Should().NotContain("Confidential Q4 Audit");
-        body.Should().NotContain("GDPR-EU");
-        body.Should().NotContain("enc-tenant-secret-42");
-        body.Should().NotContain("SecretAuditType");
-        body.Should().NotContain("2026-01-01");
+        result.Value.FileName.Should().EndWith(expectedExt);
         result.Value.FileName.Should().NotContain("SecretAuditType");
-        // Non-restricted field remains intact
-        body.Should().Contain("2026-03-31");
+        result.Value.ContentType.Should().Contain(expectedMimePrefix);
+
+        if (format is "csv" or "json")
+        {
+            var body = Encoding.UTF8.GetString(result.Value.Content);
+            body.Should().NotContain("Confidential Q4 Audit");
+            body.Should().NotContain("GDPR-EU");
+            body.Should().NotContain("enc-tenant-secret-42");
+            body.Should().NotContain("SecretAuditType");
+            body.Should().NotContain("2026-01-01");
+            body.Should().Contain("2026-03-31");
+        }
+        else if (format == "xlsx")
+        {
+            using var ms = new MemoryStream(result.Value.Content);
+            using var doc = SpreadsheetDocument.Open(ms, false);
+            var errors = new OpenXmlValidator(FileFormatVersions.Microsoft365).Validate(doc).ToList();
+            errors.Should().BeEmpty("exported compliance XLSX must pass OpenXmlValidator");
+
+            var serializedModel = JsonSerializer.Serialize(capturedModels.Single());
+            serializedModel.Should().NotContain("Confidential Q4 Audit");
+            serializedModel.Should().NotContain("GDPR-EU");
+            serializedModel.Should().NotContain("enc-tenant-secret-42");
+            serializedModel.Should().NotContain("SecretAuditType");
+            serializedModel.Should().NotContain("2026-01-01");
+            serializedModel.Should().Contain("2026-03-31");
+        }
+        else if (format == "pdf")
+        {
+            Encoding.ASCII.GetString(result.Value.Content, 0, 7).Should().Be("%PDF-1.");
+            result.Value.Content.Length.Should().BeGreaterThan(2000);
+
+            var serializedModel = JsonSerializer.Serialize(capturedModels.Single());
+            serializedModel.Should().Contain("[REDACTED]");
+            serializedModel.Should().NotContain("Confidential Q4 Audit");
+            serializedModel.Should().NotContain("GDPR-EU");
+            serializedModel.Should().NotContain("enc-tenant-secret-42");
+            serializedModel.Should().NotContain("SecretAuditType");
+            serializedModel.Should().NotContain("2026-01-01");
+            serializedModel.Should().Contain("2026-03-31");
+        }
     }
 
     [Fact]
     public async Task Handle_JsonFormat_SetsRestrictedPropertiesToNull()
     {
-        var (handler, _) = CreateHandler(isSystemProtectedAdmin: false, "title", "tenantId");
+        var (handler, _, _) = CreateHandler(isSystemProtectedAdmin: false, "title", "tenantId");
 
         var result = await handler.Handle(
             new DownloadComplianceReportQuery(ReportId, "enc-fallback", "json"),
@@ -126,9 +270,13 @@ public sealed class DownloadComplianceReportFlsTests
     }
 
     [Fact]
-    public async Task Handle_PdfTextFormat_RendersRedactedPlaceholderForRestrictedFields()
+    public async Task Handle_PdfFormat_RendersGenuineQuestPdfWithRedactedPlaceholderForRestrictedFields()
     {
-        var (handler, _) = CreateHandler(isSystemProtectedAdmin: false, "title", "regulation");
+        var (handler, _, capturedModels) = CreateHandler(
+            isSystemProtectedAdmin: false,
+            "title",
+            "regulation"
+        );
 
         var result = await handler.Handle(
             new DownloadComplianceReportQuery(ReportId, "enc-fallback", "pdf"),
@@ -136,16 +284,20 @@ public sealed class DownloadComplianceReportFlsTests
         );
 
         result.IsSuccess.Should().BeTrue();
-        var text = Encoding.UTF8.GetString(result.Value.Content);
-        text.Should().Contain("[REDACTED]");
-        text.Should().NotContain("Confidential Q4 Audit");
-        text.Should().NotContain("GDPR-EU");
+        result.Value.ContentType.Should().Be("application/pdf");
+        result.Value.FileName.Should().EndWith(".pdf");
+        Encoding.ASCII.GetString(result.Value.Content, 0, 7).Should().Be("%PDF-1.");
+
+        var serialized = JsonSerializer.Serialize(capturedModels.Single());
+        serialized.Should().Contain("[REDACTED]");
+        serialized.Should().NotContain("Confidential Q4 Audit");
+        serialized.Should().NotContain("GDPR-EU");
     }
 
     [Fact]
     public async Task Handle_SystemProtectedAdmin_ReceivesUnredactedReportData()
     {
-        var (handler, resolver) = CreateHandler(
+        var (handler, resolver, _) = CreateHandler(
             isSystemProtectedAdmin: true,
             "title",
             "regulation",
@@ -159,7 +311,8 @@ public sealed class DownloadComplianceReportFlsTests
         );
 
         result.IsSuccess.Should().BeTrue();
-        var csv = Encoding.UTF8.GetString(result.Value.Content);
+        result.Value.Content.Take(3).Should().Equal([0xEF, 0xBB, 0xBF]);
+        var csv = Encoding.UTF8.GetString(result.Value.Content, 3, result.Value.Content.Length - 3);
         csv.Should().Contain("Confidential Q4 Audit");
         csv.Should().Contain("GDPR-EU");
         csv.Should().Contain("enc-tenant-secret-42");

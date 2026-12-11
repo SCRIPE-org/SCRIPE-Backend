@@ -2,7 +2,6 @@ using System.Text;
 using System.Text.Json.Nodes;
 using Academy.Application.Abstractions;
 using Academy.Application.Commands;
-using Academy.Application.DataExchange;
 using Academy.Application.DTOs;
 using Academy.Application.Policies;
 using Academy.Application.Queries;
@@ -12,7 +11,9 @@ using Academy.Application.Services;
 using Academy.Domain.Entities;
 using Academy.Domain.Enums;
 using Academy.Domain.Policies;
+using Academy.Infrastructure.DataExchange;
 using Academy.Infrastructure.Persistence;
+using Academy.Infrastructure.Reporting;
 using Academy.Infrastructure.Services;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
@@ -1680,13 +1681,13 @@ public sealed class AcademyConvergenceFlowTests : IDisposable
         metrics.SessionMetrics.TotalCompletedSessions.Should().Be(1);
         metrics.SessionMetrics.AttendanceRatePercent.Should().Be(100.0m);
 
-        // 4. Operational CSV Export (unknown dataset 422, per-dataset PBAC 403, encrypted IDs + CsvFormulaGuard)
+        // 4. Operational Report Dataset Export (unknown dataset 422, per-dataset PBAC 403, encrypted IDs + CsvFormulaGuard)
         var overviewOnlyUser = FakeCurrentUser
             .Authenticated()
             .ForTenant(_tenantId)
             .WithId(_actorUserId)
             .WithPermissions("academy-overview.view", "branches.scope-override");
-        var exportHandlerDenied = new ExportAcademyOperationalDataQueryHandler(
+        var exportProviderDenied = new AcademyOperationalReportDatasetProvider(
             enrollmentRepo,
             offeringRepo,
             programRepo,
@@ -1700,21 +1701,31 @@ public sealed class AcademyConvergenceFlowTests : IDisposable
             AcademyTestDoubles.UnrestrictedFieldsResolver(),
             idEncryption
         );
-        var invalidDatasetRes = await exportHandlerDenied.Handle(
-            new ExportAcademyOperationalDataQuery("payments"),
+        var invalidDatasetRes = await exportProviderDenied.BuildAsync(
+            "payments",
+            branchId: null,
+            programId: null,
+            seasonId: null,
+            locale: "en",
+            format: Core.Application.Documents.DocumentFormat.Csv,
             CancellationToken.None
         );
         invalidDatasetRes.IsFailure.Should().BeTrue();
         invalidDatasetRes.Error.Code.Should().Be("Academy.Export.InvalidDataset");
 
-        var missingDatasetPermRes = await exportHandlerDenied.Handle(
-            new ExportAcademyOperationalDataQuery("athletes"),
+        var missingDatasetPermRes = await exportProviderDenied.BuildAsync(
+            "athletes",
+            branchId: null,
+            programId: null,
+            seasonId: null,
+            locale: "en",
+            format: Core.Application.Documents.DocumentFormat.Csv,
             CancellationToken.None
         );
         missingDatasetPermRes.IsFailure.Should().BeTrue();
         missingDatasetPermRes.Error.Type.Should().Be(ErrorType.Forbidden);
 
-        var exportHandlerFull = new ExportAcademyOperationalDataQueryHandler(
+        var exportProviderFull = new AcademyOperationalReportDatasetProvider(
             enrollmentRepo,
             offeringRepo,
             programRepo,
@@ -1728,12 +1739,27 @@ public sealed class AcademyConvergenceFlowTests : IDisposable
             AcademyTestDoubles.UnrestrictedFieldsResolver(),
             idEncryption
         );
-        var csvRes = await exportHandlerFull.Handle(
-            new ExportAcademyOperationalDataQuery("athletes"),
+        var datasetRes = await exportProviderFull.BuildAsync(
+            "athletes",
+            branchId: null,
+            programId: null,
+            seasonId: null,
+            locale: "en",
+            format: Core.Application.Documents.DocumentFormat.Csv,
             CancellationToken.None
         );
-        csvRes.IsSuccess.Should().BeTrue();
-        var csvText = Encoding.UTF8.GetString(csvRes.Value.CsvBytes);
+        datasetRes.IsSuccess.Should().BeTrue();
+        var renderer = new Core.Infrastructure.Documents.DocumentRenderEngine(
+            new Core.Infrastructure.Documents.QuestPdfDocumentRenderer(),
+            new Core.Infrastructure.DataExchange.SpreadsheetStreamEngine()
+        );
+        var renderedCsv = await renderer.RenderReportAsync(
+            datasetRes.Value,
+            Core.Application.Documents.DocumentBrandContext.CreateScripeDefault(),
+            Core.Application.Documents.DocumentFormat.Csv,
+            CancellationToken.None
+        );
+        var csvText = Encoding.UTF8.GetString(renderedCsv.Content);
         csvText.Should().Contain($"enc-{athlete.Id:N}");
         csvText.Should().NotContain(athlete.Id.ToString());
         csvText.Should().NotContain("\u202E");

@@ -4,11 +4,13 @@ using AstraFlow.Mapper;
 using Compliance.Application.Queries.Dashboard;
 using Compliance.Application.Queries.Dsr;
 using Compliance.Application.Queries.Reports;
+using Compliance.Application.Services;
 using Compliance.Domain.Entities;
 using Compliance.Domain.Interfaces;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Application.Common;
+using Core.Application.Documents;
 using Core.Application.DTOs;
 using Core.Application.Localization;
 using CRM.Application.Abstractions;
@@ -75,7 +77,7 @@ public sealed class ExportAndReportAuthorizationRefusalTests
     {
         var repo = Substitute.For<IAuditLogRepository>();
         var dataScope = Substitute.For<IDataScopeService>();
-        var exportService = Substitute.For<IExportService>();
+        var exportService = Substitute.For<IDocumentGenerationService>();
         var caller = FakeCurrentUser
             .Authenticated()
             .ForTenant(TenantA)
@@ -92,7 +94,10 @@ public sealed class ExportAndReportAuthorizationRefusalTests
             .GetAccessibleTenantIdsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
         await exportService
             .DidNotReceive()
-            .GenerateCsvAsync(Arg.Any<AuditExportData>(), Arg.Any<CancellationToken>());
+            .GenerateReportDocumentAsync(
+                Arg.Any<ReportDocumentRequest>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -100,7 +105,7 @@ public sealed class ExportAndReportAuthorizationRefusalTests
     {
         var repo = Substitute.For<IAuditLogRepository>();
         var dataScope = Substitute.For<IDataScopeService>();
-        var exportService = Substitute.For<IExportService>();
+        var exportService = Substitute.For<IDocumentGenerationService>();
         dataScope
             .GetAccessibleTenantIdsAsync("audit.export", Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<Guid>?>(new List<Guid> { TenantA }));
@@ -112,8 +117,11 @@ public sealed class ExportAndReportAuthorizationRefusalTests
             )
             .Returns(new PagedResult<Core.Domain.Entities.AuditLog>([], 0, 1, 10000));
         exportService
-            .GenerateCsvAsync(Arg.Any<AuditExportData>(), Arg.Any<CancellationToken>())
-            .Returns([1, 2, 3]);
+            .GenerateReportDocumentAsync(
+                Arg.Any<ReportDocumentRequest>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(Result.Success(new GeneratedDocumentFile([1, 2, 3], "text/csv", "audit.csv")));
 
         var caller = FakeCurrentUser
             .Authenticated()
@@ -126,7 +134,10 @@ public sealed class ExportAndReportAuthorizationRefusalTests
         result.IsSuccess.Should().BeTrue();
         await exportService
             .Received(1)
-            .GenerateCsvAsync(Arg.Any<AuditExportData>(), Arg.Any<CancellationToken>());
+            .GenerateReportDocumentAsync(
+                Arg.Any<ReportDocumentRequest>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Theory]
@@ -142,7 +153,7 @@ public sealed class ExportAndReportAuthorizationRefusalTests
     {
         var repo = Substitute.For<IAuditLogRepository>();
         var dataScope = Substitute.For<IDataScopeService>();
-        var exportService = Substitute.For<IExportService>();
+        var exportService = Substitute.For<IDocumentGenerationService>();
         var caller = FakeCurrentUser
             .Authenticated()
             .ForTenant(TenantA)
@@ -164,7 +175,10 @@ public sealed class ExportAndReportAuthorizationRefusalTests
         result.Error.Code.Should().Be(ErrorCodes.Forbidden);
         await exportService
             .DidNotReceive()
-            .GenerateCsvAsync(Arg.Any<AuditExportData>(), Arg.Any<CancellationToken>());
+            .GenerateReportDocumentAsync(
+                Arg.Any<ReportDocumentRequest>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -176,7 +190,7 @@ public sealed class ExportAndReportAuthorizationRefusalTests
     {
         var repo = Substitute.For<IAuditLogRepository>();
         var dataScope = Substitute.For<IDataScopeService>();
-        var exportService = Substitute.For<IExportService>();
+        var exportService = Substitute.For<IDocumentGenerationService>();
         var caller = FakeCurrentUser
             .Authenticated()
             .ForTenant(TenantA)
@@ -198,7 +212,10 @@ public sealed class ExportAndReportAuthorizationRefusalTests
         result.Error.Code.Should().Be(ErrorCodes.Forbidden);
         await exportService
             .DidNotReceive()
-            .GenerateCsvAsync(Arg.Any<AuditExportData>(), Arg.Any<CancellationToken>());
+            .GenerateReportDocumentAsync(
+                Arg.Any<ReportDocumentRequest>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Theory]
@@ -214,7 +231,7 @@ public sealed class ExportAndReportAuthorizationRefusalTests
     {
         var repo = Substitute.For<IAuditLogRepository>();
         var dataScope = Substitute.For<IDataScopeService>();
-        var exportService = Substitute.For<IExportService>();
+        var exportService = Substitute.For<IDocumentGenerationService>();
         var caller = FakeCurrentUser
             .Authenticated()
             .ForTenant(TenantA)
@@ -236,7 +253,10 @@ public sealed class ExportAndReportAuthorizationRefusalTests
         result.Error.Code.Should().Be(ErrorCodes.Forbidden);
         await exportService
             .DidNotReceive()
-            .GenerateCsvAsync(Arg.Any<AuditExportData>(), Arg.Any<CancellationToken>());
+            .GenerateReportDocumentAsync(
+                Arg.Any<ReportDocumentRequest>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     // ── CRM: UpdateOpportunityCommandHandler ────────────────────────────────
@@ -715,7 +735,7 @@ public sealed class ExportAndReportAuthorizationRefusalTests
             repo,
             Substitute.For<IFeatureOverrideRepository>(),
             Substitute.For<ITenantInfoResolver>(),
-            Substitute.For<ISubscriptionExportService>(),
+            Substitute.For<IDocumentGenerationService>(),
             Substitute.For<ICurrencyExchangeService>(),
             new FakeIdEncryptionService(),
             unprivileged
@@ -737,7 +757,7 @@ public sealed class ExportAndReportAuthorizationRefusalTests
             repo,
             Substitute.For<IFeatureOverrideRepository>(),
             Substitute.For<ITenantInfoResolver>(),
-            Substitute.For<ISubscriptionExportService>(),
+            Substitute.For<IDocumentGenerationService>(),
             Substitute.For<ICurrencyExchangeService>(),
             new FakeIdEncryptionService(),
             callerA
@@ -883,6 +903,56 @@ public sealed class ExportAndReportAuthorizationRefusalTests
 
     [Fact]
     [AuthorizationRefusal(
+        typeof(ExportComplianceDashboardQueryHandler),
+        "compliance_dashboard.export permission and platform caller scope gate compliance dashboard export"
+    )]
+    public async Task ExportComplianceDashboard_ShouldRefuse_WhenCallerLacksPermissionOrRequestsForeignTenant()
+    {
+        var datasetBuilder = new ComplianceDashboardDatasetBuilder(
+            Substitute.For<IDataSubjectRequestRepository>(),
+            Substitute.For<IConsentSnapshotRepository>(),
+            Substitute.For<IRegulationProfileRepository>(),
+            new FakeIdEncryptionService(),
+            Substitute.For<ITenantInfoResolver>()
+        );
+        var docGen = Substitute.For<IDocumentGenerationService>();
+
+        var unprivileged = FakeCurrentUser
+            .Authenticated()
+            .ForTenant(TenantA)
+            .WithPermissions("compliance_dashboard.view");
+        var handler = new ExportComplianceDashboardQueryHandler(
+            datasetBuilder,
+            docGen,
+            unprivileged
+        );
+        var res1 = await handler.Handle(
+            new ExportComplianceDashboardQuery(TenantA, "pdf"),
+            CancellationToken.None
+        );
+        res1.IsFailure.Should().BeTrue();
+        res1.Error.Type.Should().Be(ErrorType.Forbidden);
+        res1.Error.Code.Should().Be(ErrorCodes.Forbidden);
+
+        var tenantASuperAdmin = FakeCurrentUser
+            .SuperAdmin()
+            .ForTenant(TenantA)
+            .WithPermissions("compliance_dashboard.export");
+        var crossTenantHandler = new ExportComplianceDashboardQueryHandler(
+            datasetBuilder,
+            docGen,
+            tenantASuperAdmin
+        );
+        var res2 = await crossTenantHandler.Handle(
+            new ExportComplianceDashboardQuery(TenantB, "pdf"),
+            CancellationToken.None
+        );
+        res2.IsFailure.Should().BeTrue();
+        res2.Error.Type.Should().Be(ErrorType.Forbidden);
+    }
+
+    [Fact]
+    [AuthorizationRefusal(
         typeof(GetAllSubscriptionsQueryHandler),
         "subscriptions.view permission and platform context gate global subscriptions list"
     )]
@@ -931,7 +1001,7 @@ public sealed class ExportAndReportAuthorizationRefusalTests
     public async Task ExportSubscriptions_ShouldRefuse_WhenCallerLacksPermissionOrIsTenantScoped()
     {
         var repo = Substitute.For<ISubscriptionRepository>();
-        var exportService = Substitute.For<ISubscriptionExportService>();
+        var exportService = Substitute.For<IDocumentGenerationService>();
         var platformWithoutPerm = FakeCurrentUser.SuperAdmin();
         var missingPermHandler = new ExportSubscriptionsQueryHandler(
             repo,
@@ -968,9 +1038,23 @@ public sealed class ExportAndReportAuthorizationRefusalTests
         res2.IsFailure.Should().BeTrue();
         res2.Error.Type.Should().Be(ErrorType.Forbidden);
         res2.Error.Code.Should().Be(ErrorCodes.Forbidden);
-        await repo.DidNotReceive().GetAllAsync(Arg.Any<CancellationToken>());
+        await repo.DidNotReceive()
+            .GetCommercialSubscriptionsPagedAsync(
+                Arg.Any<string?>(),
+                Arg.Any<string?>(),
+                Arg.Any<string?>(),
+                Arg.Any<DateTime?>(),
+                Arg.Any<DateTime?>(),
+                Arg.Any<int?>(),
+                Arg.Any<int>(),
+                Arg.Any<int>(),
+                Arg.Any<CancellationToken>()
+            );
         await exportService
             .DidNotReceive()
-            .GenerateCsvAsync(Arg.Any<SubscriptionExportData>(), Arg.Any<CancellationToken>());
+            .GenerateReportDocumentAsync(
+                Arg.Any<ReportDocumentRequest>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 }

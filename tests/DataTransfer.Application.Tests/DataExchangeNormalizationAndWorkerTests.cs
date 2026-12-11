@@ -926,6 +926,51 @@ public sealed class DataExchangeNormalizationAndWorkerTests
         var entityTypeRegistry = Substitute.For<IEntityTypeRegistry>();
         entityTypeRegistry.IsRegistered(Arg.Any<string>()).Returns(false);
 
+        var adminInfoResolver = Substitute.For<IAdminInfoResolver>();
+        adminInfoResolver
+            .IsActiveAdminAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(true);
+
+        var adminPermissionCache = Substitute.For<IAdminPermissionCache>();
+        adminPermissionCache
+            .GetPermissionsAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(
+                new HashSet<string>(
+                    currentUser.Permissions.Concat([
+                        "datatransfer.jobs.view",
+                        "datatransfer.jobs.manage",
+                        "test.import",
+                        "test.export",
+                        "test.create",
+                        "test.update",
+                        "test.view",
+                    ]),
+                    StringComparer.OrdinalIgnoreCase
+                )
+            );
+        adminPermissionCache
+            .GetIsSystemProtectedAdminAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(currentUser.IsSystemProtectedAdmin);
+
+        var tenantInfoResolver = Substitute.For<ITenantInfoResolver>();
+        tenantInfoResolver
+            .GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(ci => new TenantBasicInfo(
+                ci.ArgAt<Guid>(0),
+                "Test Tenant",
+                "TEST",
+                IsActive: true,
+                IsSuspended: false
+            ));
+
+        var accountRevocationCache = Substitute.For<IAccountRevocationCache>();
+        accountRevocationCache
+            .IsTokenRevokedAsync(Arg.Any<Guid>(), Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
+            .Returns(false);
+        accountRevocationCache
+            .IsJtiRevokedAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(false);
+
         var orchestrator = new DataExchangeOrchestrator(
             db,
             providers ?? [new RecordingBatchPlayerProvider()],
@@ -939,7 +984,11 @@ public sealed class DataExchangeNormalizationAndWorkerTests
             entityTypeRegistry,
             Substitute.For<IEntityLookupRegistry>(),
             Substitute.For<IAuditService>(),
-            NullLogger<DataExchangeOrchestrator>.Instance
+            NullLogger<DataExchangeOrchestrator>.Instance,
+            adminInfoResolver: adminInfoResolver,
+            adminPermissionCache: adminPermissionCache,
+            tenantInfoResolver: tenantInfoResolver,
+            accountRevocationCache: accountRevocationCache
         );
 
         return (orchestrator, db, effectiveQuota);

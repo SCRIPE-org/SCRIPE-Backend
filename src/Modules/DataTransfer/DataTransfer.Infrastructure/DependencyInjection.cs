@@ -1,4 +1,5 @@
 using Core.Application.Abstractions.Seeding;
+using Core.Application.Documents;
 using Core.Domain.Abstractions;
 using Core.Infrastructure;
 using Core.Infrastructure.Architecture;
@@ -7,12 +8,14 @@ using Core.Infrastructure.Database;
 using Core.Infrastructure.Persistence;
 using DataTransfer.Application;
 using DataTransfer.Application.Abstractions;
+using DataTransfer.Application.Configuration;
 using DataTransfer.Infrastructure.BackgroundJobs;
 using DataTransfer.Infrastructure.Persistence;
 using DataTransfer.Infrastructure.Providers;
 using DataTransfer.Infrastructure.Services;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 namespace DataTransfer.Infrastructure;
 
@@ -33,6 +36,18 @@ public static class DependencyInjection
     {
         // Register Application services (mapping rules)
         services.AddDataTransferApplication();
+
+        // Bind & validate DataTransferOptions
+        services
+            .AddOptions<DataTransferOptions>()
+            .Bind(configuration.GetSection(DataTransferOptions.SectionName));
+        services.AddSingleton<
+            IValidateOptions<DataTransferOptions>,
+            DataTransferOptionsValidator
+        >();
+
+        // OpenTelemetry metrics
+        services.AddSingleton<DataTransferMetrics>();
 
         // Multi-Database Architecture
         services.AddModuleMultiProviderDatabase<
@@ -61,8 +76,15 @@ public static class DependencyInjection
         );
         services.AddHostedService(sp => sp.GetRequiredService<DataTransferImmediateWorker>());
 
-        // Register Data Exchange orchestrator
+        // Register Data Exchange orchestrator (Slice 1)
         services.AddScoped<IDataExchangeOrchestrator, DataExchangeOrchestrator>();
+
+        // Register Reporting & Document Generation services (Slice 2 — strictly non-circular)
+        services.AddScoped<IDocumentBrandContextResolver, DocumentBrandContextResolver>();
+        services.AddScoped<IDocumentGenerationService, TransactionalDocumentOrchestrator>();
+        services.AddScoped<ReportOrchestrator>();
+        services.AddScoped<IReportOrchestrator>(sp => sp.GetRequiredService<ReportOrchestrator>());
+        services.AddScoped<IReportJobRunner>(sp => sp.GetRequiredService<ReportOrchestrator>());
 
         // Register background jobs (IAutoRegisteredJob — auto-discovered by all providers)
         services.AddScoped<DataTransferSoftDeleteCleanupJob>();

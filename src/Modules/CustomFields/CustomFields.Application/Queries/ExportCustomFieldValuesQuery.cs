@@ -1,12 +1,13 @@
 ﻿using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Documents;
 using Core.Application.DTOs;
 
 namespace CustomFields.Application.Queries;
 
 /// <summary>
-/// Exports custom-field STORED VALUES for one entity type as an XLSX workbook — Wave 6 row 6.4's
+/// Exports custom-field STORED VALUES for one entity type as a governed workbook/report (XLSX/PDF/CSV) — Wave 6 row 6.4's
 /// completion. <see cref="ExportCustomFieldDefinitionsQuery"/> exports configuration (what fields
 /// exist); this exports data (what was actually recorded against real records).
 ///
@@ -62,8 +63,14 @@ namespace CustomFields.Application.Queries;
 /// A key registered in <c>IEntityTypeRegistry</c>. Validated, so a typo returns a clear error instead
 /// of an empty workbook that looks like "no values exist".
 /// </param>
-/// <summary>
-/// Represents the ExportCustomFieldValuesQuery type.
-/// </summary>
-public sealed record ExportCustomFieldValuesQuery(string EntityTypeKey)
-    : IQuery<Result<ExportResult>>;
+/// <param name="Locale">Optional caller locale (<c>en</c> or <c>ar</c>).</param>
+/// <param name="Format">Requested document format (defaults to <see cref="DocumentFormat.Xlsx"/>).</param>
+public sealed record ExportCustomFieldValuesQuery(
+    string EntityTypeKey,
+    string Locale = "en",
+    DocumentFormat Format = DocumentFormat.Xlsx
+) : IQuery<Result<ExportResult>>, IRequireFeature
+{
+    /// <inheritdoc />
+    public string RequiredFeatureName => "CustomFields.Enabled";
+}

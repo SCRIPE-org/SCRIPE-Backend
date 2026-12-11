@@ -373,6 +373,41 @@ public sealed class DataExchangeFeatureTests
         var auditService = Substitute.For<IAuditService>();
         var blobStorage = new InMemoryTestBlobStorage();
 
+        var adminInfoResolver = Substitute.For<IAdminInfoResolver>();
+        adminInfoResolver
+            .IsActiveAdminAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(true);
+
+        var adminPermissionCache = Substitute.For<IAdminPermissionCache>();
+        adminPermissionCache
+            .GetPermissionsAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(_ => new HashSet<string>(
+                currentUser.Permissions,
+                StringComparer.OrdinalIgnoreCase
+            ));
+        adminPermissionCache
+            .GetIsSystemProtectedAdminAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(currentUser.IsSystemProtectedAdmin);
+
+        var tenantInfoResolver = Substitute.For<ITenantInfoResolver>();
+        tenantInfoResolver
+            .GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(ci => new TenantBasicInfo(
+                ci.ArgAt<Guid>(0),
+                "Test Tenant",
+                "TEST",
+                IsActive: true,
+                IsSuspended: false
+            ));
+
+        var accountRevocationCache = Substitute.For<IAccountRevocationCache>();
+        accountRevocationCache
+            .IsTokenRevokedAsync(Arg.Any<Guid>(), Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
+            .Returns(false);
+        accountRevocationCache
+            .IsJtiRevokedAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(false);
+
         var orchestrator = new DataExchangeOrchestrator(
             db,
             providers,
@@ -389,7 +424,11 @@ public sealed class DataExchangeFeatureTests
             NullLogger<DataExchangeOrchestrator>.Instance,
             notificationService: null,
             wakeupSignal: null,
-            cancellationRegistry: cancelRegistry
+            cancellationRegistry: cancelRegistry,
+            adminInfoResolver: adminInfoResolver,
+            adminPermissionCache: adminPermissionCache,
+            tenantInfoResolver: tenantInfoResolver,
+            accountRevocationCache: accountRevocationCache
         );
 
         return (orchestrator, db, blobStorage);

@@ -91,8 +91,109 @@ public class DataSubjectRequestRepository(ComplianceDbContext context)
             .Set<DataSubjectRequest>()
             .IgnoreQueryFilters()
             .Where(d =>
-                d.ExportFileUrl != null && d.CompletedAt.HasValue && d.CompletedAt.Value < threshold
+                (d.ExportFileUrl != null || d.ExportDataJson != null)
+                && (
+                    (d.ExportGeneratedAt.HasValue && d.ExportGeneratedAt.Value < threshold)
+                    || (d.CompletedAt.HasValue && d.CompletedAt.Value < threshold)
+                )
             )
+            .ToListAsync(ct);
+    }
+
+    /// <inheritdoc />
+    public async Task<DsrDashboardSummary> GetDashboardSummaryAsync(
+        Guid? tenantId,
+        DateTime utcNow,
+        int recentTake = 10,
+        CancellationToken ct = default
+    )
+    {
+        var boundedTake = Math.Clamp(recentTake, 1, 100);
+        var baseQuery = AsNoTracking()
+            .Where(d => !d.IsDeleted && (!tenantId.HasValue || d.TenantId == tenantId));
+
+        var openQuery = baseQuery.Where(d =>
+            d.Status != DsrStatus.Completed
+            && d.Status != DsrStatus.Cancelled
+            && d.Status != DsrStatus.Rejected
+        );
+
+        var openCount = await openQuery.CountAsync(ct);
+        var pendingCount = await openQuery.CountAsync(d => d.Status == DsrStatus.Pending, ct);
+        var overdueCount = await openQuery.CountAsync(d => d.Deadline < utcNow, ct);
+
+        var completedQuery = baseQuery.Where(d => d.Status == DsrStatus.Completed);
+        var totalCompletedCount = await completedQuery.CountAsync(ct);
+        var completedOnTimeCount = await completedQuery.CountAsync(
+            d => d.CompletedAt.HasValue && d.CompletedAt.Value <= d.Deadline,
+            ct
+        );
+
+        var recentDsrs = await openQuery
+            .OrderByDescending(d => d.CreatedAt)
+            .Take(boundedTake)
+            .Select(d => new DsrDashboardRecentItem(
+                d.Id,
+                d.TenantId,
+                d.SubjectEmail,
+                d.SubjectType,
+                d.RequestType,
+                d.Status,
+                d.RegulationProfile != null ? d.RegulationProfile.Code : string.Empty,
+                d.Deadline,
+                d.CreatedAt,
+                d.CompletedAt
+            ))
+            .ToListAsync(ct);
+
+        return new DsrDashboardSummary(
+            OpenCount: openCount,
+            PendingCount: pendingCount,
+            OverdueCount: overdueCount,
+            TotalCompletedCount: totalCompletedCount,
+            CompletedOnTimeCount: completedOnTimeCount,
+            RecentDsrs: recentDsrs
+        );
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<DsrDashboardRecentItem>> GetReportRowsAsync(
+        Guid? tenantId,
+        DateTime? periodStart,
+        DateTime? periodEnd,
+        Guid? regulationProfileId,
+        int maxRows = 500,
+        CancellationToken ct = default
+    )
+    {
+        var boundedTake = Math.Clamp(maxRows, 1, 50_000);
+        var query = AsNoTracking()
+            .Where(d => !d.IsDeleted && (!tenantId.HasValue || d.TenantId == tenantId));
+
+        if (periodStart.HasValue)
+            query = query.Where(d => d.CreatedAt >= periodStart.Value);
+
+        if (periodEnd.HasValue)
+            query = query.Where(d => d.CreatedAt <= periodEnd.Value);
+
+        if (regulationProfileId.HasValue)
+            query = query.Where(d => d.RegulationProfileId == regulationProfileId.Value);
+
+        return await query
+            .OrderByDescending(d => d.CreatedAt)
+            .Take(boundedTake)
+            .Select(d => new DsrDashboardRecentItem(
+                d.Id,
+                d.TenantId,
+                d.SubjectEmail,
+                d.SubjectType,
+                d.RequestType,
+                d.Status,
+                d.RegulationProfile != null ? d.RegulationProfile.Code : string.Empty,
+                d.Deadline,
+                d.CreatedAt,
+                d.CompletedAt
+            ))
             .ToListAsync(ct);
     }
 

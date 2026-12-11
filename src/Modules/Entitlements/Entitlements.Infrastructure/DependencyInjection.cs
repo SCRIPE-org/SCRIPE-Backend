@@ -3,6 +3,7 @@
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Payment;
 using Core.Application.Abstractions.Seeding;
+using Core.Application.Documents;
 using Core.Domain.Abstractions;
 using Core.Infrastructure;
 using Core.Infrastructure.Architecture;
@@ -19,6 +20,7 @@ using Entitlements.Infrastructure.Persistence;
 using Entitlements.Infrastructure.Persistence.Repositories;
 using Entitlements.Infrastructure.Persistence.Seeding;
 using Entitlements.Infrastructure.Providers;
+using Entitlements.Infrastructure.Reporting;
 using Entitlements.Infrastructure.Services;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Configuration;
@@ -129,7 +131,6 @@ public static class DependencyInjection
             IAnalyticsReportPreferenceRepository,
             AnalyticsReportPreferenceRepository
         >();
-        services.AddScoped<IAnalyticsExportService, AnalyticsExportService>();
 
         // UserFeatureChecker: Scoped — resolves Tier 2 feature access per request.
         // Replaces the Core NoOpUserFeatureChecker when Entitlements module is loaded.
@@ -274,8 +275,12 @@ public static class DependencyInjection
         services.AddScoped<IDowngradeImpactValidator, DowngradeImpactValidator>();
         services.AddScoped<IOverflowPolicyExecutor, OverflowPolicyExecutor>();
 
-        // ── Export Service ──
-        services.AddScoped<ISubscriptionExportService, SubscriptionExportService>();
+        // ── Reporting Dataset Providers ──
+        services.AddScoped<
+            IReportDatasetProvider,
+            EntitlementsSubscriptionsReportDatasetProvider
+        >();
+        services.AddScoped<IReportDatasetProvider, EntitlementsAnalyticsReportDatasetProvider>();
 
         // ── QR Code Service ──
         services.AddSingleton<IQrCodeService, QrCodeService>();

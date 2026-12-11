@@ -142,5 +142,9 @@ public static partial class DependencyInjection
             Core.Application.DataExchange.IEntityDataExchangeProvider,
             UserDataExchangeProvider
         >();
+        services.AddScoped<
+            Core.Application.Documents.IReportDatasetProvider,
+            Identity.Infrastructure.Reporting.IdentityAuditReportDatasetProvider
+        >();
     }
 }

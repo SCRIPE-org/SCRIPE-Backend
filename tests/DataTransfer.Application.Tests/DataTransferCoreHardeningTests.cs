@@ -1019,7 +1019,7 @@ public sealed class DataTransferCoreHardeningTests
             new DataExchangeExportRequestDto("crm.lead"),
             "idem-2"
         );
-        ((IIdempotentCommand)exportCmd).IsResponseCacheable.Should().BeTrue();
+        ((IIdempotentCommand)exportCmd).IsResponseCacheable.Should().BeFalse();
         ((IIdempotentCommand)exportCmd).BypassBusinessTransaction.Should().BeTrue();
 
         (
@@ -1657,6 +1657,40 @@ public sealed class DataTransferCoreHardeningTests
         var effectiveCustomFieldBridge = customFieldBridge
             ?? new NoOpCustomFieldBatchDataExchangeBridge();
 
+        var adminInfoResolver = Substitute.For<IAdminInfoResolver>();
+        adminInfoResolver
+            .IsActiveAdminAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(true);
+
+        var adminPermissionCache = Substitute.For<IAdminPermissionCache>();
+        adminPermissionCache
+            .GetPermissionsAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(
+                new HashSet<string>(currentUser.Permissions, StringComparer.OrdinalIgnoreCase)
+            );
+        adminPermissionCache
+            .GetIsSystemProtectedAdminAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(currentUser.IsSystemProtectedAdmin);
+
+        var tenantInfoResolver = Substitute.For<ITenantInfoResolver>();
+        tenantInfoResolver
+            .GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(ci => new TenantBasicInfo(
+                ci.ArgAt<Guid>(0),
+                "Test Tenant",
+                "TEST",
+                IsActive: true,
+                IsSuspended: false
+            ));
+
+        var accountRevocationCache = Substitute.For<IAccountRevocationCache>();
+        accountRevocationCache
+            .IsTokenRevokedAsync(Arg.Any<Guid>(), Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
+            .Returns(false);
+        accountRevocationCache
+            .IsJtiRevokedAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(false);
+
         var storage = blobStorage ?? new FaultInjectableBlobStorage();
         var orchestrator = new DataExchangeOrchestrator(
             dtDb,
@@ -1671,7 +1705,11 @@ public sealed class DataTransferCoreHardeningTests
             entityTypeRegistry,
             lookupRegistry ?? Substitute.For<IEntityLookupRegistry>(),
             Substitute.For<IAuditService>(),
-            NullLogger<DataExchangeOrchestrator>.Instance
+            NullLogger<DataExchangeOrchestrator>.Instance,
+            adminInfoResolver: adminInfoResolver,
+            adminPermissionCache: adminPermissionCache,
+            tenantInfoResolver: tenantInfoResolver,
+            accountRevocationCache: accountRevocationCache
         );
 
         return (orchestrator, featureChecker, storage);

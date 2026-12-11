@@ -74,6 +74,30 @@ public sealed class RlsElevationScope : IRlsElevationScope
     public IDisposable Begin(RlsElevationReason reason, string justification) =>
         BeginAmbient(reason, justification, _logger);
 
+    /// <inheritdoc />
+    public IDisposable Suppress(string justification) => SuppressAmbient(justification, _logger);
+
+    /// <summary>
+    /// Temporarily restores fail-closed tenant-scoped RLS isolation (<see cref="RlsElevationReason.None"/>)
+    /// inside an elevated async flow. Disposing restores the prior frame.
+    /// </summary>
+    public static IDisposable SuppressAmbient(string justification, ILogger? logger = null)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(justification);
+
+        var trimmedJustification = justification.Trim();
+        var prior = _currentFrame.Value;
+        var next = new ElevationFrame(RlsElevationReason.None, trimmedJustification, prior);
+        _currentFrame.Value = next;
+
+        logger?.LogDebug(
+            "RLS elevation suppressed for tenant-scoped execution: Justification={Justification}",
+            trimmedJustification
+        );
+
+        return new ScopeDisposable(prior);
+    }
+
     /// <summary>
     /// Begins a nested ambient RLS elevation scope without requiring a resolved DI instance.
     /// Prefer injecting <see cref="IRlsElevationScope"/> in application and infrastructure services.

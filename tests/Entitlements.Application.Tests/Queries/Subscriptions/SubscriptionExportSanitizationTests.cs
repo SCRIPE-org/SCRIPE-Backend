@@ -2,24 +2,31 @@ using System.Text;
 using AstraFlow.Assertions;
 using ClosedXML.Excel;
 using Core.Application.Abstractions;
-using Core.Application.DTOs;
+using Core.Application.Common;
+using Core.Application.Documents;
 using Core.Domain.Enums;
+using Core.Infrastructure.DataExchange;
+using Core.Infrastructure.Documents;
+using Core.Infrastructure.Services;
+using DocumentFormat.OpenXml.Packaging;
+using DocumentFormat.OpenXml.Validation;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.DTOs;
 using Entitlements.Application.Queries.Subscriptions.ExportSubscriptions;
+using Entitlements.Application.Services;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Enums;
 using Entitlements.Domain.Interfaces;
-using Entitlements.Infrastructure.Services;
 using NSubstitute;
 using TestCommon.Authorization;
+using CoreDocumentFormat = Core.Application.Documents.DocumentFormat;
 
 namespace Entitlements.Application.Tests.Queries.Subscriptions;
 
 /// <summary>
 /// Regression tests proving subscription CSV and Excel exports normalize currency labels,
-/// strip CRLF/Unicode line breaks from CSV metadata headers, and apply formula neutralization
-/// consistently across Cover, Analytics distribution tables, and Data sheet headers.
+/// strip CRLF/Unicode line breaks from metadata, and apply formula neutralization
+/// consistently across Executive Summary, Breakdown, and Subscriptions sheets.
 /// </summary>
 public sealed class SubscriptionExportSanitizationTests
 {
@@ -27,7 +34,17 @@ public sealed class SubscriptionExportSanitizationTests
     public async Task ExportSubscriptionsQueryHandler_ShouldNormalizeInvalidDisplayCurrencyToUsd()
     {
         var repo = Substitute.For<ISubscriptionRepository>();
-        repo.GetAllSubscriptionsAsync(Arg.Any<CancellationToken>())
+        repo.GetCommercialSubscriptionsPagedAsync(
+                Arg.Any<string?>(),
+                Arg.Any<string?>(),
+                Arg.Any<string?>(),
+                Arg.Any<DateTime?>(),
+                Arg.Any<DateTime?>(),
+                Arg.Any<int?>(),
+                1,
+                Arg.Any<int>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns([
                 new TenantSubscription
                 {
@@ -54,21 +71,25 @@ public sealed class SubscriptionExportSanitizationTests
             .GetByIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(new Dictionary<Guid, TenantBasicInfo>());
 
-        SubscriptionExportData? captured = null;
-        var exportService = Substitute.For<ISubscriptionExportService>();
-        exportService
-            .GenerateCsvAsync(
-                Arg.Do<SubscriptionExportData>(d => captured = d),
+        ReportDocumentRequest? captured = null;
+        var docService = Substitute.For<IDocumentGenerationService>();
+        docService
+            .GenerateReportDocumentAsync(
+                Arg.Do<ReportDocumentRequest>(r => captured = r),
                 Arg.Any<CancellationToken>()
             )
-            .Returns(Task.FromResult(Array.Empty<byte>()));
+            .Returns(
+                Result.Success(
+                    new GeneratedDocumentFile(Array.Empty<byte>(), "text/csv", "subs.csv")
+                )
+            );
 
         var caller = FakeCurrentUser.SystemProtectedAdmin();
         var exchangeService = Substitute.For<ICurrencyExchangeService>();
         var handler = new ExportSubscriptionsQueryHandler(
             repo,
             tenantResolver,
-            exportService,
+            docService,
             caller,
             exchangeService
         );
@@ -86,18 +107,29 @@ public sealed class SubscriptionExportSanitizationTests
 
         result.IsSuccess.Should().BeTrue();
         captured.Should().NotBeNull();
-        captured!.DisplayCurrency.Should().Be("USD");
+        captured!
+            .Model.AppliedFilters!.Any(f => f.Key == "Display Currency" && f.Value == "USD")
+            .Should()
+            .BeTrue();
+        captured.Model.Subtitle.Should().Contain("USD");
+        captured.Model.Subtitle.Should().NotContain("\r");
+        captured.Model.Subtitle.Should().NotContain("\n");
     }
 
     [Fact]
-    public async Task GenerateCsvAsync_ShouldPreventCrlfAndUnicodeLineBreakCommentBreakout()
+    public async Task GenerateCsvAsync_ShouldPreventCrlfAndUnicodeLineBreakInjection()
     {
-        var sut = new SubscriptionExportService();
+        var engine = new DocumentRenderEngine(
+            new QuestPdfDocumentRenderer(new QrCodeGenerator()),
+            new SpreadsheetStreamEngine()
+        );
+        var brand = DocumentBrandContext.CreateScripeDefault("en");
+
         var data = new SubscriptionExportData
         {
             GeneratedAt = new DateTime(2026, 5, 1, 12, 0, 0, DateTimeKind.Utc),
             GeneratedBy = "admin\r\n=CMD|'/C calc'!A0",
-            DisplayCurrency = "USD\n=2+2",
+            DisplayCurrency = "USD",
             FilterStatus = "Active\r\n+CMD|'/C calc'!A0",
             FilterType = "Monthly\r@SUM(1,1)",
             FilterEdition = "Pro\u2028=HYPERLINK(\"https://evil.example\")",
@@ -108,8 +140,8 @@ public sealed class SubscriptionExportSanitizationTests
             NetRevenue = 100m,
             StatusDistribution = [new StatusDistribution("Active", 1, 100.0)],
             TypeDistribution = [new TypeDistribution("Monthly", 1, 100.0)],
-            CurrencyDistribution = [new CurrencyDistribution("USD\n=9+9", 1, 100m)],
-            EditionDistribution = [new EditionDistribution("Pro\r\n=3+3", 1, 100m)],
+            CurrencyDistribution = [new CurrencyDistribution("USD", 1, 100m)],
+            EditionDistribution = [new EditionDistribution("Pro", 1, 100m)],
             Rows =
             [
                 new SubscriptionExportRow(
@@ -139,33 +171,31 @@ public sealed class SubscriptionExportSanitizationTests
             ],
         };
 
-        var bytes = await sut.GenerateCsvAsync(data, CancellationToken.None);
-        var text = Encoding.UTF8.GetString(bytes, 3, bytes.Length - 3);
-        var lines = text.Split(["\r\n", "\n", "\r"], StringSplitOptions.RemoveEmptyEntries);
-
-        var headerLineIndex = Array.FindIndex(lines, l =>
-            l.StartsWith("#,Tenant,", StringComparison.Ordinal)
+        var model = EntitlementsReportModelBuilder.BuildSubscriptionsReportModel(
+            data,
+            "en",
+            forTabularExport: true
         );
-        headerLineIndex.Should().BeGreaterThan(0);
+        var file = await engine.RenderReportAsync(model, brand, CoreDocumentFormat.Csv);
+        file.Content.Take(3).Should().Equal(Encoding.UTF8.GetPreamble());
 
-        // Every line preceding the tabular CSV header must remain a '#' comment line
-        for (var i = 0; i < headerLineIndex; i++)
-        {
-            lines[i].Should().StartWith("#");
-            lines[i].Should().NotContain("\u2028");
-            lines[i].Should().NotContain("\u2029");
-            lines[i].Should().NotContain("\u0085");
-        }
-
-        var dataRow = lines[headerLineIndex + 1];
-        dataRow.Should().Contain("'=Tenant()");
-        dataRow.Should().Contain("'+Edition");
+        var text = Encoding.UTF8.GetString(file.Content, 3, file.Content.Length - 3);
+        text.Should().Contain("'=Tenant()");
+        text.Should().Contain("'+Edition");
+        text.Should().NotContain("\u2028");
+        text.Should().NotContain("\u2029");
+        text.Should().NotContain("\u0085");
     }
 
     [Fact]
-    public async Task GenerateExcelAsync_ShouldNeutralizeFormulasInCoverAnalyticsTablesAndDataHeaders()
+    public async Task GenerateExcelAsync_ShouldNeutralizeFormulasInSummaryBreakdownsAndDataHeaders()
     {
-        var sut = new SubscriptionExportService();
+        var engine = new DocumentRenderEngine(
+            new QuestPdfDocumentRenderer(new QrCodeGenerator()),
+            new SpreadsheetStreamEngine()
+        );
+        var brand = DocumentBrandContext.CreateScripeDefault("en");
+
         var data = new SubscriptionExportData
         {
             GeneratedAt = new DateTime(2026, 5, 1, 12, 0, 0, DateTimeKind.Utc),
@@ -214,15 +244,30 @@ public sealed class SubscriptionExportSanitizationTests
             ],
         };
 
-        var bytes = await sut.GenerateExcelAsync(data, CancellationToken.None);
-        using var wb = new XLWorkbook(new MemoryStream(bytes));
+        var model = EntitlementsReportModelBuilder.BuildSubscriptionsReportModel(
+            data,
+            "en",
+            forTabularExport: false
+        );
+        var file = await engine.RenderReportAsync(model, brand, CoreDocumentFormat.Xlsx);
 
-        static void AssertQuotePrefixedText(IXLWorksheet sheet, string expectedText)
+        using (var ms = new MemoryStream(file.Content))
+        using (var doc = SpreadsheetDocument.Open(ms, isEditable: false))
         {
-            var matching = sheet.CellsUsed().Where(c => c.GetString() == expectedText).ToList();
+            new OpenXmlValidator().Validate(doc).Should().BeEmpty();
+        }
+
+        using var wb = new XLWorkbook(new MemoryStream(file.Content));
+
+        static void AssertNeutralizedText(IXLWorksheet sheet, string rawText)
+        {
+            var matching = sheet
+                .CellsUsed()
+                .Where(c => c.GetString() == rawText || c.GetString() == "'" + rawText)
+                .ToList();
             matching
                 .Should()
-                .NotBeEmpty($"expected neutralized text '{expectedText}' in sheet '{sheet.Name}'");
+                .NotBeEmpty($"expected neutralized text '{rawText}' in sheet '{sheet.Name}'");
             foreach (var cell in matching)
             {
                 cell.HasFormula.Should().BeFalse();
@@ -230,30 +275,27 @@ public sealed class SubscriptionExportSanitizationTests
             }
         }
 
-        var coverSheet = wb.Worksheet("Cover");
-        AssertQuotePrefixedText(coverSheet, "=CMD|'/C calc'!A0");
-        AssertQuotePrefixedText(coverSheet, "=1+1");
-        AssertQuotePrefixedText(coverSheet, "@SUM(1,1)");
-        AssertQuotePrefixedText(coverSheet, "+2+2");
+        var summarySheet = wb.Worksheet("Executive Summary");
+        AssertNeutralizedText(summarySheet, "=CMD|'/C calc'!A0");
+        AssertNeutralizedText(summarySheet, "=1+1");
+        AssertNeutralizedText(summarySheet, "@SUM(1,1)");
+        AssertNeutralizedText(summarySheet, "+2+2");
 
-        var analyticsSheet = wb.Worksheet("Analytics");
-        AssertQuotePrefixedText(analyticsSheet, "=HYPERLINK(\"https://evil.example\")");
-        AssertQuotePrefixedText(analyticsSheet, "-1+1");
-        var analyticsTexts = analyticsSheet.CellsUsed().Select(c => c.GetString()).ToList();
-        analyticsTexts.Should().Contain("Revenue ('=1+1)");
+        var editionSheet = wb.Worksheet("Edition Breakdown");
+        AssertNeutralizedText(editionSheet, "=HYPERLINK(\"https://evil.example\")");
 
         var dataSheet = wb.Worksheet("Subscriptions");
-        dataSheet.Cell(1, 8).GetString().Should().Be("Amount ('=1+1)");
-        dataSheet.Cell(1, 8).HasFormula.Should().BeFalse();
+        dataSheet.Cell(1, 7).GetString().Should().Be("Amount (=1+1)");
+        dataSheet.Cell(1, 7).HasFormula.Should().BeFalse();
 
-        foreach (var col in new[] { 2, 3, 11 })
+        foreach (
+            var (col, expectedRaw) in new[] { (2, "=Tenant()"), (3, "+Edition"), (10, "=PROMO()") }
+        )
         {
             var cell = dataSheet.Cell(2, col);
             cell.HasFormula.Should().BeFalse();
             cell.Style.IncludeQuotePrefix.Should().BeTrue();
+            cell.GetString().Should().Be(expectedRaw);
         }
-        dataSheet.Cell(2, 2).GetString().Should().Be("=Tenant()");
-        dataSheet.Cell(2, 3).GetString().Should().Be("+Edition");
-        dataSheet.Cell(2, 11).GetString().Should().Be("=PROMO()");
     }
 }

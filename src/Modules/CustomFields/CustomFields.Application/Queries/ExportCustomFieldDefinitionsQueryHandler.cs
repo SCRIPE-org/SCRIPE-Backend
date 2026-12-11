@@ -1,84 +1,50 @@
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Documents;
 using Core.Application.DTOs;
 using Core.Application.Localization;
 using CustomFields.Application.Abstractions;
+using CustomFields.Application.Services;
 using CustomFields.Domain.Entities;
 using CustomFields.Domain.Interfaces;
+using CoreDocumentFormat = Core.Application.Documents.DocumentFormat;
 
 namespace CustomFields.Application.Queries;
 
 /// <summary>
 /// Handler for <see cref="ExportCustomFieldDefinitionsQuery"/> — Wave 6 row 6.4.
-///
-/// FIELD-LEVEL SECURITY IS APPLIED HERE, AND IT HAS TO BE
-/// -----------------------------------------------------
-/// <c>FieldProjectionMiddleware</c> enforces field restrictions by parsing a JSON response body and
-/// deleting keys. It gates on <c>Content-Type: application/json</c>, so <b>no file response in this
-/// product gets field-level security</b> — and it cannot: you do not delete a column from a
-/// spreadsheet by editing text. That gap is recorded as finding F-4, and the middleware now throws
-/// outside Production for any file endpoint that is not on its frozen inventory.
-///
-/// So this handler resolves restricted keys itself and OMITS those definitions, mirroring
-/// <c>GetEntityCustomFieldValuesQueryHandler</c>. An exporter that skipped this would be a
-/// read-around for every field restriction an admin has configured: the field is hidden in the UI and
-/// present in the spreadsheet.
-///
-/// Restrictions are resolved PER ENTITY TYPE, because <c>ICustomFieldRestrictionResolver</c> keys on
-/// the OWNER entity type's permission resource — never on the literal "custom-fields". Resolving once
-/// for the whole export would apply one entity type's restrictions to all of them.
-///
-/// WHY THERE IS NO IDataScopeService CALL HERE, UNLIKE ROW 6.6
-/// ----------------------------------------------------------
-/// Deliberate, and the contrast is worth stating because the two rows look similar. Row 6.6 reads
-/// <c>AuditLog</c> rows, which live in another module's table with no ambient CustomFields tenant
-/// filter — so it must resolve an accessible-tenant set explicitly. Definitions are read through the
-/// module's own repository, where <c>BaseDbContext</c>'s ambient filter already applies
-/// <c>TenantId == null || TenantId == CurrentTenantId</c>, and a drill-down via
-/// <c>X-Tenant-Context</c> already moves <c>CurrentTenantId</c>. Layering a second scoping mechanism
-/// on top could only either agree with the first (redundant) or disagree with it (a cross-tenant
-/// bug), so it is not layered.
-///
-/// IsExportable IS REPORTED, NEVER USED AS A FILTER
-/// ------------------------------------------------
-/// It means "values of this field are included in export" — a statement about VALUES. This is a
-/// metadata export, so filtering on it would hide the definitions of exactly the fields an admin most
-/// wants to audit, and would be curation masquerading as authorization. The column is emitted so the
-/// setting is visible; the row is never dropped for it.
+/// Delegates rendering/branding to DataTransfer (<see cref="IDocumentGenerationService"/>)
+/// after resolving Tier-1 FLS restrictions per owner entity type.
 /// </summary>
 public sealed class ExportCustomFieldDefinitionsQueryHandler
-    : IRequestHandler<ExportCustomFieldDefinitionsQuery, Result<ExportResult>>
+    : IRequestHandler<ExportCustomFieldDefinitionsQuery, Result<ExportResult>>,
+        ICustomFieldDefinitionsReportDatasetBuilder
 {
-    /// <summary>
-    /// Matches <c>ExportAuditLogsQueryHandler.MaxExportRows</c>. An uncapped export is a cheap way to
-    /// build an arbitrarily large workbook in memory, and ClosedXML has to hold the whole package
-    /// before it can emit a byte.
-    /// </summary>
     private const int MaxExportRows = 10_000;
-
-    private const string XlsxContentType =
-        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
     private readonly ICustomFieldRepository _fields;
     private readonly IEntityTypeRegistry _entityTypes;
     private readonly ICustomFieldRestrictionResolver _restrictions;
-    private readonly ICustomFieldDefinitionExportService _exporter;
+    private readonly IDocumentGenerationService _documentGeneration;
     private readonly ILocalizer _l;
+    private readonly ICurrentUser? _currentUser;
 
     public ExportCustomFieldDefinitionsQueryHandler(
         ICustomFieldRepository fields,
         IEntityTypeRegistry entityTypes,
         ICustomFieldRestrictionResolver restrictions,
-        ICustomFieldDefinitionExportService exporter,
-        ILocalizer localizer
+        IDocumentGenerationService documentGeneration,
+        ILocalizer localizer,
+        ICurrentUser? currentUser = null
     )
     {
         _fields = fields;
         _entityTypes = entityTypes;
         _restrictions = restrictions;
-        _exporter = exporter;
+        _documentGeneration = documentGeneration;
         _l = localizer;
+        _currentUser = currentUser;
     }
 
     public async Task<Result<ExportResult>> Handle(
@@ -86,39 +52,74 @@ public sealed class ExportCustomFieldDefinitionsQueryHandler
         CancellationToken ct
     )
     {
-        // Validated rather than allowed to return an empty workbook. An unregistered key naturally
-        // matches no row, so without this a typo produces a plausible "this entity type has no
-        // custom fields" -- the same false-negative shape every other handler in this module guards
-        // against.
-        if (
-            !string.IsNullOrEmpty(request.EntityTypeKey)
-            && !_entityTypes.IsRegistered(request.EntityTypeKey)
-        )
+        var modelResult = await BuildDefinitionsDatasetAsync(
+            request.EntityTypeKey,
+            request.Locale,
+            request.Format,
+            ct
+        );
+        if (modelResult.IsFailure)
+            return modelResult.Error;
+
+        var ext = request.Format switch
+        {
+            CoreDocumentFormat.Pdf => "pdf",
+            CoreDocumentFormat.Csv => "csv",
+            _ => "xlsx",
+        };
+        var fileName = string.IsNullOrEmpty(request.EntityTypeKey)
+            ? $"custom-field-definitions-{DateTime.UtcNow:yyyyMMdd-HHmmss}.{ext}"
+            : $"custom-field-definitions-{Sanitize(request.EntityTypeKey)}-{DateTime.UtcNow:yyyyMMdd-HHmmss}.{ext}";
+
+        var tenantId = _currentUser?.EffectiveTenantId ?? _currentUser?.TenantId ?? Guid.Empty;
+        var rendered = await _documentGeneration.GenerateReportDocumentAsync(
+            new ReportDocumentRequest(
+                TenantId: tenantId,
+                Locale: request.Locale,
+                Model: modelResult.Value,
+                Format: request.Format,
+                FileNameOverride: fileName,
+                PreferTenantBranding: true
+            ),
+            ct
+        );
+        if (rendered.IsFailure)
+            return rendered.Error;
+
+        return Result<ExportResult>.Success(
+            new ExportResult(
+                rendered.Value.Content,
+                rendered.Value.ContentType,
+                rendered.Value.FileName
+            )
+        );
+    }
+
+    public async Task<Result<ReportDocumentModel>> BuildDefinitionsDatasetAsync(
+        string? entityTypeKey,
+        string locale,
+        CoreDocumentFormat format,
+        CancellationToken ct = default
+    )
+    {
+        if (!string.IsNullOrEmpty(entityTypeKey) && !_entityTypes.IsRegistered(entityTypeKey))
         {
             return Error.Validation(
                 ErrorCodes.InvalidFormat,
-                _l["customFields.unknownEntityType", new { key = request.EntityTypeKey }]
+                _l["customFields.unknownEntityType", new { key = entityTypeKey }]
             );
         }
 
-        // Tenant scoping comes from the ambient filter on this read -- see the type doc for why no
-        // second mechanism is layered on. MaxExportRows + 1 so an over-cap export can be REFUSED
-        // rather than silently truncated.
         var (definitions, _) = await _fields.GetPagedAsync(
             page: 1,
             pageSize: MaxExportRows + 1,
             search: null,
-            entityTypeKey: string.IsNullOrEmpty(request.EntityTypeKey)
-                ? null
-                : request.EntityTypeKey,
+            entityTypeKey: string.IsNullOrEmpty(entityTypeKey) ? null : entityTypeKey,
             ct
         );
 
         if (definitions.Count > MaxExportRows)
         {
-            // Refused, not truncated. A spreadsheet that silently stops at row 10,000 reads as a
-            // complete answer, and an admin auditing their field configuration would have no way to
-            // tell. Naming the cap tells them to narrow by entity type.
             return Error.Validation(
                 ErrorCodes.Range,
                 _l["customFields.export.tooManyRows", new { max = MaxExportRows }]
@@ -126,14 +127,19 @@ public sealed class ExportCustomFieldDefinitionsQueryHandler
         }
 
         var visible = FilterRestricted(definitions);
+        var actorDisplay = !string.IsNullOrWhiteSpace(_currentUser?.Username)
+            ? _currentUser!.Username
+            : _currentUser?.GetClaim("email");
 
-        var fileName = string.IsNullOrEmpty(request.EntityTypeKey)
-            ? $"custom-field-definitions-{DateTime.UtcNow:yyyyMMdd-HHmmss}.xlsx"
-            : $"custom-field-definitions-{Sanitize(request.EntityTypeKey)}-{DateTime.UtcNow:yyyyMMdd-HHmmss}.xlsx";
-
-        var bytes = _exporter.BuildWorkbook(visible);
-
-        return Result<ExportResult>.Success(new ExportResult(bytes, XlsxContentType, fileName));
+        return Result.Success(
+            CustomFieldsReportModelBuilder.BuildDefinitionsModel(
+                visible,
+                entityTypeKey,
+                locale,
+                actorDisplay,
+                format
+            )
+        );
     }
 
     /// <summary>

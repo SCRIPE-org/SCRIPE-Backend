@@ -1965,81 +1965,143 @@ public sealed class AcademyWireIdAndEndpointSecurityTests
 
         host.CustomHandler = req =>
         {
-            if (req is GetAcademyFeesReceivablesQuery)
+            if (req is ExportAcademyFeesReceivablesQuery)
             {
-                return Result.Success(
-                    new AcademyFeesReceivablesResponse(
-                        Items:
-                        [
-                            new AcademyFeeReceivableItemDto(
-                                EnrollmentId: enrollmentId,
-                                AthleteId: athleteId,
-                                AthleteNameEn: "Secret Athlete Name",
-                                AthleteNameAr: "اسم رياضي سري",
-                                OfferingId: offeringId,
-                                OfferingNameEn: "\u202E=CMD|'/C calc'!A0",
-                                OfferingNameAr: "تدريب",
-                                ProgramId: programId,
-                                ProgramNameEn: "+1+1",
-                                BranchId: branchId,
-                                EnrollmentDate: new DateOnly(2026, 10, 1),
-                                EnrollmentStatus: "Active",
-                                BillingStatus: "PartiallyPaid",
-                                QuoteAmount: 1000m,
-                                PriceCurrency: "EGP",
-                                FinanceInvoiceReference: "INV-SECRET-99",
-                                FinanceInvoiceStatus: "Issued",
-                                TotalInvoicedAmount: 1000m,
-                                PaidAmount: 555.55m,
-                                OutstandingAmount: 444.45m,
-                                IssuedAtUtc: DateTime.UtcNow,
-                                DueAtUtc: DateTime.UtcNow.AddDays(5),
-                                IsOverdue: false,
-                                DaysOverdue: 0,
-                                PayerPartyId: null,
-                                Notes: "@SUM(1,1)",
-                                Allocations: [],
-                                ProgramNameAr: "برنامج"
-                            ),
-                            new AcademyFeeReceivableItemDto(
-                                EnrollmentId: Guid.NewGuid(),
-                                AthleteId: athleteId,
-                                AthleteNameEn: "Secret Two",
-                                AthleteNameAr: "ثاني",
-                                OfferingId: offeringId,
-                                OfferingNameEn: "-2+3",
-                                OfferingNameAr: "تدريب",
-                                ProgramId: programId,
-                                ProgramNameEn: "@SUM(1,1)",
-                                BranchId: branchId,
-                                EnrollmentDate: new DateOnly(2026, 10, 2),
-                                EnrollmentStatus: "Active",
-                                BillingStatus: "Unbilled",
-                                QuoteAmount: 500m,
-                                PriceCurrency: "EGP",
-                                FinanceInvoiceReference: null,
-                                FinanceInvoiceStatus: null,
-                                TotalInvoicedAmount: 0m,
-                                PaidAmount: 0m,
-                                OutstandingAmount: 0m,
-                                IssuedAtUtc: null,
-                                DueAtUtc: null,
-                                IsOverdue: false,
-                                DaysOverdue: 0,
-                                PayerPartyId: null,
-                                Notes: null,
-                                Allocations: [],
-                                ProgramNameAr: "برنامج"
-                            ),
-                        ],
-                        Summaries: [],
-                        TotalCount: 2,
-                        Page: 1,
-                        PageSize: 100,
-                        AsOfUtc: DateTime.UtcNow,
-                        BlockedCapabilities: []
-                    )
+                var feesResponse = new AcademyFeesReceivablesResponse(
+                    Items:
+                    [
+                        new AcademyFeeReceivableItemDto(
+                            EnrollmentId: enrollmentId,
+                            AthleteId: athleteId,
+                            AthleteNameEn: "Secret Athlete Name",
+                            AthleteNameAr: "اسم رياضي سري",
+                            OfferingId: offeringId,
+                            OfferingNameEn: "\u202E=CMD|'/C calc'!A0",
+                            OfferingNameAr: "تدريب",
+                            ProgramId: programId,
+                            ProgramNameEn: "+1+1",
+                            BranchId: branchId,
+                            EnrollmentDate: new DateOnly(2026, 10, 1),
+                            EnrollmentStatus: "Active",
+                            BillingStatus: "PartiallyPaid",
+                            QuoteAmount: 1000m,
+                            PriceCurrency: "EGP",
+                            FinanceInvoiceReference: "INV-SECRET-99",
+                            FinanceInvoiceStatus: "Issued",
+                            TotalInvoicedAmount: 1000m,
+                            PaidAmount: 555.55m,
+                            OutstandingAmount: 444.45m,
+                            IssuedAtUtc: DateTime.UtcNow,
+                            DueAtUtc: DateTime.UtcNow.AddDays(5),
+                            IsOverdue: false,
+                            DaysOverdue: 0,
+                            PayerPartyId: null,
+                            Notes: "@SUM(1,1)",
+                            Allocations: [],
+                            ProgramNameAr: "برنامج"
+                        ),
+                        new AcademyFeeReceivableItemDto(
+                            EnrollmentId: Guid.NewGuid(),
+                            AthleteId: athleteId,
+                            AthleteNameEn: "Secret Two",
+                            AthleteNameAr: "ثاني",
+                            OfferingId: offeringId,
+                            OfferingNameEn: "-2+3",
+                            OfferingNameAr: "تدريب",
+                            ProgramId: programId,
+                            ProgramNameEn: "@SUM(1,1)",
+                            BranchId: branchId,
+                            EnrollmentDate: new DateOnly(2026, 10, 2),
+                            EnrollmentStatus: "Active",
+                            BillingStatus: "Unbilled",
+                            QuoteAmount: 500m,
+                            PriceCurrency: "EGP",
+                            FinanceInvoiceReference: null,
+                            FinanceInvoiceStatus: null,
+                            TotalInvoicedAmount: 0m,
+                            PaidAmount: 0m,
+                            OutstandingAmount: 0m,
+                            IssuedAtUtc: null,
+                            DueAtUtc: null,
+                            IsOverdue: false,
+                            DaysOverdue: 0,
+                            PayerPartyId: null,
+                            Notes: null,
+                            Allocations: [],
+                            ProgramNameAr: "برنامج"
+                        ),
+                    ],
+                    Summaries: [],
+                    TotalCount: 2,
+                    Page: 1,
+                    PageSize: 100,
+                    AsOfUtc: DateTime.UtcNow,
+                    BlockedCapabilities: []
                 );
+
+                var innerSender = Substitute.For<AstraFlow.Mediator.ISender>();
+                innerSender
+                    .Send(Arg.Any<GetAcademyFeesReceivablesQuery>(), Arg.Any<CancellationToken>())
+                    .Returns(Result.Success(feesResponse));
+
+                var currentUserStub = Substitute.For<Core.Application.Abstractions.ICurrentUser>();
+                currentUserStub.Username.Returns("academy-finance-test");
+                currentUserStub.IsSystemProtectedAdmin.Returns(true);
+
+                var flsResolver =
+                    Substitute.For<Core.Application.Abstractions.IRestrictedFieldsResolver>();
+                flsResolver
+                    .GetRestrictedFieldsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+                    .Returns(ci =>
+                        Task.FromResult(
+                            host.RestrictedFieldsByResource.TryGetValue(
+                                ci.Arg<string>(),
+                                out var fields
+                            )
+                                ? new HashSet<string>(fields, StringComparer.OrdinalIgnoreCase)
+                                : new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+                        )
+                    );
+
+                var idEnc = Substitute.For<Core.Application.Abstractions.IIdEncryptionService>();
+                idEnc.Encrypt(Arg.Any<Guid>()).Returns(ci => host.EncryptId(ci.Arg<Guid>()));
+
+                var provider =
+                    new Academy.Infrastructure.Reporting.AcademyFeesReceivableReportDatasetProvider(
+                        innerSender,
+                        currentUserStub,
+                        flsResolver,
+                        idEnc
+                    );
+                var modelRes = provider
+                    .BuildAsync(
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        "en",
+                        Core.Application.Documents.DocumentFormat.Csv,
+                        CancellationToken.None
+                    )
+                    .GetAwaiter()
+                    .GetResult();
+                var renderer = new Core.Infrastructure.Documents.DocumentRenderEngine(
+                    new Core.Infrastructure.Documents.QuestPdfDocumentRenderer(),
+                    new Core.Infrastructure.DataExchange.SpreadsheetStreamEngine()
+                );
+                var rendered = renderer
+                    .RenderReportAsync(
+                        modelRes.Value,
+                        Core.Application.Documents.DocumentBrandContext.CreateScripeDefault(),
+                        Core.Application.Documents.DocumentFormat.Csv,
+                        CancellationToken.None
+                    )
+                    .GetAwaiter()
+                    .GetResult();
+                return Result.Success(rendered);
             }
 
             return null;
@@ -2115,18 +2177,18 @@ public sealed class AcademyWireIdAndEndpointSecurityTests
 
         host.CustomHandler = req =>
         {
-            if (req is ExportAcademyOperationalDataQuery q)
+            if (req is ExportAcademyOperationalReportQuery q)
             {
                 if (string.Equals(q.Dataset, "evil_unknown", StringComparison.OrdinalIgnoreCase))
                 {
-                    return Result.Failure<ExportCsvResultDto>(
+                    return Result.Failure<Core.Application.Documents.GeneratedDocumentFile>(
                         Error.Validation("INVALID_EXPORT_DATASET", "Unsupported export dataset.")
                     );
                 }
 
                 if (string.Equals(q.Dataset, "athletes", StringComparison.OrdinalIgnoreCase))
                 {
-                    return Result.Failure<ExportCsvResultDto>(
+                    return Result.Failure<Core.Application.Documents.GeneratedDocumentFile>(
                         Error.Forbidden(
                             "Missing academy-athletes.view permission for dataset export."
                         )
@@ -2134,13 +2196,12 @@ public sealed class AcademyWireIdAndEndpointSecurityTests
                 }
 
                 return Result.Success(
-                    new ExportCsvResultDto(
+                    new Core.Application.Documents.GeneratedDocumentFile(
                         System.Text.Encoding.UTF8.GetBytes(
                             "EnrollmentId,Notes\n\"tok\",\"'=1+1\"\n"
                         ),
-                        "text/csv",
-                        "enrollments.csv",
-                        1
+                        "text/csv; charset=utf-8",
+                        "enrollments.csv"
                     )
                 );
             }
@@ -3175,12 +3236,11 @@ public sealed class AcademyWireIdAndEndpointSecurityTests
                         new Dictionary<string, string>()
                     )
                 );
-            if (valueType == typeof(ExportCsvResultDto))
-                return new ExportCsvResultDto(
+            if (valueType == typeof(Core.Application.Documents.GeneratedDocumentFile))
+                return new Core.Application.Documents.GeneratedDocumentFile(
                     System.Text.Encoding.UTF8.GetBytes("Id\n"),
                     "text/csv",
-                    "export.csv",
-                    0
+                    "export.csv"
                 );
 
             return null;

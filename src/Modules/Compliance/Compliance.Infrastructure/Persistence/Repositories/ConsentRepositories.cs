@@ -214,4 +214,63 @@ public class ConsentSnapshotRepository(ComplianceDbContext context)
                 && !s.RequiresReConsent
             )
             .ToListAsync(ct);
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<ConsentPurposeSummaryItem>> GetPurposeSummaryAsync(
+        Guid? tenantId,
+        int maxRows = 500,
+        CancellationToken ct = default
+    )
+    {
+        var boundedTake = Math.Clamp(maxRows, 1, 5_000);
+        var buckets = await AsNoTracking()
+            .Where(s => !s.IsDeleted && (!tenantId.HasValue || s.TenantId == tenantId))
+            .GroupBy(s => new
+            {
+                s.PurposeId,
+                s.CurrentAction,
+                s.RequiresReConsent,
+            })
+            .Select(g => new
+            {
+                g.Key.PurposeId,
+                g.Key.CurrentAction,
+                g.Key.RequiresReConsent,
+                Count = g.Count(),
+            })
+            .ToListAsync(ct);
+
+        if (buckets.Count == 0)
+        {
+            return [];
+        }
+
+        var purposeIds = buckets.Select(b => b.PurposeId).Distinct().ToList();
+        var purposes = await context
+            .Set<ConsentPurpose>()
+            .AsNoTracking()
+            .Where(p => purposeIds.Contains(p.Id))
+            .Select(p => new { p.Id, p.Key, p.Name })
+            .ToDictionaryAsync(p => p.Id, ct);
+
+        return buckets
+            .GroupBy(b => b.PurposeId)
+            .Select(g =>
+            {
+                purposes.TryGetValue(g.Key, out var info);
+                return new ConsentPurposeSummaryItem(
+                    PurposeId: g.Key,
+                    PurposeKey: info?.Key ?? g.Key.ToString("N"),
+                    PurposeName: info?.Name ?? string.Empty,
+                    GrantedCount: g.Where(x => x.CurrentAction == ConsentAction.Granted)
+                        .Sum(x => x.Count),
+                    WithdrawnCount: g.Where(x => x.CurrentAction == ConsentAction.Withdrawn)
+                        .Sum(x => x.Count),
+                    RequiresReConsentCount: g.Where(x => x.RequiresReConsent).Sum(x => x.Count)
+                );
+            })
+            .OrderBy(x => x.PurposeKey, StringComparer.OrdinalIgnoreCase)
+            .Take(boundedTake)
+            .ToList();
+    }
 }

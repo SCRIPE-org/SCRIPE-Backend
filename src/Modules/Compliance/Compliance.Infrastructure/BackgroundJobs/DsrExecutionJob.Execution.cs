@@ -1,6 +1,8 @@
 using System.Text.Json;
+using Compliance.Application.Common;
 using Compliance.Domain.Entities;
 using Core.Application.Abstractions.Compliance;
+using Core.Application.Documents;
 using Microsoft.Extensions.Logging;
 using CoreSubjectType = Core.Application.Abstractions.Compliance.SubjectType;
 
@@ -63,8 +65,41 @@ public partial class DsrExecutionJob
 
         if (allOk)
         {
-            dsr.ExportDataJson = JsonSerializer.Serialize(exportData);
-            dsr.ExportFileUrl = $"/api/v1/compliance/dsr/{dsr.Id}/download";
+            if (idEncryption is null)
+            {
+                throw new InvalidOperationException(
+                    "IIdEncryptionService is required to encrypt DSR export bundles and download URLs."
+                );
+            }
+
+            if (artifactStorage is null)
+            {
+                throw new InvalidOperationException(
+                    "IArtifactStorageService is required to store encrypted DSR export bundles."
+                );
+            }
+
+            var serializedPayload = JsonSerializer.Serialize(exportData);
+            var encryptedEnvelope = DsrExportArtifactHelper.EncryptEnvelope(
+                serializedPayload,
+                idEncryption
+            );
+            var blobBytes = DsrExportArtifactHelper.EncodeEnvelopeBytes(encryptedEnvelope);
+            var blobKey = DsrExportArtifactHelper.BuildBlobKey(dsr.TenantId, dsr.Id);
+
+            await using var uploadStream = new MemoryStream(blobBytes, writable: false);
+            await artifactStorage.UploadAsync(
+                DsrExportArtifactHelper.ContainerName,
+                blobKey,
+                uploadStream,
+                "application/octet-stream",
+                ArtifactStorageCategory.Dsr,
+                ct
+            );
+
+            // Never persist unencrypted DSR export payloads in the relational database.
+            dsr.ExportDataJson = null;
+            dsr.ExportFileUrl = $"/api/v1/compliance/dsr/{idEncryption.Encrypt(dsr.Id)}/download";
             dsr.ExportGeneratedAt = DateTime.UtcNow;
         }
 

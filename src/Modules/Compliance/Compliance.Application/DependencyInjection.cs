@@ -25,6 +25,10 @@ public static class DependencyInjection
         services.AddSingleton<IEntityTypeCatalog, ComplianceEntityTypeCatalog>();
         services.AddScoped<IEntityExistenceChecker, ComplianceEntityExistenceChecker>();
 
+        // ── Compliance Report & Dashboard Dataset Builders ───────────────────
+        services.AddScoped<ComplianceDashboardDatasetBuilder>();
+        services.AddScoped<ComplianceReportDatasetBuilder>();
+
         return services;
     }
 

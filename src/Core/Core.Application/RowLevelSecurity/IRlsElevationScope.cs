@@ -32,4 +32,13 @@ public interface IRlsElevationScope
     /// <param name="justification">Human-readable audit justification naming the operation or invariant requiring elevation.</param>
     /// <returns>An <see cref="IDisposable"/> handle that restores the prior elevation state when disposed.</returns>
     IDisposable Begin(RlsElevationReason reason, string justification);
+
+    /// <summary>
+    /// Temporarily restores standard fail-closed tenant-scoped RLS isolation
+    /// (<see cref="RlsElevationReason.None"/>) inside an elevated scope.
+    /// Disposing the returned handle restores the previous scope state.
+    /// </summary>
+    /// <param name="justification">Human-readable audit justification naming the tenant-scoped operation.</param>
+    /// <returns>An <see cref="IDisposable"/> handle that restores the prior elevation state when disposed.</returns>
+    IDisposable Suppress(string justification);
 }

@@ -1,21 +1,30 @@
+using Compliance.Application.Services;
 using Compliance.Domain.Entities;
 using Compliance.Domain.Interfaces;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Documents;
 using Core.Application.Localization;
+using CoreDocumentFormat = Core.Application.Documents.DocumentFormat;
 
 namespace Compliance.Application.Commands.Reports;
 
 /// <summary>
 /// Executes the business operations for processing the <see cref="GenerateComplianceReport"/> command.
-/// Integrates with atomic database tracking changes, and ID parameter decryption checks to validate rules, update records, and persist changes.
+/// Enforces monthly tenant quotas, resolves the target regulation profile, compiles the real
+/// compliance report dataset via <see cref="IDocumentGenerationService"/> when available, and persists
+/// the ready <see cref="ComplianceReport"/> snapshot for multi-format download.
 /// </summary>
 public sealed class GenerateComplianceReportCommandHandler(
     IComplianceReportRepository reportRepo,
     IRegulationProfileRepository regulationRepo,
     IComplianceUnitOfWork uow,
     IIdEncryptionService enc,
-    IFeatureChecker featureChecker
+    IFeatureChecker featureChecker,
+    ComplianceReportDatasetBuilder? datasetBuilder = null,
+    IDocumentGenerationService? documentGeneration = null,
+    ICurrentUser? currentUser = null,
+    IRestrictedFieldsResolver? restrictedFieldsResolver = null
 ) : IRequestHandler<GenerateComplianceReportCommand, Result<string>>
 {
     public async Task<Result<string>> Handle(
@@ -94,6 +103,7 @@ public sealed class GenerateComplianceReportCommandHandler(
             _ => request.ReportType.Replace("_", " "),
         };
 
+        var now = DateTime.UtcNow;
         var report = new ComplianceReport
         {
             Id = Guid.NewGuid(),
@@ -101,11 +111,55 @@ public sealed class GenerateComplianceReportCommandHandler(
             ReportType = request.ReportType,
             Title = reportTypeLabel,
             RegulationProfileId = regulation?.Id,
+            RegulationProfile = regulation,
             PeriodStart = request.PeriodStart,
             PeriodEnd = request.PeriodEnd,
             IsReady = true,
-            GeneratedAt = DateTime.UtcNow,
+            GeneratedAt = now,
         };
+
+        if (datasetBuilder is not null && documentGeneration is not null)
+        {
+            var tenantIdEncrypted = report.TenantId.HasValue
+                ? enc.Encrypt(report.TenantId.Value)
+                : string.Empty;
+            var restrictedFields =
+                await ComplianceReportExportRedactionHelper.ResolveRestrictedFieldsAsync(
+                    restrictedFieldsResolver,
+                    currentUser,
+                    ct
+                );
+            var projected = ComplianceReportExportRedactionHelper.Project(
+                report,
+                tenantIdEncrypted,
+                now,
+                restrictedFields
+            );
+            var model = await datasetBuilder.BuildForReportAsync(
+                report,
+                projected,
+                locale: "en",
+                requestedFormat: CoreDocumentFormat.Pdf,
+                generatedByDisplay: currentUser?.Username,
+                ct: ct
+            );
+            var rendered = await documentGeneration.GenerateReportDocumentAsync(
+                new ReportDocumentRequest(
+                    TenantId: report.TenantId ?? Guid.Empty,
+                    Locale: "en",
+                    Model: model,
+                    Format: CoreDocumentFormat.Pdf
+                ),
+                ct
+            );
+            if (rendered.IsSuccess)
+            {
+                report.FileSizeBytes = rendered.Value.Content.LongLength;
+            }
+        }
+
+        // Keep navigation null prior to EF AddAsync so EF does not attempt to re-insert an existing RegulationProfile.
+        report.RegulationProfile = null;
 
         await reportRepo.AddAsync(report, ct);
         await uow.SaveChangesAsync(ct);

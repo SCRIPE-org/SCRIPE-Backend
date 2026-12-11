@@ -1,6 +1,7 @@
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Seeding;
 using Core.Application.DataExchange;
+using Core.Application.Documents;
 using Core.Domain.Abstractions;
 using Core.Infrastructure;
 using Core.Infrastructure.Architecture;
@@ -17,6 +18,7 @@ using CRM.Infrastructure.Persistence;
 using CRM.Infrastructure.Persistence.Repositories;
 using CRM.Infrastructure.Persistence.Seeding;
 using CRM.Infrastructure.Providers;
+using CRM.Infrastructure.Reporting;
 using CRM.Infrastructure.Services;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -133,6 +135,9 @@ public static class DependencyInjection
         services.AddScoped<IEntityDataExchangeProvider, CrmContactDataExchangeProvider>();
         services.AddScoped<IEntityDataExchangeProvider, CrmOpportunityDataExchangeProvider>();
         services.AddScoped<IEntityDataExchangeProvider, CrmActivityDataExchangeProvider>();
+
+        // Register CRM Executive Reporting dataset providers
+        services.AddScoped<IReportDatasetProvider, CrmCommercialReportDatasetProvider>();
 
         return services;
     }

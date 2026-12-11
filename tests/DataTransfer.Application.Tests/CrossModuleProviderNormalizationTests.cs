@@ -1100,6 +1100,21 @@ public sealed class CrossModuleProviderNormalizationTests
         );
         export.IsSuccess.Should().BeTrue();
 
+        var descResult = await orchestrator.GetEntityDescriptorAsync(entityKey);
+        descResult.IsSuccess.Should().BeTrue();
+        var matchCol = descResult.Value.Descriptor.Columns.First(c =>
+            c.Key.Equals(exportColumnsWithoutId[0], StringComparison.OrdinalIgnoreCase)
+        );
+        var cfCol = descResult.Value.Descriptor.Columns.First(c =>
+            c.Key.Equals("cf:Tier", StringComparison.OrdinalIgnoreCase)
+        );
+        var expectedMatchHeader = !string.IsNullOrWhiteSpace(matchCol.DisplayNameEn)
+            ? matchCol.DisplayNameEn
+            : matchCol.Key;
+        var expectedCfHeader = !string.IsNullOrWhiteSpace(cfCol.DisplayNameEn)
+            ? cfCol.DisplayNameEn
+            : cfCol.Key;
+
         using var ms = new MemoryStream(export.Value.Bytes, writable: false);
         using var wb = new XLWorkbook(ms);
         var ws = wb.Worksheets.First();
@@ -1108,11 +1123,11 @@ public sealed class CrossModuleProviderNormalizationTests
         for (var col = 1; col <= lastCol; col++)
             exportedHeaders.Add(ws.Cell(1, col).GetString());
 
-        exportedHeaders.Should().Contain(exportColumnsWithoutId[0]);
-        exportedHeaders.Should().Contain("cf:Tier");
+        exportedHeaders.Should().Contain(expectedMatchHeader);
+        exportedHeaders.Should().Contain(expectedCfHeader);
 
-        var matchColIdx = exportedHeaders.IndexOf(exportColumnsWithoutId[0]) + 1;
-        var cfColIdx = exportedHeaders.IndexOf("cf:Tier") + 1;
+        var matchColIdx = exportedHeaders.IndexOf(expectedMatchHeader) + 1;
+        var cfColIdx = exportedHeaders.IndexOf(expectedCfHeader) + 1;
         ws.Cell(2, matchColIdx).GetString().Should().Be(expectedMatchKey);
         ws.Cell(2, cfColIdx).GetString().Should().Be(expectedCfValue);
     }

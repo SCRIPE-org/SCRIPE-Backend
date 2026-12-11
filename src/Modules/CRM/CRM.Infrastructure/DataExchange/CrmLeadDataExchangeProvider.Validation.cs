@@ -58,10 +58,7 @@ public sealed partial class CrmLeadDataExchangeProvider
                 !string.IsNullOrWhiteSpace(email)
                 || row.ResolvedLookups.ContainsKey("ExternalKey")
                 || !string.IsNullOrWhiteSpace(row.ExternalKey)
-                || (
-                    CrmDataExchangeHelpers.GetValue(row.Values, "Id") is { } idStr
-                    && Guid.TryParse(idStr, out _)
-                )
+                || CrmDataExchangeHelpers.TryResolveEntityId(row.Values, idEncryption, out _)
             );
 
         if (context.Mode == DataExchangeImportMode.Update && !hasUpdateKey)
@@ -182,6 +179,7 @@ public sealed partial class CrmLeadDataExchangeProvider
             context,
             currentUser,
             visibilityPolicy,
-            restrictedFieldsResolver
+            restrictedFieldsResolver,
+            idEncryption
         );
 }

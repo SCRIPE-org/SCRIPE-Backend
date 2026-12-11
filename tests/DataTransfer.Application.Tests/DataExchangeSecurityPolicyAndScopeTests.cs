@@ -273,9 +273,10 @@ public sealed class DataExchangeSecurityPolicyAndScopeTests
         provider.LastExportQuery.SelectedColumns.Should().NotContain("NationalId");
 
         var csvText = Encoding.UTF8.GetString(exportResult.Value.Bytes);
-        csvText.Should().Contain("FullName");
+        csvText.Should().Contain("Full Name");
         csvText.Should().NotContain("Salary");
         csvText.Should().NotContain("NationalId");
+        csvText.Should().NotContain("National ID");
     }
 
     private static (
