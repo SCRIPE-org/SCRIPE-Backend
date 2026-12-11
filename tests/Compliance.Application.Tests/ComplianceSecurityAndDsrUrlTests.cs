@@ -1,5 +1,6 @@
 using AstraFlow.Assertions;
 using Compliance.Application.Abstractions;
+using Compliance.Application.Common;
 using Compliance.Application.Queries.Dashboard;
 using Compliance.Application.Queries.Dsr;
 using Compliance.Application.Queries.Reports;
@@ -9,6 +10,7 @@ using Compliance.Domain.Interfaces;
 using Compliance.Infrastructure.BackgroundJobs;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Compliance;
+using Core.Application.Documents;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using CoreSubjectType = Core.Application.Abstractions.Compliance.SubjectType;
@@ -18,8 +20,8 @@ namespace Compliance.Application.Tests;
 
 /// <summary>
 /// Regression tests verifying Compliance feature-gating contracts (<see cref="IRequireFeature"/>),
-/// encrypted DSR export URL generation without raw <see cref="Guid"/> leaks, and encrypted
-/// DSR export download filenames.
+/// encrypted DSR export URL generation without raw <see cref="Guid"/> leaks, encrypted artifact
+/// storage offloading, and encrypted DSR export download filenames.
 /// </summary>
 public sealed class ComplianceSecurityAndDsrUrlTests
 {
@@ -60,7 +62,7 @@ public sealed class ComplianceSecurityAndDsrUrlTests
             .Returns(
                 new UserDataExportSection(
                     "Identity",
-                    new Dictionary<string, object> { ["email"] = "athlete@club.test" }
+                    new Dictionary<string, object?> { ["email"] = "athlete@club.test" }
                 )
             );
 
@@ -71,6 +73,19 @@ public sealed class ComplianceSecurityAndDsrUrlTests
 
         var idEnc = Substitute.For<IIdEncryptionService>();
         idEnc.Encrypt(dsrId).Returns("enc-dsr-token-99");
+        idEnc.EncryptString(Arg.Any<string>()).Returns("ciphertext-dsr-bundle");
+
+        var artifactStorage = Substitute.For<IArtifactStorageService>();
+        artifactStorage
+            .UploadAsync(
+                DsrExportArtifactHelper.ContainerName,
+                Arg.Any<string>(),
+                Arg.Any<Stream>(),
+                "application/octet-stream",
+                ArtifactStorageCategory.Dsr,
+                Arg.Any<CancellationToken>()
+            )
+            .Returns("local://compliance-dsr/blob");
 
         var job = new DsrExecutionJob(
             dsrRepo,
@@ -81,14 +96,26 @@ public sealed class ComplianceSecurityAndDsrUrlTests
             ownershipVerifier,
             Substitute.For<IComplianceUnitOfWork>(),
             NullLogger<DsrExecutionJob>.Instance,
-            idEnc
+            idEnc,
+            artifactStorage
         );
 
         await job.ExecuteAsync(CancellationToken.None);
 
         dsr.Status.Should().Be(DsrStatus.Completed);
+        dsr.ExportDataJson.Should().BeNull();
         dsr.ExportFileUrl.Should().Be("/api/v1/compliance/dsr/enc-dsr-token-99/download");
         dsr.ExportFileUrl.Should().NotContain(dsrId.ToString());
+        await artifactStorage
+            .Received(1)
+            .UploadAsync(
+                DsrExportArtifactHelper.ContainerName,
+                DsrExportArtifactHelper.BuildBlobKey(tenantId, dsrId),
+                Arg.Any<Stream>(),
+                "application/octet-stream",
+                ArtifactStorageCategory.Dsr,
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -118,6 +145,7 @@ public sealed class ComplianceSecurityAndDsrUrlTests
         user.EffectiveTenantId.Returns(tenantId);
         user.ClaimTenantId.Returns(tenantId);
         user.TenantId.Returns(tenantId);
+        user.HasPermission("compliance_dsr.view").Returns(true);
 
         var idEnc = Substitute.For<IIdEncryptionService>();
         idEnc.Encrypt(dsrId).Returns("enc-dsr-token-99");
@@ -139,6 +167,7 @@ public sealed class ComplianceSecurityAndDsrUrlTests
         var downloadReport = new DownloadComplianceReportQuery(Guid.NewGuid(), "enc-t", "csv");
         var downloadDsr = new GetDsrExportDownloadQuery(Guid.NewGuid(), Guid.NewGuid());
         var dashboard = new GetComplianceDashboardQuery(Guid.NewGuid());
+        var dashboardExport = new ExportComplianceDashboardQuery(Guid.NewGuid(), "pdf");
 
         downloadReport.Should().BeAssignableTo<IRequireFeature>();
         ((IRequireFeature)downloadReport).RequiredFeatureName.Should().Be("Compliance.Enabled");
@@ -148,5 +177,8 @@ public sealed class ComplianceSecurityAndDsrUrlTests
 
         dashboard.Should().BeAssignableTo<IRequireFeature>();
         ((IRequireFeature)dashboard).RequiredFeatureName.Should().Be("Compliance.Enabled");
+
+        dashboardExport.Should().BeAssignableTo<IRequireFeature>();
+        ((IRequireFeature)dashboardExport).RequiredFeatureName.Should().Be("Compliance.Enabled");
     }
 }

@@ -1,14 +1,17 @@
 using Core.Application.Abstractions;
+using Core.Application.Documents;
 using Core.Application.Emails;
 using Core.Domain.Enums;
 using Core.Infrastructure.BackgroundJobs;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.DTOs;
+using Entitlements.Application.Services;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using static Core.Application.Emails.ScripeEmailTheme;
+using CoreDocumentFormat = Core.Application.Documents.DocumentFormat;
 
 namespace Entitlements.Infrastructure.BackgroundJobs;
 
@@ -44,7 +47,7 @@ public sealed class AnalyticsReportJob : IAutoRegisteredJob
         var prefRepo =
             scope.ServiceProvider.GetRequiredService<IAnalyticsReportPreferenceRepository>();
         var snapshotRepo = scope.ServiceProvider.GetRequiredService<IAnalyticsSnapshotRepository>();
-        var exportService = scope.ServiceProvider.GetRequiredService<IAnalyticsExportService>();
+        var docService = scope.ServiceProvider.GetRequiredService<IDocumentGenerationService>();
         var emailSender = scope.ServiceProvider.GetRequiredService<IEmailSender>();
         var unitOfWork = scope.ServiceProvider.GetRequiredService<IEntitlementsUnitOfWork>();
         var urlResolver = scope.ServiceProvider.GetRequiredService<ITenantUrlResolver>();
@@ -107,8 +110,29 @@ public sealed class AnalyticsReportJob : IAutoRegisteredJob
                         : [],
                 };
 
-                // Generate PDF
-                var pdfBytes = await exportService.GeneratePdfAsync(exportData, ct);
+                // Generate PDF via canonical DataTransfer document generation
+                var reportModel = EntitlementsReportModelBuilder.BuildAnalyticsReportModel(
+                    exportData,
+                    locale: "en",
+                    forTabularExport: false
+                );
+                var generated = await docService.GenerateReportDocumentAsync(
+                    new ReportDocumentRequest(
+                        TenantId: Guid.Empty,
+                        Locale: "en",
+                        Model: reportModel,
+                        Format: CoreDocumentFormat.Pdf,
+                        FileNameOverride: $"scripe-analytics-{now:yyyyMMdd}.pdf",
+                        PreferTenantBranding: false
+                    ),
+                    ct
+                );
+                if (generated.IsFailure)
+                {
+                    throw new InvalidOperationException(generated.Error.Message);
+                }
+
+                var pdfBytes = generated.Value.Content;
 
                 // Send email
                 var cadenceLabel = pref.Cadence.ToString();

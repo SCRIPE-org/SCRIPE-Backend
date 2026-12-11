@@ -1,3 +1,4 @@
+using Core.Application.Abstractions;
 using Core.Application.DataExchange;
 using CRM.Domain.Entities;
 using CRM.Domain.Enums;
@@ -14,6 +15,7 @@ internal static partial class CrmLeadImportChunkExecutor
         DataExchangeExecutionContext context,
         Dictionary<Guid, CrmLead> existingById,
         Dictionary<string, CrmLead> existingByEmail,
+        IIdEncryptionService? idEncryption,
         out DataExchangeRowOutcome? error,
         out string? title,
         out string? email,
@@ -104,9 +106,11 @@ internal static partial class CrmLeadImportChunkExecutor
             )
                 existing = byExt;
             else if (
-                CrmDataExchangeHelpers.GetValue(row.Values, "Id") is { } idStr
-                && Guid.TryParse(idStr, out var rawId)
-                && existingById.TryGetValue(rawId, out var byId)
+                CrmDataExchangeHelpers.TryResolveEntityId(
+                    row.Values,
+                    idEncryption,
+                    out var resolvedId
+                ) && existingById.TryGetValue(resolvedId, out var byId)
             )
                 existing = byId;
         }

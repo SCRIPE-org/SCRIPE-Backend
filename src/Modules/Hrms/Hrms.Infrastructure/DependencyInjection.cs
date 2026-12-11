@@ -1,6 +1,7 @@
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Personnel;
 using Core.Application.Abstractions.Seeding;
+using Core.Application.DataExchange;
 using Core.Domain.Abstractions;
 using Core.Infrastructure;
 using Core.Infrastructure.Architecture;
@@ -11,6 +12,7 @@ using Hrms.Application;
 using Hrms.Application.Abstractions;
 using Hrms.Domain.Interfaces;
 using Hrms.Infrastructure.BackgroundJobs;
+using Hrms.Infrastructure.DataExchange;
 using Hrms.Infrastructure.Persistence;
 using Hrms.Infrastructure.Persistence.Repositories;
 using Hrms.Infrastructure.Providers;
@@ -119,6 +121,10 @@ public static class DependencyInjection
         services.AddSingleton<IModulePermissionProvider, HrmsPermissionProvider>();
         services.AddSingleton<IModuleMenuProvider, HrmsMenuProvider>();
         services.AddSingleton<IModuleFeatureProvider, HrmsFeatureProvider>();
+
+        // Register Data Exchange provider & batch preview service (hrms.attendance)
+        services.AddScoped<IEntityDataExchangeProvider, HrmsAttendanceDataExchangeProvider>();
+        services.AddScoped<IHrmsAttendanceBatchPreviewService, HrmsAttendanceBatchPreviewService>();
 
         return services;
     }

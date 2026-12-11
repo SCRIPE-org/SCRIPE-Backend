@@ -4,14 +4,17 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Seeding;
 using Core.Application.Common;
+using Core.Application.Documents;
 using Core.Application.DTOs;
 using Core.Application.Localization;
 using CustomFields.Application.Abstractions;
+using CustomFields.Application.Services;
 using CustomFields.Application.ValueTypes;
 using CustomFields.Domain.Entities;
 using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
 using Microsoft.Extensions.Options;
+using CoreDocumentFormat = Core.Application.Documents.DocumentFormat;
 
 namespace CustomFields.Application.Queries;
 
@@ -70,16 +73,14 @@ namespace CustomFields.Application.Queries;
 /// as a complete answer.
 /// </summary>
 public sealed partial class ExportCustomFieldValuesQueryHandler
-    : IRequestHandler<ExportCustomFieldValuesQuery, Result<ExportResult>>
+    : IRequestHandler<ExportCustomFieldValuesQuery, Result<ExportResult>>,
+        ICustomFieldValuesReportDatasetBuilder
 {
     /// <summary>
     /// Caps total (owner × visible field) rows in the workbook — see the type doc for why this is a
     /// cell-count cap, not an owner-count cap.
     /// </summary>
     private const int MaxExportRows = 10_000;
-
-    private const string XlsxContentType =
-        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
     private readonly ICustomFieldRepository _definitions;
     private readonly ICustomFieldValueRepository _values;
@@ -94,7 +95,7 @@ public sealed partial class ExportCustomFieldValuesQueryHandler
     private readonly IEnumerable<IModuleFeatureProvider> _featureProviders;
     private readonly IValueTypeHandlerRegistry _registry;
     private readonly ICustomFieldRestrictionResolver _restrictions;
-    private readonly ICustomFieldValueExportService _exporter;
+    private readonly IDocumentGenerationService _documentGeneration;
 
     public ExportCustomFieldValuesQueryHandler(
         ICustomFieldRepository definitions,
@@ -110,7 +111,7 @@ public sealed partial class ExportCustomFieldValuesQueryHandler
         IEnumerable<IModuleFeatureProvider> featureProviders,
         IValueTypeHandlerRegistry registry,
         ICustomFieldRestrictionResolver restrictions,
-        ICustomFieldValueExportService exporter
+        IDocumentGenerationService documentGeneration
     )
     {
         _definitions = definitions;
@@ -126,7 +127,7 @@ public sealed partial class ExportCustomFieldValuesQueryHandler
         _featureProviders = featureProviders;
         _registry = registry;
         _restrictions = restrictions;
-        _exporter = exporter;
+        _documentGeneration = documentGeneration;
     }
 
     /// <summary>
@@ -144,12 +145,61 @@ public sealed partial class ExportCustomFieldValuesQueryHandler
         CancellationToken ct
     )
     {
-        var entityType = _entityTypes.Get(request.EntityTypeKey);
+        var modelResult = await BuildValuesDatasetAsync(
+            request.EntityTypeKey,
+            request.Locale,
+            request.Format,
+            ct
+        );
+        if (modelResult.IsFailure)
+            return modelResult.Error;
+
+        var ext = request.Format switch
+        {
+            CoreDocumentFormat.Pdf => "pdf",
+            CoreDocumentFormat.Csv => "csv",
+            _ => "xlsx",
+        };
+        var fileName =
+            $"custom-field-values-{Sanitize(request.EntityTypeKey)}-{DateTime.UtcNow:yyyyMMdd-HHmmss}.{ext}";
+
+        var tenantId = _currentUser.EffectiveTenantId ?? _currentUser.TenantId ?? Guid.Empty;
+        var rendered = await _documentGeneration.GenerateReportDocumentAsync(
+            new ReportDocumentRequest(
+                TenantId: tenantId,
+                Locale: request.Locale,
+                Model: modelResult.Value,
+                Format: request.Format,
+                FileNameOverride: fileName,
+                PreferTenantBranding: true
+            ),
+            ct
+        );
+        if (rendered.IsFailure)
+            return rendered.Error;
+
+        return Result<ExportResult>.Success(
+            new ExportResult(
+                rendered.Value.Content,
+                rendered.Value.ContentType,
+                rendered.Value.FileName
+            )
+        );
+    }
+
+    public async Task<Result<ReportDocumentModel>> BuildValuesDatasetAsync(
+        string entityTypeKey,
+        string locale,
+        CoreDocumentFormat format,
+        CancellationToken ct = default
+    )
+    {
+        var entityType = _entityTypes.Get(entityTypeKey);
         if (entityType is null)
         {
             return Error.Validation(
                 ErrorCodes.InvalidFormat,
-                _l["customFields.unknownEntityType", new { key = request.EntityTypeKey }]
+                _l["customFields.unknownEntityType", new { key = entityTypeKey }]
             );
         }
 
@@ -175,23 +225,23 @@ public sealed partial class ExportCustomFieldValuesQueryHandler
             .ThenBy(d => d.Key, StringComparer.Ordinal)
             .ToList();
 
-        var fileName =
-            $"custom-field-values-{Sanitize(entityType.Key)}-{DateTime.UtcNow:yyyyMMdd-HHmmss}.xlsx";
+        var actorDisplay = !string.IsNullOrWhiteSpace(_currentUser.Username)
+            ? _currentUser.Username
+            : _currentUser.GetClaim("email");
 
         if (definitions.Count == 0)
         {
-            // No visible fields -- nothing any owner record could show, so there is no reason to pay
-            // for the lookup-registry round trip. Same short-circuit reasoning as
-            // GetBulkEntityCustomFieldValuesQueryHandler's "no columns" branch.
-            return new ExportResult(_exporter.BuildWorkbook([]), XlsxContentType, fileName);
+            return Result.Success(
+                CustomFieldsReportModelBuilder.BuildValuesModel(
+                    [],
+                    entityType.Key,
+                    locale,
+                    actorDisplay,
+                    format
+                )
+            );
         }
 
-        // ── Which records may be named: scoped via IEntityLookupRegistry, page by page ──
-        //
-        // Every owner id below came from a page this caller could already browse in a picker for this
-        // same entity type -- registered, permitted, scope-resolved, tenant- and soft-delete-filtered,
-        // and re-checked row by row. See the query's own doc comment for why this is the SAME machinery
-        // Wave 4/4.2 already uses, not a second rule.
         var ownerItems = new List<EntityLookupItem>();
         var page = 1;
         while (true)
@@ -207,24 +257,14 @@ public sealed partial class ExportCustomFieldValuesQueryHandler
             );
 
             if (pageResult.IsFailure)
-            {
-                // Propagated as-is: Forbidden (scope cannot be expressed, e.g. "own"), UnknownEntityType,
-                // or ModuleDependencyUnavailable (no live provider in this deployment) are all real,
-                // distinct answers the registry already produced -- re-wrapping them here would only
-                // lose information.
                 return pageResult.Error;
-            }
 
             var batch = pageResult.Value.Items;
             if (batch.Count == 0)
-            {
                 break;
-            }
 
             ownerItems.AddRange(batch);
 
-            // Refused, not truncated -- checked incrementally so a caller with an enormous accessible
-            // set is stopped as soon as the cap is crossed, not after every page has been fetched.
             if ((long)ownerItems.Count * definitions.Count > MaxExportRows)
             {
                 return Error.Validation(
@@ -234,14 +274,11 @@ public sealed partial class ExportCustomFieldValuesQueryHandler
             }
 
             if (!pageResult.Value.HasNextPage)
-            {
                 break;
-            }
 
             page++;
         }
 
-        // ── Value source: dual-write cutover, resolved ONCE for the whole export ──
         Dictionary<Guid, Dictionary<Guid, CustomFieldValue>> valuesByOwner = new();
         Dictionary<Guid, Dictionary<Guid, EntityFieldValue>> entityValuesByOwner = new();
 
@@ -301,8 +338,14 @@ public sealed partial class ExportCustomFieldValuesQueryHandler
             valuesByOwner
         );
 
-        var bytes = _exporter.BuildWorkbook(exportRows);
-
-        return new ExportResult(bytes, XlsxContentType, fileName);
+        return Result.Success(
+            CustomFieldsReportModelBuilder.BuildValuesModel(
+                exportRows,
+                entityType.Key,
+                locale,
+                actorDisplay,
+                format
+            )
+        );
     }
 }

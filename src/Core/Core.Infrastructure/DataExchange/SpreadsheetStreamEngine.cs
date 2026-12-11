@@ -2,9 +2,9 @@ using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using System.Text;
-using System.Text.RegularExpressions;
-using ClosedXML.Excel;
 using Core.Application.DataExchange;
+using Core.Application.Documents;
+using Core.Infrastructure.Documents;
 using CsvHelper;
 using CsvHelper.Configuration;
 using DocumentFormat.OpenXml;
@@ -15,13 +15,15 @@ namespace Core.Infrastructure.DataExchange;
 
 /// <summary>
 /// Low-memory forward-only streaming engine for .xlsx (OpenXML SAX Reader/Writer + ClosedXML templates),
-/// .csv, and .tsv spreadsheets. Enforces OWASP guards, @ Text formatting, UTF-8 BOM, and formula neutralization.
+/// .csv, and .tsv spreadsheets. Enforces OWASP guards, @ Text formatting, UTF-8 BOM, formula neutralization,
+/// Nexus styling, and deterministic <c>_scripe_meta</c> round-trip mapping.
 /// </summary>
 public sealed partial class SpreadsheetStreamEngine : ISpreadsheetStreamEngine
 {
     public const int MaxSupportedDataRows = 50_000;
     private const int SamplePreviewRows = 5;
-    private static readonly Regex SafeInternationalPhoneRegex = SafePhoneRegex();
+    private static readonly System.Text.RegularExpressions.Regex SafeInternationalPhoneRegex =
+        SafePhoneRegex();
     private readonly OwaspSpreadsheetSecurityValidator _securityValidator = new();
 
     /// <summary>
@@ -84,30 +86,15 @@ public sealed partial class SpreadsheetStreamEngine : ISpreadsheetStreamEngine
                 );
 
             var sharedStrings = LoadSharedStrings(workbookPart);
-            var sheetDefs = workbookPart.Workbook.Sheets?.Elements<Sheet>() ?? [];
+            var workbookMeta = ReadWorkbookMeta(workbookPart, sharedStrings, ct);
+            templateSchemaFingerprints = workbookMeta.TemplateSchemaFingerprints;
 
+            var sheetDefs = workbookPart.Workbook.Sheets?.Elements<Sheet>() ?? [];
             foreach (var sheet in sheetDefs)
             {
                 ct.ThrowIfCancellationRequested();
                 var name = sheet.Name?.Value ?? "Sheet";
 
-                if (name.Equals("_scripe_meta", StringComparison.OrdinalIgnoreCase))
-                {
-                    if (
-                        !string.IsNullOrWhiteSpace(sheet.Id?.Value)
-                        && workbookPart.GetPartById(sheet.Id.Value) is WorksheetPart metaWsPart
-                    )
-                    {
-                        templateSchemaFingerprints = ReadTemplateSchemaFingerprints(
-                            metaWsPart,
-                            sharedStrings,
-                            ct
-                        );
-                    }
-                    continue;
-                }
-
-                // Ignore other internal metadata/guide sheets if user re-uploads a downloaded multi-tab template
                 if (
                     name.StartsWith("_scripe_", StringComparison.OrdinalIgnoreCase)
                     || name.Equals("Field Guide", StringComparison.OrdinalIgnoreCase)
@@ -124,7 +111,14 @@ public sealed partial class SpreadsheetStreamEngine : ISpreadsheetStreamEngine
                     continue;
                 }
 
-                var meta = await InspectWorksheetPartAsync(name, wsPart, sharedStrings, ct);
+                workbookMeta.SheetMetas.TryGetValue(name, out var sheetMeta);
+                var meta = await InspectWorksheetPartAsync(
+                    name,
+                    wsPart,
+                    sharedStrings,
+                    sheetMeta,
+                    ct
+                );
                 sheets.Add(meta);
             }
         }
@@ -172,9 +166,11 @@ public sealed partial class SpreadsheetStreamEngine : ISpreadsheetStreamEngine
                     ct.ThrowIfCancellationRequested();
                     rowCount++;
                     if (rowCount > MaxSupportedDataRows)
+                    {
                         throw new SpreadsheetValidationException(
                             $"Upload exceeds maximum supported limit of {MaxSupportedDataRows:N0} data rows."
                         );
+                    }
 
                     if (samples.Count < SamplePreviewRows)
                     {
@@ -225,53 +221,72 @@ public sealed partial class SpreadsheetStreamEngine : ISpreadsheetStreamEngine
                 );
 
             var sharedStrings = LoadSharedStrings(workbookPart);
+            var workbookMeta = ReadWorkbookMeta(workbookPart, sharedStrings, ct);
             var targetSheet = FindTargetSheet(workbookPart, sheetName);
             if (targetSheet?.Id?.Value is null)
+            {
                 yield break;
+            }
 
             if (workbookPart.GetPartById(targetSheet.Id.Value) is not WorksheetPart wsPart)
+            {
                 yield break;
+            }
 
             var effectiveName = targetSheet.Name?.Value ?? sheetName ?? "Data";
+            workbookMeta.SheetMetas.TryGetValue(effectiveName, out var sheetMeta);
+            var targetHeaderRow = sheetMeta?.HeaderRowIndex ?? 1;
+
             using var reader = OpenXmlReader.Create(wsPart);
             var columnHeaders = new Dictionary<int, string>();
             var headerParsed = false;
+            var sequentialRow = 0;
             var dataRowCount = 0;
 
             while (reader.Read())
             {
                 ct.ThrowIfCancellationRequested();
                 if (reader.ElementType != typeof(Row) || reader.IsEndElement)
+                {
                     continue;
+                }
 
+                sequentialRow++;
                 var rowElement = (Row)reader.LoadCurrentElement()!;
-                var rawRowIndex = rowElement.RowIndex?.Value ?? 0;
+                var rawRowIndex = rowElement.RowIndex?.Value ?? (uint)sequentialRow;
                 if (rawRowIndex > int.MaxValue)
                 {
                     throw new SpreadsheetValidationException(
                         $"Workbook row index {rawRowIndex} exceeds supported bounds."
                     );
                 }
+
                 var rowIndex = (int)rawRowIndex;
+                if (!headerParsed && rowIndex < targetHeaderRow)
+                {
+                    continue;
+                }
+
                 var cellsByColIndex = ExtractRowCellValues(rowElement, sharedStrings);
 
                 if (!headerParsed)
                 {
                     foreach (var (colIdx, rawHeader) in cellsByColIndex)
                     {
-                        var cleanHeader = OwaspSpreadsheetSecurityValidator
-                            .SanitizeCellText(rawHeader)
-                            .Trim();
-                        if (!string.IsNullOrEmpty(cleanHeader))
-                            columnHeaders[colIdx] = cleanHeader;
+                        var mapped = ResolveMappedHeader(rawHeader ?? string.Empty, sheetMeta);
+                        if (!string.IsNullOrEmpty(mapped))
+                        {
+                            columnHeaders[colIdx] = mapped;
+                        }
                     }
                     headerParsed = true;
                     continue;
                 }
 
-                // Skip completely blank trailing Excel rows
                 if (cellsByColIndex.Values.All(string.IsNullOrWhiteSpace))
+                {
                     continue;
+                }
 
                 dataRowCount++;
                 if (dataRowCount > MaxSupportedDataRows)
@@ -292,7 +307,7 @@ public sealed partial class SpreadsheetStreamEngine : ISpreadsheetStreamEngine
 
                 yield return new SpreadsheetRow(
                     effectiveName,
-                    rowIndex > 0 ? rowIndex : dataRowCount + 1,
+                    rowIndex > 0 ? rowIndex : dataRowCount + targetHeaderRow,
                     rowDict
                 );
             }
@@ -320,7 +335,9 @@ public sealed partial class SpreadsheetStreamEngine : ISpreadsheetStreamEngine
             );
 
             if (!await csv.ReadAsync() || !csv.ReadHeader() || csv.HeaderRecord is null)
+            {
                 yield break;
+            }
 
             var headers = csv
                 .HeaderRecord.Select(h =>
@@ -340,25 +357,33 @@ public sealed partial class SpreadsheetStreamEngine : ISpreadsheetStreamEngine
                 for (var i = 0; i < headers.Length; i++)
                 {
                     if (string.IsNullOrWhiteSpace(headers[i]))
+                    {
                         continue;
+                    }
 
                     var val = csv.TryGetField<string>(i, out var raw)
                         ? OwaspSpreadsheetSecurityValidator.SanitizeCellText(raw)
                         : null;
                     if (!string.IsNullOrWhiteSpace(val))
+                    {
                         anyNonEmpty = true;
+                    }
 
                     dict[headers[i]] = val;
                 }
 
                 if (!anyNonEmpty)
+                {
                     continue;
+                }
 
                 dataRowCount++;
                 if (dataRowCount > MaxSupportedDataRows)
+                {
                     throw new SpreadsheetValidationException(
                         $"Delimited file exceeds maximum limit of {MaxSupportedDataRows:N0} rows."
                     );
+                }
 
                 yield return new SpreadsheetRow(sheetName ?? "Data", rowNumber, dict);
             }
@@ -375,7 +400,47 @@ public sealed partial class SpreadsheetStreamEngine : ISpreadsheetStreamEngine
         CancellationToken ct = default
     )
     {
-        var exportCols = columns
+        var exportCols = FilterExportableColumns(columns);
+
+        if (format is SpreadsheetFormat.Csv or SpreadsheetFormat.Tsv)
+        {
+            var delimiter = format == SpreadsheetFormat.Tsv ? "\t" : ",";
+            var headers = exportCols
+                .Select(c => ResolveLocalizedColumnHeader(c, includeArabicHeaders))
+                .ToList();
+            var keys = exportCols.Select(c => c.Key).ToList();
+            await ScripeCsvWriter.WriteAsync(
+                output,
+                delimiter,
+                headers,
+                keys,
+                rows,
+                MaxSupportedDataRows,
+                ct
+            );
+            return;
+        }
+
+        await WriteXlsxDataWorkbookCoreAsync(
+            output,
+            sheetName,
+            exportCols,
+            rows,
+            includeArabicHeaders,
+            primaryHex: null,
+            accentHex: null,
+            entityKey: null,
+            schemaFingerprint: null,
+            summaryKpis: null,
+            palette: null,
+            ct
+        );
+    }
+
+    private static List<DataExchangeColumnDescriptor> FilterExportableColumns(
+        IReadOnlyList<DataExchangeColumnDescriptor> columns
+    ) =>
+        columns
             .Where(c => !DataExchangeSecurityPolicy.IsHardDeniedField(c.Key))
             .Where(c => !DataExchangeInternalKeys.IsInternalKey(c.Key))
             .Where(c =>
@@ -386,51 +451,37 @@ public sealed partial class SpreadsheetStreamEngine : ISpreadsheetStreamEngine
             )
             .ToList();
 
-        if (format is SpreadsheetFormat.Csv or SpreadsheetFormat.Tsv)
+    private static string ResolveLocalizedColumnHeader(
+        DataExchangeColumnDescriptor col,
+        bool includeArabicHeaders
+    )
+    {
+        if (includeArabicHeaders && !string.IsNullOrWhiteSpace(col.DisplayNameAr))
         {
-            var delimiter = format == SpreadsheetFormat.Tsv ? "\t" : ",";
-            await output.WriteAsync(Encoding.UTF8.GetPreamble(), ct);
-            await using var sw = new StreamWriter(output, new UTF8Encoding(false), leaveOpen: true);
-            await using var csv = new CsvWriter(
-                sw,
-                new CsvConfiguration(CultureInfo.InvariantCulture)
-                {
-                    Delimiter = delimiter,
-                    HasHeaderRecord = true,
-                    ShouldQuote = _ => true,
-                }
-            );
-
-            foreach (var col in exportCols)
-            {
-                var headerLabel =
-                    includeArabicHeaders && !string.IsNullOrWhiteSpace(col.DisplayNameAr)
-                        ? col.DisplayNameAr
-                        : col.Key;
-                csv.WriteField(CsvFormulaGuard.Neutralize(headerLabel));
-            }
-            await csv.NextRecordAsync();
-
-            var count = 0;
-            await foreach (var row in rows.WithCancellation(ct))
-            {
-                count++;
-                if (count > MaxSupportedDataRows)
-                    break;
-
-                foreach (var col in exportCols)
-                {
-                    row.TryGetValue(col.Key, out var value);
-                    csv.WriteField(CsvFormulaGuard.Neutralize(value));
-                }
-                await csv.NextRecordAsync();
-            }
-
-            await csv.FlushAsync();
-            return;
+            return col.DisplayNameAr;
         }
 
-        // Streaming OpenXmlWriter for large .xlsx exports (low memory footprint)
+        return !string.IsNullOrWhiteSpace(col.DisplayNameEn) ? col.DisplayNameEn : col.Key;
+    }
+
+    private static async Task WriteXlsxDataWorkbookCoreAsync(
+        Stream output,
+        string sheetName,
+        IReadOnlyList<DataExchangeColumnDescriptor> exportCols,
+        IAsyncEnumerable<IReadOnlyDictionary<string, string?>> rows,
+        bool includeArabicHeaders,
+        string? primaryHex,
+        string? accentHex,
+        string? entityKey,
+        string? schemaFingerprint,
+        IReadOnlyList<ReportKpiCard>? summaryKpis,
+        ResolvedDocumentPalette? palette,
+        CancellationToken ct
+    )
+    {
+        var safeSheetName = SanitizeWorksheetName(sheetName);
+        var filteredCols = FilterExportableColumns(exportCols);
+
         using var doc = SpreadsheetDocument.Create(
             output,
             SpreadsheetDocumentType.Workbook,
@@ -439,38 +490,52 @@ public sealed partial class SpreadsheetStreamEngine : ISpreadsheetStreamEngine
         var wbPart = doc.AddWorkbookPart();
         wbPart.Workbook = new Workbook();
 
-        // Add explicit Text ("@") cell style at StyleIndex = 1
         var stylesPart = wbPart.AddNewPart<WorkbookStylesPart>();
-        stylesPart.Stylesheet = CreateTextStylesheet();
+        stylesPart.Stylesheet = CreateNexusStylesheet(primaryHex, accentHex);
         stylesPart.Stylesheet.Save();
 
+        var wbSheets = wbPart.Workbook.AppendChild(new Sheets());
+        uint nextSheetId = 1;
+
         var wsPart = wbPart.AddNewPart<WorksheetPart>();
-        var sheets = wbPart.Workbook.AppendChild(new Sheets());
-        sheets.AppendChild(
+        wbSheets.AppendChild(
             new Sheet
             {
                 Id = wbPart.GetIdOfPart(wsPart),
-                SheetId = 1,
-                Name = SanitizeWorksheetName(sheetName),
+                SheetId = nextSheetId++,
+                Name = safeSheetName,
             }
         );
 
+        var headerLabels = new List<string>(filteredCols.Count);
+        var widths = new List<double>(filteredCols.Count);
+        var columnKeyMap = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var col in filteredCols)
+        {
+            var headerLabel = ResolveLocalizedColumnHeader(col, includeArabicHeaders);
+            headerLabels.Add(headerLabel);
+            widths.Add(CalculateColumnWidth(headerLabel, col.DataType));
+            columnKeyMap[headerLabel] = col.Key;
+        }
+
+        uint writtenDataRows = 0;
         using (var writer = OpenXmlWriter.Create(wsPart))
         {
             writer.WriteStartElement(new Worksheet());
+            WriteSheetViews(
+                writer,
+                isRtl: includeArabicHeaders,
+                freezeFirstRow: filteredCols.Count > 0
+            );
+            WriteColumnsDefinition(writer, widths);
             writer.WriteStartElement(new SheetData());
 
-            // Header row
             writer.WriteStartElement(new Row { RowIndex = 1 });
-            for (var c = 0; c < exportCols.Count; c++)
+            for (var c = 0; c < filteredCols.Count; c++)
             {
-                var col = exportCols[c];
-                var headerText =
-                    includeArabicHeaders && !string.IsNullOrWhiteSpace(col.DisplayNameAr)
-                        ? col.DisplayNameAr
-                        : col.Key;
-                var (cellText, styleIndex) = ResolveXlsxInlineCellFormatting(headerText);
-                WriteInlineTextCell(writer, ColumnRef(c + 1, 1), cellText, styleIndex);
+                var (hdrText, hdrStyle) = ResolveHeaderCellFormatting(headerLabels[c]);
+                WriteInlineTextCell(writer, ColumnRef(c + 1, 1), hdrText, hdrStyle);
             }
             writer.WriteEndElement(); // Row 1
 
@@ -479,463 +544,95 @@ public sealed partial class SpreadsheetStreamEngine : ISpreadsheetStreamEngine
             {
                 ct.ThrowIfCancellationRequested();
                 if (rowIdx - 1 > MaxSupportedDataRows)
-                    break;
-
-                writer.WriteStartElement(new Row { RowIndex = rowIdx });
-                for (var c = 0; c < exportCols.Count; c++)
                 {
-                    var col = exportCols[c];
+                    break;
+                }
+
+                var isZebra = (rowIdx % 2) == 1;
+                writer.WriteStartElement(new Row { RowIndex = rowIdx });
+                for (var c = 0; c < filteredCols.Count; c++)
+                {
+                    var col = filteredCols[c];
                     row.TryGetValue(col.Key, out var val);
-                    var (cellText, styleIndex) = ResolveXlsxInlineCellFormatting(val);
-                    WriteInlineTextCell(
+                    WriteTypedDataCell(
                         writer,
                         ColumnRef(c + 1, (int)rowIdx),
-                        cellText,
-                        styleIndex
+                        val,
+                        col.DataType,
+                        isZebra
                     );
                 }
                 writer.WriteEndElement();
+                writtenDataRows++;
                 rowIdx++;
             }
 
             writer.WriteEndElement(); // SheetData
+            if (filteredCols.Count > 0 && writtenDataRows > 0)
+            {
+                writer.WriteElement(
+                    new AutoFilter
+                    {
+                        Reference =
+                            $"A1:{ColumnRef(filteredCols.Count, (int)(writtenDataRows + 1))}",
+                    }
+                );
+            }
             writer.WriteEndElement(); // Worksheet
         }
 
-        wbPart.Workbook.Save();
-    }
-
-    public async Task WriteMultiTabTemplateAsync(
-        Stream output,
-        SpreadsheetFormat format,
-        IReadOnlyList<MultiTabTemplateSheetSpec> sheets,
-        string locale = "en",
-        CancellationToken ct = default
-    )
-    {
-        if (sheets.Count == 0)
-            throw new InvalidOperationException("At least one sheet specification is required.");
-
-        var isAr = locale.StartsWith("ar", StringComparison.OrdinalIgnoreCase);
-
-        if (format is SpreadsheetFormat.Csv or SpreadsheetFormat.Tsv)
+        if (summaryKpis is { Count: > 0 } && palette is not null)
         {
-            var first = sheets[0];
-            var importCols = GetImportableTemplateColumns(first.Descriptor);
-            var delimiter = format == SpreadsheetFormat.Tsv ? "\t" : ",";
-            await output.WriteAsync(Encoding.UTF8.GetPreamble(), ct);
-            await using var sw = new StreamWriter(output, new UTF8Encoding(false), leaveOpen: true);
-            await using var csv = new CsvWriter(
-                sw,
-                new CsvConfiguration(CultureInfo.InvariantCulture)
-                {
-                    Delimiter = delimiter,
-                    HasHeaderRecord = true,
-                    ShouldQuote = _ => true,
-                }
+            var summaryModel = new ReportDocumentModel(
+                ReportKey: entityKey ?? safeSheetName,
+                ArtifactClass: DocumentArtifactClass.StructuredDataExport,
+                Title: safeSheetName,
+                GeneratedAtUtc: DateTime.UtcNow,
+                KpiCards: summaryKpis
             );
-
-            foreach (var col in importCols)
-                csv.WriteField(CsvFormulaGuard.Neutralize(col.Key));
-            await csv.NextRecordAsync();
-
-            foreach (var col in importCols)
-            {
-                var sample = isAr ? (col.SampleValueAr ?? col.SampleValueEn) : col.SampleValueEn;
-                csv.WriteField(CsvFormulaGuard.Neutralize(sample));
-            }
-            await csv.NextRecordAsync();
-            await csv.FlushAsync();
-            return;
-        }
-
-        using var wb = new XLWorkbook();
-
-        foreach (var spec in sheets)
-        {
-            ct.ThrowIfCancellationRequested();
-            var safeSheetName = SanitizeWorksheetName(spec.SheetName);
-            var ws = wb.Worksheets.Add(safeSheetName);
-            ws.RightToLeft = isAr;
-
-            var importCols = GetImportableTemplateColumns(spec.Descriptor);
-            for (var i = 0; i < importCols.Count; i++)
-            {
-                var col = importCols[i];
-                var excelCol = i + 1;
-
-                // Format whole column strictly as @ Text so phones/leading-zeros never turn into scientific notation
-                ws.Column(excelCol).Style.NumberFormat.Format = "@";
-                ws.Column(excelCol).Width = 24;
-
-                var headerCell = ws.Cell(1, excelCol);
-                headerCell.Value = col.Key;
-                headerCell.Style.Font.Bold = true;
-                headerCell.Style.Fill.BackgroundColor = col.IsRequired
-                    ? XLColor.FromHtml("#ECFDF5")
-                    : XLColor.FromHtml("#F8FAFC");
-                headerCell.Style.Font.FontColor = XLColor.FromHtml("#0F172A");
-                headerCell.Style.Border.BottomBorder = XLBorderStyleValues.Thin;
-
-                var sampleCell = ws.Cell(2, excelCol);
-                var sampleText = isAr
-                    ? (col.SampleValueAr ?? col.SampleValueEn)
-                    : col.SampleValueEn;
-                sampleCell.Value = CsvFormulaGuard.Neutralize(sampleText);
-
-                // Attach native Excel dropdown validation for Enum / Bool columns (up to row 5000)
-                if (
-                    col.AllowedValues is { Count: > 0 }
-                    && string.Join(",", col.AllowedValues).Length <= 240
-                )
-                {
-                    var range = ws.Range(2, excelCol, 5000, excelCol);
-                    var dv = range.CreateDataValidation();
-                    dv.List($"\"{string.Join(",", col.AllowedValues)}\"", true);
-                    dv.IgnoreBlanks = !col.IsRequired;
-                    dv.InCellDropdown = true;
-                }
-                else if (col.DataType == DataExchangeColumnType.Bool)
-                {
-                    var range = ws.Range(2, excelCol, 5000, excelCol);
-                    var dv = range.CreateDataValidation();
-                    dv.List("\"true,false\"", true);
-                    dv.IgnoreBlanks = !col.IsRequired;
-                    dv.InCellDropdown = true;
-                }
-            }
-
-            ws.SheetView.FreezeRows(1);
-        }
-
-        // Bilingual Field Guide Tab
-        var guide = wb.Worksheets.Add("Field Guide");
-        guide.RightToLeft = isAr;
-        string[] guideHeaders =
-        [
-            "Entity / Sheet",
-            "Column Key",
-            "Display (EN)",
-            "Display (AR)",
-            "Type",
-            "Required",
-            "Allowed / Lookup Values",
-            "Description (EN)",
-            "Description (AR)",
-        ];
-        for (var c = 0; c < guideHeaders.Length; c++)
-        {
-            var cell = guide.Cell(1, c + 1);
-            cell.Value = guideHeaders[c];
-            cell.Style.Font.Bold = true;
-            cell.Style.Fill.BackgroundColor = XLColor.FromHtml("#0F172A");
-            cell.Style.Font.FontColor = XLColor.White;
-        }
-
-        var gRow = 2;
-        foreach (var spec in sheets)
-        {
-            foreach (var col in GetImportableTemplateColumns(spec.Descriptor))
-            {
-                guide.Cell(gRow, 1).Value = CsvFormulaGuard.Neutralize(spec.SheetName);
-                guide.Cell(gRow, 2).Value = CsvFormulaGuard.Neutralize(col.Key);
-                guide.Cell(gRow, 3).Value = CsvFormulaGuard.Neutralize(col.DisplayNameEn);
-                guide.Cell(gRow, 4).Value = CsvFormulaGuard.Neutralize(col.DisplayNameAr);
-                guide.Cell(gRow, 5).Value = CsvFormulaGuard.Neutralize(col.DataType.ToString());
-                guide.Cell(gRow, 6).Value = col.IsRequired ? "REQUIRED" : "OPTIONAL";
-                var allowedOrLookup = col.AllowedValues is { Count: > 0 }
-                    ? string.Join(" | ", col.AllowedValues)
-                    : col.LookupEntityKey ?? string.Empty;
-                guide.Cell(gRow, 7).Value = CsvFormulaGuard.Neutralize(allowedOrLookup);
-                guide.Cell(gRow, 8).Value = CsvFormulaGuard.Neutralize(col.DescriptionEn);
-                guide.Cell(gRow, 9).Value = CsvFormulaGuard.Neutralize(col.DescriptionAr);
-                gRow++;
-            }
-        }
-        guide.Columns().AdjustToContents(1, Math.Max(2, gRow), 10, 48);
-
-        // Hidden _scripe_meta sheet for automated schema matching on re-upload
-        var meta = wb.Worksheets.Add("_scripe_meta");
-        meta.Visibility = XLWorksheetVisibility.VeryHidden;
-        meta.Cell(1, 1).Value = "SheetName";
-        meta.Cell(1, 2).Value = "EntityKey";
-        meta.Cell(1, 3).Value = "SchemaVersion";
-        meta.Cell(1, 4).Value = "SchemaFingerprint";
-        var mRow = 2;
-        foreach (var spec in sheets)
-        {
-            var safeSheetName = SanitizeWorksheetName(spec.SheetName);
-            var fingerprint = !string.IsNullOrWhiteSpace(spec.SchemaFingerprint)
-                ? spec.SchemaFingerprint.Trim()
-                : ComputeSchemaFingerprint(spec.Descriptor.Columns);
-            meta.Cell(mRow, 1).Value = safeSheetName;
-            meta.Cell(mRow, 2).Value = spec.EntityKey;
-            meta.Cell(mRow, 3).Value = "1.0";
-            meta.Cell(mRow, 4).Value = fingerprint;
-            mRow++;
-        }
-
-        wb.SaveAs(output);
-    }
-
-    public Task WriteRejectedWorkbookAsync(
-        Stream output,
-        IReadOnlyList<RejectedWorkbookSheetSpec> sheets,
-        CancellationToken ct = default
-    )
-    {
-        using var wb = new XLWorkbook();
-
-        foreach (var spec in sheets)
-        {
-            ct.ThrowIfCancellationRequested();
-            var ws = wb.Worksheets.Add(SanitizeWorksheetName(spec.SheetName));
-
-            var diagHeaders = new[]
-            {
-                "_RowNumber",
-                "_ErrorCode",
-                "_ErrorColumn",
-                "_ErrorMessage",
-                "_CascadeParentRef",
-            };
-            var cleanOrigHeaders = spec
-                .Headers.Where(h => !SpreadsheetValueNormalizer.IsDiagnosticHeader(h))
-                .ToList();
-
-            var allHeaders = cleanOrigHeaders.Concat(diagHeaders).ToList();
-
-            for (var c = 0; c < allHeaders.Count; c++)
-            {
-                var excelCol = c + 1;
-                ws.Column(excelCol).Style.NumberFormat.Format = "@";
-                ws.Column(excelCol).Width = c >= cleanOrigHeaders.Count ? 26 : 20;
-
-                var cell = ws.Cell(1, excelCol);
-                cell.Value = CsvFormulaGuard.Neutralize(allHeaders[c]);
-                cell.Style.Font.Bold = true;
-                if (c >= cleanOrigHeaders.Count)
-                {
-                    cell.Style.Fill.BackgroundColor = XLColor.FromHtml("#FEF2F2");
-                    cell.Style.Font.FontColor = XLColor.FromHtml("#991B1B");
-                }
-                else
-                {
-                    cell.Style.Fill.BackgroundColor = XLColor.FromHtml("#F8FAFC");
-                }
-            }
-
-            var rowIdx = 2;
-            foreach (var rejected in spec.Rows)
-            {
-                ct.ThrowIfCancellationRequested();
-                for (var c = 0; c < cleanOrigHeaders.Count; c++)
-                {
-                    var hdr = cleanOrigHeaders[c];
-                    rejected.OriginalCells.TryGetValue(hdr, out var val);
-                    ws.Cell(rowIdx, c + 1).Value = CsvFormulaGuard.Neutralize(val);
-                }
-
-                var diagOffset = cleanOrigHeaders.Count;
-                ws.Cell(rowIdx, diagOffset + 1).Value = rejected.OriginalRowNumber.ToString(
-                    CultureInfo.InvariantCulture
-                );
-                ws.Cell(rowIdx, diagOffset + 2).Value = CsvFormulaGuard.Neutralize(
-                    rejected.ErrorCode
-                );
-                ws.Cell(rowIdx, diagOffset + 3).Value = CsvFormulaGuard.Neutralize(
-                    rejected.ErrorColumn
-                );
-                ws.Cell(rowIdx, diagOffset + 4).Value = CsvFormulaGuard.Neutralize(
-                    rejected.ErrorMessage
-                );
-                ws.Cell(rowIdx, diagOffset + 5).Value = CsvFormulaGuard.Neutralize(
-                    rejected.CascadeParentRef
-                );
-                rowIdx++;
-            }
-
-            ws.SheetView.FreezeRows(1);
-        }
-
-        wb.SaveAs(output);
-        return Task.CompletedTask;
-    }
-
-    private static List<DataExchangeColumnDescriptor> GetImportableTemplateColumns(
-        DataExchangeEntityDescriptor descriptor
-    ) =>
-        descriptor
-            .Columns.Where(c => !DataExchangeSecurityPolicy.IsHardDeniedField(c.Key))
-            .Where(c =>
-                c.IsMappable
-                && !c.IsAutoGenerated
-                && c.Direction
-                    is DataExchangeFieldDirection.Both
-                        or DataExchangeFieldDirection.ImportOnly
+            var summarySheetName = safeSheetName.Equals(
+                "Summary",
+                StringComparison.OrdinalIgnoreCase
             )
-            .ToList();
-
-    private static string[] LoadSharedStrings(WorkbookPart workbookPart)
-    {
-        var sstPart = workbookPart.SharedStringTablePart;
-        if (sstPart?.SharedStringTable is null)
-            return [];
-
-        return sstPart
-            .SharedStringTable.Elements<SharedStringItem>()
-            .Select(item => item.InnerText)
-            .ToArray();
-    }
-
-    private static Sheet? FindTargetSheet(WorkbookPart workbookPart, string? sheetName)
-    {
-        var sheets = workbookPart.Workbook.Sheets?.Elements<Sheet>().ToList() ?? [];
-        if (sheets.Count == 0)
-            return null;
-
-        if (!string.IsNullOrWhiteSpace(sheetName))
-        {
-            var exact = sheets.FirstOrDefault(s =>
-                string.Equals(s.Name?.Value, sheetName, StringComparison.OrdinalIgnoreCase)
+                ? "Export Summary"
+                : "Summary";
+            WriteReportSummarySheet(
+                wbPart,
+                wbSheets,
+                nextSheetId++,
+                summarySheetName,
+                summaryModel,
+                palette
             );
-            if (exact is not null)
-                return exact;
         }
 
-        return sheets.FirstOrDefault(s =>
-            s.Name?.Value is not null
-            && !s.Name.Value.StartsWith("_scripe_", StringComparison.OrdinalIgnoreCase)
-            && !s.Name.Value.Equals("Field Guide", StringComparison.OrdinalIgnoreCase)
-        ) ?? sheets[0];
-    }
+        var fingerprint = !string.IsNullOrWhiteSpace(schemaFingerprint)
+            ? schemaFingerprint.Trim()
+            : ComputeSchemaFingerprint(filteredCols);
 
-    private static IReadOnlyDictionary<string, string>? ReadTemplateSchemaFingerprints(
-        WorksheetPart metaWsPart,
-        string[] sharedStrings,
-        CancellationToken ct
-    )
-    {
-        try
-        {
-            using var reader = OpenXmlReader.Create(metaWsPart);
-            var sheetNameCol = 1;
-            var entityKeyCol = 2;
-            var fingerprintCol = 4;
-            var headerParsed = false;
-            var fingerprints = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        WriteHiddenMetaWorksheet(
+            wbPart,
+            wbSheets,
+            nextSheetId,
+            [
+                new MetaSheetEntry(
+                    safeSheetName,
+                    entityKey,
+                    fingerprint,
+                    HeaderRowIndex: 1,
+                    columnKeyMap
+                ),
+            ]
+        );
 
-            while (reader.Read())
-            {
-                ct.ThrowIfCancellationRequested();
-                if (reader.ElementType != typeof(Row) || reader.IsEndElement)
-                    continue;
-
-                var rowElement = (Row)reader.LoadCurrentElement()!;
-                var cells = ExtractRowCellValues(rowElement, sharedStrings);
-                if (cells.Values.All(string.IsNullOrWhiteSpace))
-                    continue;
-
-                if (!headerParsed)
-                {
-                    headerParsed = true;
-                    var matchedExplicitHeader = false;
-                    var resolvedFingerprintCol = -1;
-
-                    foreach (var (colIdx, rawHeader) in cells)
-                    {
-                        var header = OwaspSpreadsheetSecurityValidator
-                            .SanitizeCellText(rawHeader)
-                            .Trim();
-                        if (header.Equals("SheetName", StringComparison.OrdinalIgnoreCase))
-                        {
-                            sheetNameCol = colIdx;
-                            matchedExplicitHeader = true;
-                        }
-                        else if (header.Equals("EntityKey", StringComparison.OrdinalIgnoreCase))
-                        {
-                            entityKeyCol = colIdx;
-                            matchedExplicitHeader = true;
-                        }
-                        else if (header.Equals("SchemaVersion", StringComparison.OrdinalIgnoreCase))
-                        {
-                            matchedExplicitHeader = true;
-                        }
-                        else if (
-                            header.Equals("SchemaFingerprint", StringComparison.OrdinalIgnoreCase)
-                        )
-                        {
-                            resolvedFingerprintCol = colIdx;
-                            matchedExplicitHeader = true;
-                        }
-                    }
-
-                    if (matchedExplicitHeader)
-                    {
-                        fingerprintCol = resolvedFingerprintCol;
-                        continue;
-                    }
-                }
-
-                if (fingerprintCol <= 0)
-                    continue;
-
-                if (
-                    !cells.TryGetValue(fingerprintCol, out var rawFingerprint)
-                    || string.IsNullOrWhiteSpace(rawFingerprint)
-                )
-                {
-                    continue;
-                }
-
-                var fingerprint = OwaspSpreadsheetSecurityValidator
-                    .SanitizeCellText(rawFingerprint)
-                    .Trim();
-                if (string.IsNullOrEmpty(fingerprint))
-                    continue;
-
-                if (
-                    cells.TryGetValue(sheetNameCol, out var rawSheetName)
-                    && !string.IsNullOrWhiteSpace(rawSheetName)
-                )
-                {
-                    var sheetKey = OwaspSpreadsheetSecurityValidator
-                        .SanitizeCellText(rawSheetName)
-                        .Trim();
-                    if (!string.IsNullOrEmpty(sheetKey))
-                        fingerprints[sheetKey] = fingerprint;
-                }
-
-                if (
-                    cells.TryGetValue(entityKeyCol, out var rawEntityKey)
-                    && !string.IsNullOrWhiteSpace(rawEntityKey)
-                )
-                {
-                    var entityKey = OwaspSpreadsheetSecurityValidator
-                        .SanitizeCellText(rawEntityKey)
-                        .Trim();
-                    if (!string.IsNullOrEmpty(entityKey))
-                        fingerprints.TryAdd(entityKey, fingerprint);
-                }
-            }
-
-            return fingerprints.Count > 0 ? fingerprints : null;
-        }
-        catch (OperationCanceledException)
-        {
-            throw;
-        }
-        catch
-        {
-            // Legacy or malformed _scripe_meta sheets must never block upload inspection.
-            return null;
-        }
+        wbPart.Workbook.Save();
     }
 
     private static Task<SpreadsheetSheetMetadata> InspectWorksheetPartAsync(
         string sheetName,
         WorksheetPart wsPart,
         string[] sharedStrings,
+        ParsedSheetMeta? sheetMeta,
         CancellationToken ct
     )
     {
@@ -943,39 +640,56 @@ public sealed partial class SpreadsheetStreamEngine : ISpreadsheetStreamEngine
         var headersByCol = new SortedDictionary<int, string>();
         var samples = new List<IReadOnlyDictionary<string, string?>>();
         var headerParsed = false;
+        var sequentialRow = 0;
+        var targetHeaderRow = sheetMeta?.HeaderRowIndex ?? 1;
         var rowCount = 0;
 
         while (reader.Read())
         {
             ct.ThrowIfCancellationRequested();
             if (reader.ElementType != typeof(Row) || reader.IsEndElement)
+            {
                 continue;
+            }
 
+            sequentialRow++;
             var rowElement = (Row)reader.LoadCurrentElement()!;
+            var rawRowIdx = rowElement.RowIndex?.Value ?? (uint)sequentialRow;
+            var rowIndex = rawRowIdx > int.MaxValue ? sequentialRow : (int)rawRowIdx;
+
+            if (!headerParsed && rowIndex < targetHeaderRow)
+            {
+                continue;
+            }
+
             var cells = ExtractRowCellValues(rowElement, sharedStrings);
 
             if (!headerParsed)
             {
                 foreach (var (colIdx, rawHeader) in cells)
                 {
-                    var clean = OwaspSpreadsheetSecurityValidator
-                        .SanitizeCellText(rawHeader)
-                        .Trim();
-                    if (!string.IsNullOrEmpty(clean))
-                        headersByCol[colIdx] = clean;
+                    var mapped = ResolveMappedHeader(rawHeader ?? string.Empty, sheetMeta);
+                    if (!string.IsNullOrEmpty(mapped))
+                    {
+                        headersByCol[colIdx] = mapped;
+                    }
                 }
                 headerParsed = true;
                 continue;
             }
 
             if (cells.Values.All(string.IsNullOrWhiteSpace))
+            {
                 continue;
+            }
 
             rowCount++;
             if (rowCount > MaxSupportedDataRows)
+            {
                 throw new SpreadsheetValidationException(
                     $"Sheet '{sheetName}' exceeds maximum limit of {MaxSupportedDataRows:N0} rows."
                 );
+            }
 
             if (samples.Count < SamplePreviewRows)
             {
@@ -1004,170 +718,5 @@ public sealed partial class SpreadsheetStreamEngine : ISpreadsheetStreamEngine
                 rowCount == 0
             )
         );
-    }
-
-    private static Dictionary<int, string?> ExtractRowCellValues(Row row, string[] sharedStrings)
-    {
-        var result = new Dictionary<int, string?>();
-        var fallbackCol = 1;
-
-        foreach (var cell in row.Elements<Cell>())
-        {
-            var colIndex = cell.CellReference?.Value is { Length: > 0 } cellRef
-                ? ParseColumnIndex(cellRef)
-                : fallbackCol;
-            fallbackCol = colIndex + 1;
-
-            result[colIndex] = ReadCellValue(cell, sharedStrings);
-        }
-
-        return result;
-    }
-
-    private static string? ReadCellValue(Cell cell, string[] sharedStrings)
-    {
-        if (cell.DataType?.Value == CellValues.InlineString)
-            return cell.InlineString?.InnerText ?? cell.InnerText;
-
-        var raw = cell.CellValue?.InnerText;
-        if (raw is null)
-            return null;
-
-        if (cell.DataType?.Value == CellValues.SharedString)
-        {
-            return
-                int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var idx)
-                && idx >= 0
-                && idx < sharedStrings.Length
-                ? sharedStrings[idx]
-                : raw;
-        }
-
-        if (cell.DataType?.Value == CellValues.Boolean)
-            return raw == "1" ? "true" : "false";
-
-        return raw;
-    }
-
-    private static int ParseColumnIndex(string cellReference)
-    {
-        var sum = 0;
-        foreach (var ch in cellReference)
-        {
-            if (char.IsLetter(ch))
-                sum = sum * 26 + (char.ToUpperInvariant(ch) - 'A' + 1);
-            else
-                break;
-        }
-        return sum > 0 ? sum : 1;
-    }
-
-    private static string ColumnRef(int columnIndex, int rowIndex)
-    {
-        var col = string.Empty;
-        var dividend = columnIndex;
-        while (dividend > 0)
-        {
-            var modulo = (dividend - 1) % 26;
-            col = (char)('A' + modulo) + col;
-            dividend = (dividend - modulo) / 26;
-        }
-        return col + rowIndex.ToString(CultureInfo.InvariantCulture);
-    }
-
-    private static void WriteInlineTextCell(
-        OpenXmlWriter writer,
-        string cellRef,
-        string text,
-        uint styleIndex
-    )
-    {
-        var cell = new Cell
-        {
-            CellReference = cellRef,
-            DataType = CellValues.InlineString,
-            StyleIndex = styleIndex,
-        };
-        writer.WriteStartElement(cell);
-        writer.WriteElement(
-            new InlineString(new Text(text) { Space = SpaceProcessingModeValues.Preserve })
-        );
-        writer.WriteEndElement();
-    }
-
-    private static (string Text, uint StyleIndex) ResolveXlsxInlineCellFormatting(string? value)
-    {
-        if (string.IsNullOrEmpty(value))
-            return (string.Empty, 1);
-
-        if (IsSafeInternationalPhone(value))
-            return (value, 1);
-
-        if (NeedsXlsxQuotePrefix(value))
-            return (value, 2);
-
-        return (value, 1);
-    }
-
-    private static bool IsSafeInternationalPhone(string value)
-    {
-        if (!SafeInternationalPhoneRegex.IsMatch(value))
-            return false;
-
-        for (var i = 1; i < value.Length; i++)
-        {
-            if (value[i] is '=' or '@' or '|' or '!' or ';' or ',' or '+' or '\t' or '\r' or '\n')
-                return false;
-        }
-
-        return true;
-    }
-
-    private static bool NeedsXlsxQuotePrefix(string value)
-    {
-        var first = value[0];
-        if (
-            first
-            is '\u200E'
-                or '\u200F'
-                or (>= '\u202A' and <= '\u202E')
-                or (>= '\u2066' and <= '\u2069')
-        )
-        {
-            return true;
-        }
-
-        return !string.Equals(CsvFormulaGuard.Neutralize(value), value, StringComparison.Ordinal);
-    }
-
-    private static Stylesheet CreateTextStylesheet() =>
-        new(
-            new Fonts(new Font()),
-            new Fills(
-                new Fill(new PatternFill { PatternType = PatternValues.None }),
-                new Fill(new PatternFill { PatternType = PatternValues.Gray125 })
-            ),
-            new Borders(new Border()),
-            new CellFormats(
-                new CellFormat(),
-                new CellFormat { NumberFormatId = 49, ApplyNumberFormat = true }, // 49 = "@" Text format in OOXML
-                new CellFormat
-                {
-                    NumberFormatId = 49,
-                    ApplyNumberFormat = true,
-                    QuotePrefix = true,
-                } // Hidden QuotePrefix + "@" Text format for formula-trigger strings
-            )
-        );
-
-    [GeneratedRegex(@"^\+[0-9][0-9 \-\.\(\)]{4,24}$", RegexOptions.CultureInvariant)]
-    private static partial Regex SafePhoneRegex();
-
-    private static string SanitizeWorksheetName(string name)
-    {
-        var clean = string.IsNullOrWhiteSpace(name) ? "Data" : name.Trim();
-        foreach (var invalid in new[] { '\\', '/', '?', '*', '[', ']', ':' })
-            clean = clean.Replace(invalid, '_');
-        return clean.Length > 31 ? clean[..31] : clean;
     }
 }

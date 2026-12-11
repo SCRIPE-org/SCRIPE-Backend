@@ -35,28 +35,25 @@ public sealed partial class FinanceAnalyticsRepository
         CancellationToken ct = default
     )
     {
-        var invoiceData = await FetchScopedInvoicesAsync(
+        var commercialByCurrency = await FetchScopedCommercialValueByCurrencyAsync(
             tenantId,
             dateFromUtc,
             dateToUtc,
             currencyCode,
             resourceId,
             scope,
-            requireResourceId: false,
             ct
         );
 
-        var allInvoices = await FetchScopedInvoicesAsync(
+        // SQL-pushed GroupBy aggregation on open/outstanding receivables avoids loading
+        // unbounded all-time settled invoices into RAM.
+        var outstandingByCurrency = await FetchScopedOutstandingByCurrencyAsync(
             tenantId,
-            dateFromUtc: null,
-            dateToUtc: null,
             currencyCode,
             resourceId,
             scope,
-            requireResourceId: false,
             ct
         );
-        var allOutstandingData = allInvoices.Where(e => e.Outstanding > 0m).ToList();
 
         var periodPayQuery = BuildScopedPaymentsQuery(
             tenantId,
@@ -79,21 +76,39 @@ public sealed partial class FinanceAnalyticsRepository
             )
             .Where(e => e.RecordedAtUtc >= todayStart && e.RecordedAtUtc < todayEnd);
 
-        var paymentData = await periodPayQuery
-            .Select(e => new
+        var paymentAggregates = await periodPayQuery
+            .GroupBy(e => e.CurrencyCode)
+            .Select(g => new
             {
-                e.CurrencyCode,
-                e.Amount,
-                e.AllocatedAmount,
-                Unallocated = e.Amount - e.AllocatedAmount,
+                CurrencyCode = g.Key,
+                Collected = g.Sum(e => e.AllocatedAmount > 0m ? e.AllocatedAmount : e.Amount),
+                PaymentCount = g.Count(),
+                UnallocatedCount = g.Sum(e => e.Amount - e.AllocatedAmount > 0m ? 1 : 0),
+                UnallocatedSum = g.Sum(e =>
+                    e.Amount - e.AllocatedAmount > 0m ? e.Amount - e.AllocatedAmount : 0m
+                ),
             })
             .ToListAsync(ct);
 
-        var todayPaymentData = await todayPayQuery
-            .Select(e => new { e.CurrencyCode, e.Amount })
-            .ToListAsync(ct);
+        var paymentByCurrency = paymentAggregates.ToDictionary(
+            x => x.CurrencyCode,
+            x => new CurrencyPaymentAggregate(
+                x.Collected,
+                x.PaymentCount,
+                x.UnallocatedCount,
+                x.UnallocatedSum
+            ),
+            StringComparer.Ordinal
+        );
 
-        var refundData = await FetchScopedRefundsAsync(
+        var todayByCurrency = (
+            await todayPayQuery
+                .GroupBy(e => e.CurrencyCode)
+                .Select(g => new { CurrencyCode = g.Key, CollectedToday = g.Sum(e => e.Amount) })
+                .ToListAsync(ct)
+        ).ToDictionary(x => x.CurrencyCode, x => x.CollectedToday, StringComparer.Ordinal);
+
+        var refundByCurrency = await FetchScopedRefundSummaryByCurrencyAsync(
             tenantId,
             dateFromUtc,
             dateToUtc,
@@ -103,12 +118,11 @@ public sealed partial class FinanceAnalyticsRepository
             ct
         );
 
-        var currencies = invoiceData
-            .Select(x => x.CurrencyCode)
-            .Concat(paymentData.Select(x => x.CurrencyCode))
-            .Concat(allOutstandingData.Select(x => x.CurrencyCode))
-            .Concat(refundData.Select(x => x.CurrencyCode))
-            .Distinct()
+        var currencies = commercialByCurrency
+            .Keys.Concat(paymentByCurrency.Keys)
+            .Concat(outstandingByCurrency.Keys)
+            .Concat(refundByCurrency.Keys)
+            .Distinct(StringComparer.Ordinal)
             .ToList();
 
         if (currencies.Count == 0)
@@ -117,22 +131,16 @@ public sealed partial class FinanceAnalyticsRepository
         var results = new List<VenueMoneySummaryItem>(currencies.Count);
         foreach (var curr in currencies)
         {
-            var curInvoices = invoiceData.Where(x => x.CurrencyCode == curr).ToList();
-            var curAllOut = allOutstandingData.Where(x => x.CurrencyCode == curr).ToList();
-            var curPayments = paymentData.Where(x => x.CurrencyCode == curr).ToList();
-            var curToday = todayPaymentData.Where(x => x.CurrencyCode == curr).ToList();
-            var curRefunds = refundData.Where(x => x.CurrencyCode == curr).ToList();
+            var commercialValue = commercialByCurrency.GetValueOrDefault(curr);
+            var outAgg = outstandingByCurrency.GetValueOrDefault(curr);
+            var payAgg = paymentByCurrency.GetValueOrDefault(curr);
+            var collectedToday = todayByCurrency.GetValueOrDefault(curr);
+            var refunds = refundByCurrency.GetValueOrDefault(curr);
 
-            var commercialValue = curInvoices.Sum(x => Math.Max(x.EffectiveTotal, 0m));
-            var collected = curPayments.Sum(x =>
-                x.AllocatedAmount > 0 ? x.AllocatedAmount : x.Amount
-            );
-            var collectedToday = curToday.Sum(x => x.Amount);
-            var outstanding = curAllOut.Sum(x => Math.Max(x.Outstanding, 0m));
-            var refunds = curRefunds.Sum(x => x.Amount);
+            var collected = payAgg?.Collected ?? 0m;
+            var outstanding = outAgg?.Outstanding ?? 0m;
             var netCollected = Math.Max(collected - refunds, 0m);
 
-            var unallocatedList = curPayments.Where(x => x.Unallocated > 0).ToList();
             results.Add(
                 new VenueMoneySummaryItem(
                     curr,
@@ -142,10 +150,10 @@ public sealed partial class FinanceAnalyticsRepository
                     outstanding,
                     refunds,
                     netCollected,
-                    curAllOut.Count,
-                    curPayments.Count,
-                    unallocatedList.Count,
-                    unallocatedList.Sum(x => x.Unallocated)
+                    outAgg?.Count ?? 0,
+                    payAgg?.PaymentCount ?? 0,
+                    payAgg?.UnallocatedCount ?? 0,
+                    payAgg?.UnallocatedSum ?? 0m
                 )
             );
         }

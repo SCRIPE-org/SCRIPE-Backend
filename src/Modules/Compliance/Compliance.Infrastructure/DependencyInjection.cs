@@ -5,7 +5,9 @@ using Compliance.Infrastructure.BackgroundJobs;
 using Compliance.Infrastructure.Persistence;
 using Compliance.Infrastructure.Persistence.Repositories;
 using Compliance.Infrastructure.Providers;
+using Compliance.Infrastructure.Reporting;
 using Core.Application.Abstractions.Seeding;
+using Core.Application.Documents;
 using Core.Domain.Abstractions;
 using Core.Infrastructure;
 using Core.Infrastructure.Architecture;
@@ -99,6 +101,10 @@ public static class DependencyInjection
         services.AddSingleton<IModulePermissionProvider, CompliancePermissionProvider>();
         services.AddSingleton<IModuleMenuProvider, ComplianceMenuProvider>();
         services.AddSingleton<IModuleFeatureProvider, ComplianceFeatureProvider>();
+
+        // Register DataTransfer reporting dataset providers
+        services.AddScoped<IReportDatasetProvider, ComplianceDashboardReportDatasetProvider>();
+        services.AddScoped<IReportDatasetProvider, ComplianceReportDatasetProvider>();
 
         // Register module in the Module Registry
         services.AddSingleton<IModuleRegistration>(new ComplianceModuleRegistration());

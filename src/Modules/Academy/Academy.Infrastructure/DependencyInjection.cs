@@ -2,11 +2,15 @@ using Academy.Application;
 using Academy.Application.Abstractions;
 using Academy.Application.Security;
 using Academy.Infrastructure.BackgroundJobs;
+using Academy.Infrastructure.DataExchange;
 using Academy.Infrastructure.Persistence;
 using Academy.Infrastructure.Providers;
+using Academy.Infrastructure.Reporting;
 using Academy.Infrastructure.Security;
 using Academy.Infrastructure.Services;
 using Core.Application.Abstractions.Seeding;
+using Core.Application.DataExchange;
+using Core.Application.Documents;
 using Core.Domain.Abstractions;
 using Core.Infrastructure;
 using Core.Infrastructure.Architecture;
@@ -86,6 +90,39 @@ public static class DependencyInjection
         // GetServices<IModuleMenuProvider>() — no manual edits to PermissionSeeder.cs needed.
         services.AddSingleton<IModulePermissionProvider, AcademyPermissionProvider>();
         services.AddSingleton<IModuleMenuProvider, AcademyMenuProvider>();
+
+        // Register Data Exchange providers (relocated to Infrastructure for bounded AsNoTracking batching)
+        services.AddScoped<IEntityDataExchangeProvider, AcademyAthleteDataExchangeProvider>();
+        services.AddScoped<IEntityDataExchangeProvider, AcademyGroupDataExchangeProvider>();
+        services.AddScoped<
+            IEntityDataExchangeProvider,
+            AcademyGroupMembershipDataExchangeProvider
+        >();
+        services.AddScoped<
+            IEntityDataExchangeProvider,
+            AcademySessionAttendanceDataExchangeProvider
+        >();
+        services.AddScoped<
+            IEntityDataExchangeProvider,
+            AcademyFeesReceivableDataExchangeProvider
+        >();
+
+        // Register Reporting dataset providers and module-delegated report builders
+        services.AddScoped<AcademyOperationalReportDatasetProvider>();
+        services.AddScoped<IReportDatasetProvider>(sp =>
+            sp.GetRequiredService<AcademyOperationalReportDatasetProvider>()
+        );
+        services.AddScoped<IAcademyOperationalReportDatasetBuilder>(sp =>
+            sp.GetRequiredService<AcademyOperationalReportDatasetProvider>()
+        );
+
+        services.AddScoped<AcademyFeesReceivableReportDatasetProvider>();
+        services.AddScoped<IReportDatasetProvider>(sp =>
+            sp.GetRequiredService<AcademyFeesReceivableReportDatasetProvider>()
+        );
+        services.AddScoped<IAcademyFeesReceivableReportDatasetBuilder>(sp =>
+            sp.GetRequiredService<AcademyFeesReceivableReportDatasetProvider>()
+        );
 
         return services;
     }

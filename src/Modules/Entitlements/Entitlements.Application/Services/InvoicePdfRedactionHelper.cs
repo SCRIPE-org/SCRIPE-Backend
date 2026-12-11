@@ -4,7 +4,7 @@ using Entitlements.Domain.Entities;
 namespace Entitlements.Application.Services;
 
 /// <summary>
-/// Field-level security (FLS) projection and redaction helpers for QuestPDF invoice generation.
+/// Field-level security (FLS) projection and redaction helpers for transactional invoice document generation.
 /// Ensures restricted invoice fields are masked or omitted before PDF document layout executes.
 /// </summary>
 public static class InvoicePdfRedactionHelper
@@ -159,7 +159,7 @@ public static class InvoicePdfRedactionHelper
     }
 
     /// <summary>
-    /// Redacted invoice model passed into QuestPDF layout builders.
+    /// Redacted invoice model passed into transactional document mappers.
     /// </summary>
     public sealed record RedactedInvoicePdfModel(
         string InvoiceNumber,

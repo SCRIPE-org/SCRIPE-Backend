@@ -100,12 +100,18 @@ public sealed partial class CrmOpportunityDataExchangeProvider
             foreach (var x in page)
             {
                 var row = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
-                CrmDataExchangeHelpers.TryAddColumn(
+                CrmDataExchangeHelpers.AddTransientEntityIdIfCustomFieldsRequested(
+                    row,
+                    query,
+                    x.Id
+                );
+                CrmDataExchangeHelpers.TryAddEncryptedIdColumn(
                     row,
                     selected,
                     query.RestrictedFields,
+                    idEncryption,
                     "Id",
-                    x.Id.ToString()
+                    x.Id
                 );
                 CrmDataExchangeHelpers.TryAddColumn(
                     row,

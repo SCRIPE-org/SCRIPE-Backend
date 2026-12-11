@@ -2,7 +2,11 @@ using System.Text;
 using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
+using Core.Application.Common;
+using Core.Application.Documents;
 using Core.Domain.Enums;
+using Core.Infrastructure.Documents;
+using Core.Infrastructure.Services;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.DTOs;
 using Entitlements.Application.Queries.Analytics.ExportAnalytics;
@@ -83,16 +87,28 @@ public sealed class AnalyticsAndInvoiceExportFlsTests
             )
             .Returns([SampleSnapshot()]);
 
-        AnalyticsExportData? captured = null;
-        var exportService = Substitute.For<IAnalyticsExportService>();
-        exportService
-            .GenerateCsvAsync(
-                Arg.Do<AnalyticsExportData>(d => captured = d),
+        ReportDocumentRequest? captured = null;
+        var renderEngine = new DocumentRenderEngine(
+            new QuestPdfDocumentRenderer(new QrCodeGenerator()),
+            new Core.Infrastructure.DataExchange.SpreadsheetStreamEngine()
+        );
+        var docService = Substitute.For<IDocumentGenerationService>();
+        docService
+            .GenerateReportDocumentAsync(
+                Arg.Do<ReportDocumentRequest>(r => captured = r),
                 Arg.Any<CancellationToken>()
             )
-            .Returns(ci =>
-                new AnalyticsExportService().GenerateCsvAsync(ci.Arg<AnalyticsExportData>())
-            );
+            .Returns(async ci =>
+            {
+                var req = ci.Arg<ReportDocumentRequest>();
+                var rendered = await renderEngine.RenderReportAsync(
+                    req.Model,
+                    DocumentBrandContext.CreateScripeDefault(req.Locale),
+                    req.Format,
+                    ci.Arg<CancellationToken>()
+                );
+                return Result.Success(rendered);
+            });
 
         var permissions = Substitute.For<IPermissionChecker>();
         permissions.GetCurrentTenantId().Returns((Guid?)null);
@@ -108,7 +124,7 @@ public sealed class AnalyticsAndInvoiceExportFlsTests
         );
         var handler = new ExportAnalyticsCommandHandler(
             snapshotRepo,
-            exportService,
+            docService,
             PlatformCaller(),
             idEnc,
             permissions,
@@ -122,13 +138,12 @@ public sealed class AnalyticsAndInvoiceExportFlsTests
 
         result.IsSuccess.Should().BeTrue();
         captured.Should().NotBeNull();
-        captured!.CurrentMrr.Should().Be(0m);
-        captured.CurrentArr.Should().Be(0m);
-        captured.GeneratedBy.Should().BeEmpty();
-        captured.MrrMovements.Single().MrrEnd.Should().Be(0m);
-        captured.MrrMovements.Single().Churn.Should().Be(0m);
-        captured.HealthScores.Single().TenantName.Should().Be("[REDACTED]");
-        captured.HealthScores.Single().CurrentMrr.Should().Be(0m);
+        captured!.Model.GeneratedByDisplay.Should().BeNull();
+        captured.Model.KpiCards![0].Value.Should().Be("USD 0.00");
+        captured.Model.Sections![0].Rows.Single()["mrrEnd"].Should().Be("0.00");
+        captured.Model.Sections![0].Rows.Single()["churn"].Should().Be("0.00");
+        captured.Model.Sections![1].Rows.Single()["tenantName"].Should().Be("[REDACTED]");
+        captured.Model.Sections![1].Rows.Single()["currentMrr"].Should().Be("0.00");
 
         var csv = Encoding.UTF8.GetString(result.Value);
         csv.Should().NotContain("finance.analyst");
@@ -148,14 +163,22 @@ public sealed class AnalyticsAndInvoiceExportFlsTests
             )
             .Returns([SampleSnapshot()]);
 
-        AnalyticsExportData? captured = null;
-        var exportService = Substitute.For<IAnalyticsExportService>();
-        exportService
-            .GeneratePdfAsync(
-                Arg.Do<AnalyticsExportData>(d => captured = d),
+        ReportDocumentRequest? captured = null;
+        var docService = Substitute.For<IDocumentGenerationService>();
+        docService
+            .GenerateReportDocumentAsync(
+                Arg.Do<ReportDocumentRequest>(r => captured = r),
                 Arg.Any<CancellationToken>()
             )
-            .Returns(Task.FromResult("%PDF-stub"u8.ToArray()));
+            .Returns(
+                Result.Success(
+                    new GeneratedDocumentFile(
+                        "%PDF-stub"u8.ToArray(),
+                        "application/pdf",
+                        "analytics.pdf"
+                    )
+                )
+            );
 
         var permissions = Substitute.For<IPermissionChecker>();
         permissions.GetCurrentTenantId().Returns((Guid?)null);
@@ -163,7 +186,7 @@ public sealed class AnalyticsAndInvoiceExportFlsTests
         var resolver = ResolverWith("analytics", "arpu", "mrrMovements");
         var handler = new GenerateAnalyticsReportCommandHandler(
             snapshotRepo,
-            exportService,
+            docService,
             PlatformCaller(),
             permissions,
             resolver
@@ -176,9 +199,9 @@ public sealed class AnalyticsAndInvoiceExportFlsTests
 
         result.IsSuccess.Should().BeTrue();
         captured.Should().NotBeNull();
-        captured!.Arpu.Should().Be(0m);
-        captured.MrrMovements.Should().BeEmpty();
-        captured.ActiveSubscriptions.Should().Be(42);
+        captured!.Model.KpiCards![1].Value.Should().Be("USD 0.00");
+        captured.Model.KpiCards[1].DeltaText.Should().Be("Active Subs: 42");
+        captured.Model.Sections!.Should().NotContain(s => s.Title == "MRR Movement");
     }
 
     [Fact]
@@ -255,11 +278,36 @@ public sealed class AnalyticsAndInvoiceExportFlsTests
         var permissions = Substitute.For<IPermissionChecker>();
         permissions.CanAccessTenantAsync(TenantId, Arg.Any<CancellationToken>()).Returns(true);
 
+        var renderEngine = new DocumentRenderEngine(
+            new QuestPdfDocumentRenderer(new QrCodeGenerator()),
+            new Core.Infrastructure.DataExchange.SpreadsheetStreamEngine()
+        );
+        var docService = Substitute.For<IDocumentGenerationService>();
+        TransactionalDocumentRequest? capturedDoc = null;
+        docService
+            .GenerateTransactionalDocumentAsync(
+                Arg.Do<TransactionalDocumentRequest>(r => capturedDoc = r),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(ci =>
+            {
+                var req = ci.Arg<TransactionalDocumentRequest>();
+                return renderEngine
+                    .RenderTransactionalDocumentAsync(
+                        req.Model,
+                        DocumentBrandContext.CreateScripeDefault(req.Locale, "Acme Sports Club"),
+                        req.Format,
+                        ci.Arg<CancellationToken>()
+                    )
+                    .ContinueWith(t => Result.Success(t.Result), TaskScheduler.Default);
+            });
+
         var handler = new GetInvoicePdfQueryHandler(
             repo,
             tenantResolver,
             idEnc,
             permissions,
+            docService,
             ResolverWith("invoices", "notes", "total")
         );
 
@@ -268,6 +316,42 @@ public sealed class AnalyticsAndInvoiceExportFlsTests
             CancellationToken.None
         );
         pdfResult.IsSuccess.Should().BeTrue();
+        capturedDoc.Should().NotBeNull();
+        capturedDoc!.Model.DocumentNumber.Should().Be("INV-2026-99999");
+        capturedDoc.Model.Recipient.Name.Should().Be("Acme Sports Club");
+        capturedDoc
+            .Model.Notes!.Should()
+            .NotContain(n => n.Contains("VIP side-letter", StringComparison.OrdinalIgnoreCase));
+        capturedDoc.Model.Total.Should().Be(0m);
+        capturedDoc.Model.LineItems.Single().LineTotal.Should().Be(0m);
         Encoding.ASCII.GetString(pdfResult.Value.Take(5).ToArray()).Should().Be("%PDF-");
+
+        // Full redaction through handler when invoiceNumber/tenantName/discountAmount/paidAt/total are restricted
+        var fullyRedactedHandler = new GetInvoicePdfQueryHandler(
+            repo,
+            tenantResolver,
+            idEnc,
+            permissions,
+            docService,
+            ResolverWith(
+                "invoices",
+                "invoiceNumber",
+                "tenantName",
+                "notes",
+                "discountAmount",
+                "paidAt",
+                "total"
+            )
+        );
+        var fullyRedactedResult = await fullyRedactedHandler.Handle(
+            new GetInvoicePdfQuery("enc-inv"),
+            CancellationToken.None
+        );
+        fullyRedactedResult.IsSuccess.Should().BeTrue();
+        capturedDoc!.Model.DocumentNumber.Should().Be("[REDACTED]");
+        capturedDoc.Model.Recipient.Name.Should().Be("[REDACTED]");
+        capturedDoc.Model.DiscountTotal.Should().Be(0m);
+        capturedDoc.Model.Total.Should().Be(0m);
+        capturedDoc.Model.PaidAtUtc.Should().BeNull();
     }
 }

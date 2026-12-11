@@ -12,7 +12,8 @@ namespace Compliance.Application.Queries.Reports;
 public sealed record DownloadComplianceReportQuery(
     Guid ReportId,
     string TenantIdEncrypted,
-    string Format
+    string Format,
+    string Locale = "en"
 ) : IQuery<Result<ReportFileDownload>>, IRequireFeature
 {
     public string RequiredFeatureName => "Compliance.Enabled";

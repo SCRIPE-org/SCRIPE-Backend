@@ -2,7 +2,6 @@ using System.Text;
 using System.Text.Json;
 using Academy.Application.Abstractions;
 using Academy.Application.Commands;
-using Academy.Application.DataExchange;
 using Academy.Application.DTOs;
 using Academy.Application.Policies;
 using Academy.Application.Queries;
@@ -11,7 +10,9 @@ using Academy.Application.Security;
 using Academy.Application.Services;
 using Academy.Domain.Entities;
 using Academy.Domain.Enums;
+using Academy.Infrastructure.DataExchange;
 using Academy.Infrastructure.Persistence;
+using Academy.Infrastructure.Reporting;
 using Academy.Infrastructure.Security;
 using Academy.Infrastructure.Services;
 using AstraFlow.Assertions;
@@ -1746,7 +1747,7 @@ public sealed class AcademyBranchAndFlsHardeningTests
             .Encrypt(Arg.Any<Guid>())
             .Returns(callInfo => $"enc-{callInfo.Arg<Guid>():N}".Substring(0, 12));
 
-        var handler = new ExportAcademyOperationalDataQueryHandler(
+        var provider = new AcademyOperationalReportDatasetProvider(
             enrollmentRepo,
             offeringRepo,
             Substitute.For<IAcademyRepository<AcademyProgram>>(),
@@ -1761,16 +1762,26 @@ public sealed class AcademyBranchAndFlsHardeningTests
             idEncryption
         );
 
-        var invalidDataset = await handler.Handle(
-            new ExportAcademyOperationalDataQuery("payments"),
+        var invalidDataset = await provider.BuildAsync(
+            "payments",
+            null,
+            null,
+            null,
+            "en",
+            Core.Application.Documents.DocumentFormat.Csv,
             CancellationToken.None
         );
         invalidDataset.IsFailure.Should().BeTrue();
         invalidDataset.Error.Type.Should().Be(ErrorType.Validation);
         invalidDataset.Error.Code.Should().Be("Academy.Export.InvalidDataset");
 
-        var unauthorizedAthletesExport = await handler.Handle(
-            new ExportAcademyOperationalDataQuery("athletes"),
+        var unauthorizedAthletesExport = await provider.BuildAsync(
+            "athletes",
+            null,
+            null,
+            null,
+            "en",
+            Core.Application.Documents.DocumentFormat.Csv,
             CancellationToken.None
         );
         unauthorizedAthletesExport.IsFailure.Should().BeTrue();
@@ -1780,7 +1791,7 @@ public sealed class AcademyBranchAndFlsHardeningTests
             TenantA,
             permissions: new[] { "academy-athletes.view" }
         );
-        var authorizedHandler = new ExportAcademyOperationalDataQueryHandler(
+        var authorizedProvider = new AcademyOperationalReportDatasetProvider(
             enrollmentRepo,
             offeringRepo,
             Substitute.For<IAcademyRepository<AcademyProgram>>(),
@@ -1795,12 +1806,27 @@ public sealed class AcademyBranchAndFlsHardeningTests
             idEncryption
         );
 
-        var csvResult = await authorizedHandler.Handle(
-            new ExportAcademyOperationalDataQuery("athletes"),
+        var datasetResult = await authorizedProvider.BuildAsync(
+            "athletes",
+            null,
+            null,
+            null,
+            "en",
+            Core.Application.Documents.DocumentFormat.Csv,
             CancellationToken.None
         );
-        csvResult.IsSuccess.Should().BeTrue();
-        var csv = Encoding.UTF8.GetString(csvResult.Value.CsvBytes);
+        datasetResult.IsSuccess.Should().BeTrue();
+        var renderer = new Core.Infrastructure.Documents.DocumentRenderEngine(
+            new Core.Infrastructure.Documents.QuestPdfDocumentRenderer(),
+            new Core.Infrastructure.DataExchange.SpreadsheetStreamEngine()
+        );
+        var renderedCsv = await renderer.RenderReportAsync(
+            datasetResult.Value,
+            Core.Application.Documents.DocumentBrandContext.CreateScripeDefault(),
+            Core.Application.Documents.DocumentFormat.Csv,
+            CancellationToken.None
+        );
+        var csv = Encoding.UTF8.GetString(renderedCsv.Content);
         csv.Should().Contain("'=CMD|' /C calc'!A0");
         csv.Should().Contain("[REDACTED]");
         csv.Should().NotContain("\u202E");
@@ -2253,7 +2279,7 @@ public sealed class AcademyBranchAndFlsHardeningTests
             Substitute.For<IPersonnelDirectoryReader>()
         );
 
-        var exportHandler = new ExportAcademyOperationalDataQueryHandler(
+        var exportProvider = new AcademyOperationalReportDatasetProvider(
             enrollmentRepo,
             offeringRepo,
             programRepo,
@@ -2268,24 +2294,36 @@ public sealed class AcademyBranchAndFlsHardeningTests
             idEncryption
         );
 
-        var enrollmentsExport = await exportHandler.Handle(
-            new ExportAcademyOperationalDataQuery("enrollments"),
+        var enrollmentsExport = await exportProvider.BuildAsync(
+            "enrollments",
+            null,
+            null,
+            null,
+            "en",
+            Core.Application.Documents.DocumentFormat.Csv,
             CancellationToken.None
         );
         enrollmentsExport.IsSuccess.Should().BeTrue();
-        enrollmentsExport.Value.RowCount.Should().Be(1);
-        Encoding
-            .UTF8.GetString(enrollmentsExport.Value.CsvBytes)
+        enrollmentsExport.Value.Sections!.Single().Rows.Count.Should().Be(1);
+        enrollmentsExport
+            .Value.Sections!.Single()
+            .Rows[0]["EnrollmentId"]
             .Should()
-            .Contain(idEncryption.Encrypt(enrollmentAId));
+            .Be(idEncryption.Encrypt(enrollmentAId));
 
-        var athletesExport = await exportHandler.Handle(
-            new ExportAcademyOperationalDataQuery("athletes"),
+        var athletesExport = await exportProvider.BuildAsync(
+            "athletes",
+            null,
+            null,
+            null,
+            "en",
+            Core.Application.Documents.DocumentFormat.Csv,
             CancellationToken.None
         );
         athletesExport.IsSuccess.Should().BeTrue();
         athletesExport
-            .Value.RowCount.Should()
+            .Value.Sections!.Single()
+            .Rows.Count.Should()
             .Be(
                 0,
                 "Non-enrollments dataset export must continue requiring academy-sessions.view-all to avoid coach assignment restriction"

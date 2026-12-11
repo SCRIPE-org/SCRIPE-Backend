@@ -1,10 +1,10 @@
 using System.Linq.Expressions;
 using Academy.Application.Abstractions;
 using Academy.Application.Commands;
-using Academy.Application.DataExchange;
 using Academy.Application.Queries;
 using Academy.Domain.Entities;
 using Academy.Domain.Enums;
+using Academy.Infrastructure.DataExchange;
 using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Commercial;

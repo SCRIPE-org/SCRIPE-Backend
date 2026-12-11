@@ -1,15 +1,17 @@
+using Compliance.Application.Common;
 using Compliance.Application.DTOs;
-using Compliance.Domain.Enums;
 using Compliance.Domain.Interfaces;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Core.Application.RowLevelSecurity;
+using Core.Domain.RowLevelSecurity;
 
 namespace Compliance.Application.Queries.Dashboard;
 
 /// <summary>
 /// Executes read operations to resolve the <see cref="GetComplianceDashboard"/> query.
-/// Fetches target data views from the database repositories, mapping output fields to clean responses.
+/// Uses server-side projected DSR aggregation so large export payloads are never materialized into RAM.
 /// </summary>
 public sealed class GetComplianceDashboardQueryHandler(
     IDataSubjectRequestRepository dsrRepo,
@@ -17,7 +19,8 @@ public sealed class GetComplianceDashboardQueryHandler(
     IRegulationProfileRepository regulationRepo,
     IIdEncryptionService enc,
     ITenantInfoResolver tenantInfoResolver,
-    ICurrentUser? currentUser = null
+    ICurrentUser? currentUser = null,
+    IRlsElevationScope? rlsElevation = null
 ) : IRequestHandler<GetComplianceDashboardQuery, Result<ComplianceDashboardResponse>>
 {
     public async Task<Result<ComplianceDashboardResponse>> Handle(
@@ -45,11 +48,7 @@ public sealed class GetComplianceDashboardQueryHandler(
             );
         }
 
-        var isPlatformCaller =
-            !currentUser.ClaimTenantId.HasValue
-            && !currentUser.EffectiveTenantId.HasValue
-            && !currentUser.IsMembershipContext
-            && (currentUser.IsSystemProtectedAdmin || currentUser.IsSuperAdmin);
+        var isPlatformCaller = ComplianceTenantScopeHelper.IsPlatformCaller(currentUser);
 
         var callerTenantId = currentUser.EffectiveTenantId
             ?? currentUser.ClaimTenantId
@@ -70,33 +69,27 @@ public sealed class GetComplianceDashboardQueryHandler(
         }
 
         var scopedTenantId = isPlatformCaller ? request.TenantId : callerTenantId;
+        using var rlsScope = isPlatformCaller
+            ? rlsElevation?.Begin(
+                RlsElevationReason.ComplianceDsr,
+                "GetComplianceDashboard.PlatformCaller"
+            )
+            : null;
 
-        // Fetch all active DSRs (not completed/cancelled/rejected)
-        var allDsrs = await dsrRepo.FindAsync(
-            d =>
-                (!scopedTenantId.HasValue || d.TenantId == scopedTenantId)
-                && d.Status != DsrStatus.Completed
-                && d.Status != DsrStatus.Cancelled
-                && d.Status != DsrStatus.Rejected,
+        var now = DateTime.UtcNow;
+        var summary = await dsrRepo.GetDashboardSummaryAsync(
+            scopedTenantId,
+            now,
+            recentTake: 10,
             ct
         );
 
-        var overdue = allDsrs.Where(d => d.Deadline < DateTime.UtcNow).ToList();
-        var pending = allDsrs.Where(d => d.Status == DsrStatus.Pending).ToList();
-
-        // SLA compliance: DSRs completed before deadline / total completed
-        var completedDsrs = await dsrRepo.FindAsync(
-            d =>
-                d.Status == DsrStatus.Completed
-                && (!scopedTenantId.HasValue || d.TenantId == scopedTenantId),
-            ct
-        );
-
-        var totalCompleted = completedDsrs.Count;
-        var completedOnTime = completedDsrs.Count(d => d.CompletedAt <= d.Deadline);
         var slaPercent =
-            totalCompleted > 0
-                ? Math.Round((double)completedOnTime / totalCompleted * 100, 1)
+            summary.TotalCompletedCount > 0
+                ? Math.Round(
+                    (double)summary.CompletedOnTimeCount / summary.TotalCompletedCount * 100,
+                    1
+                )
                 : 100.0;
 
         // Consent analytics — compute opt-in rate and re-consent count
@@ -122,31 +115,29 @@ public sealed class GetComplianceDashboardQueryHandler(
             .Select(r => new RegulationCoverageResponse(r.Code, r.Name, r.IsActive, 0))
             .ToList();
 
-        var recentDsrsSource = allDsrs.OrderByDescending(d => d.CreatedAt).Take(10).ToList();
-
         // Batch-resolve tenant names to avoid N+1 -- same pattern as GetDsrListQueryHandler.
         // Rows with a null TenantId (platform-level/global DSRs) resolve to a null TenantName.
-        var recentTenantIds = recentDsrsSource
-            .Where(d => d.TenantId.HasValue)
+        var recentTenantIds = summary
+            .RecentDsrs.Where(d => d.TenantId.HasValue)
             .Select(d => d.TenantId!.Value)
             .Distinct()
             .ToList();
         var recentTenantInfoMap = await tenantInfoResolver.GetByIdsAsync(recentTenantIds, ct);
 
-        var recentDsrs = recentDsrsSource
-            .Select(dsr => new DsrListResponse(
+        var recentDsrs = summary
+            .RecentDsrs.Select(dsr => new DsrListResponse(
                 enc.Encrypt(dsr.Id),
                 dsr.SubjectEmail,
                 dsr.SubjectType,
                 dsr.RequestType,
                 dsr.Status,
-                dsr.RegulationProfile?.Code ?? string.Empty,
+                dsr.RegulationCode,
                 dsr.Deadline,
-                Math.Max(0, (int)(dsr.Deadline - DateTime.UtcNow).TotalDays),
+                Math.Max(0, (int)(dsr.Deadline - now).TotalDays),
                 (int)
                     Math.Min(
                         100,
-                        (DateTime.UtcNow - dsr.CreatedAt).TotalDays
+                        (now - dsr.CreatedAt).TotalDays
                             / Math.Max(1, (dsr.Deadline - dsr.CreatedAt).TotalDays)
                             * 100
                     ),
@@ -161,9 +152,9 @@ public sealed class GetComplianceDashboardQueryHandler(
 
         return Result.Success<ComplianceDashboardResponse>(
             new ComplianceDashboardResponse(
-                OpenDsrCount: allDsrs.Count,
-                PendingDsrCount: pending.Count,
-                OverdueDsrCount: overdue.Count,
+                OpenDsrCount: summary.OpenCount,
+                PendingDsrCount: summary.PendingCount,
+                OverdueDsrCount: summary.OverdueCount,
                 SlaCompliancePercent: slaPercent,
                 ConsentOptInRate: consentOptInRate,
                 SubjectsRequiringReConsent: subjectsRequiringReConsent,

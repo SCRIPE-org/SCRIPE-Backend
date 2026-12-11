@@ -1,9 +1,9 @@
 using Academy.Application.Abstractions;
 using Academy.Application.Commands;
-using Academy.Application.DataExchange;
 using Academy.Application.DTOs;
 using Academy.Application.Queries;
 using Academy.Application.Security;
+using Academy.Infrastructure.DataExchange;
 using API.Controllers;
 using API.Extensions;
 using AstraFlow.Assertions;

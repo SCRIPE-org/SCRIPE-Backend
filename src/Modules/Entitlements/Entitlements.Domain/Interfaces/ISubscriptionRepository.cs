@@ -95,6 +95,22 @@ public interface ISubscriptionRepository : IRepository<TenantSubscription, Guid>
     );
 
     /// <summary>
+    /// Get a bounded, <c>AsNoTracking</c> page of commercial subscriptions (excluding internal editions
+    /// and internal tenants) with optional SQL-pushed status, type, edition, date range, and expiry filters.
+    /// </summary>
+    Task<IReadOnlyList<TenantSubscription>> GetCommercialSubscriptionsPagedAsync(
+        string? statusFilter,
+        string? typeFilter,
+        string? editionFilter,
+        DateTime? dateFromUtc,
+        DateTime? dateToUtc,
+        int? expiringInDays,
+        int page,
+        int pageSize,
+        CancellationToken ct = default
+    );
+
+    /// <summary>
     /// Find a subscription by its Stripe subscription ID (sub_xxx).
     /// Used by webhook handler — direct indexed lookup avoids N+1.
     /// </summary>

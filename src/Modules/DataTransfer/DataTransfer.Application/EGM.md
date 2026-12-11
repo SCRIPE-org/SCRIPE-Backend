@@ -1,20 +1,21 @@
 # DataTransfer.Application
 
 ## Overview
-AstraFlow CQRS commands, queries, validators, compile-time mappings, and orchestrator/worker signaling contracts for DataTransfer (`net10.0`).
+Vertical-slice application contracts for DataTransfer (`net10.0`): Data Exchange (`Slices/DataExchange/`), Reporting & Document Generation (`Slices/Reporting/`), and Shared Execution & Governance (`Slices/Governance/`), plus AstraFlow compile-time mappers (`Mapping/`).
 
 ## Interface
 - **DI Registration (`./DependencyInjection.cs`)**: `AddDataTransferApplication`, `GetAssembly()` (AstraFlow mediator, `[AstraGenerateMapping]` compile-time mappers, and FluentValidation auto-discovery)
-- **Abstractions (`./Abstractions/`)**: `IDataExchangeOrchestrator`, `IDataTransferUnitOfWork`, `IDataTransferJobSignals.cs` (`IDataTransferJobWakeupSignal`, `IDataTransferCancellationRegistry`)
-- **Commands & Queries (`./Commands/`, `./Queries/`)**: `DataTransferCommands.cs`, `DataTransferQueries.cs`
-- **DTOs, Mapping & Validators (`./DTOs/`, `./Mapping/`, `./Validators/`)**: `DataTransferDtos.cs`, `DataTransferMaps.cs`, `DataTransferModels.cs`, `DataTransferValidators.cs`
+- **Slice 1 — DataExchange (`./Slices/DataExchange/`)**: `IDataExchangeOrchestrator`, `DataTransferCommands.cs`, `DataTransferQueries.cs`, `DataTransferDtos.cs`, `DataTransferValidators.cs`
+- **Slice 2 — Reporting (`./Slices/Reporting/`)**: `IReportOrchestrator`, `IDocumentBrandContextResolver`, `ReportingCommands.cs` (`GenerateReportCommand` with `IsResponseCacheable => false`), `ReportingQueries.cs` (`GetReportCatalogQuery`, `DownloadReportJobQuery`), `ReportingDtos.cs`, `ReportingValidators.cs`
+- **Slice 3 — Governance (`./Slices/Governance/`)**: `DataTransferOptions.cs` (`DataTransferOptionsValidator`), `IDataTransferJobSignals.cs` (`IDataTransferJobWakeupSignal`, `IDataTransferCancellationRegistry`), `IDataTransferUnitOfWork.cs`
+- **Mapping (`./Mapping/`)**: `DataTransferMaps.cs`, `DataTransferModels.cs`
 
 ## Invariants
-- **Feature & Permission Gating**: Operations gate on `DataTransfer.Access`, `DataTransfer.Import`, and `DataTransfer.Export` alongside module PBAC permissions.
+- **Feature & Permission Gating**: Operations gate on `DataTransfer.Access`, `DataTransfer.Import`, `DataTransfer.Export`, and `DataTransfer.MultiSheetMigration` alongside module PBAC permissions.
 - **Zero Peer Dependencies**: `DataTransfer.Application.csproj` references only `DataTransfer.Domain`, `Core.Domain`, and `Core.Application`.
 
 ## Side Effects
-- Delegates job scheduling, dry-runs, chunked imports, template generation, and streaming exports to `IDataExchangeOrchestrator` and signals `IDataTransferJobWakeupSignal` / `IDataTransferCancellationRegistry`.
+- Delegates job scheduling, dry-runs, chunked imports, template generation, streaming exports, and report generation to orchestrator contracts and signals `IDataTransferJobWakeupSignal` / `IDataTransferCancellationRegistry`.
 
 ## Verification
 - Run: `scripe build backend`

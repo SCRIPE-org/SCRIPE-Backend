@@ -6,6 +6,7 @@ using Compliance.Domain.Entities;
 using Compliance.Domain.Interfaces;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Core.Application.RowLevelSecurity;
 using Core.Domain.RowLevelSecurity;
 using Entitlements.Application.Abstractions;
@@ -248,11 +249,46 @@ public sealed class ComplianceAndEntitlementsOwnershipRefusalTests
     }
 
     [Fact]
+    [AuthorizationRefusal(
+        typeof(GetDsrExportDownloadQueryHandler),
+        "compliance_dsr.view permission or verified self-service DSR subject ownership gates DSR export download"
+    )]
+    public async Task GetDsrExportDownload_ShouldRefuse_WhenCallerIsNeitherDsrAdminNorVerifiedOwner()
+    {
+        var tenantId = Guid.NewGuid();
+        var subjectId = Guid.NewGuid();
+        var otherUserId = Guid.NewGuid();
+
+        var dsrRepo = Substitute.For<IDataSubjectRequestRepository>();
+        var dsr = BuildDsr(tenantId: tenantId);
+        dsr.SubjectId = subjectId;
+        dsr.ExportDataJson = "{\"exported\":true}";
+        dsrRepo.GetByIdAsync(DsrId, Arg.Any<CancellationToken>()).Returns(dsr);
+
+        var otherUser = FakeCurrentUser
+            .Authenticated()
+            .WithId(otherUserId)
+            .ForTenant(tenantId);
+
+        var handler = new GetDsrExportDownloadQueryHandler(dsrRepo, otherUser);
+        var result = await handler.Handle(
+            new GetDsrExportDownloadQuery(DsrId, tenantId),
+            CancellationToken.None
+        );
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Type.Should().Be(ErrorType.Forbidden);
+        result.Error.Code.Should().Be(ErrorCodes.Forbidden);
+    }
+
+    [Fact]
     public async Task GetDsrExportDownload_ShouldReachPastTheGate_WhenCallerIsSuperAdmin()
     {
         var dsrRepo = Substitute.For<IDataSubjectRequestRepository>();
         var currentUser = Substitute.For<ICurrentUser>();
+        currentUser.IsAuthenticated.Returns(true);
         currentUser.IsSuperAdmin.Returns(true);
+        currentUser.HasPermission("compliance_dsr.view").Returns(true);
 
         var dsr = BuildDsr(tenantId: null);
         dsr.ExportDataJson = "{\"exported\":true}";

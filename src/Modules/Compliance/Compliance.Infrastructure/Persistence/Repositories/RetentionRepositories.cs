@@ -54,6 +54,21 @@ public class RetentionPolicyRepository(ComplianceDbContext context)
             .Where(p => (p.TenantId == null || p.TenantId == tenantId) && !p.IsDeleted)
             .OrderBy(p => p.Category)
             .ToListAsync(ct);
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<RetentionPolicy>> GetForReportAsync(
+        Guid? tenantId,
+        int maxRows = 500,
+        CancellationToken ct = default
+    )
+    {
+        var boundedTake = Math.Clamp(maxRows, 1, 5_000);
+        return await AsNoTracking()
+            .Where(p => !p.IsDeleted && (!tenantId.HasValue || p.TenantId == null || p.TenantId == tenantId))
+            .OrderBy(p => p.Category)
+            .Take(boundedTake)
+            .ToListAsync(ct);
+    }
 }
 
 /// <summary>
@@ -88,4 +103,36 @@ public class RetentionExecutionRepository(ComplianceDbContext context)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .ToListAsync(ct);
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<RetentionExecution>> GetRecentForReportAsync(
+        Guid? tenantId,
+        DateTime? periodStart,
+        DateTime? periodEnd,
+        int maxRows = 500,
+        CancellationToken ct = default
+    )
+    {
+        var boundedTake = Math.Clamp(maxRows, 1, 5_000);
+        var query = AsNoTracking()
+            .Where(e =>
+                !e.IsDeleted
+                && (
+                    !tenantId.HasValue
+                    || e.RetentionPolicy.TenantId == null
+                    || e.RetentionPolicy.TenantId == tenantId
+                )
+            );
+
+        if (periodStart.HasValue)
+            query = query.Where(e => e.StartedAt >= periodStart.Value);
+
+        if (periodEnd.HasValue)
+            query = query.Where(e => e.StartedAt <= periodEnd.Value);
+
+        return await query
+            .OrderByDescending(e => e.StartedAt)
+            .Take(boundedTake)
+            .ToListAsync(ct);
+    }
 }

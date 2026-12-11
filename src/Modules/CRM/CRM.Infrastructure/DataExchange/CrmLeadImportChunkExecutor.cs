@@ -20,7 +20,8 @@ internal static partial class CrmLeadImportChunkExecutor
         DataExchangeExecutionContext context,
         ICurrentUser? currentUser = null,
         ICrmRecordVisibilityPolicy? visibilityPolicy = null,
-        IRestrictedFieldsResolver? restrictedFieldsResolver = null
+        IRestrictedFieldsResolver? restrictedFieldsResolver = null,
+        IIdEncryptionService? idEncryption = null
     )
     {
         if (
@@ -51,7 +52,7 @@ internal static partial class CrmLeadImportChunkExecutor
         var createdCount = 0;
         var utcNow = DateTime.UtcNow;
 
-        var existingById = await LoadExistingByIdsAsync(db, rows, context);
+        var existingById = await LoadExistingByIdsAsync(db, rows, context, idEncryption);
         var existingByEmail = await LoadExistingByEmailAsync(db, rows, context);
         var leadPipeline = await db
             .Pipelines.AsNoTracking()
@@ -71,6 +72,7 @@ internal static partial class CrmLeadImportChunkExecutor
                     context,
                     existingById,
                     existingByEmail,
+                    idEncryption,
                     out var earlyError,
                     out var title,
                     out var email,
@@ -236,7 +238,8 @@ internal static partial class CrmLeadImportChunkExecutor
     private static async Task<Dictionary<Guid, CrmLead>> LoadExistingByIdsAsync(
         CRMDbContext db,
         IReadOnlyList<DataExchangeRowPayload> rows,
-        DataExchangeExecutionContext context
+        DataExchangeExecutionContext context,
+        IIdEncryptionService? idEncryption
     )
     {
         var ids = new HashSet<Guid>();
@@ -245,11 +248,13 @@ internal static partial class CrmLeadImportChunkExecutor
             if (r.ResolvedLookups.TryGetValue("ExternalKey", out var extId) && extId != Guid.Empty)
                 ids.Add(extId);
             if (
-                CrmDataExchangeHelpers.GetValue(r.Values, "Id") is { } idStr
-                && Guid.TryParse(idStr, out var rawId)
-                && rawId != Guid.Empty
+                CrmDataExchangeHelpers.TryResolveEntityId(
+                    r.Values,
+                    idEncryption,
+                    out var resolvedId
+                )
             )
-                ids.Add(rawId);
+                ids.Add(resolvedId);
         }
         var map = new Dictionary<Guid, CrmLead>();
         foreach (var chunk in ids.Chunk(200))

@@ -10,6 +10,7 @@ using Core.Infrastructure.Architecture;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using CoreDocumentFormat = Core.Application.Documents.DocumentFormat;
 
 namespace API.Controllers;
 
@@ -73,7 +74,7 @@ public sealed class AcademyAnalyticsController : ControllerBase
     }
 
     /// <summary>
-    /// Governed operational CSV export for approved datasets (athletes, enrollments, groups, trials).
+    /// Governed operational export for approved datasets (athletes, enrollments, groups, trials).
     /// Enforces per-dataset PBAC gates, safeguarding field masking, branch boundaries, and CSV formula sanitization.
     /// </summary>
     [HttpGet("operational-export")]
@@ -91,14 +92,19 @@ public sealed class AcademyAnalyticsController : ControllerBase
             Guid? programId = null,
         [FromQuery, ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))]
             Guid? seasonId = null,
+        [FromQuery] string? format = null,
+        [FromQuery] string? locale = null,
         CancellationToken ct = default
     )
     {
-        var query = new ExportAcademyOperationalDataQuery(
+        var docFormat = ParseDocumentFormat(format);
+        var query = new ExportAcademyOperationalReportQuery(
             Dataset: dataset ?? string.Empty,
             BranchId: branchId,
             ProgramId: programId,
-            SeasonId: seasonId
+            SeasonId: seasonId,
+            Locale: string.IsNullOrWhiteSpace(locale) ? "en" : locale,
+            Format: docFormat
         );
 
         var result = await _mediator.Send(query, ct);
@@ -108,7 +114,16 @@ public sealed class AcademyAnalyticsController : ControllerBase
         }
 
         HttpContext.Items[FieldLevelSecurityKeys.SelfEnforced] = true;
+        Response.Headers.XContentTypeOptions = "nosniff";
         var export = result.Value;
-        return File(export.CsvBytes, export.ContentType, export.FileName);
+        return File(export.Content, export.ContentType, export.FileName);
     }
+
+    private static CoreDocumentFormat ParseDocumentFormat(string? format) =>
+        format?.Trim().ToLowerInvariant() switch
+        {
+            "pdf" => CoreDocumentFormat.Pdf,
+            "xlsx" => CoreDocumentFormat.Xlsx,
+            _ => CoreDocumentFormat.Csv,
+        };
 }

@@ -34,6 +34,8 @@
     <ProjectReference Include="..\..\src\Modules\Entitlements\Entitlements.Application\Entitlements.Application.csproj" />
     <ProjectReference Include="..\..\src\Modules\Entitlements\Entitlements.Infrastructure\Entitlements.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\Modules\Entitlements\Entitlements.Domain\Entitlements.Domain.csproj" />
+    <ProjectReference Include="..\..\src\Modules\DataTransfer\DataTransfer.Application\DataTransfer.Application.csproj" />
+    <ProjectReference Include="..\..\src\Modules\DataTransfer\DataTransfer.Infrastructure\DataTransfer.Infrastructure.csproj" />
     <ProjectReference Include="..\TestCommon\TestCommon.csproj" />
   </ItemGroup>
 </Project>

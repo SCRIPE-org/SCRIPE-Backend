@@ -639,8 +639,6 @@ public sealed class AuthorizationRefusalCoverageTests
             "tests/Academy.Application.Tests/Security/AcademyBranchAndFlsHardeningTests.cs::TrainingSessionService_GetGroupContextAsync_DeniesUnauthorizedBranchEvenWithCreateAndUpdatePermissions",
         [typeof(Academy.Application.Commands.TransferAthleteGroupCommandHandler)] =
             "tests/Academy.Application.Tests/Security/AcademySecurityMatrixTests.cs::AssignmentScopeGuard_CoachAccessingUnassignedAthlete_IsRejectedFailClosed",
-        [typeof(Academy.Application.Queries.ExportAcademyOperationalDataQueryHandler)] =
-            "tests/Academy.Application.Tests/Security/AcademyBranchAndFlsHardeningTests.cs::ExportOperationalData_EnforcesDatasetAllowlist_PerDatasetPbac_CsvNeutralization_AndEncryptedIds",
         [typeof(Academy.Application.Queries.GetAcademyFeesReceivablesQueryHandler)] =
             "tests/Academy.Application.Tests/Finance/AcademyFeesReceivablesTests.cs::A7_05_ShouldFailClosedWhenAccessingUnauthorizedBranch",
         [typeof(Academy.Application.Queries.GetAcademyOperationalMetricsQueryHandler)] =
@@ -756,10 +754,6 @@ public sealed class AuthorizationRefusalCoverageTests
             "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context caller. "
             + "Covered by tests/AuthorizationGates.Tests/ComplianceAndEntitlementsOwnershipRefusalTests.cs"
             + "::GetDsrById_ShouldReturnNotFound_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
-        [typeof(Compliance.Application.Queries.Dsr.GetDsrExportDownloadQueryHandler)] =
-            "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context caller. "
-            + "Covered by tests/AuthorizationGates.Tests/ComplianceAndEntitlementsOwnershipRefusalTests.cs"
-            + "::GetDsrExportDownload_ShouldReturnNotFound_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
         [
             typeof(Entitlements.Application.Commands.Commissions.RetryCommissionInvoiceCharge.RetryCommissionInvoiceChargeCommandHandler)
         ] =

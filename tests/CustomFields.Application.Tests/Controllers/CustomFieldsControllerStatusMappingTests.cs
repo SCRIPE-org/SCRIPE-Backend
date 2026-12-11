@@ -236,7 +236,7 @@ public sealed class CustomFieldsControllerStatusMappingTests
         var httpContext = new DefaultHttpContext();
         _controller.ControllerContext = new ControllerContext { HttpContext = httpContext };
 
-        await _controller.ExportCustomFieldDefinitions("crm.lead", CancellationToken.None);
+        await _controller.ExportCustomFieldDefinitions("crm.lead", ct: CancellationToken.None);
 
         httpContext.Items[FieldLevelSecurityKeys.SelfEnforced].Should().Be(true);
     }
@@ -254,7 +254,7 @@ public sealed class CustomFieldsControllerStatusMappingTests
             ControllerContext = new ControllerContext { HttpContext = httpContext },
         };
 
-        await valuesController.ExportValues("crm.lead", CancellationToken.None);
+        await valuesController.ExportValues("crm.lead", ct: CancellationToken.None);
 
         httpContext.Items[FieldLevelSecurityKeys.SelfEnforced].Should().Be(true);
     }
