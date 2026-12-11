@@ -143,6 +143,35 @@ public sealed class PersonalAccessTokenAuthenticator : IPersonalAccessTokenAuthe
         );
     }
 
+    /// <inheritdoc />
+    public async Task<bool> IsTokenActiveAsync(Guid patId, CancellationToken ct = default)
+    {
+        if (patId == Guid.Empty)
+            return false;
+
+        var now = DateTime.UtcNow;
+        using var _ = RlsElevationScope.BeginAmbient(
+            RlsElevationReason.PreAuthLookup,
+            "PersonalAccessTokenAuthenticator.IsTokenActive"
+        );
+
+        return await _db
+            .PersonalAccessTokens.IgnoreQueryFilters()
+            .AsNoTracking()
+            .AnyAsync(
+                p =>
+                    p.Id == patId
+                    && !p.IsDeleted
+                    && p.RevokedAtUtc == null
+                    && p.ExpiresAtUtc > now
+                    && p.Admin != null
+                    && !p.Admin.IsDeleted
+                    && p.Admin.IsActive
+                    && (!p.Admin.LockoutEnd.HasValue || p.Admin.LockoutEnd.Value <= now),
+                ct
+            );
+    }
+
     private async Task StampUsageAsync(
         Guid patId,
         DateTime utcNow,
