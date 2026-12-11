@@ -87,7 +87,7 @@ public sealed class DataExchangeCustomFieldHydrationTests
         using var wb = new XLWorkbook(new MemoryStream(result.Value.Bytes));
         var ws = wb.Worksheet(1);
         var headers = Enumerable.Range(1, 3).Select(c => ws.Cell(1, c).GetString()).ToList();
-        headers.Should().BeEquivalentTo(["Id", "FullName", "cf:jersey_number"]);
+        headers.Should().BeEquivalentTo(["ID", "Full Name", "Jersey Number"]);
         ws.Cell(2, 1).GetString().Should().Be(encryptedId);
         ws.Cell(2, 2).GetString().Should().Be("Omar Hassan");
         ws.Cell(2, 3).GetString().Should().Be("10");
@@ -153,8 +153,8 @@ public sealed class DataExchangeCustomFieldHydrationTests
 
         result.IsSuccess.Should().BeTrue();
         var csv = Encoding.UTF8.GetString(result.Value.Bytes);
-        csv.Should().Contain("FullName");
-        csv.Should().Contain("cf:jersey_number");
+        csv.Should().Contain("Full Name");
+        csv.Should().Contain("Jersey Number");
         csv.Should().Contain("Youssef Karim");
         csv.Should().Contain("10");
         csv.Should().NotContain("__scripe_internal_");
@@ -256,11 +256,18 @@ public sealed class DataExchangeCustomFieldHydrationTests
             )
         );
 
+        var descResult = await orchestrator.GetEntityDescriptorAsync("academy.athlete");
+        descResult.IsSuccess.Should().BeTrue();
+        var firstNameCol = descResult.Value.Descriptor.Columns.First(c => c.Key == "FirstNameEn");
+        var firstNameHeader = !string.IsNullOrWhiteSpace(firstNameCol.DisplayNameEn)
+            ? firstNameCol.DisplayNameEn
+            : firstNameCol.Key;
+
         result.IsSuccess.Should().BeTrue();
         using var wb = new XLWorkbook(new MemoryStream(result.Value.Bytes));
         var ws = wb.Worksheet(1);
         var headers = Enumerable.Range(1, 2).Select(c => ws.Cell(1, c).GetString()).ToList();
-        headers.Should().BeEquivalentTo(["FirstNameEn", "cf:shirt_size"]);
+        headers.Should().BeEquivalentTo([firstNameHeader, "Shirt Size"]);
         ws.Cell(2, 1).GetString().Should().Be("Ziad");
         ws.Cell(2, 2).GetString().Should().Be("XL");
 

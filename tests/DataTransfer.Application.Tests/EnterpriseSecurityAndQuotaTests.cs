@@ -1406,7 +1406,7 @@ public sealed class EnterpriseSecurityAndQuotaTests
             .OrderBy(t => t.Name, StringComparer.Ordinal)
             .ToList();
 
-        queryTypes.Should().HaveCount(8);
+        queryTypes.Should().HaveCount(10);
         queryTypes
             .Should()
             .AllSatisfy(t =>
@@ -1441,6 +1441,8 @@ public sealed class EnterpriseSecurityAndQuotaTests
             new ListDataTransferJobsQuery(),
             new GetDataTransferJobQuery(Guid.NewGuid()),
             new DownloadDataExchangeArtifactQuery(Guid.NewGuid(), "rejected"),
+            new GetReportCatalogQuery(),
+            new DownloadReportJobQuery(Guid.NewGuid()),
         ];
 
         instances
