@@ -1,5 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Seeding;
+using Core.Application.Documents;
 using Core.Domain.Abstractions;
 using Core.Infrastructure;
 using Core.Infrastructure.Architecture;
@@ -17,6 +18,7 @@ using Venue.Infrastructure.Persistence;
 using Venue.Infrastructure.Persistence.Repositories;
 using Venue.Infrastructure.Persistence.Seeding;
 using Venue.Infrastructure.Providers;
+using Venue.Infrastructure.Reporting;
 using Venue.Infrastructure.Services;
 
 namespace Venue.Infrastructure
@@ -128,6 +130,9 @@ namespace Venue.Infrastructure
             services.AddSingleton<IModuleFeatureProvider, VenueFeatureProvider>();
             services.AddSingleton<IModulePermissionProvider, VenuePermissionProvider>();
             services.AddSingleton<IModuleMenuProvider, VenueMenuProvider>();
+
+            // Reporting dataset providers
+            services.AddScoped<IReportDatasetProvider, VenueUtilizationReportDatasetProvider>();
 
             return services;
         }
