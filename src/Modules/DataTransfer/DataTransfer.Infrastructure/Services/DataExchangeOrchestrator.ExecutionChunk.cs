@@ -252,10 +252,14 @@ public sealed partial class DataExchangeOrchestrator
                 }
             }
 
-            var domainErrs = await sheetCtx.Provider.ValidateRowAsync(
-                payload,
-                sheetCtx.ExecutionContext
-            );
+            IReadOnlyList<DataExchangeRowValidationError> domainErrs;
+            using (BeginTenantScopedRls("DataExchangeOrchestrator.ValidateChunkRow"))
+            {
+                domainErrs = await sheetCtx.Provider.ValidateRowAsync(
+                    payload,
+                    sheetCtx.ExecutionContext
+                );
+            }
             if (domainErrs.Count > 0)
             {
                 var firstErr = domainErrs[0];

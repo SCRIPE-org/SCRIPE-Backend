@@ -126,6 +126,9 @@ public sealed record ExecuteDataExchangeExportCommand(
         IdempotencyContext.ResolveAmbientKey(IdempotencyKey);
 
     bool IIdempotentCommand.BypassBusinessTransaction => true;
+
+    // Binary export files contain tenant PII/records — never cache responses in shared idempotency store.
+    bool IIdempotentCommand.IsResponseCacheable => false;
 }
 
 /// <summary>

@@ -1,4 +1,5 @@
 using Core.Application.Abstractions;
+using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Application.DataExchange;
 using DataTransfer.Domain.Entities;
@@ -77,7 +78,11 @@ public sealed partial class DataExchangeOrchestrator
         CancellationToken ct
     )
     {
-        var baseDesc = await provider.GetDescriptorAsync(tenantId, ct);
+        DataExchangeEntityDescriptor baseDesc;
+        using (BeginTenantScopedRls("DataExchangeOrchestrator.BuildEffectiveDescriptor"))
+        {
+            baseDesc = await provider.GetDescriptorAsync(tenantId, ct);
+        }
         var permissionResource = ResolvePermissionResource(baseDesc);
         var flsRestricted = await _restrictedFieldsResolver.GetRestrictedFieldsAsync(
             permissionResource,
@@ -291,7 +296,13 @@ public sealed partial class DataExchangeOrchestrator
 
         if (featureLimit is >= 0)
         {
-            liveUsed ??= Math.Max(0, await provider.GetCurrentUsageCountAsync(tenantId, ct));
+            if (!liveUsed.HasValue)
+            {
+                using (BeginTenantScopedRls("DataExchangeOrchestrator.GetUsageCount"))
+                {
+                    liveUsed = Math.Max(0, await provider.GetCurrentUsageCountAsync(tenantId, ct));
+                }
+            }
             var featureRemaining = Math.Max(0, featureLimit.Value - liveUsed.Value);
             if (!enforced || featureRemaining < remaining)
             {
@@ -322,7 +333,10 @@ public sealed partial class DataExchangeOrchestrator
             featureLimit = await _featureChecker.GetLimitAsync(tenantId, desc.QuotaFeatureKey, ct);
             if (!string.IsNullOrWhiteSpace(desc.QuotaResourceType) && featureLimit is >= -1)
             {
-                liveUsed = Math.Max(0, await provider.GetCurrentUsageCountAsync(tenantId, ct));
+                using (BeginTenantScopedRls("DataExchangeOrchestrator.GetQuotaUsageCount"))
+                {
+                    liveUsed = Math.Max(0, await provider.GetCurrentUsageCountAsync(tenantId, ct));
+                }
                 try
                 {
                     await _quotaCounter.EnsureCounterAsync(
@@ -405,7 +419,11 @@ public sealed partial class DataExchangeOrchestrator
             );
         }
 
-        var desc = await provider.GetDescriptorAsync(tenantId, ct);
+        DataExchangeEntityDescriptor desc;
+        using (BeginTenantScopedRls("DataExchangeOrchestrator.EvaluateExportGates"))
+        {
+            desc = await provider.GetDescriptorAsync(tenantId, ct);
+        }
 
         if (
             !string.IsNullOrWhiteSpace(desc.RequiredFeatureKey)
@@ -548,16 +566,40 @@ public sealed partial class DataExchangeOrchestrator
         if (snapshot.UserId == Guid.Empty)
             return (false, snapshot, "Queued job is missing a valid initiating actor identity.");
 
+        // Fail closed if required security resolvers are unavailable.
         if (_adminInfoResolver is null)
         {
-            _logger.LogWarning(
-                "IAdminInfoResolver is not configured; skipping active-admin revalidation for queued job {JobId}.",
-                job.Id
+            return (
+                false,
+                snapshot,
+                "Active-admin resolver is unavailable; failing closed for queued job revalidation."
             );
         }
-        else if (!await _adminInfoResolver.IsActiveAdminAsync(snapshot.UserId, ct))
-        {
+
+        if (!await _adminInfoResolver.IsActiveAdminAsync(snapshot.UserId, ct))
             return (false, snapshot, "Initiating actor account is inactive or deleted.");
+
+        if (_accountRevocationCache is null)
+        {
+            return (
+                false,
+                snapshot,
+                "Account revocation cache is unavailable; failing closed for queued job revalidation."
+            );
+        }
+
+        var tokenIssuedAt = snapshot.TokenIssuedAtUtc ?? snapshot.CapturedAtUtc ?? job.CreatedAt;
+        if (await _accountRevocationCache.IsTokenRevokedAsync(snapshot.UserId, tokenIssuedAt, ct))
+        {
+            return (false, snapshot, "Initiating actor tokens have been revoked.");
+        }
+
+        if (
+            !string.IsNullOrWhiteSpace(snapshot.TokenJti)
+            && await _accountRevocationCache.IsJtiRevokedAsync(snapshot.TokenJti, ct)
+        )
+        {
+            return (false, snapshot, "Initiating actor session token has been revoked.");
         }
 
         var jobTenantId = job.TenantId;
@@ -589,6 +631,29 @@ public sealed partial class DataExchangeOrchestrator
                 );
             }
 
+            if (jobTenantId.Value != Guid.Empty)
+            {
+                if (_tenantInfoResolver is null)
+                {
+                    return (
+                        false,
+                        snapshot,
+                        "Tenant info resolver is unavailable; failing closed for queued job revalidation."
+                    );
+                }
+
+                var tenantInfo = await _tenantInfoResolver.GetByIdAsync(jobTenantId.Value, ct);
+                if (
+                    tenantInfo is null
+                    || tenantInfo.IsDeleted
+                    || !tenantInfo.IsActive
+                    || tenantInfo.IsSuspended
+                )
+                {
+                    return (false, snapshot, "Target tenant is inactive, suspended, or deleted.");
+                }
+            }
+
             if (effectiveSnapshot.ContextTenantId != jobTenantId)
                 effectiveSnapshot = effectiveSnapshot with { ContextTenantId = jobTenantId };
         }
@@ -601,6 +666,32 @@ public sealed partial class DataExchangeOrchestrator
             );
         }
 
+        if (effectiveSnapshot.IsPersonalAccessToken)
+        {
+            if (_patAuthenticator is null)
+            {
+                return (
+                    false,
+                    snapshot,
+                    "PAT authenticator is unavailable; failing closed for queued job revalidation."
+                );
+            }
+
+            if (!effectiveSnapshot.PatId.HasValue || effectiveSnapshot.PatId.Value == Guid.Empty)
+            {
+                return (
+                    false,
+                    snapshot,
+                    "Queued PAT-authenticated job is missing a valid token identifier."
+                );
+            }
+
+            if (!await _patAuthenticator.IsTokenActiveAsync(effectiveSnapshot.PatId.Value, ct))
+            {
+                return (false, snapshot, "Personal access token has been revoked or expired.");
+            }
+        }
+
         if (effectiveSnapshot.IsMembershipContext)
         {
             if (!jobTenantId.HasValue || jobTenantId.Value == Guid.Empty)
@@ -608,111 +699,313 @@ public sealed partial class DataExchangeOrchestrator
 
             if (_membershipContextResolver is null)
             {
-                _logger.LogWarning(
-                    "ITenantMembershipContextResolver is not configured; skipping live membership revocation check for queued job {JobId}.",
-                    job.Id
+                return (
+                    false,
+                    snapshot,
+                    "Membership context resolver is unavailable; failing closed for queued job revalidation."
                 );
             }
-            else
+
+            var membership = await _membershipContextResolver.ResolveAsync(
+                effectiveSnapshot.UserId,
+                jobTenantId.Value,
+                ct
+            );
+            if (membership is null)
             {
-                var membership = await _membershipContextResolver.ResolveAsync(
-                    effectiveSnapshot.UserId,
-                    jobTenantId.Value,
-                    ct
+                return (
+                    false,
+                    snapshot,
+                    "Actor membership access in target tenant has been revoked."
                 );
-                if (membership is null)
-                {
-                    return (
-                        false,
-                        snapshot,
-                        "Actor membership access in target tenant has been revoked."
-                    );
-                }
-
-                var snapshotPerms = ToCaseInsensitiveSet(
-                    effectiveSnapshot.EffectivePermissions ?? effectiveSnapshot.Permissions
-                );
-                var livePerms = ToCaseInsensitiveSet(membership.Permissions);
-                var intersectedPerms = IntersectPermissions(snapshotPerms, livePerms);
-
-                effectiveSnapshot = effectiveSnapshot with
-                {
-                    Roles = membership.Roles,
-                    Permissions = intersectedPerms,
-                    EffectivePermissions = intersectedPerms,
-                    PermissionScopes = IntersectPermissionScopes(
-                        effectiveSnapshot.PermissionScopes,
-                        membership.PermissionScopes
-                    ),
-                    RestrictedFields = MergeRestrictedFields(
-                        effectiveSnapshot.RestrictedFields,
-                        membership.RestrictedFields
-                    ),
-                    IsSystemProtectedAdmin = false,
-                    CanViewSensitiveCustomFields = intersectedPerms.Contains(
-                        "custom-fields.view-sensitive"
-                    ),
-                };
             }
 
-            if (effectiveSnapshot.IsSystemProtectedAdmin)
-                effectiveSnapshot = effectiveSnapshot with { IsSystemProtectedAdmin = false };
+            var snapshotPerms = ToCaseInsensitiveSet(
+                effectiveSnapshot.EffectivePermissions ?? effectiveSnapshot.Permissions
+            );
+            var livePerms = ToCaseInsensitiveSet(membership.Permissions);
+            var intersectedPerms = IntersectPermissions(snapshotPerms, livePerms);
+
+            effectiveSnapshot = effectiveSnapshot with
+            {
+                Roles = membership.Roles,
+                Permissions = intersectedPerms,
+                EffectivePermissions = intersectedPerms,
+                PermissionScopes = IntersectPermissionScopes(
+                    effectiveSnapshot.PermissionScopes,
+                    membership.PermissionScopes
+                ),
+                PermissionRecordScopes = IntersectRecordScopes(
+                    effectiveSnapshot.PermissionRecordScopes,
+                    membership.PermissionRecordScopes
+                ),
+                BoundGrants = IntersectBoundGrants(
+                    effectiveSnapshot.BoundGrants,
+                    membership.BoundGrants,
+                    jobTenantId
+                ),
+                RestrictedFields = MergeRestrictedFields(
+                    effectiveSnapshot.RestrictedFields,
+                    membership.RestrictedFields
+                ),
+                IsSystemProtectedAdmin = false,
+                CanViewSensitiveCustomFields = intersectedPerms.Contains(
+                    "custom-fields.view-sensitive"
+                ),
+            };
 
             return (true, effectiveSnapshot, null);
         }
 
         if (_adminPermissionCache is null)
         {
-            _logger.LogWarning(
-                "IAdminPermissionCache is not configured; skipping live admin permission intersection for queued job {JobId}.",
-                job.Id
+            return (
+                false,
+                snapshot,
+                "Admin permission cache is unavailable; failing closed for queued job revalidation."
             );
         }
-        else
+
+        var livePermsRaw = await _adminPermissionCache.GetPermissionsAsync(
+            effectiveSnapshot.UserId,
+            ct
+        );
+        var liveProtected = await _adminPermissionCache.GetIsSystemProtectedAdminAsync(
+            effectiveSnapshot.UserId,
+            ct
+        );
+        var liveRestricted = await _adminPermissionCache.GetRestrictedFieldsAsync(
+            effectiveSnapshot.UserId,
+            ct
+        );
+        var liveScopes = await _adminPermissionCache.GetPermissionScopesAsync(
+            effectiveSnapshot.UserId,
+            ct
+        );
+        var liveRecordScopes = await _adminPermissionCache.GetPermissionRecordScopesAsync(
+            effectiveSnapshot.UserId,
+            ct
+        );
+        var liveBoundGrants = await _adminPermissionCache.GetBoundGrantsAsync(
+            effectiveSnapshot.UserId,
+            ct
+        );
+
+        var adminSnapshotPerms = ToCaseInsensitiveSet(
+            effectiveSnapshot.EffectivePermissions ?? effectiveSnapshot.Permissions
+        );
+        var adminLivePerms = ToCaseInsensitiveSet(livePermsRaw);
+        var adminIntersectedPerms = IntersectPermissions(adminSnapshotPerms, adminLivePerms);
+        var stillProtected = effectiveSnapshot.IsSystemProtectedAdmin && liveProtected;
+
+        var refreshedScopes = IntersectPermissionScopes(
+            effectiveSnapshot.PermissionScopes,
+            liveScopes
+        );
+        var refreshedRecordScopes = IntersectRecordScopes(
+            effectiveSnapshot.PermissionRecordScopes,
+            liveRecordScopes
+        );
+
+        if (_scopeGrantResolver is not null)
         {
-            var livePermsRaw = await _adminPermissionCache.GetPermissionsAsync(
-                effectiveSnapshot.UserId,
-                ct
-            );
-            var liveProtected = await _adminPermissionCache.GetIsSystemProtectedAdminAsync(
-                effectiveSnapshot.UserId,
-                ct
-            );
-            var liveRestricted = await _adminPermissionCache.GetRestrictedFieldsAsync(
-                effectiveSnapshot.UserId,
-                ct
-            );
-            var liveScopes = await _adminPermissionCache.GetPermissionScopesAsync(
-                effectiveSnapshot.UserId,
-                ct
-            );
-
-            var snapshotPerms = ToCaseInsensitiveSet(
-                effectiveSnapshot.EffectivePermissions ?? effectiveSnapshot.Permissions
-            );
-            var livePerms = ToCaseInsensitiveSet(livePermsRaw);
-            var intersectedPerms = IntersectPermissions(snapshotPerms, livePerms);
-            var stillProtected = effectiveSnapshot.IsSystemProtectedAdmin && liveProtected;
-
-            effectiveSnapshot = effectiveSnapshot with
+            foreach (var perm in adminIntersectedPerms)
             {
-                IsSystemProtectedAdmin = stillProtected,
-                Permissions = intersectedPerms,
-                EffectivePermissions = intersectedPerms,
-                RestrictedFields = MergeRestrictedFields(
-                    effectiveSnapshot.RestrictedFields,
-                    liveRestricted
-                ),
-                PermissionScopes = IntersectPermissionScopes(
-                    effectiveSnapshot.PermissionScopes,
-                    liveScopes
-                ),
-                CanViewSensitiveCustomFields =
-                    stillProtected || intersectedPerms.Contains("custom-fields.view-sensitive"),
-            };
+                var activeGrant = await _scopeGrantResolver.GetActiveGrantAsync(
+                    effectiveSnapshot.UserId,
+                    perm,
+                    ct
+                );
+                if (
+                    activeGrant is not null
+                    && (
+                        !activeGrant.ExpiresAt.HasValue
+                        || activeGrant.ExpiresAt.Value > DateTime.UtcNow
+                    )
+                )
+                {
+                    if (!string.IsNullOrWhiteSpace(activeGrant.Scope))
+                    {
+                        refreshedScopes = IntersectPermissionScopes(
+                            refreshedScopes,
+                            new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+                            {
+                                [perm] = activeGrant.Scope,
+                            }
+                        );
+                    }
+
+                    if (!string.IsNullOrWhiteSpace(activeGrant.RecordScope))
+                    {
+                        refreshedRecordScopes = IntersectRecordScopes(
+                            refreshedRecordScopes,
+                            new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+                            {
+                                [perm] = activeGrant.RecordScope,
+                            }
+                        );
+                    }
+                }
+            }
         }
+
+        effectiveSnapshot = effectiveSnapshot with
+        {
+            IsSystemProtectedAdmin = stillProtected,
+            Permissions = adminIntersectedPerms,
+            EffectivePermissions = adminIntersectedPerms,
+            RestrictedFields = MergeRestrictedFields(
+                effectiveSnapshot.RestrictedFields,
+                liveRestricted
+            ),
+            PermissionScopes = refreshedScopes,
+            PermissionRecordScopes = refreshedRecordScopes,
+            BoundGrants = IntersectBoundGrants(
+                effectiveSnapshot.BoundGrants,
+                liveBoundGrants,
+                jobTenantId
+            ),
+            CanViewSensitiveCustomFields =
+                stillProtected || adminIntersectedPerms.Contains("custom-fields.view-sensitive"),
+        };
 
         return (true, effectiveSnapshot, null);
+    }
+
+    private static Dictionary<string, string>? IntersectRecordScopes(
+        IReadOnlyDictionary<string, string>? snapshotScopes,
+        IReadOnlyDictionary<string, string>? liveScopes
+    )
+    {
+        if (snapshotScopes is null && liveScopes is null)
+            return null;
+
+        var merged = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        if (liveScopes is not null)
+        {
+            foreach (var (key, value) in liveScopes)
+            {
+                if (!string.IsNullOrWhiteSpace(value))
+                    merged[key] = value;
+            }
+        }
+
+        if (snapshotScopes is not null)
+        {
+            foreach (var (key, snapValue) in snapshotScopes)
+            {
+                if (string.IsNullOrWhiteSpace(snapValue))
+                    continue;
+
+                if (!merged.TryGetValue(key, out var liveValue))
+                {
+                    merged[key] = snapValue;
+                    continue;
+                }
+
+                if (
+                    RecordScopeNames.TryParse(snapValue, out var snapKind)
+                    && RecordScopeNames.TryParse(liveValue, out var liveKind)
+                )
+                {
+                    // Take the narrower of snapshot and live record scopes (never widen after queue time).
+                    var chosen = BoundGrantEvaluator.ScopeDominates(snapKind, liveKind)
+                        ? liveKind
+                        : snapKind;
+                    merged[key] = RecordScopeNames.ToCanonicalString(chosen);
+                }
+                else if (
+                    string.Equals(
+                        snapValue,
+                        RecordScopeNames.Own,
+                        StringComparison.OrdinalIgnoreCase
+                    )
+                )
+                {
+                    merged[key] = RecordScopeNames.Own;
+                }
+            }
+        }
+
+        return merged.Count == 0 ? null : merged;
+    }
+
+    private static IReadOnlyList<BoundGrant>? IntersectBoundGrants(
+        IReadOnlyList<BoundGrant>? snapshotGrants,
+        IReadOnlyList<BoundGrant>? liveGrants,
+        Guid? targetTenantId
+    )
+    {
+        if (snapshotGrants is null && (liveGrants is null || liveGrants.Count == 0))
+            return null;
+
+        var now = DateTime.UtcNow;
+        List<BoundGrant>? activeLive = liveGrants
+            ?.Where(g =>
+                (!g.Provenance.ExpiresAtUtc.HasValue || g.Provenance.ExpiresAtUtc.Value > now)
+                && (
+                    !targetTenantId.HasValue
+                    || targetTenantId.Value == Guid.Empty
+                    || g.TenantBinding.MatchesTenant(targetTenantId.Value)
+                )
+            )
+            .ToList();
+
+        if (liveGrants is null || liveGrants.Count == 0)
+            return snapshotGrants;
+
+        if (activeLive is not { Count: > 0 })
+            return [];
+
+        if (snapshotGrants is not { Count: > 0 })
+            return activeLive;
+
+        var result = new List<BoundGrant>();
+        var liveByAction = activeLive
+            .GroupBy(g => g.ActionCode, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.ToList(), StringComparer.OrdinalIgnoreCase);
+
+        foreach (var snap in snapshotGrants)
+        {
+            if (!liveByAction.TryGetValue(snap.ActionCode, out var liveList))
+                continue;
+
+            foreach (var live in liveList)
+            {
+                var org = snap.OrgConstraints.Intersect(live.OrgConstraints);
+                var res = snap.ResourceConstraints.Intersect(live.ResourceConstraints);
+                if (org.IsUnsatisfiable || res.IsUnsatisfiable)
+                    continue;
+
+                var recordScope = BoundGrantEvaluator.ScopeDominates(
+                    snap.RecordScope,
+                    live.RecordScope
+                )
+                    ? live.RecordScope
+                    : snap.RecordScope;
+
+                var tenantBinding =
+                    (int)live.TenantBinding.Kind <= (int)snap.TenantBinding.Kind
+                        ? live.TenantBinding
+                        : snap.TenantBinding;
+
+                result.Add(
+                    live with
+                    {
+                        TenantBinding = tenantBinding,
+                        RecordScope = recordScope,
+                        OrgConstraints = org,
+                        ResourceConstraints = res,
+                        CeilingApplied = snap.CeilingApplied || live.CeilingApplied,
+                        AllowsRestrictedResourceOverride =
+                            snap.AllowsRestrictedResourceOverride
+                            && live.AllowsRestrictedResourceOverride,
+                    }
+                );
+            }
+        }
+
+        return result;
     }
 
     private static HashSet<string> ToCaseInsensitiveSet(IEnumerable<string>? source) =>

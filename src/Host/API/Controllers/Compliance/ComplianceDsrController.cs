@@ -9,6 +9,7 @@ using Compliance.Domain.Enums;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Application.Common;
+using Core.Application.DataExchange;
 using Core.Infrastructure.Architecture;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -174,6 +175,8 @@ public class ComplianceDsrController(
     /// <summary>Download the assembled DSR export payload.</summary>
     [HttpGet("{id}/download")]
     [PermissionRequired("compliance_dsr.view")]
+    [EnableRateLimiting("export-heavy")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> DownloadExport(string id, CancellationToken ct)
@@ -185,6 +188,8 @@ public class ComplianceDsrController(
         var result = await mediator.Send(new GetDsrExportDownloadQuery(dsrId, tenantId), ct);
         if (!result.IsSuccess)
             return this.ErrorResult(result.Error);
+        if (HttpContext?.Items is not null)
+            HttpContext.Items[FieldLevelSecurityKeys.SelfEnforced] = true;
         return File(result.Value.Content, result.Value.ContentType, result.Value.FileName);
     }
 

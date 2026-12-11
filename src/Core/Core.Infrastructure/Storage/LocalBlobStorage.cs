@@ -110,6 +110,54 @@ public sealed partial class LocalBlobStorage : IBlobStorage
         return Task.FromResult(File.Exists(filePath));
     }
 
+    public Task<IReadOnlyList<BlobObjectSummary>> ListAsync(
+        string container,
+        string? prefix = null,
+        CancellationToken ct = default
+    )
+    {
+        var resolvedContainer = ResolveContainer(container);
+        var containerDir = SafeResolvePath(_rootPath, resolvedContainer);
+
+        var normalizedPrefix = string.Empty;
+        if (!string.IsNullOrWhiteSpace(prefix))
+        {
+            var trimmed = prefix.Trim().TrimStart('/');
+            if (trimmed.Contains("..", StringComparison.Ordinal))
+            {
+                throw new SecurityException($"Path traversal detected in blob prefix '{prefix}'.");
+            }
+            normalizedPrefix = trimmed.Replace('\\', '/');
+        }
+
+        if (!Directory.Exists(containerDir))
+            return Task.FromResult<IReadOnlyList<BlobObjectSummary>>([]);
+
+        var results = new List<BlobObjectSummary>();
+        foreach (
+            var file in Directory.EnumerateFiles(containerDir, "*", SearchOption.AllDirectories)
+        )
+        {
+            ct.ThrowIfCancellationRequested();
+            var relKey = Path.GetRelativePath(containerDir, file).Replace('\\', '/');
+            if (
+                string.IsNullOrEmpty(normalizedPrefix)
+                || relKey.StartsWith(normalizedPrefix, StringComparison.OrdinalIgnoreCase)
+            )
+            {
+                var lastWriteUtc = File.GetLastWriteTimeUtc(file);
+                results.Add(
+                    new BlobObjectSummary(
+                        relKey,
+                        new DateTimeOffset(DateTime.SpecifyKind(lastWriteUtc, DateTimeKind.Utc))
+                    )
+                );
+            }
+        }
+
+        return Task.FromResult<IReadOnlyList<BlobObjectSummary>>(results);
+    }
+
     private (string ResolvedContainer, string FilePath, string UrlRelativePath) ResolvePaths(
         string container,
         string fileName

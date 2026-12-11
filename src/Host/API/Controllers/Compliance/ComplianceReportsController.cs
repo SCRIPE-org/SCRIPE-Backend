@@ -81,6 +81,8 @@ public class ComplianceReportsController(
     /// </summary>
     [HttpGet("{id}/download")]
     [PermissionRequired("compliance_reports.view")]
+    [EnableRateLimiting("export-heavy")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> DownloadReport(

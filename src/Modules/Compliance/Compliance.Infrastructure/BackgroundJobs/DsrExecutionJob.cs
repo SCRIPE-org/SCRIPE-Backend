@@ -1,6 +1,7 @@
 using Compliance.Domain.Entities;
 using Compliance.Domain.Enums;
 using Compliance.Domain.Interfaces;
+using Core.Application.Abstractions;
 using Core.Application.Abstractions.Compliance;
 using Core.Domain.RowLevelSecurity;
 using Core.Infrastructure.BackgroundJobs;
@@ -24,7 +25,8 @@ public partial class DsrExecutionJob(
     IEnumerable<IUserDataRestrictor> dataRestrictors,
     IDsrSubjectOwnershipVerifier subjectOwnershipVerifier,
     IComplianceUnitOfWork uow,
-    ILogger<DsrExecutionJob> logger
+    ILogger<DsrExecutionJob> logger,
+    IIdEncryptionService? idEncryption = null
 ) : IAutoRegisteredJob
 {
     /// <inheritdoc />

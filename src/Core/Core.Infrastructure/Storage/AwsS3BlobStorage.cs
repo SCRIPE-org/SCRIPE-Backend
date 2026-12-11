@@ -156,6 +156,70 @@ public sealed class AwsS3BlobStorage : IBlobStorage, IDisposable
         }
     }
 
+    public async Task<IReadOnlyList<BlobObjectSummary>> ListAsync(
+        string container,
+        string? prefix = null,
+        CancellationToken ct = default
+    )
+    {
+        var resolvedContainer = ResolveContainer(container);
+        var hasSharedBucket = !string.IsNullOrEmpty(_settings.BucketName);
+        var bucket = hasSharedBucket ? _settings.BucketName! : resolvedContainer;
+        var containerPrefix = hasSharedBucket ? $"{resolvedContainer}/" : string.Empty;
+        var cleanPrefix = prefix?.TrimStart('/');
+        var s3Prefix = string.IsNullOrEmpty(cleanPrefix)
+            ? (hasSharedBucket ? containerPrefix : null)
+            : $"{containerPrefix}{cleanPrefix}";
+
+        var results = new List<BlobObjectSummary>();
+        try
+        {
+            string? continuationToken = null;
+            do
+            {
+                var response = await _s3.Value.ListObjectsV2Async(
+                    new ListObjectsV2Request
+                    {
+                        BucketName = bucket,
+                        Prefix = s3Prefix,
+                        ContinuationToken = continuationToken,
+                    },
+                    ct
+                );
+
+                if (response.S3Objects is { Count: > 0 })
+                {
+                    foreach (var obj in response.S3Objects)
+                    {
+                        var logicalKey =
+                            hasSharedBucket
+                            && obj.Key.StartsWith(containerPrefix, StringComparison.Ordinal)
+                                ? obj.Key[containerPrefix.Length..]
+                                : obj.Key;
+                        DateTimeOffset? lastMod = obj.LastModified.HasValue
+                            ? new DateTimeOffset(
+                                DateTime.SpecifyKind(
+                                    obj.LastModified.Value.ToUniversalTime(),
+                                    DateTimeKind.Utc
+                                )
+                            )
+                            : null;
+                        results.Add(new BlobObjectSummary(logicalKey, lastMod));
+                    }
+                }
+
+                continuationToken =
+                    response.IsTruncated == true ? response.NextContinuationToken : null;
+            } while (!string.IsNullOrEmpty(continuationToken));
+        }
+        catch (AmazonS3Exception ex) when (ex.StatusCode == HttpStatusCode.NotFound)
+        {
+            return [];
+        }
+
+        return results;
+    }
+
     private string BuildObjectUrl(string bucket, string key, string fileName)
     {
         if (

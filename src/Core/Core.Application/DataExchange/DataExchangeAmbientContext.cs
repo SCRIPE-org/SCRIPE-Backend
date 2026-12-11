@@ -28,7 +28,11 @@ public sealed record DataTransferActorSnapshot(
     HashSet<string>? EffectivePermissions = null,
     bool IsPersonalAccessToken = false,
     IReadOnlyDictionary<string, string>? PermissionRecordScopes = null,
-    IReadOnlyList<BoundGrant>? BoundGrants = null
+    IReadOnlyList<BoundGrant>? BoundGrants = null,
+    DateTime? CapturedAtUtc = null,
+    Guid? PatId = null,
+    string? TokenJti = null,
+    DateTime? TokenIssuedAtUtc = null
 );
 
 /// <summary>
@@ -76,6 +80,14 @@ public static class DataExchangeAmbientContext
             StringComparer.OrdinalIgnoreCase
         );
         var boundGrants = currentUser.BoundGrants.ToArray();
+        var patId =
+            Guid.TryParse(currentUser.GetClaim("pat_id"), out var parsedPatId)
+            && parsedPatId != Guid.Empty
+                ? parsedPatId
+                : (Guid?)null;
+        var tokenJti = currentUser.GetClaim("jti");
+        tokenJti = string.IsNullOrWhiteSpace(tokenJti) ? null : tokenJti.Trim();
+        var tokenIssuedAtUtc = ResolveTokenIssuedAtUtc(currentUser);
 
         return new DataTransferActorSnapshot(
             UserId: currentUser.Id.Value,
@@ -101,8 +113,25 @@ public static class DataExchangeAmbientContext
             ),
             IsPersonalAccessToken: currentUser.IsPersonalAccessToken,
             PermissionRecordScopes: permissionRecordScopes,
-            BoundGrants: boundGrants
+            BoundGrants: boundGrants,
+            CapturedAtUtc: DateTime.UtcNow,
+            PatId: patId,
+            TokenJti: tokenJti,
+            TokenIssuedAtUtc: tokenIssuedAtUtc
         );
+    }
+
+    private static DateTime? ResolveTokenIssuedAtUtc(ICurrentUser currentUser)
+    {
+        var preciseIat = currentUser.GetClaim("scripe_iat_ms");
+        if (long.TryParse(preciseIat, out var iatMs))
+            return DateTimeOffset.FromUnixTimeMilliseconds(iatMs).UtcDateTime;
+
+        var iat = currentUser.GetClaim("iat");
+        if (long.TryParse(iat, out var iatSec))
+            return DateTimeOffset.FromUnixTimeSeconds(iatSec).UtcDateTime;
+
+        return null;
     }
 
     private sealed class RestoreScope(DataTransferActorSnapshot? prior) : IDisposable

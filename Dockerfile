@@ -135,9 +135,9 @@ RUN dotnet publish "API.csproj" -c Release --no-restore -o /app/publish
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 WORKDIR /app
 
-# Install curl for health checks with minimal surface
+# Install curl for health checks plus fontconfig & DejaVu fonts for ClosedXML AdjustToContents() and Linux font discovery
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends curl \
+    && apt-get install -y --no-install-recommends curl libfontconfig1 fonts-dejavu-core \
     && rm -rf /var/lib/apt/lists/*
 
 COPY --from=build /app/publish .

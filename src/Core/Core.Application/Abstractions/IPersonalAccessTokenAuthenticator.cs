@@ -12,4 +12,11 @@ public interface IPersonalAccessTokenAuthenticator
         string? clientIpAddress,
         CancellationToken ct = default
     );
+
+    /// <summary>
+    /// Verifies that an existing Personal Access Token identified by <paramref name="patId"/>
+    /// remains active, non-deleted, non-revoked, and non-expired.
+    /// </summary>
+    Task<bool> IsTokenActiveAsync(Guid patId, CancellationToken ct = default) =>
+        Task.FromResult(false);
 }

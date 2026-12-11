@@ -9,7 +9,7 @@ using Microsoft.Extensions.Logging;
 namespace DataTransfer.Infrastructure.BackgroundJobs;
 
 /// <summary>
-/// Cleans up expired 24-hour staging, rejected, and export blobs from blob storage.
+/// Cleans up expired 24-hour job artifacts and abandoned inspect staging blobs (default 2-hour retention) from blob storage.
 /// </summary>
 public sealed class DataTransferArtifactCleanupJob : IAutoRegisteredJob
 {
@@ -32,11 +32,10 @@ public sealed class DataTransferArtifactCleanupJob : IAutoRegisteredJob
     {
         using var scope = _serviceProvider.CreateScope();
         var rlsElevation = scope.ServiceProvider.GetService<IRlsElevationScope>();
-        using var rlsScope =
-            rlsElevation?.Begin(
-                RlsElevationReason.BackgroundJob,
-                "DataTransferArtifactCleanupJob.Execute"
-            )
+        using var rlsScope = rlsElevation?.Begin(
+            RlsElevationReason.BackgroundJob,
+            "DataTransferArtifactCleanupJob.Execute"
+        )
             ?? RlsElevationScope.BeginAmbient(
                 RlsElevationReason.BackgroundJob,
                 "DataTransferArtifactCleanupJob.Execute"

@@ -82,7 +82,11 @@ public sealed partial class DataExchangeOrchestrator
                 return;
             }
 
-            var rawDesc = await provider.GetDescriptorAsync(tenantId, runCt);
+            DataExchangeEntityDescriptor rawDesc;
+            using (BeginTenantScopedRls("DataExchangeOrchestrator.GetExportJobDescriptor"))
+            {
+                rawDesc = await provider.GetDescriptorAsync(tenantId, runCt);
+            }
             if (
                 !string.IsNullOrWhiteSpace(rawDesc.RequiredFeatureKey)
                 && !await IsFeatureEnabledAsync(tenantId, rawDesc.RequiredFeatureKey, runCt)
@@ -119,16 +123,20 @@ public sealed partial class DataExchangeOrchestrator
             var contentType = FormatToContentType(fmt);
 
             await using var uploadMs = new MemoryStream();
-            var rowCount = await WriteExportArtifactAsync(
-                uploadMs,
-                tenantId,
-                provider,
-                effectiveDesc,
-                restrictedFields,
-                request,
-                fmt,
-                runCt
-            );
+            int rowCount;
+            using (BeginTenantScopedRls("DataExchangeOrchestrator.WriteExportJobArtifact"))
+            {
+                rowCount = await WriteExportArtifactAsync(
+                    uploadMs,
+                    tenantId,
+                    provider,
+                    effectiveDesc,
+                    restrictedFields,
+                    request,
+                    fmt,
+                    runCt
+                );
+            }
 
             if (await IsCancellationRequestedAsync(job.Id, runCt, ct))
             {
@@ -150,8 +158,10 @@ public sealed partial class DataExchangeOrchestrator
                 CancellationToken.None
             );
 
-            if (
-                !await TrySaveJobMutationAsync(
+            bool saved;
+            try
+            {
+                saved = await TrySaveJobMutationAsync(
                     job,
                     j =>
                     {
@@ -172,9 +182,17 @@ public sealed partial class DataExchangeOrchestrator
                     },
                     CancellationToken.None,
                     expectedPreMutationStatus: DataTransferJobStatus.Running
-                )
-            )
+                );
+            }
+            catch
             {
+                await TryDeleteOrphanBlobBestEffortAsync(exportBlobKey, job.Id);
+                throw;
+            }
+
+            if (!saved)
+            {
+                await TryDeleteOrphanBlobBestEffortAsync(exportBlobKey, job.Id);
                 return;
             }
 
@@ -238,6 +256,23 @@ public sealed partial class DataExchangeOrchestrator
         finally
         {
             _cancellationRegistry?.UnregisterJob(job.Id);
+        }
+    }
+
+    private async Task TryDeleteOrphanBlobBestEffortAsync(string blobKey, Guid jobId)
+    {
+        try
+        {
+            await _blobStorage.DeleteAsync(BlobContainer, blobKey, CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(
+                ex,
+                "Failed to delete orphaned export blob '{BlobKey}' for cancelled/aborted job {JobId}.",
+                blobKey,
+                jobId
+            );
         }
     }
 }

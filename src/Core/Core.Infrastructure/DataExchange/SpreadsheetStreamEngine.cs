@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.RegularExpressions;
 using ClosedXML.Excel;
 using Core.Application.DataExchange;
 using CsvHelper;
@@ -16,10 +17,11 @@ namespace Core.Infrastructure.DataExchange;
 /// Low-memory forward-only streaming engine for .xlsx (OpenXML SAX Reader/Writer + ClosedXML templates),
 /// .csv, and .tsv spreadsheets. Enforces OWASP guards, @ Text formatting, UTF-8 BOM, and formula neutralization.
 /// </summary>
-public sealed class SpreadsheetStreamEngine : ISpreadsheetStreamEngine
+public sealed partial class SpreadsheetStreamEngine : ISpreadsheetStreamEngine
 {
     public const int MaxSupportedDataRows = 50_000;
     private const int SamplePreviewRows = 5;
+    private static readonly Regex SafeInternationalPhoneRegex = SafePhoneRegex();
     private readonly OwaspSpreadsheetSecurityValidator _securityValidator = new();
 
     /// <summary>
@@ -375,6 +377,7 @@ public sealed class SpreadsheetStreamEngine : ISpreadsheetStreamEngine
     {
         var exportCols = columns
             .Where(c => !DataExchangeSecurityPolicy.IsHardDeniedField(c.Key))
+            .Where(c => !DataExchangeInternalKeys.IsInternalKey(c.Key))
             .Where(c =>
                 c.Direction
                     is DataExchangeFieldDirection.Both
@@ -466,12 +469,8 @@ public sealed class SpreadsheetStreamEngine : ISpreadsheetStreamEngine
                     includeArabicHeaders && !string.IsNullOrWhiteSpace(col.DisplayNameAr)
                         ? col.DisplayNameAr
                         : col.Key;
-                WriteInlineTextCell(
-                    writer,
-                    ColumnRef(c + 1, 1),
-                    CsvFormulaGuard.Neutralize(headerText),
-                    styleIndex: 1
-                );
+                var (cellText, styleIndex) = ResolveXlsxInlineCellFormatting(headerText);
+                WriteInlineTextCell(writer, ColumnRef(c + 1, 1), cellText, styleIndex);
             }
             writer.WriteEndElement(); // Row 1
 
@@ -487,8 +486,13 @@ public sealed class SpreadsheetStreamEngine : ISpreadsheetStreamEngine
                 {
                     var col = exportCols[c];
                     row.TryGetValue(col.Key, out var val);
-                    var safe = CsvFormulaGuard.Neutralize(val);
-                    WriteInlineTextCell(writer, ColumnRef(c + 1, (int)rowIdx), safe, styleIndex: 1);
+                    var (cellText, styleIndex) = ResolveXlsxInlineCellFormatting(val);
+                    WriteInlineTextCell(
+                        writer,
+                        ColumnRef(c + 1, (int)rowIdx),
+                        cellText,
+                        styleIndex
+                    );
                 }
                 writer.WriteEndElement();
                 rowIdx++;
@@ -1091,6 +1095,51 @@ public sealed class SpreadsheetStreamEngine : ISpreadsheetStreamEngine
         writer.WriteEndElement();
     }
 
+    private static (string Text, uint StyleIndex) ResolveXlsxInlineCellFormatting(string? value)
+    {
+        if (string.IsNullOrEmpty(value))
+            return (string.Empty, 1);
+
+        if (IsSafeInternationalPhone(value))
+            return (value, 1);
+
+        if (NeedsXlsxQuotePrefix(value))
+            return (value, 2);
+
+        return (value, 1);
+    }
+
+    private static bool IsSafeInternationalPhone(string value)
+    {
+        if (!SafeInternationalPhoneRegex.IsMatch(value))
+            return false;
+
+        for (var i = 1; i < value.Length; i++)
+        {
+            if (value[i] is '=' or '@' or '|' or '!' or ';' or ',' or '+' or '\t' or '\r' or '\n')
+                return false;
+        }
+
+        return true;
+    }
+
+    private static bool NeedsXlsxQuotePrefix(string value)
+    {
+        var first = value[0];
+        if (
+            first
+            is '\u200E'
+                or '\u200F'
+                or (>= '\u202A' and <= '\u202E')
+                or (>= '\u2066' and <= '\u2069')
+        )
+        {
+            return true;
+        }
+
+        return !string.Equals(CsvFormulaGuard.Neutralize(value), value, StringComparison.Ordinal);
+    }
+
     private static Stylesheet CreateTextStylesheet() =>
         new(
             new Fonts(new Font()),
@@ -1101,9 +1150,18 @@ public sealed class SpreadsheetStreamEngine : ISpreadsheetStreamEngine
             new Borders(new Border()),
             new CellFormats(
                 new CellFormat(),
-                new CellFormat { NumberFormatId = 49, ApplyNumberFormat = true } // 49 = "@" Text format in OOXML
+                new CellFormat { NumberFormatId = 49, ApplyNumberFormat = true }, // 49 = "@" Text format in OOXML
+                new CellFormat
+                {
+                    NumberFormatId = 49,
+                    ApplyNumberFormat = true,
+                    QuotePrefix = true,
+                } // Hidden QuotePrefix + "@" Text format for formula-trigger strings
             )
         );
+
+    [GeneratedRegex(@"^\+[0-9][0-9 \-\.\(\)]{4,24}$", RegexOptions.CultureInvariant)]
+    private static partial Regex SafePhoneRegex();
 
     private static string SanitizeWorksheetName(string name)
     {

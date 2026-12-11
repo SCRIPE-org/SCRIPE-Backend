@@ -16,7 +16,8 @@ namespace Compliance.Application.Queries.Dsr;
 public sealed class GetDsrExportDownloadQueryHandler(
     IDataSubjectRequestRepository dsrRepo,
     ICurrentUser currentUser,
-    IRlsElevationScope? rlsElevation = null
+    IRlsElevationScope? rlsElevation = null,
+    IIdEncryptionService? idEncryption = null
 ) : IRequestHandler<GetDsrExportDownloadQuery, Result<ReportFileDownload>>
 {
     public async Task<Result<ReportFileDownload>> Handle(
@@ -73,7 +74,8 @@ public sealed class GetDsrExportDownloadQueryHandler(
                 )
             );
 
-        var fileName = $"dsr-export-{dsr.Id}-{dsr.ExportGeneratedAt:yyyyMMdd}.json";
+        var publicIdSegment = idEncryption is not null ? idEncryption.Encrypt(dsr.Id) : "archive";
+        var fileName = $"dsr-export-{publicIdSegment}-{dsr.ExportGeneratedAt:yyyyMMdd}.json";
         return Result.Success(
             new ReportFileDownload(
                 Encoding.UTF8.GetBytes(dsr.ExportDataJson),

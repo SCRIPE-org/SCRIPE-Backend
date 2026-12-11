@@ -77,7 +77,9 @@ public sealed partial class AdminDataExchangeProvider
             var batch = await db
                 .Admins.IgnoreQueryFilters()
                 .AsNoTracking()
-                .Where(a => userBatch.Contains(a.Username.ToLower()))
+                .Where(a =>
+                    a.TenantId == context.TenantId && userBatch.Contains(a.Username.ToLower())
+                )
                 .Select(a => new CollidingAdminProjection(
                     a.Id,
                     a.TenantId,
@@ -98,6 +100,8 @@ public sealed partial class AdminDataExchangeProvider
             .Distinct()
             .ToList();
 
+        // Scope strictly to context.TenantId so cross-tenant / SuperAdmin IDs never create an
+        // existence or protected-admin oracle, while keeping entities tracked for same-tenant updates.
         var existingAdmins = new List<Admin>();
         foreach (var idBatch in candidateAdminIds.Chunk(200))
         {
@@ -105,7 +109,9 @@ public sealed partial class AdminDataExchangeProvider
                 .Admins.IgnoreQueryFilters()
                 .Include(a => a.AdminRoles)
                 .Include(a => a.AdminUserGroups)
-                .Where(a => !a.IsDeleted && idBatch.Contains(a.Id))
+                .Where(a =>
+                    a.TenantId == context.TenantId && !a.IsDeleted && idBatch.Contains(a.Id)
+                )
                 .ToListAsync(context.CancellationToken);
             existingAdmins.AddRange(batch);
         }
@@ -118,6 +124,7 @@ public sealed partial class AdminDataExchangeProvider
             .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
 
         var byUsername = existingAdmins
+            .Where(a => a.TenantId == context.TenantId && !string.IsNullOrWhiteSpace(a.Username))
             .GroupBy(a => a.Username.ToLowerInvariant())
             .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
 

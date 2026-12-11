@@ -62,6 +62,7 @@ public sealed class DataTransferController(ISender mediator) : ControllerBase
     [HttpGet("template")]
     [PermissionRequired("datatransfer.jobs.view")]
     [EnableRateLimiting("export-heavy")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<IActionResult> DownloadTemplate(
         [FromQuery] string entityKey,
         [FromQuery] string format = "xlsx",
@@ -188,6 +189,7 @@ public sealed class DataTransferController(ISender mediator) : ControllerBase
     [HttpPost("export")]
     [PermissionRequired("datatransfer.jobs.manage")]
     [EnableRateLimiting("export-heavy")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<IActionResult> ExecuteExport(
         [FromBody] DataExchangeExportRequestDto request,
         CancellationToken ct = default
@@ -332,6 +334,7 @@ public sealed class DataTransferController(ISender mediator) : ControllerBase
     [HttpGet("jobs/{jobId:guid}/download/{artifactKind}")]
     [PermissionRequired("datatransfer.jobs.view")]
     [EnableRateLimiting("export-heavy")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<IActionResult> DownloadArtifact(
         Guid jobId,
         string artifactKind,

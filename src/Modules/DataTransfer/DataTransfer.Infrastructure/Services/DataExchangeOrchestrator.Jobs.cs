@@ -1,4 +1,6 @@
 using System.Text.Json;
+using Core.Application.Abstractions;
+using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Application.DataExchange;
 using Core.Infrastructure.DataExchange;
@@ -167,6 +169,11 @@ public sealed partial class DataExchangeOrchestrator
                 Error.NotFound("DataTransfer.JobNotFound", "Data transfer job not found.")
             );
 
+        if (job.ExpiresAtUtc <= DateTime.UtcNow)
+            return Result.Failure<DataExchangeStreamFile>(
+                Error.NotFound("DataTransfer.ArtifactExpired", "Requested artifact has expired.")
+            );
+
         var isRejected = string.Equals(
             artifactKind,
             "rejected",
@@ -236,7 +243,11 @@ public sealed partial class DataExchangeOrchestrator
             if (providerResult.IsFailure)
                 return Result.Failure<DataExchangeStreamFile>(providerResult.Error);
 
-            var desc = await providerResult.Value.GetDescriptorAsync(tenantId, ct);
+            DataExchangeEntityDescriptor desc;
+            using (BeginTenantScopedRls("DataExchangeOrchestrator.DownloadArtifactDescriptor"))
+            {
+                desc = await providerResult.Value.GetDescriptorAsync(tenantId, ct);
+            }
             if (
                 !string.IsNullOrWhiteSpace(desc.RequiredFeatureKey)
                 && !await IsFeatureEnabledAsync(tenantId, desc.RequiredFeatureKey, ct)
@@ -276,17 +287,35 @@ public sealed partial class DataExchangeOrchestrator
             verifiedDescriptors.Add((desc, actionPerm));
         }
 
-        if (!_currentUser.IsSystemProtectedAdmin && RequiresOwnJobScope(verifiedDescriptors))
+        var creatorSnapshot = TryParseSnapshot(job.ActorSnapshotJson);
+        if (!_currentUser.IsSystemProtectedAdmin)
         {
-            var creatorUserId = job.CreatedBy ?? TryParseSnapshotUserId(job.ActorSnapshotJson);
-            if (!creatorUserId.HasValue || creatorUserId.Value != (_currentUser.Id ?? Guid.Empty))
+            var creatorUserId = job.CreatedBy ?? creatorSnapshot?.UserId;
+            if (creatorUserId == Guid.Empty)
+                creatorUserId = null;
+
+            var isCreator =
+                creatorUserId.HasValue && creatorUserId.Value == (_currentUser.Id ?? Guid.Empty);
+
+            if (!isCreator && RequiresCreatorScopedJobAccess(verifiedDescriptors, tenantId))
             {
                 return Result.Failure<DataExchangeStreamFile>(
                     Error.Forbidden(
                         "DataTransfer.Forbidden",
-                        "Permission scope 'own' restricts artifact downloads to jobs you created."
+                        "Restricted record scope restricts artifact downloads to jobs you created."
                     )
                 );
+            }
+
+            if (creatorSnapshot is not null)
+            {
+                var scopeClearance = ValidateCallerRecordScopeAndGrantClearance(
+                    creatorSnapshot,
+                    verifiedDescriptors,
+                    tenantId
+                );
+                if (scopeClearance.IsFailure)
+                    return Result.Failure<DataExchangeStreamFile>(scopeClearance.Error);
             }
         }
 
@@ -337,6 +366,21 @@ public sealed partial class DataExchangeOrchestrator
                 )
             );
 
+        await _auditService.LogSecurityEventAsync(
+            "DATA_EXCHANGE_ARTIFACT_DOWNLOAD",
+            JsonSerializer.Serialize(
+                new
+                {
+                    TenantId = tenantId,
+                    JobId = job.Id,
+                    EntityKey = job.EntityKey,
+                    ArtifactKind = isRejected ? "rejected" : "export",
+                    FileFormat = job.FileFormat,
+                }
+            ),
+            ct
+        );
+
         var fileName = isRejected
             ? $"{job.EntityKey.Replace('.', '-')}-rejected-{job.Id:N}.xlsx"
             : $"{job.EntityKey.Replace('.', '-')}-export-{job.Id:N}.{job.FileFormat}";
@@ -362,17 +406,7 @@ public sealed partial class DataExchangeOrchestrator
         DataTransferActorSnapshot? creatorSnapshot = null;
         if (!string.IsNullOrWhiteSpace(job.ActorSnapshotJson))
         {
-            try
-            {
-                creatorSnapshot = JsonSerializer.Deserialize<DataTransferActorSnapshot>(
-                    job.ActorSnapshotJson,
-                    JsonOpts
-                );
-            }
-            catch (JsonException)
-            {
-                creatorSnapshot = null;
-            }
+            creatorSnapshot = TryParseSnapshot(job.ActorSnapshotJson);
         }
 
         HashSet<string>? selectedExportCols = null;
@@ -485,7 +519,11 @@ public sealed partial class DataExchangeOrchestrator
             if (providerResult.IsFailure)
                 return Result.Failure(providerResult.Error);
 
-            var rawDesc = await providerResult.Value.GetDescriptorAsync(tenantId, ct);
+            DataExchangeEntityDescriptor rawDesc;
+            using (BeginTenantScopedRls("DataExchangeOrchestrator.DownloadArtifactFieldDescriptor"))
+            {
+                rawDesc = await providerResult.Value.GetDescriptorAsync(tenantId, ct);
+            }
             var permissionResource = ResolvePermissionResource(rawDesc);
             var callerRestrictedRaw = await _restrictedFieldsResolver.GetRestrictedFieldsAsync(
                 permissionResource,
@@ -854,17 +892,206 @@ public sealed partial class DataExchangeOrchestrator
             ProcessedRows: job.ProcessedRows
         );
 
-    private bool RequiresOwnJobScope(
+    private bool RequiresCreatorScopedJobAccess(
+        IReadOnlyList<(
+            DataExchangeEntityDescriptor Descriptor,
+            string ActionPermission
+        )> verifiedDescriptors,
+        Guid tenantId
+    )
+    {
+        var candidateKeys = BuildCandidateScopeKeys(verifiedDescriptors);
+        var normalizedCandidates = BuildNormalizedCandidates(candidateKeys);
+
+        if (
+            HasRestrictedRecordScope(_currentUser.PermissionRecordScopes, normalizedCandidates)
+            || HasRestrictedRecordScope(_currentUser.PermissionScopes, normalizedCandidates)
+        )
+        {
+            return true;
+        }
+
+        if (_currentUser.BoundGrants is { Count: > 0 })
+        {
+            var now = DateTime.UtcNow;
+            var relevantActionCodes = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            {
+                "datatransfer.jobs.view",
+            };
+            foreach (var (desc, actionPerm) in verifiedDescriptors)
+            {
+                if (!string.IsNullOrWhiteSpace(desc.RequiredViewPermission))
+                    relevantActionCodes.Add(desc.RequiredViewPermission);
+                if (!string.IsNullOrWhiteSpace(actionPerm))
+                    relevantActionCodes.Add(actionPerm);
+            }
+
+            foreach (var action in relevantActionCodes)
+            {
+                var grantsForAction = _currentUser
+                    .BoundGrants.Where(g =>
+                        g.ActionCode.Equals(action, StringComparison.OrdinalIgnoreCase)
+                        && (
+                            !g.Provenance.ExpiresAtUtc.HasValue
+                            || g.Provenance.ExpiresAtUtc.Value > now
+                        )
+                        && g.TenantBinding.MatchesTenant(tenantId)
+                    )
+                    .ToList();
+
+                if (
+                    grantsForAction.Count > 0
+                    && !grantsForAction.Any(g =>
+                        g.RecordScope == RecordScopeKind.TenantAll
+                        && g.OrgConstraints.IsUnrestricted
+                        && g.ResourceConstraints.IsUnrestricted
+                    )
+                )
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    private Result ValidateCallerRecordScopeAndGrantClearance(
+        DataTransferActorSnapshot creatorSnapshot,
+        IReadOnlyList<(
+            DataExchangeEntityDescriptor Descriptor,
+            string ActionPermission
+        )> verifiedDescriptors,
+        Guid tenantId
+    )
+    {
+        var now = DateTime.UtcNow;
+        var actionCodesToCheck = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "datatransfer.jobs.view",
+        };
+        foreach (var (desc, actionPerm) in verifiedDescriptors)
+        {
+            if (!string.IsNullOrWhiteSpace(desc.RequiredViewPermission))
+                actionCodesToCheck.Add(desc.RequiredViewPermission);
+            if (!string.IsNullOrWhiteSpace(actionPerm))
+                actionCodesToCheck.Add(actionPerm);
+        }
+
+        foreach (var (desc, actionPerm) in verifiedDescriptors)
+        {
+            foreach (var perm in new[] { desc.RequiredViewPermission, actionPerm })
+            {
+                if (string.IsNullOrWhiteSpace(perm))
+                    continue;
+
+                var keys = BuildPermissionLookupKeys(perm, desc, tenantId);
+                var creatorScope = ResolveEffectiveRecordScope(
+                    creatorSnapshot.PermissionRecordScopes,
+                    creatorSnapshot.PermissionScopes,
+                    creatorSnapshot.BoundGrants,
+                    perm,
+                    keys,
+                    tenantId,
+                    now
+                );
+                var callerScope = ResolveEffectiveRecordScope(
+                    _currentUser.PermissionRecordScopes,
+                    _currentUser.PermissionScopes,
+                    _currentUser.BoundGrants,
+                    perm,
+                    keys,
+                    tenantId,
+                    now
+                );
+
+                if (
+                    creatorScope.HasValue
+                    && callerScope.HasValue
+                    && !BoundGrantEvaluator.ScopeDominates(callerScope.Value, creatorScope.Value)
+                )
+                {
+                    return Result.Failure(
+                        Error.Forbidden(
+                            "DataTransfer.Forbidden",
+                            "Caller record scope is narrower than the scope held when the artifact was created."
+                        )
+                    );
+                }
+
+                if (
+                    !creatorScope.HasValue
+                    && callerScope.HasValue
+                    && callerScope.Value != RecordScopeKind.TenantAll
+                )
+                {
+                    return Result.Failure(
+                        Error.Forbidden(
+                            "DataTransfer.Forbidden",
+                            "Caller record scope is narrower than the scope held when the artifact was created."
+                        )
+                    );
+                }
+            }
+        }
+
+        if (creatorSnapshot.BoundGrants is { Count: > 0 })
+        {
+            foreach (
+                var creatorGrant in creatorSnapshot.BoundGrants.Where(g =>
+                    actionCodesToCheck.Contains(g.ActionCode)
+                    && g.TenantBinding.MatchesTenant(tenantId)
+                )
+            )
+            {
+                var callerGrants = _currentUser
+                    .BoundGrants?.Where(g =>
+                        g.ActionCode.Equals(
+                            creatorGrant.ActionCode,
+                            StringComparison.OrdinalIgnoreCase
+                        )
+                        && (
+                            !g.Provenance.ExpiresAtUtc.HasValue
+                            || g.Provenance.ExpiresAtUtc.Value > now
+                        )
+                        && g.TenantBinding.MatchesTenant(tenantId)
+                    )
+                    .ToList()
+                    ?? [];
+
+                var covered = callerGrants.Any(callerGrant =>
+                    BoundGrantEvaluator.ScopeDominates(
+                        callerGrant.RecordScope,
+                        creatorGrant.RecordScope
+                    )
+                    && callerGrant.OrgConstraints.IsSupersetOf(creatorGrant.OrgConstraints)
+                    && callerGrant.ResourceConstraints.IsSupersetOf(
+                        creatorGrant.ResourceConstraints
+                    )
+                );
+
+                if (!covered)
+                {
+                    return Result.Failure(
+                        Error.Forbidden(
+                            "DataTransfer.Forbidden",
+                            "Caller organizational or record-scope grants are narrower than when the artifact was created."
+                        )
+                    );
+                }
+            }
+        }
+
+        return Result.Success();
+    }
+
+    private static HashSet<string> BuildCandidateScopeKeys(
         IReadOnlyList<(
             DataExchangeEntityDescriptor Descriptor,
             string ActionPermission
         )> verifiedDescriptors
     )
     {
-        var scopes = _currentUser.PermissionScopes;
-        if (scopes is null || scopes.Count == 0)
-            return false;
-
         var candidates = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
             "datatransfer.jobs",
@@ -875,60 +1102,165 @@ public sealed partial class DataExchangeOrchestrator
         {
             if (!string.IsNullOrWhiteSpace(desc.EntityKey))
                 candidates.Add(desc.EntityKey);
-            candidates.Add(ResolvePermissionResource(desc));
             if (!string.IsNullOrWhiteSpace(desc.RequiredViewPermission))
                 candidates.Add(desc.RequiredViewPermission);
             if (!string.IsNullOrWhiteSpace(actionPerm))
                 candidates.Add(actionPerm);
         }
 
-        var normalizedCandidates = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        return candidates;
+    }
+
+    private static HashSet<string> BuildNormalizedCandidates(HashSet<string> candidates)
+    {
+        var normalized = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var c in candidates)
         {
-            normalizedCandidates.Add(c);
-            var norm = Core.Application.Abstractions.PermissionResourceNormalizer.ExtractResource(
-                c
-            );
+            normalized.Add(c);
+            var norm = PermissionResourceNormalizer.ExtractResource(c);
             if (!string.IsNullOrEmpty(norm))
-                normalizedCandidates.Add(norm);
+                normalized.Add(norm);
         }
+
+        return normalized;
+    }
+
+    private static bool HasRestrictedRecordScope(
+        IReadOnlyDictionary<string, string>? scopes,
+        HashSet<string> normalizedCandidates
+    )
+    {
+        if (scopes is null || scopes.Count == 0)
+            return false;
 
         foreach (var (key, value) in scopes)
         {
-            if (!string.Equals(value, "own", StringComparison.OrdinalIgnoreCase))
-                continue;
-
-            var normalizedKey =
-                Core.Application.Abstractions.PermissionResourceNormalizer.ExtractResource(key);
+            var normalizedKey = PermissionResourceNormalizer.ExtractResource(key);
             if (
-                normalizedCandidates.Contains(key)
-                || (
-                    !string.IsNullOrEmpty(normalizedKey)
-                    && normalizedCandidates.Contains(normalizedKey)
+                !normalizedCandidates.Contains(key)
+                && (
+                    string.IsNullOrEmpty(normalizedKey)
+                    || !normalizedCandidates.Contains(normalizedKey)
                 )
             )
             {
-                return true;
+                continue;
             }
+
+            if (RecordScopeNames.TryParse(value, out var kind) && kind != RecordScopeKind.TenantAll)
+                return true;
         }
 
         return false;
     }
 
-    private static Guid? TryParseSnapshotUserId(string? actorSnapshotJson)
+    private List<string> BuildPermissionLookupKeys(
+        string permission,
+        DataExchangeEntityDescriptor desc,
+        Guid tenantId
+    )
+    {
+        _ = tenantId;
+        var keys = new List<string> { permission };
+        var norm = PermissionResourceNormalizer.ExtractResource(permission);
+        if (!string.IsNullOrEmpty(norm))
+            keys.Add(norm);
+        var resolvedResource = ResolvePermissionResource(desc);
+        if (!string.IsNullOrWhiteSpace(resolvedResource))
+            keys.Add(resolvedResource);
+        if (!string.IsNullOrWhiteSpace(desc.EntityKey))
+            keys.Add(desc.EntityKey);
+        keys.Add("datatransfer.jobs.view");
+        keys.Add("datatransfer.jobs");
+        keys.Add("datatransfer");
+        return keys;
+    }
+
+    private static RecordScopeKind? ResolveEffectiveRecordScope(
+        IReadOnlyDictionary<string, string>? recordScopes,
+        IReadOnlyDictionary<string, string>? permissionScopes,
+        IReadOnlyList<BoundGrant>? boundGrants,
+        string permission,
+        List<string> lookupKeys,
+        Guid tenantId,
+        DateTime now
+    )
+    {
+        RecordScopeKind? mapScope = null;
+        foreach (var dict in new[] { recordScopes, permissionScopes })
+        {
+            if (dict is null || dict.Count == 0)
+                continue;
+
+            foreach (var key in lookupKeys)
+            {
+                if (
+                    dict.TryGetValue(key, out var raw)
+                    && RecordScopeNames.TryParse(raw, out var parsed)
+                )
+                {
+                    mapScope = mapScope.HasValue
+                        ? (
+                            BoundGrantEvaluator.ScopeDominates(mapScope.Value, parsed)
+                                ? parsed
+                                : mapScope.Value
+                        )
+                        : parsed;
+                    break;
+                }
+            }
+        }
+
+        RecordScopeKind? grantScope = null;
+        if (boundGrants is { Count: > 0 })
+        {
+            var matching = boundGrants
+                .Where(g =>
+                    g.ActionCode.Equals(permission, StringComparison.OrdinalIgnoreCase)
+                    && (
+                        !g.Provenance.ExpiresAtUtc.HasValue || g.Provenance.ExpiresAtUtc.Value > now
+                    )
+                    && g.TenantBinding.MatchesTenant(tenantId)
+                )
+                .ToList();
+
+            if (matching.Count > 0)
+            {
+                // Broadest grant among the matching DNF grants, avoiding unrelated narrow grants blocking a wider one.
+                grantScope = matching.Any(g => g.RecordScope == RecordScopeKind.TenantAll)
+                    ? RecordScopeKind.TenantAll
+                    : matching[0].RecordScope;
+                foreach (var g in matching.Skip(1))
+                {
+                    if (BoundGrantEvaluator.ScopeDominates(g.RecordScope, grantScope.Value))
+                        grantScope = g.RecordScope;
+                }
+            }
+        }
+
+        if (mapScope.HasValue && grantScope.HasValue)
+        {
+            return BoundGrantEvaluator.ScopeDominates(mapScope.Value, grantScope.Value)
+                ? grantScope.Value
+                : mapScope.Value;
+        }
+
+        return grantScope ?? mapScope;
+    }
+
+    private static DataTransferActorSnapshot? TryParseSnapshot(string? actorSnapshotJson)
     {
         if (string.IsNullOrWhiteSpace(actorSnapshotJson))
             return null;
 
         try
         {
-            var snap = JsonSerializer.Deserialize<DataTransferActorSnapshot>(
+            return JsonSerializer.Deserialize<DataTransferActorSnapshot>(
                 actorSnapshotJson,
                 JsonOpts
             );
-            return snap?.UserId is { } uid && uid != Guid.Empty ? uid : null;
         }
-        catch (JsonException)
+        catch (Exception ex) when (ex is JsonException or NotSupportedException)
         {
             return null;
         }

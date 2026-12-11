@@ -86,7 +86,7 @@ public sealed partial class DataExchangeOrchestrator
         var contentType = FormatToContentType(fmt);
         using var ms = new MemoryStream();
         int rowCount;
-        using (BeginDataExchangeScope("DataExchangeOrchestrator.ExecuteSyncExport"))
+        using (BeginTenantScopedRls("DataExchangeOrchestrator.ExecuteSyncExport"))
         {
             rowCount = await WriteExportArtifactAsync(
                 ms,

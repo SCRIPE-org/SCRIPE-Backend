@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using Core.Application.DataExchange;
 using Core.Infrastructure.DataExchange;
@@ -21,21 +22,24 @@ public sealed partial class DataExchangeOrchestrator
     /// <returns>Number of jobs processed without cancellation.</returns>
     public async Task<int> ProcessPendingJobsAsync(CancellationToken ct = default)
     {
-        using var rlsScope = BeginDataExchangeScope("DataExchangeOrchestrator.ProcessPendingJobs");
-        await RecoverOrphanedRunningJobsAsync(ct);
+        List<DataTransferJob> pendingJobs;
+        using (BeginDataExchangeScope("DataExchangeOrchestrator.ProcessPendingJobs.Dequeue"))
+        {
+            await RecoverOrphanedRunningJobsAsync(ct);
 
-        // Background worker scopes run outside HttpContext with CurrentTenantId == null until the
-        // claimed job's ActorSnapshotJson / TenantId restores DataExchangeAmbientContext.
-        var pendingJobs = await _db
-            .Jobs.IgnoreQueryFilters()
-            .Where(j =>
-                !j.IsDeleted
-                && j.Status == DataTransferJobStatus.Queued
-                && (j.Kind == DataTransferJobKind.Export || j.SourceBlobKey != null)
-            )
-            .OrderBy(j => j.CreatedAt)
-            .Take(5)
-            .ToListAsync(ct);
+            // Background worker scopes run outside HttpContext with CurrentTenantId == null until the
+            // claimed job's ActorSnapshotJson / TenantId restores DataExchangeAmbientContext.
+            pendingJobs = await _db
+                .Jobs.IgnoreQueryFilters()
+                .Where(j =>
+                    !j.IsDeleted
+                    && j.Status == DataTransferJobStatus.Queued
+                    && (j.Kind == DataTransferJobKind.Export || j.SourceBlobKey != null)
+                )
+                .OrderBy(j => j.CreatedAt)
+                .Take(5)
+                .ToListAsync(ct);
+        }
 
         var count = 0;
         foreach (var job in pendingJobs)
@@ -120,13 +124,16 @@ public sealed partial class DataExchangeOrchestrator
     /// <returns><c>true</c> if the job ran without cancellation; otherwise <c>false</c>.</returns>
     public async Task<bool> ProcessSingleJobAsync(Guid jobId, CancellationToken ct = default)
     {
-        using var rlsScope = BeginDataExchangeScope("DataExchangeOrchestrator.ProcessSingleJob");
-        var job = await _db
-            .Jobs.IgnoreQueryFilters()
-            .FirstOrDefaultAsync(
-                j => !j.IsDeleted && j.Id == jobId && j.Status == DataTransferJobStatus.Queued,
-                ct
-            );
+        DataTransferJob? job;
+        using (BeginDataExchangeScope("DataExchangeOrchestrator.ProcessSingleJob.Lookup"))
+        {
+            job = await _db
+                .Jobs.IgnoreQueryFilters()
+                .FirstOrDefaultAsync(
+                    j => !j.IsDeleted && j.Id == jobId && j.Status == DataTransferJobStatus.Queued,
+                    ct
+                );
+        }
         if (job is null)
             return false;
 
@@ -134,47 +141,107 @@ public sealed partial class DataExchangeOrchestrator
     }
 
     /// <summary>
-    /// Deletes expired source, rejected, and export blobs older than 24 hours and clears blob keys on job records.
+    /// Deletes expired 24-hour job artifacts and abandoned inspect staging blobs past configurable retention (default 2 hours).
     /// </summary>
     /// <param name="ct">Cancellation token.</param>
-    /// <returns>Count of job records cleaned up.</returns>
+    /// <returns>Count of cleaned up job records and abandoned staging blobs.</returns>
     public async Task<int> CleanupExpiredArtifactsAsync(CancellationToken ct = default)
     {
-        using var rlsScope = BeginDataExchangeScope(
-            "DataExchangeOrchestrator.CleanupExpiredArtifacts"
-        );
         var now = DateTime.UtcNow;
-        var expiredJobs = await _db
-            .Jobs.IgnoreQueryFilters()
-            .Where(j =>
-                !j.IsDeleted
-                && j.ExpiresAtUtc <= now
-                && (j.SourceBlobKey != null || j.RejectedBlobKey != null || j.ExportBlobKey != null)
-            )
-            .Take(100)
-            .ToListAsync(ct);
+        var stagingRetentionHours = ResolveStagingRetentionHours();
+        var stagingCutoff = DateTimeOffset.UtcNow.AddHours(-stagingRetentionHours);
 
         var cleaned = 0;
-        foreach (var job in expiredJobs)
-        {
-            if (!string.IsNullOrWhiteSpace(job.SourceBlobKey))
-                await _blobStorage.DeleteAsync(BlobContainer, job.SourceBlobKey, ct);
-            if (!string.IsNullOrWhiteSpace(job.RejectedBlobKey))
-                await _blobStorage.DeleteAsync(BlobContainer, job.RejectedBlobKey, ct);
-            if (!string.IsNullOrWhiteSpace(job.ExportBlobKey))
-                await _blobStorage.DeleteAsync(BlobContainer, job.ExportBlobKey, ct);
+        List<DataTransferJob> expiredJobs;
+        HashSet<string> activeStagingKeys;
 
-            job.SourceBlobKey = null;
-            job.RejectedBlobKey = null;
-            job.ExportBlobKey = null;
-            job.RowVersion = Guid.NewGuid().ToByteArray();
-            cleaned++;
+        using (BeginDataExchangeScope("DataExchangeOrchestrator.CleanupExpiredArtifacts"))
+        {
+            expiredJobs = await _db
+                .Jobs.IgnoreQueryFilters()
+                .Where(j =>
+                    !j.IsDeleted
+                    && j.ExpiresAtUtc <= now
+                    && (
+                        j.SourceBlobKey != null
+                        || j.RejectedBlobKey != null
+                        || j.ExportBlobKey != null
+                    )
+                )
+                .Take(100)
+                .ToListAsync(ct);
+
+            foreach (var job in expiredJobs)
+            {
+                if (!string.IsNullOrWhiteSpace(job.SourceBlobKey))
+                    await _blobStorage.DeleteAsync(BlobContainer, job.SourceBlobKey, ct);
+                if (!string.IsNullOrWhiteSpace(job.RejectedBlobKey))
+                    await _blobStorage.DeleteAsync(BlobContainer, job.RejectedBlobKey, ct);
+                if (!string.IsNullOrWhiteSpace(job.ExportBlobKey))
+                    await _blobStorage.DeleteAsync(BlobContainer, job.ExportBlobKey, ct);
+
+                job.SourceBlobKey = null;
+                job.RejectedBlobKey = null;
+                job.ExportBlobKey = null;
+                job.RowVersion = Guid.NewGuid().ToByteArray();
+                cleaned++;
+            }
+
+            if (cleaned > 0)
+                await _db.SaveChangesAsync(ct);
+
+            var activeKeysList = await _db
+                .Jobs.IgnoreQueryFilters()
+                .AsNoTracking()
+                .Where(j => !j.IsDeleted && j.SourceBlobKey != null && j.ExpiresAtUtc > now)
+                .Select(j => j.SourceBlobKey!)
+                .ToListAsync(ct);
+
+            activeStagingKeys = new HashSet<string>(
+                activeKeysList,
+                StringComparer.OrdinalIgnoreCase
+            );
         }
 
-        if (cleaned > 0)
-            await _db.SaveChangesAsync(ct);
+        // Sweep abandoned inspect staging blobs (no active non-expired job reference) past retention.
+        var stagingBlobs = await _blobStorage.ListAsync(BlobContainer, "staging/", ct);
+        foreach (var blob in stagingBlobs)
+        {
+            if (ct.IsCancellationRequested)
+                break;
+
+            if (activeStagingKeys.Contains(blob.Key))
+                continue;
+
+            if (blob.LastModifiedUtc.HasValue && blob.LastModifiedUtc.Value <= stagingCutoff)
+            {
+                if (await _blobStorage.DeleteAsync(BlobContainer, blob.Key, ct))
+                    cleaned++;
+            }
+        }
 
         return cleaned;
+    }
+
+    private double ResolveStagingRetentionHours()
+    {
+        var configured = _configuration?["DataTransfer:StagingRetentionHours"];
+        if (
+            double.TryParse(
+                configured,
+                NumberStyles.Float,
+                CultureInfo.InvariantCulture,
+                out var hours
+            )
+            && hours > 0
+            && !double.IsNaN(hours)
+            && !double.IsInfinity(hours)
+        )
+        {
+            return hours;
+        }
+
+        return 2.0;
     }
 
     private async Task<bool> ExecuteClaimedJobAsync(DataTransferJob job, CancellationToken ct)
@@ -267,7 +334,10 @@ public sealed partial class DataExchangeOrchestrator
         {
             try
             {
-                await _db.Entry(job).ReloadAsync(CancellationToken.None);
+                using (BeginDataExchangeScope("DataExchangeOrchestrator.ReloadJobOnError"))
+                {
+                    await _db.Entry(job).ReloadAsync(CancellationToken.None);
+                }
             }
             catch
             {
