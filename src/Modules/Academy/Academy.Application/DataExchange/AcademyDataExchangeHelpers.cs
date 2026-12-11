@@ -255,6 +255,22 @@ internal static class AcademyDataExchangeHelpers
             ? new HashSet<string>(cols, StringComparer.OrdinalIgnoreCase)
             : null;
 
+    public static void AddTransientEntityIdIfCustomFieldsRequested(
+        IDictionary<string, string?> row,
+        DataExchangeExportQuery query,
+        Guid entityId
+    )
+    {
+        if (
+            entityId != Guid.Empty
+            && query.SelectedColumns is { Count: > 0 } cols
+            && cols.Any(c => c.StartsWith("cf:", StringComparison.OrdinalIgnoreCase))
+        )
+        {
+            row[DataExchangeInternalKeys.TransientEntityId] = entityId.ToString();
+        }
+    }
+
     public static async Task<HashSet<Guid>?> ResolveAccessibleBranchSetAsync(
         IOperationalScopeAccessResolver scopeAccessResolver,
         Guid tenantId,

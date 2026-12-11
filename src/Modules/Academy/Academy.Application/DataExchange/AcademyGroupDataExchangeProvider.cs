@@ -499,6 +499,11 @@ public sealed class AcademyGroupDataExchangeProvider(
                 continue;
 
             var dict = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+            AcademyDataExchangeHelpers.AddTransientEntityIdIfCustomFieldsRequested(
+                dict,
+                query,
+                group.Id
+            );
             AcademyDataExchangeHelpers.TryAddEncryptedIdColumn(
                 dict,
                 selected,

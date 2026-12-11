@@ -36,6 +36,14 @@ public sealed partial class DataExchangeOrchestrator
         var cfColumns = exportCols
             .Where(c => c.Key.StartsWith("cf:", StringComparison.OrdinalIgnoreCase))
             .ToList();
+        var requestedHasId = exportCols.Any(c =>
+            string.Equals(c.Key, "Id", StringComparison.OrdinalIgnoreCase)
+        );
+        var providerSelectedColumns = exportCols.Select(c => c.Key).ToList();
+        if (cfColumns.Count > 0 && !requestedHasId && !restrictedFields.Contains("Id"))
+        {
+            providerSelectedColumns.Add("Id");
+        }
         var permissionResource = ResolvePermissionResource(effectiveDesc);
 
         var rowsStream = StreamMergedExportRowsAsync(
@@ -43,14 +51,15 @@ public sealed partial class DataExchangeOrchestrator
             new DataExchangeExportQuery(
                 TenantId: tenantId,
                 Search: request.Search,
-                SelectedColumns: exportCols.Select(c => c.Key).ToList(),
+                SelectedColumns: providerSelectedColumns,
                 Filters: request.Filters,
                 RestrictedFields: restrictedFields,
                 MaxRows: 50_000
             ),
             effectiveDesc.EntityKey,
             permissionResource,
-            cfColumns.Count > 0,
+            includeCustomFields: cfColumns.Count > 0,
+            stripPublicIdAfterEnrichment: !requestedHasId,
             restrictedFields,
             ct
         );
@@ -78,6 +87,7 @@ public sealed partial class DataExchangeOrchestrator
         string entityKey,
         string permissionResource,
         bool includeCustomFields,
+        bool stripPublicIdAfterEnrichment,
         IReadOnlySet<string> restrictedFields,
         [EnumeratorCancellation] CancellationToken ct
     )
@@ -93,6 +103,7 @@ public sealed partial class DataExchangeOrchestrator
                     entityKey,
                     permissionResource,
                     includeCustomFields,
+                    stripPublicIdAfterEnrichment,
                     restrictedFields,
                     ct
                 );
@@ -109,6 +120,7 @@ public sealed partial class DataExchangeOrchestrator
                 entityKey,
                 permissionResource,
                 includeCustomFields,
+                stripPublicIdAfterEnrichment,
                 restrictedFields,
                 ct
             );
@@ -122,47 +134,131 @@ public sealed partial class DataExchangeOrchestrator
         string entityKey,
         string permissionResource,
         bool includeCustomFields,
+        bool stripPublicIdAfterEnrichment,
         IReadOnlySet<string> restrictedFields,
         CancellationToken ct
     )
     {
-        if (!includeCustomFields)
-            return;
-
+        IReadOnlyDictionary<Guid, IReadOnlyDictionary<string, string?>>? cfValues = null;
         var idByRowIndex = new Dictionary<int, Guid>();
-        for (var i = 0; i < batch.Count; i++)
+
+        if (includeCustomFields)
         {
-            if (batch[i].TryGetValue("Id", out var idStr) && Guid.TryParse(idStr, out var id))
-                idByRowIndex[i] = id;
+            for (var i = 0; i < batch.Count; i++)
+            {
+                if (TryExtractEntityGuid(batch[i], out var ownerId))
+                    idByRowIndex[i] = ownerId;
+            }
+
+            if (idByRowIndex.Count > 0)
+            {
+                cfValues = await _customFieldBridge.GetExportValuesBatchAsync(
+                    entityKey,
+                    permissionResource,
+                    idByRowIndex.Values.Distinct().ToList(),
+                    restrictedFields,
+                    ct
+                );
+            }
         }
 
-        if (idByRowIndex.Count == 0)
-            return;
-
-        var cfValues = await _customFieldBridge.GetExportValuesBatchAsync(
-            entityKey,
-            permissionResource,
-            idByRowIndex.Values.Distinct().ToList(),
-            restrictedFields,
-            ct
-        );
-
         for (var i = 0; i < batch.Count; i++)
         {
-            if (
-                !idByRowIndex.TryGetValue(i, out var ownerId)
-                || !cfValues.TryGetValue(ownerId, out var dict)
-            )
+            var row = batch[i];
+            var hasCfValues =
+                cfValues is not null
+                && idByRowIndex.TryGetValue(i, out var ownerId)
+                && cfValues.TryGetValue(ownerId, out var cfDict)
+                && cfDict.Count > 0;
+            var hasInternalKeys = row.Keys.Any(DataExchangeInternalKeys.IsInternalKey);
+            var shouldStripId = stripPublicIdAfterEnrichment && row.ContainsKey("Id");
+
+            if (!hasCfValues && !hasInternalKeys && !shouldStripId)
                 continue;
 
-            var merged = new Dictionary<string, string?>(
-                batch[i],
-                StringComparer.OrdinalIgnoreCase
-            );
-            foreach (var kv in dict)
-                merged[kv.Key] = kv.Value;
-            batch[i] = merged;
+            var sanitized = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+            foreach (var kv in row)
+            {
+                if (DataExchangeInternalKeys.IsInternalKey(kv.Key))
+                    continue;
+                if (
+                    stripPublicIdAfterEnrichment
+                    && string.Equals(kv.Key, "Id", StringComparison.OrdinalIgnoreCase)
+                )
+                    continue;
+
+                sanitized[kv.Key] = kv.Value;
+            }
+
+            if (
+                cfValues is not null
+                && idByRowIndex.TryGetValue(i, out var matchedOwnerId)
+                && cfValues.TryGetValue(matchedOwnerId, out var cfValuesForRow)
+            )
+            {
+                foreach (var kv in cfValuesForRow)
+                {
+                    if (!DataExchangeInternalKeys.IsInternalKey(kv.Key))
+                        sanitized[kv.Key] = kv.Value;
+                }
+            }
+
+            batch[i] = sanitized;
         }
+    }
+
+    private bool TryExtractEntityGuid(IReadOnlyDictionary<string, string?> row, out Guid entityId)
+    {
+        if (
+            row.TryGetValue(DataExchangeInternalKeys.TransientEntityId, out var transientRaw)
+            && TryResolveEntityGuid(transientRaw, out entityId)
+        )
+        {
+            return true;
+        }
+
+        if (
+            row.TryGetValue("Id", out var publicRaw)
+            && TryResolveEntityGuid(publicRaw, out entityId)
+        )
+        {
+            return true;
+        }
+
+        entityId = Guid.Empty;
+        return false;
+    }
+
+    private bool TryResolveEntityGuid(string? raw, out Guid entityId)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            entityId = Guid.Empty;
+            return false;
+        }
+
+        var trimmed = raw.Trim();
+        if (Guid.TryParse(trimmed, out var parsed) && parsed != Guid.Empty)
+        {
+            entityId = parsed;
+            return true;
+        }
+
+        if (_idEncryption is not null)
+        {
+            var decrypted = _idEncryption.TryDecrypt(trimmed);
+            if (decrypted is null && trimmed.StartsWith('\'') && trimmed.Length > 1)
+                decrypted = _idEncryption.TryDecrypt(trimmed[1..]);
+
+            if (decrypted is { } valid && valid != Guid.Empty)
+            {
+                entityId = valid;
+                return true;
+            }
+        }
+
+        entityId = Guid.Empty;
+        return false;
     }
 
     private static async IAsyncEnumerable<IReadOnlyDictionary<string, string?>> CountRowsAsync(

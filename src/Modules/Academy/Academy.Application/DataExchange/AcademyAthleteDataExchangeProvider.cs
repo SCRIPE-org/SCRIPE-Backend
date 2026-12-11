@@ -721,6 +721,11 @@ public sealed class AcademyAthleteDataExchangeProvider(
             );
 
             var dict = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+            AcademyDataExchangeHelpers.AddTransientEntityIdIfCustomFieldsRequested(
+                dict,
+                query,
+                athlete.Id
+            );
             AcademyDataExchangeHelpers.TryAddEncryptedIdColumn(
                 dict,
                 selected,
