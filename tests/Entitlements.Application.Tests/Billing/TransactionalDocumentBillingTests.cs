@@ -41,7 +41,7 @@ using SkiaSharp;
 namespace Entitlements.Application.Tests.Billing;
 
 /// <summary>
-/// Verifies Phase 2 Pilot 4 transactional document integration for Entitlements:
+/// Verifies transactional document integration for Entitlements:
 /// zero QuestPDF assembly dependency in <c>Entitlements.Application</c>, zero circular DI
 /// across Core + DataTransfer + Entitlements, FLS &amp; historical snapshot preservation,
 /// bilingual EN LTR / AR RTL rendering, and 3-tier branding isolation (including zero SCRIPE
@@ -49,9 +49,6 @@ namespace Entitlements.Application.Tests.Billing;
 /// </summary>
 public sealed class TransactionalDocumentBillingTests
 {
-    private const string EvidenceDirectory =
-        @"C:\Users\seifmoustafa\.gemini\antigravity\brain\ab1821f0-ed06-482b-9f93-76faec10ddc8\phase2-evidence";
-
     [Fact]
     public void EntitlementsApplicationAssembly_HasZeroQuestPdfReference()
     {
@@ -434,16 +431,20 @@ public sealed class TransactionalDocumentBillingTests
         var receiptPdf = capturedAttachments![0].Content;
         AssertValidPdf(receiptPdf);
 
-        // Save all 12 sample PDFs into phase2-evidence for inspection.
-        Directory.CreateDirectory(EvidenceDirectory);
-        await File.WriteAllBytesAsync(
-            Path.Combine(EvidenceDirectory, invoiceEvidenceFile),
-            invoicePdf
-        );
-        await File.WriteAllBytesAsync(
-            Path.Combine(EvidenceDirectory, receiptEvidenceFile),
-            receiptPdf
-        );
+        // Persist sample PDFs only when opt-in SCRIPE_EVIDENCE_DIR is supplied (CI-safe on Linux).
+        var evidenceDirectory = Environment.GetEnvironmentVariable("SCRIPE_EVIDENCE_DIR");
+        if (!string.IsNullOrWhiteSpace(evidenceDirectory))
+        {
+            Directory.CreateDirectory(evidenceDirectory);
+            await File.WriteAllBytesAsync(
+                Path.Combine(evidenceDirectory, invoiceEvidenceFile),
+                invoicePdf
+            );
+            await File.WriteAllBytesAsync(
+                Path.Combine(evidenceDirectory, receiptEvidenceFile),
+                receiptPdf
+            );
+        }
 
         // Verify branding assertions on decompressed PDF content.
         var resolvedBrand = await brandResolver.ResolveAsync(
