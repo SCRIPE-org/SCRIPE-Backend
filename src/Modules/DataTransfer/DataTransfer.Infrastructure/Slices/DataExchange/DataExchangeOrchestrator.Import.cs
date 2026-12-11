@@ -303,7 +303,9 @@ public sealed partial class DataExchangeOrchestrator
                 : JsonSerializer.Serialize(request.Mappings, JsonOpts),
             SheetMappingsJson = serializedSheetPlan,
             TimeZoneId = request.TimeZoneId,
-            ExpiresAtUtc = DateTime.UtcNow.AddHours(24),
+            ExpiresAtUtc = DateTime.UtcNow.AddHours(
+                _options.ExportRetentionHours > 0 ? _options.ExportRetentionHours : 24.0
+            ),
         };
 
         try
@@ -354,7 +356,7 @@ public sealed partial class DataExchangeOrchestrator
         }
 
         // Asynchronous queued execution: signal immediate worker for <50ms pickup (1-min cron acts as durable safety net)
-        _wakeupSignal?.Signal(job.Id);
+        _wakeupSignal?.Signal(job.Id, tenantId);
 
         return Result.Success(
             new DataExchangeExecuteImportResponseDto(

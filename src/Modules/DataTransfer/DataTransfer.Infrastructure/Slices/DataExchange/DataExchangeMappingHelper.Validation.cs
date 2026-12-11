@@ -14,7 +14,8 @@ internal static partial class DataExchangeMappingHelper
         IReadOnlyList<DataExchangeColumnMapping> mappings,
         IReadOnlyDictionary<string, DataExchangeColumnDescriptor> columnsByKey,
         DataExchangeImportMode mode,
-        out Dictionary<string, string?> normalizedValues
+        out Dictionary<string, string?> normalizedValues,
+        string? defaultTimeZoneId = null
     )
     {
         normalizedValues = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
@@ -106,7 +107,8 @@ internal static partial class DataExchangeMappingHelper
                     cleanValue,
                     mode,
                     normalizedValues,
-                    errors
+                    errors,
+                    defaultTimeZoneId
                 )
             )
             {

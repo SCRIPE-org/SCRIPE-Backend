@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json;
 using Core.Application.DataExchange;
 using DataTransfer.Application.DTOs;
@@ -96,6 +97,7 @@ public sealed partial class DataExchangeOrchestrator
         var runCt = _cancellationRegistry is not null
             ? _cancellationRegistry.RegisterJob(job.Id, ct)
             : ct;
+        var sw = Stopwatch.StartNew();
 
         var leasesReconciled = false;
         ImportExecutionAccumulator? state = null;
@@ -360,10 +362,12 @@ public sealed partial class DataExchangeOrchestrator
             }
 
             string? rejectedBlobKey = job.RejectedBlobKey;
+            long rejectedBytes = 0;
             if (state.RejectedSheets.Count > 0)
             {
                 using var rejMs = new MemoryStream();
                 await _streamEngine.WriteRejectedWorkbookAsync(rejMs, state.RejectedSheets, ct);
+                rejectedBytes = rejMs.Length;
                 rejMs.Position = 0;
                 rejectedBlobKey = $"rejected/{tenantId:N}/{job.Id:N}.xlsx";
                 await _blobStorage.UploadAsync(
@@ -470,6 +474,16 @@ public sealed partial class DataExchangeOrchestrator
                 descriptors,
                 orderedSpecs,
                 ct
+            );
+
+            sw.Stop();
+            _metrics?.RecordExecution(
+                kind: job.IsMultiSheet ? "multi_sheet" : "import",
+                format: job.FileFormat,
+                status: terminalStatus.ToString(),
+                durationMs: sw.Elapsed.TotalMilliseconds,
+                rowsProcessed: state.TotalProcessedRows,
+                artifactBytes: rejectedBytes
             );
 
             return (

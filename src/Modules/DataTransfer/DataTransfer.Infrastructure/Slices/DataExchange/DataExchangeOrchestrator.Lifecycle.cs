@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using Core.Application.DataExchange;
+using Core.Application.Documents;
 using Core.Infrastructure.DataExchange;
 using DataTransfer.Domain.Entities;
 using DataTransfer.Domain.Enums;
@@ -34,6 +35,7 @@ public sealed partial class DataExchangeOrchestrator
                 .Where(j =>
                     !j.IsDeleted
                     && j.Status == DataTransferJobStatus.Queued
+                    && j.ImportMode != "Report"
                     && (j.Kind == DataTransferJobKind.Export || j.SourceBlobKey != null)
                 )
                 .OrderBy(j => j.CreatedAt)
@@ -56,7 +58,8 @@ public sealed partial class DataExchangeOrchestrator
 
     private async Task RecoverOrphanedRunningJobsAsync(CancellationToken ct)
     {
-        var cutoff = DateTime.UtcNow.AddMinutes(-10);
+        var timeoutMinutes = Math.Clamp(_options.OrphanJobTimeoutMinutes, 1, 1_440);
+        var cutoff = DateTime.UtcNow.AddMinutes(-timeoutMinutes);
         var staleRunning = await _db
             .Jobs.IgnoreQueryFilters()
             .Where(j =>
@@ -220,6 +223,28 @@ public sealed partial class DataExchangeOrchestrator
             }
         }
 
+        if (_artifactStorage is not null)
+        {
+            cleaned += await _artifactStorage.DeleteExpiredPrefixAsync(
+                BlobContainer,
+                "reports/",
+                ArtifactStorageCategory.Report,
+                TimeSpan.FromHours(
+                    _options.ReportRetentionHours > 0 ? _options.ReportRetentionHours : 24.0
+                ),
+                ct
+            );
+            cleaned += await _artifactStorage.DeleteExpiredPrefixAsync(
+                BlobContainer,
+                "dsr/",
+                ArtifactStorageCategory.Dsr,
+                TimeSpan.FromHours(
+                    _options.DsrRetentionHours > 0 ? _options.DsrRetentionHours : 72.0
+                ),
+                ct
+            );
+        }
+
         return cleaned;
     }
 
@@ -241,7 +266,7 @@ public sealed partial class DataExchangeOrchestrator
             return hours;
         }
 
-        return 2.0;
+        return _options.StagingRetentionHours > 0 ? _options.StagingRetentionHours : 2.0;
     }
 
     private async Task<bool> ExecuteClaimedJobAsync(DataTransferJob job, CancellationToken ct)

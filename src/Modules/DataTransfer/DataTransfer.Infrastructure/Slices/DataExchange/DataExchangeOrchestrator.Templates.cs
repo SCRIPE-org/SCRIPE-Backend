@@ -1,5 +1,6 @@
 using Core.Application.Common;
 using Core.Application.DataExchange;
+using Core.Infrastructure.DataExchange;
 using DataTransfer.Application.DTOs;
 
 namespace DataTransfer.Infrastructure.Services;
@@ -104,7 +105,8 @@ public sealed partial class DataExchangeOrchestrator
 
             descriptors[key] = desc;
             var tabName = MakeSafeSheetName(desc.DisplayNameEn);
-            specs.Add(new MultiTabTemplateSheetSpec(tabName, key, desc));
+            var schemaFingerprint = SpreadsheetStreamEngine.ComputeSchemaFingerprint(desc.Columns);
+            specs.Add(new MultiTabTemplateSheetSpec(tabName, key, desc, schemaFingerprint));
         }
 
         var sortResult = DataExchangeMappingHelper.TryTopologicalSortSheets(

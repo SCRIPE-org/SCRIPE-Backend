@@ -169,6 +169,16 @@ public sealed partial class DataExchangeOrchestrator
                 Error.NotFound("DataTransfer.JobNotFound", "Data transfer job not found.")
             );
 
+        if (string.Equals(job.ImportMode, "Report", StringComparison.OrdinalIgnoreCase))
+        {
+            return Result.Failure<DataExchangeStreamFile>(
+                Error.Validation(
+                    "DataTransfer.UseReportsEndpoint",
+                    "Report artifacts must be downloaded via /api/v1/reports/jobs/{id}/download."
+                )
+            );
+        }
+
         if (job.ExpiresAtUtc <= DateTime.UtcNow)
             return Result.Failure<DataExchangeStreamFile>(
                 Error.NotFound("DataTransfer.ArtifactExpired", "Requested artifact has expired.")

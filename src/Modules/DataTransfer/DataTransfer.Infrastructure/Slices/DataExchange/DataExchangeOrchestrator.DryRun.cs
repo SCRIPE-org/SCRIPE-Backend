@@ -340,7 +340,8 @@ public sealed partial class DataExchangeOrchestrator
                 spec.Mappings,
                 colsByKey,
                 spec.Mode,
-                out var normalizedValues
+                out var normalizedValues,
+                request.TimeZoneId
             );
 
             if (rowErrs.Count > 0)

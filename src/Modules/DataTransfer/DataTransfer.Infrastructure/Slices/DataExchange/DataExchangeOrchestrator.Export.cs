@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json;
 using Core.Application.Common;
 using Core.Application.DataExchange;
@@ -84,6 +85,7 @@ public sealed partial class DataExchangeOrchestrator
         var fmt = ParseFormat(request.Format);
         var ext = FormatToExtension(fmt);
         var contentType = FormatToContentType(fmt);
+        var sw = Stopwatch.StartNew();
         using var ms = new MemoryStream();
         int rowCount;
         using (BeginTenantScopedRls("DataExchangeOrchestrator.ExecuteSyncExport"))
@@ -100,7 +102,10 @@ public sealed partial class DataExchangeOrchestrator
             );
         }
         var artifactBytes = ms.ToArray();
+        sw.Stop();
 
+        var retentionHours =
+            _options.ExportRetentionHours > 0 ? _options.ExportRetentionHours : 24.0;
         var actorSnapshot = DataExchangeAmbientContext.Capture(_currentUser);
         var job = new DataTransferJob
         {
@@ -119,7 +124,7 @@ public sealed partial class DataExchangeOrchestrator
                 : null,
             StartedAtUtc = DateTime.UtcNow,
             CompletedAtUtc = DateTime.UtcNow,
-            ExpiresAtUtc = DateTime.UtcNow.AddHours(24),
+            ExpiresAtUtc = DateTime.UtcNow.AddHours(retentionHours),
         };
         _db.Jobs.Add(job);
         await _db.SaveChangesAsync(ct);
@@ -136,6 +141,15 @@ public sealed partial class DataExchangeOrchestrator
                 }
             ),
             ct
+        );
+
+        _metrics?.RecordExecution(
+            kind: "export",
+            format: ext,
+            status: "sync",
+            durationMs: sw.Elapsed.TotalMilliseconds,
+            rowsProcessed: rowCount,
+            artifactBytes: artifactBytes.LongLength
         );
 
         return Result.Success(
@@ -231,13 +245,15 @@ public sealed partial class DataExchangeOrchestrator
                 ? null
                 : JsonSerializer.Serialize(actorSnapshot, JsonOpts),
             MappingJson = JsonSerializer.Serialize(canonicalRequest, JsonOpts),
-            ExpiresAtUtc = DateTime.UtcNow.AddHours(24),
+            ExpiresAtUtc = DateTime.UtcNow.AddHours(
+                _options.ExportRetentionHours > 0 ? _options.ExportRetentionHours : 24.0
+            ),
         };
 
         _db.Jobs.Add(job);
         await _db.SaveChangesAsync(ct);
 
-        _wakeupSignal?.Signal(job.Id);
+        _wakeupSignal?.Signal(job.Id, tenantId);
 
         return Result.Success(MapJob(job));
     }

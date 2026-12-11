@@ -69,7 +69,8 @@ public sealed partial class DataExchangeOrchestrator
                 sheetCtx.Spec.Mappings,
                 sheetCtx.ColumnsByKey,
                 sheetCtx.Spec.Mode,
-                out var normalizedValues
+                out var normalizedValues,
+                sheetCtx.Job.TimeZoneId
             );
 
             normalizedValues.TryGetValue("ExternalKey", out var extKey);

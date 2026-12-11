@@ -1,5 +1,6 @@
 using Core.Application.Common;
 using Core.Application.DataExchange;
+using Core.Infrastructure.DataExchange;
 using DataTransfer.Application.DTOs;
 
 namespace DataTransfer.Infrastructure.Services;
@@ -214,6 +215,9 @@ public sealed partial class DataExchangeOrchestrator
             descriptorsByKey,
             accessibleKeys
         );
+        var schemaFingerprint = SpreadsheetStreamEngine.ComputeSchemaFingerprint(
+            effectiveDesc.Columns
+        );
 
         return Result.Success(
             new DataExchangeDescriptorResponseDto(
@@ -228,7 +232,8 @@ public sealed partial class DataExchangeOrchestrator
                 CanImport: canImport,
                 CanExport: canExport,
                 RestrictedFieldKeys: restricted,
-                RelatedMultiSheetEntityKeys: relatedMultiSheetKeys
+                RelatedMultiSheetEntityKeys: relatedMultiSheetKeys,
+                SchemaFingerprint: schemaFingerprint
             )
         );
     }

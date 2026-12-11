@@ -18,7 +18,8 @@ public sealed partial class DataExchangeOrchestrator
         IReadOnlySet<string> restrictedFields,
         DataExchangeExportRequestDto request,
         SpreadsheetFormat fmt,
-        CancellationToken ct
+        CancellationToken ct,
+        Func<int, Task>? onProgressBatch = null
     )
     {
         var exportCols = effectiveDesc
@@ -54,7 +55,7 @@ public sealed partial class DataExchangeOrchestrator
                 SelectedColumns: providerSelectedColumns,
                 Filters: request.Filters,
                 RestrictedFields: restrictedFields,
-                MaxRows: 50_000
+                MaxRows: Math.Max(1, _options.MaxExportRows)
             ),
             effectiveDesc.EntityKey,
             permissionResource,
@@ -71,7 +72,13 @@ public sealed partial class DataExchangeOrchestrator
             fmt,
             MakeSafeSheetName(effectiveDesc.DisplayNameEn),
             exportCols,
-            CountRowsAsync(rowsStream, counter, ct),
+            CountRowsAsync(
+                rowsStream,
+                counter,
+                Math.Clamp(_options.HeartbeatBatchInterval, 1, 10_000),
+                onProgressBatch,
+                ct
+            ),
             includeAr,
             ct
         );
@@ -264,12 +271,18 @@ public sealed partial class DataExchangeOrchestrator
     private static async IAsyncEnumerable<IReadOnlyDictionary<string, string?>> CountRowsAsync(
         IAsyncEnumerable<IReadOnlyDictionary<string, string?>> source,
         RowCountHolder holder,
+        int heartbeatBatchInterval,
+        Func<int, Task>? onProgressBatch,
         [EnumeratorCancellation] CancellationToken ct
     )
     {
         await foreach (var row in source.WithCancellation(ct))
         {
             holder.Count++;
+            if (onProgressBatch is not null && holder.Count % heartbeatBatchInterval == 0)
+            {
+                await onProgressBatch(holder.Count);
+            }
             yield return row;
         }
     }

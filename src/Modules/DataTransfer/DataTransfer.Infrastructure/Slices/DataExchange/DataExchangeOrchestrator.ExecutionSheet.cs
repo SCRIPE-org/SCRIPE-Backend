@@ -182,7 +182,8 @@ public sealed partial class DataExchangeOrchestrator
             colsByKey,
             desc,
             naturalKeyCol,
-            selfFkCols
+            selfFkCols,
+            job.TimeZoneId
         );
         var execContext = new DataExchangeExecutionContext(
             TenantId: tenantId,
@@ -244,7 +245,7 @@ public sealed partial class DataExchangeOrchestrator
         }
 
         // Pass 2 Self-FK update pass writes self-parent references after all committed Pass 1 rows exist
-        if (sheetCtx.Pass2SelfFkPayloads.Count > 0)
+        if (!state.Cancelled && sheetCtx.Pass2SelfFkPayloads.Count > 0)
         {
             if (!HasPerm(desc.RequiredUpdatePermission))
             {
@@ -275,24 +276,88 @@ public sealed partial class DataExchangeOrchestrator
                 {
                     Mode = DataExchangeImportMode.Update,
                     MappedFields = pass2Fields,
-                    CancellationToken = hostCt,
+                    CancellationToken = runCt,
                 };
 
-                foreach (var p2Chunk in sheetCtx.Pass2SelfFkPayloads.Chunk(ChunkSize))
+                try
                 {
-                    var payloads = p2Chunk.Select(x => x.Payload).ToList();
-                    await ResolveChunkLookupsAsync(
-                        tenantId,
-                        desc,
-                        payloads,
-                        state.SessionResolvedKeys,
-                        hostCt,
-                        DataExchangeImportMode.Update
-                    );
-                    using (BeginTenantScopedRls("DataExchangeOrchestrator.ExecutePass2Chunk"))
+                    foreach (var p2Chunk in sheetCtx.Pass2SelfFkPayloads.Chunk(ChunkSize))
                     {
-                        await provider.ExecuteChunkAsync(payloads, pass2Context);
+                        if (await IsCancellationRequestedAsync(job.Id, runCt, hostCt))
+                        {
+                            state.Cancelled = true;
+                            break;
+                        }
+
+                        var payloads = p2Chunk.Select(x => x.Payload).ToList();
+                        var rawCellsByRow = p2Chunk.ToDictionary(
+                            x => x.Payload.RowNumber,
+                            x => x.RawCells
+                        );
+                        await ResolveChunkLookupsAsync(
+                            tenantId,
+                            desc,
+                            payloads,
+                            state.SessionResolvedKeys,
+                            runCt,
+                            DataExchangeImportMode.Update
+                        );
+
+                        DataExchangeChunkResult pass2Result;
+                        using (BeginTenantScopedRls("DataExchangeOrchestrator.ExecutePass2Chunk"))
+                        {
+                            pass2Result = await provider.ExecuteChunkAsync(payloads, pass2Context);
+                        }
+
+                        var chunkHadRejection = false;
+                        foreach (var outcome in pass2Result.Outcomes)
+                        {
+                            if (outcome.Success)
+                                continue;
+
+                            chunkHadRejection = true;
+                            var rawCells = rawCellsByRow.TryGetValue(
+                                outcome.RowNumber,
+                                out var foundRaw
+                            )
+                                ? foundRaw
+                                : new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+
+                            sheetCtx.SheetRejectedRows.Add(
+                                new RejectedWorkbookRow(
+                                    outcome.RowNumber,
+                                    outcome.ErrorCode ?? "SELF_FK_PASS2_FAILED",
+                                    outcome.ErrorColumn ?? selfFkCols[0].Key,
+                                    outcome.ErrorMessage
+                                        ?? "Failed to resolve self-referencing foreign key in Pass 2.",
+                                    null,
+                                    RedactSensitiveRawCells(rawCells, sheetCtx)
+                                )
+                            );
+                        }
+
+                        if (
+                            chunkHadRejection
+                            && !await TrySaveChunkProgressAsync(
+                                sheetCtx.Job,
+                                state.TotalRowsProcessed,
+                                state.TotalProcessedRows,
+                                state.TotalCommitted,
+                                state.TotalCreated,
+                                state.TotalUpdated,
+                                state.TotalRejected + sheetCtx.SheetRejectedRows.Count,
+                                hostCt
+                            )
+                        )
+                        {
+                            state.Cancelled = true;
+                            break;
+                        }
                     }
+                }
+                catch (OperationCanceledException) when (!hostCt.IsCancellationRequested)
+                {
+                    state.Cancelled = true;
                 }
             }
         }
@@ -317,7 +382,8 @@ public sealed partial class DataExchangeOrchestrator
         Dictionary<string, DataExchangeColumnDescriptor> colsByKey,
         DataExchangeEntityDescriptor desc,
         DataExchangeColumnDescriptor? naturalKeyCol,
-        List<DataExchangeColumnDescriptor> selfFkCols
+        List<DataExchangeColumnDescriptor> selfFkCols,
+        string? defaultTimeZoneId = null
     )
     {
         var keys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -333,7 +399,8 @@ public sealed partial class DataExchangeOrchestrator
                 spec.Mappings,
                 colsByKey,
                 spec.Mode,
-                out var vals
+                out var vals,
+                defaultTimeZoneId
             );
             if (tmpErrs.Count > 0)
                 continue;

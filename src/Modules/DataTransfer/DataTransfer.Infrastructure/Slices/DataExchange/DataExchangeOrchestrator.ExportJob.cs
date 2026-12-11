@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json;
 using Core.Application.DataExchange;
 using DataTransfer.Application.DTOs;
@@ -59,6 +60,7 @@ public sealed partial class DataExchangeOrchestrator
         var runCt = _cancellationRegistry is not null
             ? _cancellationRegistry.RegisterJob(job.Id, ct)
             : ct;
+        var sw = Stopwatch.StartNew();
 
         try
         {
@@ -124,6 +126,10 @@ public sealed partial class DataExchangeOrchestrator
 
             await using var uploadMs = new MemoryStream();
             int rowCount;
+            var lastHeartbeatUtc = DateTime.UtcNow;
+            var heartbeatInterval = TimeSpan.FromSeconds(
+                Math.Clamp(_options.HeartbeatIntervalSeconds, 1, 300)
+            );
             using (BeginTenantScopedRls("DataExchangeOrchestrator.WriteExportJobArtifact"))
             {
                 rowCount = await WriteExportArtifactAsync(
@@ -134,7 +140,35 @@ public sealed partial class DataExchangeOrchestrator
                     restrictedFields,
                     request,
                     fmt,
-                    runCt
+                    runCt,
+                    onProgressBatch: async processedCount =>
+                    {
+                        if (await IsCancellationRequestedAsync(job.Id, runCt, ct))
+                        {
+                            throw new OperationCanceledException(runCt);
+                        }
+
+                        var now = DateTime.UtcNow;
+                        if (now - lastHeartbeatUtc >= heartbeatInterval)
+                        {
+                            lastHeartbeatUtc = now;
+                            var progressed = await TrySaveJobMutationAsync(
+                                job,
+                                j =>
+                                {
+                                    j.ProcessedRows = processedCount;
+                                    j.ModifiedAt = now;
+                                },
+                                applyOnConcurrentCancel: null,
+                                runCt,
+                                expectedPreMutationStatus: DataTransferJobStatus.Running
+                            );
+                            if (!progressed && job.Status == DataTransferJobStatus.Cancelled)
+                            {
+                                throw new OperationCanceledException(runCt);
+                            }
+                        }
+                    }
                 );
             }
 
@@ -149,6 +183,7 @@ public sealed partial class DataExchangeOrchestrator
             }
 
             var exportBlobKey = $"export/{tenantId:N}/{job.Id:N}.{ext}";
+            var artifactBytes = uploadMs.Length;
             uploadMs.Position = 0;
             await _blobStorage.UploadAsync(
                 BlobContainer,
@@ -158,6 +193,7 @@ public sealed partial class DataExchangeOrchestrator
                 CancellationToken.None
             );
 
+            var ttlHours = _options.ExportRetentionHours > 0 ? _options.ExportRetentionHours : 24.0;
             bool saved;
             try
             {
@@ -173,6 +209,7 @@ public sealed partial class DataExchangeOrchestrator
                         j.Status = DataTransferJobStatus.Completed;
                         j.CompletedAtUtc = DateTime.UtcNow;
                         j.ModifiedAt = DateTime.UtcNow;
+                        j.ExpiresAtUtc = DateTime.UtcNow.AddHours(ttlHours);
                     },
                     applyOnConcurrentCancel: j =>
                     {
@@ -196,6 +233,7 @@ public sealed partial class DataExchangeOrchestrator
                 return;
             }
 
+            sw.Stop();
             await _auditService.LogSecurityEventAsync(
                 "DATA_EXCHANGE_EXPORT",
                 JsonSerializer.Serialize(
@@ -209,6 +247,15 @@ public sealed partial class DataExchangeOrchestrator
                     }
                 ),
                 CancellationToken.None
+            );
+
+            _metrics?.RecordExecution(
+                kind: "export",
+                format: ext,
+                status: "completed",
+                durationMs: sw.Elapsed.TotalMilliseconds,
+                rowsProcessed: rowCount,
+                artifactBytes: artifactBytes
             );
 
             if (_notificationService is not null)
@@ -240,6 +287,13 @@ public sealed partial class DataExchangeOrchestrator
                 "Export job cancelled by user.",
                 CancellationToken.None
             );
+            _metrics?.RecordExecution(
+                kind: "export",
+                format: job.FileFormat,
+                status: "cancelled",
+                durationMs: sw.Elapsed.TotalMilliseconds,
+                rowsProcessed: job.ProcessedRows
+            );
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -251,6 +305,13 @@ public sealed partial class DataExchangeOrchestrator
                     "Export failed due to an internal processing error."
                 ),
                 CancellationToken.None
+            );
+            _metrics?.RecordExecution(
+                kind: "export",
+                format: job.FileFormat,
+                status: "failed",
+                durationMs: sw.Elapsed.TotalMilliseconds,
+                rowsProcessed: job.ProcessedRows
             );
         }
         finally

@@ -1,15 +1,19 @@
+using System.Diagnostics;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.DataExchange;
+using Core.Application.Documents;
 using Core.Application.RowLevelSecurity;
 using Core.Domain.RowLevelSecurity;
 using Core.Infrastructure.RowLevelSecurity;
 using DataTransfer.Application.Abstractions;
+using DataTransfer.Application.Configuration;
 using DataTransfer.Infrastructure.Persistence;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace DataTransfer.Infrastructure.Services;
 
@@ -21,9 +25,10 @@ namespace DataTransfer.Infrastructure.Services;
 public sealed partial class DataExchangeOrchestrator : IDataExchangeOrchestrator
 {
     private const string BlobContainer = "data-transfer";
-    private const int ChunkSize = 250;
-    private const int SyncRowThreshold = 250;
-    private const int OneTimePasswordSyncLimit = 100;
+
+    private int ChunkSize => Math.Clamp(_options.ImportChunkSize, 1, 5_000);
+    private int SyncRowThreshold => Math.Max(1, _options.SyncImportMaxRows);
+    private int OneTimePasswordSyncLimit => Math.Max(1, _options.OneTimePasswordSyncMaxRows);
 
     private static readonly JsonSerializerOptions JsonOpts = CreateJsonOptions();
 
@@ -98,6 +103,9 @@ public sealed partial class DataExchangeOrchestrator : IDataExchangeOrchestrator
     private readonly IScopeGrantResolver? _scopeGrantResolver;
     private readonly IPersonalAccessTokenAuthenticator? _patAuthenticator;
     private readonly IConfiguration? _configuration;
+    private readonly DataTransferOptions _options;
+    private readonly DataTransferMetrics? _metrics;
+    private readonly IArtifactStorageService? _artifactStorage;
     private readonly ILogger<DataExchangeOrchestrator> _logger;
 
     /// <summary>
@@ -148,7 +156,10 @@ public sealed partial class DataExchangeOrchestrator : IDataExchangeOrchestrator
         IAccountRevocationCache? accountRevocationCache = null,
         IScopeGrantResolver? scopeGrantResolver = null,
         IPersonalAccessTokenAuthenticator? patAuthenticator = null,
-        IConfiguration? configuration = null
+        IConfiguration? configuration = null,
+        IOptions<DataTransferOptions>? options = null,
+        DataTransferMetrics? metrics = null,
+        IArtifactStorageService? artifactStorage = null
     )
     {
         _db = db;
@@ -177,6 +188,16 @@ public sealed partial class DataExchangeOrchestrator : IDataExchangeOrchestrator
         _scopeGrantResolver = scopeGrantResolver;
         _patAuthenticator = patAuthenticator;
         _configuration = configuration;
+        _options = options?.Value ?? BindOptionsFromConfiguration(configuration);
+        _metrics = metrics;
+        _artifactStorage = artifactStorage;
+    }
+
+    private static DataTransferOptions BindOptionsFromConfiguration(IConfiguration? configuration)
+    {
+        var opts = new DataTransferOptions();
+        configuration?.GetSection(DataTransferOptions.SectionName).Bind(opts);
+        return opts;
     }
 
     private IDisposable BeginDataExchangeScope(string operation) =>

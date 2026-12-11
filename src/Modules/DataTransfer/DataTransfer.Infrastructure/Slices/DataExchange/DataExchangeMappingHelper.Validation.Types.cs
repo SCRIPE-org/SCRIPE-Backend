@@ -14,7 +14,8 @@ internal static partial class DataExchangeMappingHelper
         string cleanValue,
         DataExchangeImportMode mode,
         Dictionary<string, string?> normalizedValues,
-        List<DataExchangeRowValidationError> errors
+        List<DataExchangeRowValidationError> errors,
+        string? defaultTimeZoneId = null
     )
     {
         switch (col.DataType)
@@ -116,11 +117,16 @@ internal static partial class DataExchangeMappingHelper
 
             case DataExchangeColumnType.Date:
             case DataExchangeColumnType.DateTime:
+                var effectiveTimeZoneId = !string.IsNullOrWhiteSpace(
+                    mapping.Transform?.SourceTimeZoneId
+                )
+                    ? mapping.Transform.SourceTimeZoneId
+                    : defaultTimeZoneId;
                 if (
                     !SpreadsheetValueNormalizer.TryParseDateTimeUtcStrict(
                         cleanValue,
                         mapping.Transform?.DateFormat,
-                        mapping.Transform?.SourceTimeZoneId,
+                        effectiveTimeZoneId,
                         out var utcDt
                     )
                 )
