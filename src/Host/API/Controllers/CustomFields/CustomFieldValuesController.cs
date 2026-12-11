@@ -103,17 +103,8 @@ public class CustomFieldValuesController : ControllerBase
     }
 
     /// <summary>
-    /// Exports every accessible owner record's stored custom-field values for one entity type as an
-    /// XLSX workbook (Wave 6 row 6.4's completion) — the data-shaped sibling of
-    /// CustomFieldsController's definitions export.
-    ///
-    /// <para>
-    /// Which owner records may be named comes from the same scoped, tenant-filtered enumeration a
-    /// picker for this entity type would use, not from anything the caller supplies — there is no
-    /// owner-id list to pass in. Fields the caller is restricted from seeing are omitted from every
-    /// row, applied in the handler for the same reason the definitions export does it: no file
-    /// response in this product gets field-level security from the response-projection middleware.
-    /// </para>
+    /// Exports every accessible owner record's stored custom-field values for one entity type as a
+    /// governed workbook/report (XLSX/PDF/CSV), applying record scoping and Tier-1 FLS redaction.
     /// </summary>
     [HttpGet("{entityTypeKey}/export"), EnableRateLimiting("export-heavy")]
     [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK)]
@@ -121,15 +112,32 @@ public class CustomFieldValuesController : ControllerBase
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> ExportValues(
         string entityTypeKey,
+        [FromQuery] string? format = null,
+        [FromQuery] string? locale = null,
         CancellationToken ct = default
     )
     {
         HttpContext.Items[Core.Application.DataExchange.FieldLevelSecurityKeys.SelfEnforced] = true;
-        var result = await _mediator.Send(new ExportCustomFieldValuesQuery(entityTypeKey), ct);
+        var docFormat = format?.Trim().ToLowerInvariant() switch
+        {
+            "pdf" => Core.Application.Documents.DocumentFormat.Pdf,
+            "csv" => Core.Application.Documents.DocumentFormat.Csv,
+            _ => Core.Application.Documents.DocumentFormat.Xlsx,
+        };
+        var result = await _mediator.Send(
+            new ExportCustomFieldValuesQuery(
+                entityTypeKey,
+                string.IsNullOrWhiteSpace(locale) ? "en" : locale,
+                docFormat
+            ),
+            ct
+        );
 
-        return result.IsSuccess
-            ? File(result.Value.Data, result.Value.ContentType, result.Value.FileName)
-            : this.ErrorResult(result.Error);
+        if (result.IsFailure)
+            return this.ErrorResult(result.Error);
+
+        Response.Headers.XContentTypeOptions = "nosniff";
+        return File(result.Value.Data, result.Value.ContentType, result.Value.FileName);
     }
 
     /// <summary>

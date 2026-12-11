@@ -139,16 +139,16 @@ public sealed partial class ExportCustomFieldValuesQueryHandler
 
     /// <summary>
     /// Renders a projected scalar as plain display text, never a typed value -- see
-    /// <see cref="ICustomFieldValueExportService"/> for why the writer must never see anything but
-    /// strings.
+    /// <see cref="Services.CustomFieldsReportModelBuilder"/> and <see cref="Core.Application.Documents.IDocumentGenerationService"/>
+    /// for why the writer only receives neutralized text strings.
     ///
     /// <para>
     /// Most of the 22 value types project to a plain scalar (<c>string</c>/<c>bool</c>/<c>decimal</c>/
     /// date) and are handled by name. The handful that project to a small record
     /// (<c>EntityReferenceProjection</c> for Reference/File/Image/UserReference, <c>CurrencyValue</c>,
     /// <c>DateTimeZoneValue</c>, <c>RichTextProjection</c>) fall through to the JSON fallback: safe
-    /// (JSON text can never begin with a formula-triggering character after ClosedXML's own escaping,
-    /// and the cell is written through <c>SetText</c> regardless of its first character), inspectable,
+    /// (neutralized via <c>CsvFormulaGuard</c> and written as plain text via DataTransfer's
+    /// spreadsheet stream engine), inspectable,
     /// and never throws -- which matters here specifically because one bad value must not sink an
     /// export of thousands of unrelated rows.
     /// </para>

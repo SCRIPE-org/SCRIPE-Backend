@@ -1,11 +1,13 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Documents;
 using Core.Application.Localization;
 using CustomFields.Application.Abstractions;
 using CustomFields.Application.Queries;
 using CustomFields.Domain.Entities;
 using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
+using CoreDocumentFormat = Core.Application.Documents.DocumentFormat;
 
 namespace CustomFields.Application.Tests.Queries;
 
@@ -31,22 +33,31 @@ public sealed class ExportCustomFieldDefinitionsQueryHandlerTests
     private readonly IEntityTypeRegistry _entityTypes = Substitute.For<IEntityTypeRegistry>();
     private readonly ICustomFieldRestrictionResolver _restrictions =
         Substitute.For<ICustomFieldRestrictionResolver>();
-    private readonly ICustomFieldDefinitionExportService _exporter =
-        Substitute.For<ICustomFieldDefinitionExportService>();
+    private readonly IDocumentGenerationService _documentGeneration =
+        Substitute.For<IDocumentGenerationService>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
 
     private readonly ExportCustomFieldDefinitionsQueryHandler _sut;
 
-    /// <summary>What the handler actually handed the writer — the thing under test.</summary>
-    private IReadOnlyList<CustomField> Exported =>
-        (IReadOnlyList<CustomField>)
-            _exporter
-                .ReceivedCalls()
-                .Single(c =>
-                    c.GetMethodInfo().Name
-                    == nameof(ICustomFieldDefinitionExportService.BuildWorkbook)
-                )
-                .GetArguments()[0]!;
+    /// <summary>Projected definition rows handed to DataTransfer — the thing under test.</summary>
+    private IReadOnlyList<(string EntityTypeKey, string Key)> Exported
+    {
+        get
+        {
+            var req = (ReportDocumentRequest)
+                _documentGeneration
+                    .ReceivedCalls()
+                    .Last(c =>
+                        c.GetMethodInfo().Name
+                        == nameof(IDocumentGenerationService.GenerateReportDocumentAsync)
+                    )
+                    .GetArguments()[0]!;
+            return req
+                .Model.Sections![0]
+                .Rows.Select(r => (r["Entity type"] ?? string.Empty, r["Key"] ?? string.Empty))
+                .ToList();
+        }
+    }
 
     public ExportCustomFieldDefinitionsQueryHandlerTests()
     {
@@ -63,7 +74,22 @@ public sealed class ExportCustomFieldDefinitionsQueryHandlerTests
         _restrictions
             .GetRestrictedKeys(Arg.Any<string>())
             .Returns(new HashSet<string>(StringComparer.OrdinalIgnoreCase));
-        _exporter.BuildWorkbook(Arg.Any<IReadOnlyList<CustomField>>()).Returns([1, 2, 3]);
+        _documentGeneration
+            .GenerateReportDocumentAsync(
+                Arg.Any<ReportDocumentRequest>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(ci =>
+            {
+                var req = ci.Arg<ReportDocumentRequest>();
+                return Result.Success(
+                    new GeneratedDocumentFile(
+                        [1, 2, 3],
+                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                        req.FileNameOverride ?? "custom-field-definitions.xlsx"
+                    )
+                );
+            });
         _l[Arg.Any<string>()].Returns(c => c.Arg<string>());
         _l[Arg.Any<string>(), Arg.Any<object>()].Returns(c => c.Arg<string>());
 
@@ -71,7 +97,7 @@ public sealed class ExportCustomFieldDefinitionsQueryHandlerTests
             _fields,
             _entityTypes,
             _restrictions,
-            _exporter,
+            _documentGeneration,
             _l
         );
     }
@@ -194,7 +220,12 @@ public sealed class ExportCustomFieldDefinitionsQueryHandlerTests
 
         result.IsFailure.Should().BeTrue();
         result.Error.Type.Should().Be(ErrorType.Validation);
-        _exporter.DidNotReceive().BuildWorkbook(Arg.Any<IReadOnlyList<CustomField>>());
+        await _documentGeneration
+            .DidNotReceive()
+            .GenerateReportDocumentAsync(
+                Arg.Any<ReportDocumentRequest>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -235,7 +266,12 @@ public sealed class ExportCustomFieldDefinitionsQueryHandlerTests
 
         result.IsFailure.Should().BeTrue();
         result.Error.Type.Should().Be(ErrorType.Validation);
-        _exporter.DidNotReceive().BuildWorkbook(Arg.Any<IReadOnlyList<CustomField>>());
+        await _documentGeneration
+            .DidNotReceive()
+            .GenerateReportDocumentAsync(
+                Arg.Any<ReportDocumentRequest>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -330,6 +366,11 @@ public sealed class ExportCustomFieldDefinitionsQueryHandlerTests
         var result = await _sut.Handle(new ExportCustomFieldDefinitionsQuery(), default);
 
         result.IsFailure.Should().BeFalse();
-        _exporter.Received(1).BuildWorkbook(Arg.Is<IReadOnlyList<CustomField>>(l => l.Count == 0));
+        await _documentGeneration
+            .Received(1)
+            .GenerateReportDocumentAsync(
+                Arg.Is<ReportDocumentRequest>(r => r.Model.Sections![0].Rows.Count == 0),
+                Arg.Any<CancellationToken>()
+            );
     }
 }

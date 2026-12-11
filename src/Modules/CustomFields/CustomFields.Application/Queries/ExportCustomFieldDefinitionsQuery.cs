@@ -1,12 +1,13 @@
 ﻿using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Documents;
 using Core.Application.DTOs;
 
 namespace CustomFields.Application.Queries;
 
 /// <summary>
-/// Exports custom-field DEFINITIONS as an XLSX workbook — Wave 6 row 6.4.
+/// Exports custom-field DEFINITIONS as a governed workbook/report (XLSX/PDF/CSV) — Wave 6 row 6.4.
 ///
 /// <para>
 /// Definitions only. The VALUE export capability C08 describes lives in
@@ -25,8 +26,14 @@ namespace CustomFields.Application.Queries;
 /// the registry when supplied, so a typo returns a clear error instead of an empty workbook that
 /// looks like "no fields exist".
 /// </param>
-/// <summary>
-/// Represents the ExportCustomFieldDefinitionsQuery type.
-/// </summary>
-public sealed record ExportCustomFieldDefinitionsQuery(string? EntityTypeKey = null)
-    : IQuery<Result<ExportResult>>;
+/// <param name="Locale">Optional caller locale (<c>en</c> or <c>ar</c>).</param>
+/// <param name="Format">Requested document format (defaults to <see cref="DocumentFormat.Xlsx"/>).</param>
+public sealed record ExportCustomFieldDefinitionsQuery(
+    string? EntityTypeKey = null,
+    string Locale = "en",
+    DocumentFormat Format = DocumentFormat.Xlsx
+) : IQuery<Result<ExportResult>>, IRequireFeature
+{
+    /// <inheritdoc />
+    public string RequiredFeatureName => "CustomFields.Enabled";
+}

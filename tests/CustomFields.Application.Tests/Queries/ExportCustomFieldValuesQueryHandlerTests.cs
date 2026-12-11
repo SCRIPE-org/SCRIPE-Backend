@@ -1,6 +1,7 @@
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Seeding;
 using Core.Application.Common;
+using Core.Application.Documents;
 using Core.Application.Localization;
 using CustomFields.Application.Abstractions;
 using CustomFields.Application.Queries;
@@ -9,6 +10,7 @@ using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using CoreDocumentFormat = Core.Application.Documents.DocumentFormat;
 
 namespace CustomFields.Application.Tests.Queries;
 
@@ -56,8 +58,8 @@ public sealed class ExportCustomFieldValuesQueryHandlerTests
 
     private readonly ICustomFieldRestrictionResolver _restrictions =
         Substitute.For<ICustomFieldRestrictionResolver>();
-    private readonly ICustomFieldValueExportService _exporter =
-        Substitute.For<ICustomFieldValueExportService>();
+    private readonly IDocumentGenerationService _documentGeneration =
+        Substitute.For<IDocumentGenerationService>();
 
     // Real registry + real handlers, not mocked -- this handler's whole point is producing the same
     // scalar the read endpoints already produce.
@@ -65,15 +67,36 @@ public sealed class ExportCustomFieldValuesQueryHandlerTests
 
     private readonly ExportCustomFieldValuesQueryHandler _sut;
 
-    /// <summary>What the handler actually handed the writer -- the thing most tests assert on.</summary>
-    private IReadOnlyList<CustomFieldValueExportRow> Exported =>
-        (IReadOnlyList<CustomFieldValueExportRow>)
-            _exporter
-                .ReceivedCalls()
-                .Last(c =>
-                    c.GetMethodInfo().Name == nameof(ICustomFieldValueExportService.BuildWorkbook)
-                )
-                .GetArguments()[0]!;
+    /// <summary>Projected rows handed to DataTransfer — the thing most tests assert on.</summary>
+    private IReadOnlyList<CustomFieldValueExportRow> Exported
+    {
+        get
+        {
+            var req = (ReportDocumentRequest)
+                _documentGeneration
+                    .ReceivedCalls()
+                    .Last(c =>
+                        c.GetMethodInfo().Name
+                        == nameof(IDocumentGenerationService.GenerateReportDocumentAsync)
+                    )
+                    .GetArguments()[0]!;
+            return req
+                .Model.Sections![0]
+                .Rows.Select(r => new CustomFieldValueExportRow(
+                    r["Entity type"] ?? string.Empty,
+                    r["Record"] ?? string.Empty,
+                    r["Record ID"] ?? string.Empty,
+                    r["Field key"] ?? string.Empty,
+                    r["Field ID"] ?? string.Empty,
+                    r["Label (EN)"] ?? string.Empty,
+                    r["Label (AR)"],
+                    r["Value type"] ?? string.Empty,
+                    r["Sensitivity"] ?? string.Empty,
+                    r["Value"] ?? string.Empty
+                ))
+                .ToList();
+        }
+    }
 
     public ExportCustomFieldValuesQueryHandlerTests()
     {
@@ -97,9 +120,22 @@ public sealed class ExportCustomFieldValuesQueryHandlerTests
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns(c => "enc-" + c.Arg<Guid>());
         _l[Arg.Any<string>()].Returns(c => c.Arg<string>());
         _l[Arg.Any<string>(), Arg.Any<object>()].Returns(c => c.Arg<string>());
-        _exporter
-            .BuildWorkbook(Arg.Any<IReadOnlyList<CustomFieldValueExportRow>>())
-            .Returns([1, 2, 3]);
+        _documentGeneration
+            .GenerateReportDocumentAsync(
+                Arg.Any<ReportDocumentRequest>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(ci =>
+            {
+                var req = ci.Arg<ReportDocumentRequest>();
+                return Result.Success(
+                    new GeneratedDocumentFile(
+                        [1, 2, 3],
+                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                        req.FileNameOverride ?? "custom-field-values.xlsx"
+                    )
+                );
+            });
 
         _sut = new ExportCustomFieldValuesQueryHandler(
             _definitions,
@@ -115,7 +151,7 @@ public sealed class ExportCustomFieldValuesQueryHandlerTests
             new[] { _featureProvider },
             _registry,
             _restrictions,
-            _exporter
+            _documentGeneration
         );
     }
 
@@ -268,9 +304,12 @@ public sealed class ExportCustomFieldValuesQueryHandlerTests
             .BeEmpty(
                 "nothing any owner record could show, so the lookup round trip should never happen"
             );
-        _exporter
+        await _documentGeneration
             .Received(1)
-            .BuildWorkbook(Arg.Is<IReadOnlyList<CustomFieldValueExportRow>>(l => l.Count == 0));
+            .GenerateReportDocumentAsync(
+                Arg.Is<ReportDocumentRequest>(r => r.Model.Sections![0].Rows.Count == 0),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -310,7 +349,7 @@ public sealed class ExportCustomFieldValuesQueryHandlerTests
 
         result.IsFailure.Should().BeTrue();
         result.Error.Should().Be(scopeFailure);
-        _exporter.DidNotReceiveWithAnyArgs().BuildWorkbook(default!);
+        await _documentGeneration.DidNotReceiveWithAnyArgs().GenerateReportDocumentAsync(default!);
     }
 
     [Fact]
@@ -430,7 +469,7 @@ public sealed class ExportCustomFieldValuesQueryHandlerTests
 
         result.IsFailure.Should().BeTrue();
         result.Error.Type.Should().Be(ErrorType.Validation);
-        _exporter.DidNotReceiveWithAnyArgs().BuildWorkbook(default!);
+        await _documentGeneration.DidNotReceiveWithAnyArgs().GenerateReportDocumentAsync(default!);
     }
 
     [Fact]

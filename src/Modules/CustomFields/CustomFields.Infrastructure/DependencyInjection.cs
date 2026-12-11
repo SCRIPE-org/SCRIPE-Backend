@@ -1,4 +1,5 @@
 using Core.Application.Abstractions.Seeding;
+using Core.Application.Documents;
 using Core.Domain.Abstractions;
 using Core.Infrastructure;
 using Core.Infrastructure.Architecture;
@@ -14,6 +15,7 @@ using CustomFields.Infrastructure.Persistence;
 using CustomFields.Infrastructure.Persistence.Repositories;
 using CustomFields.Infrastructure.Persistence.Seeding;
 using CustomFields.Infrastructure.Providers;
+using CustomFields.Infrastructure.Reporting;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -138,22 +140,8 @@ public static class DependencyInjection
         services.AddSingleton<IModuleMenuProvider, CustomFieldsMenuProvider>();
         services.AddSingleton<IModuleFeatureProvider, CustomFieldsFeatureProvider>();
 
-        // Wave 6 row 6.4. Scoped rather than Singleton only for consistency with its neighbours --
-        // the writer is stateless and holds no dependencies. It lives in Infrastructure because
-        // ClosedXML is an infrastructure concern; the Application layer sees only the interface.
-        services.AddScoped<
-            CustomFields.Application.Abstractions.ICustomFieldDefinitionExportService,
-            Services.CustomFieldDefinitionExportService
-        >();
-
-        // Wave 6 row 6.4's completion: the VALUE export's own writer, sibling of the one above and
-        // registered the same way for the same reason (stateless, ClosedXML is infrastructure).
-        // A separate registration for a separate interface -- see CustomFieldValueExportService's own
-        // doc comment for why this is not an overload folded into the definitions writer.
-        services.AddScoped<
-            CustomFields.Application.Abstractions.ICustomFieldValueExportService,
-            Services.CustomFieldValueExportService
-        >();
+        services.AddScoped<IReportDatasetProvider, CustomFieldDefinitionsReportDatasetProvider>();
+        services.AddScoped<IReportDatasetProvider, CustomFieldValuesReportDatasetProvider>();
 
         // Wave 4 row 4.5. The write half of the EntityReference/UserReference lifecycle: clears a
         // reference whose target row was deleted. Scoped, because it writes through the module's
