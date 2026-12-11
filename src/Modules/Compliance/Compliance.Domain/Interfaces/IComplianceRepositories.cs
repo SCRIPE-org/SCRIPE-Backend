@@ -70,7 +70,58 @@ public interface IConsentSnapshotRepository : IRepository<ConsentSnapshot, Guid>
         string currentVersion,
         CancellationToken ct = default
     );
+
+    /// <summary>
+    /// Server-side grouped consent snapshot summary per purpose (granted/withdrawn/re-consent counts)
+    /// without materializing individual snapshot rows into memory.
+    /// </summary>
+    Task<IReadOnlyList<ConsentPurposeSummaryItem>> GetPurposeSummaryAsync(
+        Guid? tenantId,
+        int maxRows = 500,
+        CancellationToken ct = default
+    );
 }
+
+/// <summary>
+/// Grouped consent status summary for a consent purpose.
+/// </summary>
+public sealed record ConsentPurposeSummaryItem(
+    Guid PurposeId,
+    string PurposeKey,
+    string PurposeName,
+    int GrantedCount,
+    int WithdrawnCount,
+    int RequiresReConsentCount
+);
+
+/// <summary>
+/// Server-side projected DSR summary metrics and bounded recent rows for dashboard and
+/// reporting queries, avoiding loading large <c>ExportDataJson</c> columns into memory.
+/// </summary>
+public sealed record DsrDashboardSummary(
+    int OpenCount,
+    int PendingCount,
+    int OverdueCount,
+    int TotalCompletedCount,
+    int CompletedOnTimeCount,
+    IReadOnlyList<DsrDashboardRecentItem> RecentDsrs
+);
+
+/// <summary>
+/// Lightweight projected DSR row for dashboard and compliance report listings.
+/// </summary>
+public sealed record DsrDashboardRecentItem(
+    Guid Id,
+    Guid? TenantId,
+    string SubjectEmail,
+    SubjectType SubjectType,
+    DsrRequestType RequestType,
+    DsrStatus Status,
+    string RegulationCode,
+    DateTime Deadline,
+    DateTime CreatedAt,
+    DateTime? CompletedAt = null
+);
 
 /// <summary>
 /// Interface detailing the abstract methods and method signatures for handling data subject request repository actions.
@@ -84,6 +135,30 @@ public interface IDataSubjectRequestRepository : IRepository<DataSubjectRequest,
     Task<List<DataSubjectRequest>> GetApproachingDeadlineAsync(CancellationToken ct = default);
     Task<List<DataSubjectRequest>> GetExpiredExportsAsync(
         DateTime threshold,
+        CancellationToken ct = default
+    );
+
+    /// <summary>
+    /// Computes dashboard KPI counts and bounded recent DSR projections server-side without
+    /// loading <c>ExportDataJson</c> or large text columns into memory.
+    /// </summary>
+    Task<DsrDashboardSummary> GetDashboardSummaryAsync(
+        Guid? tenantId,
+        DateTime utcNow,
+        int recentTake = 10,
+        CancellationToken ct = default
+    );
+
+    /// <summary>
+    /// Retrieves bounded, projected DSR rows for compliance reporting without loading
+    /// <c>ExportDataJson</c> or large text columns into memory.
+    /// </summary>
+    Task<IReadOnlyList<DsrDashboardRecentItem>> GetReportRowsAsync(
+        Guid? tenantId,
+        DateTime? periodStart,
+        DateTime? periodEnd,
+        Guid? regulationProfileId,
+        int maxRows = 500,
         CancellationToken ct = default
     );
 
@@ -121,6 +196,11 @@ public interface IRetentionPolicyRepository : IRepository<RetentionPolicy, Guid>
         CancellationToken ct = default
     );
     Task<List<RetentionPolicy>> GetByTenantAsync(Guid tenantId, CancellationToken ct = default);
+    Task<IReadOnlyList<RetentionPolicy>> GetForReportAsync(
+        Guid? tenantId,
+        int maxRows = 500,
+        CancellationToken ct = default
+    );
 }
 
 /// <summary>
@@ -132,6 +212,13 @@ public interface IRetentionExecutionRepository : IRepository<RetentionExecution,
         Guid policyId,
         int page,
         int pageSize,
+        CancellationToken ct = default
+    );
+    Task<IReadOnlyList<RetentionExecution>> GetRecentForReportAsync(
+        Guid? tenantId,
+        DateTime? periodStart,
+        DateTime? periodEnd,
+        int maxRows = 500,
         CancellationToken ct = default
     );
 }
