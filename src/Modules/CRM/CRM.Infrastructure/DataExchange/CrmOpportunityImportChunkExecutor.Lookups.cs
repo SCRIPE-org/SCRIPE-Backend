@@ -1,3 +1,4 @@
+using Core.Application.Abstractions;
 using Core.Application.DataExchange;
 using CRM.Application.Abstractions;
 using CRM.Application.Authorization;
@@ -132,7 +133,8 @@ internal static partial class CrmOpportunityImportChunkExecutor
     private static async Task<Dictionary<Guid, CrmOpportunity>> LoadExistingByIdsAsync(
         CRMDbContext db,
         IReadOnlyList<DataExchangeRowPayload> rows,
-        DataExchangeExecutionContext context
+        DataExchangeExecutionContext context,
+        IIdEncryptionService? idEncryption
     )
     {
         var ids = new HashSet<Guid>();
@@ -141,11 +143,13 @@ internal static partial class CrmOpportunityImportChunkExecutor
             if (r.ResolvedLookups.TryGetValue("ExternalKey", out var extId) && extId != Guid.Empty)
                 ids.Add(extId);
             if (
-                CrmDataExchangeHelpers.GetValue(r.Values, "Id") is { } idStr
-                && Guid.TryParse(idStr, out var rawId)
-                && rawId != Guid.Empty
+                CrmDataExchangeHelpers.TryResolveEntityId(
+                    r.Values,
+                    idEncryption,
+                    out var resolvedId
+                )
             )
-                ids.Add(rawId);
+                ids.Add(resolvedId);
         }
 
         var map = new Dictionary<Guid, CrmOpportunity>();

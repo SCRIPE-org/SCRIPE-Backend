@@ -94,6 +94,73 @@ internal static partial class CrmDataExchangeHelpers
         target[key] = restrictedFields.Contains(key) ? null : value;
     }
 
+    public static void AddTransientEntityIdIfCustomFieldsRequested(
+        IDictionary<string, string?> target,
+        DataExchangeExportQuery query,
+        Guid entityId
+    )
+    {
+        if (
+            entityId != Guid.Empty
+            && query.SelectedColumns is { Count: > 0 } cols
+            && cols.Any(c => c.StartsWith("cf:", StringComparison.OrdinalIgnoreCase))
+        )
+        {
+            target[DataExchangeInternalKeys.TransientEntityId] = entityId.ToString();
+        }
+    }
+
+    public static void TryAddEncryptedIdColumn(
+        IDictionary<string, string?> target,
+        IReadOnlySet<string>? selectedColumns,
+        IReadOnlySet<string> restrictedFields,
+        Core.Application.Abstractions.IIdEncryptionService? idEncryption,
+        string key,
+        Guid entityId
+    )
+    {
+        if (selectedColumns is { Count: > 0 } && !selectedColumns.Contains(key))
+            return;
+
+        if (restrictedFields.Contains(key) || entityId == Guid.Empty || idEncryption is null)
+        {
+            target[key] = null;
+            return;
+        }
+
+        target[key] = idEncryption.Encrypt(entityId);
+    }
+
+    public static bool TryResolveEntityId(
+        IReadOnlyDictionary<string, string?> values,
+        Core.Application.Abstractions.IIdEncryptionService? idEncryption,
+        out Guid entityId
+    )
+    {
+        entityId = Guid.Empty;
+        var raw = GetValue(values, "Id");
+        if (string.IsNullOrWhiteSpace(raw))
+            return false;
+
+        if (
+            idEncryption is not null
+            && idEncryption.TryDecrypt(raw) is { } decrypted
+            && decrypted != Guid.Empty
+        )
+        {
+            entityId = decrypted;
+            return true;
+        }
+
+        if (Guid.TryParse(raw, out var parsed) && parsed != Guid.Empty)
+        {
+            entityId = parsed;
+            return true;
+        }
+
+        return false;
+    }
+
     public static string? NormalizeEmail(string? raw)
     {
         if (string.IsNullOrWhiteSpace(raw) || SpreadsheetValueNormalizer.IsNullPlaceholder(raw))

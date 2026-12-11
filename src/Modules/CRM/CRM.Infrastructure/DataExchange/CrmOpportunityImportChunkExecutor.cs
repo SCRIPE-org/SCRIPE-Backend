@@ -23,7 +23,8 @@ internal static partial class CrmOpportunityImportChunkExecutor
         DataExchangeExecutionContext context,
         ICurrentUser? currentUser = null,
         ICrmRecordVisibilityPolicy? visibilityPolicy = null,
-        IRestrictedFieldsResolver? restrictedFieldsResolver = null
+        IRestrictedFieldsResolver? restrictedFieldsResolver = null,
+        IIdEncryptionService? idEncryption = null
     )
     {
         if (
@@ -65,7 +66,7 @@ internal static partial class CrmOpportunityImportChunkExecutor
         var pipelinesById = tenantPipelines.ToDictionary(p => p.Id);
         pipelinesById.TryAdd(defaultPipeline.Id, defaultPipeline);
 
-        var existingById = await LoadExistingByIdsAsync(db, rows, context);
+        var existingById = await LoadExistingByIdsAsync(db, rows, context, idEncryption);
         var existingByTitle = await LoadExistingByTitleAsync(db, rows, context);
         var accountMap = await LoadAccountMapAsync(db, rows, context);
         var leadMap = await LoadLeadMapAsync(db, rows, context);
@@ -103,9 +104,11 @@ internal static partial class CrmOpportunityImportChunkExecutor
                 )
                     existing = byExt;
                 else if (
-                    CrmDataExchangeHelpers.GetValue(row.Values, "Id") is { } idStr
-                    && Guid.TryParse(idStr, out var rawId)
-                    && existingById.TryGetValue(rawId, out var byId)
+                    CrmDataExchangeHelpers.TryResolveEntityId(
+                        row.Values,
+                        idEncryption,
+                        out var resolvedId
+                    ) && existingById.TryGetValue(resolvedId, out var byId)
                 )
                     existing = byId;
             }

@@ -31,10 +31,7 @@ public sealed partial class CrmOpportunityDataExchangeProvider
             && (
                 row.ResolvedLookups.ContainsKey("ExternalKey")
                 || !string.IsNullOrWhiteSpace(row.ExternalKey)
-                || (
-                    CrmDataExchangeHelpers.GetValue(row.Values, "Id") is { } idStr
-                    && Guid.TryParse(idStr, out _)
-                )
+                || CrmDataExchangeHelpers.TryResolveEntityId(row.Values, idEncryption, out _)
             );
 
         if (
@@ -146,6 +143,7 @@ public sealed partial class CrmOpportunityDataExchangeProvider
             context,
             currentUser,
             visibilityPolicy,
-            restrictedFieldsResolver
+            restrictedFieldsResolver,
+            idEncryption
         );
 }
