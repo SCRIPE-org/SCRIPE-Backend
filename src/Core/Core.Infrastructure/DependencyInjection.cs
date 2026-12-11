@@ -27,7 +27,6 @@ using Core.Infrastructure.RowLevelSecurity.Provisioning;
 using Core.Infrastructure.Sagas;
 using Core.Infrastructure.Security;
 using Core.Infrastructure.Services;
-using Core.Infrastructure.Services.Export;
 using Core.Infrastructure.Settings;
 using Core.Infrastructure.Storage;
 using MassTransit;
@@ -156,10 +155,9 @@ public static class DependencyInjection
         // Register Notification Service
         services.AddScoped<INotificationService, NotificationService>();
 
-        // Register Export Service (Excel, PDF, CSV), centralized QuestPDF license, and bundled OFL fonts
+        // Centralized QuestPDF license and bundled OFL fonts
         QuestPdfLicenseInitializer.Configure(configuration);
         DocumentFontRegistry.EnsureInitialized(configuration);
-        services.AddSingleton<IExportService, AuditExportService>();
 
         // Register Sequence Generator (durable 3-DB counters via CoreDbContext) & canonical QR generator
         services.AddSingleton<ISequenceGenerator, SequenceGenerator>();

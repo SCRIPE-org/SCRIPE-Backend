@@ -2,16 +2,19 @@ using System.Text;
 using AstraFlow.Assertions;
 using ClosedXML.Excel;
 using Core.Application.Abstractions;
-using Core.Application.DTOs;
+using Core.Application.Documents;
+using Core.Infrastructure.DataExchange;
 using Core.Infrastructure.Documents;
 using Core.Infrastructure.Services;
-using Core.Infrastructure.Services.Export;
+using DocumentFormat.OpenXml.Packaging;
+using DocumentFormat.OpenXml.Validation;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using SkiaSharp;
+using CoreDocumentFormat = Core.Application.Documents.DocumentFormat;
 
 namespace Core.Application.Tests.DataExchange;
 
@@ -56,41 +59,70 @@ public sealed class DocumentFontAndExportRenderingTests
     }
 
     [Fact]
-    public void ChartRenderer_RendersValidPngWithoutNativeLeaksOrExceptions()
+    public void SkiaChartRenderer_RendersValidPngWithoutNativeLeaksOrExceptions()
     {
-        var pieData = new List<(string Label, double Value)>
-        {
-            ("Login", 120),
-            ("Export", 45),
-            ("تصدير البيانات", 30),
-        };
-        var barData = new List<(string Label, double Value)>
-        {
-            ("Admin", 50),
-            ("مدير", 35),
-            ("Coach", 20),
-        };
-        var lineData = new List<(DateTime Date, double Success, double Failure)>
-        {
-            (new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc), 42, 3),
-            (new DateTime(2026, 12, 2, 0, 0, 0, DateTimeKind.Utc), 58, 1),
-            (new DateTime(2026, 12, 3, 0, 0, 0, DateTimeKind.Utc), 64, 2),
-        };
+        var donutChart = new ReportChartModel(
+            Title: "Event Distribution",
+            Kind: ReportChartKind.Donut,
+            Points:
+            [
+                new ReportChartPoint("Login", 120),
+                new ReportChartPoint("Export", 45),
+                new ReportChartPoint("تصدير البيانات", 30),
+            ]
+        );
+        var barChart = new ReportChartModel(
+            Title: "نشاط المستخدمين - Activity",
+            Kind: ReportChartKind.Bar,
+            Points:
+            [
+                new ReportChartPoint("Admin", 50),
+                new ReportChartPoint("مدير", 35),
+                new ReportChartPoint("Coach", 20),
+            ]
+        );
+        var lineChart = new ReportChartModel(
+            Title: "Daily Trend",
+            Kind: ReportChartKind.Line,
+            Points:
+            [
+                new ReportChartPoint("12-01", 42, 3),
+                new ReportChartPoint("12-02", 58, 1),
+                new ReportChartPoint("12-03", 64, 2),
+            ],
+            PrimarySeriesLabel: "Success",
+            SecondarySeriesLabel: "Failure"
+        );
 
         for (var i = 0; i < 50; i++)
         {
-            var piePng = ChartRenderer.RenderPieChart(pieData);
-            var barPng = ChartRenderer.RenderBarChart(barData, title: "نشاط المستخدمين - Activity");
-            var linePng = ChartRenderer.RenderLineChart(lineData);
+            var piePng = SkiaChartRenderer.RenderChart(
+                donutChart,
+                isRtl: false,
+                width: 500,
+                height: 300
+            );
+            var barPng = SkiaChartRenderer.RenderChart(
+                barChart,
+                isRtl: true,
+                width: 500,
+                height: 250
+            );
+            var linePng = SkiaChartRenderer.RenderChart(
+                lineChart,
+                isRtl: false,
+                width: 500,
+                height: 250
+            );
 
             piePng.Take(8).Should().Equal(PngMagic);
             barPng.Take(8).Should().Equal(PngMagic);
             linePng.Take(8).Should().Equal(PngMagic);
         }
 
-        ChartRenderer.RenderPieChart(pieData, width: 0, height: 100).Should().BeEmpty();
-        ChartRenderer.RenderBarChart(barData, width: 100, height: 0).Should().BeEmpty();
-        ChartRenderer.RenderLineChart(lineData, width: -1, height: 100).Should().BeEmpty();
+        SkiaChartRenderer.RenderChart(donutChart, width: 0, height: 100).Should().BeEmpty();
+        SkiaChartRenderer.RenderChart(barChart, width: 100, height: 0).Should().BeEmpty();
+        SkiaChartRenderer.RenderChart(lineChart, width: -1, height: 100).Should().BeEmpty();
     }
 
     [Fact]
@@ -144,7 +176,7 @@ public sealed class DocumentFontAndExportRenderingTests
     }
 
     [Fact]
-    public async Task QuestPdf_WithBundledFonts_RendersArabicRtlAndAuditPdfCleanly()
+    public async Task QuestPdf_WithBundledFonts_RendersArabicRtlAndReportPdfCleanly()
     {
         DocumentFontRegistry.EnsureInitialized();
 
@@ -181,16 +213,19 @@ public sealed class DocumentFontAndExportRenderingTests
         rtlPdf.Length.Should().BeGreaterThan(1000);
         Encoding.ASCII.GetString(rtlPdf, 0, 7).Should().Be("%PDF-1.");
 
-        var pdfExportService = new PdfExportService();
-        var auditData = CreateSampleAuditData();
-        var auditPdf = await pdfExportService.GeneratePdfReportAsync(auditData);
+        var renderer = new QuestPdfDocumentRenderer(new QrCodeGenerator());
+        var model = CreateSampleAuditReportModel();
+        var auditPdf = await renderer.RenderReportPdfAsync(
+            model,
+            DocumentBrandContext.CreateScripeDefault("en", "Al Ahly SC - النادي الأهلي")
+        );
 
         auditPdf.Length.Should().BeGreaterThan(2000);
         Encoding.ASCII.GetString(auditPdf, 0, 7).Should().Be("%PDF-1.");
     }
 
     [Fact]
-    public async Task ClosedXml_AdjustToContents_AndExcelExportService_SucceedCleanly()
+    public async Task ClosedXml_AdjustToContents_AndSpreadsheetStreamEngine_SucceedCleanly()
     {
         using var workbook = new XLWorkbook();
         var ws = workbook.AddWorksheet("FontVerification");
@@ -208,79 +243,109 @@ public sealed class DocumentFontAndExportRenderingTests
         bytes[0].Should().Be(0x50); // 'P'
         bytes[1].Should().Be(0x4B); // 'K'
 
-        var excelService = new ExcelExportService();
-        var reportBytes = await excelService.GenerateExcelReportAsync(CreateSampleAuditData());
+        var engine = new SpreadsheetStreamEngine();
+        var reportBytes = await engine.WriteReportWorkbookAsync(
+            CreateSampleAuditReportModel(),
+            DocumentBrandContext.CreateScripeDefault("en", "Al Ahly SC - النادي الأهلي")
+        );
         reportBytes.Length.Should().BeGreaterThan(2000);
         reportBytes[0].Should().Be(0x50);
         reportBytes[1].Should().Be(0x4B);
+
+        using var docStream = new MemoryStream(reportBytes);
+        using var doc = SpreadsheetDocument.Open(docStream, isEditable: false);
+        new OpenXmlValidator().Validate(doc).Should().BeEmpty();
     }
 
-    private static AuditExportData CreateSampleAuditData() =>
-        new()
-        {
-            GeneratedAt = new DateTime(2026, 12, 11, 14, 0, 0, DateTimeKind.Utc),
-            GeneratedBy = "system-verifier",
-            TenantName = "Al Ahly SC - النادي الأهلي",
-            TotalEvents = 120,
-            SuccessCount = 115,
-            FailureCount = 5,
-            UniqueUsers = 18,
-            UniqueIPs = 12,
-            PeakHour = "14:00",
-            EventDistribution =
+    private static ReportDocumentModel CreateSampleAuditReportModel() =>
+        new(
+            ReportKey: "identity.audit-logs",
+            ArtifactClass: DocumentArtifactClass.OperationalReport,
+            Title: "Audit Trail & Security Telemetry Report",
+            GeneratedAtUtc: new DateTime(2026, 12, 11, 14, 0, 0, DateTimeKind.Utc),
+            Subtitle: "Total Events: 120 • Success Rate: 95.8%",
+            CategoryBadge: "OPERATIONAL • AUDIT",
+            ScopeBadgeLabel: "Al Ahly SC - النادي الأهلي",
+            GeneratedByDisplay: "system-verifier",
+            KpiCards:
             [
-                new EventTypeDistribution("DATA_EXPORT", 60, 50.0),
-                new EventTypeDistribution("LOGIN_SUCCESS", 45, 37.5),
-                new EventTypeDistribution("LOGIN_FAILED", 15, 12.5),
-            ],
-            DailyActivity =
-            [
-                new DailyActivityPoint(
-                    new DateTime(2026, 12, 9, 0, 0, 0, DateTimeKind.Utc),
-                    40,
-                    38,
-                    2
+                new ReportKpiCard(
+                    "Total Events",
+                    "120",
+                    "Success: 115 • Failed: 5",
+                    NexusDocumentPalette.InfoHex,
+                    true
                 ),
-                new DailyActivityPoint(
-                    new DateTime(2026, 12, 10, 0, 0, 0, DateTimeKind.Utc),
-                    50,
-                    48,
-                    2
-                ),
-                new DailyActivityPoint(
-                    new DateTime(2026, 12, 11, 0, 0, 0, DateTimeKind.Utc),
-                    30,
-                    29,
-                    1
+                new ReportKpiCard(
+                    "Success Rate",
+                    "95.8%",
+                    "Peak Hour: 14:00",
+                    NexusDocumentPalette.SuccessHex,
+                    true
                 ),
             ],
-            TopUsers = [new TopUserEntry("admin@alahly.eg", 45, 1)],
-            TopIPs = [new TopIPEntry("198.51.100.10", 45, 1, "admin@alahly.eg")],
-            SecurityEvents =
+            Charts:
             [
-                new SecurityEventEntry(
-                    "LOGIN_FAILED",
-                    5,
-                    new DateTime(2026, 12, 11, 13, 30, 0, DateTimeKind.Utc)
+                new ReportChartModel(
+                    Title: "Event Type Distribution",
+                    Kind: ReportChartKind.Donut,
+                    Points:
+                    [
+                        new ReportChartPoint("DATA_EXPORT", 60),
+                        new ReportChartPoint("LOGIN_SUCCESS", 45),
+                        new ReportChartPoint("LOGIN_FAILED", 15),
+                    ]
+                ),
+                new ReportChartModel(
+                    Title: "Daily Activity Trend",
+                    Kind: ReportChartKind.Line,
+                    Points:
+                    [
+                        new ReportChartPoint("12-09", 38, 2),
+                        new ReportChartPoint("12-10", 48, 2),
+                        new ReportChartPoint("12-11", 29, 1),
+                    ],
+                    PrimarySeriesLabel: "Success",
+                    SecondarySeriesLabel: "Failure"
                 ),
             ],
-            Rows =
+            Sections:
             [
-                new AuditExportRow(
-                    Guid.NewGuid(),
-                    "DATA_EXPORT",
-                    "POST",
-                    "/api/v1/data-transfer/export",
-                    "Player",
-                    "enc_001",
-                    "admin@alahly.eg",
-                    true,
-                    "198.51.100.10",
-                    true,
-                    null,
-                    new DateTime(2026, 12, 11, 13, 45, 0, DateTimeKind.Utc),
-                    null
+                new ReportTableSection(
+                    Title: "Audit Events",
+                    Columns:
+                    [
+                        new ReportColumnSpec(
+                            "timestamp",
+                            "Timestamp (UTC)",
+                            "الوقت",
+                            ReportColumnKind.DateTime
+                        ),
+                        new ReportColumnSpec(
+                            "eventType",
+                            "Event Type",
+                            "نوع الحدث",
+                            ReportColumnKind.StatusBadge
+                        ),
+                        new ReportColumnSpec(
+                            "endpoint",
+                            "Endpoint",
+                            "المسار",
+                            ReportColumnKind.Text
+                        ),
+                        new ReportColumnSpec("username", "User", "المستخدم", ReportColumnKind.Text),
+                    ],
+                    Rows:
+                    [
+                        new Dictionary<string, string?>
+                        {
+                            ["timestamp"] = "2026-12-11 13:45:00",
+                            ["eventType"] = "DATA_EXPORT",
+                            ["endpoint"] = "/api/v1/data-transfer/export",
+                            ["username"] = "admin@alahly.eg",
+                        },
+                    ]
                 ),
-            ],
-        };
+            ]
+        );
 }
