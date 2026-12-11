@@ -2,7 +2,11 @@ using System.Text;
 using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
+using Core.Application.Common;
+using Core.Application.Documents;
 using Core.Domain.Enums;
+using Core.Infrastructure.Documents;
+using Core.Infrastructure.Services;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.DTOs;
 using Entitlements.Application.Queries.Analytics.ExportAnalytics;
@@ -255,11 +259,36 @@ public sealed class AnalyticsAndInvoiceExportFlsTests
         var permissions = Substitute.For<IPermissionChecker>();
         permissions.CanAccessTenantAsync(TenantId, Arg.Any<CancellationToken>()).Returns(true);
 
+        var renderEngine = new DocumentRenderEngine(
+            new QuestPdfDocumentRenderer(new QrCodeGenerator()),
+            new Core.Infrastructure.DataExchange.SpreadsheetStreamEngine()
+        );
+        var docService = Substitute.For<IDocumentGenerationService>();
+        TransactionalDocumentRequest? capturedDoc = null;
+        docService
+            .GenerateTransactionalDocumentAsync(
+                Arg.Do<TransactionalDocumentRequest>(r => capturedDoc = r),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(ci =>
+            {
+                var req = ci.Arg<TransactionalDocumentRequest>();
+                return renderEngine
+                    .RenderTransactionalDocumentAsync(
+                        req.Model,
+                        DocumentBrandContext.CreateScripeDefault(req.Locale, "Acme Sports Club"),
+                        req.Format,
+                        ci.Arg<CancellationToken>()
+                    )
+                    .ContinueWith(t => Result.Success(t.Result), TaskScheduler.Default);
+            });
+
         var handler = new GetInvoicePdfQueryHandler(
             repo,
             tenantResolver,
             idEnc,
             permissions,
+            docService,
             ResolverWith("invoices", "notes", "total")
         );
 
@@ -268,6 +297,42 @@ public sealed class AnalyticsAndInvoiceExportFlsTests
             CancellationToken.None
         );
         pdfResult.IsSuccess.Should().BeTrue();
+        capturedDoc.Should().NotBeNull();
+        capturedDoc!.Model.DocumentNumber.Should().Be("INV-2026-99999");
+        capturedDoc.Model.Recipient.Name.Should().Be("Acme Sports Club");
+        capturedDoc
+            .Model.Notes!.Should()
+            .NotContain(n => n.Contains("VIP side-letter", StringComparison.OrdinalIgnoreCase));
+        capturedDoc.Model.Total.Should().Be(0m);
+        capturedDoc.Model.LineItems.Single().LineTotal.Should().Be(0m);
         Encoding.ASCII.GetString(pdfResult.Value.Take(5).ToArray()).Should().Be("%PDF-");
+
+        // Full redaction through handler when invoiceNumber/tenantName/discountAmount/paidAt/total are restricted
+        var fullyRedactedHandler = new GetInvoicePdfQueryHandler(
+            repo,
+            tenantResolver,
+            idEnc,
+            permissions,
+            docService,
+            ResolverWith(
+                "invoices",
+                "invoiceNumber",
+                "tenantName",
+                "notes",
+                "discountAmount",
+                "paidAt",
+                "total"
+            )
+        );
+        var fullyRedactedResult = await fullyRedactedHandler.Handle(
+            new GetInvoicePdfQuery("enc-inv"),
+            CancellationToken.None
+        );
+        fullyRedactedResult.IsSuccess.Should().BeTrue();
+        capturedDoc!.Model.DocumentNumber.Should().Be("[REDACTED]");
+        capturedDoc.Model.Recipient.Name.Should().Be("[REDACTED]");
+        capturedDoc.Model.DiscountTotal.Should().Be(0m);
+        capturedDoc.Model.Total.Should().Be(0m);
+        capturedDoc.Model.PaidAtUtc.Should().BeNull();
     }
 }
