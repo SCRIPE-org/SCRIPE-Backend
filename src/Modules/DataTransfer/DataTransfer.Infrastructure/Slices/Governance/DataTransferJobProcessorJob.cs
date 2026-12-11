@@ -3,6 +3,7 @@ using Core.Domain.RowLevelSecurity;
 using Core.Infrastructure.BackgroundJobs;
 using Core.Infrastructure.RowLevelSecurity;
 using DataTransfer.Application.Abstractions;
+using DataTransfer.Infrastructure.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -32,21 +33,27 @@ public sealed class DataTransferJobProcessorJob : IAutoRegisteredJob
     {
         using var scope = _serviceProvider.CreateScope();
         var rlsElevation = scope.ServiceProvider.GetService<IRlsElevationScope>();
-        using var rlsScope =
-            rlsElevation?.Begin(
-                RlsElevationReason.BackgroundJob,
-                "DataTransferJobProcessorJob.Execute"
-            )
+        using var rlsScope = rlsElevation?.Begin(
+            RlsElevationReason.BackgroundJob,
+            "DataTransferJobProcessorJob.Execute"
+        )
             ?? RlsElevationScope.BeginAmbient(
                 RlsElevationReason.BackgroundJob,
                 "DataTransferJobProcessorJob.Execute"
             );
         var orchestrator = scope.ServiceProvider.GetRequiredService<IDataExchangeOrchestrator>();
         var processed = await orchestrator.ProcessPendingJobsAsync(ct);
+
+        var reportRunner = scope.ServiceProvider.GetService<IReportJobRunner>();
+        if (reportRunner is not null)
+        {
+            processed += await reportRunner.ProcessPendingReportJobsAsync(ct);
+        }
+
         if (processed > 0)
         {
             _logger.LogInformation(
-                "Processed {Count} queued DataTransfer import job(s).",
+                "Processed {Count} queued DataTransfer import/report job(s).",
                 processed
             );
         }
