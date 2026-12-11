@@ -506,6 +506,68 @@ public sealed class ReportingAndBrandingOrchestrationTests
         denied.Error.Code.Should().Be("DataTransfer.Forbidden");
     }
 
+    [Fact]
+    public async Task GenerateReportDocumentAsync_SupportsPlatformEmptyTenantAndTenantScopedRenderingWithoutJobs()
+    {
+        var brandResolver = Substitute.For<IDocumentBrandContextResolver>();
+        brandResolver
+            .ResolveAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<string?>(),
+                Arg.Any<bool>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(ci => DocumentBrandContext.CreateScripeDefault(ci.ArgAt<string?>(1) ?? "en"));
+
+        var renderEngine = Substitute.For<IDocumentRenderEngine>();
+        renderEngine
+            .RenderReportAsync(
+                Arg.Any<ReportDocumentModel>(),
+                Arg.Any<DocumentBrandContext>(),
+                Arg.Any<Core.Application.Documents.DocumentFormat>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                new GeneratedDocumentFile(
+                    [1, 2, 3],
+                    "application/pdf",
+                    "entitlements-subscriptions_20261211.pdf"
+                )
+            );
+
+        var currentUser = new ReportTestCurrentUser(Guid.Empty, ["subscriptions.view"]);
+        var sut = new TransactionalDocumentOrchestrator(
+            brandResolver,
+            renderEngine,
+            Substitute.For<IAuditService>(),
+            currentUser,
+            NullLogger<TransactionalDocumentOrchestrator>.Instance
+        );
+
+        var model = new ReportDocumentModel(
+            ReportKey: "entitlements.subscriptions",
+            ArtifactClass: DocumentArtifactClass.ExecutiveReport,
+            Title: "Subscriptions Report",
+            GeneratedAtUtc: DateTime.UtcNow
+        );
+
+        var result = await sut.GenerateReportDocumentAsync(
+            new ReportDocumentRequest(
+                TenantId: Guid.Empty,
+                Locale: "en",
+                Model: model,
+                Format: Core.Application.Documents.DocumentFormat.Pdf,
+                FileNameOverride: "../evil/subscriptions-export.pdf"
+            )
+        );
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.FileName.Should().Be("subscriptions-export.pdf");
+        await brandResolver
+            .Received(1)
+            .ResolveAsync(Guid.Empty, "en", true, Arg.Any<CancellationToken>());
+    }
+
     private static PostgreSqlDataTransferDbContext CreateDb(ICurrentUser user)
     {
         var opts = new DbContextOptionsBuilder<PostgreSqlDataTransferDbContext>()

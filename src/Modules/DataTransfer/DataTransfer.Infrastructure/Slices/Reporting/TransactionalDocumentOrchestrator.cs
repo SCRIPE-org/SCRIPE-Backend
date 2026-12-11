@@ -172,6 +172,122 @@ public sealed class TransactionalDocumentOrchestrator : IDocumentGenerationServi
         return Result.Success(rendered);
     }
 
+    /// <inheritdoc />
+    public async Task<Result<GeneratedDocumentFile>> GenerateReportDocumentAsync(
+        ReportDocumentRequest request,
+        CancellationToken ct = default
+    )
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (!DataTransferExecutionGuard.TryEnterTransactionalDocument(out var reentrancyScope))
+        {
+            return Result.Failure<GeneratedDocumentFile>(
+                Error.Conflict(
+                    "DataTransfer.ReentrancyBlocked",
+                    "Recursive report document generation is not permitted."
+                )
+            );
+        }
+
+        using var _ = reentrancyScope;
+
+        if (request.Model is null)
+        {
+            return Result.Failure<GeneratedDocumentFile>(
+                Error.Validation(
+                    "DataTransfer.InvalidDocumentModel",
+                    "Report document model is required."
+                )
+            );
+        }
+
+        if (
+            string.IsNullOrWhiteSpace(request.Model.ReportKey)
+            || string.IsNullOrWhiteSpace(request.Model.Title)
+        )
+        {
+            return Result.Failure<GeneratedDocumentFile>(
+                Error.Validation(
+                    "DataTransfer.InvalidDocumentMetadata",
+                    "ReportKey and Title are required."
+                )
+            );
+        }
+
+        var effectiveTenantId =
+            request.TenantId != Guid.Empty
+                ? request.TenantId
+                : (_currentUser.EffectiveTenantId ?? Guid.Empty);
+
+        if (
+            effectiveTenantId != Guid.Empty
+            && _currentUser.IsAuthenticated
+            && !_currentUser.CanAccessTenant(effectiveTenantId)
+        )
+        {
+            return Result.Failure<GeneratedDocumentFile>(
+                Error.Forbidden(
+                    "DataTransfer.TenantForbidden",
+                    "Caller is not authorized to generate report documents for this tenant."
+                )
+            );
+        }
+
+        var sw = Stopwatch.StartNew();
+        var brand = await _brandContextResolver.ResolveAsync(
+            effectiveTenantId,
+            request.Locale,
+            request.PreferTenantBranding,
+            ct
+        );
+
+        var rendered = await _renderEngine.RenderReportAsync(
+            request.Model,
+            brand,
+            request.Format,
+            ct
+        );
+
+        if (!string.IsNullOrWhiteSpace(request.FileNameOverride))
+        {
+            var sanitizedName = SanitizeFileName(request.FileNameOverride);
+            if (!string.IsNullOrEmpty(sanitizedName))
+            {
+                rendered = rendered with { FileName = sanitizedName };
+            }
+        }
+
+        sw.Stop();
+        var rowCount = request.Model.Sections?.Sum(s => s.Rows.Count) ?? 0;
+
+        await _auditService.LogSecurityEventAsync(
+            "REPORT_DOCUMENT_GENERATED",
+            JsonSerializer.Serialize(
+                new
+                {
+                    TenantId = effectiveTenantId,
+                    ReportKey = request.Model.ReportKey,
+                    Format = request.Format.ToString().ToLowerInvariant(),
+                    Rows = rowCount,
+                    BrandingMode = brand.Mode.ToString(),
+                }
+            ),
+            ct
+        );
+
+        _metrics?.RecordExecution(
+            kind: "report_document",
+            format: request.Format.ToString(),
+            status: "sync",
+            durationMs: sw.Elapsed.TotalMilliseconds,
+            rowsProcessed: rowCount,
+            artifactBytes: rendered.Content.LongLength
+        );
+
+        return Result.Success(rendered);
+    }
+
     private static string SanitizeFileName(string rawName)
     {
         var leaf = Path.GetFileName(rawName.Trim());

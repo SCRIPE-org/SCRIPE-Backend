@@ -16,4 +16,13 @@ public interface IDocumentGenerationService
         TransactionalDocumentRequest request,
         CancellationToken ct = default
     );
+
+    /// <summary>
+    /// Renders a structured report synchronously using resolved tenant (or platform default) branding
+    /// without creating background jobs or persistent artifact records.
+    /// </summary>
+    Task<Result<GeneratedDocumentFile>> GenerateReportDocumentAsync(
+        ReportDocumentRequest request,
+        CancellationToken ct = default
+    );
 }
