@@ -1,21 +1,23 @@
+using System.Globalization;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Application.Common;
+using Core.Application.Documents;
 using Core.Application.DTOs;
 using Core.Application.Localization;
 using Core.Domain.Enums;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.DTOs;
-using Entitlements.Application.Queries.Receipts.GenerateSubscriptionReceipt;
 using Entitlements.Application.Services;
 using Entitlements.Domain.Interfaces;
+using CoreDocumentFormat = Core.Application.Documents.DocumentFormat;
 
 namespace Entitlements.Application.Queries.Receipts.GenerateSubscriptionReceipt;
 
 /// <summary>
 /// Handler for GenerateSubscriptionReceiptQuery — gathers subscription + override data
-/// and generates a professional PDF receipt via the export service.
+/// and generates a synchronous branded PDF receipt via <see cref="IDocumentGenerationService"/>.
 /// </summary>
 public sealed class GenerateSubscriptionReceiptQueryHandler
     : IRequestHandler<GenerateSubscriptionReceiptQuery, Result<ExportResult>>
@@ -23,7 +25,7 @@ public sealed class GenerateSubscriptionReceiptQueryHandler
     private readonly ISubscriptionRepository _subscriptionRepo;
     private readonly IFeatureOverrideRepository _overrideRepo;
     private readonly ITenantInfoResolver _tenantInfoResolver;
-    private readonly ISubscriptionExportService _exportService;
+    private readonly IDocumentGenerationService _documentGenerationService;
     private readonly ICurrencyExchangeService _exchangeService;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ICurrentUser _currentUser;
@@ -34,7 +36,7 @@ public sealed class GenerateSubscriptionReceiptQueryHandler
         ISubscriptionRepository subscriptionRepo,
         IFeatureOverrideRepository overrideRepo,
         ITenantInfoResolver tenantInfoResolver,
-        ISubscriptionExportService exportService,
+        IDocumentGenerationService documentGenerationService,
         ICurrencyExchangeService exchangeService,
         IIdEncryptionService idEncryption,
         ICurrentUser currentUser,
@@ -45,7 +47,7 @@ public sealed class GenerateSubscriptionReceiptQueryHandler
         _subscriptionRepo = subscriptionRepo;
         _overrideRepo = overrideRepo;
         _tenantInfoResolver = tenantInfoResolver;
-        _exportService = exportService;
+        _documentGenerationService = documentGenerationService;
         _exchangeService = exchangeService;
         _idEncryption = idEncryption;
         _currentUser = currentUser;
@@ -59,7 +61,9 @@ public sealed class GenerateSubscriptionReceiptQueryHandler
     )
     {
         if (!_currentUser.IsAuthenticated)
+        {
             return Error.Unauthorized(ErrorCodes.NotAuthenticated, "Authentication is required.");
+        }
 
         if (
             _currentUser.IsMembershipContext
@@ -77,7 +81,10 @@ public sealed class GenerateSubscriptionReceiptQueryHandler
 
         var decryptedTenantId = _idEncryption.TryDecrypt(request.TenantId);
         if (decryptedTenantId is null || decryptedTenantId == Guid.Empty)
+        {
             return Error.NotFound(ErrorCodes.InvalidId, "Invalid tenant ID.");
+        }
+
         var tenantId = decryptedTenantId.Value;
 
         if (
@@ -117,36 +124,39 @@ public sealed class GenerateSubscriptionReceiptQueryHandler
             }
         }
 
-        // ── 1. Fetch subscription (most recent, regardless of status) ──
         var allSubs = await _subscriptionRepo.GetAllForTenantAsync(tenantId, ct);
-        var subscription = allSubs.FirstOrDefault(); // Already ordered by CreatedAt DESC
+        var subscription = allSubs.FirstOrDefault();
         if (subscription == null)
+        {
             return Error.NotFound(ErrorCodes.NotFound, "No subscription found for this tenant.");
+        }
 
-        // ── 2. Fetch tenant ──
         var tenantInfo = await _tenantInfoResolver.GetByIdAsync(tenantId, ct);
         if (tenantInfo == null)
+        {
             return Error.NotFound(ErrorCodes.NotFound, "Tenant not found.");
+        }
 
-        // ── 3. Fetch overrides with costs (eagerly loaded via Include) ──
         var overrides = await _overrideRepo.GetByTenantAsync(tenantId, ct);
 
-        // ── 4. Build edition feature map for original values ──
         var editionFeatureMap = new Dictionary<Guid, string>();
         if (subscription.Edition?.Features != null)
         {
             foreach (var ef in subscription.Edition.Features.Where(f => !f.IsDeleted))
+            {
                 editionFeatureMap[ef.FeatureId] = ef.Value;
+            }
         }
 
-        // ── 5. Convert override costs to billing currency ──
         var billingCurrency = subscription.Currency;
         var overrideLineItems = new List<OverrideCostLineItem>();
 
         foreach (var ov in overrides)
         {
             if (ov.CostAdjustment == null)
-                continue; // Skip overrides without cost
+            {
+                continue;
+            }
 
             var costUsd = ov.CostAdjustment.AmountUsd;
             var costInCurrency =
@@ -169,8 +179,6 @@ public sealed class GenerateSubscriptionReceiptQueryHandler
         }
 
         var overrideSubtotal = overrideLineItems.Sum(i => i.CostInBillingCurrency);
-
-        // ── 6. Compute grand total (base + overrides − promotion) ──
         var grandTotal =
             subscription.BaseAmount + overrideSubtotal - subscription.PromotionDiscount;
         var grandTotalUsd =
@@ -182,7 +190,6 @@ public sealed class GenerateSubscriptionReceiptQueryHandler
                     Currency.USD
                 );
 
-        // ── 7. Build receipt data ──
         var receiptData = new SubscriptionReceiptData
         {
             TenantName = tenantInfo.Name,
@@ -214,18 +221,44 @@ public sealed class GenerateSubscriptionReceiptQueryHandler
         );
         receiptData = SubscriptionExportRedactionHelper.ScrubReceipt(receiptData, restrictedFields);
 
-        // ── 7. Generate PDF ──
-        var pdfBytes = await _exportService.GenerateReceiptPdfAsync(receiptData, ct);
+        var locale =
+            !string.IsNullOrWhiteSpace(_currentUser.Language)
+            && _currentUser.Language.Trim().StartsWith("ar", StringComparison.OrdinalIgnoreCase)
+                ? "ar"
+                : "en";
+
+        var model = EntitlementsTransactionalDocumentMapper.BuildSubscriptionReceiptModel(
+            receiptData,
+            restrictedFields,
+            locale
+        );
 
         var tenantSlug = SubscriptionExportRedactionHelper.IsTenantCodeRestricted(restrictedFields)
             ? "redacted"
             : tenantInfo.Code.Replace(" ", "-");
-        var timestamp = DateTime.UtcNow.ToString("yyyyMMdd-HHmmss");
+        var timestamp = DateTime.UtcNow.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
+
+        var generated = await _documentGenerationService.GenerateTransactionalDocumentAsync(
+            new TransactionalDocumentRequest(
+                TenantId: tenantId,
+                Locale: locale,
+                Model: model,
+                Format: CoreDocumentFormat.Pdf,
+                FileNameOverride: $"subscription-receipt-{tenantSlug}-{timestamp}.pdf",
+                PreferTenantBranding: true
+            ),
+            ct
+        );
+
+        if (generated.IsFailure)
+        {
+            return Result.Failure<ExportResult>(generated.Error);
+        }
 
         return new ExportResult(
-            pdfBytes,
+            generated.Value.Content,
             "application/pdf",
-            $"subscription-receipt-{tenantSlug}-{timestamp}.pdf"
+            generated.Value.FileName
         );
     }
 }

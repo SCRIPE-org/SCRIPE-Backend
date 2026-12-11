@@ -87,16 +87,28 @@ public sealed class AnalyticsAndInvoiceExportFlsTests
             )
             .Returns([SampleSnapshot()]);
 
-        AnalyticsExportData? captured = null;
-        var exportService = Substitute.For<IAnalyticsExportService>();
-        exportService
-            .GenerateCsvAsync(
-                Arg.Do<AnalyticsExportData>(d => captured = d),
+        ReportDocumentRequest? captured = null;
+        var renderEngine = new DocumentRenderEngine(
+            new QuestPdfDocumentRenderer(new QrCodeGenerator()),
+            new Core.Infrastructure.DataExchange.SpreadsheetStreamEngine()
+        );
+        var docService = Substitute.For<IDocumentGenerationService>();
+        docService
+            .GenerateReportDocumentAsync(
+                Arg.Do<ReportDocumentRequest>(r => captured = r),
                 Arg.Any<CancellationToken>()
             )
-            .Returns(ci =>
-                new AnalyticsExportService().GenerateCsvAsync(ci.Arg<AnalyticsExportData>())
-            );
+            .Returns(async ci =>
+            {
+                var req = ci.Arg<ReportDocumentRequest>();
+                var rendered = await renderEngine.RenderReportAsync(
+                    req.Model,
+                    DocumentBrandContext.CreateScripeDefault(req.Locale),
+                    req.Format,
+                    ci.Arg<CancellationToken>()
+                );
+                return Result.Success(rendered);
+            });
 
         var permissions = Substitute.For<IPermissionChecker>();
         permissions.GetCurrentTenantId().Returns((Guid?)null);
@@ -112,7 +124,7 @@ public sealed class AnalyticsAndInvoiceExportFlsTests
         );
         var handler = new ExportAnalyticsCommandHandler(
             snapshotRepo,
-            exportService,
+            docService,
             PlatformCaller(),
             idEnc,
             permissions,
@@ -126,13 +138,12 @@ public sealed class AnalyticsAndInvoiceExportFlsTests
 
         result.IsSuccess.Should().BeTrue();
         captured.Should().NotBeNull();
-        captured!.CurrentMrr.Should().Be(0m);
-        captured.CurrentArr.Should().Be(0m);
-        captured.GeneratedBy.Should().BeEmpty();
-        captured.MrrMovements.Single().MrrEnd.Should().Be(0m);
-        captured.MrrMovements.Single().Churn.Should().Be(0m);
-        captured.HealthScores.Single().TenantName.Should().Be("[REDACTED]");
-        captured.HealthScores.Single().CurrentMrr.Should().Be(0m);
+        captured!.Model.GeneratedByDisplay.Should().BeNull();
+        captured.Model.KpiCards![0].Value.Should().Be("USD 0.00");
+        captured.Model.Sections![0].Rows.Single()["mrrEnd"].Should().Be("0.00");
+        captured.Model.Sections![0].Rows.Single()["churn"].Should().Be("0.00");
+        captured.Model.Sections![1].Rows.Single()["tenantName"].Should().Be("[REDACTED]");
+        captured.Model.Sections![1].Rows.Single()["currentMrr"].Should().Be("0.00");
 
         var csv = Encoding.UTF8.GetString(result.Value);
         csv.Should().NotContain("finance.analyst");
@@ -152,14 +163,22 @@ public sealed class AnalyticsAndInvoiceExportFlsTests
             )
             .Returns([SampleSnapshot()]);
 
-        AnalyticsExportData? captured = null;
-        var exportService = Substitute.For<IAnalyticsExportService>();
-        exportService
-            .GeneratePdfAsync(
-                Arg.Do<AnalyticsExportData>(d => captured = d),
+        ReportDocumentRequest? captured = null;
+        var docService = Substitute.For<IDocumentGenerationService>();
+        docService
+            .GenerateReportDocumentAsync(
+                Arg.Do<ReportDocumentRequest>(r => captured = r),
                 Arg.Any<CancellationToken>()
             )
-            .Returns(Task.FromResult("%PDF-stub"u8.ToArray()));
+            .Returns(
+                Result.Success(
+                    new GeneratedDocumentFile(
+                        "%PDF-stub"u8.ToArray(),
+                        "application/pdf",
+                        "analytics.pdf"
+                    )
+                )
+            );
 
         var permissions = Substitute.For<IPermissionChecker>();
         permissions.GetCurrentTenantId().Returns((Guid?)null);
@@ -167,7 +186,7 @@ public sealed class AnalyticsAndInvoiceExportFlsTests
         var resolver = ResolverWith("analytics", "arpu", "mrrMovements");
         var handler = new GenerateAnalyticsReportCommandHandler(
             snapshotRepo,
-            exportService,
+            docService,
             PlatformCaller(),
             permissions,
             resolver
@@ -180,9 +199,9 @@ public sealed class AnalyticsAndInvoiceExportFlsTests
 
         result.IsSuccess.Should().BeTrue();
         captured.Should().NotBeNull();
-        captured!.Arpu.Should().Be(0m);
-        captured.MrrMovements.Should().BeEmpty();
-        captured.ActiveSubscriptions.Should().Be(42);
+        captured!.Model.KpiCards![1].Value.Should().Be("USD 0.00");
+        captured.Model.KpiCards[1].DeltaText.Should().Be("Active Subs: 42");
+        captured.Model.Sections!.Should().NotContain(s => s.Title == "MRR Movement");
     }
 
     [Fact]

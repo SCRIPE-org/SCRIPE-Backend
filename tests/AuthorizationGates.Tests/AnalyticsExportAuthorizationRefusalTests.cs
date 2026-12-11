@@ -1,7 +1,7 @@
 using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
-using Entitlements.Application.Abstractions;
+using Core.Application.Documents;
 using Entitlements.Application.Queries.Analytics.ExportAnalytics;
 using Entitlements.Domain.Interfaces;
 using NSubstitute;
@@ -38,7 +38,22 @@ public sealed class AnalyticsExportAuthorizationRefusalTests
 
     private readonly IAnalyticsSnapshotRepository _snapshots =
         Substitute.For<IAnalyticsSnapshotRepository>();
-    private readonly IAnalyticsExportService _exporter = Substitute.For<IAnalyticsExportService>();
+    private readonly IDocumentGenerationService _exporter =
+        Substitute.For<IDocumentGenerationService>();
+
+    public AnalyticsExportAuthorizationRefusalTests()
+    {
+        _exporter
+            .GenerateReportDocumentAsync(
+                Arg.Any<ReportDocumentRequest>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                Core.Application.Common.Result.Success(
+                    new GeneratedDocumentFile(Array.Empty<byte>(), "text/csv", "analytics.csv")
+                )
+            );
+    }
 
     [Fact]
     [AuthorizationRefusal(

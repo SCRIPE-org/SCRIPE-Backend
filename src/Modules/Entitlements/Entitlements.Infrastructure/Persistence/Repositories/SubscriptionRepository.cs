@@ -42,7 +42,8 @@ public class SubscriptionRepository : Repository<TenantSubscription, Guid>, ISub
         CancellationToken ct = default
     )
     {
-        var isElevated = _rlsElevation?.CurrentReason
+        var isElevated =
+            _rlsElevation?.CurrentReason
             is RlsElevationReason.PlatformCrossTenant
                 or RlsElevationReason.WebhookIngress
                 or RlsElevationReason.BackgroundJob
@@ -346,6 +347,101 @@ public class SubscriptionRepository : Repository<TenantSubscription, Guid>, ISub
         return await baseQuery
             .Include(s => s.Edition)
             .OrderByDescending(s => s.CreatedAt)
+            .ToListAsync(ct);
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<TenantSubscription>> GetCommercialSubscriptionsPagedAsync(
+        string? statusFilter,
+        string? typeFilter,
+        string? editionFilter,
+        DateTime? dateFromUtc,
+        DateTime? dateToUtc,
+        int? expiringInDays,
+        int page,
+        int pageSize,
+        CancellationToken ct = default
+    )
+    {
+        var safePage = Math.Max(1, page);
+        var safePageSize = Math.Clamp(pageSize, 1, 1_000);
+
+        var query = await CommercialSubscriptionsQueryAsync(ct);
+
+        if (
+            !string.IsNullOrWhiteSpace(statusFilter)
+            && !statusFilter.Equals("all", StringComparison.OrdinalIgnoreCase)
+        )
+        {
+            if (
+                !Enum.TryParse<SubscriptionStatus>(
+                    statusFilter.Trim(),
+                    ignoreCase: true,
+                    out var parsedStatus
+                )
+            )
+            {
+                return [];
+            }
+
+            query = query.Where(s => s.Status == parsedStatus);
+        }
+
+        if (
+            !string.IsNullOrWhiteSpace(typeFilter)
+            && !typeFilter.Equals("all", StringComparison.OrdinalIgnoreCase)
+        )
+        {
+            if (
+                !Enum.TryParse<SubscriptionType>(
+                    typeFilter.Trim(),
+                    ignoreCase: true,
+                    out var parsedType
+                )
+            )
+            {
+                return [];
+            }
+
+            query = query.Where(s => s.Type == parsedType);
+        }
+
+        if (
+            !string.IsNullOrWhiteSpace(editionFilter)
+            && !editionFilter.Equals("all", StringComparison.OrdinalIgnoreCase)
+        )
+        {
+            var editionLower = editionFilter.Trim().ToLowerInvariant();
+            query = query.Where(s => s.Edition != null && s.Edition.Name.ToLower() == editionLower);
+        }
+
+        if (dateFromUtc.HasValue)
+        {
+            var from = dateFromUtc.Value.Date;
+            query = query.Where(s => s.CreatedAt >= from);
+        }
+
+        if (dateToUtc.HasValue)
+        {
+            var to = dateToUtc.Value.Date.AddDays(1);
+            query = query.Where(s => s.CreatedAt < to);
+        }
+
+        if (expiringInDays is > 0)
+        {
+            var now = DateTime.UtcNow;
+            var cutoff = now.AddDays(expiringInDays.Value);
+            query = query.Where(s =>
+                s.EndDate.HasValue && s.EndDate.Value >= now && s.EndDate.Value <= cutoff
+            );
+        }
+
+        return await query
+            .Include(s => s.Edition)
+            .OrderByDescending(s => s.CreatedAt)
+            .ThenBy(s => s.Id)
+            .Skip((safePage - 1) * safePageSize)
+            .Take(safePageSize)
             .ToListAsync(ct);
     }
 
