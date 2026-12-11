@@ -1,4 +1,6 @@
+using Compliance.Application.Common;
 using Compliance.Domain.Interfaces;
+using Core.Application.Documents;
 using Core.Application.RowLevelSecurity;
 using Core.Domain.RowLevelSecurity;
 using Core.Infrastructure.BackgroundJobs;
@@ -9,14 +11,16 @@ using Microsoft.Extensions.Logging;
 namespace Compliance.Infrastructure.BackgroundJobs;
 
 /// <summary>
-/// Purges export files older than 24 hours and clears their DSR URLs.
+/// Purges expired encrypted DSR export artifacts from blob storage and clears legacy DB payloads
+/// and download URLs past the configured retention TTL.
 /// </summary>
 public class DsrExportCleanupJob(
     IDataSubjectRequestRepository dsrRepo,
     IComplianceUnitOfWork uow,
     IConfiguration configuration,
     ILogger<DsrExportCleanupJob> logger,
-    IRlsElevationScope? rlsElevation = null
+    IRlsElevationScope? rlsElevation = null,
+    IArtifactStorageService? artifactStorage = null
 ) : IAutoRegisteredJob
 {
     public string JobId => "compliance-dsr-export-cleanup";
@@ -31,22 +35,48 @@ public class DsrExportCleanupJob(
                 "DsrExportCleanupJob.Execute"
             );
 
-        var hours = configuration.GetValue<int>("Compliance:DsrExportCleanupHours", 24);
-        var threshold = DateTime.UtcNow.AddHours(-hours);
+        var hours = DsrExportArtifactHelper.ResolveRetentionHours(configuration);
+        var retentionTtl = TimeSpan.FromHours(hours);
+        var threshold = DateTime.UtcNow.Subtract(retentionTtl);
         var expired = await dsrRepo.GetExpiredExportsAsync(threshold, ct);
 
         foreach (var dsr in expired)
         {
+            if (artifactStorage is not null)
+            {
+                var blobKey = DsrExportArtifactHelper.BuildBlobKey(dsr.TenantId, dsr.Id);
+                await artifactStorage.DeleteAsync(
+                    DsrExportArtifactHelper.ContainerName,
+                    blobKey,
+                    ct
+                );
+            }
+
             dsr.ExportFileUrl = null;
             dsr.ExportDataJson = null;
             dsrRepo.Update(dsr);
         }
 
         await uow.SaveChangesAsync(ct);
+
+        var prunedOrphans = 0;
+        if (artifactStorage is not null)
+        {
+            prunedOrphans = await artifactStorage.DeleteExpiredPrefixAsync(
+                DsrExportArtifactHelper.ContainerName,
+                "dsr/",
+                ArtifactStorageCategory.Dsr,
+                retentionTtl,
+                ct
+            );
+        }
+
         logger.LogInformation(
-            "[{JobId}] Cleaned {Count} expired export files",
+            "[{JobId}] Cleaned {Count} expired DSR export records and {OrphanCount} expired DSR blobs (TTL: {Hours}h)",
             JobId,
-            expired.Count
+            expired.Count,
+            prunedOrphans,
+            hours
         );
     }
 }

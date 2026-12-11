@@ -172,11 +172,16 @@ public class ComplianceDsrController(
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
-    /// <summary>Download the assembled DSR export payload.</summary>
+    /// <summary>
+    /// Download the assembled DSR export payload.
+    /// Accessible to <c>compliance_dsr.view</c> administrators and verified self-service DSR owners
+    /// (enforced in <see cref="GetDsrExportDownloadQueryHandler"/>).
+    /// </summary>
     [HttpGet("{id}/download")]
-    [PermissionRequired("compliance_dsr.view")]
     [EnableRateLimiting("export-heavy")]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> DownloadExport(string id, CancellationToken ct)
@@ -190,6 +195,8 @@ public class ComplianceDsrController(
             return this.ErrorResult(result.Error);
         if (HttpContext?.Items is not null)
             HttpContext.Items[FieldLevelSecurityKeys.SelfEnforced] = true;
+        if (Response?.Headers is not null)
+            Response.Headers.XContentTypeOptions = "nosniff";
         return File(result.Value.Content, result.Value.ContentType, result.Value.FileName);
     }
 
