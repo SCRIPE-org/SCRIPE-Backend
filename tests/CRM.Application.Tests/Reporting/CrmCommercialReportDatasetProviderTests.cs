@@ -32,10 +32,6 @@ namespace CRM.Application.Tests.Reporting;
 
 public sealed class CrmCommercialReportDatasetProviderTests
 {
-    private const string BrainBaseRoot = @"C:\Users\seifmoustafa\.gemini\antigravity\brain";
-    private const string EvidenceBrainRoot =
-        @"C:\Users\seifmoustafa\.gemini\antigravity\brain\ab1821f0-ed06-4b0e-9f93-76faec10ddc8";
-
     private sealed class TestCrmDbContext(
         DbContextOptions<TestCrmDbContext> options,
         ICurrentUser? currentUser = null
@@ -748,10 +744,10 @@ public sealed class CrmCommercialReportDatasetProviderTests
         csvText.Should().Contain("Activities");
         csvText.Should().Contain("\"'=CMD(");
 
-        // Write real Phase 2 sample artifacts when executed in the workspace environment
-        if (OperatingSystem.IsWindows() && Directory.Exists(BrainBaseRoot))
+        // Write sample report artifacts when SCRIPE_EVIDENCE_DIR is configured
+        var evidenceDir = Environment.GetEnvironmentVariable("SCRIPE_EVIDENCE_DIR");
+        if (!string.IsNullOrWhiteSpace(evidenceDir))
         {
-            var evidenceDir = Path.Combine(EvidenceBrainRoot, "phase2-evidence");
             Directory.CreateDirectory(evidenceDir);
             await File.WriteAllBytesAsync(
                 Path.Combine(evidenceDir, "crm-executive-report-en.pdf"),
