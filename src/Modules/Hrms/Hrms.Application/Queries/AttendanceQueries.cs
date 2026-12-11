@@ -46,3 +46,10 @@ public record GetPeriodAttendanceSummaryQuery(
 {
     public string RequiredFeatureName => "Hrms.Enabled";
 }
+
+public record PreviewHrmsAttendanceBatchQuery(string CsvContent, string DefaultTimezone = "UTC")
+    : IQuery<Result<CsvAttendanceImportPreviewResponse>>,
+        IRequireFeature
+{
+    public string RequiredFeatureName => "Hrms.Enabled";
+}

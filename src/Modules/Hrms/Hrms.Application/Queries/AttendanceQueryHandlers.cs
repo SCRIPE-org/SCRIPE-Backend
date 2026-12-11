@@ -2,6 +2,7 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Hrms.Application.Abstractions;
 using Hrms.Application.DTOs;
 using Hrms.Application.Services;
 using Hrms.Domain.Entities;
@@ -712,4 +713,20 @@ public sealed class GetPeriodAttendanceSummaryQueryHandler
 
         return Result<PeriodAttendanceReportResponse>.Success(report);
     }
+}
+
+public sealed class PreviewHrmsAttendanceBatchQueryHandler
+    : IRequestHandler<PreviewHrmsAttendanceBatchQuery, Result<CsvAttendanceImportPreviewResponse>>
+{
+    private readonly IHrmsAttendanceBatchPreviewService _previewService;
+
+    public PreviewHrmsAttendanceBatchQueryHandler(IHrmsAttendanceBatchPreviewService previewService)
+    {
+        _previewService = previewService;
+    }
+
+    public Task<Result<CsvAttendanceImportPreviewResponse>> Handle(
+        PreviewHrmsAttendanceBatchQuery query,
+        CancellationToken ct
+    ) => _previewService.PreviewCsvAsync(query.CsvContent, query.DefaultTimezone, ct);
 }
