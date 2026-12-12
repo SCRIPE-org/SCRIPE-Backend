@@ -1,4 +1,5 @@
 using Core.Application.Abstractions;
+using Core.Application.Caching;
 
 namespace Identity.Application.Events;
 
@@ -21,8 +22,14 @@ internal static class SubscriptionCacheInvalidationHelper
 
         if (cacheService is not null)
         {
-            await cacheService.RemoveByPrefixAsync("Roles:", ct);
-            await cacheService.RemoveByPrefixAsync("Permissions:", ct);
+            await cacheService.RemoveByPrefixAsync(
+                TenantCacheScope.BuildScopedPrefix(tenantId, "Roles:"),
+                ct
+            );
+            await cacheService.RemoveByPrefixAsync(
+                TenantCacheScope.BuildScopedPrefix(tenantId, "Permissions:"),
+                ct
+            );
             await cacheService.RemoveByPrefixAsync("Tenant:", ct);
         }
 

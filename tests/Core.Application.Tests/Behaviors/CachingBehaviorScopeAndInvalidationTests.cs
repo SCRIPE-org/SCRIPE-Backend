@@ -29,6 +29,11 @@ public sealed class CachingBehaviorScopeAndInvalidationTests
         public string[] CachePrefixesToInvalidate => [];
     }
 
+    private sealed record SamplePrefixMutateCommand : IRequest<Result>, IInvalidatesCache
+    {
+        public string[] CachePrefixesToInvalidate => ["Sample:"];
+    }
+
     private sealed class InMemoryTestCacheService : ICacheService
     {
         private readonly Dictionary<string, object?> _store = new(StringComparer.Ordinal);
@@ -214,6 +219,80 @@ public sealed class CachingBehaviorScopeAndInvalidationTests
         (
             await readerBBehavior.Handle(
                 new("item-1"),
+                () => Task.FromResult(Result.Success($"B{++callsB}")),
+                default
+            )
+        )
+            .Value.Should()
+            .Be("B1");
+    }
+
+    [Fact]
+    public async Task PrefixInvalidation_EvictsAffectedTenantOnly_WithoutEvictingForeignTenant()
+    {
+        var tenantA = Guid.NewGuid();
+        var tenantB = Guid.NewGuid();
+        var readerAId = Guid.NewGuid();
+        var writerAId = Guid.NewGuid();
+        var readerBId = Guid.NewGuid();
+        var cache = new InMemoryTestCacheService();
+
+        var readerABehavior = new CachingBehavior<SampleCachedQuery, Result<string>>(
+            cache,
+            BuildUser(readerAId, tenantA),
+            NullLogger<CachingBehavior<SampleCachedQuery, Result<string>>>.Instance
+        );
+        var readerBBehavior = new CachingBehavior<SampleCachedQuery, Result<string>>(
+            cache,
+            BuildUser(readerBId, tenantB),
+            NullLogger<CachingBehavior<SampleCachedQuery, Result<string>>>.Instance
+        );
+        var writerABehavior = new CachingBehavior<SamplePrefixMutateCommand, Result>(
+            cache,
+            BuildUser(writerAId, tenantA),
+            NullLogger<CachingBehavior<SamplePrefixMutateCommand, Result>>.Instance
+        );
+
+        var callsA = 0;
+        var callsB = 0;
+        (
+            await readerABehavior.Handle(
+                new("item-9"),
+                () => Task.FromResult(Result.Success($"A{++callsA}")),
+                default
+            )
+        )
+            .Value.Should()
+            .Be("A1");
+        (
+            await readerBBehavior.Handle(
+                new("item-9"),
+                () => Task.FromResult(Result.Success($"B{++callsB}")),
+                default
+            )
+        )
+            .Value.Should()
+            .Be("B1");
+
+        await writerABehavior.Handle(
+            new SamplePrefixMutateCommand(),
+            () => Task.FromResult(Result.Success()),
+            default
+        );
+
+        // Tenant A prefix was invalidated; Tenant B cache entry remains intact
+        (
+            await readerABehavior.Handle(
+                new("item-9"),
+                () => Task.FromResult(Result.Success($"A{++callsA}")),
+                default
+            )
+        )
+            .Value.Should()
+            .Be("A2");
+        (
+            await readerBBehavior.Handle(
+                new("item-9"),
                 () => Task.FromResult(Result.Success($"B{++callsB}")),
                 default
             )

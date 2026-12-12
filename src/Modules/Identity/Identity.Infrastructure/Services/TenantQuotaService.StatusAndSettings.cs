@@ -17,9 +17,19 @@ public partial class TenantQuotaService
         CancellationToken ct = default
     )
     {
-        var cacheKey = $"quota_status_{tenantId}";
-        if (_cache.TryGetValue(cacheKey, out TenantQuotaStatus? cached) && cached != null)
-            return cached;
+        var distCacheKey = $"Tenant:quota_status:{tenantId:N}";
+        if (_distributedCache is not null)
+        {
+            var distCached = await _distributedCache.GetAsync<TenantQuotaStatus>(distCacheKey, ct);
+            if (distCached is not null)
+                return distCached;
+        }
+        else
+        {
+            var cacheKey = $"quota_status_{tenantId}";
+            if (_cache.TryGetValue(cacheKey, out TenantQuotaStatus? cached) && cached != null)
+                return cached;
+        }
 
         var maxAdmins = await GetEffectiveLimitAsync(
             tenantId,
@@ -69,7 +79,14 @@ public partial class TenantQuotaService
             PooledTenantsMax: tenantPool?.PoolMax
         );
 
-        _cache.Set(cacheKey, status, CacheDuration);
+        if (_distributedCache is not null)
+        {
+            await _distributedCache.SetAsync(distCacheKey, status, CacheDuration, ct);
+        }
+        else
+        {
+            _cache.Set($"quota_status_{tenantId}", status, CacheDuration);
+        }
         return status;
     }
 
@@ -81,7 +98,10 @@ public partial class TenantQuotaService
     )
     {
         await _quotaCounterService.IncrementUsedAsync(tenantId, resourceType, ct);
-        _cache.Remove($"quota_status_{tenantId}");
+        if (_distributedCache is not null)
+            await _distributedCache.RemoveAsync($"Tenant:quota_status:{tenantId:N}", ct);
+        else
+            _cache.Remove($"quota_status_{tenantId}");
     }
 
     /// <inheritdoc />
@@ -92,7 +112,10 @@ public partial class TenantQuotaService
     )
     {
         await _quotaCounterService.DecrementUsedAsync(tenantId, resourceType, ct);
-        _cache.Remove($"quota_status_{tenantId}");
+        if (_distributedCache is not null)
+            await _distributedCache.RemoveAsync($"Tenant:quota_status:{tenantId:N}", ct);
+        else
+            _cache.Remove($"quota_status_{tenantId}");
     }
 
     private async Task<Result> CheckQuotaAsync(

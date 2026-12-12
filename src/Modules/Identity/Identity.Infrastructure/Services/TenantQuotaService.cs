@@ -25,6 +25,7 @@ public partial class TenantQuotaService : ITenantQuotaService
     private readonly IQuotaCounterService _quotaCounterService;
     private readonly IMemoryCache _cache;
     private readonly ILocalizer _l;
+    private readonly ICacheService? _distributedCache;
 
     private static readonly TimeSpan CacheDuration = TimeSpan.FromSeconds(30);
 
@@ -42,7 +43,8 @@ public partial class TenantQuotaService : ITenantQuotaService
         IFeatureChecker featureChecker,
         IQuotaCounterService quotaCounterService,
         IMemoryCache cache,
-        ILocalizer localizer
+        ILocalizer localizer,
+        ICacheService? distributedCache = null
     )
     {
         _tenantRepository = tenantRepository;
@@ -56,6 +58,7 @@ public partial class TenantQuotaService : ITenantQuotaService
         _quotaCounterService = quotaCounterService;
         _cache = cache;
         _l = localizer;
+        _distributedCache = distributedCache;
     }
 
     /// <inheritdoc />

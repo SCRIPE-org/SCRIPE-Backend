@@ -1,5 +1,6 @@
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
+using Core.Application.Caching;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Abstractions;
@@ -275,8 +276,10 @@ public sealed partial class AssignPermissionsToRoleCommandHandler
 
         // Explicitly invalidate query cache for role detail / permissions
         // This ensures the next GET request returns fresh data
-        await _cacheService.RemoveByPrefixAsync("Roles:");
-        await _cacheService.RemoveByPrefixAsync("Permissions:");
+        var rolesPrefix = TenantCacheScope.BuildScopedPrefix(role.TenantId, "Roles:");
+        var permissionsPrefix = TenantCacheScope.BuildScopedPrefix(role.TenantId, "Permissions:");
+        await _cacheService.RemoveByPrefixAsync(rolesPrefix, ct);
+        await _cacheService.RemoveByPrefixAsync(permissionsPrefix, ct);
         await BumpRoleNavigationCacheAfterPermissionChangeAsync(role.TenantId, ct);
 
         return true;

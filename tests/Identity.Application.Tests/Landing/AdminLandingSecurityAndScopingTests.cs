@@ -1296,6 +1296,29 @@ public sealed class AdminLandingSecurityAndScopingTests
     }
 
     [Fact]
+    public async Task TenantHierarchyService_UsesDistributedCacheWhenProvided()
+    {
+        using var memCache = new MemoryCache(new MemoryCacheOptions());
+        var invalidator = new StaticNavigationCatalogInvalidator();
+        var distCache = Substitute.For<ICacheService>();
+        var tenantId = Guid.NewGuid();
+        var tenantRepo = Substitute.For<ITenantRepository>();
+        tenantRepo.IsActiveTenantAsync(tenantId, Arg.Any<CancellationToken>()).Returns(true);
+
+        var svc = new TenantHierarchyService(tenantRepo, memCache, invalidator, distCache);
+
+        (await svc.IsDescendantOrSameAsync(tenantId, tenantId)).Should().BeTrue();
+        await distCache
+            .Received(1)
+            .SetAsync(
+                $"Tenant:hierarchy:active:{tenantId:N}",
+                Arg.Any<object>(),
+                Arg.Any<TimeSpan?>(),
+                Arg.Any<CancellationToken>()
+            );
+    }
+
+    [Fact]
     public async Task DeleteAdminCommandHandler_MultiRoleSameTenant_DeletesCleanlyWithoutTenantTrackingConflict()
     {
         using var conn = new SqliteConnection("DataSource=:memory:");

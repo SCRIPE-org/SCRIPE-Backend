@@ -107,8 +107,16 @@ public sealed partial class CreateRoleCommandHandler
 
         if (_cacheService is not null)
         {
-            await _cacheService.RemoveByPrefixAsync("Roles:");
-            await _cacheService.RemoveByPrefixAsync("Permissions:");
+            var rolesPrefix = Core.Application.Caching.TenantCacheScope.BuildScopedPrefix(
+                tenantId,
+                "Roles:"
+            );
+            var permissionsPrefix = Core.Application.Caching.TenantCacheScope.BuildScopedPrefix(
+                tenantId,
+                "Permissions:"
+            );
+            await _cacheService.RemoveByPrefixAsync(rolesPrefix, ct);
+            await _cacheService.RemoveByPrefixAsync(permissionsPrefix, ct);
         }
 
         await WorkspaceEntryPolicySecurityHelper.BumpRoleNavigationCacheAsync(
