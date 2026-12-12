@@ -28,7 +28,6 @@ public class EmploymentContractTests
     private readonly IOperationalScopeAccessResolver _scopeResolver =
         Substitute.For<IOperationalScopeAccessResolver>();
     private readonly SecureIdMapper _ids;
-    private readonly IServiceProvider _serviceProvider = Substitute.For<IServiceProvider>();
 
     private readonly Guid _tenantId = Guid.NewGuid();
     private readonly Guid _staffId = Guid.NewGuid();
@@ -85,7 +84,6 @@ public class EmploymentContractTests
             _unitOfWork,
             _ids,
             _currentUser,
-            _serviceProvider,
             _scopeResolver
         );
 
@@ -161,7 +159,6 @@ public class EmploymentContractTests
             _unitOfWork,
             _ids,
             _currentUser,
-            _serviceProvider,
             _scopeResolver
         );
 
@@ -243,7 +240,6 @@ public class EmploymentContractTests
             _unitOfWork,
             _ids,
             _currentUser,
-            _serviceProvider,
             _scopeResolver
         );
 
@@ -396,7 +392,6 @@ public class EmploymentContractTests
             _idEncryption,
             _unitOfWork,
             _ids,
-            _serviceProvider,
             _currentUser,
             _staffRepository,
             _scopeResolver

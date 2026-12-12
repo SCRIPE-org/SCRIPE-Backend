@@ -808,7 +808,6 @@ public sealed class HrmsCommandScopeRefusalTests
                 _uow,
                 _ids,
                 caller,
-                sp,
                 _branchAResolver
             ).Handle(
                 new(
@@ -840,7 +839,6 @@ public sealed class HrmsCommandScopeRefusalTests
                 _enc,
                 _uow,
                 _ids,
-                sp,
                 caller,
                 _staffRepo,
                 _branchAResolver
@@ -877,7 +875,6 @@ public sealed class HrmsCommandScopeRefusalTests
                 _uow,
                 _ids,
                 caller,
-                sp,
                 _branchAResolver
             ).Handle(
                 new(
