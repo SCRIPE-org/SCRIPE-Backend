@@ -277,6 +277,7 @@ public static class FeatureGatePolicyRegistry
         "UpdateGlobalCommissionRateCommand",
         "UpdateTenantCommissionRateCommand",
         "UpdateMarketplaceCommissionRateCommand",
+        "TestPaymentGatewayConnectionCommand",
         "RetryCommissionInvoiceChargeCommand",
         "WaiveCommissionInvoiceCommand",
         // Identity / Role / Group administrative boundaries

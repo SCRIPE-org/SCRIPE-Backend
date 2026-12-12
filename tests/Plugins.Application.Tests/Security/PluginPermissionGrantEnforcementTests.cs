@@ -1,5 +1,6 @@
 using System.IdentityModel.Tokens.Jwt;
 using API.Controllers.Plugins;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Plugins;
 using Core.Application.Common;
@@ -13,6 +14,7 @@ using Plugins.Application.Commands.Auth.ExchangePluginToken;
 using Plugins.Application.Commands.PluginDataStore;
 using Plugins.Application.DTOs;
 using Plugins.Application.Queries;
+using Plugins.Application.Queries.GetPluginContext;
 using Plugins.Domain.Entities;
 using Plugins.Domain.Enums;
 using Plugins.Domain.Interfaces;
@@ -260,11 +262,21 @@ public sealed class PluginPermissionGrantEnforcementTests
 
         // 1. Plugin token without context.read grant -> 403
         var pluginCaller = CreatePluginCaller(_tenantId, _installationId, isPluginToken: true);
-        var controllerMissingGrant = new PluginContextController(
+        var handlerMissingGrant = new GetPluginContextQueryHandler(
             pluginCaller,
             featureChecker,
             installationRepo
         );
+        var mediatorMissingGrant = Substitute.For<ISender>();
+        mediatorMissingGrant
+            .Send(Arg.Any<GetPluginContextQuery>(), Arg.Any<CancellationToken>())
+            .Returns(ci =>
+                handlerMissingGrant.Handle(
+                    ci.Arg<GetPluginContextQuery>(),
+                    ci.Arg<CancellationToken>()
+                )
+            );
+        var controllerMissingGrant = new PluginContextController(mediatorMissingGrant);
         var missingGrantResult =
             await controllerMissingGrant.GetTenantContext(CancellationToken.None) as ObjectResult;
         Assert.NotNull(missingGrantResult);
@@ -279,11 +291,21 @@ public sealed class PluginPermissionGrantEnforcementTests
             _installationId,
             isPluginToken: false
         );
-        var controllerRegularUser = new PluginContextController(
+        var handlerRegularUser = new GetPluginContextQueryHandler(
             regularUserCaller,
             featureChecker,
             installationRepo
         );
+        var mediatorRegularUser = Substitute.For<ISender>();
+        mediatorRegularUser
+            .Send(Arg.Any<GetPluginContextQuery>(), Arg.Any<CancellationToken>())
+            .Returns(ci =>
+                handlerRegularUser.Handle(
+                    ci.Arg<GetPluginContextQuery>(),
+                    ci.Arg<CancellationToken>()
+                )
+            );
+        var controllerRegularUser = new PluginContextController(mediatorRegularUser);
         var regularUserResult =
             await controllerRegularUser.GetFeatures(CancellationToken.None) as ObjectResult;
         Assert.NotNull(regularUserResult);

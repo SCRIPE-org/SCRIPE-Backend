@@ -39,8 +39,8 @@ public static class DependencyInjection
         // Register Application services (mapping rules)
         services.AddCustomFieldsApplication();
 
-        // Wave 1 Step 1.4: config-driven kill switch for the read-cutover flag
-        // mechanism (see CustomFieldsCutoverOptions doc comment) -- independent of
+        // Config-driven kill switch for the read-cutover flag mechanism
+        // (see CustomFieldsCutoverOptions doc comment) -- independent of
         // IFeatureChecker's own fail-open behavior. Defaults to Enabled = false when
         // the section is absent, since Configure<T> binds against an empty
         // configuration section by leaving POCO defaults untouched.
@@ -73,10 +73,10 @@ public static class DependencyInjection
         services.AddScoped<IFieldVersionRepository, FieldVersionRepository>();
         services.AddScoped<IFieldOptionRepository, FieldOptionRepository>();
         services.AddScoped<IFieldValueSnapshotRepository, FieldValueSnapshotRepository>();
-        // Wave 5 row 5.2: FieldGroup's first read/write path.
+        // FieldGroup read/write repository.
         services.AddScoped<IFieldGroupRepository, FieldGroupRepository>();
         services.AddScoped<IFieldVisibilityRuleRepository, FieldVisibilityRuleRepository>();
-        // Wave 3.1 Task 8: the MultiSelect child table's first reader/writer.
+        // MultiSelect child table reader/writer.
         services.AddScoped<IEntityFieldValueOptionRepository, EntityFieldValueOptionRepository>();
 
         // P-4 shared option sets. Three repositories for the three entities; the version one also
@@ -92,12 +92,8 @@ public static class DependencyInjection
         services.AddScoped<IEncryptionAuditLogRepository, EncryptionAuditLogRepository>();
 
         // Register pure field mapping builder.
-        // Scoped (not Singleton): Wave 2 Step 2.1 Task 9 injects
-        // IValueTypeHandlerRegistry into this class (registry-driven
-        // Options-ownership check, replacing a hardcoded
-        // `== CustomFieldValueType.Select` comparison). That registry is
-        // itself AddScoped (Task 7 fixed a captive-dependency bug: it
-        // depends on AddScoped ILocalizer through its handlers) -- leaving
+        // Scoped (not Singleton): injects IValueTypeHandlerRegistry, which is
+        // AddScoped (depends on AddScoped ILocalizer through its handlers) -- leaving
         // THIS registration as Singleton would recapture the same scoped
         // dependency into a singleton and reintroduce the exact bug Task 7
         // just fixed. Verified safe: this class's only 2 callers
@@ -149,7 +145,7 @@ public static class DependencyInjection
         services.AddScoped<IReportDatasetProvider, CustomFieldDefinitionsReportDatasetProvider>();
         services.AddScoped<IReportDatasetProvider, CustomFieldValuesReportDatasetProvider>();
 
-        // Wave 4 row 4.5. The write half of the EntityReference/UserReference lifecycle: clears a
+        // Write half of EntityReference/UserReference lifecycle: clears a
         // reference whose target row was deleted. Scoped, because it writes through the module's
         // request-scoped DbContext -- which is also the scope OutboxProcessorJob creates per batch,
         // so EntityDeletedEventHandler resolves it correctly when driven from the outbox.

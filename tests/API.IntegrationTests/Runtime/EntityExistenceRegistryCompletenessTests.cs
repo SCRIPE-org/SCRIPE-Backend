@@ -12,6 +12,7 @@ using Core.Application.Services;
 using Entitlements.Application;
 using Entitlements.Application.Services;
 using Entitlements.Infrastructure.Providers;
+using Hrms.Application;
 using Hrms.Application.Services;
 using Hrms.Infrastructure.Providers;
 using Identity.Application;
@@ -27,8 +28,10 @@ using Media.Application;
 using Media.Application.Services;
 using Media.Infrastructure.Providers;
 using Microsoft.Extensions.DependencyInjection;
+using OrganizationCore.Application;
 using OrganizationCore.Application.Services;
 using OrganizationCore.Infrastructure.Providers;
+using PartyKernel.Application;
 using PartyKernel.Application.Services;
 using PartyKernel.Infrastructure.Providers;
 using Plugins.Application;
@@ -74,15 +77,12 @@ public sealed class EntityExistenceRegistryCompletenessTests
     {
         var services = new ServiceCollection();
         services.AddCoreApplication();
+        services.AddOrganizationCoreApplication();
+        services.AddPartyKernelApplication();
+        services.AddHrmsApplication();
 
-        // CoreEntityTypeCatalog (registered above) only carries the original 20 keys.
-        // Each Phase 2B+ module ships its own IEntityTypeCatalog and self-registers it
-        // via its own AddXApplication() -- without calling these too, registry.GetAll()
-        // below could only ever return the original 20 keys, making
-        // EveryRegisteredEntityType_HasAnExistenceChecker vacuous for all of this phase's
-        // new keys (a real typo in any of the catalogs, e.g. "identity.admn",
-        // would silently pass). Application-layer only, deliberately not the
-        // Infrastructure-layer AddXModule() -- no IConfiguration, no DbContext.
+        // Each module ships its own IEntityTypeCatalog and self-registers it
+        // via its own AddXApplication() -- Application-layer only, no DbContext.
         services.AddWorkManagementApplication();
         services.AddVenueApplication();
         services.AddIdentityApplication();

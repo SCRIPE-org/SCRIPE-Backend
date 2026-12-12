@@ -20,21 +20,21 @@ public static class DependencyInjection
         // Do NOT register them manually here — that declares each mapping pair
         // twice and fails startup with AFD301 (duplicate-pair) diagnostics.
 
-        // Answers IEntityExistenceRegistry lookups for this module's 7 entity types
-        // (see CoreEntityTypeCatalog for the registered keys).
+        // Answers IEntityExistenceRegistry lookups and registers entity-type metadata for this module's 7 entity types.
+        services.AddSingleton<IEntityTypeCatalog, HrmsEntityTypeCatalog>();
         services.AddScoped<IEntityExistenceChecker, HrmsEntityExistenceChecker>();
         services.AddScoped<IEntityLookupProvider, HrmsStaffLookupProvider>();
 
         // Egypt Labour Law 14/2025 Annual Leave Entitlement Calculator
         services.AddSingleton<IEgyptAnnualLeaveCalculator, EgyptAnnualLeaveCalculator>();
 
-        // Phase 04 Sprint 03 - Schedule-Aware Leave Working Days Calculator
+        // Schedule-Aware Leave Working Days Calculator
         services.AddScoped<IScheduleAwareLeaveCalculator, ScheduleAwareLeaveCalculator>();
 
-        // Phase 06 Sprint 01 - Payroll Gross Earnings Calculator
+        // Payroll Gross Earnings Calculator
         services.AddSingleton<IGrossEarningsCalculator, GrossEarningsCalculator>();
 
-        // Phase 06 Sprint 02 - Egyptian Statutory Tax & Insurance Calculator
+        // Egyptian Statutory Tax & Insurance Calculator
         services.AddSingleton<IEgyptianStatutoryCalculator, EgyptianStatutoryCalculator>();
 
         // Shared Staff Creation Orchestrator (reused by Quick Add & Recruitment Conversion)

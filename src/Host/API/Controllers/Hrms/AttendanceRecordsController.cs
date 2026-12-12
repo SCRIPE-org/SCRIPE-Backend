@@ -1,12 +1,8 @@
-using System.Text;
 using API.Extensions;
 using Asp.Versioning;
 using AstraFlow.Mediator;
 using Core.Application.Authorization;
-using Core.Application.DataExchange;
 using Core.Infrastructure.Architecture;
-using DataTransfer.Application.Abstractions;
-using DataTransfer.Application.DTOs;
 using Hrms.Application.Commands;
 using Hrms.Application.DTOs;
 using Hrms.Application.Queries;
@@ -26,18 +22,10 @@ namespace API.Controllers;
 public class AttendanceRecordsController : ControllerBase
 {
     private readonly ISender _mediator;
-    private readonly IDataExchangeOrchestrator _dataExchangeOrchestrator;
-    private readonly ISpreadsheetStreamEngine? _streamEngine;
 
-    public AttendanceRecordsController(
-        ISender mediator,
-        IDataExchangeOrchestrator dataExchangeOrchestrator,
-        ISpreadsheetStreamEngine? streamEngine = null
-    )
+    public AttendanceRecordsController(ISender mediator)
     {
         _mediator = mediator;
-        _dataExchangeOrchestrator = dataExchangeOrchestrator;
-        _streamEngine = streamEngine;
     }
 
     [HttpGet]
@@ -97,205 +85,7 @@ public class AttendanceRecordsController : ControllerBase
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
-    /// <summary>
-    /// Legacy CSV preview endpoint retained for HRMS Attendance modal compatibility;
-    /// delegates OWASP upload inspection and dry-run gates through <see cref="IDataExchangeOrchestrator"/>
-    /// and batch row evaluation via <see cref="PreviewHrmsAttendanceBatchQuery"/>.
-    /// </summary>
-    [HttpPost("import/preview")]
-    [PermissionRequired("attendance-records.import")]
-    public async Task<IActionResult> PreviewCsv(
-        [FromBody] ImportAttendanceCsvRequest request,
-        CancellationToken ct = default
-    )
-    {
-        if (string.IsNullOrWhiteSpace(request.CsvContent))
-        {
-            return Ok(new CsvAttendanceImportPreviewResponse(0, 0, 0, 0, 0, []));
-        }
-
-        await using var ms = new MemoryStream(Encoding.UTF8.GetBytes(request.CsvContent));
-        var inspect = await _dataExchangeOrchestrator.InspectUploadAsync(
-            "hrms.attendance",
-            ms,
-            "attendance-preview.csv",
-            multiSheet: false,
-            ct
-        );
-        if (inspect.IsFailure)
-        {
-            return inspect.Error.Code == "DataTransfer.EmptyFile"
-                ? Ok(new CsvAttendanceImportPreviewResponse(0, 0, 0, 0, 0, []))
-                : this.ErrorResult(inspect.Error);
-        }
-
-        var sheet = inspect.Value.Sheets.FirstOrDefault();
-        if (sheet is null || sheet.IsEmpty || sheet.EstimatedRowCount == 0)
-        {
-            return Ok(new CsvAttendanceImportPreviewResponse(0, 0, 0, 0, 0, []));
-        }
-
-        var mappings = BuildAutoMappings(sheet);
-        if (mappings.Count > 0)
-        {
-            var dryRun = await _dataExchangeOrchestrator.DryRunAsync(
-                new DataExchangeDryRunRequestDto(
-                    UploadId: inspect.Value.UploadId,
-                    Format: "csv",
-                    EntityKey: "hrms.attendance",
-                    IsMultiSheet: false,
-                    Mode: request.OverwriteExistingNonCorrected
-                        ? DataExchangeImportMode.Upsert
-                        : DataExchangeImportMode.Insert,
-                    OnboardingMode: DataExchangeIdentityOnboardingMode.StagedPendingInvite,
-                    AllowCreateMissingLookups: false,
-                    TimeZoneId: request.DefaultTimezone,
-                    Mappings: mappings,
-                    SheetMappings: null
-                ),
-                ct
-            );
-            if (dryRun.IsFailure)
-                return this.ErrorResult(dryRun.Error);
-        }
-
-        var result = await _mediator.Send(
-            new PreviewHrmsAttendanceBatchQuery(request.CsvContent, request.DefaultTimezone),
-            ct
-        );
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
-    }
-
-    /// <summary>
-    /// Legacy CSV import endpoint retained for HRMS Attendance modal and E2E compatibility;
-    /// delegates execution cleanly through <see cref="IDataExchangeOrchestrator"/> (<c>hrms.attendance</c>).
-    /// </summary>
-    [HttpPost("import")]
-    [PermissionRequired("attendance-records.import")]
-    public async Task<IActionResult> ImportCsv(
-        [FromBody] ImportAttendanceCsvRequest request,
-        CancellationToken ct = default
-    )
-    {
-        if (string.IsNullOrWhiteSpace(request.CsvContent))
-        {
-            return Ok(new CsvAttendanceImportResultResponse(0, 0, 0, 0, []));
-        }
-
-        await using var ms = new MemoryStream(Encoding.UTF8.GetBytes(request.CsvContent));
-        var inspect = await _dataExchangeOrchestrator.InspectUploadAsync(
-            "hrms.attendance",
-            ms,
-            "attendance-import.csv",
-            multiSheet: false,
-            ct
-        );
-        if (inspect.IsFailure)
-        {
-            return inspect.Error.Code == "DataTransfer.EmptyFile"
-                ? Ok(new CsvAttendanceImportResultResponse(0, 0, 0, 0, []))
-                : this.ErrorResult(inspect.Error);
-        }
-
-        var sheet = inspect.Value.Sheets.FirstOrDefault();
-        if (sheet is null || sheet.IsEmpty || sheet.EstimatedRowCount == 0)
-        {
-            return Ok(new CsvAttendanceImportResultResponse(0, 0, 0, 0, []));
-        }
-
-        var mappings = BuildAutoMappings(sheet);
-        var execRes = await _dataExchangeOrchestrator.ExecuteImportAsync(
-            new DataExchangeExecuteImportRequestDto(
-                UploadId: inspect.Value.UploadId,
-                Format: "csv",
-                OriginalFileName: "attendance-import.csv",
-                EntityKey: "hrms.attendance",
-                IsMultiSheet: false,
-                Mode: request.OverwriteExistingNonCorrected
-                    ? DataExchangeImportMode.Upsert
-                    : DataExchangeImportMode.Insert,
-                OnboardingMode: DataExchangeIdentityOnboardingMode.StagedPendingInvite,
-                AllowCreateMissingLookups: false,
-                TimeZoneId: request.DefaultTimezone,
-                Mappings: mappings,
-                SheetMappings: null,
-                RunInBackground: false
-            ),
-            ct
-        );
-        if (execRes.IsFailure)
-            return this.ErrorResult(execRes.Error);
-
-        var exec = execRes.Value;
-        var errors = await ExtractRejectedRowErrorsAsync(exec, ct);
-
-        return Ok(
-            new CsvAttendanceImportResultResponse(
-                ProcessedCount: exec.TotalRows,
-                CreatedCount: exec.CreatedRows,
-                UpdatedCount: exec.UpdatedRows,
-                SkippedCount: exec.RejectedRows,
-                Errors: errors
-            )
-        );
-    }
-
-    private static List<DataExchangeColumnMapping> BuildAutoMappings(
-        DataExchangeInspectedSheetDto sheet
-    ) =>
-        sheet
-            .SuggestedMappings.Where(m =>
-                !m.IsDiagnosticColumn && !string.IsNullOrWhiteSpace(m.TargetFieldKey)
-            )
-            .Select(m => new DataExchangeColumnMapping(m.SourceColumnHeader, m.TargetFieldKey!))
-            .ToList();
-
-    private async Task<List<string>> ExtractRejectedRowErrorsAsync(
-        DataExchangeExecuteImportResponseDto exec,
-        CancellationToken ct
-    )
-    {
-        var errors = new List<string>();
-        if (exec.RejectedRows <= 0)
-            return errors;
-
-        if (exec.HasRejectedWorkbook && _streamEngine is not null)
-        {
-            var artifact = await _dataExchangeOrchestrator.DownloadArtifactAsync(
-                exec.JobId,
-                "rejected",
-                ct
-            );
-            if (artifact.IsSuccess)
-            {
-                await using var stream = artifact.Value.Content;
-                await foreach (
-                    var row in _streamEngine.ReadRowsAsync(
-                        stream,
-                        artifact.Value.FileName,
-                        null,
-                        ct
-                    )
-                )
-                {
-                    row.Cells.TryGetValue("_RowNumber", out var rowNum);
-                    row.Cells.TryGetValue("_ErrorMessage", out var msg);
-                    var displayRow = !string.IsNullOrWhiteSpace(rowNum)
-                        ? rowNum
-                        : row.RowNumber.ToString();
-                    if (!string.IsNullOrWhiteSpace(msg))
-                        errors.Add($"Row {displayRow}: {msg}");
-                }
-            }
-        }
-
-        if (errors.Count == 0 && !string.IsNullOrWhiteSpace(exec.ErrorSummary))
-            errors.Add(exec.ErrorSummary);
-
-        return errors;
-    }
-
-    // ── Sprint 3: Audited Corrections, Overtime Authorization & Reports ──
+    // ── Audited Corrections, Overtime Authorization & Reports ──
 
     [HttpPost("{id}/corrections")]
     [PermissionRequired("attendance-records.correct")]

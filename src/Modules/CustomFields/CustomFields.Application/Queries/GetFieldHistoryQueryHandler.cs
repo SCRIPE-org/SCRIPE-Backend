@@ -10,11 +10,11 @@ using Microsoft.Extensions.DependencyInjection;
 namespace CustomFields.Application.Queries;
 
 /// <summary>
-/// Handler for <see cref="GetFieldHistoryQuery"/> — Wave 6 row 6.6.
+/// Handler for <see cref="GetFieldHistoryQuery"/>.
 ///
-/// WHAT THIS ROW ACTUALLY BUILDS
+/// WHAT THIS HANDLER READS
 /// -----------------------------
-/// Nothing is stored. Definition-level auditing has been running since Wave 1:
+/// Nothing extra is stored. Definition-level auditing runs automatically:
 /// <c>AuditableEntityInterceptor</c> is wired to every module context, and every CustomFields entity
 /// derives from <c>AuditableEntity&lt;Guid&gt;</c>. So the entire deliverable is a SCOPED READ over
 /// rows that already exist, with zero migration cost.
@@ -198,8 +198,8 @@ public sealed class GetFieldHistoryQueryHandler
     /// Every id whose audit rows belong to this field's history, as strings.
     ///
     /// <para>
-    /// The definition twin is deliberately not looked up: <c>FieldDefinition.Id</c> IS
-    /// <c>CustomField.Id</c> verbatim, by Wave 1's dual-write ruling, so the one id covers both
+    /// The definition twin is deliberately not looked up: <c>FieldDefinition.Id</c> equals
+    /// <c>CustomField.Id</c> verbatim under the dual-write invariant, so the one id covers both
     /// tables. Versions, options and rules do carry fresh ids and are walked.
     /// </para>
     ///
