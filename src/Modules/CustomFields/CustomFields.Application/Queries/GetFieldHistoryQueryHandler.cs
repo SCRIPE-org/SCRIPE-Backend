@@ -5,7 +5,6 @@ using Core.Application.Localization;
 using CustomFields.Application.DTOs;
 using CustomFields.Application.History;
 using CustomFields.Domain.Interfaces;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace CustomFields.Application.Queries;
 
@@ -79,8 +78,8 @@ public sealed class GetFieldHistoryQueryHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly ICurrentUser _currentUser;
     private readonly IDataScopeService _dataScope;
-    private readonly IServiceProvider _services;
     private readonly ILocalizer _l;
+    private readonly IAuditLogRepository? _auditLogs;
 
     public GetFieldHistoryQueryHandler(
         ICustomFieldRepository customFields,
@@ -90,8 +89,8 @@ public sealed class GetFieldHistoryQueryHandler
         IIdEncryptionService idEncryption,
         ICurrentUser currentUser,
         IDataScopeService dataScope,
-        IServiceProvider services,
-        ILocalizer localizer
+        ILocalizer localizer,
+        IAuditLogRepository? auditLogs = null
     )
     {
         _customFields = customFields;
@@ -101,8 +100,8 @@ public sealed class GetFieldHistoryQueryHandler
         _idEncryption = idEncryption;
         _currentUser = currentUser;
         _dataScope = dataScope;
-        _services = services;
         _l = localizer;
+        _auditLogs = auditLogs;
     }
 
     public async Task<Result<FieldHistoryResponse>> Handle(
@@ -135,12 +134,9 @@ public sealed class GetFieldHistoryQueryHandler
             );
         }
 
-        // Resolved through the service provider because IAuditLogRepository is registered by
-        // Identity, not Core -- so in split deployment mode (MODULE_NAME=CustomFields) it is simply
-        // absent from this container. Same GetService-and-check idiom the billing webhook handlers
-        // use for their own optional cross-module repository.
-        var auditLogs = _services.GetService<IAuditLogRepository>();
-        if (auditLogs is null)
+        // Optional because IAuditLogRepository is registered by Identity, not Core -- in
+        // split deployment mode (MODULE_NAME=CustomFields) it is null.
+        if (_auditLogs is null)
         {
             // Reported as a failure rather than an empty page. In this deployment the audit rows do
             // not merely fail to READ -- AuditService.WriteLogAsync skips the write entirely when no
@@ -168,7 +164,7 @@ public sealed class GetFieldHistoryQueryHandler
             EntityTypes = FieldHistoryClassifier.AllowedEntityTypes.ToArray(),
         };
 
-        var result = await auditLogs.GetPagedAsync(filter, page, pageSize, ct);
+        var result = await _auditLogs.GetPagedAsync(filter, page, pageSize, ct);
 
         var items = result
             .Items.Select(log => new FieldHistoryEntryResponse(

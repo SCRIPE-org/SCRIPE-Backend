@@ -68,13 +68,8 @@ public sealed class PersistedGatewaySecretDecryptionTests
             .VerifyWebhookAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(new WebhookVerificationResult { IsValid = false });
 
-        var services = new ServiceCollection()
-            .AddKeyedSingleton("PayPal", gateway)
-            .AddSingleton(tenantGatewayRepo)
-            .BuildServiceProvider();
-
         var handler = new ProcessPayPalWebhookCommandHandler(
-            services,
+            gateway,
             Substitute.For<IWebhookOrchestrator>(),
             Substitute.For<ITenantPaymentGatewayContext>(),
             _currentKeyEncryption,
@@ -121,13 +116,8 @@ public sealed class PersistedGatewaySecretDecryptionTests
             .VerifyWebhookAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(new WebhookVerificationResult { IsValid = false });
 
-        var services = new ServiceCollection()
-            .AddKeyedSingleton("Paymob", gateway)
-            .AddSingleton(tenantGatewayRepo)
-            .BuildServiceProvider();
-
         var handler = new ProcessPaymobWebhookCommandHandler(
-            services,
+            gateway,
             Substitute.For<IWebhookOrchestrator>(),
             Substitute.For<ISubscriptionRepository>(),
             Substitute.For<IPaymentTransactionRepository>(),

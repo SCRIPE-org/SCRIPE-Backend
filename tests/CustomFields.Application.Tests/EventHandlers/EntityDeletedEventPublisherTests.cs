@@ -6,6 +6,7 @@ using Core.Domain.Events;
 using Hrms.Application;
 using Identity.Application;
 using Microsoft.Extensions.DependencyInjection;
+using OrganizationCore.Application;
 using PartyKernel.Application;
 
 namespace CustomFields.Application.Tests.EventHandlers;
@@ -34,6 +35,7 @@ public class EntityDeletedEventPublisherTests
         services.AddCoreApplication();
         services.AddIdentityApplication();
         services.AddHrmsApplication();
+        services.AddOrganizationCoreApplication();
         services.AddPartyKernelApplication();
 
         using var provider = services.BuildServiceProvider();

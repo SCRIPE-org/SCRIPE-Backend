@@ -24,24 +24,33 @@ public sealed partial class ProcessPayPalWebhookCommandHandler
     private const string PlatformTenantScope = "platform";
     private const string IdempotencyOperationName = "PayPalWebhook";
 
-    private readonly IServiceProvider _services;
+    private readonly IPaymentGateway _payPalGateway;
     private readonly IWebhookOrchestrator _orchestrator;
     private readonly ITenantPaymentGatewayContext _tenantGatewayContext;
     private readonly ILogger<ProcessPayPalWebhookCommandHandler> _logger;
+    private readonly IRlsElevationScope? _rlsElevation;
+    private readonly IDurableIdempotencyReceiptStore? _receiptStore;
+    private readonly ICacheService? _cache;
 
     public ProcessPayPalWebhookCommandHandler(
-        IServiceProvider services,
+        [FromKeyedServices("PayPal")] IPaymentGateway payPalGateway,
         IWebhookOrchestrator orchestrator,
         ITenantPaymentGatewayContext tenantGatewayContext,
         IIdEncryptionService encryptionService,
-        ILogger<ProcessPayPalWebhookCommandHandler> logger
+        ILogger<ProcessPayPalWebhookCommandHandler> logger,
+        IRlsElevationScope? rlsElevation = null,
+        IDurableIdempotencyReceiptStore? receiptStore = null,
+        ICacheService? cache = null
     )
     {
-        _services = services;
+        _payPalGateway = payPalGateway;
         _orchestrator = orchestrator;
         _tenantGatewayContext = tenantGatewayContext;
         _ = encryptionService;
         _logger = logger;
+        _rlsElevation = rlsElevation;
+        _receiptStore = receiptStore;
+        _cache = cache;
     }
 
     public async Task<Result> Handle(ProcessPayPalWebhookCommand request, CancellationToken ct)
@@ -52,8 +61,7 @@ public sealed partial class ProcessPayPalWebhookCommandHandler
         try
         {
             _tenantGatewayContext.Clear();
-            var gateway = _services.GetRequiredKeyedService<IPaymentGateway>("PayPal");
-            verification = await gateway.VerifyWebhookAsync(
+            verification = await _payPalGateway.VerifyWebhookAsync(
                 request.Payload,
                 request.SignatureHeaders,
                 ct
@@ -89,14 +97,12 @@ public sealed partial class ProcessPayPalWebhookCommandHandler
         );
 
         var eventKeyHash = ComputeEventKeyHash(verification.EventId);
-        using var _ = _services
-            .GetService<IRlsElevationScope>()
-            ?.Begin(
-                RlsElevationReason.WebhookIngress,
-                "ProcessPayPalWebhookCommandHandler.Handle"
-            );
-        var receiptStore = _services.GetService<IDurableIdempotencyReceiptStore>();
-        var cache = _services.GetService<ICacheService>();
+        using var _ = _rlsElevation?.Begin(
+            RlsElevationReason.WebhookIngress,
+            "ProcessPayPalWebhookCommandHandler.Handle"
+        );
+        var receiptStore = _receiptStore;
+        var cache = _cache;
 
         if (
             await IsDuplicateEventAsync(verification.EventId, eventKeyHash, receiptStore, cache, ct)

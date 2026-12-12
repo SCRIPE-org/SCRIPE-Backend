@@ -397,10 +397,6 @@ public sealed class ProcessPaymobWebhookIdempotencyTests
             .VerifyWebhookAsync(Arg.Any<string>(), "valid-hmac", Arg.Any<CancellationToken>())
             .Returns(verification);
 
-        var services = new ServiceCollection()
-            .AddKeyedSingleton("Paymob", gateway)
-            .BuildServiceProvider();
-
         var eventLogs = Substitute.For<IPaymobEventLogRepository>();
         eventLogs.GetByEventIdAsync(eventKey, Arg.Any<CancellationToken>()).Returns(existing);
         var addedEvents = new List<PaymobEventLog>();
@@ -431,7 +427,7 @@ public sealed class ProcessPaymobWebhookIdempotencyTests
         var transactions = Substitute.For<IPaymentTransactionRepository>();
 
         var handler = new ProcessPaymobWebhookCommandHandler(
-            services,
+            gateway,
             orchestrator,
             subscriptions,
             transactions,

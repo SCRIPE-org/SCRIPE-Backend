@@ -4,7 +4,7 @@ using Core.Application.Common;
 using Core.Domain.Abstractions;
 using Integrations.Application.DTOs;
 using Integrations.Domain.Entities;
-using Microsoft.EntityFrameworkCore;
+using Integrations.Domain.Interfaces;
 
 namespace Integrations.Application.Queries;
 
@@ -36,17 +36,17 @@ public sealed class GetApiKeyActivityQueryHandler
     : IRequestHandler<GetApiKeyActivityQuery, Result<PagedResult<ApiKeyActivityEntry>>>
 {
     private readonly IRepository<ApiKey, Guid> _keyRepo;
-    private readonly IRepository<ApiKeyUsageLog, Guid> _logRepo;
+    private readonly IApiKeyReadRepository _readRepo;
     private readonly IIdEncryptionService _idEncryption;
 
     public GetApiKeyActivityQueryHandler(
         IRepository<ApiKey, Guid> keyRepo,
-        IRepository<ApiKeyUsageLog, Guid> logRepo,
+        IApiKeyReadRepository readRepo,
         IIdEncryptionService idEncryption
     )
     {
         _keyRepo = keyRepo;
-        _logRepo = logRepo;
+        _readRepo = readRepo;
         _idEncryption = idEncryption;
     }
 
@@ -68,56 +68,19 @@ public sealed class GetApiKeyActivityQueryHandler
                 Error.NotFound("API key not found.")
             );
 
-        var query = _logRepo.AsQueryable().Where(l => l.ApiKeyId == keyId).AsNoTracking();
-
-        if (!string.IsNullOrWhiteSpace(request.EndpointFilter))
-            query = query.Where(l => l.Endpoint.Contains(request.EndpointFilter));
-        if (!string.IsNullOrWhiteSpace(request.MethodFilter))
-            query = query.Where(l => l.Method == request.MethodFilter.ToUpper());
-        if (request.StatusCodeFilter.HasValue)
-            query = query.Where(l => l.StatusCode == request.StatusCodeFilter.Value);
-        if (request.StartDate.HasValue)
-            query = query.Where(l => l.RequestedAt >= request.StartDate.Value);
-        if (request.EndDate.HasValue)
-            query = query.Where(l => l.RequestedAt <= request.EndDate.Value);
-
-        var totalCount = await query.CountAsync(ct);
-
-        // Server-side sorting
-        if (!string.IsNullOrWhiteSpace(request.SortBy))
-        {
-            var isDesc = request.SortDesc;
-            query = request.SortBy.ToLower() switch
-            {
-                "endpoint" => isDesc
-                    ? query.OrderByDescending(l => l.Endpoint)
-                    : query.OrderBy(l => l.Endpoint),
-                "method" => isDesc
-                    ? query.OrderByDescending(l => l.Method)
-                    : query.OrderBy(l => l.Method),
-                "status" or "statuscode" => isDesc
-                    ? query.OrderByDescending(l => l.StatusCode)
-                    : query.OrderBy(l => l.StatusCode),
-                "latency" or "responsetimems" => isDesc
-                    ? query.OrderByDescending(l => l.ResponseTimeMs)
-                    : query.OrderBy(l => l.ResponseTimeMs),
-                "ipaddress" => isDesc
-                    ? query.OrderByDescending(l => l.IpAddress)
-                    : query.OrderBy(l => l.IpAddress),
-                _ => isDesc
-                    ? query.OrderByDescending(l => l.RequestedAt)
-                    : query.OrderBy(l => l.RequestedAt),
-            };
-        }
-        else
-        {
-            query = query.OrderByDescending(l => l.RequestedAt);
-        }
-
-        var dbItems = await query
-            .Skip((request.Page - 1) * request.PageSize)
-            .Take(request.PageSize)
-            .ToListAsync(ct);
+        var (dbItems, totalCount) = await _readRepo.GetUsageLogsPagedAsync(
+            keyId,
+            request.EndpointFilter,
+            request.MethodFilter,
+            request.StatusCodeFilter,
+            request.StartDate,
+            request.EndDate,
+            request.SortBy,
+            request.SortDesc,
+            request.Page,
+            request.PageSize,
+            ct
+        );
 
         var items = dbItems
             .Select(l => new ApiKeyActivityEntry(

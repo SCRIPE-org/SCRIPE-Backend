@@ -12,10 +12,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.14" />
-  </ItemGroup>
-
-  <ItemGroup>
     <ProjectReference Include="..\Communication.Domain\Communication.Domain.csproj" />
     <ProjectReference Include="..\..\..\Core\Core.Application\Core.Application.csproj" />
   </ItemGroup>

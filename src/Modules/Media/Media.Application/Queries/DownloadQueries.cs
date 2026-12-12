@@ -7,7 +7,6 @@ using Core.Application.Idempotency;
 using Core.Domain.Abstractions;
 using Media.Application.Abstractions;
 using Media.Domain.Entities;
-using Microsoft.EntityFrameworkCore;
 
 namespace Media.Application.Queries;
 

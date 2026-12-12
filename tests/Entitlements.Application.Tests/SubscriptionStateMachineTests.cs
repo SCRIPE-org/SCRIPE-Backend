@@ -46,6 +46,13 @@ public class SubscriptionStateMachineTests
 
     public SubscriptionStateMachineTests()
     {
+        _unitOfWork
+            .ExecuteInTransactionAsync(
+                Arg.Any<Func<CancellationToken, Task>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(ci => ci.ArgAt<Func<CancellationToken, Task>>(0)(ci.ArgAt<CancellationToken>(1)));
+
         // Default localizer: return key as value
         _localizer[Arg.Any<string>()].Returns(x => x.Arg<string>());
         _localizer.NotFound(Arg.Any<string>()).Returns("Not found");

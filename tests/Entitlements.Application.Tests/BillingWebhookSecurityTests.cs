@@ -45,13 +45,9 @@ public sealed class BillingWebhookSecurityTests
 
         var tenantGatewayRepo = Substitute.For<ITenantPaymentGatewayRepository>();
         var tenantContext = Substitute.For<ITenantPaymentGatewayContext>();
-        var services = new ServiceCollection()
-            .AddKeyedSingleton("Paymob", gateway)
-            .AddSingleton(tenantGatewayRepo)
-            .BuildServiceProvider();
 
         var handler = new ProcessPaymobWebhookCommandHandler(
-            services,
+            gateway,
             Substitute.For<IWebhookOrchestrator>(),
             Substitute.For<ISubscriptionRepository>(),
             Substitute.For<IPaymentTransactionRepository>(),
@@ -109,13 +105,9 @@ public sealed class BillingWebhookSecurityTests
 
         var tenantGatewayRepo = Substitute.For<ITenantPaymentGatewayRepository>();
         var tenantContext = Substitute.For<ITenantPaymentGatewayContext>();
-        var services = new ServiceCollection()
-            .AddKeyedSingleton("PayPal", gateway)
-            .AddSingleton(tenantGatewayRepo)
-            .BuildServiceProvider();
 
         var handler = CreatePayPalHandler(
-            services,
+            gateway,
             Substitute.For<IWebhookOrchestrator>(),
             tenantContext
         );
@@ -195,13 +187,12 @@ public sealed class BillingWebhookSecurityTests
             .CancelTenantSubscriptionAsync("I-SUB-1", Arg.Any<CancellationToken>())
             .Returns(Result.Success());
 
-        var services = new ServiceCollection()
-            .AddKeyedSingleton("PayPal", gateway)
-            .AddSingleton(receiptStore)
-            .AddSingleton(cache)
-            .BuildServiceProvider();
-
-        var handler = CreatePayPalHandler(services, orchestrator);
+        var handler = CreatePayPalHandler(
+            gateway,
+            orchestrator,
+            receiptStore: receiptStore,
+            cache: cache
+        );
         var first = await handler.Handle(
             new ProcessPayPalWebhookCommand("{}", "{}"),
             CancellationToken.None
@@ -248,11 +239,7 @@ public sealed class BillingWebhookSecurityTests
             );
 
         var orchestrator = Substitute.For<IWebhookOrchestrator>();
-        var services = new ServiceCollection()
-            .AddKeyedSingleton("PayPal", gateway)
-            .AddSingleton(cache)
-            .BuildServiceProvider();
-        var handler = CreatePayPalHandler(services, orchestrator);
+        var handler = CreatePayPalHandler(gateway, orchestrator, cache: cache);
 
         var result = await handler.Handle(
             new ProcessPayPalWebhookCommand("{}", "{}"),
@@ -285,10 +272,7 @@ public sealed class BillingWebhookSecurityTests
                 }
             );
 
-        var services = new ServiceCollection()
-            .AddKeyedSingleton("PayPal", gateway)
-            .BuildServiceProvider();
-        var handler = CreatePayPalHandler(services, Substitute.For<IWebhookOrchestrator>());
+        var handler = CreatePayPalHandler(gateway, Substitute.For<IWebhookOrchestrator>());
 
         var result = await handler.Handle(
             new ProcessPayPalWebhookCommand("{}", "{}"),
@@ -345,15 +329,19 @@ public sealed class BillingWebhookSecurityTests
     }
 
     private static ProcessPayPalWebhookCommandHandler CreatePayPalHandler(
-        IServiceProvider services,
+        IPaymentGateway payPalGateway,
         IWebhookOrchestrator orchestrator,
-        ITenantPaymentGatewayContext? tenantContext = null
+        ITenantPaymentGatewayContext? tenantContext = null,
+        IDurableIdempotencyReceiptStore? receiptStore = null,
+        ICacheService? cache = null
     ) =>
         new(
-            services,
+            payPalGateway,
             orchestrator,
             tenantContext ?? Substitute.For<ITenantPaymentGatewayContext>(),
             Substitute.For<IIdEncryptionService>(),
-            NullLogger<ProcessPayPalWebhookCommandHandler>.Instance
+            NullLogger<ProcessPayPalWebhookCommandHandler>.Instance,
+            receiptStore: receiptStore,
+            cache: cache
         );
 }

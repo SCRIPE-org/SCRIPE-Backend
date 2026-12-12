@@ -1,4 +1,3 @@
-using System.Linq.Expressions;
 using AstraFlow.Assertions;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
@@ -9,8 +8,7 @@ using Integrations.Application.Commands;
 using Integrations.Application.DTOs;
 using Integrations.Application.Queries;
 using Integrations.Domain.Entities;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Query;
+using Integrations.Domain.Interfaces;
 using NSubstitute;
 
 namespace Integrations.Application.Tests.Commands;
@@ -20,12 +18,7 @@ public sealed class ApiKeyCommandsAndQueriesTests
     private readonly IRepository<ApiKey, Guid> _apiKeyRepo = Substitute.For<
         IRepository<ApiKey, Guid>
     >();
-    private readonly IRepository<ApiKeyUsageLog, Guid> _usageLogRepo = Substitute.For<
-        IRepository<ApiKeyUsageLog, Guid>
-    >();
-    private readonly IRepository<ApiKeyDailyStats, Guid> _dailyStatsRepo = Substitute.For<
-        IRepository<ApiKeyDailyStats, Guid>
-    >();
+    private readonly IApiKeyReadRepository _apiKeyReadRepo = Substitute.For<IApiKeyReadRepository>();
     private readonly IRepository<ApiKeyScopeChangeLog, Guid> _scopeLogRepo = Substitute.For<
         IRepository<ApiKeyScopeChangeLog, Guid>
     >();
@@ -289,23 +282,22 @@ public sealed class ApiKeyCommandsAndQueriesTests
 
         _apiKeyRepo.GetByIdAsync(keyId, Arg.Any<CancellationToken>()).Returns(existingKey);
 
-        _usageLogRepo
-            .AsQueryable()
-            .Returns(new TestAsyncEnumerable<ApiKeyUsageLog>(new List<ApiKeyUsageLog>()));
-        _dailyStatsRepo
-            .AsQueryable()
-            .Returns(new TestAsyncEnumerable<ApiKeyDailyStats>(new List<ApiKeyDailyStats>()));
-        _scopeLogRepo
-            .AsQueryable()
-            .Returns(
-                new TestAsyncEnumerable<ApiKeyScopeChangeLog>(new List<ApiKeyScopeChangeLog>())
-            );
+        _apiKeyReadRepo
+            .GetAllUsageLogsForKeyAsync(keyId, Arg.Any<CancellationToken>())
+            .Returns(Array.Empty<ApiKeyUsageLog>());
+        _apiKeyReadRepo
+            .GetAllDailyStatsForKeyAsync(keyId, Arg.Any<CancellationToken>())
+            .Returns(Array.Empty<ApiKeyDailyStats>());
+        _apiKeyReadRepo
+            .GetAllScopeChangesForKeyAsync(keyId, Arg.Any<CancellationToken>())
+            .Returns(Array.Empty<ApiKeyScopeChangeLog>());
 
         var handler = new DeleteApiKeyCommandHandler(
             _apiKeyRepo,
-            _usageLogRepo,
-            _dailyStatsRepo,
+            Substitute.For<IRepository<ApiKeyUsageLog, Guid>>(),
+            Substitute.For<IRepository<ApiKeyDailyStats, Guid>>(),
             _scopeLogRepo,
+            _apiKeyReadRepo,
             _unitOfWork,
             _idEncryption
         );
@@ -338,7 +330,9 @@ public sealed class ApiKeyCommandsAndQueriesTests
             DailyStats = new List<ApiKeyDailyStats>(),
         };
 
-        _apiKeyRepo.AsQueryable().Returns(new TestAsyncEnumerable<ApiKey>(new[] { existingKey }));
+        _apiKeyReadRepo
+            .GetByIdWithDailyStatsAsync(keyId, Arg.Any<CancellationToken>())
+            .Returns(existingKey);
         // NSubstitute defaults unconfigured Task<string> calls to "", not null — stub every key to null
         // first so hits:*:total/success/failure/blocked miss cache and fall back to the DB-persisted
         // ApiKey counters (TotalHits=100, etc.), then override just the quota/rate-limit keys.
@@ -354,7 +348,7 @@ public sealed class ApiKeyCommandsAndQueriesTests
             )
             .Returns("1500");
 
-        var handler = new GetApiKeyStatsQueryHandler(_apiKeyRepo, _cache, _idEncryption);
+        var handler = new GetApiKeyStatsQueryHandler(_apiKeyReadRepo, _cache, _idEncryption);
         var query = new GetApiKeyStatsQuery(keyId.ToString(), tenantId);
 
         // Act
@@ -403,11 +397,11 @@ public sealed class ApiKeyCommandsAndQueriesTests
             KeyHash = "hash-live",
         };
 
-        _apiKeyRepo
-            .AsQueryable()
-            .Returns(new TestAsyncEnumerable<ApiKey>(new[] { revokedKey, liveKey }));
+        _apiKeyReadRepo
+            .GetPagedByTenantAsync(tenantId, 1, 20, Arg.Any<CancellationToken>())
+            .Returns((new[] { revokedKey, liveKey }, 2));
 
-        var handler = new GetApiKeysQueryHandler(_apiKeyRepo, _idEncryption);
+        var handler = new GetApiKeysQueryHandler(_apiKeyReadRepo, _idEncryption);
         var query = new GetApiKeysQuery(tenantId, 1, 20);
 
         // Act
@@ -438,9 +432,11 @@ public sealed class ApiKeyCommandsAndQueriesTests
             ScopeChangeLogs = new List<ApiKeyScopeChangeLog>(),
         };
 
-        _apiKeyRepo.AsQueryable().Returns(new TestAsyncEnumerable<ApiKey>(new[] { expiredKey }));
+        _apiKeyReadRepo
+            .GetByIdWithScopeChangesAsync(keyId, Arg.Any<CancellationToken>())
+            .Returns(expiredKey);
 
-        var handler = new GetApiKeyByIdQueryHandler(_apiKeyRepo, _idEncryption);
+        var handler = new GetApiKeyByIdQueryHandler(_apiKeyReadRepo, _idEncryption);
         var query = new GetApiKeyByIdQuery(keyId.ToString(), tenantId);
 
         // Act
@@ -449,94 +445,5 @@ public sealed class ApiKeyCommandsAndQueriesTests
         // Assert
         result.IsSuccess.Should().BeTrue();
         result.Value.IsActive.Should().BeFalse();
-    }
-}
-
-// --- EF Core Async Query Mock Helpers ---
-
-public class TestAsyncQueryProvider<TEntity> : IAsyncQueryProvider
-{
-    private readonly IQueryProvider _inner;
-
-    public TestAsyncQueryProvider(IQueryProvider inner)
-    {
-        _inner = inner;
-    }
-
-    public IQueryable CreateQuery(Expression expression)
-    {
-        return new TestAsyncEnumerable<TEntity>(expression);
-    }
-
-    public IQueryable<TElement> CreateQuery<TElement>(Expression expression)
-    {
-        return new TestAsyncEnumerable<TElement>(expression);
-    }
-
-    public object? Execute(Expression expression)
-    {
-        return _inner.Execute(expression);
-    }
-
-    public TResult Execute<TResult>(Expression expression)
-    {
-        return _inner.Execute<TResult>(expression);
-    }
-
-    public TResult ExecuteAsync<TResult>(Expression expression, CancellationToken cancellationToken)
-    {
-        var expectedResultType = typeof(TResult).GetGenericArguments()[0];
-        var executionResult = typeof(IQueryProvider)
-            .GetMethods()
-            .First(method =>
-                method.Name == nameof(IQueryProvider.Execute) && method.IsGenericMethod
-            )
-            .MakeGenericMethod(expectedResultType)
-            .Invoke(_inner, new[] { expression });
-
-        return (TResult)
-            typeof(Task)
-                .GetMethod(nameof(Task.FromResult))!
-                .MakeGenericMethod(expectedResultType)
-                .Invoke(null, new[] { executionResult })!;
-    }
-}
-
-public class TestAsyncEnumerable<T> : EnumerableQuery<T>, IAsyncEnumerable<T>, IQueryable<T>
-{
-    public TestAsyncEnumerable(IEnumerable<T> enumerable)
-        : base(enumerable) { }
-
-    public TestAsyncEnumerable(Expression expression)
-        : base(expression) { }
-
-    public IAsyncEnumerator<T> GetAsyncEnumerator(CancellationToken cancellationToken = default)
-    {
-        return new TestAsyncEnumerator<T>(this.AsEnumerable().GetEnumerator());
-    }
-
-    IQueryProvider IQueryable.Provider => new TestAsyncQueryProvider<T>(this);
-}
-
-public class TestAsyncEnumerator<T> : IAsyncEnumerator<T>
-{
-    private readonly IEnumerator<T> _inner;
-
-    public TestAsyncEnumerator(IEnumerator<T> inner)
-    {
-        _inner = inner;
-    }
-
-    public T Current => _inner.Current;
-
-    public ValueTask DisposeAsync()
-    {
-        _inner.Dispose();
-        return ValueTask.CompletedTask;
-    }
-
-    public ValueTask<bool> MoveNextAsync()
-    {
-        return ValueTask.FromResult(_inner.MoveNext());
     }
 }

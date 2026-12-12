@@ -1,10 +1,8 @@
 ﻿using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using Core.Domain.Abstractions;
 using Integrations.Application.DTOs;
-using Integrations.Domain.Entities;
-using Microsoft.EntityFrameworkCore;
+using Integrations.Domain.Interfaces;
 
 namespace Integrations.Application.Queries;
 
@@ -25,11 +23,11 @@ public record GetApiKeysQuery(Guid TenantId, int Page, int PageSize)
 public sealed class GetApiKeysQueryHandler
     : IRequestHandler<GetApiKeysQuery, Result<PagedResult<ApiKeyResponse>>>
 {
-    private readonly IRepository<ApiKey, Guid> _repository;
+    private readonly IApiKeyReadRepository _repository;
     private readonly IIdEncryptionService _idEncryption;
 
     public GetApiKeysQueryHandler(
-        IRepository<ApiKey, Guid> repository,
+        IApiKeyReadRepository repository,
         IIdEncryptionService idEncryption
     )
     {
@@ -42,17 +40,12 @@ public sealed class GetApiKeysQueryHandler
         CancellationToken ct
     )
     {
-        var query = _repository
-            .AsQueryable()
-            .AsNoTracking()
-            .Where(x => x.TenantId == request.TenantId)
-            .OrderByDescending(x => x.CreatedAt);
-
-        var total = await query.CountAsync(ct);
-        var dbItems = await query
-            .Skip((request.Page - 1) * request.PageSize)
-            .Take(request.PageSize)
-            .ToListAsync(ct);
+        var (dbItems, total) = await _repository.GetPagedByTenantAsync(
+            request.TenantId,
+            request.Page,
+            request.PageSize,
+            ct
+        );
 
         var items = dbItems
             .Select(x => new ApiKeyResponse(
