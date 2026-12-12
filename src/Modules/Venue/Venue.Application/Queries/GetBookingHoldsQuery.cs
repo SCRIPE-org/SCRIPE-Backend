@@ -13,4 +13,8 @@ public sealed record GetBookingHoldsQuery(
     int Page = 1,
     int PageSize = 20,
     string? ReservationId = null
-) : IQuery<Result<PagedResult<BookingHoldListResponse>>>;
+) : IQuery<Result<PagedResult<BookingHoldListResponse>>>, IRequireFeature
+{
+    /// <inheritdoc />
+    public string RequiredFeatureName => "Venue.Enabled";
+}

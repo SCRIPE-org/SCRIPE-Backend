@@ -6,4 +6,9 @@ namespace Compliance.Application.Queries.DataInventory;
 /// Pass TenantId = null only for SuperAdmin cross-tenant views.
 /// </summary>
 public sealed record GetDataInventoryQuery(Guid? TenantId, int Page, int PageSize, string? Search)
-    : IQuery<Result<object>>;
+    : IQuery<Result<object>>,
+        IRequireFeature
+{
+    /// <inheritdoc />
+    public string RequiredFeatureName => "Compliance.Enabled";
+}

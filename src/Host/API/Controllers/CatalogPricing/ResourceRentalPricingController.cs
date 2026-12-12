@@ -6,6 +6,7 @@ using CatalogPricing.Application.DTOs;
 using CatalogPricing.Application.Queries;
 using Core.Application.Authorization;
 using Core.Infrastructure.Architecture;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 
@@ -14,6 +15,7 @@ namespace API.Controllers.CatalogPricing;
 [ApiController]
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/catalog-pricing/resource-rental-prices")]
+[Authorize]
 [BelongsToModule("CatalogPricing")]
 [EnableRateLimiting("per-user")]
 public sealed class ResourceRentalPricingController(ISender mediator) : ControllerBase

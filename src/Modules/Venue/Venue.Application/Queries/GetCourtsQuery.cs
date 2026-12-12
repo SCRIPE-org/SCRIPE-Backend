@@ -7,4 +7,8 @@ namespace Venue.Application.Queries;
 /// <summary>
 /// Query for retrieving all active courts.
 /// </summary>
-public sealed record GetCourtsQuery : IQuery<Result<List<CourtDto>>>;
+public sealed record GetCourtsQuery : IQuery<Result<List<CourtDto>>>, IRequireFeature
+{
+    /// <inheritdoc />
+    public string RequiredFeatureName => "Venue.Enabled";
+}

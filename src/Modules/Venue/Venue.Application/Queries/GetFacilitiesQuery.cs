@@ -12,4 +12,8 @@ public sealed record GetFacilitiesQuery(
     string? Search = null,
     string? SortBy = null,
     string? SortDirection = null
-) : IQuery<Result<PagedResult<FacilityListResponse>>>;
+) : IQuery<Result<PagedResult<FacilityListResponse>>>, IRequireFeature
+{
+    /// <inheritdoc />
+    public string RequiredFeatureName => "Venue.Enabled";
+}

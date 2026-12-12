@@ -14,15 +14,23 @@ public sealed record GetPartyRelationshipsQuery(
     int PageSize = 20,
     string? Search = null,
     Guid? PartyId = null
-) : IQuery<Result<PagedResult<PartyRelationshipListResponse>>>;
+) : IQuery<Result<PagedResult<PartyRelationshipListResponse>>>, IRequireFeature
+{
+    /// <inheritdoc />
+    public string RequiredFeatureName => "PartyKernel.Enabled";
+}
 
 /// <summary>
 /// Get partyRelationship by ID — cached for 10 minutes
 /// </summary>
 public sealed record GetPartyRelationshipByIdQuery(Guid Id)
     : IQuery<Result<PartyRelationshipResponse>>,
-        ICacheable
+        ICacheable,
+        IRequireFeature
 {
     public string CacheKey => $"PartyRelationships:{Id}";
     public TimeSpan? Expiration => TimeSpan.FromMinutes(10);
+
+    /// <inheritdoc />
+    public string RequiredFeatureName => "PartyKernel.Enabled";
 }

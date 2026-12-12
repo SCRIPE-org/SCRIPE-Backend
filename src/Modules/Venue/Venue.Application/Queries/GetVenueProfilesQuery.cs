@@ -7,4 +7,9 @@ namespace Venue.Application.Queries;
 
 /// <summary>Gets paginated venue profiles.</summary>
 public sealed record GetVenueProfilesQuery(int Page = 1, int PageSize = 20, string? Search = null)
-    : IQuery<Result<PagedResult<VenueProfileListResponse>>>;
+    : IQuery<Result<PagedResult<VenueProfileListResponse>>>,
+        IRequireFeature
+{
+    /// <inheritdoc />
+    public string RequiredFeatureName => "Venue.Enabled";
+}

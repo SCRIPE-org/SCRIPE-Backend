@@ -23,7 +23,11 @@ public record GetApiKeyActivityQuery(
     DateTime? EndDate = null,
     string? SortBy = null,
     bool SortDesc = true
-) : IQuery<Result<PagedResult<ApiKeyActivityEntry>>>;
+) : IQuery<Result<PagedResult<ApiKeyActivityEntry>>>, IRequireFeature
+{
+    /// <inheritdoc />
+    public string RequiredFeatureName => "Integrations.Enabled";
+}
 
 /// <summary>
 /// Represents the GetApiKeyActivityQueryHandler type.

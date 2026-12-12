@@ -13,4 +13,9 @@
 /// Represents the GetComplianceReportsQuery type.
 /// </summary>
 public sealed record GetComplianceReportsQuery(Guid? TenantId, int Page = 1, int PageSize = 20)
-    : IQuery<Result<object>>;
+    : IQuery<Result<object>>,
+        IRequireFeature
+{
+    /// <inheritdoc />
+    public string RequiredFeatureName => "Compliance.Enabled";
+}

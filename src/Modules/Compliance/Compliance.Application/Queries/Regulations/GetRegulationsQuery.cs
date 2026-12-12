@@ -8,4 +8,10 @@ namespace Compliance.Application.Queries.Regulations;
 /// Query criteria record used to fetch records for get regulations query.
 /// Capsulates parameters passed from the controller layer down to mediator handlers.
 /// </summary>
-public sealed record GetRegulationsQuery : IQuery<Result<List<RegulationProfileResponse>>>;
+public sealed record GetRegulationsQuery
+    : IQuery<Result<List<RegulationProfileResponse>>>,
+        IRequireFeature
+{
+    /// <inheritdoc />
+    public string RequiredFeatureName => "Compliance.Enabled";
+}

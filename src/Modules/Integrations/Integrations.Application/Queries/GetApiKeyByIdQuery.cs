@@ -12,7 +12,12 @@ namespace Integrations.Application.Queries;
 /// Represents the GetApiKeyByIdQuery type.
 /// </summary>
 public record GetApiKeyByIdQuery(string KeyId, Guid TenantId)
-    : IQuery<Result<ApiKeyDetailResponse>>;
+    : IQuery<Result<ApiKeyDetailResponse>>,
+        IRequireFeature
+{
+    /// <inheritdoc />
+    public string RequiredFeatureName => "Integrations.Enabled";
+}
 
 /// <summary>
 /// Represents the GetApiKeyByIdQueryHandler type.

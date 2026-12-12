@@ -16,16 +16,34 @@ namespace CustomFields.Application.OptionSets;
 /// being wrong about which options a field is about to be bound to.
 /// </para>
 /// </summary>
-public sealed record GetOptionSetsQuery : IQuery<Result<IReadOnlyList<OptionSetResponse>>>;
+public sealed record GetOptionSetsQuery
+    : IQuery<Result<IReadOnlyList<OptionSetResponse>>>,
+        IRequireFeature
+{
+    /// <inheritdoc />
+    public string RequiredFeatureName => "CustomFields.Enabled";
+}
 
 /// <summary>One set with its whole version chain.</summary>
 /// <summary>
 /// Represents the GetOptionSetByIdQuery type.
 /// </summary>
-public sealed record GetOptionSetByIdQuery(string Id) : IQuery<Result<OptionSetDetailResponse>>;
+public sealed record GetOptionSetByIdQuery(string Id)
+    : IQuery<Result<OptionSetDetailResponse>>,
+        IRequireFeature
+{
+    /// <inheritdoc />
+    public string RequiredFeatureName => "CustomFields.Enabled";
+}
 
 /// <summary>One version with its full item list.</summary>
 /// <summary>
 /// Represents the GetOptionSetVersionQuery type.
 /// </summary>
-public sealed record GetOptionSetVersionQuery(string Id) : IQuery<Result<OptionSetVersionResponse>>;
+public sealed record GetOptionSetVersionQuery(string Id)
+    : IQuery<Result<OptionSetVersionResponse>>,
+        IRequireFeature
+{
+    /// <inheritdoc />
+    public string RequiredFeatureName => "CustomFields.Enabled";
+}

@@ -13,4 +13,8 @@ public sealed record GetCurrentSubjectConsentQuery(
     Guid SubjectId,
     SubjectType SubjectType,
     Guid TenantId
-) : IQuery<Result<List<ConsentStatusResponse>>>;
+) : IQuery<Result<List<ConsentStatusResponse>>>, IRequireFeature
+{
+    /// <inheritdoc />
+    public string RequiredFeatureName => "Compliance.Enabled";
+}

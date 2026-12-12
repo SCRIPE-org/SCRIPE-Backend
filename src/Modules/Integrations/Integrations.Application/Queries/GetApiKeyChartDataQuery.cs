@@ -13,8 +13,8 @@ namespace Integrations.Application.Queries;
 /// </summary>
 public enum ChartGranularity
 {
-    Hourly,
-    Daily,
+    Hourly = 0,
+    Daily = 1,
 }
 
 /// <summary>
@@ -28,7 +28,11 @@ public record GetApiKeyChartDataQuery(
     DateTime EndDate,
     string? EndpointFilter = null,
     string? StatusCodeGroup = null // "2xx", "3xx", "4xx", "5xx"
-) : IQuery<Result<IReadOnlyList<ApiKeyChartDataPoint>>>;
+) : IQuery<Result<IReadOnlyList<ApiKeyChartDataPoint>>>, IRequireFeature
+{
+    /// <inheritdoc />
+    public string RequiredFeatureName => "Integrations.Enabled";
+}
 
 /// <summary>
 /// Represents the GetApiKeyChartDataQueryHandler type.

@@ -12,7 +12,12 @@ namespace Integrations.Application.Queries;
 /// Represents the GetApiKeysQuery type.
 /// </summary>
 public record GetApiKeysQuery(Guid TenantId, int Page, int PageSize)
-    : IQuery<Result<PagedResult<ApiKeyResponse>>>;
+    : IQuery<Result<PagedResult<ApiKeyResponse>>>,
+        IRequireFeature
+{
+    /// <inheritdoc />
+    public string RequiredFeatureName => "Integrations.Enabled";
+}
 
 /// <summary>
 /// Represents the GetApiKeysQueryHandler type.
