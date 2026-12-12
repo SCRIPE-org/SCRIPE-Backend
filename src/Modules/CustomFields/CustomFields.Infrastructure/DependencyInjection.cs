@@ -122,6 +122,12 @@ public static class DependencyInjection
         services.AddScoped<TenantKeyRewrapJob>();
         services.AddScoped<IAutoRegisteredJob>(sp => sp.GetRequiredService<TenantKeyRewrapJob>());
 
+        // Register prior-value snapshot retention purge job
+        services.AddScoped<FieldValueSnapshotPurgeJob>();
+        services.AddScoped<IAutoRegisteredJob>(sp =>
+            sp.GetRequiredService<FieldValueSnapshotPurgeJob>()
+        );
+
         // Register module in the Module Registry
         services.AddSingleton<IModuleRegistration>(new CustomFieldsModuleRegistration());
 

@@ -12,15 +12,15 @@ using Microsoft.EntityFrameworkCore;
 namespace CustomFields.Application.Queries;
 
 /// <summary>
-/// Handler for ReconcileEntityFieldValuesQuery -- Wave 1 Step 1.3 (design
-/// spec §8, ruling D15), extended in Wave 1 Step 1.4 (rulings D22/D23) with
-/// an optional per-entity-type scope and a full Text/Number/Boolean/Date
-/// scalar-equality comparison. Read-only comparison of CustomFieldValue (old
-/// shape) against EntityFieldValue (new shape).
+/// Handler for ReconcileEntityFieldValuesQuery — read-only comparison of
+/// CustomFieldValue (legacy shape) against EntityFieldValue (versioned shape)
+/// with optional entity-type and tenant scope filtering and full
+/// Text/Number/Boolean/Date/MultiSelect scalar-equality verification.
 /// </summary>
 public sealed class ReconcileEntityFieldValuesQueryHandler
     : IRequestHandler<ReconcileEntityFieldValuesQuery, Result<ReconciliationReport>>
 {
+    private const int MaxReconciliationRows = 50_000;
     private readonly ICustomFieldValueRepository _customFieldValues;
     private readonly IEntityFieldValueRepository _entityFieldValues;
     private readonly IFieldOptionRepository _fieldOptions;
@@ -87,24 +87,23 @@ public sealed class ReconcileEntityFieldValuesQueryHandler
             );
         }
 
-        var sourceValues = await _customFieldValues.AsNoTrackingIgnoreFilters().ToListAsync(ct);
-        var targetValues = await _entityFieldValues.AsNoTrackingIgnoreFilters().ToListAsync(ct);
+        var sourceQuery = _customFieldValues.AsNoTrackingIgnoreFilters().Where(v => !v.IsDeleted);
+        var targetQuery = _entityFieldValues.AsNoTrackingIgnoreFilters().Where(v => !v.IsDeleted);
 
         if (request.EntityTypeKey is { } entityTypeKey)
         {
-            sourceValues = sourceValues.Where(v => v.EntityTypeKey == entityTypeKey).ToList();
-            targetValues = targetValues.Where(v => v.EntityTypeKey == entityTypeKey).ToList();
+            sourceQuery = sourceQuery.Where(v => v.EntityTypeKey == entityTypeKey);
+            targetQuery = targetQuery.Where(v => v.EntityTypeKey == entityTypeKey);
         }
 
         if (request.TenantId is { } tenantId)
         {
-            sourceValues = sourceValues
-                .Where(v => v.TenantId == tenantId || v.TenantId == null)
-                .ToList();
-            targetValues = targetValues
-                .Where(v => v.TenantId == tenantId || v.TenantId == null)
-                .ToList();
+            sourceQuery = sourceQuery.Where(v => v.TenantId == tenantId || v.TenantId == null);
+            targetQuery = targetQuery.Where(v => v.TenantId == tenantId || v.TenantId == null);
         }
+
+        var sourceValues = await sourceQuery.Take(MaxReconciliationRows).ToListAsync(ct);
+        var targetValues = await targetQuery.Take(MaxReconciliationRows).ToListAsync(ct);
 
         var targetById = targetValues.ToDictionary(v => v.Id);
 
@@ -130,18 +129,46 @@ public sealed class ReconcileEntityFieldValuesQueryHandler
             unfilteredSourceValueCount - filteredSource.Count;
         var valueTypeByVersionId = versions.ToDictionary(v => v.Id, v => v.ValueType);
 
+        var versionIds = versions.Select(v => v.Id).Distinct().ToList();
+        var optionsQuery = _fieldOptions.AsNoTrackingIgnoreFilters().Where(o => !o.IsDeleted);
+        if (versionIds.Count > 0)
+        {
+            optionsQuery = optionsQuery.Where(o => versionIds.Contains(o.FieldVersionId));
+        }
+        else if (request.TenantId is { } optTenantId)
+        {
+            optionsQuery = optionsQuery.Where(o => o.TenantId == optTenantId || o.TenantId == null);
+        }
+
         var targetOptionLabels = (
-            await _fieldOptions.AsNoTrackingIgnoreFilters().ToListAsync(ct)
+            await optionsQuery.Take(MaxReconciliationRows).ToListAsync(ct)
         ).ToDictionary(o => o.Id, o => o.LabelEn);
 
+        var targetEntityValueIds = targetById.Keys.ToList();
+        var childOptionsQuery = _entityFieldValueOptions
+            .AsNoTrackingIgnoreFilters()
+            .Where(o => !o.IsDeleted);
+        if (targetEntityValueIds.Count > 0)
+        {
+            childOptionsQuery = childOptionsQuery.Where(o =>
+                targetEntityValueIds.Contains(o.EntityFieldValueId)
+            );
+        }
+        else if (request.TenantId is { } childTenantId)
+        {
+            childOptionsQuery = childOptionsQuery.Where(o =>
+                o.TenantId == childTenantId || o.TenantId == null
+            );
+        }
+
         var childOptionsByParentId = (
-            await _entityFieldValueOptions.AsNoTrackingIgnoreFilters().ToListAsync(ct)
+            await childOptionsQuery.Take(MaxReconciliationRows).ToListAsync(ct)
         )
             .GroupBy(o => o.EntityFieldValueId)
             .ToDictionary(g => g.Key, g => g.OrderBy(o => o.SortOrder).ToList());
 
         var comparison = _comparisonEngine.Compare(
-            sourceValues,
+            filteredSource,
             targetById,
             valueTypeByVersionId,
             targetOptionLabels,

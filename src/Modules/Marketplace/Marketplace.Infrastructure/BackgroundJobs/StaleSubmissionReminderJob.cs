@@ -35,7 +35,7 @@ public class StaleSubmissionReminderJob(
     {
         var cutoffDate = DateTime.UtcNow.AddDays(-SlaThresholdDays);
 
-        var staleSubmissions = await context
+        var rawSubmissions = await context
             .AppSubmissions.Where(s => s.Status == SubmissionStatus.Submitted)
             .Where(s => !s.IsDeleted)
             .Where(s => s.CreatedAt <= cutoffDate)
@@ -47,9 +47,20 @@ public class StaleSubmissionReminderJob(
                     ? s.AppListing.DeveloperProfile.DeveloperName
                     : "Unknown",
                 s.CreatedAt,
-                DaysStale = EF.Functions.DateDiffDay(s.CreatedAt, DateTime.UtcNow),
             })
             .ToListAsync(ct);
+
+        var now = DateTime.UtcNow;
+        var staleSubmissions = rawSubmissions
+            .Select(s => new
+            {
+                s.Id,
+                s.AppName,
+                s.DeveloperName,
+                s.CreatedAt,
+                DaysStale = (int)(now - s.CreatedAt).TotalDays,
+            })
+            .ToList();
 
         if (staleSubmissions.Count > 0)
         {
