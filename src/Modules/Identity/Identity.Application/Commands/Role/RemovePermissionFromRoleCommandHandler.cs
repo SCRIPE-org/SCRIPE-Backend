@@ -172,6 +172,12 @@ public sealed class RemovePermissionFromRoleCommandHandler
         // Invalidate cache for all admins with this role
         _permissionCache.InvalidateByRole(roleId);
 
+        await WorkspaceEntryPolicySecurityHelper.BumpRoleNavigationCacheAsync(
+            _navCacheStampService,
+            role.TenantId,
+            ct
+        );
+
         if (_cacheService is not null)
         {
             var rolesPrefix = Core.Application.Caching.TenantCacheScope.BuildScopedPrefix(
@@ -190,12 +196,6 @@ public sealed class RemovePermissionFromRoleCommandHandler
                 await _cacheService.RemoveByPrefixAsync("Permissions:", ct);
             }
         }
-
-        await WorkspaceEntryPolicySecurityHelper.BumpRoleNavigationCacheAsync(
-            _navCacheStampService,
-            role.TenantId,
-            ct
-        );
 
         return Result.Success();
     }

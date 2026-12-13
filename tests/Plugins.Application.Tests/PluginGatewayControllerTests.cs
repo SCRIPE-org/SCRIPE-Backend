@@ -112,4 +112,37 @@ public sealed class PluginGatewayControllerTests
             .Received(1)
             .ForwardAsync(Arg.Any<PluginApiRequest>(), Arg.Any<CancellationToken>());
     }
+
+    [Fact]
+    public async Task Forward_WhenPluginReturns400_PreservesHttp400StatusCode()
+    {
+        var tenantId = Guid.NewGuid();
+        var currentUser = Substitute.For<ICurrentUser>();
+        currentUser.EffectiveTenantId.Returns(tenantId);
+
+        var featureChecker = Substitute.For<IFeatureChecker>();
+        featureChecker
+            .IsEnabledAsync(tenantId, "Plugins.Enabled", Arg.Any<CancellationToken>())
+            .Returns(true);
+
+        var gateway = Substitute.For<IPluginGateway>();
+        gateway
+            .ForwardAsync(Arg.Any<PluginApiRequest>(), Arg.Any<CancellationToken>())
+            .Returns(new PluginApiResponse(400, null, false, "Upstream bad request"));
+
+        var controller = BuildController(gateway, currentUser, featureChecker);
+        controller.ControllerContext = new ControllerContext
+        {
+            HttpContext = new DefaultHttpContext(),
+        };
+
+        var result = await controller.Forward(
+            "encrypted-installation-id",
+            "some/path",
+            CancellationToken.None
+        );
+
+        var objectResult = result.Should().BeAssignableToAndWhich<ObjectResult>().Subject;
+        objectResult.StatusCode.Should().Be(StatusCodes.Status400BadRequest);
+    }
 }

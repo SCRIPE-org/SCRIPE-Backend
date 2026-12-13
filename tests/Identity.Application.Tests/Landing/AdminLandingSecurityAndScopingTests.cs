@@ -1311,11 +1311,40 @@ public sealed class AdminLandingSecurityAndScopingTests
         await distCache
             .Received(1)
             .SetAsync(
-                $"Tenant:hierarchy:active:{tenantId:N}",
+                Arg.Is<string>(k =>
+                    k.StartsWith("Tenant:hierarchy:active:", StringComparison.Ordinal)
+                    && k.EndsWith($":{tenantId:N}", StringComparison.Ordinal)
+                ),
                 Arg.Any<object>(),
                 Arg.Any<TimeSpan?>(),
                 Arg.Any<CancellationToken>()
             );
+    }
+
+    [Fact]
+    public async Task TenantHierarchyService_FallsBackToRepositoryOnDistributedCacheFailure_AndInvalidatesOnActivityBump()
+    {
+        using var memCache = new MemoryCache(new MemoryCacheOptions());
+        var invalidator = new StaticNavigationCatalogInvalidator();
+        var failingCache = Substitute.For<ICacheService>();
+        var tenantId = Guid.NewGuid();
+        var tenantRepo = Substitute.For<ITenantRepository>();
+
+        failingCache
+            .GetAsync<object>(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns<object?>(_ => throw new InvalidOperationException("Redis unavailable"));
+        tenantRepo.IsActiveTenantAsync(tenantId, Arg.Any<CancellationToken>()).Returns(true, false);
+
+        var svc = new TenantHierarchyService(tenantRepo, memCache, invalidator, failingCache);
+
+        // Redis outage does not fail tenant drill-down while repository is healthy
+        (await svc.IsDescendantOrSameAsync(tenantId, tenantId)).Should().BeTrue();
+
+        // When a local invalidation occurs, TenantActivityVersion advances so a new distributed cache
+        // version prefix is consulted immediately instead of returning a warm stale active decision.
+        invalidator.InvalidateTenantActivity();
+        (await svc.IsDescendantOrSameAsync(tenantId, tenantId)).Should().BeFalse();
+        await tenantRepo.Received(2).IsActiveTenantAsync(tenantId, Arg.Any<CancellationToken>());
     }
 
     [Fact]

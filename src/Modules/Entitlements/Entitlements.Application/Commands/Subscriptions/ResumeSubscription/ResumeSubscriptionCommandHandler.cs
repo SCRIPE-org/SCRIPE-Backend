@@ -247,6 +247,9 @@ public sealed class ResumeSubscriptionCommandHandler
                     originalSub.DowngradedFromType = null;
                     originalSub.DowngradedFromEndDate = null;
 
+                    // Explicitly mark modified so retried execution-strategy replays after rollback still persist revival.
+                    _subscriptionRepo.Update(originalSub);
+
                     effectiveRestoredSub = originalSub;
                 }
                 else

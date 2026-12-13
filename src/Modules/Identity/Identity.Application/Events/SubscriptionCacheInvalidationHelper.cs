@@ -20,6 +20,18 @@ internal static class SubscriptionCacheInvalidationHelper
     {
         staticCatalogInvalidator?.InvalidateTenantActivity();
 
+        if (navCacheStampService is not null)
+        {
+            await navCacheStampService.BumpTenantAsync(tenantId, ct);
+            if (descendantIds is not null)
+            {
+                foreach (var childId in descendantIds)
+                {
+                    await navCacheStampService.BumpTenantAsync(childId, ct);
+                }
+            }
+        }
+
         if (cacheService is not null)
         {
             await cacheService.RemoveByPrefixAsync(
@@ -33,18 +45,6 @@ internal static class SubscriptionCacheInvalidationHelper
             await cacheService.RemoveByPrefixAsync("Roles:", ct);
             await cacheService.RemoveByPrefixAsync("Permissions:", ct);
             await cacheService.RemoveByPrefixAsync("Tenant:", ct);
-        }
-
-        if (navCacheStampService is not null)
-        {
-            await navCacheStampService.BumpTenantAsync(tenantId, ct);
-            if (descendantIds is not null)
-            {
-                foreach (var childId in descendantIds)
-                {
-                    await navCacheStampService.BumpTenantAsync(childId, ct);
-                }
-            }
         }
     }
 }

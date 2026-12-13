@@ -274,6 +274,8 @@ public sealed partial class AssignPermissionsToRoleCommandHandler
         // They'll get fresh permissions on their next request
         _permissionCache.InvalidateByRole(roleId.Value);
 
+        await BumpRoleNavigationCacheAfterPermissionChangeAsync(role.TenantId, ct);
+
         // Explicitly invalidate query cache for role detail / permissions
         // This ensures the next GET request returns fresh data
         var rolesPrefix = TenantCacheScope.BuildScopedPrefix(role.TenantId, "Roles:");
@@ -286,7 +288,6 @@ public sealed partial class AssignPermissionsToRoleCommandHandler
             await _cacheService.RemoveByPrefixAsync("Roles:", ct);
             await _cacheService.RemoveByPrefixAsync("Permissions:", ct);
         }
-        await BumpRoleNavigationCacheAfterPermissionChangeAsync(role.TenantId, ct);
 
         return true;
     }

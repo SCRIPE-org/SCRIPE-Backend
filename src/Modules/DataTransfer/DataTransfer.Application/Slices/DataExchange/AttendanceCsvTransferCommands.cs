@@ -22,6 +22,9 @@ public sealed record AttendanceCsvImportOutcome(
 );
 
 /// <summary>Runs upload inspection and DataTransfer dry-run validation for attendance CSV content.</summary>
+[NaturallyIdempotent(
+    "Read-only dry-run attendance CSV validation; performs no database mutations."
+)]
 public sealed record RunAttendanceCsvDryRunCommand(
     string CsvContent,
     string DefaultTimezone = "UTC",

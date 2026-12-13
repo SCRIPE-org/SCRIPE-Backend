@@ -25,6 +25,12 @@ public interface IStaticNavigationCatalogInvalidator
 
     /// <summary>Evicts cached tenant active-status entries.</summary>
     void InvalidateTenantActivity();
+
+    /// <summary>
+    /// Monotonic local invalidation version bumped whenever <see cref="InvalidateTenantActivity"/>
+    /// is invoked so distributed cache keys can bypass stale entries immediately before prefix sweeps finish.
+    /// </summary>
+    long TenantActivityVersion => 0;
 }
 
 /// <summary>
@@ -38,6 +44,7 @@ public sealed class StaticNavigationCatalogInvalidator
     private CancellationTokenSource _workspacesCts = new();
     private CancellationTokenSource _menuItemsCts = new();
     private CancellationTokenSource _tenantActivityCts = new();
+    private long _tenantActivityVersion;
 
     /// <inheritdoc />
     public IChangeToken GetWorkspacesChangeToken()
@@ -73,7 +80,14 @@ public sealed class StaticNavigationCatalogInvalidator
     public void InvalidateMenuItems() => RotateSource(ref _menuItemsCts);
 
     /// <inheritdoc />
-    public void InvalidateTenantActivity() => RotateSource(ref _tenantActivityCts);
+    public long TenantActivityVersion => Interlocked.Read(ref _tenantActivityVersion);
+
+    /// <inheritdoc />
+    public void InvalidateTenantActivity()
+    {
+        Interlocked.Increment(ref _tenantActivityVersion);
+        RotateSource(ref _tenantActivityCts);
+    }
 
     private void RotateSource(ref CancellationTokenSource source)
     {

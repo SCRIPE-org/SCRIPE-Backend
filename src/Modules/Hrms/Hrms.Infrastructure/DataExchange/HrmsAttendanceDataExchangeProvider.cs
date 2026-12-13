@@ -5,6 +5,7 @@ using Hrms.Application.Services;
 using Hrms.Domain.Entities;
 using Hrms.Domain.Enums;
 using Hrms.Infrastructure.Persistence;
+using Microsoft.Extensions.Logging;
 
 namespace Hrms.Infrastructure.DataExchange;
 
@@ -20,7 +21,8 @@ public sealed partial class HrmsAttendanceDataExchangeProvider(
     IOperationalScopeAccessResolver? scopeResolver = null,
     IIdEncryptionService? idEncryption = null,
     IRestrictedFieldsResolver? restrictedFieldsResolver = null,
-    ICacheService? cacheService = null
+    ICacheService? cacheService = null,
+    ILogger<HrmsAttendanceDataExchangeProvider>? logger = null
 ) : IEntityDataExchangeProvider
 {
     private const string AttendanceResource = "attendance-records";
@@ -464,7 +466,18 @@ public sealed partial class HrmsAttendanceDataExchangeProvider(
 
         if (cacheService is not null && allOutcomes.Any(o => o.Success))
         {
-            await cacheService.RemoveByPrefixAsync("Attendance:", context.CancellationToken);
+            try
+            {
+                await cacheService.RemoveByPrefixAsync("Attendance:", context.CancellationToken);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                // Attendance batches are already committed; do not discard chunk outcomes on partial Redis primary outage.
+                logger?.LogWarning(
+                    ex,
+                    "Best-effort Attendance cache prefix invalidation failed after persisting imported attendance rows."
+                );
+            }
         }
 
         return new DataExchangeChunkResult(allOutcomes, totalCreated);

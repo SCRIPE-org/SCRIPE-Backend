@@ -70,14 +70,27 @@ public sealed class FeatureCheckBehavior<TRequest, TResponse>
         }
 
         // Authenticated Platform Admins (no home tenant and not operating under standing membership)
-        // may run platform-level identity-provider management commands even while X-Tenant-Context
-        // points to a target tenant. PBAC (identity_providers.*) is still enforced at the controller.
-        if (
+        // may run platform-level identity-provider commands even while X-Tenant-Context points to a
+        // target tenant (PBAC is still enforced at the controller). For Integrations.Enabled, only
+        // tenant-less platform catalog reads/operations (TenantId == null) bypass edition gating;
+        // tenant-scoped Integrations writes/reads under X-Tenant-Context still enforce edition flags.
+        var isPlatformAdminContext =
             !_currentUser.ClaimTenantId.HasValue
             && !_currentUser.IsMembershipContext
             && _currentUser.IsAuthenticated
-            && _currentUser.IsAdmin
-            && IsPlatformLevelFeature(featureRequest.RequiredFeatureName)
+            && _currentUser.IsAdmin;
+        if (
+            isPlatformAdminContext
+            && (
+                IsPlatformLevelFeature(featureRequest.RequiredFeatureName)
+                || (
+                    !_currentUser.TenantId.HasValue
+                    && featureRequest.RequiredFeatureName.StartsWith(
+                        "Integrations.Enabled",
+                        StringComparison.OrdinalIgnoreCase
+                    )
+                )
+            )
         )
         {
             return await next();
@@ -132,11 +145,7 @@ public sealed class FeatureCheckBehavior<TRequest, TResponse>
     /// Feature gates that describe platform-level (tenant-independent) capabilities which a Platform Admin
     /// may exercise without a tenant context.
     /// </summary>
-    private static readonly string[] PlatformLevelFeaturePrefixes =
-    [
-        "Identity.IdentityProviders",
-        "Integrations.Enabled",
-    ];
+    private static readonly string[] PlatformLevelFeaturePrefixes = ["Identity.IdentityProviders"];
 
     private static bool IsPlatformLevelFeature(string? featureName) =>
         !string.IsNullOrEmpty(featureName)

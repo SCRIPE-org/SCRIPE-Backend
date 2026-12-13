@@ -115,6 +115,12 @@ public sealed partial class CreateRoleCommandHandler
 
         _permissionCache?.InvalidateByRole(createdRoleId);
 
+        await WorkspaceEntryPolicySecurityHelper.BumpRoleNavigationCacheAsync(
+            _navCacheStampService,
+            tenantId,
+            ct
+        );
+
         if (_cacheService is not null)
         {
             var rolesPrefix = Core.Application.Caching.TenantCacheScope.BuildScopedPrefix(
@@ -128,12 +134,6 @@ public sealed partial class CreateRoleCommandHandler
             await _cacheService.RemoveByPrefixAsync(rolesPrefix, ct);
             await _cacheService.RemoveByPrefixAsync(permissionsPrefix, ct);
         }
-
-        await WorkspaceEntryPolicySecurityHelper.BumpRoleNavigationCacheAsync(
-            _navCacheStampService,
-            tenantId,
-            ct
-        );
 
         if (_roleAuditService is not null && _currentUser.Id is Guid actorId)
         {

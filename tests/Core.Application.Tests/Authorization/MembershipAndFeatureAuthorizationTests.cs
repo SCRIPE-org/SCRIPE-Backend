@@ -585,6 +585,42 @@ public sealed class MembershipAndFeatureAuthorizationTests
         )
             .IsFailure.Should()
             .BeTrue();
+
+        // Integrations.Enabled is gated when Platform Admin targets a tenant via X-Tenant-Context
+        featureChecker
+            .IsEnabledAsync(targetTenantId, "Integrations.Enabled", Arg.Any<CancellationToken>())
+            .Returns(false);
+        (
+            await drillBehavior.Handle(
+                new MockFeatureRequest("Integrations.Enabled"),
+                () => Task.FromResult(Result.Success()),
+                CancellationToken.None
+            )
+        )
+            .IsFailure.Should()
+            .BeTrue();
+
+        // Integrations.Enabled bypasses when the same Platform Admin operates without a tenant context
+        var tenantlessAdmin = Substitute.For<ICurrentUser>();
+        tenantlessAdmin.TenantId.Returns((Guid?)null);
+        tenantlessAdmin.ClaimTenantId.Returns((Guid?)null);
+        tenantlessAdmin.IsMembershipContext.Returns(false);
+        tenantlessAdmin.IsAuthenticated.Returns(true);
+        tenantlessAdmin.IsAdmin.Returns(true);
+        var platformBehavior = new FeatureCheckBehavior<MockFeatureRequest, Result>(
+            featureChecker,
+            tenantlessAdmin,
+            localizer
+        );
+        (
+            await platformBehavior.Handle(
+                new MockFeatureRequest("Integrations.Enabled"),
+                () => Task.FromResult(Result.Success()),
+                CancellationToken.None
+            )
+        )
+            .IsSuccess.Should()
+            .BeTrue();
     }
 
     [Fact]
