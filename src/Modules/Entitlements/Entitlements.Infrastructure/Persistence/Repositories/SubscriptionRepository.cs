@@ -632,4 +632,14 @@ public class SubscriptionRepository : Repository<TenantSubscription, Guid>, ISub
             )
             .ToListAsync(ct);
     }
+
+    /// <inheritdoc />
+    public void Detach(TenantSubscription entity)
+    {
+        var entry = Context.Entry(entity);
+        if (entry.State != EntityState.Detached)
+        {
+            entry.State = EntityState.Detached;
+        }
+    }
 }

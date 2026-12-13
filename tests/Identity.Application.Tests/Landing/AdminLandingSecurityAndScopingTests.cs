@@ -1322,7 +1322,7 @@ public sealed class AdminLandingSecurityAndScopingTests
     }
 
     [Fact]
-    public async Task TenantHierarchyService_FallsBackToRepositoryOnDistributedCacheFailure_AndInvalidatesOnActivityBump()
+    public async Task TenantHierarchyService_FallsBackToRepositoryOnDistributedCacheFailure()
     {
         using var memCache = new MemoryCache(new MemoryCacheOptions());
         var invalidator = new StaticNavigationCatalogInvalidator();
@@ -1333,18 +1333,127 @@ public sealed class AdminLandingSecurityAndScopingTests
         failingCache
             .GetAsync<object>(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns<object?>(_ => throw new InvalidOperationException("Redis unavailable"));
-        tenantRepo.IsActiveTenantAsync(tenantId, Arg.Any<CancellationToken>()).Returns(true, false);
+        tenantRepo.IsActiveTenantAsync(tenantId, Arg.Any<CancellationToken>()).Returns(true);
 
         var svc = new TenantHierarchyService(tenantRepo, memCache, invalidator, failingCache);
 
         // Redis outage does not fail tenant drill-down while repository is healthy
         (await svc.IsDescendantOrSameAsync(tenantId, tenantId)).Should().BeTrue();
+        await tenantRepo.Received(1).IsActiveTenantAsync(tenantId, Arg.Any<CancellationToken>());
+    }
 
-        // When a local invalidation occurs, TenantActivityVersion advances so a new distributed cache
-        // version prefix is consulted immediately instead of returning a warm stale active decision.
+    [Fact]
+    public async Task TenantHierarchyService_InvalidatesWarmDistributedCacheEntryImmediatelyOnLocalActivityBump()
+    {
+        using var memCache = new MemoryCache(new MemoryCacheOptions());
+        var invalidator = new StaticNavigationCatalogInvalidator();
+        var cachingStub = new WarmDictionaryCacheStub();
+        var tenantId = Guid.NewGuid();
+        var tenantRepo = Substitute.For<ITenantRepository>();
+        tenantRepo.IsActiveTenantAsync(tenantId, Arg.Any<CancellationToken>()).Returns(true, false);
+
+        var svc = new TenantHierarchyService(tenantRepo, memCache, invalidator, cachingStub);
+
+        // First call warms distributed cache with active = true
+        (await svc.IsDescendantOrSameAsync(tenantId, tenantId)).Should().BeTrue();
+        // Second call hits warm distributed cache without querying repo again (still returns true)
+        (await svc.IsDescendantOrSameAsync(tenantId, tenantId)).Should().BeTrue();
+        await tenantRepo.Received(1).IsActiveTenantAsync(tenantId, Arg.Any<CancellationToken>());
+
+        // Local activity invalidation rotates TenantActivityStamp so the warm entry is bypassed immediately
         invalidator.InvalidateTenantActivity();
         (await svc.IsDescendantOrSameAsync(tenantId, tenantId)).Should().BeFalse();
         await tenantRepo.Received(2).IsActiveTenantAsync(tenantId, Arg.Any<CancellationToken>());
+        cachingStub.EntryCount.Should().BeGreaterThanOrEqualTo(2);
+    }
+
+    private sealed class WarmDictionaryCacheStub : ICacheService
+    {
+        private readonly System.Collections.Concurrent.ConcurrentDictionary<
+            string,
+            object?
+        > _store = new();
+        public int EntryCount => _store.Count;
+
+        public Task<T?> GetAsync<T>(string key, CancellationToken ct = default)
+            where T : class =>
+            Task.FromResult(_store.TryGetValue(key, out var val) ? val as T : null);
+
+        public Task SetAsync<T>(
+            string key,
+            T value,
+            TimeSpan? expiration = null,
+            CancellationToken ct = default
+        )
+            where T : class
+        {
+            _store[key] = value;
+            return Task.CompletedTask;
+        }
+
+        public Task<bool> TryAddAsync<T>(
+            string key,
+            T value,
+            TimeSpan? expiration = null,
+            CancellationToken ct = default
+        )
+            where T : class => Task.FromResult(_store.TryAdd(key, value));
+
+        public Task<long> SetMaxAsync(
+            string key,
+            long value,
+            TimeSpan? expiration = null,
+            CancellationToken ct = default
+        )
+        {
+            var next =
+                _store.TryGetValue(key, out var cur) && cur is long l ? Math.Max(l, value) : value;
+            _store[key] = next;
+            return Task.FromResult(next);
+        }
+
+        public Task<long?> GetLongAsync(string key, CancellationToken ct = default) =>
+            Task.FromResult(
+                _store.TryGetValue(key, out var val) && val is long l ? (long?)l : null
+            );
+
+        public Task RemoveAsync(string key, CancellationToken ct = default)
+        {
+            _store.TryRemove(key, out _);
+            return Task.CompletedTask;
+        }
+
+        public Task RemoveByPrefixAsync(string prefix, CancellationToken ct = default)
+        {
+            foreach (
+                var key in _store
+                    .Keys.Where(k => k.StartsWith(prefix, StringComparison.Ordinal))
+                    .ToList()
+            )
+            {
+                _store.TryRemove(key, out _);
+            }
+
+            return Task.CompletedTask;
+        }
+
+        public Task<bool> ExistsAsync(string key, CancellationToken ct = default) =>
+            Task.FromResult(_store.ContainsKey(key));
+
+        public async Task<T> GetOrCreateAsync<T>(
+            string key,
+            Func<Task<T>> factory,
+            TimeSpan? expiration = null,
+            CancellationToken ct = default
+        )
+            where T : class
+        {
+            if (_store.TryGetValue(key, out var existing) && existing is T typed)
+                return typed;
+            var created = await factory();
+            _store[key] = created;
+            return created;
+        }
     }
 
     [Fact]

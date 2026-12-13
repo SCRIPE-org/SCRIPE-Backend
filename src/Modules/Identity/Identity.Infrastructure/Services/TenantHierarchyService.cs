@@ -72,8 +72,8 @@ public class TenantHierarchyService : ITenantHierarchyService
 
     private async Task<bool> IsActiveTenantCachedAsync(Guid tenantId, CancellationToken ct)
     {
-        var activityVersion = _catalogInvalidator?.TenantActivityVersion ?? 0;
-        var distKey = $"Tenant:hierarchy:active:v{activityVersion}:{tenantId:N}";
+        var activityStamp = _catalogInvalidator?.TenantActivityStamp ?? "0";
+        var distKey = $"Tenant:hierarchy:active:{activityStamp}:{tenantId:N}";
         var (distHit, distCached) = await TryGetDistributedAsync<CachedBoolEntry>(distKey, ct);
         if (distHit && distCached is not null)
             return distCached.Value;
@@ -102,8 +102,8 @@ public class TenantHierarchyService : ITenantHierarchyService
     /// <inheritdoc />
     public async Task<string?> GetHierarchyPathAsync(Guid tenantId, CancellationToken ct = default)
     {
-        var activityVersion = _catalogInvalidator?.TenantActivityVersion ?? 0;
-        var distKey = $"Tenant:hierarchy:path:v{activityVersion}:{tenantId:N}";
+        var activityStamp = _catalogInvalidator?.TenantActivityStamp ?? "0";
+        var distKey = $"Tenant:hierarchy:path:{activityStamp}:{tenantId:N}";
         var (distHit, distCached) = await TryGetDistributedAsync<CachedStringEntry>(distKey, ct);
         if (distHit && distCached is not null)
             return distCached.Value;
@@ -147,8 +147,8 @@ public class TenantHierarchyService : ITenantHierarchyService
         CancellationToken ct = default
     )
     {
-        var activityVersion = _catalogInvalidator?.TenantActivityVersion ?? 0;
-        var distKey = $"Tenant:hierarchy:descendants:v{activityVersion}:{parentTenantId:N}";
+        var activityStamp = _catalogInvalidator?.TenantActivityStamp ?? "0";
+        var distKey = $"Tenant:hierarchy:descendants:{activityStamp}:{parentTenantId:N}";
         var (distHit, distCached) = await TryGetDistributedAsync<CachedGuidListEntry>(distKey, ct);
         if (distHit && distCached is not null)
             return distCached.Values;
@@ -191,8 +191,8 @@ public class TenantHierarchyService : ITenantHierarchyService
     /// <inheritdoc />
     public async Task<Guid?> GetParentTenantIdAsync(Guid tenantId, CancellationToken ct = default)
     {
-        var activityVersion = _catalogInvalidator?.TenantActivityVersion ?? 0;
-        var distKey = $"Tenant:hierarchy:parent:v{activityVersion}:{tenantId:N}";
+        var activityStamp = _catalogInvalidator?.TenantActivityStamp ?? "0";
+        var distKey = $"Tenant:hierarchy:parent:{activityStamp}:{tenantId:N}";
         var (distHit, distCached) = await TryGetDistributedAsync<CachedNullableGuidEntry>(
             distKey,
             ct

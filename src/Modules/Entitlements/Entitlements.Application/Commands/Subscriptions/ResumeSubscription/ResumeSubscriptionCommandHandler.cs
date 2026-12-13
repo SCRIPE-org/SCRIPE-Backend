@@ -195,9 +195,16 @@ public sealed class ResumeSubscriptionCommandHandler
 
         // Cancel the fallback subscription
         TenantSubscription? effectiveRestoredSub = null;
+        TenantSubscription? pendingReplacementSub = null;
         await _unitOfWork.ExecuteInTransactionAsync(
             async innerCt =>
             {
+                if (pendingReplacementSub is not null)
+                {
+                    _subscriptionRepo.Detach(pendingReplacementSub);
+                    pendingReplacementSub = null;
+                }
+
                 var trackedFallback = await _subscriptionRepo.GetByIdAsync(fallbackSub.Id, innerCt);
                 if (trackedFallback != null)
                 {
@@ -310,6 +317,7 @@ public sealed class ResumeSubscriptionCommandHandler
                     }
 
                     await _subscriptionRepo.AddAsync(restoredSub, innerCt);
+                    pendingReplacementSub = restoredSub;
                     effectiveRestoredSub = restoredSub;
                 }
 

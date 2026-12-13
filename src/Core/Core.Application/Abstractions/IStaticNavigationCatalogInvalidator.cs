@@ -31,6 +31,13 @@ public interface IStaticNavigationCatalogInvalidator
     /// is invoked so distributed cache keys can bypass stale entries immediately before prefix sweeps finish.
     /// </summary>
     long TenantActivityVersion => 0;
+
+    /// <summary>
+    /// Process-unique rotating token changed whenever <see cref="InvalidateTenantActivity"/> is invoked,
+    /// preventing cross-replica integer version collisions in shared distributed caches.
+    /// </summary>
+    string TenantActivityStamp =>
+        TenantActivityVersion.ToString(System.Globalization.CultureInfo.InvariantCulture);
 }
 
 /// <summary>
@@ -45,6 +52,7 @@ public sealed class StaticNavigationCatalogInvalidator
     private CancellationTokenSource _menuItemsCts = new();
     private CancellationTokenSource _tenantActivityCts = new();
     private long _tenantActivityVersion;
+    private string _tenantActivityStamp = Guid.NewGuid().ToString("N")[..12];
 
     /// <inheritdoc />
     public IChangeToken GetWorkspacesChangeToken()
@@ -83,9 +91,13 @@ public sealed class StaticNavigationCatalogInvalidator
     public long TenantActivityVersion => Interlocked.Read(ref _tenantActivityVersion);
 
     /// <inheritdoc />
+    public string TenantActivityStamp => Volatile.Read(ref _tenantActivityStamp);
+
+    /// <inheritdoc />
     public void InvalidateTenantActivity()
     {
         Interlocked.Increment(ref _tenantActivityVersion);
+        Volatile.Write(ref _tenantActivityStamp, Guid.NewGuid().ToString("N")[..12]);
         RotateSource(ref _tenantActivityCts);
     }
 
