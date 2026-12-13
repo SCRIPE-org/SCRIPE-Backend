@@ -8,6 +8,8 @@ public enum FinanceUniqueConstraint
 {
     AccountingAccountCode,
     AccountingTreeScope,
+    AccountingPeriodCode,
+    AccountingPeriodFiscalNumber,
     CustomerInvoiceNumber,
     CustomerInvoiceReservation,
     CustomerInvoiceSourceReference,

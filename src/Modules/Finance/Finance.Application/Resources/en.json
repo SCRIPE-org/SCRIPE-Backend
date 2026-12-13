@@ -11,8 +11,19 @@
     "updateSuccess": "{entity} updated successfully",
     "deleteSuccess": "{entity} deleted successfully"
   },
-  "entities": { "accountingAccount": "Accounting account" },
+  "entities": {
+    "accountingAccount": "Accounting account",
+    "accountingPeriod": "Accounting period"
+  },
   "finance": {
+    "periodInvalidFields": "Invalid accounting period fields.",
+    "periodLegalEntityInvalid": "Legal entity not found or inactive.",
+    "periodCodeConflict": "Period code already exists for this legal entity.",
+    "periodFiscalNumberConflict": "Fiscal year and period number already exist for this legal entity.",
+    "periodDateOverlap": "Period date range overlaps an existing period for this legal entity.",
+    "periodNotOpenForEdit": "Only open accounting periods can be edited.",
+    "periodInvalidTransition": "The requested accounting period status transition is not allowed.",
+    "periodChanged": "The accounting period changed. Reload and try again.",
     "accountInvalidFields": "Invalid accounting account fields.",
     "accountLegalEntityInvalid": "Legal entity not found or inactive.",
     "accountParentInvalid": "Invalid parent account.",

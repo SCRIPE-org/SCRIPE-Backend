@@ -115,10 +115,11 @@ internal static class RlsCommercialAndFinanceManifest
             "SignupWelcomeContent"
         );
 
-        // FINANCE (9 domain entities + 3 shared = 12)
+        // FINANCE (10 domain entities + 3 shared = 13)
         builder.Hybrid(
             "Finance",
             "AccountingAccount",
+            "AccountingPeriod",
             "AccountingTreeGuard",
             "CustomerInvoice",
             "CustomerInvoiceAdjustment",

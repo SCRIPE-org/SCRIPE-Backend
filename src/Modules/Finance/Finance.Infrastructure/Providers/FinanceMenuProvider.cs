@@ -74,6 +74,15 @@ public sealed class FinanceMenuProvider : IModuleMenuProvider
                         Resource: "finance.accounts",
                         SortOrder: 4
                     ),
+                    new(
+                        Slug: "finance-periods",
+                        NameEn: "Accounting Periods",
+                        NameAr: "الفترات المحاسبية",
+                        Route: "/finance/periods",
+                        Icon: "CalendarRange",
+                        Resource: "finance.periods",
+                        SortOrder: 5
+                    ),
                 }
             ),
         };

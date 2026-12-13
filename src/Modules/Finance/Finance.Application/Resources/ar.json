@@ -11,8 +11,19 @@
     "updateSuccess": "تم تحديث {entity} بنجاح",
     "deleteSuccess": "تم حذف {entity} بنجاح"
   },
-  "entities": { "accountingAccount": "الحساب المحاسبي" },
+  "entities": {
+    "accountingAccount": "الحساب المحاسبي",
+    "accountingPeriod": "الفترة المحاسبية"
+  },
   "finance": {
+    "periodInvalidFields": "بيانات الفترة المحاسبية غير صالحة.",
+    "periodLegalEntityInvalid": "الكيان القانوني غير موجود أو غير نشط.",
+    "periodCodeConflict": "كود الفترة مستخدم بالفعل لهذا الكيان القانوني.",
+    "periodFiscalNumberConflict": "السنة المالية ورقم الفترة موجودان بالفعل لهذا الكيان القانوني.",
+    "periodDateOverlap": "يتداخل نطاق تاريخ الفترة مع فترة قائمة لهذا الكيان القانوني.",
+    "periodNotOpenForEdit": "يمكن تعديل الفترات المحاسبية المفتوحة فقط.",
+    "periodInvalidTransition": "انتقال حالة الفترة المحاسبية المطلوب غير مسموح به.",
+    "periodChanged": "تغيرت الفترة المحاسبية. أعد التحميل وحاول مجددًا.",
     "accountInvalidFields": "بيانات الحساب المحاسبي غير صالحة.",
     "accountLegalEntityInvalid": "الكيان القانوني غير موجود أو غير نشط.",
     "accountParentInvalid": "الحساب الأب غير صالح.",
