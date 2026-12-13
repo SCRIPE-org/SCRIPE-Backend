@@ -101,6 +101,8 @@
     "unknownSourceEntityType": "The specified source entity type is not registered.",
     "lineAttributionInvalid": "One or more line settlement attributions are invalid.",
     "lineAttributionExceedsBalance": "Line settlement amount exceeds the eligible line balance.",
-    "snapshotReaderUnavailable": "Commercial price snapshot verification is unavailable because CatalogPricing is not deployed."
+    "snapshotReaderUnavailable": "Commercial price snapshot verification is unavailable because CatalogPricing is not deployed.",
+    "invalidDateRange": "Start date cannot be later than end date.",
+    "ledgerEntryNotPosted": "Only posted journal entries can be inspected from the general ledger."
   }
 }

@@ -92,6 +92,15 @@ public sealed class FinanceMenuProvider : IModuleMenuProvider
                         Resource: "finance.journals",
                         SortOrder: 6
                     ),
+                    new(
+                        Slug: "finance-ledger",
+                        NameEn: "General Ledger",
+                        NameAr: "دفتر الأستاذ العام",
+                        Route: "/finance/ledger",
+                        Icon: "BookOpen",
+                        Resource: "finance.ledger",
+                        SortOrder: 7
+                    ),
                 }
             ),
         };

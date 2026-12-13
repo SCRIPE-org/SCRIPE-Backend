@@ -76,7 +76,7 @@ public partial class IdentityDevDataSeeder
             finance.accounts.create finance.accounts.delete finance.accounts.update
             finance.accounts.view finance.journals.approve finance.journals.create
             finance.journals.delete finance.journals.post finance.journals.reverse
-            finance.journals.update finance.journals.view finance.payment-allocations.update finance.payments.create
+            finance.journals.update finance.journals.view finance.ledger.view finance.payment-allocations.update finance.payments.create
             finance.payments.view finance.periods.close finance.periods.create
             finance.periods.lock finance.periods.reopen finance.periods.update
             finance.periods.view finance.receipts.create finance.receivables.create

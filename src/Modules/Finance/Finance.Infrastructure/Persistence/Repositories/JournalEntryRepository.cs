@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Finance.Infrastructure.Persistence.Repositories;
 
 /// <summary>Repository implementation for double-entry journal headers and lines.</summary>
-public class JournalEntryRepository : Repository<JournalEntry, Guid>, IJournalEntryRepository
+public partial class JournalEntryRepository : Repository<JournalEntry, Guid>, IJournalEntryRepository
 {
     public JournalEntryRepository(FinanceDbContext context)
         : base(context) { }

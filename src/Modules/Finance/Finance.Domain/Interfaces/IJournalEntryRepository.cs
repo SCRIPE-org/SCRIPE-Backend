@@ -4,6 +4,34 @@ using Finance.Domain.Entities;
 
 namespace Finance.Domain.Interfaces;
 
+/// <summary>Projected posted journal line used to build dynamic general ledger and trial balance reports.</summary>
+public sealed record PostedJournalLineReadModel(
+    Guid JournalEntryId,
+    Guid JournalLineId,
+    Guid AccountingPeriodId,
+    string PeriodCode,
+    Guid AccountingAccountId,
+    string EntryNumber,
+    DateOnly EntryDate,
+    DateTime? PostedAt,
+    DateTime CreatedAt,
+    string Description,
+    string? LineDescription,
+    string CurrencyCode,
+    string? Reference,
+    string? SourceModule,
+    string? SourceReference,
+    JournalEntryStatus EntryStatus,
+    int LineNumber,
+    Guid? BranchId,
+    Guid? DepartmentId,
+    decimal DebitAmount,
+    decimal CreditAmount
+);
+
+/// <summary>Aggregated debit and credit totals per account prior to a reporting cutoff.</summary>
+public sealed record AccountMovementTotals(Guid AccountingAccountId, decimal TotalDebit, decimal TotalCredit);
+
 /// <summary>Repository contract for double-entry journal headers and lines.</summary>
 public interface IJournalEntryRepository : IRepository<JournalEntry, Guid>
 {
@@ -86,4 +114,27 @@ public interface IJournalEntryRepository : IRepository<JournalEntry, Guid>
 
     /// <summary>Marks all lines of a draft journal entry deleted when deleting the draft header.</summary>
     Task MarkLinesDeletedAsync(Guid tenantId, Guid journalEntryId, CancellationToken ct = default);
+
+    /// <summary>Returns aggregated posted debit/credit totals strictly before <paramref name="beforeDate"/>.</summary>
+    Task<IReadOnlyList<AccountMovementTotals>> GetPostedAccountBalancesBeforeDateAsync(
+        Guid tenantId,
+        Guid legalEntityId,
+        DateOnly beforeDate,
+        Guid? accountingAccountId = null,
+        Guid? branchId = null,
+        Guid? departmentId = null,
+        CancellationToken ct = default
+    );
+
+    /// <summary>Returns chronologically ordered posted/reversed journal lines for ledger and trial balance projections.</summary>
+    Task<IReadOnlyList<PostedJournalLineReadModel>> GetPostedLedgerLinesAsync(
+        Guid tenantId,
+        Guid legalEntityId,
+        Guid? accountingAccountId = null,
+        DateOnly? fromDate = null,
+        DateOnly? toDate = null,
+        Guid? branchId = null,
+        Guid? departmentId = null,
+        CancellationToken ct = default
+    );
 }
