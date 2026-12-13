@@ -33,6 +33,31 @@ public partial class JournalEntryRepository
         ).ToListAsync(ct);
     }
 
+    public async Task<IReadOnlyList<AccountMovementTotals>> GetPostedPeriodAccountTotalsAsync(
+        Guid tenantId,
+        Guid legalEntityId,
+        DateOnly? fromDate,
+        DateOnly? toDate,
+        Guid? branchId = null,
+        Guid? departmentId = null,
+        CancellationToken ct = default
+    )
+    {
+        var entries = PostedEntries(tenantId, legalEntityId, fromDate, toDate, null);
+        var lines = PostedLines(tenantId, legalEntityId, null, branchId, departmentId);
+
+        return await (
+            from line in lines
+            join entry in entries on line.JournalEntryId equals entry.Id
+            group line by line.AccountingAccountId into g
+            select new AccountMovementTotals(
+                g.Key,
+                g.Sum(x => x.DebitAmount),
+                g.Sum(x => x.CreditAmount)
+            )
+        ).ToListAsync(ct);
+    }
+
     public async Task<IReadOnlyList<PostedJournalLineReadModel>> GetPostedLedgerLinesAsync(
         Guid tenantId,
         Guid legalEntityId,

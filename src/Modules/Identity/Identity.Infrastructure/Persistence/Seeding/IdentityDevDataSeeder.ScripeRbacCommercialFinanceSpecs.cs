@@ -80,7 +80,7 @@ public partial class IdentityDevDataSeeder
             finance.payments.view finance.periods.close finance.periods.create
             finance.periods.lock finance.periods.reopen finance.periods.update
             finance.periods.view finance.receipts.create finance.receivables.create
-            finance.receivables.view finance.refunds.approve legal-entities.view
+            finance.receivables.view finance.refunds.approve finance.trial-balance.view legal-entities.view
             notifications.view parties.view party-organizations.view
             party-people.view reservations.view tenant_feature_definitions.create
             tenant_feature_definitions.delete tenant_feature_definitions.update

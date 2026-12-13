@@ -101,6 +101,15 @@ public sealed class FinanceMenuProvider : IModuleMenuProvider
                         Resource: "finance.ledger",
                         SortOrder: 7
                     ),
+                    new(
+                        Slug: "finance-trial-balance",
+                        NameEn: "Trial Balance",
+                        NameAr: "ميزان المراجعة",
+                        Route: "/finance/trial-balance",
+                        Icon: "Scale",
+                        Resource: "finance.trial-balance",
+                        SortOrder: 8
+                    ),
                 }
             ),
         };

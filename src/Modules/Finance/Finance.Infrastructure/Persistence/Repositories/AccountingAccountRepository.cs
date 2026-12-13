@@ -99,5 +99,17 @@ public class AccountingAccountRepository : Repository<AccountingAccount, Guid>, 
 
                   return (items, totalCount);
                   }
+
+      public async Task<IReadOnlyList<AccountingAccount>> GetAllForLegalEntityAsync(
+          Guid tenantId,
+          Guid legalEntityId,
+          CancellationToken ct = default
+      ) =>
+          await AsNoTracking()
+              .Where(new NotDeletedSpec<AccountingAccount>())
+              .Where(e => e.TenantId == tenantId && e.LegalEntityId == legalEntityId)
+              .OrderBy(e => e.Code)
+              .ThenBy(e => e.Id)
+              .ToListAsync(ct);
                   }
 

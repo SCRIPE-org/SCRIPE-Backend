@@ -31,6 +31,7 @@ public sealed class FinancePermissionProvider : IModulePermissionProvider
             new(Resource: "finance.journals", Action: "reverse", DescriptionEn: "Reverse posted journal entries.", DescriptionAr: "عكس القيود المحاسبية المرحلة.", NameEn: "Reverse Journal Entries", NameAr: "عكس القيود المحاسبية", Category: "Finance", RequiredModule: "Finance", RequiredFeature: "Finance.Enabled"),
             new(Resource: "finance.journals", Action: "delete", DescriptionEn: "Delete draft journal entries.", DescriptionAr: "حذف القيود المسودة.", NameEn: "Delete Journal Entries", NameAr: "حذف القيود المحاسبية", Category: "Finance", RequiredModule: "Finance", RequiredFeature: "Finance.Enabled"),
             new(Resource: "finance.ledger", Action: "view", DescriptionEn: "View account general ledger movements and balances derived from posted entries.", DescriptionAr: "عرض حركات وأرصدة دفتر الأستاذ العام المستخرجة من القيود المرحلة.", NameEn: "View General Ledger", NameAr: "عرض دفتر الأستاذ العام", Category: "Finance", RequiredModule: "Finance", RequiredFeature: "Finance.Enabled"),
+            new(Resource: "finance.trial-balance", Action: "view", DescriptionEn: "View balanced trial balance schedules derived from posted entries.", DescriptionAr: "عرض جداول ميزان المراجعة المتوازن المستخرجة من القيود المرحلة.", NameEn: "View Trial Balance", NameAr: "عرض ميزان المراجعة", Category: "Finance", RequiredModule: "Finance", RequiredFeature: "Finance.Enabled"),
             new(
                 Resource: "finance.receivables",
                 Action: "view",

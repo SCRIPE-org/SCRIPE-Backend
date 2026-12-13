@@ -126,6 +126,17 @@ public interface IJournalEntryRepository : IRepository<JournalEntry, Guid>
         CancellationToken ct = default
     );
 
+    /// <summary>Returns aggregated posted debit/credit totals per account within an inclusive date window.</summary>
+    Task<IReadOnlyList<AccountMovementTotals>> GetPostedPeriodAccountTotalsAsync(
+        Guid tenantId,
+        Guid legalEntityId,
+        DateOnly? fromDate,
+        DateOnly? toDate,
+        Guid? branchId = null,
+        Guid? departmentId = null,
+        CancellationToken ct = default
+    );
+
     /// <summary>Returns chronologically ordered posted/reversed journal lines for ledger and trial balance projections.</summary>
     Task<IReadOnlyList<PostedJournalLineReadModel>> GetPostedLedgerLinesAsync(
         Guid tenantId,

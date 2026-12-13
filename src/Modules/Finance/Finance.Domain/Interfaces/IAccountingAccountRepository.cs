@@ -16,6 +16,11 @@ public interface IAccountingAccountRepository : IRepository<AccountingAccount, G
         IReadOnlyCollection<Guid> ids,
         CancellationToken ct = default
     );
+      Task<IReadOnlyList<AccountingAccount>> GetAllForLegalEntityAsync(
+        Guid tenantId,
+        Guid legalEntityId,
+        CancellationToken ct = default
+      );
       Task TouchTreeGuardAsync(Guid tenantId, Guid legalEntityId, CancellationToken ct = default);
       void DiscardTreeGuard(Guid tenantId, Guid legalEntityId);
       /// <summary>
