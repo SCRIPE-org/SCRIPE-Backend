@@ -1,5 +1,6 @@
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
+using Core.Application.Caching;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Abstractions;
@@ -273,11 +274,20 @@ public sealed partial class AssignPermissionsToRoleCommandHandler
         // They'll get fresh permissions on their next request
         _permissionCache.InvalidateByRole(roleId.Value);
 
+        await BumpRoleNavigationCacheAfterPermissionChangeAsync(role.TenantId, ct);
+
         // Explicitly invalidate query cache for role detail / permissions
         // This ensures the next GET request returns fresh data
-        await _cacheService.RemoveByPrefixAsync("Roles:");
-        await _cacheService.RemoveByPrefixAsync("Permissions:");
-        await BumpRoleNavigationCacheAfterPermissionChangeAsync(role.TenantId, ct);
+        var rolesPrefix = TenantCacheScope.BuildScopedPrefix(role.TenantId, "Roles:");
+        var permissionsPrefix = TenantCacheScope.BuildScopedPrefix(role.TenantId, "Permissions:");
+        await _cacheService.RemoveByPrefixAsync(rolesPrefix, ct);
+        await _cacheService.RemoveByPrefixAsync(permissionsPrefix, ct);
+        if (role.TenantId.HasValue)
+        {
+            // Platform-scoped admins (EffectiveTenantId == null) cache tenant role reads under unprefixed keys
+            await _cacheService.RemoveByPrefixAsync("Roles:", ct);
+            await _cacheService.RemoveByPrefixAsync("Permissions:", ct);
+        }
 
         return true;
     }

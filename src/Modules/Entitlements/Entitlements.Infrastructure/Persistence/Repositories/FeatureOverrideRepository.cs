@@ -32,7 +32,8 @@ public class FeatureOverrideRepository
         CancellationToken ct = default
     )
     {
-        var isElevated = _rlsElevation?.CurrentReason
+        var isElevated =
+            _rlsElevation?.CurrentReason
             is RlsElevationReason.PlatformCrossTenant
                 or RlsElevationReason.WebhookIngress
                 or RlsElevationReason.BackgroundJob;
@@ -166,14 +167,33 @@ public class FeatureOverrideRepository
 
         foreach (var ovr in deletedOverrides)
         {
+            if (!ovr.IsDeleted)
+            {
+                await Context.Entry(ovr).ReloadAsync(ct);
+            }
+
             ovr.IsDeleted = false;
             ovr.DeletedAt = null;
+            var ovrEntry = Context.Entry(ovr);
+            ovrEntry.Property(o => o.IsDeleted).IsModified = true;
+            ovrEntry.Property(o => o.DeletedAt).IsModified = true;
 
             // Also restore the linked cost adjustment if it was soft-deleted
-            if (ovr.CostAdjustment != null && ovr.CostAdjustment.IsDeleted)
+            if (ovr.CostAdjustment != null)
             {
-                ovr.CostAdjustment.IsDeleted = false;
-                ovr.CostAdjustment.DeletedAt = null;
+                if (!ovr.CostAdjustment.IsDeleted)
+                {
+                    await Context.Entry(ovr.CostAdjustment).ReloadAsync(ct);
+                }
+
+                if (ovr.CostAdjustment.IsDeleted)
+                {
+                    ovr.CostAdjustment.IsDeleted = false;
+                    ovr.CostAdjustment.DeletedAt = null;
+                    var adjEntry = Context.Entry(ovr.CostAdjustment);
+                    adjEntry.Property(a => a.IsDeleted).IsModified = true;
+                    adjEntry.Property(a => a.DeletedAt).IsModified = true;
+                }
             }
         }
 

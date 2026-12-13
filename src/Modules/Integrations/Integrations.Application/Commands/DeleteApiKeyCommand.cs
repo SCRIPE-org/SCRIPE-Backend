@@ -6,7 +6,7 @@ using Core.Application.Idempotency;
 using Core.Domain.Abstractions;
 using Integrations.Application.Abstractions;
 using Integrations.Domain.Entities;
-using Microsoft.EntityFrameworkCore;
+using Integrations.Domain.Interfaces;
 
 namespace Integrations.Application.Commands;
 
@@ -37,6 +37,7 @@ public sealed class DeleteApiKeyCommandHandler : IRequestHandler<DeleteApiKeyCom
     private readonly IRepository<ApiKeyUsageLog, Guid> _usageLogRepository;
     private readonly IRepository<ApiKeyDailyStats, Guid> _dailyStatsRepository;
     private readonly IRepository<ApiKeyScopeChangeLog, Guid> _scopeChangeLogRepository;
+    private readonly IApiKeyReadRepository _apiKeyReadRepository;
     private readonly IIntegrationsUnitOfWork _unitOfWork;
     private readonly IIdEncryptionService _idEncryption;
 
@@ -45,6 +46,7 @@ public sealed class DeleteApiKeyCommandHandler : IRequestHandler<DeleteApiKeyCom
         IRepository<ApiKeyUsageLog, Guid> usageLogRepository,
         IRepository<ApiKeyDailyStats, Guid> dailyStatsRepository,
         IRepository<ApiKeyScopeChangeLog, Guid> scopeChangeLogRepository,
+        IApiKeyReadRepository apiKeyReadRepository,
         IIntegrationsUnitOfWork unitOfWork,
         IIdEncryptionService idEncryption
     )
@@ -53,6 +55,7 @@ public sealed class DeleteApiKeyCommandHandler : IRequestHandler<DeleteApiKeyCom
         _usageLogRepository = usageLogRepository;
         _dailyStatsRepository = dailyStatsRepository;
         _scopeChangeLogRepository = scopeChangeLogRepository;
+        _apiKeyReadRepository = apiKeyReadRepository;
         _unitOfWork = unitOfWork;
         _idEncryption = idEncryption;
     }
@@ -68,23 +71,14 @@ public sealed class DeleteApiKeyCommandHandler : IRequestHandler<DeleteApiKeyCom
         if (key == null || key.TenantId != request.TenantId)
             return Result.Failure(Error.NotFound("API key not found."));
 
-        // Fetch and delete associated telemetry records using Repository patterns for mockability in tests
-        var logs = await _usageLogRepository
-            .AsQueryable()
-            .Where(l => l.ApiKeyId == keyId)
-            .ToListAsync(ct);
+        // Fetch and delete associated telemetry records through repository abstractions
+        var logs = await _apiKeyReadRepository.GetAllUsageLogsForKeyAsync(keyId, ct);
         _usageLogRepository.DeleteRange(logs);
 
-        var stats = await _dailyStatsRepository
-            .AsQueryable()
-            .Where(s => s.ApiKeyId == keyId)
-            .ToListAsync(ct);
+        var stats = await _apiKeyReadRepository.GetAllDailyStatsForKeyAsync(keyId, ct);
         _dailyStatsRepository.DeleteRange(stats);
 
-        var scopeChanges = await _scopeChangeLogRepository
-            .AsQueryable()
-            .Where(s => s.ApiKeyId == keyId)
-            .ToListAsync(ct);
+        var scopeChanges = await _apiKeyReadRepository.GetAllScopeChangesForKeyAsync(keyId, ct);
         _scopeChangeLogRepository.DeleteRange(scopeChanges);
 
         // Hard-delete the key itself via write repository

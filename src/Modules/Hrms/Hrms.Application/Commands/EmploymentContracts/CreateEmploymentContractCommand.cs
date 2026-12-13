@@ -109,8 +109,8 @@ public sealed class CreateEmploymentContractCommandHandler
         IHrmsUnitOfWork unitOfWork,
         SecureIdMapper ids,
         ICurrentUser currentUser,
-        IServiceProvider serviceProvider,
-        IOperationalScopeAccessResolver? scopeResolver = null
+        IOperationalScopeAccessResolver? scopeResolver = null,
+        IMediaFileOwnershipReader? mediaOwnershipReader = null
     )
     {
         _contractRepository = contractRepository;
@@ -120,12 +120,8 @@ public sealed class CreateEmploymentContractCommandHandler
         _unitOfWork = unitOfWork;
         _ids = ids;
         _currentUser = currentUser;
-        _mediaOwnershipReader =
-            serviceProvider.GetService(typeof(IMediaFileOwnershipReader))
-            as IMediaFileOwnershipReader;
-        _scopeResolver = scopeResolver
-            ?? serviceProvider.GetService(typeof(IOperationalScopeAccessResolver))
-                as IOperationalScopeAccessResolver;
+        _mediaOwnershipReader = mediaOwnershipReader;
+        _scopeResolver = scopeResolver;
     }
 
     public async Task<Result<EmploymentContractResponse>> Handle(

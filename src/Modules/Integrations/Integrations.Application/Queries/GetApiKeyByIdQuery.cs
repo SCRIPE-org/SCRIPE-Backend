@@ -1,10 +1,8 @@
 ﻿using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using Core.Domain.Abstractions;
 using Integrations.Application.DTOs;
-using Integrations.Domain.Entities;
-using Microsoft.EntityFrameworkCore;
+using Integrations.Domain.Interfaces;
 
 namespace Integrations.Application.Queries;
 
@@ -12,7 +10,12 @@ namespace Integrations.Application.Queries;
 /// Represents the GetApiKeyByIdQuery type.
 /// </summary>
 public record GetApiKeyByIdQuery(string KeyId, Guid TenantId)
-    : IQuery<Result<ApiKeyDetailResponse>>;
+    : IQuery<Result<ApiKeyDetailResponse>>,
+        IRequireFeature
+{
+    /// <inheritdoc />
+    public string RequiredFeatureName => "Integrations.Enabled";
+}
 
 /// <summary>
 /// Represents the GetApiKeyByIdQueryHandler type.
@@ -20,11 +23,11 @@ public record GetApiKeyByIdQuery(string KeyId, Guid TenantId)
 public sealed class GetApiKeyByIdQueryHandler
     : IRequestHandler<GetApiKeyByIdQuery, Result<ApiKeyDetailResponse>>
 {
-    private readonly IRepository<ApiKey, Guid> _repository;
+    private readonly IApiKeyReadRepository _repository;
     private readonly IIdEncryptionService _idEncryption;
 
     public GetApiKeyByIdQueryHandler(
-        IRepository<ApiKey, Guid> repository,
+        IApiKeyReadRepository repository,
         IIdEncryptionService idEncryption
     )
     {
@@ -42,10 +45,7 @@ public sealed class GetApiKeyByIdQueryHandler
             return Result.Failure<ApiKeyDetailResponse>(Error.NotFound("API key not found."));
         var keyId = decryptedKeyId.Value;
 
-        var key = await _repository
-            .AsQueryable()
-            .Include(k => k.ScopeChangeLogs)
-            .FirstOrDefaultAsync(k => k.Id == keyId, ct);
+        var key = await _repository.GetByIdWithScopeChangesAsync(keyId, ct);
 
         if (key == null || key.TenantId != request.TenantId)
             return Result.Failure<ApiKeyDetailResponse>(Error.NotFound("API key not found."));

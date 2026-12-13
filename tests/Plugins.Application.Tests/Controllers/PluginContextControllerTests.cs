@@ -1,12 +1,15 @@
 using System.Reflection;
 using API.Controllers.Plugins;
 using AstraFlow.Assertions;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
+using Core.Application.Common;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using NSubstitute;
 using Plugins.Application.Abstractions;
+using Plugins.Application.Queries.GetPluginContext;
 using Plugins.Domain.Entities;
 using Plugins.Domain.Enums;
 using Plugins.Domain.Interfaces;
@@ -84,15 +87,27 @@ public sealed class PluginContextControllerTests
         var caller = FakeCurrentUser.Authenticated().WithId(UserId);
         var featureChecker = Substitute.For<IFeatureChecker>();
         var installationRepo = Substitute.For<IPluginInstallationRepository>();
-        var controller = new PluginContextController(caller, featureChecker, installationRepo);
+        var handler = new GetPluginContextQueryHandler(caller, featureChecker, installationRepo);
 
-        var tenantRes = await controller.GetTenantContext(CancellationToken.None) as ObjectResult;
-        var userRes = await controller.GetUserContext(CancellationToken.None) as ObjectResult;
-        var featuresRes = await controller.GetFeatures(CancellationToken.None) as ObjectResult;
+        var tenantRes = await handler.Handle(
+            new GetPluginContextQuery(PluginContextKind.Tenant),
+            CancellationToken.None
+        );
+        var userRes = await handler.Handle(
+            new GetPluginContextQuery(PluginContextKind.User),
+            CancellationToken.None
+        );
+        var featuresRes = await handler.Handle(
+            new GetPluginContextQuery(PluginContextKind.Features),
+            CancellationToken.None
+        );
 
-        tenantRes?.StatusCode.Should().Be(StatusCodes.Status401Unauthorized);
-        userRes?.StatusCode.Should().Be(StatusCodes.Status401Unauthorized);
-        featuresRes?.StatusCode.Should().Be(StatusCodes.Status401Unauthorized);
+        tenantRes.IsFailure.Should().BeTrue();
+        tenantRes.Error.Type.Should().Be(ErrorType.Unauthorized);
+        userRes.IsFailure.Should().BeTrue();
+        userRes.Error.Type.Should().Be(ErrorType.Unauthorized);
+        featuresRes.IsFailure.Should().BeTrue();
+        featuresRes.Error.Type.Should().Be(ErrorType.Unauthorized);
     }
 
     [Fact]
@@ -104,19 +119,28 @@ public sealed class PluginContextControllerTests
             .IsEnabledAsync(TenantA, "Plugins.Enabled", Arg.Any<CancellationToken>())
             .Returns(false);
 
-        var controller = new PluginContextController(
+        var handler = new GetPluginContextQueryHandler(
             caller,
             featureChecker,
             CreateAuthorizedRepo(TenantA, InstallationId)
         );
 
-        var tenantRes = await controller.GetTenantContext(CancellationToken.None) as ObjectResult;
-        var userRes = await controller.GetUserContext(CancellationToken.None) as ObjectResult;
-        var featuresRes = await controller.GetFeatures(CancellationToken.None) as ObjectResult;
+        var tenantRes = await handler.Handle(
+            new GetPluginContextQuery(PluginContextKind.Tenant),
+            CancellationToken.None
+        );
+        var userRes = await handler.Handle(
+            new GetPluginContextQuery(PluginContextKind.User),
+            CancellationToken.None
+        );
+        var featuresRes = await handler.Handle(
+            new GetPluginContextQuery(PluginContextKind.Features),
+            CancellationToken.None
+        );
 
-        tenantRes?.StatusCode.Should().Be(StatusCodes.Status403Forbidden);
-        userRes?.StatusCode.Should().Be(StatusCodes.Status403Forbidden);
-        featuresRes?.StatusCode.Should().Be(StatusCodes.Status403Forbidden);
+        tenantRes.Error.Type.Should().Be(ErrorType.Forbidden);
+        userRes.Error.Type.Should().Be(ErrorType.Forbidden);
+        featuresRes.Error.Type.Should().Be(ErrorType.Forbidden);
     }
 
     [Fact]
@@ -128,11 +152,18 @@ public sealed class PluginContextControllerTests
             .IsEnabledAsync(TenantA, "Plugins.Enabled", Arg.Any<CancellationToken>())
             .Returns(true);
 
-        var controller = new PluginContextController(
+        var handler = new GetPluginContextQueryHandler(
             caller,
             featureChecker,
             CreateAuthorizedRepo(TenantA, InstallationId)
         );
+        var mediator = Substitute.For<ISender>();
+        mediator
+            .Send(Arg.Any<GetPluginContextQuery>(), Arg.Any<CancellationToken>())
+            .Returns(ci =>
+                handler.Handle(ci.Arg<GetPluginContextQuery>(), ci.Arg<CancellationToken>())
+            );
+        var controller = new PluginContextController(mediator);
 
         var tenantRes = await controller.GetTenantContext(CancellationToken.None);
         var userRes = await controller.GetUserContext(CancellationToken.None);

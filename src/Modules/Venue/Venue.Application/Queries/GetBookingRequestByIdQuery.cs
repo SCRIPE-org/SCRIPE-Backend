@@ -8,11 +8,15 @@ namespace Venue.Application.Queries;
 /// <summary>Get bookingRequest by ID — cached for 10 minutes.</summary>
 public sealed record GetBookingRequestByIdQuery(string Id)
     : IQuery<Result<BookingRequestResponse>>,
-        ICacheable
+        ICacheable,
+        IRequireFeature
 {
     /// <inheritdoc />
     public string CacheKey => $"BookingRequests:{Id}";
 
     /// <inheritdoc />
     public TimeSpan? Expiration => TimeSpan.FromMinutes(10);
+
+    /// <inheritdoc />
+    public string RequiredFeatureName => "Venue.Enabled";
 }

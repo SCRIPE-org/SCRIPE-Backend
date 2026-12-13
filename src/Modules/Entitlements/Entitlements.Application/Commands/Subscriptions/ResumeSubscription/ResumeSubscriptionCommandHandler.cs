@@ -194,123 +194,137 @@ public sealed class ResumeSubscriptionCommandHandler
         };
 
         // Cancel the fallback subscription
-        var trackedFallback = await _subscriptionRepo.GetByIdAsync(fallbackSub.Id, ct);
-        if (trackedFallback != null)
-        {
-            trackedFallback.Status = SubscriptionStatus.Canceled;
-            trackedFallback.EndDate = DateTime.UtcNow;
-        }
-
-        // â”€â”€ UNDELETE soft-deleted overrides before pricing â”€â”€
-        // These were soft-deleted during cancel/suspend fallback and need to be recovered
-        await _overrideRepo.UndeleteByTenantAsync(tenantId, ct);
-
-        // â”€â”€ IMPORTANT: Flush undelete to DB so pricing query sees restored overrides â”€â”€
-        await _unitOfWork.SaveChangesAsync(ct);
-
-        // â”€â”€ Find the original subscription to revive it rather than creating a new one (prevents duplicate revenue KPIs) â”€â”€
-        var allSubs = await _subscriptionRepo.GetAllForTenantAsync(tenantId, ct);
-        var originalSubInfo = allSubs
-            .Where(s =>
-                s.EditionId == originalEdition.Id && s.Status == SubscriptionStatus.Canceled
-            )
-            .OrderByDescending(s => s.DowngradedAt ?? s.EndDate ?? DateTime.MinValue)
-            .FirstOrDefault();
-
-        TenantSubscription? originalSub = null;
-        if (originalSubInfo != null)
-        {
-            originalSub = await _subscriptionRepo.GetByIdAsync(originalSubInfo.Id, ct);
-        }
-
         TenantSubscription? effectiveRestoredSub = null;
-        if (originalSub != null)
-        {
-            // Revive existing subscription
-            originalSub.Status = SubscriptionStatus.Active;
-            originalSub.IsActive = true; // G2: re-activate on restore
-            originalSub.Type = restoreType;
-            originalSub.StartDate = DateTime.UtcNow; // A4: reset start date for new billing period
-            originalSub.EndDate = endDate; // Start a new billing cycle as requested
-            originalSub.ExpiryBehavior = ExpiryBehavior.Fallback;
-
-            originalSub.GracePeriodEndsAt =
-                endDate.HasValue && originalEdition.GracePeriodDays > 0
-                    ? endDate.Value.AddDays(originalEdition.GracePeriodDays)
-                    : null;
-
-            // Clear downgrade tracking
-            originalSub.DowngradedAt = null;
-            originalSub.DowngradedFromEditionId = null;
-            originalSub.DowngradedFromType = null;
-            originalSub.DowngradedFromEndDate = null;
-
-            effectiveRestoredSub = originalSub;
-
-            // We do NOT modify TotalAmount/TotalAmountUsd so that Gross Revenue remains accurate (only collected once).
-            // MRR will inherently remain correct because TotalAmountUsd exists.
-        }
-        else
-        {
-            // â”€â”€ CALCULATE PRICING for the restored edition (fallback if original not found) â”€â”€
-            var restorePricing = await _pricingService.CalculateAsync(
-                originalEdition.Id,
-                fallbackSub.Currency,
-                restoreType,
-                tenantId,
-                ct
-            );
-
-            // Create new subscription on the original edition
-            var restoredSub = new TenantSubscription
+        TenantSubscription? pendingReplacementSub = null;
+        await _unitOfWork.ExecuteInTransactionAsync(
+            async innerCt =>
             {
-                Id = Guid.NewGuid(),
-                TenantId = tenantId,
-                EditionId = originalEdition.Id,
-                Type = restoreType,
-                Status = SubscriptionStatus.Active,
-                StartDate = DateTime.UtcNow,
-                EndDate = endDate,
-                IsActive = true,
-                ExpiryBehavior = ExpiryBehavior.Fallback,
-                GracePeriodEndsAt =
-                    endDate.HasValue && originalEdition.GracePeriodDays > 0
-                        ? endDate.Value.AddDays(originalEdition.GracePeriodDays)
-                        : null,
-                // Pricing
-                Currency = restorePricing.Currency,
-                BaseAmount = restorePricing.BaseAmount,
-                AdjustmentAmount = restorePricing.AdjustmentAmount,
-                TotalAmount = restorePricing.TotalAmount,
-                TotalAmountUsd = restorePricing.TotalAmountUsd,
-                ExchangeRateToUsd = restorePricing.ExchangeRateToUsd,
-                // Preserve Promotion
-                AppliedPromotionId = trackedFallback?.AppliedPromotionId,
-                AppliedPromoCode = trackedFallback?.AppliedPromoCode,
-                AppliedPromotionName = trackedFallback?.AppliedPromotionName,
-                PromotionDiscount = trackedFallback?.PromotionDiscount ?? 0m,
-            };
+                if (pendingReplacementSub is not null)
+                {
+                    _subscriptionRepo.Detach(pendingReplacementSub);
+                    pendingReplacementSub = null;
+                }
 
-            if (restoredSub.PromotionDiscount > 0)
-            {
-                restoredSub.TotalAmount = Math.Max(
-                    0,
-                    restoredSub.TotalAmount - restoredSub.PromotionDiscount
-                );
-                restoredSub.TotalAmountUsd = Math.Max(
-                    0,
-                    Math.Round(
-                        restorePricing.TotalAmountUsd
-                            - (restoredSub.PromotionDiscount * restoredSub.ExchangeRateToUsd),
-                        2
+                var trackedFallback = await _subscriptionRepo.GetByIdAsync(fallbackSub.Id, innerCt);
+                if (trackedFallback != null)
+                {
+                    trackedFallback.Status = SubscriptionStatus.Canceled;
+                    trackedFallback.EndDate = DateTime.UtcNow;
+                    // Explicitly mark modified so retried execution-strategy replays still persist Status = Canceled.
+                    _subscriptionRepo.Update(trackedFallback);
+                }
+
+                // Undelete soft-deleted overrides before pricing
+                await _overrideRepo.UndeleteByTenantAsync(tenantId, innerCt);
+                await _unitOfWork.SaveChangesAsync(innerCt);
+
+                // Find the original subscription to revive it rather than creating a new one
+                var allSubs = await _subscriptionRepo.GetAllForTenantAsync(tenantId, innerCt);
+                var originalSubInfo = allSubs
+                    .Where(s =>
+                        s.EditionId == originalEdition.Id && s.Status == SubscriptionStatus.Canceled
                     )
-                );
-            }
+                    .OrderByDescending(s => s.DowngradedAt ?? s.EndDate ?? DateTime.MinValue)
+                    .FirstOrDefault();
 
-            await _subscriptionRepo.AddAsync(restoredSub, ct);
-            effectiveRestoredSub = restoredSub;
-        }
-        await _unitOfWork.SaveChangesAsync(ct);
+                TenantSubscription? originalSub = null;
+                if (originalSubInfo != null)
+                {
+                    originalSub = await _subscriptionRepo.GetByIdAsync(originalSubInfo.Id, innerCt);
+                }
+
+                if (originalSub != null)
+                {
+                    // Revive existing subscription
+                    originalSub.Status = SubscriptionStatus.Active;
+                    originalSub.IsActive = true;
+                    originalSub.Type = restoreType;
+                    originalSub.StartDate = DateTime.UtcNow;
+                    originalSub.EndDate = endDate;
+                    originalSub.ExpiryBehavior = ExpiryBehavior.Fallback;
+
+                    originalSub.GracePeriodEndsAt =
+                        endDate.HasValue && originalEdition.GracePeriodDays > 0
+                            ? endDate.Value.AddDays(originalEdition.GracePeriodDays)
+                            : null;
+
+                    // Clear downgrade tracking
+                    originalSub.DowngradedAt = null;
+                    originalSub.DowngradedFromEditionId = null;
+                    originalSub.DowngradedFromType = null;
+                    originalSub.DowngradedFromEndDate = null;
+
+                    // Explicitly mark modified so retried execution-strategy replays after rollback still persist revival.
+                    _subscriptionRepo.Update(originalSub);
+
+                    effectiveRestoredSub = originalSub;
+                }
+                else
+                {
+                    var restorePricing = await _pricingService.CalculateAsync(
+                        originalEdition.Id,
+                        fallbackSub.Currency,
+                        restoreType,
+                        tenantId,
+                        innerCt
+                    );
+
+                    // Create new subscription on the original edition
+                    var restoredSub = new TenantSubscription
+                    {
+                        Id = Guid.NewGuid(),
+                        TenantId = tenantId,
+                        EditionId = originalEdition.Id,
+                        Type = restoreType,
+                        Status = SubscriptionStatus.Active,
+                        StartDate = DateTime.UtcNow,
+                        EndDate = endDate,
+                        IsActive = true,
+                        ExpiryBehavior = ExpiryBehavior.Fallback,
+                        GracePeriodEndsAt =
+                            endDate.HasValue && originalEdition.GracePeriodDays > 0
+                                ? endDate.Value.AddDays(originalEdition.GracePeriodDays)
+                                : null,
+                        Currency = restorePricing.Currency,
+                        BaseAmount = restorePricing.BaseAmount,
+                        AdjustmentAmount = restorePricing.AdjustmentAmount,
+                        TotalAmount = restorePricing.TotalAmount,
+                        TotalAmountUsd = restorePricing.TotalAmountUsd,
+                        ExchangeRateToUsd = restorePricing.ExchangeRateToUsd,
+                        AppliedPromotionId = trackedFallback?.AppliedPromotionId,
+                        AppliedPromoCode = trackedFallback?.AppliedPromoCode,
+                        AppliedPromotionName = trackedFallback?.AppliedPromotionName,
+                        PromotionDiscount = trackedFallback?.PromotionDiscount ?? 0m,
+                    };
+
+                    if (restoredSub.PromotionDiscount > 0)
+                    {
+                        restoredSub.TotalAmount = Math.Max(
+                            0,
+                            restoredSub.TotalAmount - restoredSub.PromotionDiscount
+                        );
+                        restoredSub.TotalAmountUsd = Math.Max(
+                            0,
+                            Math.Round(
+                                restorePricing.TotalAmountUsd
+                                    - (
+                                        restoredSub.PromotionDiscount
+                                        * restoredSub.ExchangeRateToUsd
+                                    ),
+                                2
+                            )
+                        );
+                    }
+
+                    await _subscriptionRepo.AddAsync(restoredSub, innerCt);
+                    pendingReplacementSub = restoredSub;
+                    effectiveRestoredSub = restoredSub;
+                }
+
+                await _unitOfWork.SaveChangesAsync(innerCt);
+            },
+            ct
+        );
         _featureCache.InvalidateTenant(tenantId);
 
         _logger.LogInformation(

@@ -9,4 +9,9 @@ namespace Compliance.Application.Queries.Reports;
 /// Contains fields such as Id.
 /// </summary>
 public sealed record GetComplianceReportByIdQuery(Guid Id)
-    : IQuery<Result<ComplianceReportResponse>>;
+    : IQuery<Result<ComplianceReportResponse>>,
+        IRequireFeature
+{
+    /// <inheritdoc />
+    public string RequiredFeatureName => "Compliance.Enabled";
+}

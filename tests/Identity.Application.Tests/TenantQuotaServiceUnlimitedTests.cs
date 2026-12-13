@@ -160,4 +160,44 @@ public sealed class TenantQuotaServiceUnlimitedTests
         result.IsFailure.Should().BeTrue();
         result.Error.Code.Should().Be(ErrorCodes.QuotaExceeded);
     }
+
+    [Fact]
+    public async Task GetQuotaStatusAsync_UsesDistributedCacheWhenProvided_AndEvictsOnResourceMutation()
+    {
+        var tenantId = Guid.NewGuid();
+        var distCache = Substitute.For<ICacheService>();
+        _featureChecker
+            .GetLimitAsync(tenantId, Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(-1);
+
+        var sutWithDist = new TenantQuotaService(
+            _tenantRepository,
+            _adminRepository,
+            _roleRepository,
+            _userGroupRepository,
+            _idpRepository,
+            _oauthAppRepository,
+            _userRepository,
+            _featureChecker,
+            _quotaCounterService,
+            new MemoryCache(new MemoryCacheOptions()),
+            _localizer,
+            distCache
+        );
+
+        await sutWithDist.GetQuotaStatusAsync(tenantId);
+        await distCache
+            .Received(1)
+            .SetAsync(
+                $"Tenant:quota_status:{tenantId:N}",
+                Arg.Any<TenantQuotaStatus>(),
+                Arg.Any<TimeSpan?>(),
+                Arg.Any<CancellationToken>()
+            );
+
+        await sutWithDist.OnResourceCreatedAsync(tenantId, "admin");
+        await distCache
+            .Received(1)
+            .RemoveAsync($"Tenant:quota_status:{tenantId:N}", Arg.Any<CancellationToken>());
+    }
 }

@@ -1,10 +1,8 @@
 ﻿using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using Core.Domain.Abstractions;
 using Integrations.Application.DTOs;
-using Integrations.Domain.Entities;
-using Microsoft.EntityFrameworkCore;
+using Integrations.Domain.Interfaces;
 
 namespace Integrations.Application.Queries;
 
@@ -12,7 +10,12 @@ namespace Integrations.Application.Queries;
 /// Represents the GetApiKeyStatsQuery type.
 /// </summary>
 public record GetApiKeyStatsQuery(string KeyId, Guid TenantId)
-    : IQuery<Result<ApiKeyStatsResponse>>;
+    : IQuery<Result<ApiKeyStatsResponse>>,
+        IRequireFeature
+{
+    /// <inheritdoc />
+    public string RequiredFeatureName => "Integrations.Enabled";
+}
 
 /// <summary>
 /// Represents the GetApiKeyStatsQueryHandler type.
@@ -20,13 +23,13 @@ public record GetApiKeyStatsQuery(string KeyId, Guid TenantId)
 public sealed class GetApiKeyStatsQueryHandler
     : IRequestHandler<GetApiKeyStatsQuery, Result<ApiKeyStatsResponse>>
 {
-    private readonly IRepository<ApiKey, Guid> _repository;
+    private readonly IApiKeyReadRepository _repository;
     private readonly ICacheService _cache;
     private readonly IIdEncryptionService _idEncryption;
     private const int PlatformDefaultRateLimit = 100;
 
     public GetApiKeyStatsQueryHandler(
-        IRepository<ApiKey, Guid> repository,
+        IApiKeyReadRepository repository,
         ICacheService cache,
         IIdEncryptionService idEncryption
     )
@@ -46,10 +49,7 @@ public sealed class GetApiKeyStatsQueryHandler
             return Result.Failure<ApiKeyStatsResponse>(Error.NotFound("API key not found."));
         var keyId = decryptedKeyId.Value;
 
-        var key = await _repository
-            .AsQueryable()
-            .Include(k => k.DailyStats)
-            .FirstOrDefaultAsync(k => k.Id == keyId, ct);
+        var key = await _repository.GetByIdWithDailyStatsAsync(keyId, ct);
 
         if (key == null || key.TenantId != request.TenantId)
             return Result.Failure<ApiKeyStatsResponse>(Error.NotFound("API key not found."));
@@ -71,12 +71,12 @@ public sealed class GetApiKeyStatsQueryHandler
         {
             var monthStart = new DateTime(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Utc);
             var monthEnd = monthStart.AddMonths(1);
-            currentMonthHits = await _repository
-                .AsQueryable()
-                .Where(k => k.Id == keyId)
-                .SelectMany(k => k.UsageLogs)
-                .Where(l => l.RequestedAt >= monthStart && l.RequestedAt < monthEnd)
-                .CountAsync(ct);
+            currentMonthHits = await _repository.CountUsageInRangeAsync(
+                keyId,
+                monthStart,
+                monthEnd,
+                ct
+            );
         }
 
         var currentMinuteHits =
@@ -104,12 +104,7 @@ public sealed class GetApiKeyStatsQueryHandler
         }
         else
         {
-            blockedHits = await _repository
-                .AsQueryable()
-                .Where(k => k.Id == keyId)
-                .SelectMany(k => k.UsageLogs)
-                .Where(l => l.StatusCode == 429)
-                .CountAsync(ct);
+            blockedHits = await _repository.CountBlockedUsageAsync(keyId, ct);
         }
 
         var effectiveRateLimit = key.RateLimitPerMinute ?? PlatformDefaultRateLimit;

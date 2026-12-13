@@ -20,8 +20,8 @@ public static class DependencyInjection
         // Do NOT register them manually here — that declares each mapping pair
         // twice and fails startup with AFD301 (duplicate-pair) diagnostics.
 
-        // Answers IEntityExistenceRegistry lookups for this module's 7 entity types
-        // (see CoreEntityTypeCatalog for the registered keys).
+        // Answers IEntityExistenceRegistry lookups and registers entity-type metadata for this module's 7 entity types.
+        services.AddSingleton<IEntityTypeCatalog, PartyKernelEntityTypeCatalog>();
         services.AddScoped<IEntityExistenceChecker, PartyKernelEntityExistenceChecker>();
         services.AddScoped<IEntityLookupProvider, PartyPersonLookupProvider>();
         services.AddScoped<IEntityLookupProvider, PartyOrganizationLookupProvider>();

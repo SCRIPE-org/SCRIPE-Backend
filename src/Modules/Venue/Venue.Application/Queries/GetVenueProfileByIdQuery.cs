@@ -9,11 +9,15 @@ namespace Venue.Application.Queries;
 /// <summary>Gets a venue profile by encrypted identifier — cached for 10 minutes.</summary>
 public sealed record GetVenueProfileByIdQuery(string Id)
     : IQuery<Result<VenueProfileResponse>>,
-        ICacheable
+        ICacheable,
+        IRequireFeature
 {
     /// <inheritdoc />
     public string CacheKey => $"VenueProfiles:{Id}";
 
     /// <inheritdoc />
     public TimeSpan? Expiration => TimeSpan.FromMinutes(10);
+
+    /// <inheritdoc />
+    public string RequiredFeatureName => "Venue.Enabled";
 }

@@ -3,8 +3,11 @@ using Core.Application;
 using Core.Application.Abstractions;
 using Core.Application.Services;
 using Core.Domain.Events;
+using Hrms.Application;
 using Identity.Application;
 using Microsoft.Extensions.DependencyInjection;
+using OrganizationCore.Application;
+using PartyKernel.Application;
 
 namespace CustomFields.Application.Tests.EventHandlers;
 
@@ -27,15 +30,13 @@ public class EntityDeletedEventPublisherTests
 {
     private static IEntityTypeRegistry Registry()
     {
-        // AddCoreApplication registers CoreEntityTypeCatalog, which owns "hrms.staff-member" and
-        // "party.person". The two identity keys are NOT in it -- Identity ships its own
-        // IdentityEntityTypeCatalog -- so AddIdentityApplication is required too. Without it the
-        // registry would simply not know "identity.user", and the assertion below would report a
-        // missing key that is in fact registered: a false failure, which is the better direction for a
-        // setup mistake than the vacuous pass it would be if this test asserted the inverse.
+        // Each domain module self-registers its own IEntityTypeCatalog via AddXApplication().
         var services = new ServiceCollection();
         services.AddCoreApplication();
         services.AddIdentityApplication();
+        services.AddHrmsApplication();
+        services.AddOrganizationCoreApplication();
+        services.AddPartyKernelApplication();
 
         using var provider = services.BuildServiceProvider();
         provider.InitializeEntityTypeCatalogs();

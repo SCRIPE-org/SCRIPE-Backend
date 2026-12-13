@@ -16,4 +16,8 @@ public sealed record GetDsrListQuery(
     int Page,
     int PageSize,
     string? Search
-) : IQuery<Result<PagedResult<DsrListResponse>>>;
+) : IQuery<Result<PagedResult<DsrListResponse>>>, IRequireFeature
+{
+    /// <inheritdoc />
+    public string RequiredFeatureName => "Compliance.Enabled";
+}

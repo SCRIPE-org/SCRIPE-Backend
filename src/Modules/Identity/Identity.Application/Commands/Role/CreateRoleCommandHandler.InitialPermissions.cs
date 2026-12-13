@@ -13,7 +13,12 @@ public sealed partial class CreateRoleCommandHandler
 {
     private async Task<
         Result<(
-            List<(Guid PermissionId, string? Scope, List<string>? Restrictions, string? RecordScope)> Assignments,
+            List<(
+                Guid PermissionId,
+                string? Scope,
+                List<string>? Restrictions,
+                string? RecordScope
+            )> Assignments,
             HashSet<string> PermissionCodes
         )>
     > ResolveAndAuthorizeInitialPermissionsAsync(
@@ -25,7 +30,12 @@ public sealed partial class CreateRoleCommandHandler
         if (!request.HasInitialPermissions)
         {
             return (
-                new List<(Guid PermissionId, string? Scope, List<string>? Restrictions, string? RecordScope)>(),
+                new List<(
+                    Guid PermissionId,
+                    string? Scope,
+                    List<string>? Restrictions,
+                    string? RecordScope
+                )>(),
                 new HashSet<string>(StringComparer.OrdinalIgnoreCase)
             );
         }
@@ -105,17 +115,25 @@ public sealed partial class CreateRoleCommandHandler
 
         _permissionCache?.InvalidateByRole(createdRoleId);
 
-        if (_cacheService is not null)
-        {
-            await _cacheService.RemoveByPrefixAsync("Roles:");
-            await _cacheService.RemoveByPrefixAsync("Permissions:");
-        }
-
         await WorkspaceEntryPolicySecurityHelper.BumpRoleNavigationCacheAsync(
             _navCacheStampService,
             tenantId,
             ct
         );
+
+        if (_cacheService is not null)
+        {
+            var rolesPrefix = Core.Application.Caching.TenantCacheScope.BuildScopedPrefix(
+                tenantId,
+                "Roles:"
+            );
+            var permissionsPrefix = Core.Application.Caching.TenantCacheScope.BuildScopedPrefix(
+                tenantId,
+                "Permissions:"
+            );
+            await _cacheService.RemoveByPrefixAsync(rolesPrefix, ct);
+            await _cacheService.RemoveByPrefixAsync(permissionsPrefix, ct);
+        }
 
         if (_roleAuditService is not null && _currentUser.Id is Guid actorId)
         {

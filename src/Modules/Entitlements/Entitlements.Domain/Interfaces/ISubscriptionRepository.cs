@@ -181,4 +181,10 @@ public interface ISubscriptionRepository : IRepository<TenantSubscription, Guid>
         DateTime renewalWindowEnd,
         CancellationToken ct = default
     );
+
+    /// <summary>
+    /// Detaches an unsaved/rolled-back tracked subscription from the change tracker before
+    /// execution-strategy retries replay creation logic.
+    /// </summary>
+    void Detach(TenantSubscription entity) { }
 }

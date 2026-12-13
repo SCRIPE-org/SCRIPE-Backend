@@ -8,4 +8,10 @@ namespace Compliance.Application.Queries.Regulations;
 /// Query criteria record used to fetch records for get regulation by id query.
 /// Contains fields such as Id.
 /// </summary>
-public sealed record GetRegulationByIdQuery(string Id) : IQuery<Result<RegulationProfileResponse>>;
+public sealed record GetRegulationByIdQuery(string Id)
+    : IQuery<Result<RegulationProfileResponse>>,
+        IRequireFeature
+{
+    /// <inheritdoc />
+    public string RequiredFeatureName => "Compliance.Enabled";
+}

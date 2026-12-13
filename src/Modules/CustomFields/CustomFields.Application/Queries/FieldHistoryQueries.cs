@@ -22,4 +22,9 @@ namespace CustomFields.Application.Queries;
 /// Represents the GetFieldHistoryQuery type.
 /// </summary>
 public sealed record GetFieldHistoryQuery(string Id, int Page = 1, int PageSize = 25)
-    : IQuery<Result<FieldHistoryResponse>>;
+    : IQuery<Result<FieldHistoryResponse>>,
+        IRequireFeature
+{
+    /// <inheritdoc />
+    public string RequiredFeatureName => "CustomFields.Enabled";
+}

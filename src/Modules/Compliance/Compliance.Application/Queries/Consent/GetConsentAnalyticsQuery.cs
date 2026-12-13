@@ -9,4 +9,9 @@ namespace Compliance.Application.Queries.Consent;
 /// Contains fields such as TenantId.
 /// </summary>
 public sealed record GetConsentAnalyticsQuery(Guid TenantId)
-    : IQuery<Result<ConsentAnalyticsResponse>>;
+    : IQuery<Result<ConsentAnalyticsResponse>>,
+        IRequireFeature
+{
+    /// <inheritdoc />
+    public string RequiredFeatureName => "Compliance.Enabled";
+}

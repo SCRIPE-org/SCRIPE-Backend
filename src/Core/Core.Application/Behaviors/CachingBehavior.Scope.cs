@@ -106,8 +106,13 @@ public sealed partial class CachingBehavior<TRequest, TResponse>
                 : "0";
         var patScope = ResolvePatScope();
 
+        var scopedCacheKey = TenantCacheScope.BuildScopedPrefix(
+            _currentUser.EffectiveTenantId,
+            cacheKey
+        );
+
         var scoped =
-            $"{cacheKey}::scope:t={tenantScope};u={userScope};a={actorScope};h={hierarchyScope};m={membershipScope};imp={impScope};mcp={mcpScope};pat={patScope}";
+            $"{scopedCacheKey}::scope:t={tenantScope};u={userScope};a={actorScope};h={hierarchyScope};m={membershipScope};imp={impScope};mcp={mcpScope};pat={patScope}";
 
         if (cacheKey.StartsWith(AuthorizedNavigationPrefix, StringComparison.Ordinal))
         {

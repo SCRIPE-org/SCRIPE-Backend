@@ -155,27 +155,87 @@ public sealed class RedisCacheService : ICacheService
 
     public async Task RemoveByPrefixAsync(string prefix, CancellationToken ct = default)
     {
-        var endpoint = _connectionMultiplexer.GetEndPoints().FirstOrDefault();
-        if (endpoint is null)
-            return;
-        var server = _connectionMultiplexer.GetServer(endpoint);
-        if (server == null)
+        var endpoints = _connectionMultiplexer.GetEndPoints();
+        if (endpoints.Length == 0)
             return;
 
         var db = _connectionMultiplexer.GetDatabase();
         var qualifiedPrefix = QualifyKey(prefix);
+        var pattern = $"{qualifiedPrefix}*";
 
-        // P3.6: Batch scan + single batch delete instead of N individual deletes.
-        // StackExchange.Redis translates Keys() to SCAN internally (non-blocking).
-        var keys = server.Keys(pattern: $"{qualifiedPrefix}*").ToArray();
-
-        if (keys.Length > 0)
+        var servers = new List<IServer>(endpoints.Length);
+        foreach (var endpoint in endpoints)
         {
-            // Single batch command — uses UNLINK (async DEL) under the hood
-            await db.KeyDeleteAsync(keys);
+            var server = _connectionMultiplexer.GetServer(endpoint);
+            if (server is not null && !server.IsReplica)
+            {
+                servers.Add(server);
+            }
+        }
+
+        var anyConnected = servers.Any(s => s.IsConnected);
+        var disconnectedPrimaries = new List<string>();
+        foreach (var server in servers)
+        {
+            if (anyConnected && !server.IsConnected)
+            {
+                disconnectedPrimaries.Add(server.EndPoint?.ToString() ?? "unknown");
+                continue;
+            }
+
+            var batch = new List<RedisKey>(256);
+            await foreach (var key in server.KeysAsync(pattern: pattern).WithCancellation(ct))
+            {
+                batch.Add(key);
+                if (batch.Count >= 256)
+                {
+                    await DeleteBatchByHashSlotAsync(db, batch);
+                    batch.Clear();
+                }
+            }
+
+            if (batch.Count > 0)
+            {
+                await DeleteBatchByHashSlotAsync(db, batch);
+            }
+        }
+
+        if (disconnectedPrimaries.Count > 0)
+        {
+            var endpointsList = string.Join(", ", disconnectedPrimaries);
+            _logger.LogError(
+                "Incomplete Redis prefix invalidation for {Prefix}: disconnected primary endpoint(s): {Endpoints}",
+                qualifiedPrefix,
+                endpointsList
+            );
+            throw new InvalidOperationException(
+                $"Incomplete Redis cache invalidation for prefix '{qualifiedPrefix}': primary endpoint(s) disconnected ({endpointsList})."
+            );
         }
 
         _logger.LogDebug("Redis cache cleared prefix: {Prefix}", qualifiedPrefix);
+    }
+
+    private async Task DeleteBatchByHashSlotAsync(IDatabase db, List<RedisKey> keys)
+    {
+        if (keys.Count == 1)
+        {
+            await db.KeyDeleteAsync(keys[0]);
+            return;
+        }
+
+        foreach (var slotGroup in keys.GroupBy(k => _connectionMultiplexer.GetHashSlot(k)))
+        {
+            var slotKeys = slotGroup.ToArray();
+            if (slotKeys.Length == 1)
+            {
+                await db.KeyDeleteAsync(slotKeys[0]);
+            }
+            else
+            {
+                await db.KeyDeleteAsync(slotKeys);
+            }
+        }
     }
 
     public async Task<bool> ExistsAsync(string key, CancellationToken ct = default)

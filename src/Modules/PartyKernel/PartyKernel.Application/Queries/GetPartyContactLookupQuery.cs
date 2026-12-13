@@ -1,4 +1,5 @@
 using AstraFlow.Mediator;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using PartyKernel.Application.DTOs;
 using PartyKernel.Domain.Enums;
@@ -11,4 +12,8 @@ public sealed record GetPartyContactLookupQuery(
     int Page = 1,
     int PageSize = 20,
     string? Search = null
-) : IQuery<Result<PagedResult<PartyContactLookupResponse>>>;
+) : IQuery<Result<PagedResult<PartyContactLookupResponse>>>, IRequireFeature
+{
+    /// <inheritdoc />
+    public string RequiredFeatureName => "PartyKernel.Enabled";
+}

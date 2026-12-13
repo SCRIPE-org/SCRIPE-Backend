@@ -173,10 +173,14 @@ public sealed partial class CachingBehavior<TRequest, TResponse>
             var tenantScope = _currentUser.EffectiveTenantId?.ToString("N") ?? "platform";
             foreach (var key in invalidator.CacheKeysToInvalidate)
             {
+                var scopedKeyPrefix =
+                    _currentUser.EffectiveTenantId.HasValue && !_currentUser.IncludeChildTenants
+                        ? TenantCacheScope.BuildScopedPrefix(_currentUser.EffectiveTenantId, key)
+                        : key;
                 var scopedPrefix =
                     _currentUser.EffectiveTenantId.HasValue && !_currentUser.IncludeChildTenants
-                        ? $"{key}::scope:t={tenantScope};"
-                        : $"{key}::scope:";
+                        ? $"{scopedKeyPrefix}::scope:t={tenantScope};"
+                        : $"{scopedKeyPrefix}::scope:";
                 await _cache.RemoveByPrefixAsync(scopedPrefix, cancellationToken);
                 var scopedKey = await BuildScopedCacheKeyAsync(key, cancellationToken);
                 await _cache.RemoveAsync(scopedKey, cancellationToken);
@@ -216,7 +220,48 @@ public sealed partial class CachingBehavior<TRequest, TResponse>
                     continue;
                 }
 
-                await _cache.RemoveByPrefixAsync(prefix, cancellationToken);
+                if (
+                    _currentUser.IncludeChildTenants
+                    && !TenantCacheScope.IsGlobalCatalogPrefix(prefix)
+                )
+                {
+                    await _cache.RemoveByPrefixAsync(prefix, cancellationToken);
+                    if (
+                        _currentUser.EffectiveTenantId is Guid effectiveTenantId
+                        && effectiveTenantId != Guid.Empty
+                    )
+                    {
+                        await _cache.RemoveByPrefixAsync(
+                            TenantCacheScope.BuildScopedPrefix(effectiveTenantId, prefix),
+                            cancellationToken
+                        );
+                        if (
+                            _serviceProvider?.GetService<ITenantHierarchyService>() is
+                            { } hierarchyService
+                        )
+                        {
+                            var descendantIds = await hierarchyService.GetDescendantIdsAsync(
+                                effectiveTenantId,
+                                cancellationToken
+                            );
+                            foreach (var childId in descendantIds)
+                            {
+                                await _cache.RemoveByPrefixAsync(
+                                    TenantCacheScope.BuildScopedPrefix(childId, prefix),
+                                    cancellationToken
+                                );
+                            }
+                        }
+                    }
+                }
+                else
+                {
+                    var effectivePrefix = TenantCacheScope.BuildScopedPrefix(
+                        _currentUser.EffectiveTenantId,
+                        prefix
+                    );
+                    await _cache.RemoveByPrefixAsync(effectivePrefix, cancellationToken);
+                }
 
                 if (prefix.StartsWith("Workspaces:", StringComparison.OrdinalIgnoreCase))
                     staticCatalogInvalidator?.InvalidateWorkspaces();

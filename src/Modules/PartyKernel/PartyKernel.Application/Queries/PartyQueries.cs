@@ -15,13 +15,23 @@ public sealed record GetPartiesQuery(
     string? Search = null,
     string? Type = null,
     string? SortBy = null
-) : IQuery<Result<PagedResult<PartyListResponse>>>;
+) : IQuery<Result<PagedResult<PartyListResponse>>>, IRequireFeature
+{
+    /// <inheritdoc />
+    public string RequiredFeatureName => "PartyKernel.Enabled";
+}
 
 /// <summary>
 /// Get party by ID — cached for 10 minutes
 /// </summary>
-public sealed record GetPartyByIdQuery(Guid Id) : IQuery<Result<PartyResponse>>, ICacheable
+public sealed record GetPartyByIdQuery(Guid Id)
+    : IQuery<Result<PartyResponse>>,
+        ICacheable,
+        IRequireFeature
 {
     public string CacheKey => $"Parties:{Id}";
     public TimeSpan? Expiration => TimeSpan.FromMinutes(10);
+
+    /// <inheritdoc />
+    public string RequiredFeatureName => "PartyKernel.Enabled";
 }

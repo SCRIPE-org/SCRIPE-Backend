@@ -1,15 +1,12 @@
 using API.Extensions;
 using Asp.Versioning;
-using Core.Application.Abstractions;
+using AstraFlow.Mediator;
 using Core.Application.Authorization;
-using Core.Application.Common;
 using Core.Infrastructure.Architecture;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
-using Plugins.Application.Abstractions;
-using Plugins.Domain.Enums;
-using Plugins.Domain.Interfaces;
+using Plugins.Application.Queries.GetPluginContext;
 
 namespace API.Controllers.Plugins;
 
@@ -23,11 +20,7 @@ namespace API.Controllers.Plugins;
 [Authorize]
 [BelongsToModule("Plugins")]
 [EnableRateLimiting("per-user")]
-public class PluginContextController(
-    ICurrentUser currentUser,
-    IFeatureChecker featureChecker,
-    IPluginInstallationRepository installationRepo
-) : ControllerBase
+public class PluginContextController(ISender mediator) : ControllerBase
 {
     /// <summary>Get current tenant information for the authenticated plugin</summary>
     [HttpGet("tenant")]
@@ -35,14 +28,8 @@ public class PluginContextController(
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetTenantContext(CancellationToken ct)
     {
-        var (tenantId, denied) = await ValidatePluginContextAccessAsync(
-            PluginRuntimePermissions.ContextRead,
-            ct
-        );
-        if (denied is not null)
-            return denied;
-
-        return Ok(new { tenantId });
+        var result = await mediator.Send(new GetPluginContextQuery(PluginContextKind.Tenant), ct);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>Get current user information</summary>
@@ -51,26 +38,8 @@ public class PluginContextController(
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetUserContext(CancellationToken ct)
     {
-        var (tenantId, denied) = await ValidatePluginContextAccessAsync(
-            PluginRuntimePermissions.ContextRead,
-            ct
-        );
-        if (denied is not null)
-            return denied;
-
-        if (currentUser.Id is null || currentUser.Id == Guid.Empty)
-            return this.ErrorResult(
-                Error.Unauthorized("Plugins.UserContextRequired", "Authenticated user required.")
-            );
-
-        return Ok(
-            new
-            {
-                userId = currentUser.Id,
-                username = currentUser.Username,
-                tenantId,
-            }
-        );
+        var result = await mediator.Send(new GetPluginContextQuery(PluginContextKind.User), ct);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>Get enabled feature flags for the current tenant (stubbed — resolved by Entitlements)</summary>
@@ -79,102 +48,7 @@ public class PluginContextController(
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetFeatures(CancellationToken ct)
     {
-        var (_, denied) = await ValidatePluginContextAccessAsync(
-            PluginRuntimePermissions.ContextRead,
-            ct
-        );
-        if (denied is not null)
-            return denied;
-
-        return Ok(new { features = Array.Empty<string>() });
-    }
-
-    private async Task<(Guid? TenantId, IActionResult? Denied)> ValidatePluginContextAccessAsync(
-        string requiredPermission,
-        CancellationToken ct
-    )
-    {
-        Guid? tenantId = currentUser.ContextTenantId
-            ?? currentUser.EffectiveTenantId
-            ?? currentUser.TenantId;
-        if (tenantId is null || tenantId == Guid.Empty)
-        {
-            return (
-                null,
-                this.ErrorResult(
-                    Error.Unauthorized(
-                        "Plugins.TenantContextRequired",
-                        "A valid tenant context is required for plugin context requests."
-                    )
-                )
-            );
-        }
-
-        if (!await featureChecker.IsEnabledAsync(tenantId.Value, "Plugins.Enabled", ct))
-        {
-            return (
-                null,
-                StatusCode(
-                    StatusCodes.Status403Forbidden,
-                    new { error = "Plugins feature is not enabled for this tenant." }
-                )
-            );
-        }
-
-        if (!PluginRuntimePermissions.IsPluginTokenPrincipal(currentUser))
-        {
-            return (
-                null,
-                StatusCode(
-                    StatusCodes.Status403Forbidden,
-                    new { error = "A valid plugin-scoped access token is required." }
-                )
-            );
-        }
-
-        var installationId = PluginRuntimePermissions.ResolvePluginInstallationId(currentUser);
-        if (installationId is null || installationRepo is null)
-        {
-            return (
-                null,
-                StatusCode(
-                    StatusCodes.Status403Forbidden,
-                    new { error = "Plugin installation identity could not be verified." }
-                )
-            );
-        }
-
-        var installation = await installationRepo.GetByIdAsync(installationId.Value, ct);
-        if (
-            installation is null
-            || installation.IsDeleted
-            || installation.TenantId != tenantId.Value
-            || installation.Status != InstallationStatus.Active
-        )
-        {
-            return (
-                null,
-                StatusCode(
-                    StatusCodes.Status403Forbidden,
-                    new { error = "Plugin installation is inactive or invalid." }
-                )
-            );
-        }
-
-        if (!PluginRuntimePermissions.HasGrant(installation, tenantId.Value, requiredPermission))
-        {
-            return (
-                null,
-                StatusCode(
-                    StatusCodes.Status403Forbidden,
-                    new
-                    {
-                        error = $"Plugin installation lacks required permission '{requiredPermission}'.",
-                    }
-                )
-            );
-        }
-
-        return (tenantId, null);
+        var result = await mediator.Send(new GetPluginContextQuery(PluginContextKind.Features), ct);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 }

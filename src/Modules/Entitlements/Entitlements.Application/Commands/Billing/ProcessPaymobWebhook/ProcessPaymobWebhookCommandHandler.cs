@@ -44,7 +44,7 @@ namespace Entitlements.Application.Commands.Billing.ProcessPaymobWebhook;
 public sealed class ProcessPaymobWebhookCommandHandler
     : IRequestHandler<ProcessPaymobWebhookCommand, Result>
 {
-    private readonly IServiceProvider _services;
+    private readonly IPaymentGateway _paymobGateway;
     private readonly IWebhookOrchestrator _orchestrator;
     private readonly ISubscriptionRepository _subscriptionRepo;
     private readonly IPaymentTransactionRepository _transactionRepo;
@@ -54,9 +54,10 @@ public sealed class ProcessPaymobWebhookCommandHandler
     private readonly IEntitlementsUnitOfWork _unitOfWork;
     private readonly ITenantPaymentGatewayContext _tenantGatewayContext;
     private readonly ILogger<ProcessPaymobWebhookCommandHandler> _logger;
+    private readonly IRlsElevationScope? _rlsElevation;
 
     public ProcessPaymobWebhookCommandHandler(
-        IServiceProvider services,
+        [FromKeyedServices("Paymob")] IPaymentGateway paymobGateway,
         IWebhookOrchestrator orchestrator,
         ISubscriptionRepository subscriptionRepo,
         IPaymentTransactionRepository transactionRepo,
@@ -66,10 +67,11 @@ public sealed class ProcessPaymobWebhookCommandHandler
         IEntitlementsUnitOfWork unitOfWork,
         ITenantPaymentGatewayContext tenantGatewayContext,
         IIdEncryptionService encryptionService,
-        ILogger<ProcessPaymobWebhookCommandHandler> logger
+        ILogger<ProcessPaymobWebhookCommandHandler> logger,
+        IRlsElevationScope? rlsElevation = null
     )
     {
-        _services = services;
+        _paymobGateway = paymobGateway;
         _orchestrator = orchestrator;
         _subscriptionRepo = subscriptionRepo;
         _transactionRepo = transactionRepo;
@@ -80,6 +82,7 @@ public sealed class ProcessPaymobWebhookCommandHandler
         _tenantGatewayContext = tenantGatewayContext;
         _ = encryptionService;
         _logger = logger;
+        _rlsElevation = rlsElevation;
     }
 
     public async Task<Result> Handle(ProcessPaymobWebhookCommand request, CancellationToken ct)
@@ -91,8 +94,7 @@ public sealed class ProcessPaymobWebhookCommandHandler
         try
         {
             _tenantGatewayContext.Clear();
-            var gateway = _services.GetRequiredKeyedService<IPaymentGateway>("Paymob");
-            verification = await gateway.VerifyWebhookAsync(
+            verification = await _paymobGateway.VerifyWebhookAsync(
                 request.Payload,
                 request.HmacSignature,
                 ct
@@ -121,12 +123,10 @@ public sealed class ProcessPaymobWebhookCommandHandler
             );
         }
 
-        using var _ = _services
-            .GetService<IRlsElevationScope>()
-            ?.Begin(
-                RlsElevationReason.WebhookIngress,
-                "ProcessPaymobWebhookCommandHandler.Handle"
-            );
+        using var _ = _rlsElevation?.Begin(
+            RlsElevationReason.WebhookIngress,
+            "ProcessPaymobWebhookCommandHandler.Handle"
+        );
 
         var registration = await TryRegisterPaymobEventAsync(verification, ct);
         if (registration.Status == PaymobEventRegistrationStatus.DuplicateTerminal)

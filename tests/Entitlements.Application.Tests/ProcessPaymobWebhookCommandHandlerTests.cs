@@ -53,10 +53,6 @@ public sealed class ProcessPaymobWebhookCommandHandlerTests
                 }
             );
 
-        var services = new ServiceCollection()
-            .AddKeyedSingleton("Paymob", gateway)
-            .BuildServiceProvider();
-
         var orchestrator = Substitute.For<IWebhookOrchestrator>();
         orchestrator
             .IsTransactionAlreadyProcessedAsync("txn_123", Arg.Any<CancellationToken>())
@@ -96,7 +92,7 @@ public sealed class ProcessPaymobWebhookCommandHandlerTests
         var unitOfWork = Substitute.For<IEntitlementsUnitOfWork>();
         unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>()).Returns(1);
         var handler = new ProcessPaymobWebhookCommandHandler(
-            services,
+            gateway,
             orchestrator,
             Substitute.For<ISubscriptionRepository>(),
             Substitute.For<IPaymentTransactionRepository>(),

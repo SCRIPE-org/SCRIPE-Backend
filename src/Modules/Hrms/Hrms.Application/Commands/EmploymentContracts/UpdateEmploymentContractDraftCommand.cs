@@ -94,26 +94,20 @@ public sealed class UpdateEmploymentContractDraftCommandHandler
         IIdEncryptionService idEncryption,
         IHrmsUnitOfWork unitOfWork,
         SecureIdMapper ids,
-        IServiceProvider serviceProvider,
         ICurrentUser? currentUser = null,
         IStaffMemberRepository? staffRepository = null,
-        IOperationalScopeAccessResolver? scopeResolver = null
+        IOperationalScopeAccessResolver? scopeResolver = null,
+        IMediaFileOwnershipReader? mediaOwnershipReader = null
     )
     {
         _contractRepository = contractRepository;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _ids = ids;
-        _mediaOwnershipReader =
-            serviceProvider.GetService(typeof(IMediaFileOwnershipReader))
-            as IMediaFileOwnershipReader;
-        _currentUser = currentUser
-            ?? serviceProvider.GetService(typeof(ICurrentUser)) as ICurrentUser;
-        _staffRepository = staffRepository
-            ?? serviceProvider.GetService(typeof(IStaffMemberRepository)) as IStaffMemberRepository;
-        _scopeResolver = scopeResolver
-            ?? serviceProvider.GetService(typeof(IOperationalScopeAccessResolver))
-                as IOperationalScopeAccessResolver;
+        _mediaOwnershipReader = mediaOwnershipReader;
+        _currentUser = currentUser;
+        _staffRepository = staffRepository;
+        _scopeResolver = scopeResolver;
     }
 
     public async Task<Result<EmploymentContractResponse>> Handle(

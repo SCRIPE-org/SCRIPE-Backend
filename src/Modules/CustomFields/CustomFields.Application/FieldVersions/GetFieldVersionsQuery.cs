@@ -45,7 +45,13 @@ namespace CustomFields.Application.FieldVersions;
 /// it on a read a tenant admin can reach would hand out the means to win a race deliberately.
 /// </para>
 /// </summary>
-public sealed record GetFieldVersionsQuery(string FieldId) : IQuery<Result<FieldVersionsResponse>>;
+public sealed record GetFieldVersionsQuery(string FieldId)
+    : IQuery<Result<FieldVersionsResponse>>,
+        IRequireFeature
+{
+    /// <inheritdoc />
+    public string RequiredFeatureName => "CustomFields.Enabled";
+}
 
 /// <summary>
 /// One version in the chain. Ids are encrypted, like every other id this product puts on the wire.

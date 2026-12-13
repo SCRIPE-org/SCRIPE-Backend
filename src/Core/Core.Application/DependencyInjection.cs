@@ -277,9 +277,8 @@ public static class ApplicationServiceExtensions
         services.AddSingleton<IWebhookEventRegistry, WebhookEventRegistry>();
         services.AddSingleton<IWebhookEventCatalog, CoreWebhookEventCatalog>();
 
-        // ── Entity-Type Registry (stable cross-module entity keys) ─────────────
+        // ── Entity-Type Registry (modules register their own IEntityTypeCatalog) ─
         services.AddSingleton<IEntityTypeRegistry, EntityTypeRegistry>();
-        services.AddSingleton<IEntityTypeCatalog, CoreEntityTypeCatalog>();
 
         // ── Entity-Existence Registry (does a specific id of a registered type
         // actually exist?) — scoped, unlike the type registry above, since each

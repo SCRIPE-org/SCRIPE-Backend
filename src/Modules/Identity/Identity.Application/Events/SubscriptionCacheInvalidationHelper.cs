@@ -1,4 +1,5 @@
 using Core.Application.Abstractions;
+using Core.Application.Caching;
 
 namespace Identity.Application.Events;
 
@@ -19,13 +20,6 @@ internal static class SubscriptionCacheInvalidationHelper
     {
         staticCatalogInvalidator?.InvalidateTenantActivity();
 
-        if (cacheService is not null)
-        {
-            await cacheService.RemoveByPrefixAsync("Roles:", ct);
-            await cacheService.RemoveByPrefixAsync("Permissions:", ct);
-            await cacheService.RemoveByPrefixAsync("Tenant:", ct);
-        }
-
         if (navCacheStampService is not null)
         {
             await navCacheStampService.BumpTenantAsync(tenantId, ct);
@@ -36,6 +30,21 @@ internal static class SubscriptionCacheInvalidationHelper
                     await navCacheStampService.BumpTenantAsync(childId, ct);
                 }
             }
+        }
+
+        if (cacheService is not null)
+        {
+            await cacheService.RemoveByPrefixAsync(
+                TenantCacheScope.BuildScopedPrefix(tenantId, "Roles:"),
+                ct
+            );
+            await cacheService.RemoveByPrefixAsync(
+                TenantCacheScope.BuildScopedPrefix(tenantId, "Permissions:"),
+                ct
+            );
+            await cacheService.RemoveByPrefixAsync("Roles:", ct);
+            await cacheService.RemoveByPrefixAsync("Permissions:", ct);
+            await cacheService.RemoveByPrefixAsync("Tenant:", ct);
         }
     }
 }

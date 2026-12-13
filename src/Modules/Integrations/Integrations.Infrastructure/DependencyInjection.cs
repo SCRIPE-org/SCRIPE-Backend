@@ -77,6 +77,7 @@ public static class DependencyInjection
             ApiKeyScopeChangeLog,
             Guid
         >(sp.GetRequiredService<IntegrationsDbContext>()));
+        services.AddScoped<IApiKeyReadRepository, ApiKeyReadRepository>();
 
         // Register soft-delete cleanup background job (IAutoRegisteredJob — auto-discovered by all providers)
         services.AddScoped<IntegrationsSoftDeleteCleanupJob>();

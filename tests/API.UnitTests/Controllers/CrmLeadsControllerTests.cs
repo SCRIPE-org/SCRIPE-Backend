@@ -247,7 +247,24 @@ public sealed class CrmLeadsControllerTests
         resolver.Resolve(Core.Domain.Enums.PaymentGatewayType.Stripe).Returns(gateway);
         gateway.VerifyConnectionAsync(Arg.Any<CancellationToken>()).Returns(false);
 
-        var controller = new API.Controllers.PaymentGatewaySettingsController(resolver);
+        var handler =
+            new Entitlements.Application.Commands.Billing.TestPaymentGatewayConnection.TestPaymentGatewayConnectionCommandHandler(
+                resolver
+            );
+        var mediator = Substitute.For<ISender>();
+        mediator
+            .Send(
+                Arg.Any<Entitlements.Application.Commands.Billing.TestPaymentGatewayConnection.TestPaymentGatewayConnectionCommand>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(ci =>
+                handler.Handle(
+                    ci.Arg<Entitlements.Application.Commands.Billing.TestPaymentGatewayConnection.TestPaymentGatewayConnectionCommand>(),
+                    ci.Arg<CancellationToken>()
+                )
+            );
+
+        var controller = new API.Controllers.PaymentGatewaySettingsController(mediator);
         var response = await controller.TestConnection("Stripe", CancellationToken.None);
 
         var objectResult = response.Should().BeOfTypeAndWhich<ObjectResult>().Subject;

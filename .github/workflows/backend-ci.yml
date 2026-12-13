@@ -58,6 +58,13 @@ jobs:
       - name: Build Solution
         run: dotnet build SCRIPE-Backend.slnx --no-restore --configuration Release
 
+      - name: Modular Monolith Architecture Invariant Gate
+        run: >
+          dotnet test tests/API.UnitTests/API.UnitTests.csproj
+          --no-build --configuration Release
+          --filter "FullyQualifiedName~ModularMonolithArchitectureTests"
+          --verbosity normal
+
       - name: Run Unit & Application Tests
         shell: bash
         run: |
@@ -83,23 +90,12 @@ jobs:
       - name: Audit Vulnerable Dependencies (Blocking)
         shell: bash
         run: |
-          dotnet list SCRIPE-Backend.slnx package --vulnerable --include-transitive --format json > nuget-audit.json
-          python3 - <<'PY'
-          import json, sys
-          data = json.load(open("nuget-audit.json", encoding="utf-8"))
-          vulns = [
-              (p["path"], pkg["id"], pkg["resolvedVersion"], v.get("severity"))
-              for p in data.get("projects", [])
-              for fw in p.get("frameworks", [])
-              for pkg in fw.get("topLevelPackages", []) + fw.get("transitivePackages", [])
-              for v in pkg.get("vulnerabilities", [])
-          ]
-          if vulns:
-              for path, pkg_id, ver, sev in vulns:
-                  print(f"::error::Vulnerable NuGet package {pkg_id}@{ver} ({sev}) in {path}")
-              sys.exit(1)
-          print("0 vulnerable NuGet packages detected across solution.")
-          PY
+          dotnet restore SCRIPE-Backend.slnx --force-evaluate \
+            -p:NuGetAudit=true \
+            -p:NuGetAuditMode=all \
+            -p:NuGetAuditLevel=low \
+            '-p:WarningsAsErrors=NU1900%3BNU1901%3BNU1902%3BNU1903%3BNU1904'
+          echo "0 vulnerable NuGet packages detected across solution."
 
   docker-build-check:
     name: Docker Image Build Validation

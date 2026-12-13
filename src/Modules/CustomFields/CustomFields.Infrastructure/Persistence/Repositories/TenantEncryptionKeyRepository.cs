@@ -37,6 +37,6 @@ public class TenantEncryptionKeyRepository
         CancellationToken ct = default
     )
     {
-        return await AsQueryableIgnoreFilters().ToListAsync(ct);
+        return await AsQueryableIgnoreFilters().AsNoTracking().ToListAsync(ct);
     }
 }

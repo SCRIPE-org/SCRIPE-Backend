@@ -83,12 +83,6 @@ public sealed class GetFieldHistoryQueryHandlerTests
 
     private GetFieldHistoryQueryHandler Sut()
     {
-        var services = new ServiceCollection();
-        if (_auditRegistered)
-        {
-            services.AddSingleton(_audit);
-        }
-
         return new GetFieldHistoryQueryHandler(
             _fields,
             _versions,
@@ -97,8 +91,8 @@ public sealed class GetFieldHistoryQueryHandlerTests
             _ids,
             _user,
             _scope,
-            services.BuildServiceProvider(),
-            _l
+            _l,
+            _auditRegistered ? _audit : null
         );
     }
 

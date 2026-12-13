@@ -12,8 +12,12 @@ namespace CustomFields.Application.Queries;
 /// </summary>
 public sealed record GetEntityTypesQuery()
     : IQuery<Result<IReadOnlyList<EntityTypeResponse>>>,
-        ICacheable
+        ICacheable,
+        IRequireFeature
 {
     public string CacheKey => "CustomFields:EntityTypes";
     public TimeSpan? Expiration => TimeSpan.FromHours(1);
+
+    /// <inheritdoc />
+    public string RequiredFeatureName => "CustomFields.Enabled";
 }

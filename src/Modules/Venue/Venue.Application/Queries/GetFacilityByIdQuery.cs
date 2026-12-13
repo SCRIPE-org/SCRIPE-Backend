@@ -7,11 +7,17 @@ using Venue.Application.DTOs;
 namespace Venue.Application.Queries;
 
 /// <summary>Gets a facility by encrypted identifier — cached for 10 minutes.</summary>
-public sealed record GetFacilityByIdQuery(string Id) : IQuery<Result<FacilityResponse>>, ICacheable
+public sealed record GetFacilityByIdQuery(string Id)
+    : IQuery<Result<FacilityResponse>>,
+        ICacheable,
+        IRequireFeature
 {
     /// <inheritdoc />
     public string CacheKey => $"Facilities:{Id}";
 
     /// <inheritdoc />
     public TimeSpan? Expiration => TimeSpan.FromMinutes(10);
+
+    /// <inheritdoc />
+    public string RequiredFeatureName => "Venue.Enabled";
 }

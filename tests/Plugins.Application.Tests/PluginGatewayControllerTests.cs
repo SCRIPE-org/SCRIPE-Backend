@@ -1,24 +1,20 @@
 using API.Controllers.Plugins;
 using AstraFlow.Assertions;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Plugins;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
+using Plugins.Application.Commands.ForwardPluginGatewayRequest;
 using Xunit;
 
 namespace Plugins.Application.Tests;
 
 /// <summary>
-/// PluginGatewayController.Forward calls IPluginGateway.ForwardAsync directly -- it never
-/// goes through the AstraFlow Mediator pipeline, so FeatureCheckBehavior (which enforces
-/// IRequireFeature on Mediator commands/queries) never runs for this action. The action had
-/// no feature-gate check of its own: any authenticated user with an EffectiveTenantId and a
-/// valid encrypted installationId pointing at an existing PluginInstallation row could reach
-/// a Tier 2 plugin's remote server regardless of whether Plugins.Enabled is true for their
-/// tenant/edition -- e.g. a tenant downgraded off a plan that includes Plugins, but who still
-/// holds a stale PluginInstallation row from before the downgrade.
+/// Verifies <see cref="PluginGatewayController"/> and <see cref="ForwardPluginGatewayRequestCommandHandler"/>
+/// enforce Plugins.Enabled feature gating before forwarding any request to remote Tier 2 plugins.
 /// </summary>
 public sealed class PluginGatewayControllerTests
 {
@@ -31,13 +27,24 @@ public sealed class PluginGatewayControllerTests
         var idEncryption = Substitute.For<IIdEncryptionService>();
         idEncryption.TryDecrypt(Arg.Any<string>()).Returns(Guid.NewGuid());
 
-        return new PluginGatewayController(
+        var handler = new ForwardPluginGatewayRequestCommandHandler(
             gateway,
             currentUser,
             idEncryption,
             featureChecker,
-            Substitute.For<ILogger<PluginGatewayController>>()
+            Substitute.For<ILogger<ForwardPluginGatewayRequestCommandHandler>>()
         );
+        var mediator = Substitute.For<ISender>();
+        mediator
+            .Send(Arg.Any<ForwardPluginGatewayRequestCommand>(), Arg.Any<CancellationToken>())
+            .Returns(ci =>
+                handler.Handle(
+                    ci.Arg<ForwardPluginGatewayRequestCommand>(),
+                    ci.Arg<CancellationToken>()
+                )
+            );
+
+        return new PluginGatewayController(mediator);
     }
 
     [Fact]
@@ -104,5 +111,38 @@ public sealed class PluginGatewayControllerTests
         await gateway
             .Received(1)
             .ForwardAsync(Arg.Any<PluginApiRequest>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Forward_WhenPluginReturns400_PreservesHttp400StatusCode()
+    {
+        var tenantId = Guid.NewGuid();
+        var currentUser = Substitute.For<ICurrentUser>();
+        currentUser.EffectiveTenantId.Returns(tenantId);
+
+        var featureChecker = Substitute.For<IFeatureChecker>();
+        featureChecker
+            .IsEnabledAsync(tenantId, "Plugins.Enabled", Arg.Any<CancellationToken>())
+            .Returns(true);
+
+        var gateway = Substitute.For<IPluginGateway>();
+        gateway
+            .ForwardAsync(Arg.Any<PluginApiRequest>(), Arg.Any<CancellationToken>())
+            .Returns(new PluginApiResponse(400, null, false, "Upstream bad request"));
+
+        var controller = BuildController(gateway, currentUser, featureChecker);
+        controller.ControllerContext = new ControllerContext
+        {
+            HttpContext = new DefaultHttpContext(),
+        };
+
+        var result = await controller.Forward(
+            "encrypted-installation-id",
+            "some/path",
+            CancellationToken.None
+        );
+
+        var objectResult = result.Should().BeAssignableToAndWhich<ObjectResult>().Subject;
+        objectResult.StatusCode.Should().Be(StatusCodes.Status400BadRequest);
     }
 }

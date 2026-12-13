@@ -3,6 +3,7 @@ using Core.Application.Localization;
 using Identity.Application.Abstractions;
 using Identity.Domain.Entities;
 using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Logging;
 
 namespace Identity.Infrastructure.Services;
 
@@ -17,9 +18,19 @@ public partial class TenantQuotaService
         CancellationToken ct = default
     )
     {
-        var cacheKey = $"quota_status_{tenantId}";
-        if (_cache.TryGetValue(cacheKey, out TenantQuotaStatus? cached) && cached != null)
-            return cached;
+        var distCacheKey = $"Tenant:quota_status:{tenantId:N}";
+        if (_distributedCache is not null)
+        {
+            var distCached = await _distributedCache.GetAsync<TenantQuotaStatus>(distCacheKey, ct);
+            if (distCached is not null)
+                return distCached;
+        }
+        else
+        {
+            var cacheKey = $"quota_status_{tenantId}";
+            if (_cache.TryGetValue(cacheKey, out TenantQuotaStatus? cached) && cached != null)
+                return cached;
+        }
 
         var maxAdmins = await GetEffectiveLimitAsync(
             tenantId,
@@ -69,7 +80,14 @@ public partial class TenantQuotaService
             PooledTenantsMax: tenantPool?.PoolMax
         );
 
-        _cache.Set(cacheKey, status, CacheDuration);
+        if (_distributedCache is not null)
+        {
+            await _distributedCache.SetAsync(distCacheKey, status, CacheDuration, ct);
+        }
+        else
+        {
+            _cache.Set($"quota_status_{tenantId}", status, CacheDuration);
+        }
         return status;
     }
 
@@ -81,7 +99,7 @@ public partial class TenantQuotaService
     )
     {
         await _quotaCounterService.IncrementUsedAsync(tenantId, resourceType, ct);
-        _cache.Remove($"quota_status_{tenantId}");
+        await EvictQuotaStatusCacheBestEffortAsync(tenantId, ct);
     }
 
     /// <inheritdoc />
@@ -92,7 +110,29 @@ public partial class TenantQuotaService
     )
     {
         await _quotaCounterService.DecrementUsedAsync(tenantId, resourceType, ct);
-        _cache.Remove($"quota_status_{tenantId}");
+        await EvictQuotaStatusCacheBestEffortAsync(tenantId, ct);
+    }
+
+    private async Task EvictQuotaStatusCacheBestEffortAsync(Guid tenantId, CancellationToken ct)
+    {
+        if (_distributedCache is null)
+        {
+            _cache.Remove($"quota_status_{tenantId}");
+            return;
+        }
+
+        try
+        {
+            await _distributedCache.RemoveAsync($"Tenant:quota_status:{tenantId:N}", ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger?.LogWarning(
+                ex,
+                "Best-effort quota status cache eviction failed for tenant {TenantId}; continuing without interrupting caller.",
+                tenantId
+            );
+        }
     }
 
     private async Task<Result> CheckQuotaAsync(

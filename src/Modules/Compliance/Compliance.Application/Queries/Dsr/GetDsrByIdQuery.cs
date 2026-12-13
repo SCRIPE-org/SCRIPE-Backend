@@ -11,4 +11,9 @@ namespace Compliance.Application.Queries.Dsr;
 /// filter; every by-id read MUST pass and check this explicitly or it is a cross-tenant leak.
 /// </summary>
 public sealed record GetDsrByIdQuery(Guid DsrId, Guid? TenantId)
-    : IQuery<Result<DsrDetailResponse>>;
+    : IQuery<Result<DsrDetailResponse>>,
+        IRequireFeature
+{
+    /// <inheritdoc />
+    public string RequiredFeatureName => "Compliance.Enabled";
+}

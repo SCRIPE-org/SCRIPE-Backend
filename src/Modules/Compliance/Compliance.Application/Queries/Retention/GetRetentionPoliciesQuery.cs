@@ -9,4 +9,9 @@ namespace Compliance.Application.Queries.Retention;
 /// Contains fields such as TenantId.
 /// </summary>
 public sealed record GetRetentionPoliciesQuery(Guid TenantId)
-    : IQuery<Result<List<RetentionPolicyResponse>>>;
+    : IQuery<Result<List<RetentionPolicyResponse>>>,
+        IRequireFeature
+{
+    /// <inheritdoc />
+    public string RequiredFeatureName => "Compliance.Enabled";
+}

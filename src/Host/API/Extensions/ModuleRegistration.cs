@@ -94,8 +94,8 @@ public static class ModuleRegistration
             isMonolith || moduleName.Equals("Academy", StringComparison.OrdinalIgnoreCase);
         var sportsCoreActive =
             isMonolith
-            || moduleName.Equals("SportsCore", StringComparison.OrdinalIgnoreCase)
-            || academyActive;
+            || academyActive
+            || moduleName.Equals("SportsCore", StringComparison.OrdinalIgnoreCase);
 
         if (identityActive != customFieldsActive)
         {
@@ -198,7 +198,6 @@ public static class ModuleRegistration
         if (isMonolith || moduleName.Equals("Entitlements", StringComparison.OrdinalIgnoreCase))
         {
             mediatorAssemblies.Add(typeof(Entitlements.Application.DependencyInjection));
-            mediatorAssemblies.Add(typeof(Entitlements.Infrastructure.DependencyInjection)); // Billing handlers live in Infrastructure (DbContext access)
             builder.Services.AddEntitlementsModule(builder.Configuration);
         }
 
@@ -312,8 +311,8 @@ public static class ModuleRegistration
 
         if (
             isMonolith
+            || academyActive
             || moduleName.Equals("SportsCore", StringComparison.OrdinalIgnoreCase)
-            || moduleName.Equals("Academy", StringComparison.OrdinalIgnoreCase)
         )
         {
             mediatorAssemblies.Add(typeof(SportsCore.Application.DependencyInjection));
@@ -353,6 +352,20 @@ public class DynamicModuleName
         if (servicesSection.Exists())
         {
             _activeServices.AddRange(servicesSection.GetChildren().Select(s => s.Value!));
+            if (
+                _activeServices.Contains("Academy", StringComparer.OrdinalIgnoreCase)
+                && !_activeServices.Contains("SportsCore", StringComparer.OrdinalIgnoreCase)
+            )
+            {
+                _activeServices.Add("SportsCore");
+            }
+            if (
+                _activeServices.Contains("Hrms", StringComparer.OrdinalIgnoreCase)
+                && !_activeServices.Contains("DataTransfer", StringComparer.OrdinalIgnoreCase)
+            )
+            {
+                _activeServices.Add("DataTransfer");
+            }
         }
         else
         {
@@ -384,11 +397,23 @@ public class DynamicModuleName
                 // (the File/Image owner-pair fence).
                 _activeServices.Add("Media");
             }
+            else if (rawName.Equals("Hrms", StringComparison.OrdinalIgnoreCase))
+            {
+                // Hrms attendance CSV preview/import bridge dispatches DataTransfer commands.
+                _activeServices.Add("DataTransfer");
+            }
             else if (rawName.Equals("Venue", StringComparison.OrdinalIgnoreCase))
             {
                 // CreateBookingDraftCommandHandler requires PartyKernel's IPartyReader.
                 _activeServices.Add("PartyKernel");
                 // CreateVenueProfileCommandHandler requires OrganizationCore's ISiteReader.
+                _activeServices.Add("OrganizationCore");
+            }
+            else if (rawName.Equals("Academy", StringComparison.OrdinalIgnoreCase))
+            {
+                // Academy requires SportsCore's ISportsCoreContract, PartyKernel, and OrganizationCore.
+                _activeServices.Add("SportsCore");
+                _activeServices.Add("PartyKernel");
                 _activeServices.Add("OrganizationCore");
             }
             else if (

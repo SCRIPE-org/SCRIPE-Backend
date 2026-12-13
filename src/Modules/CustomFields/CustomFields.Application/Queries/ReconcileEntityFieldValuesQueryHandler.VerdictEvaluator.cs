@@ -29,7 +29,8 @@ internal sealed class ReconciliationVerdictEvaluator
         IReadOnlyList<CustomFieldValue> sourceValues,
         IReadOnlyList<EntityFieldValue> targetValues,
         IReadOnlyDictionary<Guid, EntityFieldValue> targetById,
-        ReconciliationComparisonResult comparison
+        ReconciliationComparisonResult comparison,
+        IReadOnlyList<string>? overflowReasons = null
     )
     {
         var nonNullRate =
@@ -85,11 +86,17 @@ internal sealed class ReconciliationVerdictEvaluator
                 $"{comparison.MultiSelectChildTenantMismatches.Count} MultiSelect child-row tenant mismatch(es)."
             );
 
+        var isTruncated = overflowReasons is { Count: > 0 };
         var verdict =
-            !isScoped ? DropReadinessVerdict.NotAssessable
+            !isScoped || isTruncated ? DropReadinessVerdict.NotAssessable
             : isEmpty ? DropReadinessVerdict.NotAssessable
             : blockingReasons.Count > 0 ? DropReadinessVerdict.Blocked
             : DropReadinessVerdict.Clean;
+
+        if (isTruncated)
+        {
+            blockingReasons.AddRange(overflowReasons!);
+        }
 
         if (!isScoped)
             blockingReasons.Add(

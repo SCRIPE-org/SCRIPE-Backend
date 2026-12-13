@@ -14,15 +14,23 @@ public sealed record GetMergeCandidatesQuery(
     int PageSize = 20,
     string? Search = null,
     Guid? PartyId = null
-) : IQuery<Result<PagedResult<MergeCandidateListResponse>>>;
+) : IQuery<Result<PagedResult<MergeCandidateListResponse>>>, IRequireFeature
+{
+    /// <inheritdoc />
+    public string RequiredFeatureName => "PartyKernel.Enabled";
+}
 
 /// <summary>
 /// Get mergeCandidate by ID — cached for 10 minutes
 /// </summary>
 public sealed record GetMergeCandidateByIdQuery(Guid Id)
     : IQuery<Result<MergeCandidateResponse>>,
-        ICacheable
+        ICacheable,
+        IRequireFeature
 {
     public string CacheKey => $"MergeCandidates:{Id}";
     public TimeSpan? Expiration => TimeSpan.FromMinutes(10);
+
+    /// <inheritdoc />
+    public string RequiredFeatureName => "PartyKernel.Enabled";
 }

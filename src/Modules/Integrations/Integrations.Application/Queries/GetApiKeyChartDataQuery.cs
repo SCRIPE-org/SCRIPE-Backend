@@ -4,7 +4,7 @@ using Core.Application.Common;
 using Core.Domain.Abstractions;
 using Integrations.Application.DTOs;
 using Integrations.Domain.Entities;
-using Microsoft.EntityFrameworkCore;
+using Integrations.Domain.Interfaces;
 
 namespace Integrations.Application.Queries;
 
@@ -13,8 +13,8 @@ namespace Integrations.Application.Queries;
 /// </summary>
 public enum ChartGranularity
 {
-    Hourly,
-    Daily,
+    Hourly = 0,
+    Daily = 1,
 }
 
 /// <summary>
@@ -28,7 +28,11 @@ public record GetApiKeyChartDataQuery(
     DateTime EndDate,
     string? EndpointFilter = null,
     string? StatusCodeGroup = null // "2xx", "3xx", "4xx", "5xx"
-) : IQuery<Result<IReadOnlyList<ApiKeyChartDataPoint>>>;
+) : IQuery<Result<IReadOnlyList<ApiKeyChartDataPoint>>>, IRequireFeature
+{
+    /// <inheritdoc />
+    public string RequiredFeatureName => "Integrations.Enabled";
+}
 
 /// <summary>
 /// Represents the GetApiKeyChartDataQueryHandler type.
@@ -37,20 +41,17 @@ public sealed class GetApiKeyChartDataQueryHandler
     : IRequestHandler<GetApiKeyChartDataQuery, Result<IReadOnlyList<ApiKeyChartDataPoint>>>
 {
     private readonly IRepository<ApiKey, Guid> _keyRepo;
-    private readonly IRepository<ApiKeyUsageLog, Guid> _logRepo;
-    private readonly IRepository<ApiKeyDailyStats, Guid> _statsRepo;
+    private readonly IApiKeyReadRepository _readRepo;
     private readonly IIdEncryptionService _idEncryption;
 
     public GetApiKeyChartDataQueryHandler(
         IRepository<ApiKey, Guid> keyRepo,
-        IRepository<ApiKeyUsageLog, Guid> logRepo,
-        IRepository<ApiKeyDailyStats, Guid> statsRepo,
+        IApiKeyReadRepository readRepo,
         IIdEncryptionService idEncryption
     )
     {
         _keyRepo = keyRepo;
-        _logRepo = logRepo;
-        _statsRepo = statsRepo;
+        _readRepo = readRepo;
         _idEncryption = idEncryption;
     }
 
@@ -75,15 +76,12 @@ public sealed class GetApiKeyChartDataQueryHandler
         if (request.Granularity == ChartGranularity.Hourly)
         {
             // Read from ApiKeyUsageLogs and group by hour
-            var logs = await _logRepo
-                .AsQueryable()
-                .Where(l =>
-                    l.ApiKeyId == keyId
-                    && l.RequestedAt >= request.StartDate
-                    && l.RequestedAt <= request.EndDate
-                )
-                .AsNoTracking()
-                .ToListAsync(ct);
+            var logs = await _readRepo.GetUsageLogsInRangeAsync(
+                keyId,
+                request.StartDate,
+                request.EndDate,
+                ct
+            );
 
             var filtered = FilterLogs(logs, request.EndpointFilter, request.StatusCodeGroup);
 
@@ -115,12 +113,7 @@ public sealed class GetApiKeyChartDataQueryHandler
             var startDate = DateOnly.FromDateTime(request.StartDate);
             var endDate = DateOnly.FromDateTime(request.EndDate);
 
-            var stats = await _statsRepo
-                .AsQueryable()
-                .Where(s => s.ApiKeyId == keyId && s.Date >= startDate && s.Date <= endDate)
-                .AsNoTracking()
-                .OrderBy(s => s.Date)
-                .ToListAsync(ct);
+            var stats = await _readRepo.GetDailyStatsInRangeAsync(keyId, startDate, endDate, ct);
 
             var points = stats
                 .Select(s => new ApiKeyChartDataPoint(

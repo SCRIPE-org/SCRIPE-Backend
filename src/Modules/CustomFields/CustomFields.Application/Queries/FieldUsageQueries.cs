@@ -18,4 +18,10 @@ namespace CustomFields.Application.Queries;
 /// <summary>
 /// Represents the GetFieldUsageQuery type.
 /// </summary>
-public sealed record GetFieldUsageQuery(string Id) : IQuery<Result<FieldUsageResponse>>;
+public sealed record GetFieldUsageQuery(string Id)
+    : IQuery<Result<FieldUsageResponse>>,
+        IRequireFeature
+{
+    /// <inheritdoc />
+    public string RequiredFeatureName => "CustomFields.Enabled";
+}
