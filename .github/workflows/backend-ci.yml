@@ -58,6 +58,13 @@ jobs:
       - name: Build Solution
         run: dotnet build SCRIPE-Backend.slnx --no-restore --configuration Release
 
+      - name: Modular Monolith Architecture Invariant Gate
+        run: >
+          dotnet test tests/API.UnitTests/API.UnitTests.csproj
+          --no-build --configuration Release
+          --filter "FullyQualifiedName~ModularMonolithArchitectureTests"
+          --verbosity normal
+
       - name: Run Unit & Application Tests
         shell: bash
         run: |
