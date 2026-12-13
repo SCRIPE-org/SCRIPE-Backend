@@ -73,9 +73,11 @@ public partial class IdentityDevDataSeeder
             crm.opportunities.read crm.opportunities.stage.override crm.overview.read
             crm.reports.export crm.reports.read dashboard.view datatransfer.jobs.view
             datatransfer.presets.view emails.view facilities.view
-            finance.payment-allocations.update finance.payments.create finance.payments.view
-            finance.receipts.create finance.receivables.create finance.receivables.view
-            finance.refunds.approve notifications.view parties.view party-organizations.view
+            finance.accounts.create finance.accounts.delete finance.accounts.update
+            finance.accounts.view finance.payment-allocations.update finance.payments.create
+            finance.payments.view finance.receipts.create finance.receivables.create
+            finance.receivables.view finance.refunds.approve legal-entities.view
+            notifications.view parties.view party-organizations.view
             party-people.view reservations.view tenant_feature_definitions.create
             tenant_feature_definitions.delete tenant_feature_definitions.update
             tenant_feature_definitions.view tenant_payment_gateways.configure

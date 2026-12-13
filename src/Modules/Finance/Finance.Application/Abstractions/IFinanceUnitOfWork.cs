@@ -6,6 +6,8 @@ namespace Finance.Application.Abstractions;
 /// <summary>Finance uniqueness boundaries that have explicit conflict or replay behavior.</summary>
 public enum FinanceUniqueConstraint
 {
+    AccountingAccountCode,
+    AccountingTreeScope,
     CustomerInvoiceNumber,
     CustomerInvoiceReservation,
     CustomerInvoiceSourceReference,

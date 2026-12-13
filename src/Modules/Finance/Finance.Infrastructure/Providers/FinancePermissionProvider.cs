@@ -13,6 +13,10 @@ public sealed class FinancePermissionProvider : IModulePermissionProvider
     public IReadOnlyList<PermissionDefinition> GetPermissions() =>
         new List<PermissionDefinition>
         {
+            new(Resource: "finance.accounts", Action: "view", DescriptionEn: "View chart of accounts.", DescriptionAr: "عرض دليل الحسابات.", NameEn: "View Accounts", NameAr: "عرض الحسابات", Category: "Finance", RequiredModule: "Finance", RequiredFeature: "Finance.Enabled"),
+            new(Resource: "finance.accounts", Action: "create", DescriptionEn: "Create chart of accounts entries.", DescriptionAr: "إنشاء حسابات في الدليل.", NameEn: "Create Accounts", NameAr: "إنشاء الحسابات", Category: "Finance", RequiredModule: "Finance", RequiredFeature: "Finance.Enabled"),
+            new(Resource: "finance.accounts", Action: "update", DescriptionEn: "Update chart of accounts entries.", DescriptionAr: "تعديل حسابات الدليل.", NameEn: "Update Accounts", NameAr: "تعديل الحسابات", Category: "Finance", RequiredModule: "Finance", RequiredFeature: "Finance.Enabled"),
+            new(Resource: "finance.accounts", Action: "delete", DescriptionEn: "Request account deletion.", DescriptionAr: "طلب حذف حساب.", NameEn: "Delete Accounts", NameAr: "حذف الحسابات", Category: "Finance", RequiredModule: "Finance", RequiredFeature: "Finance.Enabled"),
             new(
                 Resource: "finance.receivables",
                 Action: "view",

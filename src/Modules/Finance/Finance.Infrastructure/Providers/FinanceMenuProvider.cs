@@ -65,6 +65,15 @@ public sealed class FinanceMenuProvider : IModuleMenuProvider
                         Resource: "finance.payments",
                         SortOrder: 3
                     ),
+                    new(
+                        Slug: "finance-accounts",
+                        NameEn: "Chart of Accounts",
+                        NameAr: "دليل الحسابات",
+                        Route: "/finance/accounts",
+                        Icon: "Landmark",
+                        Resource: "finance.accounts",
+                        SortOrder: 4
+                    ),
                 }
             ),
         };

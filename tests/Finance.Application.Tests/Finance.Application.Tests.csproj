@@ -29,6 +29,7 @@
     <ProjectReference Include="../../src/Core/Core.Infrastructure/Core.Infrastructure.csproj" />
     <ProjectReference Include="../../src/Modules/Finance/Finance.Application/Finance.Application.csproj" />
     <ProjectReference Include="../../src/Modules/Finance/Finance.Infrastructure/Finance.Infrastructure.csproj" />
+    <ProjectReference Include="../../src/Modules/OrganizationCore/OrganizationCore.Infrastructure/OrganizationCore.Infrastructure.csproj" />
     <ProjectReference Include="../TestCommon/TestCommon.csproj" />
   </ItemGroup>
 </Project>

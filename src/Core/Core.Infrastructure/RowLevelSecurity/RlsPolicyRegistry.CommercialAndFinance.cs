@@ -118,6 +118,8 @@ internal static class RlsCommercialAndFinanceManifest
         // FINANCE (9 domain entities + 3 shared = 12)
         builder.Hybrid(
             "Finance",
+            "AccountingAccount",
+            "AccountingTreeGuard",
             "CustomerInvoice",
             "CustomerInvoiceAdjustment",
             "CustomerInvoiceLine",

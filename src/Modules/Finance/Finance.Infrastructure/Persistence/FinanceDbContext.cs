@@ -39,6 +39,8 @@ public abstract class FinanceDbContext : BaseDbContext
     public DbSet<PaymentReceipt> PaymentReceipts => Set<PaymentReceipt>();
     public DbSet<PaymentRefund> PaymentRefunds => Set<PaymentRefund>();
     public DbSet<PaymentRefundLine> PaymentRefundLines => Set<PaymentRefundLine>();
+    public DbSet<AccountingAccount> AccountingAccounts => Set<AccountingAccount>();
+    public DbSet<AccountingTreeGuard> AccountingTreeGuards => Set<AccountingTreeGuard>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

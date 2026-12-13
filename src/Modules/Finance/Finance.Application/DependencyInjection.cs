@@ -21,6 +21,9 @@ public static class DependencyInjection
         services.AddSingleton<IEntityTypeCatalog, FinanceEntityTypeCatalog>();
         services.AddScoped<IEntityExistenceChecker, FinanceEntityExistenceChecker>();
 
+        // All IObjectMappingRule implementations in this assembly are auto-discovered
+        // by AddAstraFlowMapper via assembly scanning.
+
         return services;
     }
 

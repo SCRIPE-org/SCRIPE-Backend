@@ -92,6 +92,8 @@ public sealed class FinanceUnitOfWork : UnitOfWork, IFinanceUnitOfWork
     private static string[] GetProviderConstraintNames(FinanceUniqueConstraint constraint) =>
         constraint switch
         {
+            FinanceUniqueConstraint.AccountingAccountCode => ["UX_FIN_ACCT_SCOPE_CODE"],
+            FinanceUniqueConstraint.AccountingTreeScope => ["UX_FIN_ACCT_TREE_SCOPE"],
             FinanceUniqueConstraint.CustomerInvoiceNumber =>
             [
                 "IX_customer_invoices_tenant_id_invoice_number",
