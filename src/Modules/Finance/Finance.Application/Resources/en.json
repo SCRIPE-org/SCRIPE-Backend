@@ -13,9 +13,20 @@
   },
   "entities": {
     "accountingAccount": "Accounting account",
-    "accountingPeriod": "Accounting period"
+    "accountingPeriod": "Accounting period",
+    "journalEntry": "Journal entry"
   },
   "finance": {
+    "journalInvalidFields": "Invalid journal entry fields.",
+    "journalPeriodInvalid": "Accounting period must exist, belong to this legal entity, and remain open.",
+    "journalDateOutsidePeriod": "Entry date must fall inside the selected accounting period date range.",
+    "journalAccountInvalid": "Every journal line must target an active postable account in the same legal entity.",
+    "journalUnbalanced": "Journal entry must contain at least two valid lines whose total debits equal total credits.",
+    "journalNumberConflict": "Journal entry number already exists for this legal entity.",
+    "journalNotDraft": "Only draft journal entries can be modified or deleted.",
+    "journalChanged": "The journal entry changed. Reload and try again.",
+    "journalCannotPost": "Only draft journal entries can be posted.",
+    "journalCannotReverse": "Only posted, unreversed journal entries can be reversed.",
     "periodInvalidFields": "Invalid accounting period fields.",
     "periodLegalEntityInvalid": "Legal entity not found or inactive.",
     "periodCodeConflict": "Period code already exists for this legal entity.",

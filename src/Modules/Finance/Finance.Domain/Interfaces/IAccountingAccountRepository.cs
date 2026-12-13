@@ -11,6 +11,11 @@ public interface IAccountingAccountRepository : IRepository<AccountingAccount, G
       Task<bool> CodeExistsAsync(Guid tenantId, Guid legalEntityId, string code, Guid? exceptId, CancellationToken ct = default);
       Task<bool> HasChildrenAsync(Guid tenantId, Guid accountId, CancellationToken ct = default);
       Task<bool> HasActiveChildrenAsync(Guid tenantId, Guid accountId, CancellationToken ct = default);
+    Task<IReadOnlyList<AccountingAccount>> GetByIdsAsync(
+        Guid tenantId,
+        IReadOnlyCollection<Guid> ids,
+        CancellationToken ct = default
+    );
       Task TouchTreeGuardAsync(Guid tenantId, Guid legalEntityId, CancellationToken ct = default);
       void DiscardTreeGuard(Guid tenantId, Guid legalEntityId);
       /// <summary>

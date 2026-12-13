@@ -47,4 +47,11 @@ public interface IAccountingPeriodRepository : IRepository<AccountingPeriod, Gui
         Guid? excludeId = null,
         CancellationToken ct = default
     );
+
+    /// <summary>Returns periods matching the provided IDs within the tenant.</summary>
+    Task<IReadOnlyList<AccountingPeriod>> GetByIdsAsync(
+        Guid tenantId,
+        IReadOnlyCollection<Guid> ids,
+        CancellationToken ct = default
+    );
 }

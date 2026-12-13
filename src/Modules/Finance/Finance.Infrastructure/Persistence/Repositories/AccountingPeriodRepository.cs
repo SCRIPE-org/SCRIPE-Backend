@@ -116,4 +116,15 @@ public class AccountingPeriodRepository
                     && e.EndDate >= startDate,
                 ct
             );
+
+    public async Task<IReadOnlyList<AccountingPeriod>> GetByIdsAsync(
+        Guid tenantId,
+        IReadOnlyCollection<Guid> ids,
+        CancellationToken ct = default
+    ) =>
+        ids.Count == 0
+            ? Array.Empty<AccountingPeriod>()
+            : await AsNoTracking()
+                .Where(e => e.TenantId == tenantId && ids.Contains(e.Id) && !e.IsDeleted)
+                .ToListAsync(ct);
 }

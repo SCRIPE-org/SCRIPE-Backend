@@ -13,9 +13,20 @@
   },
   "entities": {
     "accountingAccount": "الحساب المحاسبي",
-    "accountingPeriod": "الفترة المحاسبية"
+    "accountingPeriod": "الفترة المحاسبية",
+    "journalEntry": "القيد المحاسبي"
   },
   "finance": {
+    "journalInvalidFields": "بيانات القيد المحاسبي غير صالحة.",
+    "journalPeriodInvalid": "يجب أن تكون الفترة المحاسبية موجودة وتابعة للكيان القانوني ومفتوحة.",
+    "journalDateOutsidePeriod": "يجب أن يقع تاريخ القيد ضمن نطاق تاريخ الفترة المحاسبية المحددة.",
+    "journalAccountInvalid": "يجب أن يشير كل سطر إلى حساب نشط قابل للترحيل ضمن نفس الكيان القانوني.",
+    "journalUnbalanced": "يجب أن يحتوي القيد على سطرين صالحين على الأقل بحيث يتساوى إجمالي المدين والدائن.",
+    "journalNumberConflict": "رقم القيد مستخدم بالفعل لهذا الكيان القانوني.",
+    "journalNotDraft": "يمكن تعديل أو حذف القيود المسودة فقط.",
+    "journalChanged": "تغير القيد المحاسبي. أعد التحميل وحاول مجددًا.",
+    "journalCannotPost": "يمكن ترحيل القيود المسودة فقط.",
+    "journalCannotReverse": "يمكن عكس القيود المرحلة غير المعكوسة فقط.",
     "periodInvalidFields": "بيانات الفترة المحاسبية غير صالحة.",
     "periodLegalEntityInvalid": "الكيان القانوني غير موجود أو غير نشط.",
     "periodCodeConflict": "كود الفترة مستخدم بالفعل لهذا الكيان القانوني.",

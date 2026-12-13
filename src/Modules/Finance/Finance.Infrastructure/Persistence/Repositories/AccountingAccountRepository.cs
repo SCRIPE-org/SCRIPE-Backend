@@ -25,6 +25,17 @@ public class AccountingAccountRepository : Repository<AccountingAccount, Guid>, 
       public Task<bool> HasActiveChildrenAsync(Guid tenantId, Guid accountId, CancellationToken ct = default) =>
           AsNoTracking().AnyAsync(e => e.TenantId == tenantId && e.ParentAccountId == accountId && !e.IsDeleted && e.IsActive, ct);
 
+      public async Task<IReadOnlyList<AccountingAccount>> GetByIdsAsync(
+          Guid tenantId,
+          IReadOnlyCollection<Guid> ids,
+          CancellationToken ct = default
+      ) =>
+          ids.Count == 0
+              ? Array.Empty<AccountingAccount>()
+              : await AsNoTracking()
+                  .Where(e => e.TenantId == tenantId && ids.Contains(e.Id) && !e.IsDeleted)
+                  .ToListAsync(ct);
+
       public async Task TouchTreeGuardAsync(Guid tenantId, Guid legalEntityId, CancellationToken ct = default)
       {
           var guard = await Context.Set<AccountingTreeGuard>().SingleOrDefaultAsync(

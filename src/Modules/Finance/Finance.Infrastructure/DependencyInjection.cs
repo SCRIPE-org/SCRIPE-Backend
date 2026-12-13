@@ -69,6 +69,7 @@ public static class DependencyInjection
         services.AddScoped<IFinanceAnalyticsRepository, FinanceAnalyticsRepository>();
         services.AddScoped<IAccountingAccountRepository, AccountingAccountRepository>();
         services.AddScoped<IAccountingPeriodRepository, AccountingPeriodRepository>();
+        services.AddScoped<IJournalEntryRepository, JournalEntryRepository>();
         services.AddScoped<
             Core.Application.Abstractions.IFinanceReservationSummaryReader,
             Finance.Infrastructure.Services.FinanceReservationSummaryReader

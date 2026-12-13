@@ -96,6 +96,7 @@ public sealed class FinanceUnitOfWork : UnitOfWork, IFinanceUnitOfWork
             FinanceUniqueConstraint.AccountingTreeScope => ["UX_FIN_ACCT_TREE_SCOPE"],
             FinanceUniqueConstraint.AccountingPeriodCode => ["UX_FIN_PERIOD_SCOPE_CODE"],
             FinanceUniqueConstraint.AccountingPeriodFiscalNumber => ["UX_FIN_PERIOD_FISCAL_NUM"],
+            FinanceUniqueConstraint.JournalEntryNumber => ["UX_FIN_JE_SCOPE_NUM"],
             FinanceUniqueConstraint.CustomerInvoiceNumber =>
             [
                 "IX_customer_invoices_tenant_id_invoice_number",

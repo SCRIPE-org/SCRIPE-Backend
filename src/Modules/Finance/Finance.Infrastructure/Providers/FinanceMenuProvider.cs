@@ -83,6 +83,15 @@ public sealed class FinanceMenuProvider : IModuleMenuProvider
                         Resource: "finance.periods",
                         SortOrder: 5
                     ),
+                    new(
+                        Slug: "finance-journals",
+                        NameEn: "Journal Entries",
+                        NameAr: "القيود المحاسبية",
+                        Route: "/finance/journals",
+                        Icon: "FileSpreadsheet",
+                        Resource: "finance.journals",
+                        SortOrder: 6
+                    ),
                 }
             ),
         };

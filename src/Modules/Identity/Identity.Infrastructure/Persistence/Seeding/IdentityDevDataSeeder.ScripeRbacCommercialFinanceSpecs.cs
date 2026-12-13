@@ -74,7 +74,9 @@ public partial class IdentityDevDataSeeder
             crm.reports.export crm.reports.read dashboard.view datatransfer.jobs.view
             datatransfer.presets.view emails.view facilities.view
             finance.accounts.create finance.accounts.delete finance.accounts.update
-            finance.accounts.view finance.payment-allocations.update finance.payments.create
+            finance.accounts.view finance.journals.create finance.journals.delete
+            finance.journals.post finance.journals.reverse finance.journals.update
+            finance.journals.view finance.payment-allocations.update finance.payments.create
             finance.payments.view finance.periods.close finance.periods.create
             finance.periods.lock finance.periods.reopen finance.periods.update
             finance.periods.view finance.receipts.create finance.receivables.create
