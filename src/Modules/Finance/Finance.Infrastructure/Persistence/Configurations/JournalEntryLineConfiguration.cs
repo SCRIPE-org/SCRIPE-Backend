@@ -15,6 +15,8 @@ public class JournalEntryLineConfiguration : IEntityTypeConfiguration<JournalEnt
             .IsUnique()
             .HasDatabaseName("UX_FIN_JEL_ENTRY_LINE");
         builder.HasIndex(e => new { e.TenantId, e.LegalEntityId, e.AccountingAccountId });
+        builder.HasIndex(e => new { e.TenantId, e.BranchId });
+        builder.HasIndex(e => new { e.TenantId, e.DepartmentId });
 
         builder.Property(e => e.TenantId).IsRequired();
         builder.Property(e => e.JournalEntryId).IsRequired();

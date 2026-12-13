@@ -18,6 +18,7 @@ public sealed class TransitionAccountingPeriodCommandHandler
         IRequestHandler<LockAccountingPeriodCommand, Result>
 {
     private readonly IAccountingPeriodRepository _repository;
+    private readonly IJournalEntryRepository _journals;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IFinanceUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
@@ -26,6 +27,7 @@ public sealed class TransitionAccountingPeriodCommandHandler
 
     public TransitionAccountingPeriodCommandHandler(
         IAccountingPeriodRepository repository,
+        IJournalEntryRepository journals,
         IIdEncryptionService idEncryption,
         IFinanceUnitOfWork unitOfWork,
         ILocalizer localizer,
@@ -34,6 +36,7 @@ public sealed class TransitionAccountingPeriodCommandHandler
     )
     {
         _repository = repository;
+        _journals = journals;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _l = localizer;
@@ -46,6 +49,7 @@ public sealed class TransitionAccountingPeriodCommandHandler
             request.Id,
             request.RowVersion,
             "finance.periods.close",
+            requireNoUnpostedJournals: true,
             period => period.TryClose(_currentUser.Id, DateTime.UtcNow),
             ct
         );
@@ -55,6 +59,7 @@ public sealed class TransitionAccountingPeriodCommandHandler
             request.Id,
             request.RowVersion,
             "finance.periods.reopen",
+            requireNoUnpostedJournals: false,
             period => period.TryReopen(),
             ct
         );
@@ -64,6 +69,7 @@ public sealed class TransitionAccountingPeriodCommandHandler
             request.Id,
             request.RowVersion,
             "finance.periods.lock",
+            requireNoUnpostedJournals: true,
             period => period.TryLock(_currentUser.Id, DateTime.UtcNow),
             ct
         );
@@ -72,6 +78,7 @@ public sealed class TransitionAccountingPeriodCommandHandler
         string rawId,
         long? expectedVersion,
         string permission,
+        bool requireNoUnpostedJournals,
         Func<AccountingPeriod, bool> applyTransition,
         CancellationToken ct
     )
@@ -92,6 +99,14 @@ public sealed class TransitionAccountingPeriodCommandHandler
 
         if (expectedVersion.HasValue && expectedVersion.Value > 0 && entity.Version != expectedVersion.Value)
             return Error.Conflict(ErrorCodes.OperationConflict, _l["finance.periodChanged"]);
+
+        if (
+            requireNoUnpostedJournals
+            && await _journals.HasUnpostedEntriesForPeriodAsync(tenant.Value, entity.Id, ct)
+        )
+        {
+            return Error.Conflict(ErrorCodes.OperationConflict, _l["finance.periodHasUnpostedJournals"]);
+        }
 
         if (!applyTransition(entity))
             return Error.Conflict(ErrorCodes.OperationConflict, _l["finance.periodInvalidTransition"]);

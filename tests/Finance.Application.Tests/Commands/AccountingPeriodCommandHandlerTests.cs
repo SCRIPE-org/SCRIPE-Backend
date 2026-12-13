@@ -18,6 +18,7 @@ public sealed class AccountingPeriodCommandHandlerTests
     private readonly Guid legalId = Guid.NewGuid();
     private readonly Guid userId = Guid.NewGuid();
     private readonly IAccountingPeriodRepository repository = Substitute.For<IAccountingPeriodRepository>();
+    private readonly IJournalEntryRepository journals = Substitute.For<IJournalEntryRepository>();
     private readonly IIdEncryptionService ids = Substitute.For<IIdEncryptionService>();
     private readonly IFinanceUnitOfWork unitOfWork = Substitute.For<IFinanceUnitOfWork>();
     private readonly ILocalizer localizer = Substitute.For<ILocalizer>();
@@ -147,8 +148,14 @@ public sealed class AccountingPeriodCommandHandlerTests
             Version = 1,
         };
         repository.GetByIdAsync(periodId, Arg.Any<CancellationToken>()).Returns(entity);
-        var handler = new TransitionAccountingPeriodCommandHandler(repository, ids, unitOfWork, localizer, user, Guard());
+        var handler = new TransitionAccountingPeriodCommandHandler(repository, journals, ids, unitOfWork, localizer, user, Guard());
 
+        journals.HasUnpostedEntriesForPeriodAsync(tenantId, periodId, Arg.Any<CancellationToken>()).Returns(true);
+        var blockedByDraft = await handler.Handle(new CloseAccountingPeriodCommand("period-id"), CancellationToken.None);
+        Assert.False(blockedByDraft.IsSuccess);
+        Assert.Equal(ErrorType.Conflict, blockedByDraft.Error.Type);
+
+        journals.HasUnpostedEntriesForPeriodAsync(tenantId, periodId, Arg.Any<CancellationToken>()).Returns(false);
         Assert.True((await handler.Handle(new CloseAccountingPeriodCommand("period-id"), CancellationToken.None)).IsSuccess);
         Assert.Equal(AccountingPeriodStatus.Closed, entity.Status);
         Assert.NotNull(entity.ClosedAt);
@@ -184,7 +191,7 @@ public sealed class AccountingPeriodCommandHandlerTests
             StartDate = new DateOnly(2026, 1, 1),
             EndDate = new DateOnly(2026, 1, 31),
         });
-        var handler = new TransitionAccountingPeriodCommandHandler(repository, ids, unitOfWork, localizer, user, Guard());
+        var handler = new TransitionAccountingPeriodCommandHandler(repository, journals, ids, unitOfWork, localizer, user, Guard());
 
         var result = await handler.Handle(new CloseAccountingPeriodCommand("period-id"), CancellationToken.None);
         Assert.False(result.IsSuccess);

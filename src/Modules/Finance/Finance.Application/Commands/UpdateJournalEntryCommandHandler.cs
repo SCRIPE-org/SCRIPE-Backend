@@ -22,6 +22,8 @@ public sealed class UpdateJournalEntryCommandHandler
     private readonly ILocalizer _l;
     private readonly ICurrentUser _currentUser;
     private readonly FinanceOperationalScopeGuard _scope;
+    private readonly IBranchReader? _branches;
+    private readonly IDepartmentReader? _departments;
 
     public UpdateJournalEntryCommandHandler(
         IJournalEntryRepository journals,
@@ -31,7 +33,9 @@ public sealed class UpdateJournalEntryCommandHandler
         IFinanceUnitOfWork unitOfWork,
         ILocalizer localizer,
         ICurrentUser currentUser,
-        FinanceOperationalScopeGuard scope
+        FinanceOperationalScopeGuard scope,
+        IBranchReader? branches = null,
+        IDepartmentReader? departments = null
     )
     {
         _journals = journals;
@@ -42,6 +46,8 @@ public sealed class UpdateJournalEntryCommandHandler
         _l = localizer;
         _currentUser = currentUser;
         _scope = scope;
+        _branches = branches;
+        _departments = departments;
     }
 
     public async Task<Result> Handle(UpdateJournalEntryCommand request, CancellationToken ct)
@@ -70,6 +76,14 @@ public sealed class UpdateJournalEntryCommandHandler
         if (request.RowVersion > 0 && entity.Version != request.RowVersion)
             return Error.Conflict(ErrorCodes.OperationConflict, _l["finance.journalChanged"]);
 
+        var source = JournalEntryCommandSupport.NormalizeSource(
+            request.SourceModule,
+            request.SourceReference,
+            _l
+        );
+        if (!source.IsSuccess)
+            return source.Error;
+
         var validated = await JournalEntryCommandSupport.ValidateAndBuildLinesAsync(
             _periods,
             _accounts,
@@ -85,6 +99,8 @@ public sealed class UpdateJournalEntryCommandHandler
             request.Reference,
             request.Lines,
             entity.Id,
+            _branches,
+            _departments,
             ct
         );
         if (!validated.IsSuccess)
@@ -94,12 +110,30 @@ public sealed class UpdateJournalEntryCommandHandler
         if (await _journals.ExistsByNumberAsync(tenant.Value, entity.LegalEntityId, number, entity.Id, ct))
             return Error.Conflict(ErrorCodes.OperationConflict, _l["finance.journalNumberConflict"]);
 
+        if (
+            source.Value.Module is not null
+            && source.Value.Reference is not null
+            && await _journals.ExistsPostedBySourceAsync(
+                tenant.Value,
+                entity.LegalEntityId,
+                source.Value.Module,
+                source.Value.Reference,
+                entity.Id,
+                ct
+            )
+        )
+        {
+            return Error.Conflict(ErrorCodes.OperationConflict, _l["finance.journalDuplicateSource"]);
+        }
+
         entity.AccountingPeriodId = validated.Value.PeriodId;
         entity.EntryNumber = number;
         entity.EntryDate = request.EntryDate;
         entity.Description = request.Description.Trim();
         entity.CurrencyCode = request.CurrencyCode.Trim().ToUpperInvariant();
-        entity.Reference = string.IsNullOrWhiteSpace(request.Reference) ? null : request.Reference.Trim();
+        entity.Reference = FinanceHandlerSupport.NormalizeOptional(request.Reference, 120);
+        entity.SourceModule = source.Value.Module;
+        entity.SourceReference = source.Value.Reference;
         entity.TotalDebit = validated.Value.TotalDebit;
         entity.TotalCredit = validated.Value.TotalCredit;
         entity.Version++;

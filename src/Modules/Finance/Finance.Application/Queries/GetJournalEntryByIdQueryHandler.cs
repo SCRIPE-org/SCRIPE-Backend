@@ -90,7 +90,9 @@ public sealed class GetJournalEntryByIdQueryHandler
                     acc?.NameAr ?? string.Empty,
                     line.Description,
                     line.DebitAmount,
-                    line.CreditAmount
+                    line.CreditAmount,
+                    line.BranchId.HasValue ? _idMapper.Encrypt(line.BranchId.Value) : null,
+                    line.DepartmentId.HasValue ? _idMapper.Encrypt(line.DepartmentId.Value) : null
                 );
             })
             .ToList();

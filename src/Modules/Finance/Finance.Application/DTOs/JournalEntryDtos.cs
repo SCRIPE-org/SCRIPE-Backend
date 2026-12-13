@@ -5,7 +5,9 @@ public sealed record JournalEntryLineRequest(
     string AccountingAccountId,
     string? Description,
     decimal DebitAmount,
-    decimal CreditAmount
+    decimal CreditAmount,
+    string? BranchId = null,
+    string? DepartmentId = null
 );
 
 /// <summary>Rendered line item belonging to a journal entry.</summary>
@@ -18,7 +20,9 @@ public sealed record JournalEntryLineResponse(
     string AccountNameAr,
     string? Description,
     decimal DebitAmount,
-    decimal CreditAmount
+    decimal CreditAmount,
+    string? BranchId = null,
+    string? DepartmentId = null
 );
 
 /// <summary>Summary view of a legal-entity scoped journal entry.</summary>
@@ -32,12 +36,16 @@ public sealed record JournalEntryListResponse(
     string Description,
     string CurrencyCode,
     string? Reference,
+    string? SourceModule,
+    string? SourceReference,
     int Status,
     decimal TotalDebit,
     decimal TotalCredit,
+    DateTime? ApprovedAt,
     DateTime? PostedAt,
     string? ReversalOfEntryId,
     string? ReversedByEntryId,
+    string? ReversalReason,
     long RowVersion
 );
 
@@ -52,13 +60,18 @@ public sealed record JournalEntryResponse(
     string Description,
     string CurrencyCode,
     string? Reference,
+    string? SourceModule,
+    string? SourceReference,
     int Status,
     decimal TotalDebit,
     decimal TotalCredit,
+    DateTime? ApprovedAt,
+    string? ApprovedBy,
     DateTime? PostedAt,
     string? PostedBy,
     string? ReversalOfEntryId,
     string? ReversedByEntryId,
+    string? ReversalReason,
     DateTime CreatedAt,
     DateTime? ModifiedAt,
     long RowVersion,
@@ -74,7 +87,9 @@ public sealed record CreateJournalEntryRequest(
     string Description,
     string CurrencyCode,
     string? Reference,
-    IReadOnlyList<JournalEntryLineRequest> Lines
+    IReadOnlyList<JournalEntryLineRequest> Lines,
+    string? SourceModule = null,
+    string? SourceReference = null
 );
 
 /// <summary>Request payload to update an existing draft journal entry.</summary>
@@ -86,5 +101,18 @@ public sealed record UpdateJournalEntryRequest(
     string CurrencyCode,
     string? Reference,
     IReadOnlyList<JournalEntryLineRequest> Lines,
-    long RowVersion = 0
+    long RowVersion = 0,
+    string? SourceModule = null,
+    string? SourceReference = null
+);
+
+/// <summary>Optional optimistic concurrency / idempotency payload for approving or posting a journal entry.</summary>
+public sealed record PostJournalEntryRequest(long? RowVersion = null, string? IdempotencyKey = null);
+
+/// <summary>Payload required to reverse a posted journal entry.</summary>
+public sealed record ReverseJournalEntryRequest(
+    string Reason,
+    string? ReversalPeriodId = null,
+    DateOnly? ReversalDate = null,
+    long? RowVersion = null
 );

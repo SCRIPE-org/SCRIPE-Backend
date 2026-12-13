@@ -30,6 +30,8 @@ public class JournalEntry : AuditableEntity<Guid>, ITenantAwareEntity
     public string CurrencyCode { get; set; } = "EGP";
 
     public string? Reference { get; set; }
+    public string? SourceModule { get; set; }
+    public string? SourceReference { get; set; }
 
     [Required]
     public JournalEntryStatus Status { get; set; } = JournalEntryStatus.Draft;
@@ -37,12 +39,20 @@ public class JournalEntry : AuditableEntity<Guid>, ITenantAwareEntity
     public decimal TotalDebit { get; set; }
     public decimal TotalCredit { get; set; }
 
+    public DateTime? ApprovedAt { get; set; }
+    public Guid? ApprovedBy { get; set; }
     public DateTime? PostedAt { get; set; }
     public Guid? PostedBy { get; set; }
 
     public Guid? ReversalOfEntryId { get; set; }
     public Guid? ReversedByEntryId { get; set; }
+    public string? ReversalReason { get; set; }
 
     /// <summary>True only when the entry is an unposted, non-deleted draft.</summary>
     public bool CanEdit => Status == JournalEntryStatus.Draft && !IsDeleted;
+
+    /// <summary>True when the entry can transition to Posted.</summary>
+    public bool CanPost =>
+        (Status == JournalEntryStatus.Draft || Status == JournalEntryStatus.Approved)
+        && !IsDeleted;
 }

@@ -17,6 +17,24 @@ internal static class JournalEntryCommandSupport
         && currencyCode.Trim().Length == 3
         && currencyCode.Trim().All(char.IsLetter);
 
+    public static Result<(string? Module, string? Reference)> NormalizeSource(
+        string? sourceModule,
+        string? sourceReference,
+        ILocalizer l
+    )
+    {
+        var mod = FinanceHandlerSupport.NormalizeOptional(sourceModule, 80);
+        var srcRef = FinanceHandlerSupport.NormalizeOptional(sourceReference, 120);
+        if ((sourceModule is not null && sourceModule.Trim().Length > 80) ||
+            (sourceReference is not null && sourceReference.Trim().Length > 120) ||
+            (mod is null) != (srcRef is null))
+        {
+            return Error.Validation(ErrorCodes.InvalidFormat, l["finance.journalInvalidFields"]);
+        }
+
+        return (mod, srcRef);
+    }
+
     public static async Task<Result<(Guid PeriodId, List<JournalEntryLine> Lines, decimal TotalDebit, decimal TotalCredit)>> ValidateAndBuildLinesAsync(
         IAccountingPeriodRepository periods,
         IAccountingAccountRepository accounts,
@@ -32,6 +50,8 @@ internal static class JournalEntryCommandSupport
         string? reference,
         IReadOnlyList<JournalEntryLineRequest>? rawLines,
         Guid journalEntryId,
+        IBranchReader? branches,
+        IDepartmentReader? departments,
         CancellationToken ct
     )
     {
@@ -73,6 +93,8 @@ internal static class JournalEntryCommandSupport
         decimal totalDebit = 0m;
         decimal totalCredit = 0m;
         var resolvedAccounts = new Dictionary<Guid, AccountingAccount>();
+        var validatedBranches = new HashSet<Guid>();
+        var departmentBranchMap = new Dictionary<Guid, Guid>();
 
         for (var i = 0; i < rawLines.Count; i++)
         {
@@ -107,6 +129,43 @@ internal static class JournalEntryCommandSupport
                 resolvedAccounts[accountId.Value] = account;
             }
 
+            var branchRes = FinanceHandlerSupport.ResolveOptionalId(line.BranchId, ids, l);
+            if (!branchRes.IsSuccess)
+                return branchRes.Error;
+
+            var deptRes = FinanceHandlerSupport.ResolveOptionalId(line.DepartmentId, ids, l);
+            if (!deptRes.IsSuccess)
+                return deptRes.Error;
+
+            var branchId = branchRes.Value;
+            var departmentId = deptRes.Value;
+            if (departmentId.HasValue)
+            {
+                if (!departmentBranchMap.TryGetValue(departmentId.Value, out var deptBranch))
+                {
+                    if (departments is null)
+                        return Error.NotFound(ErrorCodes.NotFound, l["finance.scopeDepartmentNotFound"]);
+                    var dept = await departments.GetByIdAsync(tenantId, departmentId.Value, ct);
+                    if (!dept.IsSuccess || dept.Value.BranchId == Guid.Empty)
+                        return Error.NotFound(ErrorCodes.NotFound, l["finance.scopeDepartmentNotFound"]);
+                    deptBranch = dept.Value.BranchId;
+                    departmentBranchMap[departmentId.Value] = deptBranch;
+                }
+                if (branchId.HasValue && branchId.Value != deptBranch)
+                    return Error.Validation(ErrorCodes.InvalidFormat, l["finance.invalidId"]);
+                branchId ??= deptBranch;
+            }
+
+            if (branchId.HasValue && !validatedBranches.Contains(branchId.Value))
+            {
+                if (branches is null)
+                    return Error.NotFound(ErrorCodes.NotFound, l["finance.scopeBranchNotFound"]);
+                var br = await branches.GetByIdAsync(tenantId, branchId.Value, ct);
+                if (!br.IsSuccess)
+                    return Error.NotFound(ErrorCodes.NotFound, l["finance.scopeBranchNotFound"]);
+                validatedBranches.Add(branchId.Value);
+            }
+
             amounts.Add(new JournalAmount(line.DebitAmount, line.CreditAmount));
             totalDebit += line.DebitAmount;
             totalCredit += line.CreditAmount;
@@ -119,6 +178,8 @@ internal static class JournalEntryCommandSupport
                     JournalEntryId = journalEntryId,
                     LegalEntityId = legalEntityId,
                     AccountingAccountId = accountId.Value,
+                    BranchId = branchId,
+                    DepartmentId = departmentId,
                     LineNumber = i + 1,
                     Description = string.IsNullOrWhiteSpace(line.Description) ? null : line.Description.Trim(),
                     DebitAmount = line.DebitAmount,
@@ -131,5 +192,83 @@ internal static class JournalEntryCommandSupport
             return Error.Validation(ErrorCodes.InvalidFormat, l["finance.journalUnbalanced"]);
 
         return (periodId.Value, builtLines, totalDebit, totalCredit);
+    }
+
+    public static async Task<Result<(AccountingPeriod Period, IReadOnlyList<JournalEntryLine> Lines)>> ValidateEntryForPostingAsync(
+        IAccountingPeriodRepository periods,
+        IAccountingAccountRepository accounts,
+        IJournalEntryRepository journals,
+        ILocalizer l,
+        Guid tenantId,
+        JournalEntry entry,
+        CancellationToken ct
+    )
+    {
+        var period = await periods.GetByIdAsync(entry.AccountingPeriodId, ct);
+        if (
+            period is null
+            || period.TenantId != tenantId
+            || period.LegalEntityId != entry.LegalEntityId
+            || !period.IsOpenForPosting
+        )
+        {
+            return Error.Conflict(ErrorCodes.OperationConflict, l["finance.journalPeriodInvalid"]);
+        }
+
+        if (entry.EntryDate < period.StartDate || entry.EntryDate > period.EndDate)
+            return Error.Validation(ErrorCodes.InvalidFormat, l["finance.journalDateOutsidePeriod"]);
+
+        if (
+            !string.IsNullOrWhiteSpace(entry.SourceModule)
+            && !string.IsNullOrWhiteSpace(entry.SourceReference)
+            && await journals.ExistsPostedBySourceAsync(
+                tenantId,
+                entry.LegalEntityId,
+                entry.SourceModule,
+                entry.SourceReference,
+                entry.Id,
+                ct
+            )
+        )
+        {
+            return Error.Conflict(ErrorCodes.OperationConflict, l["finance.journalDuplicateSource"]);
+        }
+
+        var lines = await journals.GetLinesAsync(tenantId, entry.Id, ct);
+        if (lines.Count < 2)
+            return Error.Validation(ErrorCodes.InvalidFormat, l["finance.journalUnbalanced"]);
+
+        var accountIds = lines.Select(x => x.AccountingAccountId).Distinct().ToArray();
+        var accountMap = (await accounts.GetByIdsAsync(tenantId, accountIds, ct)).ToDictionary(x => x.Id);
+        var amounts = new List<JournalAmount>(lines.Count);
+
+        foreach (var line in lines)
+        {
+            if (
+                !FinanceHandlerSupport.FitsFinanceDecimalStorage(line.DebitAmount)
+                || !FinanceHandlerSupport.FitsFinanceDecimalStorage(line.CreditAmount)
+            )
+            {
+                return Error.Validation(ErrorCodes.InvalidFormat, l["finance.journalInvalidFields"]);
+            }
+
+            if (
+                !accountMap.TryGetValue(line.AccountingAccountId, out var acc)
+                || acc.LegalEntityId != entry.LegalEntityId
+                || acc.IsDeleted
+                || !acc.IsActive
+                || !acc.IsPostable
+            )
+            {
+                return Error.Conflict(ErrorCodes.OperationConflict, l["finance.journalAccountInvalid"]);
+            }
+
+            amounts.Add(new JournalAmount(line.DebitAmount, line.CreditAmount));
+        }
+
+        if (JournalBalanceValidator.Validate(amounts) != JournalBalanceError.None)
+            return Error.Validation(ErrorCodes.InvalidFormat, l["finance.journalUnbalanced"]);
+
+        return (period, lines);
     }
 }

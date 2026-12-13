@@ -938,6 +938,14 @@ namespace Finance.Infrastructure.Migrations.SqlServer
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("AccountingPeriodId");
 
+                    b.Property<DateTime?>("ApprovedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("ApprovedAt");
+
+                    b.Property<Guid?>("ApprovedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("ApprovedBy");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2")
                         .HasColumnName("CreatedAt");
@@ -1019,9 +1027,24 @@ namespace Finance.Infrastructure.Migrations.SqlServer
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("ReversalOfEntryId");
 
+                    b.Property<string>("ReversalReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("ReversalReason");
+
                     b.Property<Guid?>("ReversedByEntryId")
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("ReversedByEntryId");
+
+                    b.Property<string>("SourceModule")
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)")
+                        .HasColumnName("SourceModule");
+
+                    b.Property<string>("SourceReference")
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)")
+                        .HasColumnName("SourceReference");
 
                     b.Property<int>("Status")
                         .HasColumnType("int")
@@ -1058,6 +1081,8 @@ namespace Finance.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("TenantId", "LegalEntityId", "AccountingPeriodId", "EntryDate");
 
+                    b.HasIndex("TenantId", "LegalEntityId", "SourceModule", "SourceReference");
+
                     b.HasIndex("TenantId", "LegalEntityId", "Status", "EntryDate");
 
                     b.ToTable("JournalEntries", "finance");
@@ -1073,6 +1098,10 @@ namespace Finance.Infrastructure.Migrations.SqlServer
                     b.Property<Guid>("AccountingAccountId")
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("AccountingAccountId");
+
+                    b.Property<Guid?>("BranchId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("BranchId");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2")
@@ -1099,6 +1128,10 @@ namespace Finance.Infrastructure.Migrations.SqlServer
                     b.Property<Guid?>("DeletedBy")
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("DeletedBy");
+
+                    b.Property<Guid?>("DepartmentId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("DepartmentId");
 
                     b.Property<string>("Description")
                         .HasMaxLength(300)
@@ -1150,6 +1183,10 @@ namespace Finance.Infrastructure.Migrations.SqlServer
                         .HasColumnName("Version");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "BranchId");
+
+                    b.HasIndex("TenantId", "DepartmentId");
 
                     b.HasIndex("TenantId", "JournalEntryId", "LineNumber")
                         .IsUnique()

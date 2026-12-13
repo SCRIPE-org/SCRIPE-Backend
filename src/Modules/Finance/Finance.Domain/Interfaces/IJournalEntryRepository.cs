@@ -56,6 +56,23 @@ public interface IJournalEntryRepository : IRepository<JournalEntry, Guid>
         CancellationToken ct = default
     );
 
+    /// <summary>Checks whether any unposted draft or pending entry remains in the period.</summary>
+    Task<bool> HasUnpostedEntriesForPeriodAsync(
+        Guid tenantId,
+        Guid accountingPeriodId,
+        CancellationToken ct = default
+    );
+
+    /// <summary>Checks whether a posted entry already exists for the specified source reference.</summary>
+    Task<bool> ExistsPostedBySourceAsync(
+        Guid tenantId,
+        Guid legalEntityId,
+        string sourceModule,
+        string sourceReference,
+        Guid? excludeId = null,
+        CancellationToken ct = default
+    );
+
     /// <summary>Adds initial journal lines tracked in the unit of work.</summary>
     Task AddLinesAsync(IEnumerable<JournalEntryLine> lines, CancellationToken ct = default);
 

@@ -938,6 +938,14 @@ namespace Finance.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("ACCOUNTING_PERIOD_ID");
 
+                    b.Property<DateTime?>("ApprovedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("APPROVED_AT");
+
+                    b.Property<Guid?>("ApprovedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("APPROVED_BY");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TIMESTAMP")
                         .HasColumnName("CREATED_AT");
@@ -1019,9 +1027,24 @@ namespace Finance.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("REVERSAL_OF_ENTRY_ID");
 
+                    b.Property<string>("ReversalReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("REVERSAL_REASON");
+
                     b.Property<Guid?>("ReversedByEntryId")
                         .HasColumnType("RAW(16)")
                         .HasColumnName("REVERSED_BY_ENTRY_ID");
+
+                    b.Property<string>("SourceModule")
+                        .HasMaxLength(80)
+                        .HasColumnType("VARCHAR2(80)")
+                        .HasColumnName("SOURCE_MODULE");
+
+                    b.Property<string>("SourceReference")
+                        .HasMaxLength(120)
+                        .HasColumnType("VARCHAR2(120)")
+                        .HasColumnName("SOURCE_REFERENCE");
 
                     b.Property<int>("Status")
                         .HasColumnType("NUMBER(10)")
@@ -1058,6 +1081,8 @@ namespace Finance.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId", "LegalEntityId", "AccountingPeriodId", "EntryDate");
 
+                    b.HasIndex("TenantId", "LegalEntityId", "SourceModule", "SourceReference");
+
                     b.HasIndex("TenantId", "LegalEntityId", "Status", "EntryDate");
 
                     b.ToTable("JOURNAL_ENTRIES", "FINANCE");
@@ -1073,6 +1098,10 @@ namespace Finance.Infrastructure.Migrations.Oracle
                     b.Property<Guid>("AccountingAccountId")
                         .HasColumnType("RAW(16)")
                         .HasColumnName("ACCOUNTING_ACCOUNT_ID");
+
+                    b.Property<Guid?>("BranchId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("BRANCH_ID");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TIMESTAMP")
@@ -1099,6 +1128,10 @@ namespace Finance.Infrastructure.Migrations.Oracle
                     b.Property<Guid?>("DeletedBy")
                         .HasColumnType("RAW(16)")
                         .HasColumnName("DELETED_BY");
+
+                    b.Property<Guid?>("DepartmentId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DEPARTMENT_ID");
 
                     b.Property<string>("Description")
                         .HasMaxLength(300)
@@ -1150,6 +1183,10 @@ namespace Finance.Infrastructure.Migrations.Oracle
                         .HasColumnName("VERSION");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "BranchId");
+
+                    b.HasIndex("TenantId", "DepartmentId");
 
                     b.HasIndex("TenantId", "JournalEntryId", "LineNumber")
                         .IsUnique()

@@ -34,9 +34,7 @@ public sealed class JournalEntryMappingRule : IDeclaredObjectMappingRule
             return null;
 
         if (destinationType == typeof(JournalEntryListResponse))
-        {
             return ToListResponse(entity, string.Empty);
-        }
 
         throw new InvalidOperationException(
             $"No JournalEntry mapping from '{source.GetType().FullName}' to '{destinationType.FullName}'."
@@ -54,12 +52,16 @@ public sealed class JournalEntryMappingRule : IDeclaredObjectMappingRule
             entity.Description,
             entity.CurrencyCode,
             entity.Reference,
+            entity.SourceModule,
+            entity.SourceReference,
             (int)entity.Status,
             entity.TotalDebit,
             entity.TotalCredit,
+            entity.ApprovedAt,
             entity.PostedAt,
             entity.ReversalOfEntryId.HasValue ? _ids.Encrypt(entity.ReversalOfEntryId.Value) : null,
             entity.ReversedByEntryId.HasValue ? _ids.Encrypt(entity.ReversedByEntryId.Value) : null,
+            entity.ReversalReason,
             entity.Version
         );
 
@@ -78,13 +80,18 @@ public sealed class JournalEntryMappingRule : IDeclaredObjectMappingRule
             entity.Description,
             entity.CurrencyCode,
             entity.Reference,
+            entity.SourceModule,
+            entity.SourceReference,
             (int)entity.Status,
             entity.TotalDebit,
             entity.TotalCredit,
+            entity.ApprovedAt,
+            entity.ApprovedBy.HasValue ? _ids.Encrypt(entity.ApprovedBy.Value) : null,
             entity.PostedAt,
             entity.PostedBy.HasValue ? _ids.Encrypt(entity.PostedBy.Value) : null,
             entity.ReversalOfEntryId.HasValue ? _ids.Encrypt(entity.ReversalOfEntryId.Value) : null,
             entity.ReversedByEntryId.HasValue ? _ids.Encrypt(entity.ReversedByEntryId.Value) : null,
+            entity.ReversalReason,
             entity.CreatedAt,
             entity.ModifiedAt,
             entity.Version,

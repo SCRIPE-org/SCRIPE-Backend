@@ -90,7 +90,9 @@ public class JournalEntriesController : ControllerBase
             request.Description,
             request.CurrencyCode,
             request.Reference,
-            request.Lines
+            request.Lines,
+            request.SourceModule,
+            request.SourceReference
         );
         var result = await _mediator.Send(command, ct);
         return result.IsSuccess
@@ -119,10 +121,72 @@ public class JournalEntriesController : ControllerBase
             request.CurrencyCode,
             request.Reference,
             request.Lines,
-            request.RowVersion
+            request.RowVersion,
+            request.SourceModule,
+            request.SourceReference
         );
         var result = await _mediator.Send(command, ct);
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
+    }
+
+    /// <summary>Approve a validated draft journal entry prior to posting.</summary>
+    [HttpPost("{id}/approve")]
+    [PermissionRequired("finance.journals.approve")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Approve(
+        string id,
+        [FromBody] PostJournalEntryRequest? request = null,
+        CancellationToken ct = default
+    )
+    {
+        var result = await _mediator.Send(new ApproveJournalEntryCommand(id, request?.RowVersion), ct);
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
+    }
+
+    /// <summary>Atomically post a balanced journal entry into the general ledger.</summary>
+    [HttpPost("{id}/post")]
+    [PermissionRequired("finance.journals.post")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Post(
+        string id,
+        [FromBody] PostJournalEntryRequest? request = null,
+        CancellationToken ct = default
+    )
+    {
+        var result = await _mediator.Send(
+            new PostJournalEntryCommand(id, request?.RowVersion, request?.IdempotencyKey),
+            ct
+        );
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
+    }
+
+    /// <summary>Create and post an opposite reversing journal entry with a required reason.</summary>
+    [HttpPost("{id}/reverse")]
+    [PermissionRequired("finance.journals.reverse")]
+    [ProducesResponseType(StatusCodes.Status201Created)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+    public async Task<IActionResult> Reverse(
+        string id,
+        [FromBody] ReverseJournalEntryRequest request,
+        CancellationToken ct = default
+    )
+    {
+        var result = await _mediator.Send(
+            new ReverseJournalEntryCommand(
+                id,
+                request.Reason,
+                request.ReversalPeriodId,
+                request.ReversalDate,
+                request.RowVersion
+            ),
+            ct
+        );
+        return result.IsSuccess
+            ? CreatedAtAction(nameof(GetById), new { id = result.Value }, new { id = result.Value })
+            : this.ErrorResult(result.Error);
     }
 
     /// <summary>Delete a draft journal entry.</summary>

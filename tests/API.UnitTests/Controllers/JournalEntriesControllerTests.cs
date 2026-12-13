@@ -19,6 +19,9 @@ public sealed class JournalEntriesControllerTests
     [InlineData(nameof(JournalEntriesController.GetById), "finance.journals.view")]
     [InlineData(nameof(JournalEntriesController.Create), "finance.journals.create")]
     [InlineData(nameof(JournalEntriesController.Update), "finance.journals.update")]
+    [InlineData(nameof(JournalEntriesController.Approve), "finance.journals.approve")]
+    [InlineData(nameof(JournalEntriesController.Post), "finance.journals.post")]
+    [InlineData(nameof(JournalEntriesController.Reverse), "finance.journals.reverse")]
     [InlineData(nameof(JournalEntriesController.Delete), "finance.journals.delete")]
     public void ActionsDeclareTheirSpecificPermission(string actionName, string permission)
     {

@@ -137,6 +137,48 @@ public class JournalEntryRepository : Repository<JournalEntry, Guid>, IJournalEn
                 ct
             );
 
+    public Task<bool> HasUnpostedEntriesForPeriodAsync(
+        Guid tenantId,
+        Guid accountingPeriodId,
+        CancellationToken ct = default
+    ) =>
+        AsNoTracking()
+            .AnyAsync(
+                e =>
+                    e.TenantId == tenantId
+                    && e.AccountingPeriodId == accountingPeriodId
+                    && !e.IsDeleted
+                    && (
+                        e.Status == JournalEntryStatus.Draft
+                        || e.Status == JournalEntryStatus.Approved
+                    ),
+                ct
+            );
+
+    public Task<bool> ExistsPostedBySourceAsync(
+        Guid tenantId,
+        Guid legalEntityId,
+        string sourceModule,
+        string sourceReference,
+        Guid? excludeId = null,
+        CancellationToken ct = default
+    ) =>
+        AsNoTracking()
+            .AnyAsync(
+                e =>
+                    e.TenantId == tenantId
+                    && e.LegalEntityId == legalEntityId
+                    && !e.IsDeleted
+                    && (!excludeId.HasValue || e.Id != excludeId.Value)
+                    && e.SourceModule == sourceModule
+                    && e.SourceReference == sourceReference
+                    && (
+                        e.Status == JournalEntryStatus.Posted
+                        || e.Status == JournalEntryStatus.Reversed
+                    ),
+                ct
+            );
+
     public Task AddLinesAsync(IEnumerable<JournalEntryLine> lines, CancellationToken ct = default) =>
         Context.Set<JournalEntryLine>().AddRangeAsync(lines, ct);
 
@@ -160,6 +202,8 @@ public class JournalEntryRepository : Repository<JournalEntry, Guid>, IJournalEn
             var source = newLines[i];
             target.AccountingAccountId = source.AccountingAccountId;
             target.LegalEntityId = source.LegalEntityId;
+            target.BranchId = source.BranchId;
+            target.DepartmentId = source.DepartmentId;
             target.LineNumber = source.LineNumber;
             target.Description = source.Description;
             target.DebitAmount = source.DebitAmount;

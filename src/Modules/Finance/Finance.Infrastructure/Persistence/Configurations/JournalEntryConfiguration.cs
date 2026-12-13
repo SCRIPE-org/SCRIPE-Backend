@@ -17,6 +17,13 @@ public class JournalEntryConfiguration : IEntityTypeConfiguration<JournalEntry>
         builder.HasIndex(e => new { e.TenantId, e.LegalEntityId, e.AccountingPeriodId, e.EntryDate });
         builder.HasIndex(e => new { e.TenantId, e.LegalEntityId, e.Status, e.EntryDate });
         builder.HasIndex(e => new { e.TenantId, e.ReversalOfEntryId });
+        builder.HasIndex(e => new
+        {
+            e.TenantId,
+            e.LegalEntityId,
+            e.SourceModule,
+            e.SourceReference,
+        });
 
         builder.Property(e => e.TenantId).IsRequired();
         builder.Property(e => e.LegalEntityId).IsRequired();
@@ -26,6 +33,9 @@ public class JournalEntryConfiguration : IEntityTypeConfiguration<JournalEntry>
         builder.Property(e => e.Description).IsRequired().HasMaxLength(500);
         builder.Property(e => e.CurrencyCode).IsRequired().HasMaxLength(3).IsFixedLength();
         builder.Property(e => e.Reference).HasMaxLength(120);
+        builder.Property(e => e.SourceModule).HasMaxLength(80);
+        builder.Property(e => e.SourceReference).HasMaxLength(120);
+        builder.Property(e => e.ReversalReason).HasMaxLength(500);
         builder.Property(e => e.Status).IsRequired();
         builder.Property(e => e.TotalDebit).IsRequired().HasPrecision(18, 4);
         builder.Property(e => e.TotalCredit).IsRequired().HasPrecision(18, 4);

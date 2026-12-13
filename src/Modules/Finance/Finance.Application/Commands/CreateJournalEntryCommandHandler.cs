@@ -25,6 +25,8 @@ public sealed class CreateJournalEntryCommandHandler
     private readonly ICurrentUser _currentUser;
     private readonly ILegalEntityReader _legalEntities;
     private readonly FinanceOperationalScopeGuard _scope;
+    private readonly IBranchReader? _branches;
+    private readonly IDepartmentReader? _departments;
 
     public CreateJournalEntryCommandHandler(
         IJournalEntryRepository journals,
@@ -35,7 +37,9 @@ public sealed class CreateJournalEntryCommandHandler
         ILocalizer localizer,
         ICurrentUser currentUser,
         ILegalEntityReader legalEntities,
-        FinanceOperationalScopeGuard scope
+        FinanceOperationalScopeGuard scope,
+        IBranchReader? branches = null,
+        IDepartmentReader? departments = null
     )
     {
         _journals = journals;
@@ -47,6 +51,8 @@ public sealed class CreateJournalEntryCommandHandler
         _currentUser = currentUser;
         _legalEntities = legalEntities;
         _scope = scope;
+        _branches = branches;
+        _departments = departments;
     }
 
     public async Task<Result<string>> Handle(CreateJournalEntryCommand request, CancellationToken ct)
@@ -69,6 +75,14 @@ public sealed class CreateJournalEntryCommandHandler
         if (!legalEntity.IsSuccess || !legalEntity.Value.IsActive)
             return Error.NotFound(ErrorCodes.NotFound, _l["finance.accountLegalEntityInvalid"]);
 
+        var source = JournalEntryCommandSupport.NormalizeSource(
+            request.SourceModule,
+            request.SourceReference,
+            _l
+        );
+        if (!source.IsSuccess)
+            return source.Error;
+
         var entryId = Guid.NewGuid();
         var validated = await JournalEntryCommandSupport.ValidateAndBuildLinesAsync(
             _periods,
@@ -85,6 +99,8 @@ public sealed class CreateJournalEntryCommandHandler
             request.Reference,
             request.Lines,
             entryId,
+            _branches,
+            _departments,
             ct
         );
         if (!validated.IsSuccess)
@@ -93,6 +109,22 @@ public sealed class CreateJournalEntryCommandHandler
         var number = request.EntryNumber.Trim().ToUpperInvariant();
         if (await _journals.ExistsByNumberAsync(tenant.Value, legalId.Value, number, null, ct))
             return Error.Conflict(ErrorCodes.OperationConflict, _l["finance.journalNumberConflict"]);
+
+        if (
+            source.Value.Module is not null
+            && source.Value.Reference is not null
+            && await _journals.ExistsPostedBySourceAsync(
+                tenant.Value,
+                legalId.Value,
+                source.Value.Module,
+                source.Value.Reference,
+                null,
+                ct
+            )
+        )
+        {
+            return Error.Conflict(ErrorCodes.OperationConflict, _l["finance.journalDuplicateSource"]);
+        }
 
         var entry = new JournalEntry
         {
@@ -104,7 +136,9 @@ public sealed class CreateJournalEntryCommandHandler
             EntryDate = request.EntryDate,
             Description = request.Description.Trim(),
             CurrencyCode = request.CurrencyCode.Trim().ToUpperInvariant(),
-            Reference = string.IsNullOrWhiteSpace(request.Reference) ? null : request.Reference.Trim(),
+            Reference = FinanceHandlerSupport.NormalizeOptional(request.Reference, 120),
+            SourceModule = source.Value.Module,
+            SourceReference = source.Value.Reference,
             Status = JournalEntryStatus.Draft,
             TotalDebit = validated.Value.TotalDebit,
             TotalCredit = validated.Value.TotalCredit,

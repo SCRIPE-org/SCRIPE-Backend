@@ -19,6 +19,9 @@ public class JournalEntryLine : AuditableEntity<Guid>, ITenantAwareEntity
     [Required]
     public Guid AccountingAccountId { get; set; }
 
+    public Guid? BranchId { get; set; }
+    public Guid? DepartmentId { get; set; }
+
     [Required]
     public int LineNumber { get; set; }
 

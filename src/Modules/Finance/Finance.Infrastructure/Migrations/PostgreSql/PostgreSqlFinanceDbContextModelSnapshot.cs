@@ -934,6 +934,14 @@ namespace Finance.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("uuid")
                         .HasColumnName("accounting_period_id");
 
+                    b.Property<DateTime?>("ApprovedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("approved_at");
+
+                    b.Property<Guid?>("ApprovedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("approved_by");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -1015,9 +1023,24 @@ namespace Finance.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("uuid")
                         .HasColumnName("reversal_of_entry_id");
 
+                    b.Property<string>("ReversalReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("reversal_reason");
+
                     b.Property<Guid?>("ReversedByEntryId")
                         .HasColumnType("uuid")
                         .HasColumnName("reversed_by_entry_id");
+
+                    b.Property<string>("SourceModule")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("source_module");
+
+                    b.Property<string>("SourceReference")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("source_reference");
 
                     b.Property<int>("Status")
                         .HasColumnType("integer")
@@ -1054,6 +1077,8 @@ namespace Finance.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("TenantId", "LegalEntityId", "AccountingPeriodId", "EntryDate");
 
+                    b.HasIndex("TenantId", "LegalEntityId", "SourceModule", "SourceReference");
+
                     b.HasIndex("TenantId", "LegalEntityId", "Status", "EntryDate");
 
                     b.ToTable("journal_entries", "finance");
@@ -1069,6 +1094,10 @@ namespace Finance.Infrastructure.Migrations.PostgreSql
                     b.Property<Guid>("AccountingAccountId")
                         .HasColumnType("uuid")
                         .HasColumnName("accounting_account_id");
+
+                    b.Property<Guid?>("BranchId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("branch_id");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
@@ -1095,6 +1124,10 @@ namespace Finance.Infrastructure.Migrations.PostgreSql
                     b.Property<Guid?>("DeletedBy")
                         .HasColumnType("uuid")
                         .HasColumnName("deleted_by");
+
+                    b.Property<Guid?>("DepartmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("department_id");
 
                     b.Property<string>("Description")
                         .HasMaxLength(300)
@@ -1146,6 +1179,10 @@ namespace Finance.Infrastructure.Migrations.PostgreSql
                         .HasColumnName("version");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "BranchId");
+
+                    b.HasIndex("TenantId", "DepartmentId");
 
                     b.HasIndex("TenantId", "JournalEntryId", "LineNumber")
                         .IsUnique()
