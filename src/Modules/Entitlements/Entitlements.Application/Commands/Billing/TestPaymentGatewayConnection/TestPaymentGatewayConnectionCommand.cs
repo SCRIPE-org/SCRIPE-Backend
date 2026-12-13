@@ -9,7 +9,9 @@ using Core.Domain.Enums;
 namespace Entitlements.Application.Commands.Billing.TestPaymentGatewayConnection;
 
 /// <summary>Tests live API connectivity and credential validity for a configured payment gateway.</summary>
-[IdempotencyExempt("Read-only payment gateway connectivity probe; transient failures must not be persisted as receipts")]
+[IdempotencyExempt(
+    "Read-only payment gateway connectivity probe; transient failures must not be persisted as receipts"
+)]
 public sealed record TestPaymentGatewayConnectionCommand(string Gateway)
     : ICommand<PaymentGatewayConnectionTestResult>;
 
@@ -24,7 +26,10 @@ public sealed record PaymentGatewayConnectionTestResult(
 
 /// <summary>Handles <see cref="TestPaymentGatewayConnectionCommand"/>.</summary>
 public sealed class TestPaymentGatewayConnectionCommandHandler(IPaymentGatewayResolver resolver)
-    : IRequestHandler<TestPaymentGatewayConnectionCommand, Result<PaymentGatewayConnectionTestResult>>
+    : IRequestHandler<
+        TestPaymentGatewayConnectionCommand,
+        Result<PaymentGatewayConnectionTestResult>
+    >
 {
     /// <inheritdoc />
     public async Task<Result<PaymentGatewayConnectionTestResult>> Handle(

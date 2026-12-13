@@ -206,21 +206,12 @@ public sealed class ExecuteAttendanceCsvImportCommandHandler(
 
         if (exec.HasRejectedWorkbook && streamEngine is not null)
         {
-            var artifact = await orchestrator.DownloadArtifactAsync(
-                exec.JobId,
-                "rejected",
-                ct
-            );
+            var artifact = await orchestrator.DownloadArtifactAsync(exec.JobId, "rejected", ct);
             if (artifact.IsSuccess)
             {
                 await using var stream = artifact.Value.Content;
                 await foreach (
-                    var row in streamEngine.ReadRowsAsync(
-                        stream,
-                        artifact.Value.FileName,
-                        null,
-                        ct
-                    )
+                    var row in streamEngine.ReadRowsAsync(stream, artifact.Value.FileName, null, ct)
                 )
                 {
                     row.Cells.TryGetValue("_RowNumber", out var rowNum);

@@ -127,8 +127,12 @@ public sealed class ReconcileEntityFieldValuesQueryHandler
             );
         }
 
-        var sourceValues = sourceTruncated ? sourceBatch.Take(MaxReconciliationRows).ToList() : sourceBatch;
-        var targetValues = targetTruncated ? targetBatch.Take(MaxReconciliationRows).ToList() : targetBatch;
+        var sourceValues = sourceTruncated
+            ? sourceBatch.Take(MaxReconciliationRows).ToList()
+            : sourceBatch;
+        var targetValues = targetTruncated
+            ? targetBatch.Take(MaxReconciliationRows).ToList()
+            : targetBatch;
 
         var targetById = targetValues.ToDictionary(v => v.Id);
 

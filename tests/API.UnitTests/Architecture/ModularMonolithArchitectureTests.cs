@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Xml.Linq;
+using API.Extensions;
 using AstraFlow.Assertions;
 using AstraFlow.Mediator;
 using Core.Infrastructure.BackgroundJobs;
@@ -7,7 +8,6 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using API.Extensions;
 
 namespace API.UnitTests.Architecture;
 
@@ -45,19 +45,22 @@ public sealed class ModularMonolithArchitectureTests
             "API.Controllers.SystemDiagnosticsController",
         };
 
-    private static readonly HashSet<string> TrackedApplicationAspNetFrameworkExceptions =
-        new(StringComparer.OrdinalIgnoreCase)
-        {
-            "Core.Application",
-            "CRM.Application",
-            "DataTransfer.Application",
-        };
+    private static readonly HashSet<string> TrackedApplicationAspNetFrameworkExceptions = new(
+        StringComparer.OrdinalIgnoreCase
+    )
+    {
+        "Core.Application",
+        "CRM.Application",
+        "DataTransfer.Application",
+    };
 
     [Fact]
     public void ModuleProjects_MustHaveZeroCrossModuleProjectReferences()
     {
         var moduleCsprojs = GetModuleProjectFiles();
-        var modulesRoot = Path.GetFullPath(Path.Combine(BackendRoot, "src", "Modules")) + Path.DirectorySeparatorChar;
+        var modulesRoot =
+            Path.GetFullPath(Path.Combine(BackendRoot, "src", "Modules"))
+            + Path.DirectorySeparatorChar;
         var violations = new List<string>();
 
         foreach (var csproj in moduleCsprojs)
@@ -85,17 +88,23 @@ public sealed class ModularMonolithArchitectureTests
             }
         }
 
-        violations.Should().BeEmpty(
-            "sovereign modules must collaborate via Core contracts/events/projection IDs rather than direct project references. Violations: "
-                + string.Join("; ", violations)
-        );
+        violations
+            .Should()
+            .BeEmpty(
+                "sovereign modules must collaborate via Core contracts/events/projection IDs rather than direct project references. Violations: "
+                    + string.Join("; ", violations)
+            );
     }
 
     [Fact]
     public void SolutionProjects_MustHaveZeroCircularProjectReferences()
     {
         var allCsprojs = Directory
-            .EnumerateFiles(Path.Combine(BackendRoot, "src"), "*.csproj", SearchOption.AllDirectories)
+            .EnumerateFiles(
+                Path.Combine(BackendRoot, "src"),
+                "*.csproj",
+                SearchOption.AllDirectories
+            )
             .Select(Path.GetFullPath)
             .OrderBy(p => p, StringComparer.OrdinalIgnoreCase)
             .ToList();
@@ -121,8 +130,15 @@ public sealed class ModularMonolithArchitectureTests
             graph[proj] = edges;
         }
 
-        unresolved.Should().BeEmpty("every ProjectReference in src/*.csproj must resolve on all OS platforms");
-        totalEdges.Should().BeGreaterThan(0, "solution dependency graph must contain resolved ProjectReference edges");
+        unresolved
+            .Should()
+            .BeEmpty("every ProjectReference in src/*.csproj must resolve on all OS platforms");
+        totalEdges
+            .Should()
+            .BeGreaterThan(
+                0,
+                "solution dependency graph must contain resolved ProjectReference edges"
+            );
 
         var state = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase); // 0=unvisited, 1=visiting, 2=done
         var cycles = new List<string>();
@@ -142,7 +158,9 @@ public sealed class ModularMonolithArchitectureTests
                     {
                         var cycle = stack
                             .Reverse()
-                            .SkipWhile(x => !string.Equals(x, next, StringComparison.OrdinalIgnoreCase))
+                            .SkipWhile(x =>
+                                !string.Equals(x, next, StringComparison.OrdinalIgnoreCase)
+                            )
                             .Append(next)
                             .Select(Path.GetFileNameWithoutExtension);
                         cycles.Add(string.Join(" -> ", cycle));
@@ -173,7 +191,11 @@ public sealed class ModularMonolithArchitectureTests
     public void DomainProjects_MustNotDependOnEfCoreAspNetCoreOrOuterLayers()
     {
         var domainCsprojs = Directory
-            .EnumerateFiles(Path.Combine(BackendRoot, "src"), "*.Domain.csproj", SearchOption.AllDirectories)
+            .EnumerateFiles(
+                Path.Combine(BackendRoot, "src"),
+                "*.Domain.csproj",
+                SearchOption.AllDirectories
+            )
             .OrderBy(p => p, StringComparer.OrdinalIgnoreCase)
             .ToList();
 
@@ -185,11 +207,15 @@ public sealed class ModularMonolithArchitectureTests
             foreach (var pkg in GetPackageReferences(csproj))
             {
                 if (
-                    pkg.StartsWith("Microsoft.EntityFrameworkCore", StringComparison.OrdinalIgnoreCase)
-                    || pkg.StartsWith("Microsoft.AspNetCore", StringComparison.OrdinalIgnoreCase)
+                    pkg.StartsWith(
+                        "Microsoft.EntityFrameworkCore",
+                        StringComparison.OrdinalIgnoreCase
+                    ) || pkg.StartsWith("Microsoft.AspNetCore", StringComparison.OrdinalIgnoreCase)
                 )
                 {
-                    violations.Add($"{Path.GetFileName(csproj)} has forbidden package reference '{pkg}'");
+                    violations.Add(
+                        $"{Path.GetFileName(csproj)} has forbidden package reference '{pkg}'"
+                    );
                 }
             }
 
@@ -202,22 +228,30 @@ public sealed class ModularMonolithArchitectureTests
                     || string.Equals(file, "API", StringComparison.OrdinalIgnoreCase)
                 )
                 {
-                    violations.Add($"{Path.GetFileName(csproj)} references outer layer '{projRef}'");
+                    violations.Add(
+                        $"{Path.GetFileName(csproj)} references outer layer '{projRef}'"
+                    );
                 }
             }
         }
 
-        violations.Should().BeEmpty(
-            "Domain projects must stay free of EF Core, ASP.NET Core, Application, and Infrastructure dependencies. Violations: "
-                + string.Join("; ", violations)
-        );
+        violations
+            .Should()
+            .BeEmpty(
+                "Domain projects must stay free of EF Core, ASP.NET Core, Application, and Infrastructure dependencies. Violations: "
+                    + string.Join("; ", violations)
+            );
     }
 
     [Fact]
     public void ApplicationProjects_MustNotReferenceInfrastructureOrUnexpectedEfCore()
     {
         var appCsprojs = Directory
-            .EnumerateFiles(Path.Combine(BackendRoot, "src"), "*.Application.csproj", SearchOption.AllDirectories)
+            .EnumerateFiles(
+                Path.Combine(BackendRoot, "src"),
+                "*.Application.csproj",
+                SearchOption.AllDirectories
+            )
             .OrderBy(p => p, StringComparer.OrdinalIgnoreCase)
             .ToList();
 
@@ -228,7 +262,10 @@ public sealed class ModularMonolithArchitectureTests
         foreach (var csproj in appCsprojs)
         {
             var projectName = Path.GetFileNameWithoutExtension(csproj);
-            var isModuleProject = csproj.StartsWith(modulesRoot, StringComparison.OrdinalIgnoreCase);
+            var isModuleProject = csproj.StartsWith(
+                modulesRoot,
+                StringComparison.OrdinalIgnoreCase
+            );
 
             foreach (var projRef in GetProjectReferences(csproj))
             {
@@ -247,8 +284,14 @@ public sealed class ModularMonolithArchitectureTests
                 if (
                     isModuleProject
                     && (
-                        pkg.Equals("Microsoft.EntityFrameworkCore", StringComparison.OrdinalIgnoreCase)
-                        || pkg.StartsWith("Microsoft.EntityFrameworkCore.", StringComparison.OrdinalIgnoreCase)
+                        pkg.Equals(
+                            "Microsoft.EntityFrameworkCore",
+                            StringComparison.OrdinalIgnoreCase
+                        )
+                        || pkg.StartsWith(
+                            "Microsoft.EntityFrameworkCore.",
+                            StringComparison.OrdinalIgnoreCase
+                        )
                     )
                 )
                 {
@@ -280,10 +323,12 @@ public sealed class ModularMonolithArchitectureTests
             }
         }
 
-        violations.Should().BeEmpty(
-            "Application layer must not depend on Infrastructure, ASP.NET Core, or unapproved EF Core packages. Violations: "
-                + string.Join("; ", violations)
-        );
+        violations
+            .Should()
+            .BeEmpty(
+                "Application layer must not depend on Infrastructure, ASP.NET Core, or unapproved EF Core packages. Violations: "
+                    + string.Join("; ", violations)
+            );
     }
 
     [Fact]
@@ -303,20 +348,25 @@ public sealed class ModularMonolithArchitectureTests
                     continue;
                 }
 
-                var isHandler = type.GetInterfaces().Any(i =>
-                    i.IsGenericType
-                    && (
-                        i.GetGenericTypeDefinition() == typeof(IRequestHandler<,>)
-                        || i.GetGenericTypeDefinition() == typeof(IRequestHandler<>)
-                    )
-                );
+                var isHandler = type.GetInterfaces()
+                    .Any(i =>
+                        i.IsGenericType
+                        && (
+                            i.GetGenericTypeDefinition() == typeof(IRequestHandler<,>)
+                            || i.GetGenericTypeDefinition() == typeof(IRequestHandler<>)
+                        )
+                    );
 
                 if (!isHandler)
                 {
                     continue;
                 }
 
-                foreach (var ctor in type.GetConstructors(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance))
+                foreach (
+                    var ctor in type.GetConstructors(
+                        BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance
+                    )
+                )
                 {
                     if (ctor.GetParameters().Any(p => p.ParameterType == typeof(IServiceProvider)))
                     {
@@ -328,17 +378,23 @@ public sealed class ModularMonolithArchitectureTests
             }
         }
 
-        violations.Should().BeEmpty(
-            "CQRS handlers must declare explicit constructor or keyed dependencies instead of resolving services via IServiceProvider. Violations: "
-                + string.Join("; ", violations)
-        );
+        violations
+            .Should()
+            .BeEmpty(
+                "CQRS handlers must declare explicit constructor or keyed dependencies instead of resolving services via IServiceProvider. Violations: "
+                    + string.Join("; ", violations)
+            );
     }
 
     [Fact]
     public void AutoRegisteredJobs_MustAllBeRegisteredInDiContainer()
     {
         var apiAssembly = typeof(DynamicModuleName).Assembly;
-        var assembliesToScan = new HashSet<Assembly> { apiAssembly, typeof(IAutoRegisteredJob).Assembly };
+        var assembliesToScan = new HashSet<Assembly>
+        {
+            apiAssembly,
+            typeof(IAutoRegisteredJob).Assembly,
+        };
 
         var baseDir = Path.GetDirectoryName(apiAssembly.Location)!;
         foreach (var dll in Directory.EnumerateFiles(baseDir, "*.Infrastructure.dll"))
@@ -358,7 +414,9 @@ public sealed class ModularMonolithArchitectureTests
             .OrderBy(t => t.FullName, StringComparer.Ordinal)
             .ToList();
 
-        jobTypes.Should().NotBeEmpty("at least Core and module IAutoRegisteredJob workers must exist");
+        jobTypes
+            .Should()
+            .NotBeEmpty("at least Core and module IAutoRegisteredJob workers must exist");
 
         // Build full monolith builder (MODULE_NAME = empty/unset) and verify every concrete
         // IAutoRegisteredJob type is registered in DI so scheduled runners resolve it.
@@ -442,7 +500,11 @@ public sealed class ModularMonolithArchitectureTests
         // (`AddScoped<IAutoRegisteredJob>(sp => sp.GetRequiredService<ConcreteJob>())`) so concrete-only
         // registrations without an IAutoRegisteredJob interface binding always fail.
         var diSources = Directory
-            .EnumerateFiles(Path.Combine(BackendRoot, "src"), "DependencyInjection*.cs", SearchOption.AllDirectories)
+            .EnumerateFiles(
+                Path.Combine(BackendRoot, "src"),
+                "DependencyInjection*.cs",
+                SearchOption.AllDirectories
+            )
             .Select(File.ReadAllText)
             .ToList();
         var combinedDiSource = string.Join("\n", diSources);
@@ -461,7 +523,10 @@ public sealed class ModularMonolithArchitectureTests
                 registeredConcreteJobServices.Contains(t)
                 && (
                     combinedDiSource.Contains($"AddAutoJob<{t.Name}>", StringComparison.Ordinal)
-                    || combinedDiSource.Contains($"GetRequiredService<{t.Name}>", StringComparison.Ordinal)
+                    || combinedDiSource.Contains(
+                        $"GetRequiredService<{t.Name}>",
+                        StringComparison.Ordinal
+                    )
                 );
             if (!hasInterfaceFactorySource)
             {
@@ -469,15 +534,19 @@ public sealed class ModularMonolithArchitectureTests
             }
         }
 
-        interfaceDescriptors.Count.Should().BeGreaterThanOrEqualTo(
-            jobTypes.Count,
-            "DI container must register an IAutoRegisteredJob service descriptor for every concrete job type"
-        );
+        interfaceDescriptors
+            .Count.Should()
+            .BeGreaterThanOrEqualTo(
+                jobTypes.Count,
+                "DI container must register an IAutoRegisteredJob service descriptor for every concrete job type"
+            );
 
-        missing.Should().BeEmpty(
-            "every concrete IAutoRegisteredJob implementation must be registered as IAutoRegisteredJob in DI so scheduled runners resolve it. Missing: "
-                + string.Join("; ", missing)
-        );
+        missing
+            .Should()
+            .BeEmpty(
+                "every concrete IAutoRegisteredJob implementation must be registered as IAutoRegisteredJob in DI so scheduled runners resolve it. Missing: "
+                    + string.Join("; ", missing)
+            );
     }
 
     [Fact]
@@ -510,10 +579,12 @@ public sealed class ModularMonolithArchitectureTests
             }
         }
 
-        violations.Should().BeEmpty(
-            "API controllers must stay thin CQRS adapters dispatching through AstraFlow.Mediator.ISender. Violations: "
-                + string.Join("; ", violations)
-        );
+        violations
+            .Should()
+            .BeEmpty(
+                "API controllers must stay thin CQRS adapters dispatching through AstraFlow.Mediator.ISender. Violations: "
+                    + string.Join("; ", violations)
+            );
     }
 
     private static string ResolveBackendRoot()
@@ -531,7 +602,9 @@ public sealed class ModularMonolithArchitectureTests
             dir = dir.Parent;
         }
 
-        throw new DirectoryNotFoundException("Could not locate SCRIPE-Backend root containing SCRIPE.sln");
+        throw new DirectoryNotFoundException(
+            "Could not locate SCRIPE-Backend root containing SCRIPE.sln"
+        );
     }
 
     private static List<string> GetModuleProjectFiles()

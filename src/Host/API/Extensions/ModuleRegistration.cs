@@ -409,9 +409,7 @@ public class DynamicModuleName
                 // CreateVenueProfileCommandHandler requires OrganizationCore's ISiteReader.
                 _activeServices.Add("OrganizationCore");
             }
-            else if (
-                rawName.Equals("Academy", StringComparison.OrdinalIgnoreCase)
-            )
+            else if (rawName.Equals("Academy", StringComparison.OrdinalIgnoreCase))
             {
                 // Academy requires SportsCore's ISportsCoreContract, PartyKernel, and OrganizationCore.
                 _activeServices.Add("SportsCore");

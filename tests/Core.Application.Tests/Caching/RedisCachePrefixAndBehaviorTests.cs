@@ -49,9 +49,7 @@ public sealed class RedisCachePrefixAndBehaviorTests
         public string[] CachePrefixesToInvalidate => ["UserGroup:", "AuthorizedNavigation:"];
     }
 
-    private static async IAsyncEnumerable<RedisKey> ToAsyncEnumerable(
-        IEnumerable<RedisKey> keys
-    )
+    private static async IAsyncEnumerable<RedisKey> ToAsyncEnumerable(IEnumerable<RedisKey> keys)
     {
         foreach (var k in keys)
         {
@@ -406,7 +404,10 @@ public sealed class RedisCachePrefixAndBehaviorTests
     {
         var tenantId = Guid.NewGuid();
         TenantCacheScope.IsGlobalCatalogPrefix("Integrations:42").Should().BeTrue();
-        TenantCacheScope.BuildScopedPrefix(tenantId, "Integrations:42").Should().Be("Integrations:42");
+        TenantCacheScope
+            .BuildScopedPrefix(tenantId, "Integrations:42")
+            .Should()
+            .Be("Integrations:42");
     }
 
     [Fact]

@@ -17,8 +17,7 @@ public enum PluginContextKind
 }
 
 /// <summary>Resolves validated runtime context (tenant, user, or features) for an active Tier 2 plugin token.</summary>
-public sealed record GetPluginContextQuery(PluginContextKind Kind)
-    : IQuery<Result<object>>;
+public sealed record GetPluginContextQuery(PluginContextKind Kind) : IQuery<Result<object>>;
 
 /// <summary>Handles <see cref="GetPluginContextQuery"/> with plugin-token, entitlement, and installation grant enforcement.</summary>
 public sealed class GetPluginContextQueryHandler(
@@ -28,13 +27,9 @@ public sealed class GetPluginContextQueryHandler(
 ) : IRequestHandler<GetPluginContextQuery, Result<object>>
 {
     /// <inheritdoc />
-    public async Task<Result<object>> Handle(
-        GetPluginContextQuery request,
-        CancellationToken ct
-    )
+    public async Task<Result<object>> Handle(GetPluginContextQuery request, CancellationToken ct)
     {
-        Guid? tenantId =
-            currentUser.ContextTenantId
+        Guid? tenantId = currentUser.ContextTenantId
             ?? currentUser.EffectiveTenantId
             ?? currentUser.TenantId;
         if (tenantId is null || tenantId == Guid.Empty)

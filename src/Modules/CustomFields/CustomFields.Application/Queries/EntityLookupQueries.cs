@@ -47,7 +47,10 @@ public sealed record ResolveEntityLookupQuery(string EntityTypeKey, string Encry
 
 /// <summary>Handles <see cref="GetAvailableEntityLookupTypesQuery"/>.</summary>
 public sealed class GetAvailableEntityLookupTypesQueryHandler(IEntityLookupRegistry lookup)
-    : IRequestHandler<GetAvailableEntityLookupTypesQuery, Result<IReadOnlyList<EntityLookupTypeResponse>>>
+    : IRequestHandler<
+        GetAvailableEntityLookupTypesQuery,
+        Result<IReadOnlyList<EntityLookupTypeResponse>>
+    >
 {
     /// <inheritdoc />
     public Task<Result<IReadOnlyList<EntityLookupTypeResponse>>> Handle(

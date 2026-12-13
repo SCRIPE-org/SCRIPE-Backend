@@ -514,8 +514,12 @@ public sealed class RoleLifecycleAndSubscriptionHardeningTests
         );
 
         staticCatalog.Received(2).InvalidateTenantActivity();
-        await cache.Received(2).RemoveByPrefixAsync($"t={TenantA:N}:Roles:", Arg.Any<CancellationToken>());
-        await cache.Received(2).RemoveByPrefixAsync($"t={TenantA:N}:Permissions:", Arg.Any<CancellationToken>());
+        await cache
+            .Received(2)
+            .RemoveByPrefixAsync($"t={TenantA:N}:Roles:", Arg.Any<CancellationToken>());
+        await cache
+            .Received(2)
+            .RemoveByPrefixAsync($"t={TenantA:N}:Permissions:", Arg.Any<CancellationToken>());
         await cache.Received(2).RemoveByPrefixAsync("Tenant:", Arg.Any<CancellationToken>());
         await navStamp.Received(2).BumpTenantAsync(TenantA, Arg.Any<CancellationToken>());
         await navStamp.Received(1).BumpTenantAsync(ChildTenantA, Arg.Any<CancellationToken>());

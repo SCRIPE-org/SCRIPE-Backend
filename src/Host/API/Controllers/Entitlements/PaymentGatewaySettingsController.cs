@@ -42,7 +42,10 @@ public class PaymentGatewaySettingsController(ISender mediator) : ControllerBase
     /// Check if a specific gateway is enabled and healthy.
     /// </summary>
     [HttpGet("{gateway}")]
-    public async Task<IActionResult> GetGatewayStatus(string gateway, CancellationToken ct = default)
+    public async Task<IActionResult> GetGatewayStatus(
+        string gateway,
+        CancellationToken ct = default
+    )
     {
         var result = await mediator.Send(new GetPaymentGatewayStatusQuery(gateway), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);

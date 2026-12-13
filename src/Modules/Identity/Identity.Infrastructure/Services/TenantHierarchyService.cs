@@ -105,7 +105,12 @@ public class TenantHierarchyService : ITenantHierarchyService
                 return distCached.Value;
 
             var distTenant = await _tenantRepository.GetByIdAsync(tenantId, ct);
-            if (distTenant == null || distTenant.IsDeleted || !distTenant.IsActive || distTenant.IsSuspended)
+            if (
+                distTenant == null
+                || distTenant.IsDeleted
+                || !distTenant.IsActive
+                || distTenant.IsSuspended
+            )
                 return null;
 
             await _distributedCache.SetAsync(

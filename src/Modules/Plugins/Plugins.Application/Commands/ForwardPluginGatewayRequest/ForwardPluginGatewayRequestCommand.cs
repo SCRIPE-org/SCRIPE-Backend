@@ -139,7 +139,10 @@ public sealed class ForwardPluginGatewayRequestCommandHandler(
             return response.StatusCode switch
             {
                 400 => Result.Failure<PluginGatewayForwardResult>(
-                    Error.Validation(ErrorCodes.InvalidFormat, response.ErrorMessage ?? "Bad request.")
+                    Error.Validation(
+                        ErrorCodes.InvalidFormat,
+                        response.ErrorMessage ?? "Bad request."
+                    )
                 ),
                 502 => Result.Success(
                     new PluginGatewayForwardResult(

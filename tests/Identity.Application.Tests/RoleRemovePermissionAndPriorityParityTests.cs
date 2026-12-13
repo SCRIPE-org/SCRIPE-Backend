@@ -126,7 +126,9 @@ public sealed class RoleRemovePermissionAndPriorityParityTests
                 Arg.Any<CancellationToken>()
             );
         permCache.Received(1).InvalidateByRole(roleId);
-        await cacheService.Received(1).RemoveByPrefixAsync($"t={TenantId:N}:Roles:", Arg.Any<CancellationToken>());
+        await cacheService
+            .Received(1)
+            .RemoveByPrefixAsync($"t={TenantId:N}:Roles:", Arg.Any<CancellationToken>());
         await cacheService
             .Received(1)
             .RemoveByPrefixAsync($"t={TenantId:N}:Permissions:", Arg.Any<CancellationToken>());

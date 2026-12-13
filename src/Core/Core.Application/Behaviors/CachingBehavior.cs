@@ -220,16 +220,25 @@ public sealed partial class CachingBehavior<TRequest, TResponse>
                     continue;
                 }
 
-                if (_currentUser.IncludeChildTenants && !TenantCacheScope.IsGlobalCatalogPrefix(prefix))
+                if (
+                    _currentUser.IncludeChildTenants
+                    && !TenantCacheScope.IsGlobalCatalogPrefix(prefix)
+                )
                 {
                     await _cache.RemoveByPrefixAsync(prefix, cancellationToken);
-                    if (_currentUser.EffectiveTenantId is Guid effectiveTenantId && effectiveTenantId != Guid.Empty)
+                    if (
+                        _currentUser.EffectiveTenantId is Guid effectiveTenantId
+                        && effectiveTenantId != Guid.Empty
+                    )
                     {
                         await _cache.RemoveByPrefixAsync(
                             TenantCacheScope.BuildScopedPrefix(effectiveTenantId, prefix),
                             cancellationToken
                         );
-                        if (_serviceProvider?.GetService<ITenantHierarchyService>() is { } hierarchyService)
+                        if (
+                            _serviceProvider?.GetService<ITenantHierarchyService>() is
+                            { } hierarchyService
+                        )
                         {
                             var descendantIds = await hierarchyService.GetDescendantIdsAsync(
                                 effectiveTenantId,

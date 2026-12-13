@@ -29,13 +29,19 @@ public sealed class ApiKeyReadRepository(IntegrationsDbContext db) : IApiKeyRead
     }
 
     /// <inheritdoc />
-    public async Task<ApiKey?> GetByIdWithScopeChangesAsync(Guid id, CancellationToken ct = default) =>
+    public async Task<ApiKey?> GetByIdWithScopeChangesAsync(
+        Guid id,
+        CancellationToken ct = default
+    ) =>
         await db
             .ApiKeys.Include(k => k.ScopeChangeLogs)
             .FirstOrDefaultAsync(k => !k.IsDeleted && k.Id == id, ct);
 
     /// <inheritdoc />
-    public async Task<ApiKey?> GetByIdWithDailyStatsAsync(Guid id, CancellationToken ct = default) =>
+    public async Task<ApiKey?> GetByIdWithDailyStatsAsync(
+        Guid id,
+        CancellationToken ct = default
+    ) =>
         await db
             .ApiKeys.Include(k => k.DailyStats)
             .FirstOrDefaultAsync(k => !k.IsDeleted && k.Id == id, ct);
@@ -62,10 +68,7 @@ public sealed class ApiKeyReadRepository(IntegrationsDbContext db) : IApiKeyRead
             .CountAsync(ct);
 
     /// <inheritdoc />
-    public async Task<(
-        IReadOnlyList<ApiKeyUsageLog> Items,
-        int TotalCount
-    )> GetUsageLogsPagedAsync(
+    public async Task<(IReadOnlyList<ApiKeyUsageLog> Items, int TotalCount)> GetUsageLogsPagedAsync(
         Guid apiKeyId,
         string? endpointFilter,
         string? methodFilter,

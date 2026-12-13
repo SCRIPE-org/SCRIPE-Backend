@@ -155,7 +155,10 @@ public sealed class GetPaymentGatewayStatusQueryHandler(IPaymentGatewayResolver 
         {
             return Task.FromResult(
                 Result.Failure<GatewayStatusDto>(
-                    Error.Validation(ErrorCodes.InvalidFormat, $"Unknown gateway: {request.Gateway}")
+                    Error.Validation(
+                        ErrorCodes.InvalidFormat,
+                        $"Unknown gateway: {request.Gateway}"
+                    )
                 )
             );
         }
@@ -186,7 +189,10 @@ public sealed class GetPaymentGatewayToggleInfoQueryHandler(IPaymentGatewayResol
         {
             return Task.FromResult(
                 Result.Failure<PaymentGatewayToggleResponse>(
-                    Error.Validation(ErrorCodes.InvalidFormat, $"Unknown gateway: {request.Gateway}")
+                    Error.Validation(
+                        ErrorCodes.InvalidFormat,
+                        $"Unknown gateway: {request.Gateway}"
+                    )
                 )
             );
         }

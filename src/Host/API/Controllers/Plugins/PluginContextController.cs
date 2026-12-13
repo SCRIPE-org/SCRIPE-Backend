@@ -48,10 +48,7 @@ public class PluginContextController(ISender mediator) : ControllerBase
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetFeatures(CancellationToken ct)
     {
-        var result = await mediator.Send(
-            new GetPluginContextQuery(PluginContextKind.Features),
-            ct
-        );
+        var result = await mediator.Send(new GetPluginContextQuery(PluginContextKind.Features), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 }

@@ -575,7 +575,9 @@ public sealed class RoleAssignmentAndCreationHardeningTests
             .Be("[\"ssn\"]");
 
         fx.PermCache.Received(1).InvalidateByRole(createdRole.Id);
-        await fx.Cache.Received(1).RemoveByPrefixAsync($"t={TenantA:N}:Roles:", Arg.Any<CancellationToken>());
+        await fx
+            .Cache.Received(1)
+            .RemoveByPrefixAsync($"t={TenantA:N}:Roles:", Arg.Any<CancellationToken>());
         await fx
             .Cache.Received(1)
             .RemoveByPrefixAsync($"t={TenantA:N}:Permissions:", Arg.Any<CancellationToken>());

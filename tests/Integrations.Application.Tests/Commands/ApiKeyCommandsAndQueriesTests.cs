@@ -18,7 +18,8 @@ public sealed class ApiKeyCommandsAndQueriesTests
     private readonly IRepository<ApiKey, Guid> _apiKeyRepo = Substitute.For<
         IRepository<ApiKey, Guid>
     >();
-    private readonly IApiKeyReadRepository _apiKeyReadRepo = Substitute.For<IApiKeyReadRepository>();
+    private readonly IApiKeyReadRepository _apiKeyReadRepo =
+        Substitute.For<IApiKeyReadRepository>();
     private readonly IRepository<ApiKeyScopeChangeLog, Guid> _scopeLogRepo = Substitute.For<
         IRepository<ApiKeyScopeChangeLog, Guid>
     >();

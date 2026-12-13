@@ -435,11 +435,7 @@ public sealed class IdempotencyBehavior<TRequest, TResponse>
         // 2. Transaction 1: Claim-First Insert (Autonomous short Claim TX)
         ModuleIdempotencyReceipt? existing;
         using (
-            BeginAnonymousReceiptScope(
-                rlsElevation,
-                isAnonymous,
-                "IdempotencyBehavior.ClaimLookup"
-            )
+            BeginAnonymousReceiptScope(rlsElevation, isAnonymous, "IdempotencyBehavior.ClaimLookup")
         )
         {
             existing = await receiptSet
@@ -965,8 +961,7 @@ public sealed class IdempotencyBehavior<TRequest, TResponse>
                     current.Message.Contains(
                         "row-level security policy",
                         StringComparison.OrdinalIgnoreCase
-                    )
-                    || current.Message.Contains("ORA-28115", StringComparison.OrdinalIgnoreCase)
+                    ) || current.Message.Contains("ORA-28115", StringComparison.OrdinalIgnoreCase)
                 )
             )
             {
@@ -1307,8 +1302,10 @@ public sealed class IdempotencyBehavior<TRequest, TResponse>
 
         public static readonly bool IsCommand = DetermineIsCommand();
 
-        public static readonly bool IsIdempotencyExempt =
-            typeof(TRequest).IsDefined(typeof(IdempotencyExemptAttribute), inherit: true);
+        public static readonly bool IsIdempotencyExempt = typeof(TRequest).IsDefined(
+            typeof(IdempotencyExemptAttribute),
+            inherit: true
+        );
 
         public static readonly string OperationName = IdempotencyReceiptHelper.NormalizeOperation(
             typeof(TRequest).FullName ?? typeof(TRequest).Name

@@ -160,7 +160,9 @@ public sealed class PluginContextControllerTests
         var mediator = Substitute.For<ISender>();
         mediator
             .Send(Arg.Any<GetPluginContextQuery>(), Arg.Any<CancellationToken>())
-            .Returns(ci => handler.Handle(ci.Arg<GetPluginContextQuery>(), ci.Arg<CancellationToken>()));
+            .Returns(ci =>
+                handler.Handle(ci.Arg<GetPluginContextQuery>(), ci.Arg<CancellationToken>())
+            );
         var controller = new PluginContextController(mediator);
 
         var tenantRes = await controller.GetTenantContext(CancellationToken.None);
