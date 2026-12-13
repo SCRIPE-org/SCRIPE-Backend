@@ -184,6 +184,11 @@ public sealed class RemovePermissionFromRoleCommandHandler
             );
             await _cacheService.RemoveByPrefixAsync(rolesPrefix, ct);
             await _cacheService.RemoveByPrefixAsync(permissionsPrefix, ct);
+            if (role.TenantId.HasValue)
+            {
+                await _cacheService.RemoveByPrefixAsync("Roles:", ct);
+                await _cacheService.RemoveByPrefixAsync("Permissions:", ct);
+            }
         }
 
         await WorkspaceEntryPolicySecurityHelper.BumpRoleNavigationCacheAsync(

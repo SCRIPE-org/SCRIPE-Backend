@@ -19,6 +19,7 @@ public static class TenantCacheScope
         "Tenant:",
         "CustomFields:EntityTypes",
         "AuthorizedNavigation:",
+        "Integrations:",
     ];
 
     /// <summary>

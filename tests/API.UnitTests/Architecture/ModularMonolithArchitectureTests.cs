@@ -45,23 +45,36 @@ public sealed class ModularMonolithArchitectureTests
             "API.Controllers.SystemDiagnosticsController",
         };
 
+    private static readonly HashSet<string> TrackedApplicationAspNetFrameworkExceptions =
+        new(StringComparer.OrdinalIgnoreCase)
+        {
+            "Core.Application",
+            "CRM.Application",
+            "DataTransfer.Application",
+        };
+
     [Fact]
     public void ModuleProjects_MustHaveZeroCrossModuleProjectReferences()
     {
         var moduleCsprojs = GetModuleProjectFiles();
+        var modulesRoot = Path.GetFullPath(Path.Combine(BackendRoot, "src", "Modules")) + Path.DirectorySeparatorChar;
         var violations = new List<string>();
 
         foreach (var csproj in moduleCsprojs)
         {
             var owningModule = GetOwningModuleName(csproj);
+            var projDir = Path.GetDirectoryName(csproj)!;
             var referencedProjects = GetProjectReferences(csproj);
 
             foreach (var refPath in referencedProjects)
             {
-                var normalized = refPath.Replace('/', '\\');
-                if (normalized.Contains("\\Modules\\", StringComparison.OrdinalIgnoreCase))
+                var normalizedRel = NormalizeRelativePath(refPath);
+                var resolvedTarget = Path.GetFullPath(Path.Combine(projDir, normalizedRel));
+                if (resolvedTarget.StartsWith(modulesRoot, StringComparison.OrdinalIgnoreCase))
                 {
-                    var refModule = ExtractModuleNameFromReference(normalized);
+                    var refModule = resolvedTarget
+                        .Substring(modulesRoot.Length)
+                        .Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)[0];
                     if (!string.Equals(owningModule, refModule, StringComparison.OrdinalIgnoreCase))
                     {
                         violations.Add(
@@ -88,15 +101,28 @@ public sealed class ModularMonolithArchitectureTests
             .ToList();
 
         var graph = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+        var unresolved = new List<string>();
+        var totalEdges = 0;
         foreach (var proj in allCsprojs)
         {
             var dir = Path.GetDirectoryName(proj)!;
-            var edges = GetProjectReferences(proj)
-                .Select(rel => Path.GetFullPath(Path.Combine(dir, rel)))
-                .Where(File.Exists)
-                .ToList();
+            var edges = new List<string>();
+            foreach (var rel in GetProjectReferences(proj))
+            {
+                var resolved = Path.GetFullPath(Path.Combine(dir, NormalizeRelativePath(rel)));
+                if (!File.Exists(resolved))
+                {
+                    unresolved.Add($"{Path.GetFileName(proj)} -> {rel} ({resolved})");
+                    continue;
+                }
+                edges.Add(resolved);
+                totalEdges++;
+            }
             graph[proj] = edges;
         }
+
+        unresolved.Should().BeEmpty("every ProjectReference in src/*.csproj must resolve on all OS platforms");
+        totalEdges.Should().BeGreaterThan(0, "solution dependency graph must contain resolved ProjectReference edges");
 
         var state = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase); // 0=unvisited, 1=visiting, 2=done
         var cycles = new List<string>();
@@ -239,6 +265,19 @@ public sealed class ModularMonolithArchitectureTests
                     violations.Add($"{projectName} references ASP.NET Core package '{pkg}'");
                 }
             }
+
+            foreach (var fw in GetFrameworkReferences(csproj))
+            {
+                if (
+                    fw.StartsWith("Microsoft.AspNetCore", StringComparison.OrdinalIgnoreCase)
+                    && !TrackedApplicationAspNetFrameworkExceptions.Contains(projectName)
+                )
+                {
+                    violations.Add(
+                        $"{projectName} declares unauthorized ASP.NET Core FrameworkReference '{fw}'"
+                    );
+                }
+            }
         }
 
         violations.Should().BeEmpty(
@@ -360,33 +399,83 @@ public sealed class ModularMonolithArchitectureTests
         }
 
         var registeredAutoJobTargets = new HashSet<Type>();
-        var registeredConcreteJobServices = new HashSet<Type>();
+        var interfaceDescriptors = services
+            .Where(d => d.ServiceType == typeof(IAutoRegisteredJob))
+            .ToList();
 
-        foreach (var descriptor in services)
+        foreach (var descriptor in interfaceDescriptors)
         {
-            if (descriptor.ServiceType == typeof(IAutoRegisteredJob) && descriptor.ImplementationType is not null)
+            if (descriptor.ImplementationType is not null)
             {
                 registeredAutoJobTargets.Add(descriptor.ImplementationType);
             }
-            if (typeof(IAutoRegisteredJob).IsAssignableFrom(descriptor.ServiceType))
+            else if (descriptor.ImplementationInstance is not null)
             {
-                registeredConcreteJobServices.Add(descriptor.ServiceType);
-                if (descriptor.ImplementationType is not null)
+                registeredAutoJobTargets.Add(descriptor.ImplementationInstance.GetType());
+            }
+            else if (descriptor.ImplementationFactory is not null)
+            {
+                // AddAutoJob<T>() or AddScoped<IAutoRegisteredJob>(sp => sp.GetRequiredService<T>())
+                // embeds T in either the factory method's declaring generic type or its method body/closure.
+                var factoryMethod = descriptor.ImplementationFactory.Method;
+                if (factoryMethod.IsGenericMethod)
                 {
-                    registeredConcreteJobServices.Add(descriptor.ImplementationType);
+                    foreach (var ga in factoryMethod.GetGenericArguments())
+                    {
+                        if (typeof(IAutoRegisteredJob).IsAssignableFrom(ga))
+                            registeredAutoJobTargets.Add(ga);
+                    }
+                }
+                var declType = factoryMethod.DeclaringType;
+                if (declType is not null && declType.IsGenericType)
+                {
+                    foreach (var ga in declType.GetGenericArguments())
+                    {
+                        if (typeof(IAutoRegisteredJob).IsAssignableFrom(ga))
+                            registeredAutoJobTargets.Add(ga);
+                    }
                 }
             }
         }
 
-        // Factory registrations (services.AddScoped<IAutoRegisteredJob>(sp => sp.GetRequiredService<ConcreteJob>()))
-        // require ConcreteJob itself to be in the ServiceCollection as a ServiceType.
-        var missing = jobTypes
-            .Where(t => !registeredAutoJobTargets.Contains(t) && !registeredConcreteJobServices.Contains(t))
-            .Select(t => t.FullName!)
+        // Also match source-level IAutoRegisteredJob factory registrations for non-generic lambdas
+        // (`AddScoped<IAutoRegisteredJob>(sp => sp.GetRequiredService<ConcreteJob>())`) so concrete-only
+        // registrations without an IAutoRegisteredJob interface binding always fail.
+        var diSources = Directory
+            .EnumerateFiles(Path.Combine(BackendRoot, "src"), "DependencyInjection*.cs", SearchOption.AllDirectories)
+            .Select(File.ReadAllText)
             .ToList();
+        var combinedDiSource = string.Join("\n", diSources);
+        var registeredConcreteJobServices = services
+            .Where(d => typeof(IAutoRegisteredJob).IsAssignableFrom(d.ServiceType))
+            .Select(d => d.ServiceType)
+            .ToHashSet();
+
+        var missing = new List<string>();
+        foreach (var t in jobTypes)
+        {
+            if (registeredAutoJobTargets.Contains(t))
+                continue;
+
+            var hasInterfaceFactorySource =
+                registeredConcreteJobServices.Contains(t)
+                && (
+                    combinedDiSource.Contains($"AddAutoJob<{t.Name}>", StringComparison.Ordinal)
+                    || combinedDiSource.Contains($"GetRequiredService<{t.Name}>", StringComparison.Ordinal)
+                );
+            if (!hasInterfaceFactorySource)
+            {
+                missing.Add(t.FullName!);
+            }
+        }
+
+        interfaceDescriptors.Count.Should().BeGreaterThanOrEqualTo(
+            jobTypes.Count,
+            "DI container must register an IAutoRegisteredJob service descriptor for every concrete job type"
+        );
 
         missing.Should().BeEmpty(
-            "every concrete IAutoRegisteredJob implementation must be registered in DI so scheduled runners resolve it. Missing: "
+            "every concrete IAutoRegisteredJob implementation must be registered as IAutoRegisteredJob in DI so scheduled runners resolve it. Missing: "
                 + string.Join("; ", missing)
         );
     }
@@ -482,11 +571,23 @@ public sealed class ModularMonolithArchitectureTests
             .Where(v => !string.IsNullOrWhiteSpace(v))!;
     }
 
+    private static string NormalizeRelativePath(string path) =>
+        path.Replace('\\', Path.DirectorySeparatorChar).Replace('/', Path.DirectorySeparatorChar);
+
     private static IEnumerable<string> GetPackageReferences(string csprojPath)
     {
         var doc = XDocument.Load(csprojPath);
         return doc.Descendants()
             .Where(e => e.Name.LocalName == "PackageReference")
+            .Select(e => e.Attribute("Include")?.Value)
+            .Where(v => !string.IsNullOrWhiteSpace(v))!;
+    }
+
+    private static IEnumerable<string> GetFrameworkReferences(string csprojPath)
+    {
+        var doc = XDocument.Load(csprojPath);
+        return doc.Descendants()
+            .Where(e => e.Name.LocalName == "FrameworkReference")
             .Select(e => e.Attribute("Include")?.Value)
             .Where(v => !string.IsNullOrWhiteSpace(v))!;
     }

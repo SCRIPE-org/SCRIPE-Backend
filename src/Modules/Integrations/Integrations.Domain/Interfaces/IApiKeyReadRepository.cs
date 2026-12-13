@@ -30,6 +30,9 @@ public interface IApiKeyReadRepository
         CancellationToken ct = default
     );
 
+    /// <summary>Counts rate-limited (HTTP 429) usage log entries directly in the database.</summary>
+    Task<long> CountBlockedUsageAsync(Guid apiKeyId, CancellationToken ct = default);
+
     /// <summary>Gets a filtered and sorted page of API key usage log entries.</summary>
     Task<(IReadOnlyList<ApiKeyUsageLog> Items, int TotalCount)> GetUsageLogsPagedAsync(
         Guid apiKeyId,

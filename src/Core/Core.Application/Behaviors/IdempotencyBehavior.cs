@@ -68,7 +68,11 @@ public sealed class IdempotencyBehavior<TRequest, TResponse>
         CancellationToken cancellationToken
     )
     {
-        if (!RequestMetadata.IsCommand || !ResponseMetadata.IsResultType)
+        if (
+            !RequestMetadata.IsCommand
+            || !ResponseMetadata.IsResultType
+            || RequestMetadata.IsIdempotencyExempt
+        )
         {
             return await next();
         }
@@ -1302,6 +1306,9 @@ public sealed class IdempotencyBehavior<TRequest, TResponse>
                 : null;
 
         public static readonly bool IsCommand = DetermineIsCommand();
+
+        public static readonly bool IsIdempotencyExempt =
+            typeof(TRequest).IsDefined(typeof(IdempotencyExemptAttribute), inherit: true);
 
         public static readonly string OperationName = IdempotencyReceiptHelper.NormalizeOperation(
             typeof(TRequest).FullName ?? typeof(TRequest).Name

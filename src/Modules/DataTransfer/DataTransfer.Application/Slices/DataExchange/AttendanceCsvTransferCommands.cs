@@ -3,6 +3,7 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.DataExchange;
+using Core.Application.Idempotency;
 using DataTransfer.Application.Abstractions;
 using DataTransfer.Application.DTOs;
 
@@ -35,11 +36,19 @@ public sealed record RunAttendanceCsvDryRunCommand(
 public sealed record ExecuteAttendanceCsvImportCommand(
     string CsvContent,
     string DefaultTimezone = "UTC",
-    bool OverwriteExistingNonCorrected = false
-) : ICommand<AttendanceCsvImportOutcome>, IRequireFeature
+    bool OverwriteExistingNonCorrected = false,
+    string? IdempotencyKey = null
+) : ICommand<AttendanceCsvImportOutcome>, IRequireFeature, IIdempotentCommand
 {
     /// <inheritdoc />
     public string RequiredFeatureName => "DataTransfer.Import";
+
+    /// <inheritdoc />
+    public string? IdempotencyKey { get; init; } =
+        IdempotencyContext.ResolveAmbientKey(IdempotencyKey);
+
+    /// <inheritdoc />
+    bool IIdempotentCommand.BypassBusinessTransaction => true;
 }
 
 internal static class AttendanceCsvAutoMappingHelper

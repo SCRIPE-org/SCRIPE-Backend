@@ -102,8 +102,33 @@ public sealed class ReconcileEntityFieldValuesQueryHandler
             targetQuery = targetQuery.Where(v => v.TenantId == tenantId || v.TenantId == null);
         }
 
-        var sourceValues = await sourceQuery.Take(MaxReconciliationRows).ToListAsync(ct);
-        var targetValues = await targetQuery.Take(MaxReconciliationRows).ToListAsync(ct);
+        var sourceBatch = await sourceQuery
+            .OrderBy(v => v.Id)
+            .Take(MaxReconciliationRows + 1)
+            .ToListAsync(ct);
+        var targetBatch = await targetQuery
+            .OrderBy(v => v.Id)
+            .Take(MaxReconciliationRows + 1)
+            .ToListAsync(ct);
+
+        var overflowReasons = new List<string>();
+        var sourceTruncated = sourceBatch.Count > MaxReconciliationRows;
+        var targetTruncated = targetBatch.Count > MaxReconciliationRows;
+        if (sourceTruncated)
+        {
+            overflowReasons.Add(
+                $"Source value count exceeded the {MaxReconciliationRows} row safety cap; narrow the reconciliation scope before assessing readiness."
+            );
+        }
+        if (targetTruncated)
+        {
+            overflowReasons.Add(
+                $"Target value count exceeded the {MaxReconciliationRows} row safety cap; narrow the reconciliation scope before assessing readiness."
+            );
+        }
+
+        var sourceValues = sourceTruncated ? sourceBatch.Take(MaxReconciliationRows).ToList() : sourceBatch;
+        var targetValues = targetTruncated ? targetBatch.Take(MaxReconciliationRows).ToList() : targetBatch;
 
         var targetById = targetValues.ToDictionary(v => v.Id);
 
@@ -130,40 +155,56 @@ public sealed class ReconcileEntityFieldValuesQueryHandler
         var valueTypeByVersionId = versions.ToDictionary(v => v.Id, v => v.ValueType);
 
         var versionIds = versions.Select(v => v.Id).Distinct().ToList();
-        var optionsQuery = _fieldOptions.AsNoTrackingIgnoreFilters().Where(o => !o.IsDeleted);
+        var targetOptionLabels = new Dictionary<Guid, string>();
         if (versionIds.Count > 0)
         {
-            optionsQuery = optionsQuery.Where(o => versionIds.Contains(o.FieldVersionId));
+            foreach (var versionChunk in versionIds.Chunk(500))
+            {
+                var chunkOptions = await _fieldOptions
+                    .AsNoTrackingIgnoreFilters()
+                    .Where(o => !o.IsDeleted && versionChunk.Contains(o.FieldVersionId))
+                    .ToListAsync(ct);
+                foreach (var opt in chunkOptions)
+                {
+                    targetOptionLabels[opt.Id] = opt.LabelEn;
+                }
+            }
         }
         else if (request.TenantId is { } optTenantId)
         {
-            optionsQuery = optionsQuery.Where(o => o.TenantId == optTenantId || o.TenantId == null);
+            var optBatch = await _fieldOptions
+                .AsNoTrackingIgnoreFilters()
+                .Where(o => !o.IsDeleted && (o.TenantId == optTenantId || o.TenantId == null))
+                .OrderBy(o => o.Id)
+                .Take(MaxReconciliationRows + 1)
+                .ToListAsync(ct);
+            if (optBatch.Count > MaxReconciliationRows)
+            {
+                overflowReasons.Add(
+                    $"Field option lookup exceeded the {MaxReconciliationRows} row safety cap; verdict is not assessable."
+                );
+            }
+            foreach (var opt in optBatch.Take(MaxReconciliationRows))
+            {
+                targetOptionLabels[opt.Id] = opt.LabelEn;
+            }
         }
-
-        var targetOptionLabels = (
-            await optionsQuery.Take(MaxReconciliationRows).ToListAsync(ct)
-        ).ToDictionary(o => o.Id, o => o.LabelEn);
 
         var targetEntityValueIds = targetById.Keys.ToList();
-        var childOptionsQuery = _entityFieldValueOptions
-            .AsNoTrackingIgnoreFilters()
-            .Where(o => !o.IsDeleted);
+        var allChildOptions = new List<EntityFieldValueOption>();
         if (targetEntityValueIds.Count > 0)
         {
-            childOptionsQuery = childOptionsQuery.Where(o =>
-                targetEntityValueIds.Contains(o.EntityFieldValueId)
-            );
-        }
-        else if (request.TenantId is { } childTenantId)
-        {
-            childOptionsQuery = childOptionsQuery.Where(o =>
-                o.TenantId == childTenantId || o.TenantId == null
-            );
+            foreach (var parentChunk in targetEntityValueIds.Chunk(500))
+            {
+                var chunkChildren = await _entityFieldValueOptions
+                    .AsNoTrackingIgnoreFilters()
+                    .Where(o => !o.IsDeleted && parentChunk.Contains(o.EntityFieldValueId))
+                    .ToListAsync(ct);
+                allChildOptions.AddRange(chunkChildren);
+            }
         }
 
-        var childOptionsByParentId = (
-            await childOptionsQuery.Take(MaxReconciliationRows).ToListAsync(ct)
-        )
+        var childOptionsByParentId = allChildOptions
             .GroupBy(o => o.EntityFieldValueId)
             .ToDictionary(g => g.Key, g => g.OrderBy(o => o.SortOrder).ToList());
 
@@ -183,7 +224,8 @@ public sealed class ReconcileEntityFieldValuesQueryHandler
             sourceValues,
             targetValues,
             targetById,
-            comparison
+            comparison,
+            overflowReasons
         );
     }
 }

@@ -220,10 +220,39 @@ public sealed partial class CachingBehavior<TRequest, TResponse>
                     continue;
                 }
 
-                var effectivePrefix = _currentUser.IncludeChildTenants
-                    ? prefix
-                    : TenantCacheScope.BuildScopedPrefix(_currentUser.EffectiveTenantId, prefix);
-                await _cache.RemoveByPrefixAsync(effectivePrefix, cancellationToken);
+                if (_currentUser.IncludeChildTenants && !TenantCacheScope.IsGlobalCatalogPrefix(prefix))
+                {
+                    await _cache.RemoveByPrefixAsync(prefix, cancellationToken);
+                    if (_currentUser.EffectiveTenantId is Guid effectiveTenantId && effectiveTenantId != Guid.Empty)
+                    {
+                        await _cache.RemoveByPrefixAsync(
+                            TenantCacheScope.BuildScopedPrefix(effectiveTenantId, prefix),
+                            cancellationToken
+                        );
+                        if (_serviceProvider?.GetService<ITenantHierarchyService>() is { } hierarchyService)
+                        {
+                            var descendantIds = await hierarchyService.GetDescendantIdsAsync(
+                                effectiveTenantId,
+                                cancellationToken
+                            );
+                            foreach (var childId in descendantIds)
+                            {
+                                await _cache.RemoveByPrefixAsync(
+                                    TenantCacheScope.BuildScopedPrefix(childId, prefix),
+                                    cancellationToken
+                                );
+                            }
+                        }
+                    }
+                }
+                else
+                {
+                    var effectivePrefix = TenantCacheScope.BuildScopedPrefix(
+                        _currentUser.EffectiveTenantId,
+                        prefix
+                    );
+                    await _cache.RemoveByPrefixAsync(effectivePrefix, cancellationToken);
+                }
 
                 if (prefix.StartsWith("Workspaces:", StringComparison.OrdinalIgnoreCase))
                     staticCatalogInvalidator?.InvalidateWorkspaces();

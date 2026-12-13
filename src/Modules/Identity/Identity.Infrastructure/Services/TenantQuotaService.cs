@@ -4,6 +4,7 @@ using Core.Application.Localization;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Logging;
 
 namespace Identity.Infrastructure.Services;
 
@@ -26,6 +27,7 @@ public partial class TenantQuotaService : ITenantQuotaService
     private readonly IMemoryCache _cache;
     private readonly ILocalizer _l;
     private readonly ICacheService? _distributedCache;
+    private readonly ILogger<TenantQuotaService>? _logger;
 
     private static readonly TimeSpan CacheDuration = TimeSpan.FromSeconds(30);
 
@@ -44,7 +46,8 @@ public partial class TenantQuotaService : ITenantQuotaService
         IQuotaCounterService quotaCounterService,
         IMemoryCache cache,
         ILocalizer localizer,
-        ICacheService? distributedCache = null
+        ICacheService? distributedCache = null,
+        ILogger<TenantQuotaService>? logger = null
     )
     {
         _tenantRepository = tenantRepository;
@@ -59,6 +62,7 @@ public partial class TenantQuotaService : ITenantQuotaService
         _cache = cache;
         _l = localizer;
         _distributedCache = distributedCache;
+        _logger = logger;
     }
 
     /// <inheritdoc />

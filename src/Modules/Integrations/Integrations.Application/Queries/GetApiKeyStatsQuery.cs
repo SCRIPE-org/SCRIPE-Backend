@@ -104,13 +104,7 @@ public sealed class GetApiKeyStatsQueryHandler
         }
         else
         {
-            var logs = await _repository.GetUsageLogsInRangeAsync(
-                keyId,
-                DateTime.MinValue,
-                DateTime.MaxValue,
-                ct
-            );
-            blockedHits = logs.Count(l => l.StatusCode == 429);
+            blockedHits = await _repository.CountBlockedUsageAsync(keyId, ct);
         }
 
         var effectiveRateLimit = key.RateLimitPerMinute ?? PlatformDefaultRateLimit;

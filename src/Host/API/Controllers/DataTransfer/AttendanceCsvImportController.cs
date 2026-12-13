@@ -18,7 +18,7 @@ namespace API.Controllers.DataTransfer;
 [ApiController]
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/AttendanceRecords")]
-[BelongsToModule("DataTransfer")]
+[BelongsToModule("Hrms")]
 [API.Filters.Resource("attendance-records")]
 [Authorize]
 [EnableRateLimiting("per-user")]

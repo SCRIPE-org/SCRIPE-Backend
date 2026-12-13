@@ -9,7 +9,7 @@ using Core.Domain.Enums;
 namespace Entitlements.Application.Commands.Billing.TestPaymentGatewayConnection;
 
 /// <summary>Tests live API connectivity and credential validity for a configured payment gateway.</summary>
-[NaturallyIdempotent("Read-only payment gateway connectivity and credential probe with no persistent state mutation")]
+[IdempotencyExempt("Read-only payment gateway connectivity probe; transient failures must not be persisted as receipts")]
 public sealed record TestPaymentGatewayConnectionCommand(string Gateway)
     : ICommand<PaymentGatewayConnectionTestResult>;
 

@@ -3,6 +3,7 @@ using Core.Application.Localization;
 using Identity.Application.Abstractions;
 using Identity.Domain.Entities;
 using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Logging;
 
 namespace Identity.Infrastructure.Services;
 
@@ -98,10 +99,7 @@ public partial class TenantQuotaService
     )
     {
         await _quotaCounterService.IncrementUsedAsync(tenantId, resourceType, ct);
-        if (_distributedCache is not null)
-            await _distributedCache.RemoveAsync($"Tenant:quota_status:{tenantId:N}", ct);
-        else
-            _cache.Remove($"quota_status_{tenantId}");
+        await EvictQuotaStatusCacheBestEffortAsync(tenantId, ct);
     }
 
     /// <inheritdoc />
@@ -112,10 +110,29 @@ public partial class TenantQuotaService
     )
     {
         await _quotaCounterService.DecrementUsedAsync(tenantId, resourceType, ct);
-        if (_distributedCache is not null)
-            await _distributedCache.RemoveAsync($"Tenant:quota_status:{tenantId:N}", ct);
-        else
+        await EvictQuotaStatusCacheBestEffortAsync(tenantId, ct);
+    }
+
+    private async Task EvictQuotaStatusCacheBestEffortAsync(Guid tenantId, CancellationToken ct)
+    {
+        if (_distributedCache is null)
+        {
             _cache.Remove($"quota_status_{tenantId}");
+            return;
+        }
+
+        try
+        {
+            await _distributedCache.RemoveAsync($"Tenant:quota_status:{tenantId:N}", ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger?.LogWarning(
+                ex,
+                "Best-effort quota status cache eviction failed for tenant {TenantId}; continuing without interrupting caller.",
+                tenantId
+            );
+        }
     }
 
     private async Task<Result> CheckQuotaAsync(

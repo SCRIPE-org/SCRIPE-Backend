@@ -203,6 +203,8 @@ public sealed class ResumeSubscriptionCommandHandler
                 {
                     trackedFallback.Status = SubscriptionStatus.Canceled;
                     trackedFallback.EndDate = DateTime.UtcNow;
+                    // Explicitly mark modified so retried execution-strategy replays still persist Status = Canceled.
+                    _subscriptionRepo.Update(trackedFallback);
                 }
 
                 // Undelete soft-deleted overrides before pricing

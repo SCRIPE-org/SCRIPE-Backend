@@ -30,6 +30,8 @@ internal static class SubscriptionCacheInvalidationHelper
                 TenantCacheScope.BuildScopedPrefix(tenantId, "Permissions:"),
                 ct
             );
+            await cacheService.RemoveByPrefixAsync("Roles:", ct);
+            await cacheService.RemoveByPrefixAsync("Permissions:", ct);
             await cacheService.RemoveByPrefixAsync("Tenant:", ct);
         }
 

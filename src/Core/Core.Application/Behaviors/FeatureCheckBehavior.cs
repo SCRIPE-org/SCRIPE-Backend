@@ -132,7 +132,11 @@ public sealed class FeatureCheckBehavior<TRequest, TResponse>
     /// Feature gates that describe platform-level (tenant-independent) capabilities which a Platform Admin
     /// may exercise without a tenant context.
     /// </summary>
-    private static readonly string[] PlatformLevelFeaturePrefixes = ["Identity.IdentityProviders"];
+    private static readonly string[] PlatformLevelFeaturePrefixes =
+    [
+        "Identity.IdentityProviders",
+        "Integrations.Enabled",
+    ];
 
     private static bool IsPlatformLevelFeature(string? featureName) =>
         !string.IsNullOrEmpty(featureName)

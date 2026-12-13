@@ -19,7 +19,7 @@ public sealed class ApiKeyReadRepository(IntegrationsDbContext db) : IApiKeyRead
     {
         var query = db
             .ApiKeys.AsNoTracking()
-            .Where(x => x.TenantId == tenantId)
+            .Where(x => !x.IsDeleted && x.TenantId == tenantId)
             .OrderByDescending(x => x.CreatedAt);
 
         var total = await query.CountAsync(ct);
@@ -32,11 +32,13 @@ public sealed class ApiKeyReadRepository(IntegrationsDbContext db) : IApiKeyRead
     public async Task<ApiKey?> GetByIdWithScopeChangesAsync(Guid id, CancellationToken ct = default) =>
         await db
             .ApiKeys.Include(k => k.ScopeChangeLogs)
-            .FirstOrDefaultAsync(k => k.Id == id, ct);
+            .FirstOrDefaultAsync(k => !k.IsDeleted && k.Id == id, ct);
 
     /// <inheritdoc />
     public async Task<ApiKey?> GetByIdWithDailyStatsAsync(Guid id, CancellationToken ct = default) =>
-        await db.ApiKeys.Include(k => k.DailyStats).FirstOrDefaultAsync(k => k.Id == id, ct);
+        await db
+            .ApiKeys.Include(k => k.DailyStats)
+            .FirstOrDefaultAsync(k => !k.IsDeleted && k.Id == id, ct);
 
     /// <inheritdoc />
     public async Task<long> CountUsageInRangeAsync(
@@ -46,9 +48,17 @@ public sealed class ApiKeyReadRepository(IntegrationsDbContext db) : IApiKeyRead
         CancellationToken ct = default
     ) =>
         await db
-            .ApiKeys.Where(k => k.Id == apiKeyId)
+            .ApiKeys.Where(k => !k.IsDeleted && k.Id == apiKeyId)
             .SelectMany(k => k.UsageLogs)
             .Where(l => l.RequestedAt >= startUtc && l.RequestedAt < endUtcExclusive)
+            .CountAsync(ct);
+
+    /// <inheritdoc />
+    public async Task<long> CountBlockedUsageAsync(Guid apiKeyId, CancellationToken ct = default) =>
+        await db
+            .ApiKeys.Where(k => !k.IsDeleted && k.Id == apiKeyId)
+            .SelectMany(k => k.UsageLogs)
+            .Where(l => l.StatusCode == 429)
             .CountAsync(ct);
 
     /// <inheritdoc />

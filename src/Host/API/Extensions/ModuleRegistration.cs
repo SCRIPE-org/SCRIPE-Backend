@@ -94,6 +94,7 @@ public static class ModuleRegistration
             isMonolith || moduleName.Equals("Academy", StringComparison.OrdinalIgnoreCase);
         var sportsCoreActive =
             isMonolith
+            || academyActive
             || moduleName.Equals("SportsCore", StringComparison.OrdinalIgnoreCase);
 
         if (identityActive != customFieldsActive)
@@ -310,6 +311,7 @@ public static class ModuleRegistration
 
         if (
             isMonolith
+            || academyActive
             || moduleName.Equals("SportsCore", StringComparison.OrdinalIgnoreCase)
         )
         {
@@ -350,6 +352,20 @@ public class DynamicModuleName
         if (servicesSection.Exists())
         {
             _activeServices.AddRange(servicesSection.GetChildren().Select(s => s.Value!));
+            if (
+                _activeServices.Contains("Academy", StringComparer.OrdinalIgnoreCase)
+                && !_activeServices.Contains("SportsCore", StringComparer.OrdinalIgnoreCase)
+            )
+            {
+                _activeServices.Add("SportsCore");
+            }
+            if (
+                _activeServices.Contains("Hrms", StringComparer.OrdinalIgnoreCase)
+                && !_activeServices.Contains("DataTransfer", StringComparer.OrdinalIgnoreCase)
+            )
+            {
+                _activeServices.Add("DataTransfer");
+            }
         }
         else
         {
@@ -380,6 +396,11 @@ public class DynamicModuleName
                 // FileValueTypeHandler/ImageValueTypeHandler require Media's IMediaFileOwnershipReader
                 // (the File/Image owner-pair fence).
                 _activeServices.Add("Media");
+            }
+            else if (rawName.Equals("Hrms", StringComparison.OrdinalIgnoreCase))
+            {
+                // Hrms attendance CSV preview/import bridge dispatches DataTransfer commands.
+                _activeServices.Add("DataTransfer");
             }
             else if (rawName.Equals("Venue", StringComparison.OrdinalIgnoreCase))
             {

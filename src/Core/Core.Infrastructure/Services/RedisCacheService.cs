@@ -174,10 +174,14 @@ public sealed class RedisCacheService : ICacheService
         }
 
         var anyConnected = servers.Any(s => s.IsConnected);
+        var disconnectedPrimaries = new List<string>();
         foreach (var server in servers)
         {
             if (anyConnected && !server.IsConnected)
+            {
+                disconnectedPrimaries.Add(server.EndPoint?.ToString() ?? "unknown");
                 continue;
+            }
 
             var batch = new List<RedisKey>(256);
             await foreach (var key in server.KeysAsync(pattern: pattern).WithCancellation(ct))
@@ -194,6 +198,19 @@ public sealed class RedisCacheService : ICacheService
             {
                 await DeleteBatchByHashSlotAsync(db, batch);
             }
+        }
+
+        if (disconnectedPrimaries.Count > 0)
+        {
+            var endpointsList = string.Join(", ", disconnectedPrimaries);
+            _logger.LogError(
+                "Incomplete Redis prefix invalidation for {Prefix}: disconnected primary endpoint(s): {Endpoints}",
+                qualifiedPrefix,
+                endpointsList
+            );
+            throw new InvalidOperationException(
+                $"Incomplete Redis cache invalidation for prefix '{qualifiedPrefix}': primary endpoint(s) disconnected ({endpointsList})."
+            );
         }
 
         _logger.LogDebug("Redis cache cleared prefix: {Prefix}", qualifiedPrefix);
