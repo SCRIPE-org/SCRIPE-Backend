@@ -2,12 +2,14 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Payment;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 using Core.Application.Localization;
 using Core.Domain.Enums;
 
 namespace Entitlements.Application.Commands.Billing.TestPaymentGatewayConnection;
 
 /// <summary>Tests live API connectivity and credential validity for a configured payment gateway.</summary>
+[NaturallyIdempotent("Read-only payment gateway connectivity and credential probe with no persistent state mutation")]
 public sealed record TestPaymentGatewayConnectionCommand(string Gateway)
     : ICommand<PaymentGatewayConnectionTestResult>;
 

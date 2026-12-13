@@ -2,6 +2,7 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Plugins;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 using Core.Application.Localization;
 using Microsoft.Extensions.Logging;
 
@@ -10,6 +11,7 @@ namespace Plugins.Application.Commands.ForwardPluginGatewayRequest;
 /// <summary>
 /// Forwards an authenticated tenant HTTP request to a remote Tier 2 plugin server through the metered gateway.
 /// </summary>
+[IdempotencyExempt("Pass-through external plugin gateway proxy forwarding")]
 public sealed record ForwardPluginGatewayRequestCommand(
     string InstallationId,
     string Path,
