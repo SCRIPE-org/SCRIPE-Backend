@@ -280,7 +280,7 @@ public sealed class MenuProviderParityTests
         venue.FeatureFlag.Should().Be("Venue.Enabled");
 
         var hrms = forward.Single(w => w.Key == "hrms");
-        hrms.HomeRoute.Should().BeNull();
+        hrms.HomeRoute.Should().Be("/hrms");
     }
 
     [Fact]
@@ -356,7 +356,7 @@ public sealed class MenuProviderParityTests
         hrmsProviders.Should().NotBeEmpty();
         foreach (var hp in hrmsProviders)
         {
-            hp.Workspace.HomeRoute.Should().BeNull();
+            hp.Workspace.HomeRoute.Should().Be("/hrms");
         }
     }
 }
