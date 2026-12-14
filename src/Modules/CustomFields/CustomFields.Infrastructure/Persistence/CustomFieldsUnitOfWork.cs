@@ -13,8 +13,16 @@ namespace CustomFields.Infrastructure.Persistence;
 /// </summary>
 public sealed class CustomFieldsUnitOfWork : UnitOfWork, ICustomFieldsUnitOfWork
 {
+    private readonly CustomFieldsDbContext _context;
+
     public CustomFieldsUnitOfWork(CustomFieldsDbContext context)
-        : base(context) { }
+        : base(context)
+    {
+        _context = context;
+    }
+
+    /// <inheritdoc />
+    public void ResetTracker() => _context.ChangeTracker.Clear();
 
     /// <inheritdoc />
     public bool IsUniqueConstraintViolation(Exception exception)

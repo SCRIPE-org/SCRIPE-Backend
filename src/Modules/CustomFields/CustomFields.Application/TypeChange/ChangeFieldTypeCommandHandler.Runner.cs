@@ -109,7 +109,10 @@ public sealed partial class ChangeFieldTypeCommandHandler
     )
     {
         var twins = await _definitions.FindAsync(
-            d => d.EntityTypeKey == field.EntityTypeKey && d.StableKey == field.Key,
+            d =>
+                d.EntityTypeKey == field.EntityTypeKey
+                && d.StableKey == field.Key
+                && d.TenantId == field.TenantId,
             ct
         );
         var twin = twins.FirstOrDefault();

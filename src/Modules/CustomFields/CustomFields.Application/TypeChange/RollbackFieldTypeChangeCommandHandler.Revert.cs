@@ -37,7 +37,15 @@ public sealed partial class RollbackFieldTypeChangeCommandHandler
     {
         if (definitionIds.Count != 1)
         {
-            return (null, null, null, null);
+            return (
+                null,
+                null,
+                null,
+                Core.Application.Common.Error.NotFound(
+                    ErrorCodes.NotFound,
+                    "No restorable snapshots exist for that run. It may have expired."
+                )
+            );
         }
 
         var fieldId = definitionIds[0];
@@ -62,13 +70,26 @@ public sealed partial class RollbackFieldTypeChangeCommandHandler
             );
         }
 
-        var field = await _fields.GetByIdAsync(fieldId, ct);
+        var field = await _fields.GetByIdIgnoringTenantAsync(fieldId, ct);
+        if (field is null || field.TenantId != _currentUser.TenantId)
+        {
+            return (
+                null,
+                null,
+                null,
+                Core.Application.Common.Error.NotFound(
+                    ErrorCodes.NotFound,
+                    "No restorable snapshots exist for that run. It may have expired."
+                )
+            );
+        }
+
         var targetTypes = validPriors
             .Where(p => p.TargetValueType.HasValue)
             .Select(p => p.TargetValueType!.Value)
             .Distinct()
             .ToList();
-        if (field is not null && targetTypes.Count == 1 && field.ValueType != targetTypes[0])
+        if (targetTypes.Count == 1 && field.ValueType != targetTypes[0])
         {
             return (
                 null,
@@ -83,35 +104,35 @@ public sealed partial class RollbackFieldTypeChangeCommandHandler
 
         FieldDefinition? twin = null;
         FieldVersion? published = null;
-        if (field is not null)
+        var twins = await _definitions.FindAsync(
+            d =>
+                d.EntityTypeKey == field.EntityTypeKey
+                && d.StableKey == field.Key
+                && d.TenantId == field.TenantId,
+            ct
+        );
+        twin = twins.FirstOrDefault();
+        if (twin is not null)
         {
-            var twins = await _definitions.FindAsync(
-                d => d.EntityTypeKey == field.EntityTypeKey && d.StableKey == field.Key,
-                ct
-            );
-            twin = twins.FirstOrDefault();
-            if (twin is not null)
+            published = (await _versions.GetByDefinitionIdsAsync([twin.Id], ct))
+                .Where(v => v.Status == FieldVersionStatus.Published)
+                .OrderByDescending(v => v.VersionNumber)
+                .FirstOrDefault();
+            if (
+                published is not null
+                && targetTypes.Count == 1
+                && published.ValueType != targetTypes[0]
+            )
             {
-                published = (await _versions.GetByDefinitionIdsAsync([twin.Id], ct))
-                    .Where(v => v.Status == FieldVersionStatus.Published)
-                    .OrderByDescending(v => v.VersionNumber)
-                    .FirstOrDefault();
-                if (
-                    published is not null
-                    && targetTypes.Count == 1
-                    && published.ValueType != targetTypes[0]
-                )
-                {
-                    return (
-                        null,
-                        null,
-                        null,
-                        Core.Application.Common.Error.Conflict(
-                            ErrorCodes.OperationConflict,
-                            "The field's published version type no longer matches this conversion run; rollback was refused."
-                        )
-                    );
-                }
+                return (
+                    null,
+                    null,
+                    null,
+                    Core.Application.Common.Error.Conflict(
+                        ErrorCodes.OperationConflict,
+                        "The field's published version type no longer matches this conversion run; rollback was refused."
+                    )
+                );
             }
         }
 
@@ -173,7 +194,7 @@ public sealed partial class RollbackFieldTypeChangeCommandHandler
                         Error.Conflict(
                             ErrorCodes.ValidationFailed,
                             $"Cannot roll back run {jobRunId}: post-conversion value {row.Id} "
-                                + $"cannot convert back to {priorType} ({outcome.Reason}). Nothing has been changed."
+                                + $"cannot convert back to {priorType}. Nothing has been changed."
                         )
                     );
                 }

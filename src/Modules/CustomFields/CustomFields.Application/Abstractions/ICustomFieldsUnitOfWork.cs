@@ -19,4 +19,10 @@ public interface ICustomFieldsUnitOfWork : IUnitOfWork
     /// raised while persisting CustomFields changes.
     /// </summary>
     bool IsConcurrencyConflict(Exception exception);
+
+    /// <summary>
+    /// Clears EF tracked entities before replaying a retried execution-strategy transaction so a
+    /// rolled-back <c>SaveChangesAsync</c> cannot leave an empty change tracker on retry.
+    /// </summary>
+    void ResetTracker() { }
 }
