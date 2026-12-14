@@ -74,7 +74,10 @@ public partial class IdentityDevDataSeeder
             crm.reports.export crm.reports.read dashboard.view datatransfer.jobs.view
             datatransfer.presets.view emails.view facilities.view
             finance.accounts.create finance.accounts.delete finance.accounts.update
-            finance.accounts.view finance.journals.approve finance.journals.create
+            finance.accounts.view finance.expense-categories.manage finance.expense-reports.view
+            finance.expenses.approve finance.expenses.cancel finance.expenses.create
+            finance.expenses.post finance.expenses.reject finance.expenses.submit
+            finance.expenses.update finance.expenses.view finance.journals.approve finance.journals.create
             finance.journals.delete finance.journals.post finance.journals.reverse
             finance.journals.update finance.journals.view finance.ledger.view finance.payment-allocations.update finance.payments.create
             finance.payments.view finance.periods.close finance.periods.create
@@ -142,6 +145,8 @@ public partial class IdentityDevDataSeeder
             """
             catalog-pricing.calculate-quote.view catalog-pricing.validate-eligibility.view
             catalog-pricing.view-commercials.view dashboard.view
+            finance.expense-reports.view finance.expenses.create finance.expenses.submit
+            finance.expenses.update finance.expenses.view
             finance.payment-allocations.update finance.receipts.create
             finance.receivables.create finance.receivables.view notifications.view
             parties.view party-organizations.view reservations.view

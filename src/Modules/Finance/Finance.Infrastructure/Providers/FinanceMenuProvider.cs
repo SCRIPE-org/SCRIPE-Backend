@@ -110,6 +110,15 @@ public sealed class FinanceMenuProvider : IModuleMenuProvider
                         Resource: "finance.trial-balance",
                         SortOrder: 8
                     ),
+                    new(
+                        Slug: "finance-expenses",
+                        NameEn: "Expenses",
+                        NameAr: "المصروفات",
+                        Route: "/finance/expenses",
+                        Icon: "Receipt",
+                        Resource: "finance.expenses",
+                        SortOrder: 9
+                    ),
                 }
             ),
         };
