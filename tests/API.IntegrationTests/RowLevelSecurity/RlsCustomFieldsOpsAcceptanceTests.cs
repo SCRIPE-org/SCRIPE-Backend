@@ -185,7 +185,7 @@ public sealed partial class RlsCustomFieldsOpsAcceptanceTests
             persistedTargets
                 .Select(v => v.Id)
                 .Should()
-                .BeEquivalentTo(new[] { valA, valB, valPlat });
+                .BeEquivalentTo(new[] { valA, valB, valPlat }, o => o.IgnoringCollectionOrder());
             persistedTargets.Single(v => v.Id == valA).TenantId.Should().Be(tenantA);
             persistedTargets.Single(v => v.Id == valB).TenantId.Should().Be(tenantB);
             persistedTargets.Single(v => v.Id == valPlat).TenantId.Should().BeNull();
