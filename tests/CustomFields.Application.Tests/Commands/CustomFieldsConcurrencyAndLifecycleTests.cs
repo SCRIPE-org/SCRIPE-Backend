@@ -1,0 +1,625 @@
+using AstraFlow.Assertions;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
+using Core.Infrastructure.Database;
+using CustomFields.Application.Abstractions;
+using CustomFields.Application.Commands;
+using CustomFields.Application.FieldVersions;
+using CustomFields.Application.ValueTypes;
+using CustomFields.Application.VisibilityRules;
+using CustomFields.Domain.Entities;
+using CustomFields.Domain.Enums;
+using CustomFields.Domain.Interfaces;
+using CustomFields.Infrastructure.Persistence;
+using CustomFields.Infrastructure.Persistence.Repositories;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
+using NSubstitute;
+
+namespace CustomFields.Application.Tests.Commands;
+
+/// <summary>
+/// Regression tests verifying option-set preservation during twin repair, soft-delete vs.
+/// stale-snapshot concurrency tokens, visibility rule vs. version lifecycle serialization, and
+/// conditional relational DateOnly migration.
+/// </summary>
+public sealed class CustomFieldsConcurrencyAndLifecycleTests
+{
+    private static SqlServerCustomFieldsDbContext CreateSqliteContext(
+        SqliteConnection connection,
+        Guid? tenantId,
+        bool isSuperAdmin = false
+    )
+    {
+        var options = new DbContextOptionsBuilder<SqlServerCustomFieldsDbContext>()
+            .UseSqlite(connection)
+            .Options;
+
+        var currentUser = Substitute.For<ICurrentUser>();
+        currentUser.TenantId.Returns(tenantId);
+        currentUser.EffectiveTenantId.Returns(tenantId ?? Guid.Empty);
+        currentUser.IsSuperAdmin.Returns(isSuperAdmin);
+        currentUser.Id.Returns(Guid.NewGuid());
+
+        return new SqlServerCustomFieldsDbContext(options, new DatabaseOptions(), currentUser);
+    }
+
+    [Fact]
+    public async Task RepairTwins_PreservesOptionSetBoundOptions_WhenVersionHasOptionSetVersionId()
+    {
+        var fieldId = Guid.NewGuid();
+        var versionId = Guid.NewGuid();
+        var setVersionId = Guid.NewGuid();
+        var optionSetItemId = Guid.NewGuid();
+
+        var source = new CustomField
+        {
+            Id = fieldId,
+            TenantId = null,
+            EntityTypeKey = "party.person",
+            Key = "tier",
+            LabelEn = "Updated Tier",
+            ValueType = CustomFieldValueType.Select,
+            Options = "[\"Bronze\"]",
+            IsActive = true,
+        };
+        var twin = new FieldDefinition
+        {
+            Id = fieldId,
+            TenantId = null,
+            EntityTypeKey = "party.person",
+            StableKey = "tier",
+            LabelEn = "Old Tier",
+            Status = FieldDefinitionStatus.Published,
+            IsActive = true,
+        };
+        var version = new FieldVersion
+        {
+            Id = versionId,
+            FieldDefinitionId = fieldId,
+            VersionNumber = 1,
+            Status = FieldVersionStatus.Published,
+            ValueType = CustomFieldValueType.Select,
+            OptionSetVersionId = setVersionId,
+        };
+        var setBoundOption = new FieldOption
+        {
+            Id = Guid.NewGuid(),
+            FieldVersionId = versionId,
+            OptionSetItemId = optionSetItemId,
+            Key = "gold",
+            LabelEn = "Gold",
+            Status = FieldOptionStatus.Active,
+            SortOrder = 0,
+        };
+
+        var customFields = Substitute.For<ICustomFieldRepository>();
+        var fieldDefinitions = Substitute.For<IFieldDefinitionRepository>();
+        var fieldVersions = Substitute.For<IFieldVersionRepository>();
+        var fieldOptions = Substitute.For<IFieldOptionRepository>();
+        var uow = Substitute.For<ICustomFieldsUnitOfWork>();
+        var currentUser = Substitute.For<ICurrentUser>();
+        currentUser.IsSuperAdmin.Returns(true);
+
+        customFields.GetAllLiveIgnoringTenantAsync(Arg.Any<CancellationToken>()).Returns([source]);
+        fieldDefinitions
+            .GetByIdsIgnoringTenantAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns([twin]);
+        fieldVersions
+            .GetByDefinitionIdsAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns([version]);
+        fieldOptions
+            .GetByVersionIdsAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns([setBoundOption]);
+
+        var services = new ServiceCollection();
+        services.AddScoped<IFieldDefinitionRepository>(_ => fieldDefinitions);
+        services.AddScoped<IFieldVersionRepository>(_ => fieldVersions);
+        services.AddScoped<IFieldOptionRepository>(_ => fieldOptions);
+        services.AddScoped<ICustomFieldsUnitOfWork>(_ => uow);
+        using var provider = services.BuildServiceProvider();
+
+        var registry = Substitute.For<IValueTypeHandlerRegistry>();
+        registry.OwnsOptions(CustomFieldValueType.Select).Returns(true);
+        var handler = new RepairFieldDefinitionTwinsCommandHandler(
+            customFields,
+            fieldDefinitions,
+            fieldVersions,
+            fieldOptions,
+            registry,
+            currentUser,
+            provider.GetRequiredService<IServiceScopeFactory>(),
+            NullLogger<RepairFieldDefinitionTwinsCommandHandler>.Instance,
+            Substitute.For<ILocalizer>()
+        );
+
+        var result = await handler.Handle(
+            new RepairFieldDefinitionTwinsCommand(),
+            CancellationToken.None
+        );
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.TwinsRepaired.Should().Be(1);
+        fieldDefinitions.Received(1).UpdateMirroredFields(twin);
+        fieldVersions.Received(1).Update(version);
+        setBoundOption.Status.Should().Be(FieldOptionStatus.Active);
+        setBoundOption.OptionSetItemId.Should().Be(optionSetItemId);
+        fieldOptions.DidNotReceiveWithAnyArgs().Update(default!);
+        await fieldOptions.DidNotReceiveWithAnyArgs().AddRangeAsync(default!, default);
+    }
+
+    [Fact]
+    public async Task SQLite_SoftDeleteWithConcurrencyToken_PreventsStaleRepairFromRevivingTwin()
+    {
+        await using var connection = new SqliteConnection("DataSource=:memory:");
+        await connection.OpenAsync();
+
+        var tenantId = Guid.NewGuid();
+        var defId = Guid.NewGuid();
+        var initialStamp = Guid.NewGuid();
+
+        await using (var seed = CreateSqliteContext(connection, tenantId))
+        {
+            await seed.Database.EnsureCreatedAsync();
+            seed.FieldDefinitions.Add(
+                new FieldDefinition
+                {
+                    Id = defId,
+                    TenantId = tenantId,
+                    EntityTypeKey = "party.person",
+                    StableKey = "badge",
+                    LabelEn = "Badge",
+                    Status = FieldDefinitionStatus.Published,
+                    ConcurrencyStamp = initialStamp,
+                }
+            );
+            await seed.SaveChangesAsync();
+        }
+
+        // Capture a stale untracked snapshot before the soft-delete happens.
+        FieldDefinition staleTwinSnapshot;
+        await using (var repairReader = CreateSqliteContext(connection, tenantId))
+        {
+            var repo = new FieldDefinitionRepository(repairReader);
+            staleTwinSnapshot = (
+                await repo.GetByIdsIgnoringTenantAsync([defId], CancellationToken.None)
+            ).Single();
+        }
+
+        // Concurrent DeleteCustomField / Sweep soft-deletes the twin and rotates ConcurrencyStamp.
+        await using (var deleter = CreateSqliteContext(connection, tenantId))
+        {
+            var repo = new FieldDefinitionRepository(deleter);
+            var tracked = await repo.GetByIdAsync(defId);
+            tracked.Should().NotBeNull();
+            repo.SoftDeleteWithConcurrencyToken(tracked!);
+            await deleter.SaveChangesAsync();
+        }
+
+        // Stale repair attempts to mirror metadata using the pre-delete ConcurrencyStamp.
+        await using (var repairWriter = CreateSqliteContext(connection, tenantId))
+        {
+            var repo = new FieldDefinitionRepository(repairWriter);
+            staleTwinSnapshot.LabelEn = "Mutated After Delete";
+            repo.UpdateMirroredFields(staleTwinSnapshot);
+
+            var failed = false;
+            try
+            {
+                await repairWriter.SaveChangesAsync();
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                failed = true;
+            }
+
+            failed.Should().BeTrue();
+        }
+
+        await using var verify = CreateSqliteContext(connection, tenantId);
+        var stored = await verify
+            .FieldDefinitions.IgnoreQueryFilters()
+            .SingleAsync(d => d.Id == defId);
+        stored.IsDeleted.Should().BeTrue();
+        stored.LabelEn.Should().Be("Badge");
+    }
+
+    [Fact]
+    public async Task SQLite_VisibilityRuleCreate_AndVersionDraft_SerializeOnDefinitionStamp()
+    {
+        await using var connection = new SqliteConnection("DataSource=:memory:");
+        await connection.OpenAsync();
+
+        var tenantId = Guid.NewGuid();
+        var fieldId = Guid.NewGuid();
+        var verId = Guid.NewGuid();
+
+        await using (var seed = CreateSqliteContext(connection, tenantId))
+        {
+            await seed.Database.EnsureCreatedAsync();
+            seed.CustomFields.Add(
+                new CustomField
+                {
+                    Id = fieldId,
+                    TenantId = tenantId,
+                    EntityTypeKey = "party.person",
+                    Key = "vip",
+                    LabelEn = "VIP",
+                    ValueType = CustomFieldValueType.Text,
+                }
+            );
+            seed.FieldDefinitions.Add(
+                new FieldDefinition
+                {
+                    Id = fieldId,
+                    TenantId = tenantId,
+                    EntityTypeKey = "party.person",
+                    StableKey = "vip",
+                    LabelEn = "VIP",
+                    Status = FieldDefinitionStatus.Published,
+                    ConcurrencyStamp = Guid.NewGuid(),
+                }
+            );
+            seed.FieldVersions.Add(
+                new FieldVersion
+                {
+                    Id = verId,
+                    TenantId = tenantId,
+                    FieldDefinitionId = fieldId,
+                    VersionNumber = 1,
+                    ValueType = CustomFieldValueType.Text,
+                    Status = FieldVersionStatus.Published,
+                }
+            );
+            await seed.SaveChangesAsync();
+        }
+
+        // Simulate interleaved pre-save reads: Draft creation reads twin while Rule creation
+        // commits first and bumps FieldDefinition.ConcurrencyStamp.
+        await using var draftDb = CreateSqliteContext(connection, tenantId, isSuperAdmin: true);
+        await using var ruleDb = CreateSqliteContext(connection, tenantId, isSuperAdmin: true);
+
+        var draftTwinRepo = new FieldDefinitionRepository(draftDb);
+        var ruleTwinRepo = new FieldDefinitionRepository(ruleDb);
+        var draftTwin = (
+            await draftTwinRepo.FindAsync(d => d.Id == fieldId, CancellationToken.None)
+        ).Single();
+        var ruleTwin = await ruleTwinRepo.GetByIdAsync(fieldId);
+
+        // Rule commit wins first.
+        ruleDb.FieldVisibilityRules.Add(
+            new FieldVisibilityRule
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                FieldVersionId = verId,
+                RuleType = FieldVisibilityRuleType.Context,
+                ExpressionJson =
+                    "{\"version\":1,\"visibleWhen\":{\"fieldKey\":\"a\",\"operator\":\"equals\",\"value\":\"b\"}}",
+                Priority = 1,
+                ConcurrencyStamp = Guid.NewGuid(),
+            }
+        );
+        ruleTwinRepo.AdvanceConcurrencyStamp(ruleTwin!);
+        await ruleDb.SaveChangesAsync();
+
+        // Draft attempt loaded stale ConcurrencyStamp and must fail with concurrency conflict.
+        draftDb.FieldVersions.Add(
+            new FieldVersion
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                FieldDefinitionId = fieldId,
+                VersionNumber = 2,
+                ValueType = CustomFieldValueType.Text,
+                Status = FieldVersionStatus.Draft,
+            }
+        );
+        draftTwinRepo.AdvanceConcurrencyStamp(draftTwin);
+
+        var uow = new CustomFieldsUnitOfWork(draftDb);
+        Exception? thrown = null;
+        try
+        {
+            await uow.SaveChangesAsync();
+        }
+        catch (Exception ex)
+        {
+            thrown = ex;
+        }
+
+        thrown.Should().NotBeNull();
+        uow.IsConcurrencyConflict(thrown!).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task PublishFieldVersion_Refuses_WhenAnotherTenantAddedRuleToIncumbentAfterDraft()
+    {
+        var tenantA = Guid.NewGuid();
+        var tenantB = Guid.NewGuid();
+        var fieldId = Guid.NewGuid();
+        var twinId = Guid.NewGuid();
+        var incumbentId = Guid.NewGuid();
+        var draftId = Guid.NewGuid();
+
+        var field = new CustomField
+        {
+            Id = fieldId,
+            TenantId = null,
+            EntityTypeKey = "party.person",
+            Key = "tier",
+            LabelEn = "Tier",
+            ValueType = CustomFieldValueType.Text,
+            IsGloballyAvailable = true,
+        };
+        var twin = new FieldDefinition
+        {
+            Id = twinId,
+            TenantId = null,
+            EntityTypeKey = "party.person",
+            StableKey = "tier",
+            LabelEn = "Tier",
+            Status = FieldDefinitionStatus.Published,
+        };
+        var incumbent = new FieldVersion
+        {
+            Id = incumbentId,
+            FieldDefinitionId = twinId,
+            VersionNumber = 1,
+            Status = FieldVersionStatus.Published,
+            ValueType = CustomFieldValueType.Text,
+        };
+        var draft = new FieldVersion
+        {
+            Id = draftId,
+            FieldDefinitionId = twinId,
+            VersionNumber = 2,
+            Status = FieldVersionStatus.Draft,
+            ValueType = CustomFieldValueType.Text,
+        };
+
+        var tenantARuleOnIncumbent = new FieldVisibilityRule
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantA,
+            FieldVersionId = incumbentId,
+            ExpressionJson = "{}",
+        };
+        var tenantBRuleOnIncumbent = new FieldVisibilityRule
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantB,
+            FieldVersionId = incumbentId,
+            ExpressionJson = "{}",
+        };
+        // Draft only carries Tenant A's rule -- Tenant B's rule would be silently orphaned.
+        var tenantARuleOnDraft = new FieldVisibilityRule
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantA,
+            FieldVersionId = draftId,
+            ExpressionJson = "{}",
+        };
+
+        var fields = Substitute.For<ICustomFieldRepository>();
+        var definitions = Substitute.For<IFieldDefinitionRepository>();
+        var versions = Substitute.For<IFieldVersionRepository>();
+        var rules = Substitute.For<IFieldVisibilityRuleRepository>();
+        var uow = Substitute.For<ICustomFieldsUnitOfWork>();
+        var enc = Substitute.For<IIdEncryptionService>();
+        var currentUser = Substitute.For<ICurrentUser>();
+        var clock = Substitute.For<IDateTimeProvider>();
+
+        currentUser.IsSuperAdmin.Returns(true);
+        currentUser.TenantId.Returns((Guid?)null);
+        currentUser.ClaimTenantId.Returns((Guid?)null);
+        enc.TryDecrypt("enc").Returns(fieldId);
+        fields.GetByIdAsync(fieldId, Arg.Any<CancellationToken>()).Returns(field);
+        definitions
+            .FindAsync(
+                Arg.Any<System.Linq.Expressions.Expression<Func<FieldDefinition, bool>>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns([twin]);
+        versions
+            .GetByDefinitionIdsAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns([incumbent, draft]);
+        rules
+            .GetByVersionIdsIgnoringTenantAsync(
+                Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Contains(draftId)),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns([tenantARuleOnDraft]);
+        rules
+            .GetByVersionIdsIgnoringTenantAsync(
+                Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Contains(incumbentId)),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns([tenantARuleOnIncumbent, tenantBRuleOnIncumbent]);
+
+        var handler = new PublishFieldVersionCommandHandler(
+            fields,
+            definitions,
+            versions,
+            rules,
+            uow,
+            enc,
+            currentUser,
+            clock,
+            NullLogger<PublishFieldVersionCommandHandler>.Instance,
+            Substitute.For<ILocalizer>()
+        );
+
+        var result = await handler.Handle(
+            new PublishFieldVersionCommand("enc"),
+            CancellationToken.None
+        );
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.ValidationFailed);
+        await uow.DidNotReceiveWithAnyArgs().SaveChangesAsync(default);
+    }
+
+    [Fact]
+    public async Task SQLite_StampDateOnlyConditionally_PreservesConcurrentDateEditAndUpdatesMatchingRows()
+    {
+        await using var connection = new SqliteConnection("DataSource=:memory:");
+        await connection.OpenAsync();
+
+        var tenantId = Guid.NewGuid();
+        var fieldId = Guid.NewGuid();
+        var versionId = Guid.NewGuid();
+
+        var originalDate = new DateTime(2026, 2, 3, 12, 0, 0, DateTimeKind.Utc);
+        var concurrentNewDate = new DateTime(2026, 9, 14, 12, 0, 0, DateTimeKind.Utc);
+        var legacyUnchangedId = Guid.NewGuid();
+        var legacyConcurrentId = Guid.NewGuid();
+        var typedUnchangedId = Guid.NewGuid();
+        var typedConcurrentId = Guid.NewGuid();
+        var originalStamp = Guid.NewGuid();
+
+        await using (var seed = CreateSqliteContext(connection, tenantId))
+        {
+            await seed.Database.EnsureCreatedAsync();
+            seed.CustomFields.Add(
+                new CustomField
+                {
+                    Id = fieldId,
+                    TenantId = tenantId,
+                    EntityTypeKey = "party.person",
+                    Key = "dob",
+                    LabelEn = "DOB",
+                    ValueType = CustomFieldValueType.Date,
+                }
+            );
+            seed.FieldDefinitions.Add(
+                new FieldDefinition
+                {
+                    Id = fieldId,
+                    TenantId = tenantId,
+                    EntityTypeKey = "party.person",
+                    StableKey = "dob",
+                    LabelEn = "DOB",
+                    Status = FieldDefinitionStatus.Published,
+                }
+            );
+            seed.FieldVersions.Add(
+                new FieldVersion
+                {
+                    Id = versionId,
+                    TenantId = tenantId,
+                    FieldDefinitionId = fieldId,
+                    VersionNumber = 1,
+                    ValueType = CustomFieldValueType.Date,
+                    Status = FieldVersionStatus.Published,
+                }
+            );
+            seed.CustomFieldValues.AddRange(
+                new CustomFieldValue
+                {
+                    Id = legacyUnchangedId,
+                    TenantId = tenantId,
+                    CustomFieldId = fieldId,
+                    EntityTypeKey = "party.person",
+                    OwnerEntityId = Guid.NewGuid(),
+                    ValueDate = originalDate,
+                },
+                new CustomFieldValue
+                {
+                    Id = legacyConcurrentId,
+                    TenantId = tenantId,
+                    CustomFieldId = fieldId,
+                    EntityTypeKey = "party.person",
+                    OwnerEntityId = Guid.NewGuid(),
+                    ValueDate = concurrentNewDate,
+                }
+            );
+            seed.EntityFieldValues.AddRange(
+                new EntityFieldValue
+                {
+                    Id = typedUnchangedId,
+                    TenantId = tenantId,
+                    EntityTypeKey = "party.person",
+                    OwnerEntityId = Guid.NewGuid(),
+                    FieldDefinitionId = fieldId,
+                    FieldVersionId = versionId,
+                    ValueDate = originalDate,
+                    ConcurrencyStamp = originalStamp,
+                },
+                new EntityFieldValue
+                {
+                    Id = typedConcurrentId,
+                    TenantId = tenantId,
+                    EntityTypeKey = "party.person",
+                    OwnerEntityId = Guid.NewGuid(),
+                    FieldDefinitionId = fieldId,
+                    FieldVersionId = versionId,
+                    ValueDate = concurrentNewDate,
+                    ConcurrencyStamp = originalStamp,
+                }
+            );
+            await seed.SaveChangesAsync();
+        }
+
+        // Batch read had seen originalDate on all 4 rows; meanwhile concurrent rows moved to
+        // concurrentNewDate before StampDateOnlyConditionallyAsync executes.
+        await using (
+            var worker = CreateSqliteContext(connection, tenantId: null, isSuperAdmin: true)
+        )
+        {
+            var cfvRepo = new CustomFieldValueRepository(worker);
+            var efvRepo = new EntityFieldValueRepository(worker);
+
+            var cfvResult = await cfvRepo.StampDateOnlyConditionallyAsync(
+                [
+                    new(legacyUnchangedId, tenantId, originalDate, new DateOnly(2026, 2, 3)),
+                    new(legacyConcurrentId, tenantId, originalDate, new DateOnly(2026, 2, 3)),
+                ],
+                CancellationToken.None
+            );
+            var efvResult = await efvRepo.StampDateOnlyConditionallyAsync(
+                [
+                    new(typedUnchangedId, tenantId, originalDate, new DateOnly(2026, 2, 3)),
+                    new(typedConcurrentId, tenantId, originalDate, new DateOnly(2026, 2, 3)),
+                ],
+                CancellationToken.None
+            );
+
+            cfvResult.MovedCount.Should().Be(1);
+            cfvResult.StaleOrSkippedIds.Should().BeEquivalentTo([legacyConcurrentId]);
+            efvResult.MovedCount.Should().Be(1);
+            efvResult.StaleOrSkippedIds.Should().BeEquivalentTo([typedConcurrentId]);
+        }
+
+        await using var verify = CreateSqliteContext(connection, tenantId);
+        var cfvRows = await verify
+            .CustomFieldValues.IgnoreQueryFilters()
+            .ToDictionaryAsync(v => v.Id);
+        cfvRows[legacyUnchangedId].ValueDateOnly.Should().Be(new DateOnly(2026, 2, 3));
+        cfvRows[legacyConcurrentId].ValueDate.Should().Be(concurrentNewDate);
+        cfvRows[legacyConcurrentId].ValueDateOnly.Should().BeNull();
+
+        var efvRows = await verify
+            .EntityFieldValues.IgnoreQueryFilters()
+            .ToDictionaryAsync(v => v.Id);
+        efvRows[typedUnchangedId].ValueDateOnly.Should().Be(new DateOnly(2026, 2, 3));
+        efvRows[typedConcurrentId].ValueDate.Should().Be(concurrentNewDate);
+        efvRows[typedConcurrentId].ValueDateOnly.Should().BeNull();
+        efvRows[typedConcurrentId].ConcurrencyStamp.Should().Be(originalStamp);
+    }
+}

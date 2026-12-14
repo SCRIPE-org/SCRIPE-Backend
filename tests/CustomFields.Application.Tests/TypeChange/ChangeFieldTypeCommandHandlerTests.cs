@@ -83,6 +83,11 @@ public class ChangeFieldTypeCommandHandlerTests
             new CustomFields.Infrastructure.Persistence.CustomFieldsUnitOfWork(
                 db
             ).IsUniqueConstraintViolation(exception);
+
+        public bool IsConcurrencyConflict(Exception exception) =>
+            new CustomFields.Infrastructure.Persistence.CustomFieldsUnitOfWork(
+                db
+            ).IsConcurrencyConflict(exception);
     }
 
     private ChangeFieldTypeCommandHandler Handler() =>
@@ -110,7 +115,8 @@ public class ChangeFieldTypeCommandHandlerTests
             new FieldVersionRepository(_db),
             new RealUnitOfWork(_db),
             _currentUser,
-            NullLogger<RollbackFieldTypeChangeCommandHandler>.Instance
+            NullLogger<RollbackFieldTypeChangeCommandHandler>.Instance,
+            clock: _clock
         );
 
     private void SeedField(CustomFieldValueType type)
@@ -297,9 +303,7 @@ public class ChangeFieldTypeCommandHandlerTests
         result.Value.JobRunId.Should().Be(Guid.Empty, "nothing happened, so nothing can be undone");
 
         // Nothing moved, including the row that WOULD have converted.
-        (await _db.EntityFieldValues.FindAsync(good.Id))!
-            .ValueText.Should()
-            .Be("42");
+        (await _db.EntityFieldValues.FindAsync(good.Id))!.ValueText.Should().Be("42");
         (await _db.EntityFieldValues.FindAsync(good.Id))!.ValueNumber.Should().BeNull();
         (await _db.EntityFieldValues.FindAsync(bad.Id))!.ValueText.Should().Be("not a number");
         (await _db.CustomFields.FindAsync(_fieldId))!

@@ -144,7 +144,7 @@ public sealed class SweepOrphanedFieldDefinitionTwinsCommandHandlerTests
         result.IsSuccess.Should().BeTrue();
         result.Value.TwinsSweptCount.Should().Be(1);
         result.Value.TwinsSweptIds.Should().BeEquivalentTo(new[] { orphanedId });
-        _fieldDefinitions.Received(1).Delete(orphanedTwin);
+        _fieldDefinitions.Received(1).SoftDeleteWithConcurrencyToken(orphanedTwin);
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -173,8 +173,8 @@ public sealed class SweepOrphanedFieldDefinitionTwinsCommandHandlerTests
         result.IsSuccess.Should().BeTrue();
         result.Value.TwinsSweptCount.Should().Be(2);
         result.Value.TwinsSweptIds.Should().BeEquivalentTo(new[] { firstId, secondId });
-        _fieldDefinitions.Received(1).Delete(firstTwin);
-        _fieldDefinitions.Received(1).Delete(secondTwin);
+        _fieldDefinitions.Received(1).SoftDeleteWithConcurrencyToken(firstTwin);
+        _fieldDefinitions.Received(1).SoftDeleteWithConcurrencyToken(secondTwin);
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 

@@ -293,7 +293,7 @@ public sealed class RepairFieldDefinitionTwinsCommandHandlerTests
         twin.IsActive.Should().BeFalse(); // D27: own column, never mapped onto Status
         version.PlaceholderEn.Should().Be("Fresh placeholder");
         version.PlaceholderAr.Should().Be("نص جديد");
-        _fieldDefinitions.Received(1).Update(twin);
+        _fieldDefinitions.Received(1).UpdateMirroredFields(twin);
         _fieldVersions.Received(1).Update(version);
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
         _scopesCreated.Should().Be(1);
@@ -325,7 +325,7 @@ public sealed class RepairFieldDefinitionTwinsCommandHandlerTests
         result.IsSuccess.Should().BeTrue();
         result.Value.TwinsRepaired.Should().Be(1); // definition-level mirror still counts as repaired
         twin.LabelEn.Should().Be("Fresh Label");
-        _fieldDefinitions.Received(1).Update(twin);
+        _fieldDefinitions.Received(1).UpdateMirroredFields(twin);
         _fieldVersions.DidNotReceiveWithAnyArgs().Update(default!);
         await _fieldOptions.DidNotReceiveWithAnyArgs().AddRangeAsync(default!, default);
         _fieldOptions.DidNotReceiveWithAnyArgs().Update(default!);
