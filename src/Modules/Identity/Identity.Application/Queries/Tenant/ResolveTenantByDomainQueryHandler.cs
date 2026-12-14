@@ -177,7 +177,9 @@ public sealed partial class ResolveTenantByDomainQueryHandler
         return new PublicTenantBrandingDto(
             TenantId: _idEncryption.Encrypt(tenant.Id),
             Name: tenant.Name,
-            CompanyName: settings?.CompanyName ?? sys?.DefaultCompanyName,
+            CompanyName: isSafeMode
+                ? sys?.DefaultCompanyName
+                : (settings?.CompanyName ?? sys?.DefaultCompanyName),
             LogoUrl: isSafeMode ? sys?.DefaultLogoUrl : (settings?.LogoUrl ?? sys?.DefaultLogoUrl),
             FaviconUrl: isSafeMode
                 ? sys?.DefaultFaviconUrl

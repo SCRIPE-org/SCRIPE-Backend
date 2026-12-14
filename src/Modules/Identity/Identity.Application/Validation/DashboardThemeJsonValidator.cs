@@ -32,12 +32,22 @@ public static partial class DashboardThemeJsonValidator
     /// </summary>
     public static StrictValidationResult TryValidateStrict(
         string? json,
-        string fieldName = "DashboardThemeJson"
+        string fieldName = "DashboardThemeJson",
+        int maxLength = 20000
     )
     {
         if (string.IsNullOrWhiteSpace(json))
         {
             return new StrictValidationResult(true, null, null);
+        }
+
+        if (json.Length > maxLength)
+        {
+            return new StrictValidationResult(
+                false,
+                null,
+                $"{fieldName}: Exceeds maximum allowed length of {maxLength} characters."
+            );
         }
 
         var sanitized = ValidateAndSanitize(
@@ -53,6 +63,15 @@ public static partial class DashboardThemeJsonValidator
         if (sanitized == null && errors.Count > 0)
         {
             return new StrictValidationResult(false, null, $"{fieldName}: {errors[0]}");
+        }
+
+        if (sanitized != null && sanitized.Length > maxLength)
+        {
+            return new StrictValidationResult(
+                false,
+                null,
+                $"{fieldName}: Exceeds maximum allowed length of {maxLength} characters."
+            );
         }
 
         return new StrictValidationResult(true, sanitized, null);

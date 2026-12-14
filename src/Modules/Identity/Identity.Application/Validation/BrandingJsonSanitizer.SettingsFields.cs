@@ -4,6 +4,9 @@ using Identity.Domain.Entities;
 
 namespace Identity.Application.Validation;
 
+/// <summary>
+/// Aggregate tenant customization field validation helpers for <see cref="BrandingJsonSanitizer"/>.
+/// </summary>
 public static partial class BrandingJsonSanitizer
 {
     /// <summary>
@@ -23,6 +26,35 @@ public static partial class BrandingJsonSanitizer
         }
 
         var res = ValidateAndSanitizeObjectJson(input, fieldName, maxLength);
+        if (!res.IsValid)
+        {
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                res.ErrorMessage ?? $"Invalid {fieldName} payload."
+            );
+        }
+
+        assign(res.SanitizedJson);
+        return null;
+    }
+
+    /// <summary>
+    /// Validates and sanitizes an optional JSON array payload (including arrays of objects),
+    /// invoking <paramref name="assign"/> when valid or returning a validation <see cref="Error"/>.
+    /// </summary>
+    public static Error? ValidateAndApplyArrayJson(
+        string? input,
+        string fieldName,
+        int maxLength,
+        Action<string?> assign
+    )
+    {
+        if (input == null)
+        {
+            return null;
+        }
+
+        var res = ValidateAndSanitizeArrayJson(input, fieldName, maxLength);
         if (!res.IsValid)
         {
             return Error.Validation(
@@ -115,47 +147,26 @@ public static partial class BrandingJsonSanitizer
     {
         (string? Value, string Name, int MaxLength, Action<string?> Assign)[] objectFields =
         [
-            (
-                loginBrandingJson,
-                nameof(settings.LoginBrandingJson),
-                20000,
-                v => settings.LoginBrandingJson = v
+            (loginBrandingJson, nameof(settings.LoginBrandingJson), 20000, v =>
+                settings.LoginBrandingJson = v
             ),
-            (
-                draftBrandingJson,
-                nameof(settings.DraftBrandingJson),
-                20000,
-                v => settings.DraftBrandingJson = v
+            (draftBrandingJson, nameof(settings.DraftBrandingJson), 20000, v =>
+                settings.DraftBrandingJson = v
             ),
-            (
-                loginTextOverridesJson,
-                nameof(settings.LoginTextOverridesJson),
-                10000,
-                v => settings.LoginTextOverridesJson = v
+            (loginTextOverridesJson, nameof(settings.LoginTextOverridesJson), 10000, v =>
+                settings.LoginTextOverridesJson = v
             ),
-            (
-                customFeaturesJson,
-                nameof(settings.CustomFeaturesJson),
-                5000,
-                v => settings.CustomFeaturesJson = v
+            (customFeaturesJson, nameof(settings.CustomFeaturesJson), 5000, v =>
+                settings.CustomFeaturesJson = v
             ),
-            (
-                slotConfigJson,
-                nameof(settings.SlotConfigJson),
-                10000,
-                v => settings.SlotConfigJson = v
+            (slotConfigJson, nameof(settings.SlotConfigJson), 10000, v =>
+                settings.SlotConfigJson = v
             ),
-            (
-                authPagesBrandingJson,
-                nameof(settings.AuthPagesBrandingJson),
-                15000,
-                v => settings.AuthPagesBrandingJson = v
+            (authPagesBrandingJson, nameof(settings.AuthPagesBrandingJson), 15000, v =>
+                settings.AuthPagesBrandingJson = v
             ),
-            (
-                draftAuthPagesBrandingJson,
-                nameof(settings.DraftAuthPagesBrandingJson),
-                15000,
-                v => settings.DraftAuthPagesBrandingJson = v
+            (draftAuthPagesBrandingJson, nameof(settings.DraftAuthPagesBrandingJson), 15000, v =>
+                settings.DraftAuthPagesBrandingJson = v
             ),
         ];
 
@@ -175,15 +186,11 @@ public static partial class BrandingJsonSanitizer
 
         (string? Value, string Name, Action<string?> Assign)[] themeFields =
         [
-            (
-                dashboardThemeJson,
-                nameof(settings.DashboardThemeJson),
-                v => settings.DashboardThemeJson = v
+            (dashboardThemeJson, nameof(settings.DashboardThemeJson), v =>
+                settings.DashboardThemeJson = v
             ),
-            (
-                draftDashboardThemeJson,
-                nameof(settings.DraftDashboardThemeJson),
-                v => settings.DraftDashboardThemeJson = v
+            (draftDashboardThemeJson, nameof(settings.DraftDashboardThemeJson), v =>
+                settings.DraftDashboardThemeJson = v
             ),
         ];
 
@@ -195,15 +202,11 @@ public static partial class BrandingJsonSanitizer
 
         (string? Value, string Name, Action<string?> Assign)[] arrayFields =
         [
-            (
-                allowedLayoutsJson,
-                nameof(settings.AllowedLayoutsJson),
-                v => settings.AllowedLayoutsJson = v
+            (allowedLayoutsJson, nameof(settings.AllowedLayoutsJson), v =>
+                settings.AllowedLayoutsJson = v
             ),
-            (
-                allowedAdminSettingsJson,
-                nameof(settings.AllowedAdminSettingsJson),
-                v => settings.AllowedAdminSettingsJson = v
+            (allowedAdminSettingsJson, nameof(settings.AllowedAdminSettingsJson), v =>
+                settings.AllowedAdminSettingsJson = v
             ),
         ];
 

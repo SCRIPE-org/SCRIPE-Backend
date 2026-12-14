@@ -91,8 +91,7 @@ public sealed class GetCurrentTenantBrandingQueryHandler
         if (tenant == null)
             return Error.NotFound(ErrorCodes.NotFound, "Tenant not found");
 
-        var settings =
-            tenant.Settings
+        var settings = tenant.Settings
             ?? await _securityPolicyService.GetEffectiveTenantSettingsAsync(tenantId.Value, ct);
         var systemDefaults = await _customizationRepository.GetSystemSettingsAsync(ct);
         var isSafeMode = settings?.IsSafeMode == true;
@@ -104,7 +103,9 @@ public sealed class GetCurrentTenantBrandingQueryHandler
             new PublicTenantBrandingDto(
                 TenantId: _idEncryption.Encrypt(tenant.Id),
                 Name: tenant.Name,
-                CompanyName: settings?.CompanyName ?? systemDefaults?.DefaultCompanyName,
+                CompanyName: isSafeMode
+                    ? systemDefaults?.DefaultCompanyName
+                    : (settings?.CompanyName ?? systemDefaults?.DefaultCompanyName),
                 LogoUrl: isSafeMode
                     ? systemDefaults?.DefaultLogoUrl
                     : (settings?.LogoUrl ?? systemDefaults?.DefaultLogoUrl),

@@ -1,5 +1,8 @@
 namespace Identity.Application.Validation;
 
+/// <summary>
+/// URL key classification, typography, and safe-value validation helpers for <see cref="BrandingJsonSanitizer"/>.
+/// </summary>
 public static partial class BrandingJsonSanitizer
 {
     private static readonly HashSet<string> UrlKeyNames = new(StringComparer.OrdinalIgnoreCase)

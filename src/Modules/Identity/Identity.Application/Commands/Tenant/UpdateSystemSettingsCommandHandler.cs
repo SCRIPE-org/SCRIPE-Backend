@@ -83,7 +83,7 @@ public sealed class UpdateSystemSettingsCommandHandler
         )
             return defaultThemeErr;
         if (
-            BrandingJsonSanitizer.ValidateAndApplyObjectJson(
+            BrandingJsonSanitizer.ValidateAndApplyArrayJson(
                 request.LayoutCatalogJson,
                 nameof(request.LayoutCatalogJson),
                 20000,

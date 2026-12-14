@@ -105,7 +105,10 @@ public static partial class BrandingJsonSanitizer
     )]
     private static partial Regex MyDangerousMarkupRegex();
 
-    [GeneratedRegex(@"\bon[a-z]{2,}\s*=", RegexOptions.IgnoreCase | RegexOptions.Compiled)]
+    [GeneratedRegex(
+        @"(?:<[^<>]*|(?:^|[\s""';]))\bon[a-z]{2,}\s*=",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled
+    )]
     private static partial Regex MyInlineEventHandlerRegex();
 
     [GeneratedRegex(@"[\s\x00-\x1F]+", RegexOptions.Compiled)]
@@ -156,96 +159,17 @@ public static partial class BrandingJsonSanitizer
                 return new SanitizationResult(false, null, error);
             }
 
-            return new SanitizationResult(true, JsonSerializer.Serialize(doc.RootElement), null);
-        }
-        catch (JsonException)
-        {
-            return new SanitizationResult(false, null, $"{fieldName} is not valid JSON.");
-        }
-    }
-
-    /// <summary>
-    /// Validates and canonicalizes a JSON string-array allowlist payload
-    /// (e.g., <c>AllowedLayoutsJson</c>, <c>AllowedAdminSettingsJson</c>).
-    /// </summary>
-    public static SanitizationResult ValidateAndSanitizeStringArrayJson(
-        string? json,
-        string fieldName,
-        int maxLength = 5000
-    )
-    {
-        if (string.IsNullOrWhiteSpace(json))
-        {
-            return new SanitizationResult(true, null, null);
-        }
-
-        if (json.Length > maxLength)
-        {
-            return new SanitizationResult(
-                false,
-                null,
-                $"{fieldName} exceeds maximum allowed length of {maxLength} characters."
-            );
-        }
-
-        try
-        {
-            using var doc = JsonDocument.Parse(
-                json,
-                new JsonDocumentOptions
-                {
-                    MaxDepth = 8,
-                    AllowTrailingCommas = false,
-                    CommentHandling = JsonCommentHandling.Disallow,
-                }
-            );
-
-            if (doc.RootElement.ValueKind != JsonValueKind.Array)
+            var serialized = JsonSerializer.Serialize(doc.RootElement);
+            if (serialized.Length > maxLength)
             {
                 return new SanitizationResult(
                     false,
                     null,
-                    $"{fieldName} must be a JSON array of identifiers."
+                    $"{fieldName} exceeds maximum allowed length of {maxLength} characters."
                 );
             }
 
-            var items = doc.RootElement.EnumerateArray().ToList();
-            if (items.Count > MaxContainerEntries)
-            {
-                return new SanitizationResult(
-                    false,
-                    null,
-                    $"{fieldName} exceeds the maximum of {MaxContainerEntries} entries."
-                );
-            }
-
-            foreach (var item in items)
-            {
-                if (item.ValueKind != JsonValueKind.String)
-                {
-                    return new SanitizationResult(
-                        false,
-                        null,
-                        $"{fieldName} entries must be non-empty identifier strings."
-                    );
-                }
-
-                var token = item.GetString();
-                if (
-                    string.IsNullOrWhiteSpace(token)
-                    || ProhibitedKeys.Contains(token)
-                    || !SafeIdentifierRegex.IsMatch(token)
-                )
-                {
-                    return new SanitizationResult(
-                        false,
-                        null,
-                        $"{fieldName} contains an invalid identifier '{token}'."
-                    );
-                }
-            }
-
-            return new SanitizationResult(true, JsonSerializer.Serialize(doc.RootElement), null);
+            return new SanitizationResult(true, serialized, null);
         }
         catch (JsonException)
         {

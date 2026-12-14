@@ -3,6 +3,9 @@ using System.Text.RegularExpressions;
 
 namespace Identity.Application.Validation;
 
+/// <summary>
+/// Key allowlist and recursive nested value sanitization helpers for <see cref="DashboardThemeJsonValidator"/>.
+/// </summary>
 public static partial class DashboardThemeJsonValidator
 {
     /// <summary>

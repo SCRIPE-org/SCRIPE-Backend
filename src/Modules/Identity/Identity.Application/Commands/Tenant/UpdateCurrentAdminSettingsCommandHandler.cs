@@ -127,7 +127,8 @@ public sealed class UpdateCurrentAdminSettingsCommandHandler
         {
             var validationResult = DashboardThemeJsonValidator.TryValidateStrict(
                 request.AdminSettingsJson,
-                nameof(request.AdminSettingsJson)
+                nameof(request.AdminSettingsJson),
+                maxLength: 10000
             );
             if (!validationResult.IsValid)
             {
@@ -137,6 +138,13 @@ public sealed class UpdateCurrentAdminSettingsCommandHandler
                 );
             }
             sanitizedSettingsJson = validationResult.SanitizedJson;
+            if (sanitizedSettingsJson is { Length: > 10000 })
+            {
+                return Error.Validation(
+                    ErrorCodes.ValidationFailed,
+                    "Administrator settings exceed the stored size limit after sanitization."
+                );
+            }
         }
 
         if (

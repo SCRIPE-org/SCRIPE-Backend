@@ -2,6 +2,7 @@ using System.Text.Json;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Tenant;
 using Identity.Application.Queries.Theme;
@@ -128,10 +129,38 @@ public sealed class ApplyThemeCommandHandler : IRequestHandler<ApplyThemeCommand
         var previousSlug = await _themeRepo.GetCurrentThemeSlugAsync(targetTenantId.Value, ct);
 
         // CORE: Validate/sanitize & copy ThemeDataJson → DraftBrandingJson
+        var normalizedThemeJson = Validation.BrandingJsonSanitizer.StripEmptyLegacyCustomCss(
+            theme.ThemeDataJson
+        );
+        if (
+            !request.MergeWithCurrent
+            && (
+                string.IsNullOrWhiteSpace(normalizedThemeJson)
+                || IsEmptyJsonObject(normalizedThemeJson)
+            )
+        )
+        {
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                "Selected theme has no configuration data to apply."
+            );
+        }
+
+        var normalizedDraftJson = Validation.BrandingJsonSanitizer.StripEmptyLegacyCustomCss(
+            settings.DraftBrandingJson
+        );
         var mergedOrRaw =
-            request.MergeWithCurrent && !string.IsNullOrEmpty(settings.DraftBrandingJson)
-                ? DeepMergeJson(settings.DraftBrandingJson, theme.ThemeDataJson)
-                : theme.ThemeDataJson;
+            request.MergeWithCurrent && !string.IsNullOrEmpty(normalizedDraftJson)
+                ? DeepMergeJson(normalizedDraftJson, normalizedThemeJson)
+                : normalizedThemeJson;
+
+        if (string.IsNullOrWhiteSpace(mergedOrRaw) || IsEmptyJsonObject(mergedOrRaw))
+        {
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                "Selected theme has no configuration data to apply."
+            );
+        }
 
         if (
             Validation.BrandingJsonSanitizer.ValidateAndApplyObjectJson(
@@ -194,6 +223,25 @@ public sealed class ApplyThemeCommandHandler : IRequestHandler<ApplyThemeCommand
         catch
         {
             return sourceJson!;
+        }
+    }
+
+    private static bool IsEmptyJsonObject(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            return true;
+        }
+
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            return doc.RootElement.ValueKind == JsonValueKind.Object
+                && !doc.RootElement.EnumerateObject().MoveNext();
+        }
+        catch (JsonException)
+        {
+            return false;
         }
     }
 }

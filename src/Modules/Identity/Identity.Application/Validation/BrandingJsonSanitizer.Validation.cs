@@ -3,6 +3,9 @@ using Identity.Application.Commands.Tenant;
 
 namespace Identity.Application.Validation;
 
+/// <summary>
+/// Recursive JSON structural validation and injection detection helpers for <see cref="BrandingJsonSanitizer"/>.
+/// </summary>
 public static partial class BrandingJsonSanitizer
 {
     /// <summary>

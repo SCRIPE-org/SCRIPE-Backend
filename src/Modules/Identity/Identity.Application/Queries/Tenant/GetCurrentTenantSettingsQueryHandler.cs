@@ -120,8 +120,7 @@ public sealed class GetCurrentTenantSettingsQueryHandler
         }
 
         // Get effective inherited settings recursively (max depth 10 with cycle guard) and reconciled policy
-        var settings =
-            tenant.Settings
+        var settings = tenant.Settings
             ?? await _securityPolicyService.GetEffectiveTenantSettingsAsync(tenantId.Value, ct);
         var effectivePolicy = await _securityPolicyService.GetEffectivePolicyAsync(
             tenantId.Value,
@@ -133,8 +132,7 @@ public sealed class GetCurrentTenantSettingsQueryHandler
 
         return new TenantSettingsResponse
         {
-            VenueOperatorScopeMode =
-                settings?.VenueOperatorScopeMode
+            VenueOperatorScopeMode = settings?.VenueOperatorScopeMode
                 ?? Identity.Domain.Enums.VenueOperatorScopeMode.TenantWide,
             MaxAdmins = settings?.MaxAdmins ?? -1,
             MaxRoles = settings?.MaxRoles ?? -1,
@@ -172,17 +170,16 @@ public sealed class GetCurrentTenantSettingsQueryHandler
             LoginTextOverridesJson = settings?.LoginTextOverridesJson,
             CustomFeaturesJson = settings?.CustomFeaturesJson,
             SlotConfigJson = settings?.SlotConfigJson ?? systemSettings?.SlotConfigJson,
-            TermsOfServiceUrl =
-                settings?.TermsOfServiceUrl ?? systemSettings?.DefaultTermsOfServiceUrl,
-            PrivacyPolicyUrl =
-                settings?.PrivacyPolicyUrl ?? systemSettings?.DefaultPrivacyPolicyUrl,
+            TermsOfServiceUrl = settings?.TermsOfServiceUrl
+                ?? systemSettings?.DefaultTermsOfServiceUrl,
+            PrivacyPolicyUrl = settings?.PrivacyPolicyUrl
+                ?? systemSettings?.DefaultPrivacyPolicyUrl,
             SettingsVersion = settings?.SettingsVersion ?? 0,
             IsSafeMode = settings?.IsSafeMode ?? false,
-            AuthenticationMode =
-                settings?.AuthenticationMode
+            AuthenticationMode = settings?.AuthenticationMode
                 ?? Identity.Domain.Enums.TenantAuthenticationMode.Hybrid,
             AllowOwnerBreakGlassLocalLogin = settings?.AllowOwnerBreakGlassLocalLogin ?? true,
-            RowVersion = settings?.RowVersion,
+            RowVersion = tenant.Settings?.RowVersion ?? tenant.RowVersion,
         };
     }
 }
