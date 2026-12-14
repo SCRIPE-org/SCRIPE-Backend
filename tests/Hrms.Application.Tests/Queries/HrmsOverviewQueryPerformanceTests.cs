@@ -184,6 +184,9 @@ public sealed class HrmsOverviewQueryPerformanceTests
             .GetWorkforceCensusAsync(1, 20, null, null, null, null, Arg.Any<CancellationToken>())
             .Returns((censusRows, 2));
 
+        branchReader.ClearReceivedCalls();
+        deptReader.ClearReceivedCalls();
+
         var censusHandler = new GetWorkforceCensusReportQueryHandler(
             overviewRepo,
             idEncryption,
@@ -202,7 +205,32 @@ public sealed class HrmsOverviewQueryPerformanceTests
             .Value.Items.Select(i => i.HomeBranchName)
             .Should()
             .Equal("Cairo HQ", "Alexandria");
+        censusResult
+            .Value.Items.Select(i => i.PrimaryDepartmentName)
+            .Should()
+            .Equal("Engineering", "Coaching");
         await branchReader
+            .Received(1)
+            .GetByIdsAsync(
+                tenantId,
+                Arg.Is<IEnumerable<Guid>>(ids =>
+                    ids.Count() == 2 && ids.Contains(branch1) && ids.Contains(branch2)
+                ),
+                Arg.Any<CancellationToken>()
+            );
+        await branchReader
+            .DidNotReceive()
+            .GetByIdAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await deptReader
+            .Received(1)
+            .GetByIdsAsync(
+                tenantId,
+                Arg.Is<IEnumerable<Guid>>(ids =>
+                    ids.Count() == 2 && ids.Contains(dept1) && ids.Contains(dept2)
+                ),
+                Arg.Any<CancellationToken>()
+            );
+        await deptReader
             .DidNotReceive()
             .GetByIdAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }
@@ -246,9 +274,51 @@ public sealed class HrmsOverviewQueryPerformanceTests
             IsActive = true,
             HireDate = new DateTime(2024, 2, 1, 0, 0, 0, DateTimeKind.Utc),
         };
-        db.StaffMembers.AddRange(staff1, staff2);
+        var endedStaff = new StaffMember
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            EmployeeCode = "EMP-003",
+            FirstName = "Tarek",
+            LastName = "Ended",
+            FullName = "Tarek Ended",
+            HomeBranchId = branchId,
+            IsActive = false,
+            HireDate = new DateTime(2023, 1, 1, 0, 0, 0, DateTimeKind.Utc),
+            EndDate = new DateTime(2025, 12, 31, 0, 0, 0, DateTimeKind.Utc),
+        };
+        db.StaffMembers.AddRange(staff1, staff2, endedStaff);
 
         var asOf = new DateOnly(2026, 6, 15);
+        var workSchedule = new WorkSchedule
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            Name = "Standard Shift",
+            Code = "STD-SHIFT",
+            Days =
+            [
+                new WorkScheduleDay
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = tenantId,
+                    DayOfWeek = asOf.DayOfWeek,
+                    IsWorkingDay = true,
+                },
+            ],
+        };
+        db.WorkSchedules.Add(workSchedule);
+        db.StaffScheduleAssignments.Add(
+            new StaffScheduleAssignment
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                StaffMemberId = endedStaff.Id,
+                WorkScheduleId = workSchedule.Id,
+                EffectiveStartDate = new DateOnly(2024, 1, 1),
+                EffectiveEndDate = null,
+            }
+        );
         var leaveTypeId = Guid.NewGuid();
         db.LeaveTypes.Add(
             new LeaveType
@@ -326,8 +396,10 @@ public sealed class HrmsOverviewQueryPerformanceTests
         var repo = new HrmsOverviewRepository(db);
         var raw = await repo.GetOverviewDataAsync(asOf, branchId, CancellationToken.None);
 
-        raw.Workforce.TotalHeadcount.Should().Be(2);
+        raw.Workforce.TotalHeadcount.Should().Be(3);
         raw.Workforce.ActiveCount.Should().Be(2);
+        raw.Workforce.EndedCount.Should().Be(1);
+        raw.Attendance.ScheduledCount.Should().Be(2);
         raw.ContractsExpiring30DaysCount.Should().Be(1);
         raw.ContractsExpiring60DaysCount.Should().Be(2);
         raw.ExpiringContracts.Should()
