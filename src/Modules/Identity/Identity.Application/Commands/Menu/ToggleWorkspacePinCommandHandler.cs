@@ -4,8 +4,10 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Menu;
+using Identity.Application.Queries.Menu;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
+using WorkspaceEntity = Identity.Domain.Entities.Workspace;
 
 namespace Identity.Application.Commands.Menu;
 
@@ -181,6 +183,35 @@ public sealed class ToggleWorkspacePinCommandHandler
             return new TogglePinResponse(IsPinned: true, PinSortOrder: reactivateSortOrder);
         }
 
+        if (
+            existingPin is null
+            && !await _pinRepository.HasAnyPinsAsync(adminId, tenantContext, ct)
+        )
+        {
+            var virtualDefault = await DefaultPinnedWorkspaceSelector.SelectFirstAccessibleAsync(
+                _currentUser.IsSuperAdmin,
+                _currentUser.IsSystemProtectedAdmin,
+                _currentUser.Permissions,
+                tenantContext,
+                _workspaceRepository,
+                _menuItemRepository,
+                _featureChecker,
+                bypassTenantFeatureGateForSuperAdmin: false,
+                ct
+            );
+
+            if (virtualDefault is not null)
+            {
+                return await ReconcileVirtualDefaultToggleAsync(
+                    adminId,
+                    tenantContext,
+                    workspace,
+                    virtualDefault,
+                    ct
+                );
+            }
+        }
+
         // Pin — get next sort order and create the pin (scoped to tenant context)
         var nextSortOrder = await _pinRepository.GetNextSortOrderAsync(adminId, tenantContext, ct);
         var newPin = AdminWorkspacePin.Create(adminId, tenantContext, workspace.Id, nextSortOrder);
@@ -192,7 +223,7 @@ public sealed class ToggleWorkspacePinCommandHandler
             if (_navCacheStampService is not null)
                 await _navCacheStampService.BumpUserAsync(adminId, ct);
         }
-        catch (Exception ex) when (IsDuplicateKeyException(ex))
+        catch (Exception ex) when (DefaultPinnedWorkspaceSelector.IsDuplicateKeyException(ex))
         {
             var existingAfterRace = await _pinRepository.GetAsync(
                 adminId,
@@ -209,32 +240,65 @@ public sealed class ToggleWorkspacePinCommandHandler
         return new TogglePinResponse(IsPinned: true, PinSortOrder: nextSortOrder);
     }
 
-    /// <summary>
-    /// Returns true if the exception (or any InnerException in its chain) indicates
-    /// a unique/primary-key constraint violation.
-    ///
-    /// EF Core wraps the provider exception inside DbUpdateException, so the
-    /// unique-key keywords live in InnerException.Message (SqlException, NpgsqlException,
-    /// OracleException) — NOT in the outer DbUpdateException.Message which always
-    /// says "An error occurred while saving the entity changes".
-    /// </summary>
-    private static bool IsDuplicateKeyException(Exception ex)
+    private async Task<TogglePinResponse> ReconcileVirtualDefaultToggleAsync(
+        Guid adminId,
+        Guid? tenantContext,
+        WorkspaceEntity requestedWorkspace,
+        WorkspaceEntity virtualDefault,
+        CancellationToken ct
+    )
     {
-        var current = ex;
-        while (current != null)
+        var unpinningDefault = virtualDefault.Id == requestedWorkspace.Id;
+        try
         {
-            var msg = current.Message;
-            if (
-                msg.Contains("duplicate", StringComparison.OrdinalIgnoreCase)
-                || msg.Contains("unique", StringComparison.OrdinalIgnoreCase)
-                || msg.Contains("IX_AdminWorkspacePins", StringComparison.OrdinalIgnoreCase)
-                || msg.Contains("UNIQUE constraint", StringComparison.OrdinalIgnoreCase)
-                || msg.Contains("duplicate key", StringComparison.OrdinalIgnoreCase)
-            )
-                return true;
-            current = current.InnerException;
+            if (unpinningDefault)
+            {
+                var unpinnedMarker = AdminWorkspacePin.CreateUnpinned(
+                    adminId,
+                    tenantContext,
+                    requestedWorkspace.Id,
+                    adminId
+                );
+                await _pinRepository.AddAsync(unpinnedMarker, ct);
+                await _unitOfWork.SaveChangesAsync(ct);
+                if (_navCacheStampService is not null)
+                    await _navCacheStampService.BumpUserAsync(adminId, ct);
+                return new TogglePinResponse(IsPinned: false, PinSortOrder: null);
+            }
+
+            // Pinning a sibling workspace before any pin row existed materializes the
+            // virtual default first so it remains pinned alongside the newly pinned sibling.
+            var defaultPin = AdminWorkspacePin.Create(
+                adminId,
+                tenantContext,
+                virtualDefault.Id,
+                sortOrder: 0
+            );
+            var siblingPin = AdminWorkspacePin.Create(
+                adminId,
+                tenantContext,
+                requestedWorkspace.Id,
+                sortOrder: 10
+            );
+            await _pinRepository.AddAsync(defaultPin, ct);
+            await _pinRepository.AddAsync(siblingPin, ct);
+            await _unitOfWork.SaveChangesAsync(ct);
+            if (_navCacheStampService is not null)
+                await _navCacheStampService.BumpUserAsync(adminId, ct);
+            return new TogglePinResponse(IsPinned: true, PinSortOrder: 10);
         }
-        return false;
+        catch (Exception ex) when (DefaultPinnedWorkspaceSelector.IsDuplicateKeyException(ex))
+        {
+            var existingAfterRace = await _pinRepository.GetAsync(
+                adminId,
+                tenantContext,
+                requestedWorkspace.Id,
+                ct
+            );
+            return existingAfterRace is not null
+                ? new TogglePinResponse(IsPinned: true, PinSortOrder: existingAfterRace.SortOrder)
+                : new TogglePinResponse(IsPinned: false, PinSortOrder: null);
+        }
     }
 
     private string ResolveText(string key, string fallback)

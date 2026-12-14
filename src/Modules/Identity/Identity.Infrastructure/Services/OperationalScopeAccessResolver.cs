@@ -106,7 +106,8 @@ public sealed partial class OperationalScopeAccessResolver : IOperationalScopeAc
         var distinctTargets = DistinctById(targets, t => t.ResourceId);
         var decision = await EvaluateBulkScopePolicyAsync(
             tenantId,
-            distinctTargets.Length,
+            distinctTargets,
+            static t => t.ResourceId,
             "bulk-read",
             ct
         );
@@ -157,7 +158,8 @@ public sealed partial class OperationalScopeAccessResolver : IOperationalScopeAc
         var distinctTargets = DistinctById(targets, t => t.FacilityId);
         var decision = await EvaluateBulkScopePolicyAsync(
             tenantId,
-            distinctTargets.Length,
+            distinctTargets,
+            static t => t.FacilityId,
             "bulk-read-facilities",
             ct
         );
@@ -204,7 +206,8 @@ public sealed partial class OperationalScopeAccessResolver : IOperationalScopeAc
         var distinctTargets = DistinctById(targets, t => t.SiteId);
         var decision = await EvaluateBulkScopePolicyAsync(
             tenantId,
-            distinctTargets.Length,
+            distinctTargets,
+            static t => t.SiteId,
             "bulk-read-sites",
             ct
         );

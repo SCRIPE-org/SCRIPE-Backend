@@ -118,24 +118,15 @@ public sealed class GetAuthorizedWorkspacesQueryHandler
         // Read-only default pin projection on GET: when a brand-new admin has never pinned or
         // unpinned any workspace (!HasAnyPinsAsync), project the first unlocked accessible workspace
         // as pinned in memory instead of issuing an INSERT + SaveChanges on HTTP GET.
-        if (
-            pins.Count == 0
-            && _currentUser.Id is Guid firstPinAdminId
-            && !_currentUser.IsImpersonating
-            && !await _pinRepository.HasAnyPinsAsync(firstPinAdminId, adminTenantId, ct)
-        )
-        {
-            var defaultPinnedWorkspace = evaluation
-                .Workspaces.Where(w => w.IsIncludedInRail && !w.IsLocked)
-                .OrderBy(w => w.Workspace.SortOrder)
-                .ThenBy(w => w.Workspace.Key, StringComparer.Ordinal)
-                .FirstOrDefault();
-
-            if (defaultPinnedWorkspace is not null)
-            {
-                pinDict[defaultPinnedWorkspace.Workspace.Id] = 0;
-            }
-        }
+        await DefaultPinnedWorkspaceSelector.ProjectVirtualDefaultPinIfFreshAsync(
+            evaluation,
+            pinDict,
+            _currentUser.Id,
+            adminTenantId,
+            _currentUser.IsImpersonating,
+            _pinRepository,
+            ct
+        );
 
         var resolver = _landingResolutionService
             ?? new AdminLandingResolutionService(

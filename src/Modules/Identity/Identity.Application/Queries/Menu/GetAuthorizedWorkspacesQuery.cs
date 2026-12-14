@@ -20,7 +20,7 @@ public sealed record GetAuthorizedWorkspacesQuery
         ICacheable
 {
     /// <inheritdoc />
-    public string CacheKey => "AuthorizedNavigation:workspaces";
+    public string CacheKey => "AuthorizedNavigation:__workspaces__";
 
     /// <inheritdoc />
     public TimeSpan? Expiration => TimeSpan.FromMinutes(2);

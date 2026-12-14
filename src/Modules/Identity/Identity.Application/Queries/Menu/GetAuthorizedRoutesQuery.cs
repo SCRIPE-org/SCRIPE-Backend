@@ -18,7 +18,7 @@ namespace Identity.Application.Queries.Menu;
 public sealed record GetAuthorizedRoutesQuery : IQuery<Result<AuthorizedRoutesResponse>>, ICacheable
 {
     /// <inheritdoc />
-    public string CacheKey => "AuthorizedNavigation:routes";
+    public string CacheKey => "AuthorizedNavigation:__routes__";
 
     /// <inheritdoc />
     public TimeSpan? Expiration => TimeSpan.FromMinutes(2);

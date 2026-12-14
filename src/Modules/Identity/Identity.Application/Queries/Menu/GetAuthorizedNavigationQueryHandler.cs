@@ -124,6 +124,15 @@ public sealed partial class GetAuthorizedNavigationQueryHandler
                 : null
         ) ?? [];
         var pinDict = pins.ToDictionary(p => p.WorkspaceId, p => p.SortOrder);
+        await DefaultPinnedWorkspaceSelector.ProjectVirtualDefaultPinIfFreshAsync(
+            evaluation,
+            pinDict,
+            _currentUser.Id,
+            adminTenantId,
+            _currentUser.IsImpersonating,
+            _pinRepository,
+            ct
+        );
 
         var resolver = _landingResolutionService
             ?? new AdminLandingResolutionService(
