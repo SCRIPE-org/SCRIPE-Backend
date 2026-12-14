@@ -221,6 +221,10 @@ public sealed partial class ChangeFieldTypeCommandHandler
 
         await ApplyToTwinAsync(field, request.TargetType, ct);
 
+        // Supersede any earlier rollback handle for this field (including when total == 0
+        // and no new snapshots were created) so an older run cannot roll back over a newer conversion.
+        await _snapshots.ExpireRunsForFieldIgnoringTenantAsync(field.Id, jobRunId, now, ct);
+
         await _uow.SaveChangesAsync(ct);
 
         _logger.LogWarning(

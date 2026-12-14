@@ -188,7 +188,7 @@ public sealed partial class ChangeFieldTypeCommandHandler
                         EntityFieldValueId = value.Id,
                         FieldDefinitionId = field.Id,
                         PriorStateJson = FieldValuePriorState
-                            .Capture(value, selected, sourceType)
+                            .Capture(value, selected, sourceType, targetType)
                             .Serialize(),
                         CapturedAtUtc = now,
                         ExpiresAtUtc = expiresAt,

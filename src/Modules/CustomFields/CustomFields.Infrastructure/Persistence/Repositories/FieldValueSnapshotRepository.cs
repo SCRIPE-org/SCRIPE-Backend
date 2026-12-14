@@ -48,4 +48,55 @@ public sealed class FieldValueSnapshotRepository
             .Take(take)
             .ToListAsync(ct);
     }
+
+    public async Task<int> ExpireRunsForFieldIgnoringTenantAsync(
+        Guid fieldDefinitionId,
+        Guid activeJobRunId,
+        DateTime utcNow,
+        CancellationToken ct = default
+    )
+    {
+        var normalizedNow =
+            utcNow.Kind == DateTimeKind.Utc
+                ? utcNow
+                : DateTime.SpecifyKind(utcNow, DateTimeKind.Utc);
+
+        var stale = await AsQueryableIgnoreFilters()
+            .Where(s =>
+                s.FieldDefinitionId == fieldDefinitionId
+                && s.JobRunId != activeJobRunId
+                && s.ExpiresAtUtc > normalizedNow
+            )
+            .ToListAsync(ct);
+
+        foreach (var snapshot in stale)
+        {
+            snapshot.ExpiresAtUtc = normalizedNow;
+            Update(snapshot);
+        }
+
+        return stale.Count;
+    }
+
+    public async Task<bool> HasNewerRunForFieldIgnoringTenantAsync(
+        Guid fieldDefinitionId,
+        Guid jobRunId,
+        DateTime asOfCapturedAtUtc,
+        CancellationToken ct = default
+    )
+    {
+        var normalizedCaptured =
+            asOfCapturedAtUtc.Kind == DateTimeKind.Utc
+                ? asOfCapturedAtUtc
+                : DateTime.SpecifyKind(asOfCapturedAtUtc, DateTimeKind.Utc);
+
+        return await AsNoTrackingIgnoreFilters()
+            .AnyAsync(
+                s =>
+                    s.FieldDefinitionId == fieldDefinitionId
+                    && s.JobRunId != jobRunId
+                    && s.CapturedAtUtc > normalizedCaptured,
+                ct
+            );
+    }
 }
