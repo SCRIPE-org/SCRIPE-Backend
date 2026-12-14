@@ -202,8 +202,18 @@ public sealed partial class UpdateAccountDossierCommandHandler
             && request.AdminSettingsJson != admin.AdminSettingsJson
         )
         {
+            if (
+                Validation.BrandingJsonSanitizer.ValidateAndApplyThemeJson(
+                    request.AdminSettingsJson,
+                    nameof(request.AdminSettingsJson),
+                    v => admin.AdminSettingsJson = v
+                ) is
+                { } settingsErr
+            )
+            {
+                return settingsErr;
+            }
             changes.Add("AdminSettings updated");
-            admin.AdminSettingsJson = request.AdminSettingsJson;
         }
 
         if (request.CustomFields is { Count: > 0 } && _customFieldService is not null)

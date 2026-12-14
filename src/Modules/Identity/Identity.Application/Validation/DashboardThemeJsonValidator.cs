@@ -10,117 +10,53 @@ namespace Identity.Application.Validation;
 public static partial class DashboardThemeJsonValidator
 {
     /// <summary>
-    /// All known settings keys from the frontend Settings interface.
-    /// Unknown keys are stripped to prevent injection of arbitrary data.
-    /// </summary>
-    private static readonly HashSet<string> KnownSettingsKeys = new(StringComparer.Ordinal)
-    {
-        // Color and theme
-        "colorTheme",
-        "lightBackgroundTheme",
-        "darkBackgroundTheme",
-        "shadowIntensity",
-        "secondaryColorTheme",
-        "gradientDirection",
-        "lightGradientTheme",
-        "darkGradientTheme",
-        "customPrimaryColor",
-        "customSecondaryColor",
-        "customLightBgColor",
-        "customDarkBgColor",
-        "activePalette",
-        "backgroundMode",
-        "gradientStartColor",
-        "gradientEndColor",
-        "layoutTemplate",
-        "cardStyle",
-        "animationLevel",
-        "fontSize",
-        "showDetailPanel",
-        "borderRadius",
-        "sidebarPosition",
-        // Component styles
-        "headerStyle",
-        "sidebarStyle",
-        "buttonStyle",
-        "navigationStyle",
-        "spacingSize",
-        "iconStyle",
-        "inputStyle",
-        "tableStyle",
-        "badgeStyle",
-        "avatarStyle",
-        // Logo
-        "logoType",
-        "logoAnimation",
-        "logoSize",
-        "logoText",
-        // App controls
-        "showBreadcrumbs",
-        "showUserAvatar",
-        "showNotifications",
-        "compactMode",
-        "highContrast",
-        "reducedMotion",
-        "stickyHeader",
-        "collapsibleSidebar",
-        "showFooter",
-        "autoSave",
-        "showLogo",
-        // Additional component styles
-        "formStyle",
-        "loadingStyle",
-        "tooltipStyle",
-        "modalStyle",
-        "treeStyle",
-        "datePickerStyle",
-        "calendarStyle",
-        "selectStyle",
-        "switchStyle",
-        "checkboxStyle",
-        "radioStyle",
-        // Toast
-        "toastStyle",
-        "showToastIcons",
-        "toastDuration",
-        // Hover effects
-        "hoverEffectType",
-        "hoverEffectIntensity",
-        // Basic prefs (backward compat — present in tenant-level DashboardThemeJson)
-        "theme",
-        "language",
-        "sidebarCollapsed",
-        // Dashboard Builder & Overview Layout (M9 + M11 + Overview Customization)
-        "greeting",
-        "kpiCards",
-        "charts",
-        "sections",
-        "layout",
-        "builderCanvas",
-        "overviewLayout",
-        "widgets",
-        "gridRows",
-        "enabled",
-        "_schemaVersion",
-    };
-
-    /// <summary>
-    /// Keys that contain hex color values and must match #RRGGBB format.
-    /// </summary>
-    private static readonly HashSet<string> HexColorKeys = new(StringComparer.Ordinal)
-    {
-        "customPrimaryColor",
-        "customSecondaryColor",
-        "customLightBgColor",
-        "customDarkBgColor",
-        "gradientStartColor",
-        "gradientEndColor",
-    };
-
-    /// <summary>
     /// Maximum allowed length for string values (prevents payload bombs in text fields like logoText).
     /// </summary>
     private const int MaxStringValueLength = 200;
+    private const int MaxNestingDepth = 6;
+    private const int MaxNestedEntries = 200;
+
+    /// <summary>
+    /// Strict validation outcome returned by <see cref="TryValidateStrict"/>.
+    /// </summary>
+    public readonly record struct StrictValidationResult(
+        bool IsValid,
+        string? SanitizedJson,
+        string? ErrorMessage
+    );
+
+    /// <summary>
+    /// Validates and sanitizes a dashboard theme JSON string in fail-closed mode.
+    /// Rejects malformed JSON, CSS/script injection vectors, CSS escape sequences,
+    /// non-string hex color overrides, invalid <c>toastDuration</c>, or excessive nesting depth.
+    /// </summary>
+    public static StrictValidationResult TryValidateStrict(
+        string? json,
+        string fieldName = "DashboardThemeJson"
+    )
+    {
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            return new StrictValidationResult(true, null, null);
+        }
+
+        var sanitized = ValidateAndSanitize(
+            json,
+            out var errors,
+            rejectUnsafeErrors: out var blockingError
+        );
+        if (blockingError != null)
+        {
+            return new StrictValidationResult(false, null, $"{fieldName}: {blockingError}");
+        }
+
+        if (sanitized == null && errors.Count > 0)
+        {
+            return new StrictValidationResult(false, null, $"{fieldName}: {errors[0]}");
+        }
+
+        return new StrictValidationResult(true, sanitized, null);
+    }
 
     /// <summary>
     /// Validates and sanitizes a DashboardThemeJson string.
@@ -128,11 +64,19 @@ public static partial class DashboardThemeJsonValidator
     /// Returns null if the input is null/empty (allowed — means "no dashboard settings").
     /// </summary>
     /// <param name="json">The raw JSON string to validate.</param>
-    /// <param name="errors">List of validation errors found (informational, not blocking).</param>
+    /// <param name="errors">List of validation errors found.</param>
     /// <returns>Sanitized JSON string, or null if input is null/empty.</returns>
-    public static string? ValidateAndSanitize(string? json, out List<string> errors)
+    public static string? ValidateAndSanitize(string? json, out List<string> errors) =>
+        ValidateAndSanitize(json, out errors, out _);
+
+    private static string? ValidateAndSanitize(
+        string? json,
+        out List<string> errors,
+        out string? rejectUnsafeErrors
+    )
     {
         errors = [];
+        rejectUnsafeErrors = null;
 
         if (string.IsNullOrWhiteSpace(json))
             return null;
@@ -140,11 +84,21 @@ public static partial class DashboardThemeJsonValidator
         JsonDocument doc;
         try
         {
-            doc = JsonDocument.Parse(json);
+            doc = JsonDocument.Parse(
+                json,
+                new JsonDocumentOptions
+                {
+                    MaxDepth = 16,
+                    AllowTrailingCommas = false,
+                    CommentHandling = JsonCommentHandling.Disallow,
+                }
+            );
         }
         catch (JsonException ex)
         {
-            errors.Add($"Invalid JSON: {ex.Message}");
+            var msg = $"Invalid JSON: {ex.Message}";
+            errors.Add(msg);
+            rejectUnsafeErrors = msg;
             return null;
         }
 
@@ -152,7 +106,9 @@ public static partial class DashboardThemeJsonValidator
         {
             if (doc.RootElement.ValueKind != JsonValueKind.Object)
             {
-                errors.Add("DashboardThemeJson must be a JSON object");
+                const string msg = "DashboardThemeJson must be a JSON object";
+                errors.Add(msg);
+                rejectUnsafeErrors = msg;
                 return null;
             }
 
@@ -160,31 +116,64 @@ public static partial class DashboardThemeJsonValidator
 
             foreach (var prop in doc.RootElement.EnumerateObject())
             {
-                // Strip unknown keys
-                if (!KnownSettingsKeys.Contains(prop.Name))
+                if (
+                    prop.Name.Equals("customCss", StringComparison.OrdinalIgnoreCase)
+                    || prop.Name.Equals("custom_css", StringComparison.OrdinalIgnoreCase)
+                    || prop.Name.Equals("__proto__", StringComparison.OrdinalIgnoreCase)
+                    || prop.Name.Equals("constructor", StringComparison.OrdinalIgnoreCase)
+                    || prop.Name.Equals("prototype", StringComparison.OrdinalIgnoreCase)
+                )
                 {
-                    errors.Add($"Unknown key stripped: \"{prop.Name}\"");
+                    var msg = $"Prohibited key rejected: \"{prop.Name}\"";
+                    errors.Add(msg);
+                    rejectUnsafeErrors ??= msg;
                     continue;
                 }
 
-                // Validate hex color values
+                // Strip unknown keys
+                if (!KnownSettingsKeys.Contains(prop.Name))
+                {
+                    if (
+                        BrandingJsonSanitizer.ContainsDangerousCssOrScript(
+                            prop.Name,
+                            out var keyReason
+                        )
+                    )
+                    {
+                        var keyMsg = $"Unsafe key \"{prop.Name}\": {keyReason}";
+                        errors.Add(keyMsg);
+                        rejectUnsafeErrors ??= keyMsg;
+                    }
+                    else
+                    {
+                        errors.Add($"Unknown key stripped: \"{prop.Name}\"");
+                    }
+                    continue;
+                }
+
+                // Validate hex color values (must be JSON string when present)
                 if (HexColorKeys.Contains(prop.Name))
                 {
-                    if (prop.Value.ValueKind == JsonValueKind.String)
+                    if (prop.Value.ValueKind != JsonValueKind.String)
                     {
-                        var colorValue = prop.Value.GetString() ?? "";
-                        // Allow empty string (means "no custom color")
-                        if (colorValue.Length > 0 && !HexColorRegex().IsMatch(colorValue))
-                        {
-                            errors.Add(
-                                $"Invalid hex color for \"{prop.Name}\": \"{colorValue}\" (expected #RRGGBB)"
-                            );
-                            continue; // Strip invalid color
-                        }
+                        var msg = $"Hex color property \"{prop.Name}\" must be a string.";
+                        errors.Add(msg);
+                        rejectUnsafeErrors ??= msg;
+                        continue;
+                    }
+
+                    var colorValue = prop.Value.GetString() ?? "";
+                    if (colorValue.Length > 0 && !HexColorRegex().IsMatch(colorValue))
+                    {
+                        var msg =
+                            $"Invalid hex color for \"{prop.Name}\": \"{colorValue}\" (expected #RRGGBB)";
+                        errors.Add(msg);
+                        rejectUnsafeErrors ??= msg;
+                        continue;
                     }
                 }
 
-                // Validate string length (prevent payload bombs in free-text fields)
+                // Validate top-level string length and dangerous CSS/script payloads
                 if (prop.Value.ValueKind == JsonValueKind.String)
                 {
                     var strValue = prop.Value.GetString();
@@ -193,19 +182,54 @@ public static partial class DashboardThemeJsonValidator
                         errors.Add(
                             $"Value too long for \"{prop.Name}\": {strValue.Length} chars (max {MaxStringValueLength})"
                         );
-                        continue; // Strip oversized value
+                        continue;
+                    }
+
+                    if (
+                        BrandingJsonSanitizer.ContainsDangerousCssOrScript(
+                            strValue,
+                            out var dangerReason
+                        )
+                    )
+                    {
+                        var msg = $"Unsafe value for \"{prop.Name}\": {dangerReason}";
+                        errors.Add(msg);
+                        rejectUnsafeErrors ??= msg;
+                        continue;
                     }
                 }
 
-                // Validate toastDuration range (numeric)
-                if (prop.Name == "toastDuration" && prop.Value.ValueKind == JsonValueKind.Number)
+                // Validate toastDuration range safely (TryGetInt32 avoids FormatException)
+                if (prop.Name == "toastDuration")
                 {
-                    var duration = prop.Value.GetInt32();
-                    if (duration < 500 || duration > 30000)
+                    if (
+                        prop.Value.ValueKind != JsonValueKind.Number
+                        || !prop.Value.TryGetInt32(out var duration)
+                        || duration < 500
+                        || duration > 30000
+                    )
                     {
-                        errors.Add($"toastDuration out of range: {duration} (expected 500-30000)");
+                        var msg = "toastDuration must be an integer between 500 and 30000.";
+                        errors.Add(msg);
+                        rejectUnsafeErrors ??= msg;
                         continue;
                     }
+                }
+
+                // Recursively inspect nested containers (greeting, kpiCards, charts, layout, etc.)
+                if (
+                    prop.Value.ValueKind is JsonValueKind.Object or JsonValueKind.Array
+                    && !ValidateNestedElement(
+                        prop.Value,
+                        prop.Name,
+                        depth: 2,
+                        errors,
+                        out var nestedDanger
+                    )
+                )
+                {
+                    rejectUnsafeErrors ??= nestedDanger;
+                    continue;
                 }
 
                 sanitized[prop.Name] = prop.Value.Clone();
@@ -214,27 +238,4 @@ public static partial class DashboardThemeJsonValidator
             return JsonSerializer.Serialize(sanitized);
         }
     }
-
-    /// <summary>
-    /// Quick validation — returns true if the JSON is valid (or null/empty).
-    /// Does not sanitize.
-    /// </summary>
-    public static bool IsValid(string? json)
-    {
-        if (string.IsNullOrWhiteSpace(json))
-            return true;
-
-        try
-        {
-            using var doc = JsonDocument.Parse(json);
-            return doc.RootElement.ValueKind == JsonValueKind.Object;
-        }
-        catch
-        {
-            return false;
-        }
-    }
-
-    [GeneratedRegex(@"^#[0-9a-fA-F]{6}$")]
-    private static partial Regex HexColorRegex();
 }

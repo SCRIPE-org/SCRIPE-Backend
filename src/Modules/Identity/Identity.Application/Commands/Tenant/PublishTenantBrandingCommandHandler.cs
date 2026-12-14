@@ -93,26 +93,46 @@ public sealed class PublishTenantBrandingCommandHandler
         // Snapshot previous state for audit (before the change)
         var previousBranding = settings.LoginBrandingJson;
 
-        // Publish: draft → live
-        settings.LoginBrandingJson = settings.DraftBrandingJson;
+        // Validate & re-sanitize draft branding before promoting draft -> live (F-SEC-002).
+        if (
+            Validation.BrandingJsonSanitizer.ValidateAndApplyObjectJson(
+                settings.DraftBrandingJson,
+                nameof(settings.DraftBrandingJson),
+                20000,
+                v => settings.LoginBrandingJson = v
+            ) is
+            { } draftBrandingErr
+        )
+            return draftBrandingErr;
         settings.DraftBrandingJson = null;
+
         // Multi-page branding: draft auth pages → live auth pages
         if (settings.DraftAuthPagesBrandingJson != null)
         {
-            settings.AuthPagesBrandingJson = settings.DraftAuthPagesBrandingJson;
+            if (
+                Validation.BrandingJsonSanitizer.ValidateAndApplyObjectJson(
+                    settings.DraftAuthPagesBrandingJson,
+                    nameof(settings.DraftAuthPagesBrandingJson),
+                    15000,
+                    v => settings.AuthPagesBrandingJson = v
+                ) is
+                { } draftAuthErr
+            )
+                return draftAuthErr;
             settings.DraftAuthPagesBrandingJson = null;
         }
         // Dashboard theme: draft → live (Gap #5 — draft/live separation)
         if (settings.DraftDashboardThemeJson != null)
         {
-            // Re-sanitise at the boundary rather than trusting the stored draft.
-            // The write paths now sanitise too, but drafts persisted before that
-            // fix are still in the database, and this is the only place they can
-            // become live values — so this gate is what actually contains them.
-            settings.DashboardThemeJson = DashboardThemeJsonValidator.ValidateAndSanitize(
-                settings.DraftDashboardThemeJson,
-                out _
-            );
+            if (
+                Validation.BrandingJsonSanitizer.ValidateAndApplyThemeJson(
+                    settings.DraftDashboardThemeJson,
+                    nameof(settings.DraftDashboardThemeJson),
+                    v => settings.DashboardThemeJson = v
+                ) is
+                { } draftThemeErr
+            )
+                return draftThemeErr;
             settings.DraftDashboardThemeJson = null;
         }
         settings.SettingsVersion++;
@@ -169,17 +189,30 @@ public sealed class PublishTenantBrandingCommandHandler
         // Snapshot previous state for audit
         var previousBranding = sys.LoginBrandingJson;
 
-        // Publish: draft → live
-        sys.LoginBrandingJson = sys.DraftBrandingJson;
+        // Publish: draft → live (re-sanitize at publish boundary)
+        if (
+            Validation.BrandingJsonSanitizer.ValidateAndApplyObjectJson(
+                sys.DraftBrandingJson,
+                nameof(sys.DraftBrandingJson),
+                20000,
+                v => sys.LoginBrandingJson = v
+            ) is
+            { } sysBrandingErr
+        )
+            return sysBrandingErr;
         sys.DraftBrandingJson = null;
         // Dashboard theme: draft → live (Gap #5)
         if (sys.DraftDashboardThemeJson != null)
         {
-            // Re-sanitised for the same reason as the tenant branch above.
-            sys.DashboardThemeJson = DashboardThemeJsonValidator.ValidateAndSanitize(
-                sys.DraftDashboardThemeJson,
-                out _
-            );
+            if (
+                Validation.BrandingJsonSanitizer.ValidateAndApplyThemeJson(
+                    sys.DraftDashboardThemeJson,
+                    nameof(sys.DraftDashboardThemeJson),
+                    v => sys.DashboardThemeJson = v
+                ) is
+                { } sysThemeErr
+            )
+                return sysThemeErr;
             sys.DraftDashboardThemeJson = null;
         }
         sys.SettingsVersion++;

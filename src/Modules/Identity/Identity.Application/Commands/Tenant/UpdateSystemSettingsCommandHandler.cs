@@ -72,19 +72,67 @@ public sealed class UpdateSystemSettingsCommandHandler
 
         var settings = existingSettings ?? new SystemSettings { Id = Guid.NewGuid() };
 
-        if (request.DefaultThemeJson is not null)
-            settings.DefaultThemeJson = request.DefaultThemeJson;
-        if (request.LayoutCatalogJson is not null)
-            settings.LayoutCatalogJson = request.LayoutCatalogJson;
-        if (request.SlotRegistryJson is not null)
-            settings.SlotRegistryJson = request.SlotRegistryJson;
+        if (
+            BrandingJsonSanitizer.ValidateAndApplyObjectJson(
+                request.DefaultThemeJson,
+                nameof(request.DefaultThemeJson),
+                20000,
+                v => settings.DefaultThemeJson = v
+            ) is
+            { } defaultThemeErr
+        )
+            return defaultThemeErr;
+        if (
+            BrandingJsonSanitizer.ValidateAndApplyObjectJson(
+                request.LayoutCatalogJson,
+                nameof(request.LayoutCatalogJson),
+                20000,
+                v => settings.LayoutCatalogJson = v
+            ) is
+            { } catalogErr
+        )
+            return catalogErr;
+        if (
+            BrandingJsonSanitizer.ValidateAndApplyObjectJson(
+                request.SlotRegistryJson,
+                nameof(request.SlotRegistryJson),
+                20000,
+                v => settings.SlotRegistryJson = v
+            ) is
+            { } slotRegistryErr
+        )
+            return slotRegistryErr;
         // Login branding defaults
-        if (request.LoginBrandingJson is not null)
-            settings.LoginBrandingJson = request.LoginBrandingJson;
-        if (request.SlotConfigJson is not null)
-            settings.SlotConfigJson = request.SlotConfigJson;
-        if (request.DraftBrandingJson is not null)
-            settings.DraftBrandingJson = request.DraftBrandingJson;
+        if (
+            BrandingJsonSanitizer.ValidateAndApplyObjectJson(
+                request.LoginBrandingJson,
+                nameof(request.LoginBrandingJson),
+                20000,
+                v => settings.LoginBrandingJson = v
+            ) is
+            { } loginErr
+        )
+            return loginErr;
+        if (
+            BrandingJsonSanitizer.ValidateAndApplyObjectJson(
+                request.SlotConfigJson,
+                nameof(request.SlotConfigJson),
+                10000,
+                v => settings.SlotConfigJson = v
+            ) is
+            { } slotErr
+        )
+            return slotErr;
+        if (
+            BrandingJsonSanitizer.ValidateAndApplyObjectJson(
+                request.DraftBrandingJson,
+                nameof(request.DraftBrandingJson),
+                20000,
+                v => settings.DraftBrandingJson = v
+            ) is
+            { } draftErr
+        )
+            return draftErr;
         if (request.DefaultCompanyName is not null)
             settings.DefaultCompanyName = request.DefaultCompanyName;
         if (request.DefaultLogoUrl is not null)
@@ -103,16 +151,24 @@ public sealed class UpdateSystemSettingsCommandHandler
             settings.DefaultTermsOfServiceUrl = request.DefaultTermsOfServiceUrl;
         if (request.DefaultPrivacyPolicyUrl is not null)
             settings.DefaultPrivacyPolicyUrl = request.DefaultPrivacyPolicyUrl;
-        if (request.DashboardThemeJson is not null)
-            settings.DashboardThemeJson = request.DashboardThemeJson;
-        if (request.DraftDashboardThemeJson is not null)
-        {
-            // Sanitised on write — the draft reaches a CSS sink once published.
-            settings.DraftDashboardThemeJson = DashboardThemeJsonValidator.ValidateAndSanitize(
+        if (
+            BrandingJsonSanitizer.ValidateAndApplyThemeJson(
+                request.DashboardThemeJson,
+                nameof(request.DashboardThemeJson),
+                v => settings.DashboardThemeJson = v
+            ) is
+            { } themeErr
+        )
+            return themeErr;
+        if (
+            BrandingJsonSanitizer.ValidateAndApplyThemeJson(
                 request.DraftDashboardThemeJson,
-                out _
-            );
-        }
+                nameof(request.DraftDashboardThemeJson),
+                v => settings.DraftDashboardThemeJson = v
+            ) is
+            { } draftThemeErr
+        )
+            return draftThemeErr;
 
         await _customizationRepo.UpsertSystemSettingsAsync(settings, ct);
         settings.AdvanceRowVersion();

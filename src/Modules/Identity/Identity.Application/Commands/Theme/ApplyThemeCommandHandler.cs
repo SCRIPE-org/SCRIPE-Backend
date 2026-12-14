@@ -127,18 +127,25 @@ public sealed class ApplyThemeCommandHandler : IRequestHandler<ApplyThemeCommand
         // Get previous theme slug for audit log
         var previousSlug = await _themeRepo.GetCurrentThemeSlugAsync(targetTenantId.Value, ct);
 
-        // CORE: Copy ThemeDataJson → DraftBrandingJson
-        if (request.MergeWithCurrent && !string.IsNullOrEmpty(settings.DraftBrandingJson))
+        // CORE: Validate/sanitize & copy ThemeDataJson → DraftBrandingJson
+        var mergedOrRaw =
+            request.MergeWithCurrent && !string.IsNullOrEmpty(settings.DraftBrandingJson)
+                ? DeepMergeJson(settings.DraftBrandingJson, theme.ThemeDataJson)
+                : theme.ThemeDataJson;
+
+        if (
+            Validation.BrandingJsonSanitizer.ValidateAndApplyObjectJson(
+                mergedOrRaw,
+                nameof(settings.DraftBrandingJson),
+                20000,
+                v => settings.DraftBrandingJson = v
+            ) is
+            { } draftErr
+        )
         {
-            settings.DraftBrandingJson = DeepMergeJson(
-                settings.DraftBrandingJson,
-                theme.ThemeDataJson
-            );
+            return draftErr;
         }
-        else
-        {
-            settings.DraftBrandingJson = theme.ThemeDataJson;
-        }
+        settings.AdvanceRowVersion();
 
         // Increment usage count (business metric)
         theme.UsageCount++;

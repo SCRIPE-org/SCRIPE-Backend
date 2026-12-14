@@ -14,13 +14,21 @@ public sealed class UpdateTenantSettingsCommandValidator
     public UpdateTenantSettingsCommandValidator()
     {
         RuleFor(v => v.TenantId).NotEmpty();
-        RuleFor(v => v.LogoUrl).MaximumLength(200).When(v => v.LogoUrl != null);
-        RuleFor(v => v.PrimaryColor).MaximumLength(200).When(v => v.PrimaryColor != null);
+        RuleFor(v => v.LogoUrl).MaximumLength(500).When(v => v.LogoUrl != null);
+        RuleFor(v => v.PrimaryColor)
+            .MaximumLength(20)
+            .Matches(@"^#[0-9a-fA-F]{6}$")
+            .WithMessage("PrimaryColor must be a valid hex color (#RRGGBB).")
+            .When(v => !string.IsNullOrEmpty(v.PrimaryColor));
         RuleFor(v => v.CompanyName).MaximumLength(200).When(v => v.CompanyName != null);
-        RuleFor(v => v.SecondaryColor).MaximumLength(200).When(v => v.SecondaryColor != null);
-        RuleFor(v => v.FaviconUrl).MaximumLength(200).When(v => v.FaviconUrl != null);
+        RuleFor(v => v.SecondaryColor)
+            .MaximumLength(20)
+            .Matches(@"^#[0-9a-fA-F]{6}$")
+            .WithMessage("SecondaryColor must be a valid hex color (#RRGGBB).")
+            .When(v => !string.IsNullOrEmpty(v.SecondaryColor));
+        RuleFor(v => v.FaviconUrl).MaximumLength(500).When(v => v.FaviconUrl != null);
         RuleFor(v => v.LoginHeadline).MaximumLength(200).When(v => v.LoginHeadline != null);
-        RuleFor(v => v.LoginSubtitle).MaximumLength(200).When(v => v.LoginSubtitle != null);
+        RuleFor(v => v.LoginSubtitle).MaximumLength(500).When(v => v.LoginSubtitle != null);
         RuleFor(v => v.LoginBrandingJson)
             .MaximumLength(20000)
             .When(v => v.LoginBrandingJson != null);
@@ -37,12 +45,12 @@ public sealed class UpdateTenantSettingsCommandValidator
             .MaximumLength(20000)
             .When(v => v.DraftBrandingJson != null);
         RuleFor(v => v.LoginTextOverridesJson)
-            .MaximumLength(5000)
+            .MaximumLength(10000)
             .When(v => v.LoginTextOverridesJson != null);
         RuleFor(v => v.CustomFeaturesJson)
             .MaximumLength(5000)
             .When(v => v.CustomFeaturesJson != null);
-        RuleFor(v => v.SlotConfigJson).MaximumLength(5000).When(v => v.SlotConfigJson != null);
+        RuleFor(v => v.SlotConfigJson).MaximumLength(10000).When(v => v.SlotConfigJson != null);
         RuleFor(v => v.TermsOfServiceUrl).MaximumLength(500).When(v => v.TermsOfServiceUrl != null);
         RuleFor(v => v.PrivacyPolicyUrl).MaximumLength(500).When(v => v.PrivacyPolicyUrl != null);
         RuleFor(v => v.DraftDashboardThemeJson)
