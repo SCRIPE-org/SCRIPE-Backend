@@ -242,6 +242,78 @@ public sealed class OperationalScopeAccessResolverTests
         await _tenants.DidNotReceiveWithAnyArgs().GetByIdWithSettingsAsync(default, default);
     }
 
+    [Fact]
+    public async Task GetAccessibleResourceIds_WhenRestrictedOverride_WritesPerResourceAuditRecords()
+    {
+        SetMode(VenueOperatorScopeMode.Restricted);
+        _currentUser.HasPermissionForTenant("venue.scope.override", _tenantId).Returns(true);
+        var target1 = Target();
+        var target2 = Target();
+
+        var allowed = await _sut.GetAccessibleResourceIdsAsync(
+            _tenantId,
+            [target1, target2],
+            CancellationToken.None
+        );
+
+        allowed.Should().BeEquivalentTo([target1.ResourceId, target2.ResourceId]);
+        await _audit
+            .Received(1)
+            .WriteLogAsync(
+                Arg.Is<AuditLog>(log =>
+                    log.EventType == "VenueOperationalScopeOverrideUsed"
+                    && log.EntityType == "OperationalScopeTarget"
+                    && log.EntityId == target1.ResourceId.ToString()
+                    && log.UserId == _adminId
+                ),
+                Arg.Any<CancellationToken>()
+            );
+        await _audit
+            .Received(1)
+            .WriteLogAsync(
+                Arg.Is<AuditLog>(log =>
+                    log.EventType == "VenueOperationalScopeOverrideUsed"
+                    && log.EntityType == "OperationalScopeTarget"
+                    && log.EntityId == target2.ResourceId.ToString()
+                    && log.UserId == _adminId
+                ),
+                Arg.Any<CancellationToken>()
+            );
+    }
+
+    [Fact]
+    public async Task GetAccessibleResourceIds_WhenGrantBased_WritesZeroOverrideAuditRecords()
+    {
+        SetMode(VenueOperatorScopeMode.Restricted);
+        var allowedTarget = Target();
+        var deniedTarget = Target();
+        _grants
+            .GetActiveForAdminAndTenantAsync(_adminId, _tenantId, Arg.Any<CancellationToken>())
+            .Returns(
+                new List<OperationalScopeGrant>
+                {
+                    new()
+                    {
+                        Id = Guid.NewGuid(),
+                        TenantId = _tenantId,
+                        AdminId = _adminId,
+                        TargetKind = OperationalScopeTargetKind.Site,
+                        TargetId = allowedTarget.SiteId,
+                        GrantedAt = DateTime.UtcNow.AddMinutes(-5),
+                    },
+                }
+            );
+
+        var allowed = await _sut.GetAccessibleResourceIdsAsync(
+            _tenantId,
+            [allowedTarget, deniedTarget],
+            CancellationToken.None
+        );
+
+        allowed.Should().BeEquivalentTo([allowedTarget.ResourceId]);
+        await _audit.DidNotReceiveWithAnyArgs().WriteLogAsync(default!, default);
+    }
+
     private void SetMode(VenueOperatorScopeMode mode) =>
         _tenants
             .GetByIdWithSettingsAsync(_tenantId, Arg.Any<CancellationToken>())

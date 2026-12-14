@@ -269,6 +269,149 @@ public sealed class ToggleWorkspacePinCommandHandlerTests
             .GetAsync(adminId, tenantId, workspace.Id, Arg.Any<CancellationToken>());
     }
 
+    [Fact]
+    public async Task Handle_FreshAdminUnpinningVirtualDefaultWorkspace_PersistsSoftDeletedMarkerAndReturnsUnpinned()
+    {
+        var adminId = _currentUser.Id!.Value;
+        var tenantId = Guid.NewGuid();
+        var defaultAdminWs = CreateAdminWorkspace("admin", sortOrder: 0);
+        var crmWs = CreateModuleWorkspace("crm", featureFlag: "CRM.Enabled");
+        crmWs.SortOrder = 1;
+
+        var stampService = Substitute.For<INavigationCacheStampService>();
+        var handler = new ToggleWorkspacePinCommandHandler(
+            _currentUser,
+            _workspaceRepository,
+            _pinRepository,
+            _menuItemRepository,
+            _unitOfWork,
+            _featureChecker,
+            navCacheStampService: stampService
+        );
+
+        _currentUser.IsSuperAdmin.Returns(true);
+        _currentUser.IsSystemProtectedAdmin.Returns(true);
+        _currentUser.TenantId.Returns((Guid?)tenantId);
+        _workspaceRepository
+            .GetByKeyAsync("admin", Arg.Any<CancellationToken>())
+            .Returns(defaultAdminWs);
+        _workspaceRepository
+            .GetAllEnabledAsync(Arg.Any<CancellationToken>())
+            .Returns(new List<Workspace> { defaultAdminWs, crmWs });
+        _pinRepository
+            .GetIncludingDeletedAsync(
+                adminId,
+                tenantId,
+                defaultAdminWs.Id,
+                Arg.Any<CancellationToken>()
+            )
+            .Returns((AdminWorkspacePin?)null);
+        _pinRepository
+            .HasAnyPinsAsync(adminId, tenantId, Arg.Any<CancellationToken>())
+            .Returns(false);
+
+        AdminWorkspacePin? persistedMarker = null;
+        await _pinRepository.AddAsync(
+            Arg.Do<AdminWorkspacePin>(p => persistedMarker = p),
+            Arg.Any<CancellationToken>()
+        );
+
+        var result = await handler.Handle(
+            new ToggleWorkspacePinCommand("admin"),
+            CancellationToken.None
+        );
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.IsPinned.Should().BeFalse();
+        result.Value.PinSortOrder.Should().BeNull();
+
+        persistedMarker.Should().NotBeNull();
+        persistedMarker!.AdminId.Should().Be(adminId);
+        persistedMarker.TenantId.Should().Be(tenantId);
+        persistedMarker.WorkspaceId.Should().Be(defaultAdminWs.Id);
+        persistedMarker.IsDeleted.Should().BeTrue();
+        persistedMarker.DeletedAt.Should().NotBeNull();
+        persistedMarker.DeletedBy.Should().Be(adminId);
+
+        _pinRepository.DidNotReceive().Remove(Arg.Any<AdminWorkspacePin>());
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+        await stampService.Received(1).BumpUserAsync(adminId, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_FreshAdminPinningSiblingWorkspaceFirst_MaterializesVirtualDefaultAndPinsSibling()
+    {
+        var adminId = _currentUser.Id!.Value;
+        var tenantId = Guid.NewGuid();
+        var defaultAdminWs = CreateAdminWorkspace("admin", sortOrder: 0);
+        var crmWs = CreateModuleWorkspace("crm", featureFlag: "CRM.Enabled");
+        crmWs.SortOrder = 1;
+
+        var stampService = Substitute.For<INavigationCacheStampService>();
+        var handler = new ToggleWorkspacePinCommandHandler(
+            _currentUser,
+            _workspaceRepository,
+            _pinRepository,
+            _menuItemRepository,
+            _unitOfWork,
+            _featureChecker,
+            navCacheStampService: stampService
+        );
+
+        _currentUser.IsSuperAdmin.Returns(true);
+        _currentUser.IsSystemProtectedAdmin.Returns(true);
+        _currentUser.TenantId.Returns((Guid?)tenantId);
+        _workspaceRepository.GetByKeyAsync("crm", Arg.Any<CancellationToken>()).Returns(crmWs);
+        _workspaceRepository
+            .GetAllEnabledAsync(Arg.Any<CancellationToken>())
+            .Returns(new List<Workspace> { defaultAdminWs, crmWs });
+        _pinRepository
+            .GetIncludingDeletedAsync(adminId, tenantId, crmWs.Id, Arg.Any<CancellationToken>())
+            .Returns((AdminWorkspacePin?)null);
+        _pinRepository
+            .HasAnyPinsAsync(adminId, tenantId, Arg.Any<CancellationToken>())
+            .Returns(false);
+
+        var addedPins = new List<AdminWorkspacePin>();
+        await _pinRepository.AddAsync(
+            Arg.Do<AdminWorkspacePin>(p => addedPins.Add(p)),
+            Arg.Any<CancellationToken>()
+        );
+
+        var result = await handler.Handle(
+            new ToggleWorkspacePinCommand("crm"),
+            CancellationToken.None
+        );
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.IsPinned.Should().BeTrue();
+        result.Value.PinSortOrder.Should().Be(10);
+
+        addedPins.Should().HaveCount(2);
+        addedPins[0].WorkspaceId.Should().Be(defaultAdminWs.Id);
+        addedPins[0].SortOrder.Should().Be(0);
+        addedPins[0].IsDeleted.Should().BeFalse();
+        addedPins[1].WorkspaceId.Should().Be(crmWs.Id);
+        addedPins[1].SortOrder.Should().Be(10);
+        addedPins[1].IsDeleted.Should().BeFalse();
+
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+        await stampService.Received(1).BumpUserAsync(adminId, Arg.Any<CancellationToken>());
+    }
+
+    private static Workspace CreateAdminWorkspace(string key, int sortOrder = 0) =>
+        new()
+        {
+            Id = Guid.NewGuid(),
+            Key = key,
+            NameEn = key.ToUpperInvariant(),
+            NameAr = key.ToUpperInvariant(),
+            Type = WorkspaceType.Admin,
+            ContextScope = WorkspaceContextScope.Both,
+            SortOrder = sortOrder,
+            IsEnabled = true,
+        };
+
     private static Workspace CreateModuleWorkspace(string key, string? featureFlag = null) =>
         new()
         {

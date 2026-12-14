@@ -119,12 +119,20 @@ public sealed class NavigationWorkspacesAndRoutesCachingTests
     {
         var workspacesQuery = new GetAuthorizedWorkspacesQuery();
         var routesQuery = new GetAuthorizedRoutesQuery();
+        var workspaceSlugClashQuery = new GetAuthorizedNavigationQuery("workspaces");
+        var internalSlugClashQuery = new GetAuthorizedNavigationQuery("__workspaces__");
 
         workspacesQuery.Should().BeAssignableTo<ICacheable>();
         routesQuery.Should().BeAssignableTo<ICacheable>();
 
-        ((ICacheable)workspacesQuery).CacheKey.Should().StartWith("AuthorizedNavigation:");
-        ((ICacheable)routesQuery).CacheKey.Should().StartWith("AuthorizedNavigation:");
+        ((ICacheable)workspacesQuery).CacheKey.Should().Be("AuthorizedNavigation:__workspaces__");
+        ((ICacheable)routesQuery).CacheKey.Should().Be("AuthorizedNavigation:__routes__");
+        ((ICacheable)workspaceSlugClashQuery)
+            .CacheKey.Should()
+            .Be("AuthorizedNavigation:ws:workspaces");
+        ((ICacheable)internalSlugClashQuery)
+            .CacheKey.Should()
+            .Be("AuthorizedNavigation:ws:__workspaces__");
         ((ICacheable)workspacesQuery).Expiration.Should().Be(TimeSpan.FromMinutes(2));
         ((ICacheable)routesQuery).Expiration.Should().Be(TimeSpan.FromMinutes(2));
     }

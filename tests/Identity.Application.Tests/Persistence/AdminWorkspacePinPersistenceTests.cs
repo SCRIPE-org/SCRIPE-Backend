@@ -50,26 +50,37 @@ public sealed class AdminWorkspacePinPersistenceTests
             crmWs
         );
 
-        // 1. Pin both workspaces via real repository + IdentityUnitOfWork
+        // 1. Fresh admin projects virtual default ("admin") read-only; pinning sibling ("crm")
+        //    materializes default ("admin" @ 0) and pins "crm" @ 10 cleanly in one save.
+        await using (var preCheckDb = CreateDbContext(options, currentUser))
+        {
+            var initialWorkspaces = await CreateWorkspacesQueryHandler(preCheckDb, currentUser)
+                .Handle(new GetAuthorizedWorkspacesQuery(), CancellationToken.None);
+            initialWorkspaces.IsSuccess.Should().BeTrue();
+            initialWorkspaces
+                .Value.Single(w => w.WorkspaceKey == "admin")
+                .IsPinned.Should()
+                .BeTrue();
+            initialWorkspaces
+                .Value.Single(w => w.WorkspaceKey == "crm")
+                .IsPinned.Should()
+                .BeFalse();
+            (await new AdminWorkspacePinRepository(preCheckDb).HasAnyPinsAsync(adminId, tenantId))
+                .Should()
+                .BeFalse();
+        }
+
         await using (var db = CreateDbContext(options, currentUser))
         {
             var handler = CreateToggleHandler(db, currentUser);
 
-            var firstPin = await handler.Handle(
-                new ToggleWorkspacePinCommand("admin"),
-                CancellationToken.None
-            );
-            firstPin.IsSuccess.Should().BeTrue();
-            firstPin.Value.IsPinned.Should().BeTrue();
-            firstPin.Value.PinSortOrder.Should().Be(0);
-
-            var secondPin = await handler.Handle(
+            var pinCrmWithDefault = await handler.Handle(
                 new ToggleWorkspacePinCommand("crm"),
                 CancellationToken.None
             );
-            secondPin.IsSuccess.Should().BeTrue();
-            secondPin.Value.IsPinned.Should().BeTrue();
-            secondPin.Value.PinSortOrder.Should().Be(10);
+            pinCrmWithDefault.IsSuccess.Should().BeTrue();
+            pinCrmWithDefault.Value.IsPinned.Should().BeTrue();
+            pinCrmWithDefault.Value.PinSortOrder.Should().Be(10);
         }
 
         // Verify active pins are visible through fresh context
@@ -277,24 +288,14 @@ public sealed class AdminWorkspacePinPersistenceTests
         await using (var db = CreateDbContext(options, currentUser))
         {
             var handler = CreateToggleHandler(db, currentUser);
-            var pinRes = await handler.Handle(
-                new ToggleWorkspacePinCommand("admin"),
-                CancellationToken.None
-            );
-            pinRes.IsSuccess.Should().BeTrue();
-            pinRes.Value.IsPinned.Should().BeTrue();
-            pinRes.Value.PinSortOrder.Should().Be(0);
-        }
-
-        await using (var db = CreateDbContext(options, currentUser))
-        {
-            var handler = CreateToggleHandler(db, currentUser);
+            // Fresh admin starts with virtual default pin on "admin" -> first toggle unpins it cleanly
             var unpinRes = await handler.Handle(
                 new ToggleWorkspacePinCommand("admin"),
                 CancellationToken.None
             );
             unpinRes.IsSuccess.Should().BeTrue();
             unpinRes.Value.IsPinned.Should().BeFalse();
+            unpinRes.Value.PinSortOrder.Should().BeNull();
         }
 
         await using (var verifyDb = CreateDbContext(options, currentUser))
@@ -304,6 +305,10 @@ public sealed class AdminWorkspacePinPersistenceTests
             (await repo.GetAsync(adminId, null, adminWs.Id)).Should().BeNull();
             (await repo.HasAnyPinsAsync(adminId, null)).Should().BeTrue();
             (await repo.GetNextSortOrderAsync(adminId, null)).Should().Be(0);
+            var marker = await repo.GetIncludingDeletedAsync(adminId, null, adminWs.Id);
+            marker.Should().NotBeNull();
+            marker!.IsDeleted.Should().BeTrue();
+            marker.DeletedBy.Should().Be(adminId);
         }
 
         await using (var db = CreateDbContext(options, currentUser))
@@ -316,6 +321,29 @@ public sealed class AdminWorkspacePinPersistenceTests
             repinRes.IsSuccess.Should().BeTrue();
             repinRes.Value.IsPinned.Should().BeTrue();
             repinRes.Value.PinSortOrder.Should().Be(0);
+        }
+
+        await using (var db = CreateDbContext(options, currentUser))
+        {
+            var handler = CreateToggleHandler(db, currentUser);
+            var unpinAgain = await handler.Handle(
+                new ToggleWorkspacePinCommand("admin"),
+                CancellationToken.None
+            );
+            unpinAgain.IsSuccess.Should().BeTrue();
+            unpinAgain.Value.IsPinned.Should().BeFalse();
+        }
+
+        await using (var db = CreateDbContext(options, currentUser))
+        {
+            var handler = CreateToggleHandler(db, currentUser);
+            var repinAgain = await handler.Handle(
+                new ToggleWorkspacePinCommand("admin"),
+                CancellationToken.None
+            );
+            repinAgain.IsSuccess.Should().BeTrue();
+            repinAgain.Value.IsPinned.Should().BeTrue();
+            repinAgain.Value.PinSortOrder.Should().Be(0);
         }
 
         await using (var verifyDb = CreateDbContext(options, currentUser))
