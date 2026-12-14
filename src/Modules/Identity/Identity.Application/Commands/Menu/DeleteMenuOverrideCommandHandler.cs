@@ -2,7 +2,9 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Core.Application.RowLevelSecurity;
 using Core.Domain.Abstractions;
+using Core.Domain.RowLevelSecurity;
 using Identity.Application.Abstractions;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
@@ -21,6 +23,7 @@ public sealed class DeleteMenuOverrideCommandHandler
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
     private readonly INavigationCacheStampService? _navCacheStampService;
+    private readonly IRlsElevationScope? _rlsElevation;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="DeleteMenuOverrideCommandHandler"/> class.
@@ -30,7 +33,8 @@ public sealed class DeleteMenuOverrideCommandHandler
         ICurrentUser currentUser,
         IIdentityUnitOfWork unitOfWork,
         ILocalizer localizer,
-        INavigationCacheStampService? navCacheStampService = null
+        INavigationCacheStampService? navCacheStampService = null,
+        IRlsElevationScope? rlsElevation = null
     )
     {
         _overrideRepository = overrideRepository;
@@ -38,6 +42,7 @@ public sealed class DeleteMenuOverrideCommandHandler
         _unitOfWork = unitOfWork;
         _l = localizer;
         _navCacheStampService = navCacheStampService;
+        _rlsElevation = rlsElevation;
     }
 
     /// <summary>
@@ -46,6 +51,20 @@ public sealed class DeleteMenuOverrideCommandHandler
     public async Task<Result> Handle(DeleteMenuOverrideCommand request, CancellationToken ct)
     {
         var existing = await _overrideRepository.GetByIdAsync(request.Id, ct);
+        if (
+            existing == null
+            && !_currentUser.IsImpersonating
+            && _currentUser.Id is Guid callerAdminId
+            && callerAdminId != Guid.Empty
+        )
+        {
+            existing = await _overrideRepository.FindLegacyUnscopedUserOverrideByIdAsync(
+                request.Id,
+                callerAdminId,
+                ct
+            );
+        }
+
         if (existing == null)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("menuOverride"));
 
@@ -56,9 +75,19 @@ public sealed class DeleteMenuOverrideCommandHandler
         }
 
         var callerTenantId = _currentUser.EffectiveTenantId ?? _currentUser.TenantId;
+        var isOwnerRetiringLegacyPersonalOverride =
+            existing.Scope == MenuOverrideScope.User
+            && !existing.TenantId.HasValue
+            && existing.AdminId == _currentUser.Id
+            && !_currentUser.IsImpersonating;
 
-        // Enforce tenant boundary even across protected-admin drilldowns
-        if (callerTenantId.HasValue && existing.TenantId != callerTenantId)
+        // Enforce tenant boundary even across protected-admin drilldowns (except an admin retiring
+        // their own pre-upgrade unscoped personal row whose TenantId is null).
+        if (
+            callerTenantId.HasValue
+            && existing.TenantId != callerTenantId
+            && !isOwnerRetiringLegacyPersonalOverride
+        )
         {
             return Error.Forbidden(ErrorCodes.Forbidden, _l["menu.deleteOwnTenantOverrides"]);
         }
@@ -82,10 +111,17 @@ public sealed class DeleteMenuOverrideCommandHandler
                     ]
                 );
 
-            // Ownership check: User-scope overrides can only be deleted by the admin who created them in the same tenant context
+            // Ownership check: User-scope overrides can only be deleted by the admin who created them
+            // in the same tenant context (or by the owner retiring their own legacy unscoped row).
             if (
                 existing.Scope == MenuOverrideScope.User
-                && (existing.AdminId != _currentUser.Id || existing.TenantId != callerTenantId)
+                && (
+                    existing.AdminId != _currentUser.Id
+                    || (
+                        existing.TenantId != callerTenantId
+                        && !isOwnerRetiringLegacyPersonalOverride
+                    )
+                )
             )
                 return Error.Forbidden(ErrorCodes.Forbidden, _l["menu.deleteOwnOverrides"]);
 
@@ -95,7 +131,18 @@ public sealed class DeleteMenuOverrideCommandHandler
         }
 
         _overrideRepository.Delete(existing);
-        await _unitOfWork.SaveChangesAsync(ct);
+        using (
+            var rlsScope =
+                isOwnerRetiringLegacyPersonalOverride && callerTenantId.HasValue
+                    ? _rlsElevation?.Begin(
+                        RlsElevationReason.PlatformCrossTenant,
+                        "DeleteMenuOverrideCommandHandler.RetireLegacyPersonalOverride"
+                    )
+                    : null
+        )
+        {
+            await _unitOfWork.SaveChangesAsync(ct);
+        }
 
         if (_navCacheStampService is not null)
         {

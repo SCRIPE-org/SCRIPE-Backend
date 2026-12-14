@@ -2,8 +2,11 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Core.Application.RowLevelSecurity;
 using Core.Domain.Abstractions;
+using Core.Domain.RowLevelSecurity;
 using Identity.Application.Abstractions;
+using Identity.Application.Queries.Menu;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 
@@ -22,6 +25,7 @@ public sealed class SaveMenuOverrideCommandHandler
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
     private readonly INavigationCacheStampService? _navCacheStampService;
+    private readonly IRlsElevationScope? _rlsElevation;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="SaveMenuOverrideCommandHandler"/> class.
@@ -32,7 +36,8 @@ public sealed class SaveMenuOverrideCommandHandler
         ICurrentUser currentUser,
         IIdentityUnitOfWork unitOfWork,
         ILocalizer localizer,
-        INavigationCacheStampService? navCacheStampService = null
+        INavigationCacheStampService? navCacheStampService = null,
+        IRlsElevationScope? rlsElevation = null
     )
     {
         _overrideRepository = overrideRepository;
@@ -41,6 +46,7 @@ public sealed class SaveMenuOverrideCommandHandler
         _unitOfWork = unitOfWork;
         _l = localizer;
         _navCacheStampService = navCacheStampService;
+        _rlsElevation = rlsElevation;
     }
 
     /// <summary>
@@ -133,26 +139,40 @@ public sealed class SaveMenuOverrideCommandHandler
                     "Target parent menu item does not exist."
                 );
             }
+        }
 
-            if (
-                await HasParentOverrideCycleAsync(
-                    request.MenuItemId,
-                    targetParentId,
-                    adminId ?? _currentUser.Id,
-                    tenantId,
-                    ct
-                )
+        if (
+            await MenuOverrideResolutionHelper.WouldCreateParentCycleAsync(
+                _menuItemRepository,
+                _overrideRepository,
+                request.MenuItemId,
+                parentOverride,
+                adminId,
+                tenantId,
+                ct
             )
-            {
-                return Error.Validation(
-                    ErrorCodes.ValidationFailed,
-                    "Circular parent menu override hierarchy detected."
-                );
-            }
+        )
+        {
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                "Circular parent menu override hierarchy detected."
+            );
         }
 
         // Note: User scope CAN set order/parent overrides (personal DnD)
         // The scope only affects who the override applies to, not which fields.
+
+        // Retire any legacy tenant-less personal override when re-saving in an explicit tenant context.
+        TenantMenuOverride? legacyPersonalToRetire = null;
+        if (request.Scope == MenuOverrideScope.User && tenantId.HasValue && adminId.HasValue)
+        {
+            legacyPersonalToRetire =
+                await _overrideRepository.FindLegacyUnscopedUserOverrideByKeyAsync(
+                    request.MenuItemId,
+                    adminId.Value,
+                    ct
+                );
+        }
 
         // 5. Try to find existing override (upsert)
         var existing = await _overrideRepository.FindByKeyAsync(
@@ -180,7 +200,23 @@ public sealed class SaveMenuOverrideCommandHandler
             existing.AdvanceRowVersion();
 
             _overrideRepository.Update(existing);
-            await _unitOfWork.SaveChangesAsync(ct);
+            if (legacyPersonalToRetire is not null)
+            {
+                _overrideRepository.Delete(legacyPersonalToRetire);
+            }
+
+            using (
+                var rlsScope = legacyPersonalToRetire is not null
+                    ? _rlsElevation?.Begin(
+                        RlsElevationReason.PlatformCrossTenant,
+                        "SaveMenuOverrideCommandHandler.RetireLegacyPersonalOverride"
+                    )
+                    : null
+            )
+            {
+                await _unitOfWork.SaveChangesAsync(ct);
+            }
+
             await BumpNavStampAsync(request.Scope, adminId, tenantId, ct);
             return existing.Id;
         }
@@ -202,7 +238,23 @@ public sealed class SaveMenuOverrideCommandHandler
         };
 
         await _overrideRepository.AddAsync(newOverride, ct);
-        await _unitOfWork.SaveChangesAsync(ct);
+        if (legacyPersonalToRetire is not null)
+        {
+            _overrideRepository.Delete(legacyPersonalToRetire);
+        }
+
+        using (
+            var rlsScope = legacyPersonalToRetire is not null
+                ? _rlsElevation?.Begin(
+                    RlsElevationReason.PlatformCrossTenant,
+                    "SaveMenuOverrideCommandHandler.RetireLegacyPersonalOverride"
+                )
+                : null
+        )
+        {
+            await _unitOfWork.SaveChangesAsync(ct);
+        }
+
         await BumpNavStampAsync(request.Scope, adminId, tenantId, ct);
         return newOverride.Id;
     }
@@ -224,52 +276,5 @@ public sealed class SaveMenuOverrideCommandHandler
             return _navCacheStampService.BumpTenantAsync(tenantId.Value, ct);
 
         return _navCacheStampService.BumpGlobalAsync(ct);
-    }
-
-    private async Task<bool> HasParentOverrideCycleAsync(
-        Guid menuItemId,
-        Guid targetParentId,
-        Guid? adminId,
-        Guid? tenantId,
-        CancellationToken ct
-    )
-    {
-        var activeItems = (await _menuItemRepository.GetAllActiveAsync(ct)) ?? [];
-        var parentMap = new Dictionary<Guid, Guid?>(activeItems.Count + 8);
-        foreach (var item in activeItems)
-        {
-            parentMap[item.Id] = item.ParentMenuItemId;
-        }
-
-        var resolvedOverrides =
-            (await _overrideRepository.GetResolvedOverridesAsync(adminId, tenantId, ct)) ?? [];
-        foreach (var ov in resolvedOverrides)
-        {
-            if (ov.ParentMenuItemIdOverride.HasValue)
-            {
-                parentMap[ov.MenuItemId] =
-                    ov.ParentMenuItemIdOverride.Value == Guid.Empty
-                        ? null
-                        : ov.ParentMenuItemIdOverride.Value;
-            }
-        }
-
-        parentMap[menuItemId] = targetParentId;
-
-        var visited = new HashSet<Guid> { menuItemId };
-        Guid? cursor = targetParentId;
-        var depth = 0;
-
-        while (cursor.HasValue && cursor.Value != Guid.Empty)
-        {
-            if (!visited.Add(cursor.Value) || ++depth > 32)
-            {
-                return true;
-            }
-
-            cursor = parentMap.TryGetValue(cursor.Value, out var nextParent) ? nextParent : null;
-        }
-
-        return false;
     }
 }

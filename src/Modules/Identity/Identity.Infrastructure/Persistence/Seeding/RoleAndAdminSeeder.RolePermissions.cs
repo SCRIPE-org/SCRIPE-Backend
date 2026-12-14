@@ -1,5 +1,7 @@
 using Core.Application.Authorization;
+using Core.Domain.ReferenceData;
 using Identity.Domain.Entities;
+using Identity.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
@@ -175,6 +177,33 @@ public static partial class RoleAndAdminSeeder
             .Where(r => !r.IsDeleted)
             .ToListAsync(ct);
 
+        var internalTenantIds = (
+            await context
+                .Tenants.IgnoreQueryFilters()
+                .AsNoTracking()
+                .Where(t =>
+                    !t.IsDeleted
+                    && (
+                        t.Kind == TenantKind.Internal
+                        || t.Code == InternalTenantConstants.ScripeTenantCode
+                    )
+                )
+                .Select(t => t.Id)
+                .ToListAsync(ct)
+        ).ToHashSet();
+
+        var tenantPermPools = (
+            await context
+                .Set<TenantPermission>()
+                .IgnoreQueryFilters()
+                .AsNoTracking()
+                .Where(tp => !tp.IsDeleted && tp.IsActive)
+                .Select(tp => new { tp.TenantId, tp.PermissionId })
+                .ToListAsync(ct)
+        )
+            .GroupBy(tp => tp.TenantId)
+            .ToDictionary(g => g.Key, g => g.Select(x => x.PermissionId).ToHashSet());
+
         var newAssignments = new List<RolePermission>();
 
         foreach (var def in definitionsWithRoles)
@@ -183,17 +212,34 @@ public static partial class RoleAndAdminSeeder
             if (!permissionByKey.TryGetValue(key, out var permission))
                 continue;
 
-            var targetRoleNames = new HashSet<string>(
+            var targetRoleCodes = new HashSet<string>(
                 def.DefaultRoles!,
                 StringComparer.OrdinalIgnoreCase
             );
 
+            // Bind catalog DefaultRoles reconciliation strictly to authoritative seeded role
+            // identities by programmatic Code — never by editable display names or unprivileged
+            // customer custom roles, and never outside a tenant's TenantPermission pool.
             var matchingRoles = roles
-                .Where(r => targetRoleNames.Contains(r.Code) || targetRoleNames.Contains(r.NameEn))
+                .Where(r => IsAuthoritativeDefaultRoleTarget(r, targetRoleCodes, internalTenantIds))
                 .ToList();
 
             foreach (var role in matchingRoles)
             {
+                if (role.TenantId.HasValue)
+                {
+                    if (permission.PlatformOnly)
+                        continue;
+
+                    if (
+                        !tenantPermPools.TryGetValue(role.TenantId.Value, out var allowedPermIds)
+                        || !allowedPermIds.Contains(permission.Id)
+                    )
+                    {
+                        continue;
+                    }
+                }
+
                 var exists = await context
                     .Set<RolePermission>()
                     .IgnoreQueryFilters()

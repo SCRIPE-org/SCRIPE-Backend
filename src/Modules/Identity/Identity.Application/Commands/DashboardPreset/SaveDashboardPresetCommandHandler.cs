@@ -28,6 +28,7 @@ public sealed partial class SaveDashboardPresetCommandHandler
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
     private readonly IFeatureChecker? _featureChecker;
+    private readonly IDistributedLock? _distributedLock;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="SaveDashboardPresetCommandHandler"/> class.
@@ -39,7 +40,8 @@ public sealed partial class SaveDashboardPresetCommandHandler
         IIdentityUnitOfWork unitOfWork,
         ICurrentUser currentUser,
         ILocalizer localizer,
-        IFeatureChecker? featureChecker = null
+        IFeatureChecker? featureChecker = null,
+        IDistributedLock? distributedLock = null
     )
     {
         _customizationRepo = customizationRepo;
@@ -49,6 +51,7 @@ public sealed partial class SaveDashboardPresetCommandHandler
         _currentUser = currentUser;
         _l = localizer;
         _featureChecker = featureChecker;
+        _distributedLock = distributedLock;
     }
 
     /// <summary>
@@ -63,6 +66,7 @@ public sealed partial class SaveDashboardPresetCommandHandler
 
         // Get the current tenant's DashboardThemeJson to snapshot
         string? themeDataJson = null;
+        var maxSaved = -1;
 
         if (tenantId.HasValue)
         {
@@ -86,25 +90,11 @@ public sealed partial class SaveDashboardPresetCommandHandler
                     );
                 }
 
-                var maxSaved = await _featureChecker.GetLimitAsync(
+                maxSaved = await _featureChecker.GetLimitAsync(
                     tenantId.Value,
                     "Identity.DashboardBuilder.Presets.MaxSaved",
                     ct
                 );
-                if (maxSaved >= 0)
-                {
-                    var currentCount = await _customizationRepo.CountTenantPresetsAsync(
-                        tenantId.Value,
-                        ct
-                    );
-                    if (currentCount >= maxSaved)
-                    {
-                        return Error.Forbidden(
-                            ErrorCodes.QuotaExceeded,
-                            $"Maximum saved dashboard presets quota ({maxSaved}) reached."
-                        );
-                    }
-                }
             }
 
             var tenant = await _tenantRepository.GetByIdAsync(tenantId.Value, ["Settings"], ct);
@@ -148,9 +138,15 @@ public sealed partial class SaveDashboardPresetCommandHandler
             );
         }
 
-        // Generate tenant-isolated slug to prevent cross-tenant unique index collisions / slug oracles (F-SEC-016)
-        var baseSlug = GenerateSlug(request.Name);
-        var slug = tenantId.HasValue ? $"{baseSlug}-{tenantId.Value.ToString("N")[..8]}" : baseSlug;
+        // Generate tenant-isolated slug bounded to 100 chars (F-SEC-016)
+        const int maxSlugLength = 100;
+        var timestampSuffix = $"-{DateTime.UtcNow:yyyyMMddHHmmss}";
+        var tenantSuffix = tenantId.HasValue
+            ? $"-{tenantId.Value.ToString("N")[..8]}"
+            : string.Empty;
+        var maxBaseLength = maxSlugLength - timestampSuffix.Length - tenantSuffix.Length;
+        var baseSlug = GenerateSlugBase(request.Name, maxBaseLength);
+        var slug = $"{baseSlug}{timestampSuffix}{tenantSuffix}";
 
         var preset = new Identity.Domain.Entities.DashboardPreset
         {
@@ -168,20 +164,61 @@ public sealed partial class SaveDashboardPresetCommandHandler
             IsActive = true,
         };
 
-        await _customizationRepo.AddDashboardPresetAsync(preset, ct);
-        await _unitOfWork.SaveChangesAsync(ct);
+        if (tenantId.HasValue)
+        {
+            await using var admissionLock = await DashboardPresetQuotaLockHelper.AcquireAsync(
+                tenantId.Value,
+                _distributedLock,
+                ct
+            );
+            if (maxSaved >= 0)
+            {
+                var currentCount = await _customizationRepo.CountTenantPresetsAsync(
+                    tenantId.Value,
+                    ct
+                );
+                if (currentCount >= maxSaved)
+                {
+                    return Error.Forbidden(
+                        ErrorCodes.QuotaExceeded,
+                        $"Maximum saved dashboard presets quota ({maxSaved}) reached."
+                    );
+                }
+            }
+
+            await _customizationRepo.AddDashboardPresetAsync(preset, ct);
+            await _unitOfWork.SaveChangesAsync(ct);
+        }
+        else
+        {
+            await _customizationRepo.AddDashboardPresetAsync(preset, ct);
+            await _unitOfWork.SaveChangesAsync(ct);
+        }
 
         return _idEncryption.Encrypt(preset.Id);
     }
 
-    private static string GenerateSlug(string name)
+    private static string GenerateSlugBase(string name, int maxLength)
     {
         var slug = name.ToLowerInvariant();
         slug = MyRegex().Replace(slug, "");
         slug = MyRegex1().Replace(slug, "-");
         slug = MyRegex2().Replace(slug, "-").Trim('-');
-        // Add timestamp suffix for uniqueness
-        return $"{slug}-{DateTime.UtcNow:yyyyMMddHHmmss}";
+        if (string.IsNullOrEmpty(slug))
+        {
+            slug = "preset";
+        }
+
+        if (slug.Length > maxLength)
+        {
+            slug = slug[..maxLength].TrimEnd('-');
+            if (string.IsNullOrEmpty(slug))
+            {
+                slug = "preset";
+            }
+        }
+
+        return slug;
     }
 
     [GeneratedRegex(@"[^a-z0-9\s-]")]

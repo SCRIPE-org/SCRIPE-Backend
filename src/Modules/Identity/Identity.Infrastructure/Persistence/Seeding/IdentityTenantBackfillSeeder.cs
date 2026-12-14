@@ -9,7 +9,7 @@ namespace Identity.Infrastructure.Persistence.Seeding;
 /// <c>TenantId</c> values on Identity Tier C sovereign child tables from parent
 /// <c>Admins</c> and <c>Users</c>.
 /// </summary>
-public static class IdentityTenantBackfillSeeder
+public static partial class IdentityTenantBackfillSeeder
 {
     private const int BatchSize = 500;
 
@@ -163,6 +163,8 @@ public static class IdentityTenantBackfillSeeder
                 deviceRegistrations
             );
         }
+
+        await BackfillMissingRowVersionsAndLegacyThemesAsync(context, logger, ct);
     }
 
     private static async Task<int> BackfillBatchAsync<TEntity>(

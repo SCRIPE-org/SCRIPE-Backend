@@ -121,4 +121,40 @@ public class TenantMenuOverrideRepository
             )
             .ToListAsync(ct);
     }
+
+    /// <inheritdoc />
+    public Task<TenantMenuOverride?> FindLegacyUnscopedUserOverrideByIdAsync(
+        Guid id,
+        Guid adminId,
+        CancellationToken ct = default
+    ) =>
+        DbSet
+            .IgnoreQueryFilters()
+            .FirstOrDefaultAsync(
+                o =>
+                    o.Id == id
+                    && !o.IsDeleted
+                    && o.Scope == MenuOverrideScope.User
+                    && !o.TenantId.HasValue
+                    && o.AdminId == adminId,
+                ct
+            );
+
+    /// <inheritdoc />
+    public Task<TenantMenuOverride?> FindLegacyUnscopedUserOverrideByKeyAsync(
+        Guid menuItemId,
+        Guid adminId,
+        CancellationToken ct = default
+    ) =>
+        DbSet
+            .IgnoreQueryFilters()
+            .FirstOrDefaultAsync(
+                o =>
+                    o.MenuItemId == menuItemId
+                    && !o.IsDeleted
+                    && o.Scope == MenuOverrideScope.User
+                    && !o.TenantId.HasValue
+                    && o.AdminId == adminId,
+                ct
+            );
 }

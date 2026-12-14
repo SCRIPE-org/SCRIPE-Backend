@@ -60,4 +60,26 @@ public interface ITenantMenuOverrideRepository : IRepository<TenantMenuOverride,
         Guid? tenantId,
         CancellationToken ct = default
     );
+
+    /// <summary>
+    /// Locates an active legacy pre-hardening personal override (<c>Scope = User</c>,
+    /// <c>TenantId = null</c>) owned by <paramref name="adminId"/> across tenant query filters so
+    /// the owner can explicitly retire or delete it from inside a tenant session.
+    /// </summary>
+    Task<TenantMenuOverride?> FindLegacyUnscopedUserOverrideByIdAsync(
+        Guid id,
+        Guid adminId,
+        CancellationToken ct = default
+    ) => Task.FromResult<TenantMenuOverride?>(null);
+
+    /// <summary>
+    /// Locates an active legacy pre-hardening personal override (<c>Scope = User</c>,
+    /// <c>TenantId = null</c>) by <paramref name="menuItemId"/> and owner <paramref name="adminId"/>
+    /// so in-tenant saves atomically retire it.
+    /// </summary>
+    Task<TenantMenuOverride?> FindLegacyUnscopedUserOverrideByKeyAsync(
+        Guid menuItemId,
+        Guid adminId,
+        CancellationToken ct = default
+    ) => Task.FromResult<TenantMenuOverride?>(null);
 }

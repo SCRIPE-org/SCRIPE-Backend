@@ -141,6 +141,14 @@ public static partial class RoleAndAdminSeeder
                 // Commercial tenants with Edition-managed TenantPermission rows MUST keep their Edition boundaries.
                 // Never overwrite TenantPermission with all nonPlatformPermissions on startup restart.
                 var existingSet = existingTenantPerms.ToHashSet();
+                await EnsureCommercialSecurityPolicyPoolParityAsync(
+                    context,
+                    tenantId,
+                    role.Id,
+                    nonPlatformPermissions,
+                    existingSet,
+                    ct
+                );
                 targetPermissions = nonPlatformPermissions
                     .Where(p => existingSet.Contains(p.Id))
                     .ToList();

@@ -63,7 +63,7 @@ internal static partial class MenuAccessEvaluationLoader
                 ct
             );
 
-        var overridesByMenuItemId = new Dictionary<Guid, TenantMenuOverride>();
+        Dictionary<Guid, TenantMenuOverride> overridesByMenuItemId;
         if (adminId.HasValue && overrideRepository is not null)
         {
             var overrides = (
@@ -73,13 +73,13 @@ internal static partial class MenuAccessEvaluationLoader
                     ct
                 )
             ) ?? [];
-            foreach (var ov in overrides)
-            {
-                if (!overridesByMenuItemId.ContainsKey(ov.MenuItemId))
-                {
-                    overridesByMenuItemId[ov.MenuItemId] = ov;
-                }
-            }
+            overridesByMenuItemId = MenuOverrideResolutionHelper.ResolveEffectiveByMenuItem(
+                overrides
+            );
+        }
+        else
+        {
+            overridesByMenuItemId = new Dictionary<Guid, TenantMenuOverride>();
         }
 
         var context = new MenuAccessEvaluationContext(
