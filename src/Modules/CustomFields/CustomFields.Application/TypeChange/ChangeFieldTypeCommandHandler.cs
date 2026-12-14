@@ -221,22 +221,49 @@ public sealed partial class ChangeFieldTypeCommandHandler
 
         await ApplyToTwinAsync(field, request.TargetType, ct);
 
-        try
-        {
-            await _uow.SaveChangesAsync(ct);
-        }
-        catch (Exception ex) when (_uow.IsConcurrencyConflict(ex))
-        {
-            return Error.Conflict(
-                ErrorCodes.OperationConflict,
-                "The field definition was modified concurrently; retry your request."
-            );
-        }
+        var txResult = await _uow.ExecuteInTransactionAsync<Result<ChangeFieldTypeResult>>(
+            async token =>
+            {
+                try
+                {
+                    await _uow.SaveChangesAsync(token);
+                }
+                catch (Exception ex) when (_uow.IsConcurrencyConflict(ex))
+                {
+                    return Error.Conflict(
+                        ErrorCodes.OperationConflict,
+                        "The field definition was modified concurrently; retry your request."
+                    );
+                }
 
-        // Supersede earlier rollback handles after the new conversion commits, using a
-        // conditional set-based update on relational providers so concurrent purge jobs cannot
-        // raise spurious concurrency failures.
-        await _snapshots.ExpireRunsForFieldIgnoringTenantAsync(field.Id, jobRunId, now, ct);
+                // Supersede earlier rollback handles inside the same atomic transaction as the new
+                // conversion so neither unkeyed passthrough commits without a JobRunId nor a failed
+                // SaveChangesAsync prematurely expires prior runs.
+                await _snapshots.ExpireRunsForFieldIgnoringTenantAsync(
+                    field.Id,
+                    jobRunId,
+                    now,
+                    token
+                );
+
+                return Result.Success(
+                    new ChangeFieldTypeResult(
+                        JobRunId: jobRunId,
+                        Kind: kind,
+                        Examined: total,
+                        Converted: converted,
+                        Refusals: [],
+                        TotalRefusals: 0,
+                        Applied: true
+                    )
+                );
+            },
+            ct
+        );
+        if (!txResult.IsSuccess)
+        {
+            return txResult;
+        }
 
         _logger.LogWarning(
             "Field {FieldId} type changed from {From} to {To}. {Converted} values converted. "
@@ -249,16 +276,6 @@ public sealed partial class ChangeFieldTypeCommandHandler
             expiresAt
         );
 
-        return Result.Success(
-            new ChangeFieldTypeResult(
-                JobRunId: jobRunId,
-                Kind: kind,
-                Examined: total,
-                Converted: converted,
-                Refusals: [],
-                TotalRefusals: 0,
-                Applied: true
-            )
-        );
+        return txResult;
     }
 }

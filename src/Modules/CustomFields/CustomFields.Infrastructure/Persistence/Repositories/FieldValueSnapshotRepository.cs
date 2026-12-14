@@ -31,6 +31,7 @@ public sealed class FieldValueSnapshotRepository
         }
 
         return await AsQueryableIgnoreFilters()
+            .AsNoTracking()
             .Where(s => s.JobRunId == jobRunId)
             .OrderBy(s => s.Id)
             .ToListAsync(ct);
@@ -64,11 +65,13 @@ public sealed class FieldValueSnapshotRepository
         if (Context.Database.IsRelational())
         {
             // Conditional set-based update: rows concurrently purged by FieldValueSnapshotPurgeJob
-            // simply match zero rows instead of raising a spurious DbUpdateConcurrencyException.
+            // simply match zero rows instead of raising a spurious DbUpdateConcurrencyException,
+            // and CapturedAtUtc <= normalizedNow prevents an older run from expiring a newer run.
             return await AsQueryableIgnoreFilters()
                 .Where(s =>
                     s.FieldDefinitionId == fieldDefinitionId
                     && s.JobRunId != activeJobRunId
+                    && s.CapturedAtUtc <= normalizedNow
                     && s.ExpiresAtUtc > normalizedNow
                     && !s.IsDeleted
                 )
@@ -79,6 +82,7 @@ public sealed class FieldValueSnapshotRepository
             .Where(s =>
                 s.FieldDefinitionId == fieldDefinitionId
                 && s.JobRunId != activeJobRunId
+                && s.CapturedAtUtc <= normalizedNow
                 && s.ExpiresAtUtc > normalizedNow
             )
             .ToListAsync(ct);

@@ -185,13 +185,19 @@ public sealed partial class RollbackFieldTypeChangeCommandHandler
         if (definitionIds.Count == 1)
         {
             var nowCheck = _clock?.UtcNow ?? DateTime.UtcNow;
+            var freshSnapshots = await _snapshots.GetByJobRunIgnoringTenantAsync(
+                request.JobRunId,
+                ct
+            );
             if (
                 await _snapshots.HasNewerRunForFieldIgnoringTenantAsync(
                     definitionIds[0],
                     request.JobRunId,
                     snapshots.Max(s => s.CapturedAtUtc),
                     ct
-                ) || snapshots.Any(s => s.ExpiresAtUtc <= nowCheck)
+                )
+                || freshSnapshots.Count == 0
+                || freshSnapshots.Any(s => s.ExpiresAtUtc <= nowCheck)
             )
             {
                 return Error.Conflict(

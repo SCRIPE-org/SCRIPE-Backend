@@ -122,6 +122,10 @@ public sealed partial class ChangeFieldTypeCommandHandler
             return;
         }
 
+        // Rotate the twin's concurrency stamp unconditionally on type changes (matching RevertType)
+        // so concurrent conversion vs rollback serialization applies even without a Published version.
+        _definitions.AdvanceConcurrencyStamp(twin);
+
         var versions = await _versions.GetByDefinitionIdsAsync([twin.Id], ct);
         var published = versions
             .Where(v => v.Status == FieldVersionStatus.Published)
@@ -138,7 +142,6 @@ public sealed partial class ChangeFieldTypeCommandHandler
         }
 
         _versions.UpdateValueTypeWithConcurrencyToken(published, target);
-        _definitions.AdvanceConcurrencyStamp(twin);
     }
 
     private async Task<(int Converted, Error? Failure)> ApplyConversionsAsync(
