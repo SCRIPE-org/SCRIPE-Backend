@@ -468,7 +468,7 @@ public sealed class SettingsAuditLogSnapshotTests
                 SettingsVersion = 4,
                 LoginBrandingJson = "{\"primaryColor\":\"#cc0000\"}",
                 AuthPagesBrandingJson = "{\"headline\":\"New Auth\"}",
-                DashboardThemeJson = "{\"sidebar\":\"red\"}",
+                DashboardThemeJson = "{\"sidebarStyle\":\"red\"}",
                 DraftBrandingJson = "{\"primaryColor\":\"#draft\"}",
             },
         };
@@ -477,7 +477,7 @@ public sealed class SettingsAuditLogSnapshotTests
             scope: "tenant",
             loginBrandingJson: "{\"primaryColor\":\"#102030\"}",
             authPagesBrandingJson: null,
-            dashboardThemeJson: "{\"sidebar\":\"navy\"}",
+            dashboardThemeJson: "{\"sidebarStyle\":\"navy\",\"injectedScript\":\"alert(1)\"}",
             includeAuthPagesField: true,
             includeDashboardThemeField: true
         );
@@ -541,7 +541,8 @@ public sealed class SettingsAuditLogSnapshotTests
         structuredRollback.IsSuccess.Should().BeTrue();
         tenant.Settings.LoginBrandingJson.Should().Be("{\"primaryColor\":\"#102030\"}");
         tenant.Settings.AuthPagesBrandingJson.Should().BeNull();
-        tenant.Settings.DashboardThemeJson.Should().Be("{\"sidebar\":\"navy\"}");
+        tenant.Settings.DashboardThemeJson.Should().Contain("\"sidebarStyle\":\"navy\"");
+        tenant.Settings.DashboardThemeJson.Should().NotContain("injectedScript");
         tenant.Settings.DraftBrandingJson.Should().BeNull();
 
         var legacyRollback = await handler.Handle(
@@ -555,5 +556,104 @@ public sealed class SettingsAuditLogSnapshotTests
         recordedEntries[0].PreviousValueJson.Should().Contain("#cc0000");
         recordedEntries[0].NewValueJson.Should().Contain("#102030");
         recordedEntries[1].NewValueJson.Should().Contain("#legacy");
+    }
+
+    [Fact]
+    public async Task PublishAndRollback_PreserveAuthPagesPasswordRoutesAndUiCopy_WhileRedactingEmbeddedSecrets()
+    {
+        var tenantId = Guid.NewGuid();
+        var adminId = Guid.NewGuid();
+        var authPagesDraft =
+            "{\"pages\":{\"forgot-password\":{\"headline\":\"Reset Password\",\"passwordLabel\":\"Work Email\",\"passwordPlaceholder\":\"name@club.com\"},\"reset-password\":{\"headline\":\"Choose New Password\",\"clientSecret\":\"raw_secret_123\"},\"force-change-password\":{\"title\":\"Update Password\"},\"verify-2fa\":{\"title\":\"Enter 2FA Code\",\"twoFactorSecret\":\"JBSWY3DPEHPK3PXP\"}}}";
+
+        var tenant = new Tenant
+        {
+            Id = tenantId,
+            Name = "Al-Ahly SC",
+            Code = "AHLY",
+            Settings = new TenantSettings
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                SettingsVersion = 5,
+                LoginBrandingJson = "{\"primaryColor\":\"#111111\"}",
+                AuthPagesBrandingJson =
+                    "{\"pages\":{\"forgot-password\":{\"headline\":\"Original Forgot\",\"passwordLabel\":\"Email Before\"},\"reset-password\":{\"headline\":\"Original Reset\"}}}",
+                DraftBrandingJson = "{\"primaryColor\":\"#cc0000\"}",
+                DraftAuthPagesBrandingJson = authPagesDraft,
+            },
+        };
+
+        var auditLogs = new List<SettingsAuditLog>();
+        var tenantRepo = Substitute.For<ITenantRepository>();
+        tenantRepo
+            .GetByIdAsync(tenantId, Arg.Any<string[]>(), Arg.Any<CancellationToken>())
+            .Returns(tenant);
+        var customRepo = Substitute.For<ICustomizationRepository>();
+        await customRepo.AddAuditLogAsync(
+            Arg.Do<SettingsAuditLog>(e => auditLogs.Add(e)),
+            Arg.Any<CancellationToken>()
+        );
+        customRepo
+            .GetAuditLogByVersionAsync(tenantId, 6, Arg.Any<CancellationToken>())
+            .Returns(_ => auditLogs.Single(a => a.VersionNumber == 6));
+        var uow = Substitute.For<IIdentityUnitOfWork>();
+        uow.SaveChangesAsync(Arg.Any<CancellationToken>()).Returns(1);
+
+        var caller = FakeCurrentUser
+            .Authenticated()
+            .ForTenant(tenantId)
+            .WithId(adminId)
+            .WithPermissions("tenants.update");
+
+        var publishHandler = new PublishTenantBrandingCommandHandler(
+            tenantRepo,
+            customRepo,
+            uow,
+            caller,
+            CreateLocalizer()
+        );
+        var publishResult = await publishHandler.Handle(
+            new PublishTenantBrandingCommand(5),
+            CancellationToken.None
+        );
+        publishResult.IsSuccess.Should().BeTrue();
+
+        var publishedAudit = auditLogs.Single();
+        publishedAudit.NewValueJson.Should().Contain("\"forgot-password\"");
+        publishedAudit.NewValueJson.Should().Contain("\"reset-password\"");
+        publishedAudit.NewValueJson.Should().Contain("\"force-change-password\"");
+        publishedAudit.NewValueJson.Should().Contain("\"verify-2fa\"");
+        publishedAudit.NewValueJson.Should().Contain("\"passwordLabel\":\"Work Email\"");
+        publishedAudit.NewValueJson.Should().Contain("\"passwordPlaceholder\":\"name@club.com\"");
+        publishedAudit
+            .NewValueJson.Should()
+            .Contain($"\"clientSecret\":\"{SettingsAuditSnapshotHelper.RedactedPlaceholder}\"");
+        publishedAudit
+            .NewValueJson.Should()
+            .Contain($"\"twoFactorSecret\":\"{SettingsAuditSnapshotHelper.RedactedPlaceholder}\"");
+        publishedAudit.NewValueJson.Should().NotContain("raw_secret_123");
+        publishedAudit.NewValueJson.Should().NotContain("JBSWY3DPEHPK3PXP");
+
+        var rollbackHandler = new RollbackTenantSettingsCommandHandler(
+            tenantRepo,
+            customRepo,
+            uow,
+            caller,
+            CreateLocalizer()
+        );
+        var rollbackResult = await rollbackHandler.Handle(
+            new RollbackTenantSettingsCommand(6),
+            CancellationToken.None
+        );
+        rollbackResult.IsSuccess.Should().BeTrue();
+
+        tenant.Settings.AuthPagesBrandingJson.Should().Contain("\"forgot-password\"");
+        tenant.Settings.AuthPagesBrandingJson.Should().Contain("\"Original Forgot\"");
+        tenant
+            .Settings.AuthPagesBrandingJson.Should()
+            .Contain("\"passwordLabel\":\"Email Before\"");
+        tenant.Settings.AuthPagesBrandingJson.Should().Contain("\"reset-password\"");
+        tenant.Settings.AuthPagesBrandingJson.Should().Contain("\"Original Reset\"");
     }
 }
