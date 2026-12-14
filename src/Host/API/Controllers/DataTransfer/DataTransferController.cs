@@ -38,9 +38,12 @@ public sealed class DataTransferController(ISender mediator) : ControllerBase
         typeof(IReadOnlyList<DataExchangeEntitySummaryDto>),
         StatusCodes.Status200OK
     )]
-    public async Task<IActionResult> ListEntities(CancellationToken ct = default)
+    public async Task<IActionResult> ListEntities(
+        [FromQuery] bool includeQuotas = true,
+        CancellationToken ct = default
+    )
     {
-        var result = await mediator.Send(new ListDataExchangeEntitiesQuery(), ct);
+        var result = await mediator.Send(new ListDataExchangeEntitiesQuery(includeQuotas), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 

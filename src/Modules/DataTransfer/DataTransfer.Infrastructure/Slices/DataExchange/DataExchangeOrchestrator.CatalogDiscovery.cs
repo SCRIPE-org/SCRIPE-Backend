@@ -21,28 +21,52 @@ public sealed partial class DataExchangeOrchestrator
         Guid tenantId,
         bool importStudioEnabled,
         bool exportStudioEnabled,
-        CancellationToken ct
+        CancellationToken ct,
+        IDictionary<string, bool>? precheckedFeatures = null,
+        IReadOnlyDictionary<string, DataExchangeEntityDescriptor>? prebuiltDescriptors = null
     )
     {
-        var featureCache = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+        var featureCache = precheckedFeatures is not null
+            ? new Dictionary<string, bool>(precheckedFeatures, StringComparer.OrdinalIgnoreCase)
+            : new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
 
-        async Task<bool> CheckCachedFeatureAsync(string key)
-        {
-            if (string.IsNullOrWhiteSpace(key))
-                return true;
-            if (featureCache.TryGetValue(key, out var cached))
-                return cached;
-            var enabled = await IsFeatureEnabledAsync(tenantId, key, ct);
-            featureCache[key] = enabled;
-            return enabled;
-        }
+        var providerDescriptors = new List<(
+            IEntityDataExchangeProvider Provider,
+            DataExchangeEntityDescriptor Descriptor
+        )>(_providers.Count);
+        var featureKeys = new List<string>();
 
-        var entries = new List<ProviderCatalogEntry>(_providers.Count);
         foreach (var provider in _providers.Values)
         {
-            var desc = await provider.GetDescriptorAsync(tenantId, ct);
-            var moduleImportEnabled = await CheckCachedFeatureAsync(desc.ModuleImportFeatureKey);
-            var moduleRequiredEnabled = await CheckCachedFeatureAsync(desc.RequiredFeatureKey);
+            var desc =
+                prebuiltDescriptors is not null
+                && prebuiltDescriptors.TryGetValue(provider.EntityKey, out var existingDesc)
+                    ? existingDesc
+                    : await provider.GetDescriptorAsync(tenantId, ct);
+
+            providerDescriptors.Add((provider, desc));
+            if (!string.IsNullOrWhiteSpace(desc.ModuleImportFeatureKey))
+            {
+                featureKeys.Add(desc.ModuleImportFeatureKey);
+            }
+
+            if (!string.IsNullOrWhiteSpace(desc.RequiredFeatureKey))
+            {
+                featureKeys.Add(desc.RequiredFeatureKey);
+            }
+        }
+
+        await ResolveFeatureFlagsBatchAsync(tenantId, featureKeys, featureCache, ct);
+
+        bool IsCachedFeatureEnabled(string? key) =>
+            string.IsNullOrWhiteSpace(key)
+            || (featureCache.TryGetValue(key.Trim(), out var enabled) && enabled);
+
+        var entries = new List<ProviderCatalogEntry>(providerDescriptors.Count);
+        foreach (var (provider, desc) in providerDescriptors)
+        {
+            var moduleImportEnabled = IsCachedFeatureEnabled(desc.ModuleImportFeatureKey);
+            var moduleRequiredEnabled = IsCachedFeatureEnabled(desc.RequiredFeatureKey);
 
             var canView = HasPerm(desc.RequiredViewPermission);
             var canExport =

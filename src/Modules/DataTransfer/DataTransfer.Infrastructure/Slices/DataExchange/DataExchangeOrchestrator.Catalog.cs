@@ -17,7 +17,18 @@ public sealed partial class DataExchangeOrchestrator
     /// </summary>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>Sorted entity summary descriptors, or a validation/feature failure result.</returns>
+    public Task<Result<IReadOnlyList<DataExchangeEntitySummaryDto>>> ListEntitiesAsync(
+        CancellationToken ct = default
+    ) => ListEntitiesAsync(includeQuotas: true, ct);
+
+    /// <summary>
+    /// Lists all registered Data Exchange entities accessible to the current tenant caller without mutating persistence.
+    /// </summary>
+    /// <param name="includeQuotas">When <c>false</c>, skips quota counter and usage count lookups.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>Sorted entity summary descriptors, or a validation/feature failure result.</returns>
     public async Task<Result<IReadOnlyList<DataExchangeEntitySummaryDto>>> ListEntitiesAsync(
+        bool includeQuotas,
         CancellationToken ct = default
     )
     {
@@ -32,7 +43,15 @@ public sealed partial class DataExchangeOrchestrator
             );
         }
 
-        if (!await IsFeatureEnabledAsync(tenantId, "DataTransfer.Access", ct))
+        var featureCache = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+        await ResolveFeatureFlagsBatchAsync(
+            tenantId,
+            ["DataTransfer.Access", "DataTransfer.Import", "DataTransfer.Export"],
+            featureCache,
+            ct
+        );
+
+        if (!featureCache.GetValueOrDefault("DataTransfer.Access"))
         {
             return Result.Failure<IReadOnlyList<DataExchangeEntitySummaryDto>>(
                 Error.Forbidden(
@@ -42,14 +61,15 @@ public sealed partial class DataExchangeOrchestrator
             );
         }
 
-        var importStudioEnabled = await IsFeatureEnabledAsync(tenantId, "DataTransfer.Import", ct);
-        var exportStudioEnabled = await IsFeatureEnabledAsync(tenantId, "DataTransfer.Export", ct);
+        var importStudioEnabled = featureCache.GetValueOrDefault("DataTransfer.Import");
+        var exportStudioEnabled = featureCache.GetValueOrDefault("DataTransfer.Export");
 
         var catalog = await LoadProviderCatalogAsync(
             tenantId,
             importStudioEnabled,
             exportStudioEnabled,
-            ct
+            ct,
+            precheckedFeatures: featureCache
         );
         var descriptorsByKey = catalog.ToDictionary(
             e => e.Descriptor.EntityKey,
@@ -61,6 +81,34 @@ public sealed partial class DataExchangeOrchestrator
             .Select(e => e.Descriptor.EntityKey)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
+        IReadOnlyDictionary<
+            string,
+            Core.Application.Abstractions.QuotaStatusSnapshot
+        >? preloadedQuotas = null;
+        var featureLimitCache = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        var liveUsageCache = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+
+        if (includeQuotas)
+        {
+            var quotaResourceTypes = catalog
+                .Where(e =>
+                    (e.CanImport || e.CanExport)
+                    && !string.IsNullOrWhiteSpace(e.Descriptor.QuotaResourceType)
+                )
+                .Select(e => e.Descriptor.QuotaResourceType!)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+
+            if (quotaResourceTypes.Length > 0)
+            {
+                preloadedQuotas = await _quotaCounter.GetQuotaStatusesByTenantAsync(
+                    tenantId,
+                    quotaResourceTypes,
+                    ct
+                );
+            }
+        }
+
         var items = new List<DataExchangeEntitySummaryDto>();
         foreach (var entry in catalog)
         {
@@ -68,7 +116,18 @@ public sealed partial class DataExchangeOrchestrator
                 continue;
 
             var desc = entry.Descriptor;
-            var quota = await GetEffectiveQuotaSnapshotAsync(tenantId, desc, entry.Provider, ct);
+            var quota = includeQuotas
+                ? await GetReadOnlyQuotaSnapshotAsync(
+                    tenantId,
+                    desc,
+                    entry.Provider,
+                    preloadedQuotas,
+                    featureLimitCache,
+                    liveUsageCache,
+                    ct
+                )
+                : (IsEnforced: false, Used: 0, Reserved: 0, MaxLimit: -1, RemainingSlots: -1);
+
             var relatedMultiSheetKeys = ComputeRelatedMultiSheetEntityKeys(
                 desc.EntityKey,
                 descriptorsByKey,
@@ -104,137 +163,5 @@ public sealed partial class DataExchangeOrchestrator
             .ToList();
 
         return Result.Success<IReadOnlyList<DataExchangeEntitySummaryDto>>(sortedItems);
-    }
-
-    /// <summary>
-    /// Gets the effective column descriptor, custom fields, field-level security restrictions,
-    /// and quota snapshot for the requested entity.
-    /// </summary>
-    /// <param name="entityKey">Target Data Exchange entity key.</param>
-    /// <param name="ct">Cancellation token.</param>
-    /// <returns>The effective descriptor response, or a not-found/forbidden failure result.</returns>
-    public async Task<Result<DataExchangeDescriptorResponseDto>> GetEntityDescriptorAsync(
-        string entityKey,
-        CancellationToken ct = default
-    )
-    {
-        var tenantId = ResolveTenantIdOrEmpty();
-        if (tenantId == Guid.Empty)
-        {
-            return Result.Failure<DataExchangeDescriptorResponseDto>(
-                Error.Validation("DataTransfer.TenantRequired", "Select a tenant context first.")
-            );
-        }
-
-        var providerResult = ResolveProviderResult(entityKey);
-        if (providerResult.IsFailure)
-            return Result.Failure<DataExchangeDescriptorResponseDto>(providerResult.Error);
-
-        if (!await IsFeatureEnabledAsync(tenantId, "DataTransfer.Access", ct))
-        {
-            return Result.Failure<DataExchangeDescriptorResponseDto>(
-                Error.Forbidden(
-                    "FeatureDisabled",
-                    "Data Exchange Studio is not enabled for this edition."
-                )
-            );
-        }
-
-        var provider = providerResult.Value;
-        var (effectiveDesc, restricted) = await BuildEffectiveDescriptorAsync(
-            tenantId,
-            provider,
-            ct
-        );
-        var quota = await GetEffectiveQuotaSnapshotAsync(tenantId, effectiveDesc, provider, ct);
-
-        var importStudioEnabled = await IsFeatureEnabledAsync(tenantId, "DataTransfer.Import", ct);
-        var exportStudioEnabled = await IsFeatureEnabledAsync(tenantId, "DataTransfer.Export", ct);
-
-        var importFeature =
-            importStudioEnabled
-            && (
-                string.IsNullOrWhiteSpace(effectiveDesc.ModuleImportFeatureKey)
-                || await IsFeatureEnabledAsync(tenantId, effectiveDesc.ModuleImportFeatureKey, ct)
-            )
-            && (
-                string.IsNullOrWhiteSpace(effectiveDesc.RequiredFeatureKey)
-                || await IsFeatureEnabledAsync(tenantId, effectiveDesc.RequiredFeatureKey, ct)
-            );
-
-        var exportFeature =
-            exportStudioEnabled
-            && (
-                string.IsNullOrWhiteSpace(effectiveDesc.RequiredFeatureKey)
-                || await IsFeatureEnabledAsync(tenantId, effectiveDesc.RequiredFeatureKey, ct)
-            );
-
-        var canImport =
-            importFeature
-            && HasPerm(effectiveDesc.RequiredImportPermission)
-            && (
-                HasPerm(effectiveDesc.RequiredCreatePermission)
-                || HasPerm(effectiveDesc.RequiredUpdatePermission)
-            );
-        var canExport =
-            exportFeature
-            && HasPerm(effectiveDesc.RequiredExportPermission)
-            && HasPerm(effectiveDesc.RequiredViewPermission);
-
-        if (!canImport && !canExport)
-        {
-            return Result.Failure<DataExchangeDescriptorResponseDto>(
-                Error.Forbidden(
-                    "DataTransfer.Forbidden",
-                    "You do not hold required import or export permissions for this entity."
-                )
-            );
-        }
-
-        var catalog = await LoadProviderCatalogAsync(
-            tenantId,
-            importStudioEnabled,
-            exportStudioEnabled,
-            ct
-        );
-        var descriptorsByKey = catalog.ToDictionary(
-            e => e.Descriptor.EntityKey,
-            e => e.Descriptor,
-            StringComparer.OrdinalIgnoreCase
-        );
-        descriptorsByKey[effectiveDesc.EntityKey] = effectiveDesc;
-
-        var accessibleKeys = catalog
-            .Where(e => e.CanImport || e.CanExport)
-            .Select(e => e.Descriptor.EntityKey)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        accessibleKeys.Add(effectiveDesc.EntityKey);
-
-        var relatedMultiSheetKeys = ComputeRelatedMultiSheetEntityKeys(
-            effectiveDesc.EntityKey,
-            descriptorsByKey,
-            accessibleKeys
-        );
-        var schemaFingerprint = SpreadsheetStreamEngine.ComputeSchemaFingerprint(
-            effectiveDesc.Columns
-        );
-
-        return Result.Success(
-            new DataExchangeDescriptorResponseDto(
-                Descriptor: effectiveDesc,
-                QuotaUsed: quota.Used,
-                QuotaReserved: quota.Reserved,
-                QuotaMaxLimit: quota.IsEnforced ? quota.MaxLimit : null,
-                QuotaRemainingSlots: quota.IsEnforced ? quota.RemainingSlots : null,
-                IsQuotaEnforced: quota.IsEnforced,
-                IsImportFeatureEnabled: importFeature,
-                IsExportFeatureEnabled: exportFeature,
-                CanImport: canImport,
-                CanExport: canExport,
-                RestrictedFieldKeys: restricted,
-                RelatedMultiSheetEntityKeys: relatedMultiSheetKeys,
-                SchemaFingerprint: schemaFingerprint
-            )
-        );
     }
 }

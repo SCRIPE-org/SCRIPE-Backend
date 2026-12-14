@@ -18,6 +18,15 @@ public interface IDataExchangeOrchestrator
         CancellationToken ct = default
     );
 
+    /// <summary>Lists all Data Exchange entities accessible to the current tenant caller, optionally skipping quota snapshots.</summary>
+    /// <param name="includeQuotas">When <c>false</c>, omits quota lookups on read-only catalog checks.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>Summary descriptors for accessible entities.</returns>
+    Task<Result<IReadOnlyList<DataExchangeEntitySummaryDto>>> ListEntitiesAsync(
+        bool includeQuotas,
+        CancellationToken ct = default
+    ) => ListEntitiesAsync(ct);
+
     /// <summary>Gets effective metadata, custom fields, restrictions, and quota snapshot for an entity.</summary>
     /// <param name="entityKey">Target entity key.</param>
     /// <param name="ct">Cancellation token.</param>
