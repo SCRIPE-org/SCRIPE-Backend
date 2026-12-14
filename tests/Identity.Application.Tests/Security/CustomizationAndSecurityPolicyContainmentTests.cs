@@ -1,10 +1,12 @@
 using System.Reflection;
+using System.Security.Claims;
 using System.Text.Json;
 using AstraFlow.Assertions;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Core.Infrastructure.Services;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands.DashboardPreset;
 using Identity.Application.Commands.Menu;
@@ -17,8 +19,10 @@ using Identity.Application.Validation;
 using Identity.Domain.Entities;
 using Identity.Domain.Enums;
 using Identity.Domain.Interfaces;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using NSubstitute;
 using TestCommon.Authorization;
 using Xunit;
@@ -296,15 +300,57 @@ public sealed class CustomizationAndSecurityPolicyContainmentTests
         blockedGeneral.Error.Code.Should().Be("Identity.SecurityPolicyMutationForbidden");
         tenant.Settings.PasswordExpiryDays.Should().Be(30);
 
-        // 2. Delegated non-protected platform security admin (EffectiveTenantId == null, explicit accessibleTenantIds)
-        var delegatedSecAdmin = Substitute.For<ICurrentUser>();
-        delegatedSecAdmin.IsAuthenticated.Returns(true);
-        delegatedSecAdmin.Id.Returns(Guid.NewGuid());
-        delegatedSecAdmin.IsSystemProtectedAdmin.Returns(false);
-        delegatedSecAdmin.EffectiveTenantId.Returns((Guid?)null);
-        delegatedSecAdmin.HasPermission("tenant_security_policy.update").Returns(true);
-        delegatedSecAdmin.CanAccessTenant(tenantId).Returns(true);
-        delegatedSecAdmin.CanAccessTenant(otherTenantId).Returns(true);
+        // 2. Delegated non-protected platform security admin using REAL CurrentUserService
+        // (EffectiveTenantId == null, IsSystemProtectedAdmin == false => CanAccessTenant returns false)
+        var delegatedAdminId = Guid.NewGuid();
+        var identity = new ClaimsIdentity(
+            [
+                new Claim(ClaimTypes.NameIdentifier, delegatedAdminId.ToString("D")),
+                new Claim("sub", delegatedAdminId.ToString("D")),
+                new Claim("admin", "true"),
+            ],
+            "Bearer"
+        );
+        var httpContext = new DefaultHttpContext { User = new ClaimsPrincipal(identity) };
+        var httpAccessor = Substitute.For<IHttpContextAccessor>();
+        httpAccessor.HttpContext.Returns(httpContext);
+
+        var permCache = Substitute.For<IAdminPermissionCache>();
+        var permSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "tenant_security_policy.update",
+        };
+        permCache
+            .GetPermissionsAsync(delegatedAdminId, Arg.Any<CancellationToken>())
+            .Returns(permSet);
+        permCache
+            .TryGetCachedPermissions(delegatedAdminId, out Arg.Any<HashSet<string>?>())
+            .Returns(call =>
+            {
+                call[1] = permSet;
+                return true;
+            });
+        permCache
+            .TryGetCachedIsSystemProtectedAdmin(delegatedAdminId, out Arg.Any<bool>())
+            .Returns(call =>
+            {
+                call[1] = false;
+                return true;
+            });
+        permCache
+            .GetIsSystemProtectedAdminAsync(delegatedAdminId, Arg.Any<CancellationToken>())
+            .Returns(false);
+
+        ICurrentUser delegatedSecAdmin = new CurrentUserService(
+            httpAccessor,
+            Substitute.For<ILogger<CurrentUserService>>(),
+            Substitute.For<IIdEncryptionService>(),
+            permCache
+        );
+        delegatedSecAdmin.IsAuthenticated.Should().BeTrue();
+        delegatedSecAdmin.IsSystemProtectedAdmin.Should().BeFalse();
+        delegatedSecAdmin.EffectiveTenantId.Should().BeNull();
+        delegatedSecAdmin.CanAccessTenant(tenantId).Should().BeFalse();
 
         var secScope = Substitute.For<IDataScopeService>();
         secScope
@@ -436,7 +482,7 @@ public sealed class CustomizationAndSecurityPolicyContainmentTests
     }
 
     [Fact]
-    public void DashboardThemeJsonValidator_ShouldFixAllFourParserAndRecursionBugs()
+    public void DashboardThemeJsonValidator_ShouldPreserveCustomizedFlagAndRejectScalarTypeBugs()
     {
         // 1. colorThemeCustomized preserved
         var withCustomized =
@@ -458,11 +504,16 @@ public sealed class CustomizationAndSecurityPolicyContainmentTests
         DashboardThemeJsonValidator.TryValidateStrict(floatDuration).IsValid.Should().BeFalse();
         var overflowDuration = """{"toastDuration":9999999999999}""";
         DashboardThemeJsonValidator.TryValidateStrict(overflowDuration).IsValid.Should().BeFalse();
+    }
 
-        // 4. Nested objects/arrays sanitized recursively
-        var nestedXss =
-            """{"greeting":{"title":"<script>alert(1)</script>"},"kpiCards":[{"label":"\\69mport 'evil'"}]}""";
-        DashboardThemeJsonValidator.TryValidateStrict(nestedXss).IsValid.Should().BeFalse();
+    [Theory]
+    [InlineData("""{"greeting":{"title":"<script>alert(1)</script>"}}""")]
+    [InlineData("""{"kpiCards":[{"label":"\\69mport 'evil'"}]}""")]
+    public void DashboardThemeJsonValidator_ShouldRejectNestedObjectAndArrayInjection(
+        string payload
+    )
+    {
+        DashboardThemeJsonValidator.TryValidateStrict(payload).IsValid.Should().BeFalse();
     }
 
     [Fact]
