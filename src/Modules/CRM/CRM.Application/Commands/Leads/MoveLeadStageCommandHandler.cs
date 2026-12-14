@@ -46,6 +46,7 @@ public sealed partial class MoveLeadStageCommandHandler
     private readonly INotificationService? _notificationService;
     private readonly ICatalogQuoteLookupReader? _catalogQuoteLookupReader;
     private readonly ICrmFollowUpTaskService? _followUpTaskService;
+    private readonly IQuotaCounterService? _quotaCounterService;
 
     public MoveLeadStageCommandHandler(
         ICrmLeadRepository leadRepository,
@@ -86,6 +87,7 @@ public sealed partial class MoveLeadStageCommandHandler
         _notificationService = governanceDependencies?.NotificationService;
         _catalogQuoteLookupReader = governanceDependencies?.CatalogQuoteLookupReader;
         _followUpTaskService = governanceDependencies?.FollowUpTaskService;
+        _quotaCounterService = governanceDependencies?.QuotaCounterService;
     }
 
     public async Task<Result<CrmLeadDto>> Handle(MoveLeadStageCommand request, CancellationToken ct)
@@ -242,6 +244,7 @@ public sealed partial class MoveLeadStageCommandHandler
         var triggersDealConversion =
             (workflowEvaluation?.TriggersDealConversion ?? false)
             || (targetStage?.TriggerDealConversion ?? false);
+        var wasCountedBeforeConversion = lead.Status != LeadStatus.Converted;
 
         if (
             triggersDealConversion
@@ -314,6 +317,19 @@ public sealed partial class MoveLeadStageCommandHandler
         lead.ModifiedAt = DateTime.UtcNow;
 
         await _unitOfWork.SaveChangesAsync(ct);
+
+        if (
+            wasCountedBeforeConversion
+            && lead.Status == LeadStatus.Converted
+            && _quotaCounterService is not null
+        )
+        {
+            await _quotaCounterService.DecrementUsedAsync(
+                tenantId.Value,
+                QuotaResourceTypes.CrmLead,
+                ct
+            );
+        }
 
         foreach (var postAction in postCommitActions)
         {

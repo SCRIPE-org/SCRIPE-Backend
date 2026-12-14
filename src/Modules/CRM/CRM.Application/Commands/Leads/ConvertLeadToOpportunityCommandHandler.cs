@@ -181,6 +181,7 @@ public sealed partial class ConvertLeadToOpportunityCommandHandler
         }
 
         var (lead, pipeline, stage) = prereqResult.Value;
+        var wasCountedBeforeConversion = lead.Status != LeadStatus.Converted;
 
         var convertWorkflowErr = await EvaluateConvertWorkflowGateAsync(lead, request, ct);
         if (convertWorkflowErr is not null)
@@ -318,6 +319,20 @@ public sealed partial class ConvertLeadToOpportunityCommandHandler
                     callerUserId.Value,
                     ct
                 );
+        }
+
+        if (
+            wasCountedBeforeConversion
+            && _governanceDependencies?.QuotaCounterService is { } quotaCounterService
+        )
+        {
+            // Converted leads are excluded from CRM.MaxLeads usage counts; release only on the
+            // winning primary commit so replayed idempotent requests cannot double-decrement.
+            await quotaCounterService.DecrementUsedAsync(
+                tenantId.Value,
+                QuotaResourceTypes.CrmLead,
+                ct
+            );
         }
 
         return responseDto;
