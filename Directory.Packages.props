@@ -52,7 +52,7 @@
     <PackageVersion Include="Hangfire.PostgreSql" Version="1.21.1" />
     <PackageVersion Include="Hangfire.SqlServer" Version="1.8.25" />
     <PackageVersion Include="HtmlSanitizer" Version="9.2.1039" />
-    <PackageVersion Include="ITfoxtec.Identity.Saml2" Version="4.21.0" />
+    <PackageVersion Include="ITfoxtec.Identity.Saml2" Version="4.23.1" />
     <PackageVersion Include="ITfoxtec.Identity.Saml2.MvcCore" Version="4.21.0" />
     <PackageVersion Include="MassTransit" Version="9.2.3" />
     <PackageVersion Include="MassTransit.RabbitMQ" Version="9.2.3" />
