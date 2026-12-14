@@ -6,6 +6,7 @@ using Core.Infrastructure.Database;
 using CustomFields.Application.Abstractions;
 using CustomFields.Application.Commands;
 using CustomFields.Application.FieldVersions;
+using CustomFields.Application.TypeChange;
 using CustomFields.Application.ValueTypes;
 using CustomFields.Application.VisibilityRules;
 using CustomFields.Domain.Entities;
@@ -769,5 +770,417 @@ public sealed class CustomFieldsConcurrencyAndLifecycleTests
 
         thrown.Should().NotBeNull();
         uow.IsConcurrencyConflict(thrown!).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task SQLite_ChangeFieldType_RollsBackConversionAndSnapshots_WhenExpiryStepThrows()
+    {
+        await using var connection = new SqliteConnection("DataSource=:memory:");
+        await connection.OpenAsync();
+
+        var tenantId = Guid.NewGuid();
+        var fieldId = Guid.NewGuid();
+        var versionId = Guid.NewGuid();
+        var valueId = Guid.NewGuid();
+        var priorRunId = Guid.NewGuid();
+        var t0 = new DateTime(2026, 8, 21, 12, 0, 0, DateTimeKind.Utc);
+
+        await using (var seed = CreateSqliteContext(connection, tenantId))
+        {
+            await seed.Database.EnsureCreatedAsync();
+            seed.CustomFields.Add(
+                new CustomField
+                {
+                    Id = fieldId,
+                    TenantId = tenantId,
+                    EntityTypeKey = "party.person",
+                    Key = "rating",
+                    LabelEn = "Rating",
+                    ValueType = CustomFieldValueType.Number,
+                }
+            );
+            seed.FieldDefinitions.Add(
+                new FieldDefinition
+                {
+                    Id = fieldId,
+                    TenantId = tenantId,
+                    EntityTypeKey = "party.person",
+                    StableKey = "rating",
+                    LabelEn = "Rating",
+                    Status = FieldDefinitionStatus.Published,
+                    ConcurrencyStamp = Guid.NewGuid(),
+                }
+            );
+            seed.FieldVersions.Add(
+                new FieldVersion
+                {
+                    Id = versionId,
+                    TenantId = tenantId,
+                    FieldDefinitionId = fieldId,
+                    VersionNumber = 1,
+                    ValueType = CustomFieldValueType.Number,
+                    Status = FieldVersionStatus.Published,
+                    ConcurrencyStamp = Guid.NewGuid(),
+                }
+            );
+            seed.EntityFieldValues.Add(
+                new EntityFieldValue
+                {
+                    Id = valueId,
+                    TenantId = tenantId,
+                    EntityTypeKey = "party.person",
+                    OwnerEntityId = Guid.NewGuid(),
+                    FieldDefinitionId = fieldId,
+                    FieldVersionId = versionId,
+                    ValueNumber = 42m,
+                }
+            );
+            seed.FieldValueSnapshots.Add(
+                new FieldValueSnapshot
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = tenantId,
+                    JobRunId = priorRunId,
+                    EntityFieldValueId = valueId,
+                    FieldDefinitionId = fieldId,
+                    PriorStateJson = "{}",
+                    CapturedAtUtc = t0.AddHours(-1),
+                    ExpiresAtUtc = t0.AddDays(6),
+                }
+            );
+            await seed.SaveChangesAsync();
+        }
+
+        await using (var runDb = CreateSqliteContext(connection, tenantId, isSuperAdmin: true))
+        {
+            var currentUser = Substitute.For<ICurrentUser>();
+            currentUser.IsSuperAdmin.Returns(true);
+            currentUser.TenantId.Returns(tenantId);
+            var enc = Substitute.For<IIdEncryptionService>();
+            enc.TryDecrypt("enc-rating").Returns(fieldId);
+            var clock = Substitute.For<IDateTimeProvider>();
+            clock.UtcNow.Returns(t0);
+
+            var innerSnapshots = new FieldValueSnapshotRepository(runDb);
+            var snapshots = Substitute.For<IFieldValueSnapshotRepository>();
+            snapshots
+                .AddAsync(Arg.Any<FieldValueSnapshot>(), Arg.Any<CancellationToken>())
+                .Returns(ci =>
+                    innerSnapshots.AddAsync(
+                        ci.Arg<FieldValueSnapshot>(),
+                        ci.Arg<CancellationToken>()
+                    )
+                );
+            snapshots
+                .ExpireRunsForFieldIgnoringTenantAsync(
+                    Arg.Any<Guid>(),
+                    Arg.Any<Guid>(),
+                    Arg.Any<DateTime>(),
+                    Arg.Any<CancellationToken>()
+                )
+                .Returns<int>(_ => throw new InvalidOperationException("Simulated expiry failure"));
+
+            var handler = new ChangeFieldTypeCommandHandler(
+                new CustomFieldRepository(runDb),
+                new FieldDefinitionRepository(runDb),
+                new FieldVersionRepository(runDb),
+                new EntityFieldValueRepository(runDb),
+                new EntityFieldValueOptionRepository(runDb),
+                snapshots,
+                new CustomFieldsUnitOfWork(runDb),
+                enc,
+                currentUser,
+                clock,
+                NullLogger<ChangeFieldTypeCommandHandler>.Instance,
+                Substitute.For<ILocalizer>()
+            );
+
+            Func<Task> act = () =>
+                handler.Handle(
+                    new ChangeFieldTypeCommand("enc-rating", CustomFieldValueType.Text, false),
+                    CancellationToken.None
+                );
+            await act.Should().ThrowAsync<InvalidOperationException>();
+        }
+
+        await using var verify = CreateSqliteContext(connection, tenantId);
+        (await verify.CustomFields.SingleAsync(f => f.Id == fieldId))
+            .ValueType.Should()
+            .Be(CustomFieldValueType.Number);
+        (await verify.FieldVersions.SingleAsync(v => v.Id == versionId))
+            .ValueType.Should()
+            .Be(CustomFieldValueType.Number);
+        var val = await verify.EntityFieldValues.SingleAsync(v => v.Id == valueId);
+        val.ValueNumber.Should().Be(42m);
+        val.ValueText.Should().BeNull();
+        var snaps = await verify
+            .FieldValueSnapshots.IgnoreQueryFilters()
+            .Where(s => s.FieldDefinitionId == fieldId)
+            .ToListAsync();
+        snaps.Should().ContainSingle(s => s.JobRunId == priorRunId);
+        snaps.Single().ExpiresAtUtc.Should().Be(t0.AddDays(6));
+    }
+
+    [Fact]
+    public async Task SQLite_ExpireRunsForFieldIgnoringTenant_PreservesNewerRunWithLaterCapturedAtUtc()
+    {
+        await using var connection = new SqliteConnection("DataSource=:memory:");
+        await connection.OpenAsync();
+
+        var tenantId = Guid.NewGuid();
+        var fieldId = Guid.NewGuid();
+        var valueId = Guid.NewGuid();
+        var olderRunId = Guid.NewGuid();
+        var activeRunId = Guid.NewGuid();
+        var newerRunId = Guid.NewGuid();
+        var t0 = new DateTime(2026, 8, 21, 12, 0, 0, DateTimeKind.Utc);
+
+        await using (var seed = CreateSqliteContext(connection, tenantId))
+        {
+            await seed.Database.EnsureCreatedAsync();
+            seed.FieldValueSnapshots.AddRange(
+                new FieldValueSnapshot
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = tenantId,
+                    JobRunId = olderRunId,
+                    EntityFieldValueId = valueId,
+                    FieldDefinitionId = fieldId,
+                    PriorStateJson = "{}",
+                    CapturedAtUtc = t0.AddMinutes(-1),
+                    ExpiresAtUtc = t0.AddDays(7),
+                },
+                new FieldValueSnapshot
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = tenantId,
+                    JobRunId = newerRunId,
+                    EntityFieldValueId = valueId,
+                    FieldDefinitionId = fieldId,
+                    PriorStateJson = "{}",
+                    CapturedAtUtc = t0.AddSeconds(5),
+                    ExpiresAtUtc = t0.AddDays(7),
+                }
+            );
+            await seed.SaveChangesAsync();
+        }
+
+        await using (var runDb = CreateSqliteContext(connection, tenantId))
+        {
+            var repo = new FieldValueSnapshotRepository(runDb);
+            var expired = await repo.ExpireRunsForFieldIgnoringTenantAsync(
+                fieldId,
+                activeRunId,
+                t0,
+                CancellationToken.None
+            );
+            expired.Should().Be(1);
+        }
+
+        await using var verify = CreateSqliteContext(connection, tenantId);
+        var older = await verify
+            .FieldValueSnapshots.IgnoreQueryFilters()
+            .SingleAsync(s => s.JobRunId == olderRunId);
+        var newer = await verify
+            .FieldValueSnapshots.IgnoreQueryFilters()
+            .SingleAsync(s => s.JobRunId == newerRunId);
+        older.ExpiresAtUtc.Should().Be(t0);
+        newer.ExpiresAtUtc.Should().Be(t0.AddDays(7));
+    }
+
+    [Fact]
+    public async Task SQLite_ConcurrentConversionWithoutPublishedVersion_InvalidatesInFlightRollback_ViaTwinConcurrencyStamp()
+    {
+        await using var connection = new SqliteConnection("DataSource=:memory:");
+        await connection.OpenAsync();
+
+        var tenantId = Guid.NewGuid();
+        var fieldId = Guid.NewGuid();
+        var draftVersionId = Guid.NewGuid();
+        var valueId = Guid.NewGuid();
+        var t0 = new DateTime(2026, 8, 21, 12, 0, 0, DateTimeKind.Utc);
+        var initialStamp = Guid.NewGuid();
+
+        await using (var seed = CreateSqliteContext(connection, tenantId))
+        {
+            await seed.Database.EnsureCreatedAsync();
+            seed.CustomFields.Add(
+                new CustomField
+                {
+                    Id = fieldId,
+                    TenantId = tenantId,
+                    EntityTypeKey = "party.person",
+                    Key = "badge",
+                    LabelEn = "Badge",
+                    ValueType = CustomFieldValueType.Number,
+                }
+            );
+            seed.FieldDefinitions.Add(
+                new FieldDefinition
+                {
+                    Id = fieldId,
+                    TenantId = tenantId,
+                    EntityTypeKey = "party.person",
+                    StableKey = "badge",
+                    LabelEn = "Badge",
+                    Status = FieldDefinitionStatus.Draft,
+                    ConcurrencyStamp = initialStamp,
+                }
+            );
+            seed.FieldVersions.Add(
+                new FieldVersion
+                {
+                    Id = draftVersionId,
+                    TenantId = tenantId,
+                    FieldDefinitionId = fieldId,
+                    VersionNumber = 1,
+                    ValueType = CustomFieldValueType.Number,
+                    Status = FieldVersionStatus.Draft,
+                    ConcurrencyStamp = Guid.NewGuid(),
+                }
+            );
+            seed.EntityFieldValues.Add(
+                new EntityFieldValue
+                {
+                    Id = valueId,
+                    TenantId = tenantId,
+                    EntityTypeKey = "party.person",
+                    OwnerEntityId = Guid.NewGuid(),
+                    FieldDefinitionId = fieldId,
+                    FieldVersionId = draftVersionId,
+                    ValueNumber = 15m,
+                }
+            );
+            await seed.SaveChangesAsync();
+        }
+
+        Guid initialRunId;
+        await using (var initialDb = CreateSqliteContext(connection, tenantId, isSuperAdmin: true))
+        {
+            var initialHandler = BuildChangeHandler(initialDb, tenantId, fieldId, t0);
+            var initialChange = await initialHandler.Handle(
+                new ChangeFieldTypeCommand("enc-badge", CustomFieldValueType.Text, false),
+                CancellationToken.None
+            );
+            initialChange.IsSuccess.Should().BeTrue();
+            initialRunId = initialChange.Value.JobRunId;
+        }
+
+        await using (var rollbackDb = CreateSqliteContext(connection, tenantId, isSuperAdmin: true))
+        await using (var forwardDb = CreateSqliteContext(connection, tenantId, isSuperAdmin: true))
+        {
+            var currentUser = Substitute.For<ICurrentUser>();
+            currentUser.IsSuperAdmin.Returns(true);
+            currentUser.TenantId.Returns(tenantId);
+            var clock = Substitute.For<IDateTimeProvider>();
+            clock.UtcNow.Returns(t0.AddSeconds(1));
+
+            var innerRbSnapshots = new FieldValueSnapshotRepository(rollbackDb);
+            var rbSnapshots = Substitute.For<IFieldValueSnapshotRepository>();
+            var hasNewerChecks = 0;
+            rbSnapshots
+                .GetByJobRunIgnoringTenantAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+                .Returns(ci =>
+                    innerRbSnapshots.GetByJobRunIgnoringTenantAsync(
+                        ci.Arg<Guid>(),
+                        ci.Arg<CancellationToken>()
+                    )
+                );
+            rbSnapshots
+                .HasNewerRunForFieldIgnoringTenantAsync(
+                    Arg.Any<Guid>(),
+                    Arg.Any<Guid>(),
+                    Arg.Any<DateTime>(),
+                    Arg.Any<CancellationToken>()
+                )
+                .Returns(async ci =>
+                {
+                    var hasNewer = await innerRbSnapshots.HasNewerRunForFieldIgnoringTenantAsync(
+                        ci.ArgAt<Guid>(0),
+                        ci.ArgAt<Guid>(1),
+                        ci.ArgAt<DateTime>(2),
+                        ci.ArgAt<CancellationToken>(3)
+                    );
+                    if (!hasNewer && ++hasNewerChecks == 2)
+                    {
+                        var fwHandler = BuildChangeHandler(
+                            forwardDb,
+                            tenantId,
+                            fieldId,
+                            t0.AddSeconds(1)
+                        );
+                        var fwResult = await fwHandler.Handle(
+                            new ChangeFieldTypeCommand(
+                                "enc-badge",
+                                CustomFieldValueType.LongText,
+                                false
+                            ),
+                            CancellationToken.None
+                        );
+                        fwResult.IsSuccess.Should().BeTrue();
+                    }
+
+                    return hasNewer;
+                });
+
+            var rbHandler = new RollbackFieldTypeChangeCommandHandler(
+                rbSnapshots,
+                new EntityFieldValueRepository(rollbackDb),
+                new CustomFieldRepository(rollbackDb),
+                new FieldDefinitionRepository(rollbackDb),
+                new FieldVersionRepository(rollbackDb),
+                new CustomFieldsUnitOfWork(rollbackDb),
+                currentUser,
+                NullLogger<RollbackFieldTypeChangeCommandHandler>.Instance,
+                clock: clock
+            );
+
+            var rbResult = await rbHandler.Handle(
+                new RollbackFieldTypeChangeCommand(initialRunId),
+                CancellationToken.None
+            );
+
+            rbResult.IsSuccess.Should().BeFalse();
+            rbResult.Error!.Code.Should().Be(ErrorCodes.OperationConflict);
+        }
+
+        await using var verify = CreateSqliteContext(connection, tenantId);
+        (await verify.CustomFields.SingleAsync(f => f.Id == fieldId))
+            .ValueType.Should()
+            .Be(CustomFieldValueType.LongText);
+        (await verify.FieldDefinitions.SingleAsync(d => d.Id == fieldId))
+            .ConcurrencyStamp.Should()
+            .NotBe(initialStamp);
+    }
+
+    private static ChangeFieldTypeCommandHandler BuildChangeHandler(
+        CustomFieldsDbContext db,
+        Guid tenantId,
+        Guid fieldId,
+        DateTime utcNow
+    )
+    {
+        var currentUser = Substitute.For<ICurrentUser>();
+        currentUser.IsSuperAdmin.Returns(true);
+        currentUser.TenantId.Returns(tenantId);
+        var enc = Substitute.For<IIdEncryptionService>();
+        enc.TryDecrypt("enc-badge").Returns(fieldId);
+        var clock = Substitute.For<IDateTimeProvider>();
+        clock.UtcNow.Returns(utcNow);
+
+        return new ChangeFieldTypeCommandHandler(
+            new CustomFieldRepository(db),
+            new FieldDefinitionRepository(db),
+            new FieldVersionRepository(db),
+            new EntityFieldValueRepository(db),
+            new EntityFieldValueOptionRepository(db),
+            new FieldValueSnapshotRepository(db),
+            new CustomFieldsUnitOfWork(db),
+            enc,
+            currentUser,
+            clock,
+            NullLogger<ChangeFieldTypeCommandHandler>.Instance,
+            Substitute.For<ILocalizer>()
+        );
     }
 }
