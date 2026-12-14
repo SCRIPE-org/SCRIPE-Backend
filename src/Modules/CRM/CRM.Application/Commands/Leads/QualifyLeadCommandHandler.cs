@@ -248,6 +248,12 @@ public sealed partial class QualifyLeadCommandHandler
             lead.Qualify(callerUserId.Value, request.QualificationNotes?.Trim());
         }
 
+        await CRM.Application.Common.CrmLeadPipelineStageSyncHelper.TrySynchronizeFromPipelineAsync(
+            lead,
+            _pipelineRepository,
+            ct
+        );
+
         var restrictedFields = await _restrictedFieldsResolver.GetRestrictedFieldsAsync(
             "crm.leads",
             ct

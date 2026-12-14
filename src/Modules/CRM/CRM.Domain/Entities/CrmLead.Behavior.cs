@@ -44,6 +44,7 @@ public partial class CrmLead
         DisqualificationReason = null;
         DisqualificationReasonCode = null;
         DisqualifiedAtUtc = null;
+        SyncLifecycleStage(LeadStatus.Qualified);
         AdvanceRowVersion();
     }
 
@@ -63,6 +64,7 @@ public partial class CrmLead
         DisqualificationReason = reason;
         DisqualificationReasonCode = reasonCode;
         DisqualifiedAtUtc = DateTime.UtcNow;
+        SyncLifecycleStage(LeadStatus.Disqualified);
         AdvanceRowVersion();
     }
 
@@ -107,6 +109,7 @@ public partial class CrmLead
             ConvertedContactId = contactId;
         }
         ConvertedAtUtc = DateTime.UtcNow;
+        SyncLifecycleStage(LeadStatus.Converted);
         AdvanceRowVersion();
     }
 
@@ -172,9 +175,8 @@ public partial class CrmLead
         {
             Status = LeadStatus.Disqualified;
             QualificationDecision = Enums.QualificationDecision.Disqualified;
-            DisqualificationReason = disqualificationReason
-                ?? disqualificationReasonCode
-                ?? "Reverted and disqualified";
+            DisqualificationReason =
+                disqualificationReason ?? disqualificationReasonCode ?? "Reverted and disqualified";
             DisqualificationReasonCode = disqualificationReasonCode;
             DisqualifiedAtUtc = DateTime.UtcNow;
             if (!string.IsNullOrWhiteSpace(notes))
@@ -183,6 +185,7 @@ public partial class CrmLead
             }
         }
 
+        SyncLifecycleStage(Status);
         AdvanceRowVersion();
     }
 
@@ -203,6 +206,7 @@ public partial class CrmLead
                 DisqualificationReasonCode = null;
                 DisqualifiedAtUtc = null;
             }
+            SyncLifecycleStage(LeadStatus.Working);
             AdvanceRowVersion();
         }
     }
