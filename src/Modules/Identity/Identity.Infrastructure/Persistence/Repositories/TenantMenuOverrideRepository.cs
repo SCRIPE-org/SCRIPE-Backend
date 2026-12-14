@@ -40,6 +40,18 @@ public class TenantMenuOverrideRepository
     }
 
     /// <inheritdoc />
+    public async Task<IReadOnlyList<TenantMenuOverride>> GetByAdminIdAsync(
+        Guid adminId,
+        Guid? tenantId,
+        CancellationToken ct = default
+    )
+    {
+        return await AsNoTracking()
+            .Where(new MenuOverrideByUserScopeSpec(adminId, tenantId))
+            .ToListAsync(ct);
+    }
+
+    /// <inheritdoc />
     public async Task<IReadOnlyList<TenantMenuOverride>> GetByTenantIdAsync(
         Guid tenantId,
         CancellationToken ct = default
@@ -91,11 +103,17 @@ public class TenantMenuOverrideRepository
             .Where(o =>
                 !o.IsDeleted
                 && (
-                    // Personal: exact admin match
-                    (o.AdminId == adminId && o.Scope == MenuOverrideScope.User)
+                    // Personal: exact admin + tenant context match
+                    (
+                        adminId.HasValue
+                        && o.AdminId == adminId
+                        && o.Scope == MenuOverrideScope.User
+                        && (tenantId.HasValue ? o.TenantId == tenantId : !o.TenantId.HasValue)
+                    )
                     // Organization: exact tenant match (adminId is null for tenant-scope)
                     || (
-                        o.TenantId == tenantId
+                        tenantId.HasValue
+                        && o.TenantId == tenantId
                         && o.Scope == MenuOverrideScope.Tenant
                         && !o.AdminId.HasValue
                     )

@@ -27,6 +27,7 @@ public sealed partial class SaveDashboardPresetCommandHandler
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
+    private readonly IFeatureChecker? _featureChecker;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="SaveDashboardPresetCommandHandler"/> class.
@@ -37,7 +38,8 @@ public sealed partial class SaveDashboardPresetCommandHandler
         IIdEncryptionService idEncryption,
         IIdentityUnitOfWork unitOfWork,
         ICurrentUser currentUser,
-        ILocalizer localizer
+        ILocalizer localizer,
+        IFeatureChecker? featureChecker = null
     )
     {
         _customizationRepo = customizationRepo;
@@ -46,6 +48,7 @@ public sealed partial class SaveDashboardPresetCommandHandler
         _unitOfWork = unitOfWork;
         _currentUser = currentUser;
         _l = localizer;
+        _featureChecker = featureChecker;
     }
 
     /// <summary>
@@ -56,13 +59,54 @@ public sealed partial class SaveDashboardPresetCommandHandler
         CancellationToken ct
     )
     {
-        var tenantId = _currentUser.TenantId;
+        var tenantId = _currentUser.EffectiveTenantId ?? _currentUser.TenantId;
 
         // Get the current tenant's DashboardThemeJson to snapshot
         string? themeDataJson = null;
 
         if (tenantId.HasValue)
         {
+            if (!_currentUser.HasPermission("tenant_settings.update"))
+            {
+                return Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"] ?? "Forbidden");
+            }
+
+            if (_featureChecker != null)
+            {
+                var presetsEnabled = await _featureChecker.IsEnabledAsync(
+                    tenantId.Value,
+                    "Identity.DashboardBuilder.Presets.Enabled",
+                    ct
+                );
+                if (!presetsEnabled)
+                {
+                    return Error.Forbidden(
+                        ErrorCodes.FeatureDisabled,
+                        "Dashboard presets are not enabled for your edition."
+                    );
+                }
+
+                var maxSaved = await _featureChecker.GetLimitAsync(
+                    tenantId.Value,
+                    "Identity.DashboardBuilder.Presets.MaxSaved",
+                    ct
+                );
+                if (maxSaved >= 0)
+                {
+                    var currentCount = await _customizationRepo.CountTenantPresetsAsync(
+                        tenantId.Value,
+                        ct
+                    );
+                    if (currentCount >= maxSaved)
+                    {
+                        return Error.Forbidden(
+                            ErrorCodes.QuotaExceeded,
+                            $"Maximum saved dashboard presets quota ({maxSaved}) reached."
+                        );
+                    }
+                }
+            }
+
             var tenant = await _tenantRepository.GetByIdAsync(tenantId.Value, ["Settings"], ct);
             if (tenant?.Settings == null)
                 return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
@@ -71,6 +115,15 @@ public sealed partial class SaveDashboardPresetCommandHandler
         }
         else
         {
+            if (
+                _currentUser.ContextTenantId.HasValue
+                || !_currentUser.IsSystemProtectedAdmin
+                || !_currentUser.HasPermission("system_settings.update")
+            )
+            {
+                return Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"] ?? "Forbidden");
+            }
+
             // System admin — snapshot system-level dashboard theme
             var sys = await _customizationRepo.GetSystemSettingsAsync(ct);
             themeDataJson = sys?.DashboardThemeJson;
@@ -83,8 +136,21 @@ public sealed partial class SaveDashboardPresetCommandHandler
                     ?? "No dashboard theme configured to save as a preset."
             );
 
-        // Generate slug from name
-        var slug = GenerateSlug(request.Name);
+        var validatedTheme = Validation.DashboardThemeJsonValidator.TryValidateStrict(
+            themeDataJson,
+            nameof(Identity.Domain.Entities.DashboardPreset.ThemeDataJson)
+        );
+        if (!validatedTheme.IsValid || string.IsNullOrWhiteSpace(validatedTheme.SanitizedJson))
+        {
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                validatedTheme.ErrorMessage ?? "Invalid dashboard theme configuration."
+            );
+        }
+
+        // Generate tenant-isolated slug to prevent cross-tenant unique index collisions / slug oracles (F-SEC-016)
+        var baseSlug = GenerateSlug(request.Name);
+        var slug = tenantId.HasValue ? $"{baseSlug}-{tenantId.Value.ToString("N")[..8]}" : baseSlug;
 
         var preset = new Identity.Domain.Entities.DashboardPreset
         {
@@ -95,7 +161,7 @@ public sealed partial class SaveDashboardPresetCommandHandler
             Category = request.Category,
             AccentColor = request.AccentColor,
             TagsJson = request.TagsJson,
-            ThemeDataJson = themeDataJson,
+            ThemeDataJson = validatedTheme.SanitizedJson,
             IsSystem = false,
             TenantId = tenantId,
             CreatedByAdminId = _currentUser.Id!.Value,

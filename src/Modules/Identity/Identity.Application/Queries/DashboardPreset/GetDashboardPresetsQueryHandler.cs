@@ -49,7 +49,10 @@ public sealed class GetDashboardPresetsQueryHandler
         CancellationToken ct
     )
     {
-        var presets = await _customizationRepo.GetDashboardPresetsAsync(_currentUser.TenantId, ct);
+        var presets = await _customizationRepo.GetDashboardPresetsAsync(
+            _currentUser.EffectiveTenantId ?? _currentUser.TenantId,
+            ct
+        );
 
         var result = presets
             .Select(p => new DashboardPresetListResponse

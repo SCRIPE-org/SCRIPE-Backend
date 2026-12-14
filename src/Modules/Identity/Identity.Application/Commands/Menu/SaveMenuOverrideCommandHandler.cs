@@ -80,16 +80,23 @@ public sealed class SaveMenuOverrideCommandHandler
         switch (request.Scope)
         {
             case MenuOverrideScope.User:
+                if (_currentUser.IsImpersonating)
+                    return Error.Forbidden(
+                        ErrorCodes.Forbidden,
+                        _l["auth.impersonationWriteForbidden"]
+                    );
+
                 adminId = _currentUser.Id;
                 if (!adminId.HasValue)
                     return Error.Validation(
                         ErrorCodes.ValidationFailed,
                         _l["menu.cannotDetermineAdminId"]
                     );
+                tenantId = _currentUser.EffectiveTenantId;
                 break;
 
             case MenuOverrideScope.Tenant:
-                tenantId = _currentUser.TenantId;
+                tenantId = _currentUser.EffectiveTenantId ?? _currentUser.TenantId;
                 if (!tenantId.HasValue)
                     return Error.Validation(ErrorCodes.ValidationFailed, _l["menu.tenantRequired"]);
                 break;
@@ -107,6 +114,42 @@ public sealed class SaveMenuOverrideCommandHandler
         // valid Guid = reparent to that ID
         var orderOverride = request.OrderOverride;
         Guid? parentOverride = request.ParentMenuItemIdOverride;
+
+        if (parentOverride is Guid targetParentId && targetParentId != Guid.Empty)
+        {
+            if (targetParentId == request.MenuItemId)
+            {
+                return Error.Validation(
+                    ErrorCodes.ValidationFailed,
+                    "A menu item override cannot reference itself as its parent."
+                );
+            }
+
+            var parentMenuItem = await _menuItemRepository.GetByIdAsync(targetParentId, ct);
+            if (parentMenuItem == null || parentMenuItem.IsDeleted)
+            {
+                return Error.Validation(
+                    ErrorCodes.ValidationFailed,
+                    "Target parent menu item does not exist."
+                );
+            }
+
+            if (
+                await HasParentOverrideCycleAsync(
+                    request.MenuItemId,
+                    targetParentId,
+                    adminId ?? _currentUser.Id,
+                    tenantId,
+                    ct
+                )
+            )
+            {
+                return Error.Validation(
+                    ErrorCodes.ValidationFailed,
+                    "Circular parent menu override hierarchy detected."
+                );
+            }
+        }
 
         // Note: User scope CAN set order/parent overrides (personal DnD)
         // The scope only affects who the override applies to, not which fields.
@@ -132,7 +175,9 @@ public sealed class SaveMenuOverrideCommandHandler
             // Guid.Empty sentinel → store Guid.Empty in DB (signals "override parent to root")
             existing.ParentMenuItemIdOverride = parentOverride;
             existing.IsHidden = request.IsHidden;
+            existing.TenantId = tenantId;
             existing.ModifiedAt = DateTime.UtcNow;
+            existing.AdvanceRowVersion();
 
             _overrideRepository.Update(existing);
             await _unitOfWork.SaveChangesAsync(ct);
@@ -179,5 +224,52 @@ public sealed class SaveMenuOverrideCommandHandler
             return _navCacheStampService.BumpTenantAsync(tenantId.Value, ct);
 
         return _navCacheStampService.BumpGlobalAsync(ct);
+    }
+
+    private async Task<bool> HasParentOverrideCycleAsync(
+        Guid menuItemId,
+        Guid targetParentId,
+        Guid? adminId,
+        Guid? tenantId,
+        CancellationToken ct
+    )
+    {
+        var activeItems = (await _menuItemRepository.GetAllActiveAsync(ct)) ?? [];
+        var parentMap = new Dictionary<Guid, Guid?>(activeItems.Count + 8);
+        foreach (var item in activeItems)
+        {
+            parentMap[item.Id] = item.ParentMenuItemId;
+        }
+
+        var resolvedOverrides =
+            (await _overrideRepository.GetResolvedOverridesAsync(adminId, tenantId, ct)) ?? [];
+        foreach (var ov in resolvedOverrides)
+        {
+            if (ov.ParentMenuItemIdOverride.HasValue)
+            {
+                parentMap[ov.MenuItemId] =
+                    ov.ParentMenuItemIdOverride.Value == Guid.Empty
+                        ? null
+                        : ov.ParentMenuItemIdOverride.Value;
+            }
+        }
+
+        parentMap[menuItemId] = targetParentId;
+
+        var visited = new HashSet<Guid> { menuItemId };
+        Guid? cursor = targetParentId;
+        var depth = 0;
+
+        while (cursor.HasValue && cursor.Value != Guid.Empty)
+        {
+            if (!visited.Add(cursor.Value) || ++depth > 32)
+            {
+                return true;
+            }
+
+            cursor = parentMap.TryGetValue(cursor.Value, out var nextParent) ? nextParent : null;
+        }
+
+        return false;
     }
 }

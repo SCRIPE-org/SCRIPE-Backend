@@ -71,10 +71,15 @@ public sealed class ApplyDashboardPresetCommandHandler
                 _l["dashboardPreset.emptyTheme"] ?? "This preset has no theme data to apply."
             );
 
-        var tenantId = _currentUser.TenantId;
+        var tenantId = _currentUser.EffectiveTenantId ?? _currentUser.TenantId;
 
         if (tenantId.HasValue)
         {
+            if (!_currentUser.HasPermission("tenant_settings.update"))
+            {
+                return Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"] ?? "Forbidden");
+            }
+
             // Verify the preset is visible to this tenant
             if (!preset.IsSystem && preset.TenantId != tenantId)
                 return Error.Forbidden(
@@ -87,16 +92,48 @@ public sealed class ApplyDashboardPresetCommandHandler
             if (tenant?.Settings == null)
                 return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
 
-            // Copy-on-apply: snapshot the preset's theme data into tenant settings
-            tenant.Settings.DashboardThemeJson = preset.ThemeDataJson;
+            // Copy-on-apply: validate & sanitize preset ThemeDataJson before applying
+            if (
+                Validation.BrandingJsonSanitizer.ValidateAndApplyThemeJson(
+                    preset.ThemeDataJson,
+                    nameof(preset.ThemeDataJson),
+                    v => tenant.Settings.DashboardThemeJson = v
+                ) is
+                { } themeErr
+            )
+            {
+                return themeErr;
+            }
+            tenant.Settings.AdvanceRowVersion();
             _tenantRepository.Update(tenant);
         }
         else
         {
+            if (
+                _currentUser.ContextTenantId.HasValue
+                || !_currentUser.IsSystemProtectedAdmin
+                || !_currentUser.HasPermission("system_settings.update")
+            )
+            {
+                return Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"] ?? "Forbidden");
+            }
+
             // System admin — apply to system-level defaults
-            var sys = await _customizationRepo.GetSystemSettingsAsync(ct)
+            var sys =
+                await _customizationRepo.GetSystemSettingsAsync(ct)
                 ?? new SystemSettings { Id = Guid.NewGuid() };
-            sys.DashboardThemeJson = preset.ThemeDataJson;
+            if (
+                Validation.BrandingJsonSanitizer.ValidateAndApplyThemeJson(
+                    preset.ThemeDataJson,
+                    nameof(preset.ThemeDataJson),
+                    v => sys.DashboardThemeJson = v
+                ) is
+                { } themeErr
+            )
+            {
+                return themeErr;
+            }
+            sys.AdvanceRowVersion();
             await _customizationRepo.UpsertSystemSettingsAsync(sys, ct);
         }
 

@@ -1,9 +1,11 @@
+using System.Text.Json;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Tenant;
+using Identity.Application.Validation;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 
@@ -11,7 +13,8 @@ namespace Identity.Application.Commands.Tenant;
 
 /// <summary>
 /// Executes the business operations for processing the <see cref="UpdateCurrentAdminSettingsCommand"/> command.
-/// Integrates with atomic database tracking changes, and localized response localization codes to validate rules, update records, and persist changes.
+/// Enforces tenant <c>AllowAdminThemeOverride</c> policy, <c>AllowedAdminSettingsJson</c> key whitelist,
+/// impersonation lockdown, and strict <see cref="DashboardThemeJsonValidator"/> sanitization.
 /// </summary>
 public sealed class UpdateCurrentAdminSettingsCommandHandler
     : IRequestHandler<UpdateCurrentAdminSettingsCommand, Result>
@@ -20,6 +23,8 @@ public sealed class UpdateCurrentAdminSettingsCommandHandler
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
+    private readonly ITenantRepository? _tenantRepository;
+    private readonly IFeatureChecker? _featureChecker;
 
     /// <summary>
     /// Initializes a new instance of <see cref="UpdateCurrentAdminSettingsCommandHandler"/>.
@@ -28,13 +33,17 @@ public sealed class UpdateCurrentAdminSettingsCommandHandler
         IAdminRepository adminRepository,
         IIdentityUnitOfWork unitOfWork,
         ICurrentUser currentUser,
-        ILocalizer localizer
+        ILocalizer localizer,
+        ITenantRepository? tenantRepository = null,
+        IFeatureChecker? featureChecker = null
     )
     {
         _adminRepository = adminRepository;
         _unitOfWork = unitOfWork;
         _currentUser = currentUser;
         _l = localizer;
+        _tenantRepository = tenantRepository;
+        _featureChecker = featureChecker;
     }
 
     /// <summary>
@@ -45,12 +54,90 @@ public sealed class UpdateCurrentAdminSettingsCommandHandler
         CancellationToken ct
     )
     {
-        var admin = await _adminRepository.GetByIdTrackedIgnoreFiltersAsync(
-            _currentUser.Id!.Value,
-            ct
-        );
+        if (_currentUser.IsImpersonating)
+        {
+            return Error.Forbidden(ErrorCodes.Forbidden, _l["auth.impersonationWriteForbidden"]);
+        }
+
+        if (_currentUser.Id is not Guid adminId || adminId == Guid.Empty)
+        {
+            return Error.Unauthorized(ErrorCodes.Unauthorized, _l["auth.notAuthenticated"]);
+        }
+
+        var admin = await _adminRepository.GetByIdTrackedIgnoreFiltersAsync(adminId, ct);
         if (admin == null)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+
+        var targetTenantId = _currentUser.EffectiveTenantId ?? _currentUser.TenantId;
+        if (targetTenantId.HasValue)
+        {
+            if (_featureChecker != null)
+            {
+                var overrideEnabled = await _featureChecker.IsEnabledAsync(
+                    targetTenantId.Value,
+                    "Identity.DashboardBuilder.AdminOverride.Enabled",
+                    ct
+                );
+                if (!overrideEnabled)
+                {
+                    return Error.Forbidden(
+                        ErrorCodes.FeatureDisabled,
+                        "Administrator theme override is not enabled for this tenant's edition."
+                    );
+                }
+            }
+
+            if (_tenantRepository != null)
+            {
+                var tenant = await _tenantRepository.GetByIdWithSettingsReadOnlyAsync(
+                    targetTenantId.Value,
+                    ct
+                );
+                if (tenant?.Settings != null)
+                {
+                    if (!tenant.Settings.AllowAdminThemeOverride)
+                    {
+                        return Error.Forbidden(
+                            ErrorCodes.Forbidden,
+                            "Administrator theme override has been disabled by your organization."
+                        );
+                    }
+
+                    if (
+                        !string.IsNullOrWhiteSpace(request.AdminSettingsJson)
+                        && !string.IsNullOrWhiteSpace(tenant.Settings.AllowedAdminSettingsJson)
+                        && !AreKeysPermittedByWhitelist(
+                            request.AdminSettingsJson,
+                            tenant.Settings.AllowedAdminSettingsJson,
+                            out var disallowedKey
+                        )
+                    )
+                    {
+                        return Error.Forbidden(
+                            ErrorCodes.Forbidden,
+                            $"Setting '{disallowedKey}' is not allowed by your tenant's administrator override policy."
+                        );
+                    }
+                }
+            }
+        }
+
+        string? sanitizedSettingsJson = null;
+        if (request.AdminSettingsJson != null)
+        {
+            var validationResult = DashboardThemeJsonValidator.TryValidateStrict(
+                request.AdminSettingsJson,
+                nameof(request.AdminSettingsJson)
+            );
+            if (!validationResult.IsValid)
+            {
+                return Error.Validation(
+                    ErrorCodes.ValidationFailed,
+                    validationResult.ErrorMessage ?? "Invalid admin settings JSON."
+                );
+            }
+            sanitizedSettingsJson = validationResult.SanitizedJson;
+        }
 
         if (
             request.RowVersion is { Length: > 0 }
@@ -68,7 +155,7 @@ public sealed class UpdateCurrentAdminSettingsCommandHandler
             );
         }
 
-        admin.UpdateAdminSettings(request.AdminSettingsJson);
+        admin.UpdateAdminSettings(sanitizedSettingsJson);
         _adminRepository.Update(admin);
         admin.AdvanceRowVersion();
         try
@@ -88,5 +175,55 @@ public sealed class UpdateCurrentAdminSettingsCommandHandler
         }
 
         return Result.Success();
+    }
+
+    private static bool AreKeysPermittedByWhitelist(
+        string adminSettingsJson,
+        string allowedAdminSettingsJson,
+        out string? disallowedKey
+    )
+    {
+        disallowedKey = null;
+        HashSet<string> allowed;
+        try
+        {
+            var arr = JsonSerializer.Deserialize<string[]>(allowedAdminSettingsJson);
+            if (arr == null || arr.Length == 0)
+            {
+                return true;
+            }
+            allowed = new HashSet<string>(arr, StringComparer.Ordinal);
+        }
+        catch
+        {
+            disallowedKey = "*";
+            return false;
+        }
+
+        try
+        {
+            using var doc = JsonDocument.Parse(adminSettingsJson);
+            if (doc.RootElement.ValueKind != JsonValueKind.Object)
+            {
+                disallowedKey = "*";
+                return false;
+            }
+
+            foreach (var prop in doc.RootElement.EnumerateObject())
+            {
+                if (!allowed.Contains(prop.Name))
+                {
+                    disallowedKey = prop.Name;
+                    return false;
+                }
+            }
+
+            return true;
+        }
+        catch
+        {
+            disallowedKey = "*";
+            return false;
+        }
     }
 }

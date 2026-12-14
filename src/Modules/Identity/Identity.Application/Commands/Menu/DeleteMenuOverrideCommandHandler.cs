@@ -49,6 +49,20 @@ public sealed class DeleteMenuOverrideCommandHandler
         if (existing == null)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("menuOverride"));
 
+        // Impersonation cannot alter personal overrides
+        if (existing.Scope == MenuOverrideScope.User && _currentUser.IsImpersonating)
+        {
+            return Error.Forbidden(ErrorCodes.Forbidden, _l["auth.impersonationWriteForbidden"]);
+        }
+
+        var callerTenantId = _currentUser.EffectiveTenantId ?? _currentUser.TenantId;
+
+        // Enforce tenant boundary even across protected-admin drilldowns
+        if (callerTenantId.HasValue && existing.TenantId != callerTenantId)
+        {
+            return Error.Forbidden(ErrorCodes.Forbidden, _l["menu.deleteOwnTenantOverrides"]);
+        }
+
         // Per-scope permission + ownership check (system protected admin bypasses)
         if (!_currentUser.IsSystemProtectedAdmin)
         {
@@ -68,15 +82,15 @@ public sealed class DeleteMenuOverrideCommandHandler
                     ]
                 );
 
-            // Ownership check: User-scope overrides can only be deleted by the admin who created them
-            if (existing.Scope == MenuOverrideScope.User && existing.AdminId != _currentUser.Id)
+            // Ownership check: User-scope overrides can only be deleted by the admin who created them in the same tenant context
+            if (
+                existing.Scope == MenuOverrideScope.User
+                && (existing.AdminId != _currentUser.Id || existing.TenantId != callerTenantId)
+            )
                 return Error.Forbidden(ErrorCodes.Forbidden, _l["menu.deleteOwnOverrides"]);
 
             // Tenant overrides: must belong to the admin's own tenant
-            if (
-                existing.Scope == MenuOverrideScope.Tenant
-                && existing.TenantId != _currentUser.TenantId
-            )
+            if (existing.Scope == MenuOverrideScope.Tenant && existing.TenantId != callerTenantId)
                 return Error.Forbidden(ErrorCodes.Forbidden, _l["menu.deleteOwnTenantOverrides"]);
         }
 

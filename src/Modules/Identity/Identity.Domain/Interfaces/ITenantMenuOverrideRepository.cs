@@ -24,6 +24,13 @@ public interface ITenantMenuOverrideRepository : IRepository<TenantMenuOverride,
         CancellationToken ct = default
     );
 
+    /// <summary>Gets user-scoped overrides for a specific admin within an explicit tenant context.</summary>
+    Task<IReadOnlyList<TenantMenuOverride>> GetByAdminIdAsync(
+        Guid adminId,
+        Guid? tenantId,
+        CancellationToken ct = default
+    );
+
     /// <summary>
     /// Get overrides for a specific tenant (Tenant scope only).
     /// </summary>

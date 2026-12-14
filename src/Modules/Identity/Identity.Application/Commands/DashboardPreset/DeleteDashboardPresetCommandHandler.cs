@@ -69,8 +69,27 @@ public sealed class DeleteDashboardPresetCommandHandler
                 _l["dashboardPreset.cannotDeleteSystem"] ?? "System presets cannot be deleted."
             );
 
-        // Only the owning tenant can delete
-        var tenantId = _currentUser.TenantId;
+        // Only the owning tenant (or authorized system admin for system-scoped custom presets) can delete
+        var tenantId = _currentUser.EffectiveTenantId ?? _currentUser.TenantId;
+        if (tenantId.HasValue)
+        {
+            if (!_currentUser.HasPermission("tenant_settings.update"))
+            {
+                return Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"] ?? "Forbidden");
+            }
+        }
+        else
+        {
+            if (
+                _currentUser.ContextTenantId.HasValue
+                || !_currentUser.IsSystemProtectedAdmin
+                || !_currentUser.HasPermission("system_settings.update")
+            )
+            {
+                return Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"] ?? "Forbidden");
+            }
+        }
+
         if (preset.TenantId != tenantId)
             return Error.Forbidden(
                 ErrorCodes.Forbidden,
