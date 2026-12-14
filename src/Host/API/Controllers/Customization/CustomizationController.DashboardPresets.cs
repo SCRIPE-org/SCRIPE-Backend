@@ -19,8 +19,9 @@ public sealed partial class CustomizationController
     /// </summary>
     /// <returns>The list of visible dashboard presets.</returns>
     [HttpGet("dashboard-presets")]
-    [PermissionRequired("tenants.update")]
+    [PermissionRequired("tenant_settings.view")]
     [ProducesResponseType(typeof(List<DashboardPresetListResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> GetDashboardPresets()
     {
         var query =
@@ -35,7 +36,7 @@ public sealed partial class CustomizationController
     /// <param name="request">The dashboard preset creation payload.</param>
     /// <returns>An object containing the encrypted identifier of the saved preset.</returns>
     [HttpPost("dashboard-presets/save")]
-    [PermissionRequired("tenants.update")]
+    [PermissionRequired("tenant_settings.update")]
     [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -62,7 +63,7 @@ public sealed partial class CustomizationController
     /// <param name="request">The preset application payload.</param>
     /// <returns>No content when the preset is applied.</returns>
     [HttpPost("dashboard-presets/apply")]
-    [PermissionRequired("tenants.update")]
+    [PermissionRequired("tenant_settings.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
@@ -90,7 +91,7 @@ public sealed partial class CustomizationController
     /// <param name="presetId">The encrypted preset identifier.</param>
     /// <returns>No content when the preset is deleted.</returns>
     [HttpDelete("dashboard-presets/{presetId}")]
-    [PermissionRequired("tenants.update")]
+    [PermissionRequired("tenant_settings.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]

@@ -10,9 +10,13 @@ namespace Identity.Application.Commands.DashboardPreset;
 /// </summary>
 public sealed record ApplyDashboardPresetCommand(string PresetId)
     : ICommand,
+        IRequireFeature,
         IInvalidatesCache,
         IIdempotentCommand
 {
+    /// <summary>Feature key gating dashboard preset operations for tenant editions.</summary>
+    public string RequiredFeatureName => "Identity.DashboardBuilder.Presets.Enabled";
+
     /// <summary>Gets or sets the idempotency key for deduplicating duplicate requests.</summary>
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 

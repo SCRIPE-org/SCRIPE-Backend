@@ -26,6 +26,7 @@ public sealed class DeleteDashboardPresetCommandHandler
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
+    private readonly IFeatureChecker? _featureChecker;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="DeleteDashboardPresetCommandHandler"/> class.
@@ -35,7 +36,8 @@ public sealed class DeleteDashboardPresetCommandHandler
         IIdEncryptionService idEncryption,
         IIdentityUnitOfWork unitOfWork,
         ICurrentUser currentUser,
-        ILocalizer localizer
+        ILocalizer localizer,
+        IFeatureChecker? featureChecker = null
     )
     {
         _customizationRepo = customizationRepo;
@@ -43,6 +45,7 @@ public sealed class DeleteDashboardPresetCommandHandler
         _unitOfWork = unitOfWork;
         _currentUser = currentUser;
         _l = localizer;
+        _featureChecker = featureChecker;
     }
 
     /// <summary>
@@ -76,6 +79,21 @@ public sealed class DeleteDashboardPresetCommandHandler
             if (!_currentUser.HasPermission("tenant_settings.update"))
             {
                 return Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"] ?? "Forbidden");
+            }
+
+            if (
+                _featureChecker != null
+                && !await _featureChecker.IsEnabledAsync(
+                    tenantId.Value,
+                    "Identity.DashboardBuilder.Presets.Enabled",
+                    ct
+                )
+            )
+            {
+                return Error.Forbidden(
+                    ErrorCodes.FeatureDisabled,
+                    "Dashboard presets are not enabled for your edition."
+                );
             }
         }
         else

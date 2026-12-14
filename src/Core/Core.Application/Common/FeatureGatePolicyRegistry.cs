@@ -369,8 +369,6 @@ public static class FeatureGatePolicyRegistry
         "UpdateRecommendationRuleCommand",
         "DeleteRecommendationRuleCommand",
         "BulkUpdateLeadStatusCommand",
-        "ApplyDashboardPresetCommand",
-        "DeleteDashboardPresetCommand",
         // Platform Key Management & Cryptography Administration
         "InitializeTenantEncryptionKeyCommand",
         "RotateTenantEncryptionKeyCommand",
@@ -402,7 +400,6 @@ public static class FeatureGatePolicyRegistry
         "UploadChunkCommand",
         "CreateRetentionPolicyCommand",
         "GenerateComplianceReportCommand",
-        "SaveDashboardPresetCommand",
         "ApproveSubmissionCommand",
         "RejectSubmissionCommand",
         "RequestRevisionsCommand",

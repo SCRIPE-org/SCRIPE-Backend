@@ -27,6 +27,7 @@ public sealed class ApplyDashboardPresetCommandHandler
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
+    private readonly IFeatureChecker? _featureChecker;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="ApplyDashboardPresetCommandHandler"/> class.
@@ -37,7 +38,8 @@ public sealed class ApplyDashboardPresetCommandHandler
         IIdEncryptionService idEncryption,
         IIdentityUnitOfWork unitOfWork,
         ICurrentUser currentUser,
-        ILocalizer localizer
+        ILocalizer localizer,
+        IFeatureChecker? featureChecker = null
     )
     {
         _customizationRepo = customizationRepo;
@@ -46,6 +48,7 @@ public sealed class ApplyDashboardPresetCommandHandler
         _unitOfWork = unitOfWork;
         _currentUser = currentUser;
         _l = localizer;
+        _featureChecker = featureChecker;
     }
 
     /// <summary>
@@ -80,6 +83,21 @@ public sealed class ApplyDashboardPresetCommandHandler
                 return Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"] ?? "Forbidden");
             }
 
+            if (
+                _featureChecker != null
+                && !await _featureChecker.IsEnabledAsync(
+                    tenantId.Value,
+                    "Identity.DashboardBuilder.Presets.Enabled",
+                    ct
+                )
+            )
+            {
+                return Error.Forbidden(
+                    ErrorCodes.FeatureDisabled,
+                    "Dashboard presets are not enabled for your edition."
+                );
+            }
+
             // Verify the preset is visible to this tenant
             if (!preset.IsSystem && preset.TenantId != tenantId)
                 return Error.Forbidden(
@@ -91,6 +109,8 @@ public sealed class ApplyDashboardPresetCommandHandler
             var tenant = await _tenantRepository.GetByIdAsync(tenantId.Value, ["Settings"], ct);
             if (tenant?.Settings == null)
                 return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
+
+            var previousThemeJson = tenant.Settings.DashboardThemeJson;
 
             // Copy-on-apply: validate & sanitize preset ThemeDataJson before applying
             if (
@@ -104,8 +124,27 @@ public sealed class ApplyDashboardPresetCommandHandler
             {
                 return themeErr;
             }
+            tenant.Settings.SettingsVersion++;
             tenant.Settings.AdvanceRowVersion();
             _tenantRepository.Update(tenant);
+
+            if (_currentUser.Id is Guid actorAdminId && actorAdminId != Guid.Empty)
+            {
+                await _customizationRepo.AddAuditLogAsync(
+                    new SettingsAuditLog
+                    {
+                        Id = Guid.NewGuid(),
+                        TenantId = tenantId.Value,
+                        ChangedByAdminId = actorAdminId,
+                        ChangeType = "preset-apply",
+                        PreviousValueJson = previousThemeJson,
+                        NewValueJson = tenant.Settings.DashboardThemeJson,
+                        VersionNumber = tenant.Settings.SettingsVersion,
+                        ChangedAt = DateTime.UtcNow,
+                    },
+                    ct
+                );
+            }
         }
         else
         {
