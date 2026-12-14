@@ -329,4 +329,140 @@ public sealed class FieldTypeRollbackHardeningTests : IDisposable
         reconciledPost.ValueNumber.Should().Be(99.5m);
         reconciledPost.ValueText.Should().BeNull();
     }
+
+    [Fact]
+    public async Task Rollback_RefusesPostConversionNumberExceedingNumeric18Scale6_WithoutMutating()
+    {
+        var verId = SeedField(CustomFieldValueType.Number);
+        var snapshotRowId = Guid.NewGuid();
+        var postRowId = Guid.NewGuid();
+        _db.EntityFieldValues.Add(
+            new EntityFieldValue
+            {
+                Id = snapshotRowId,
+                TenantId = TenantId,
+                EntityTypeKey = "party.person",
+                OwnerEntityId = Guid.NewGuid(),
+                FieldDefinitionId = _fieldId,
+                FieldVersionId = verId,
+                ValueNumber = 1.5m,
+            }
+        );
+        await _db.SaveChangesAsync();
+        _db.ChangeTracker.Clear();
+
+        var change = await ChangeHandler()
+            .Handle(
+                new ChangeFieldTypeCommand(EncFieldId, CustomFieldValueType.LongText, false),
+                CancellationToken.None
+            );
+        change.IsSuccess.Should().BeTrue();
+        _db.ChangeTracker.Clear();
+
+        // Seven decimal places would silently round on PostgreSQL numeric(18,6).
+        _db.EntityFieldValues.Add(
+            new EntityFieldValue
+            {
+                Id = postRowId,
+                TenantId = TenantId,
+                EntityTypeKey = "party.person",
+                OwnerEntityId = Guid.NewGuid(),
+                FieldDefinitionId = _fieldId,
+                FieldVersionId = verId,
+                ValueLongText = "0.1234567",
+            }
+        );
+        await _db.SaveChangesAsync();
+        _db.ChangeTracker.Clear();
+
+        var refused = await RollbackHandler()
+            .Handle(
+                new RollbackFieldTypeChangeCommand(change.Value.JobRunId),
+                CancellationToken.None
+            );
+        refused.IsSuccess.Should().BeFalse();
+        refused.Error.Code.Should().Be(ErrorCodes.ValidationFailed);
+        (await _db.CustomFields.SingleAsync(f => f.Id == _fieldId))
+            .ValueType.Should()
+            .Be(CustomFieldValueType.LongText);
+        _db.ChangeTracker.Clear();
+
+        // Exactly six decimal places fits numeric(18,6) and converts cleanly.
+        var postRow = await _db.EntityFieldValues.SingleAsync(v => v.Id == postRowId);
+        postRow.ValueLongText = "0.123456";
+        await _db.SaveChangesAsync();
+        _db.ChangeTracker.Clear();
+
+        var ok = await RollbackHandler()
+            .Handle(
+                new RollbackFieldTypeChangeCommand(change.Value.JobRunId),
+                CancellationToken.None
+            );
+        ok.IsSuccess.Should().BeTrue();
+        var updatedPost = await _db.EntityFieldValues.SingleAsync(v => v.Id == postRowId);
+        updatedPost.ValueNumber.Should().Be(0.123456m);
+        updatedPost.ValueLongText.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Rollback_RefusesWholeRunAtomically_WhenAnySnapshotIsUnreadable()
+    {
+        var verId = SeedField(CustomFieldValueType.Number);
+        var validRowId = Guid.NewGuid();
+        var corruptRowId = Guid.NewGuid();
+        _db.EntityFieldValues.AddRange(
+            new EntityFieldValue
+            {
+                Id = validRowId,
+                TenantId = TenantId,
+                EntityTypeKey = "party.person",
+                OwnerEntityId = Guid.NewGuid(),
+                FieldDefinitionId = _fieldId,
+                FieldVersionId = verId,
+                ValueNumber = 5m,
+            },
+            new EntityFieldValue
+            {
+                Id = corruptRowId,
+                TenantId = TenantId,
+                EntityTypeKey = "party.person",
+                OwnerEntityId = Guid.NewGuid(),
+                FieldDefinitionId = _fieldId,
+                FieldVersionId = verId,
+                ValueNumber = 6m,
+            }
+        );
+        await _db.SaveChangesAsync();
+        _db.ChangeTracker.Clear();
+
+        var change = await ChangeHandler()
+            .Handle(
+                new ChangeFieldTypeCommand(EncFieldId, CustomFieldValueType.Text, false),
+                CancellationToken.None
+            );
+        change.IsSuccess.Should().BeTrue();
+        _db.ChangeTracker.Clear();
+
+        var corruptSnap = await _db.FieldValueSnapshots.SingleAsync(s =>
+            s.EntityFieldValueId == corruptRowId
+        );
+        corruptSnap.PriorStateJson = "{not-valid-json";
+        await _db.SaveChangesAsync();
+        _db.ChangeTracker.Clear();
+
+        var rollback = await RollbackHandler()
+            .Handle(
+                new RollbackFieldTypeChangeCommand(change.Value.JobRunId),
+                CancellationToken.None
+            );
+
+        rollback.IsSuccess.Should().BeFalse();
+        rollback.Error.Code.Should().Be(ErrorCodes.ValidationFailed);
+        (await _db.CustomFields.SingleAsync(f => f.Id == _fieldId))
+            .ValueType.Should()
+            .Be(CustomFieldValueType.Text);
+        var validRowAfter = await _db.EntityFieldValues.SingleAsync(v => v.Id == validRowId);
+        validRowAfter.ValueText.Should().Be("5");
+        validRowAfter.ValueNumber.Should().BeNull();
+    }
 }
