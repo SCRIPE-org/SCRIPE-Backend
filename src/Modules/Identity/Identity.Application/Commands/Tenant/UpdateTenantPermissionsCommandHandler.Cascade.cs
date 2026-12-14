@@ -1,3 +1,4 @@
+using Core.Application.Caching;
 using Core.Application.Common;
 using Core.Application.Events;
 using Core.Application.Localization;
@@ -41,16 +42,14 @@ public sealed partial class UpdateTenantPermissionsCommandHandler
 
         int cascadedFromRoles = 0;
         int cascadedFromDescendants = 0;
+        var affectedDescendantTenantIds = new List<Guid>();
         try
         {
             await _unitOfWork.ExecuteInTransactionAsync(
                 async txCt =>
                 {
-                    (cascadedFromRoles, cascadedFromDescendants) = await CascadeRevocationsAsync(
-                        tenantId,
-                        removedPermissionIds,
-                        txCt
-                    );
+                    (cascadedFromRoles, cascadedFromDescendants, affectedDescendantTenantIds) =
+                        await CascadeRevocationsAsync(tenantId, removedPermissionIds, txCt);
 
                     // Hard-delete all existing tenant permissions (including soft-deleted ghosts) and re-insert.
                     await _tenantPermissionRepository.RemoveAllDirectAsync(tenantId, txCt);
@@ -99,22 +98,24 @@ public sealed partial class UpdateTenantPermissionsCommandHandler
             addedCount,
             cascadedFromRoles,
             cascadedFromDescendants,
+            affectedDescendantTenantIds,
             ct
         );
 
         return Result.Success();
     }
 
-    private async Task<(int RolesRemoved, int DescendantsRemoved)> CascadeRevocationsAsync(
-        Guid tenantId,
-        List<Guid> removedPermissionIds,
-        CancellationToken ct
-    )
+    private async Task<(
+        int RolesRemoved,
+        int DescendantsRemoved,
+        List<Guid> AffectedDescendantTenantIds
+    )> CascadeRevocationsAsync(Guid tenantId, List<Guid> removedPermissionIds, CancellationToken ct)
     {
         var cascadedFromRoles = 0;
         var cascadedFromDescendants = 0;
+        var affectedDescendants = new List<Guid>();
         if (removedPermissionIds.Count == 0)
-            return (0, 0);
+            return (0, 0, affectedDescendants);
 
         cascadedFromRoles =
             await _rolePermissionRepository.HardDeletePermissionsFromTenantRolesAsync(
@@ -156,10 +157,11 @@ public sealed partial class UpdateTenantPermissionsCommandHandler
                     ct
                 );
 
+            affectedDescendants.AddRange(affectedIds);
             currentLevelParentIds = affectedIds.ToList();
         }
 
-        return (cascadedFromRoles, cascadedFromDescendants);
+        return (cascadedFromRoles, cascadedFromDescendants, affectedDescendants);
     }
 
     private async Task PublishAuditAndEventsAsync(
@@ -172,6 +174,7 @@ public sealed partial class UpdateTenantPermissionsCommandHandler
         int addedCount,
         int cascadedFromRoles,
         int cascadedFromDescendants,
+        IReadOnlyList<Guid> affectedDescendantTenantIds,
         CancellationToken ct
     )
     {
@@ -192,6 +195,21 @@ public sealed partial class UpdateTenantPermissionsCommandHandler
         );
 
         _permissionCache.InvalidateAll();
+
+        if (_cacheService is not null)
+        {
+            await _cacheService.RemoveByPrefixAsync(
+                TenantCacheScope.BuildScopedPrefix(tenantId, "Permissions:"),
+                ct
+            );
+            foreach (var childId in affectedDescendantTenantIds.Distinct())
+            {
+                await _cacheService.RemoveByPrefixAsync(
+                    TenantCacheScope.BuildScopedPrefix(childId, "Permissions:"),
+                    ct
+                );
+            }
+        }
 
         IReadOnlyList<Permission> removedPermissions =
             removedPermissionIds.Count == 0

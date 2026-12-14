@@ -19,6 +19,7 @@ public sealed class VerifiedOriginEvaluator : IVerifiedOriginEvaluator
 {
     private const string GenerationCacheKey = "verified-origin:gen";
     private const string EntryPrefix = "verified-origin:host:";
+    internal const string AuthOriginEntryPrefix = "auth-origin:domain:";
     private static readonly TimeSpan DefaultCacheTtl = TimeSpan.FromSeconds(60);
     private static readonly TimeSpan GenerationKeyTtl = TimeSpan.FromDays(1);
 
@@ -97,6 +98,7 @@ public sealed class VerifiedOriginEvaluator : IVerifiedOriginEvaluator
 
         var generation = await GetGenerationAsync(ct);
         await _cache.RemoveAsync(BuildEntryKey(generation, normalizedHost), ct);
+        await _cache.RemoveAsync(BuildAuthOriginEntryKey(generation, normalizedHost), ct);
     }
 
     /// <inheritdoc />
@@ -112,7 +114,10 @@ public sealed class VerifiedOriginEvaluator : IVerifiedOriginEvaluator
         {
             var normalized = ExtractBareHost(domain.Domain);
             if (!string.IsNullOrEmpty(normalized))
+            {
                 await _cache.RemoveAsync(BuildEntryKey(generation, normalized), ct);
+                await _cache.RemoveAsync(BuildAuthOriginEntryKey(generation, normalized), ct);
+            }
         }
     }
 
@@ -223,6 +228,9 @@ public sealed class VerifiedOriginEvaluator : IVerifiedOriginEvaluator
         var generation = await _cache.GetAsync<string>(GenerationCacheKey, ct);
         return string.IsNullOrWhiteSpace(generation) ? "v0" : generation;
     }
+
+    internal static string BuildAuthOriginEntryKey(string generation, string host) =>
+        $"{AuthOriginEntryPrefix}{generation}:{host}";
 
     private static string BuildEntryKey(string generation, string host) =>
         $"{EntryPrefix}{generation}:{host}";
