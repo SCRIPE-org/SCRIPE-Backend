@@ -42,8 +42,24 @@ internal static class SubscriptionCacheInvalidationHelper
                 TenantCacheScope.BuildScopedPrefix(tenantId, "Permissions:"),
                 ct
             );
-            await cacheService.RemoveByPrefixAsync("Roles:", ct);
-            await cacheService.RemoveByPrefixAsync("Permissions:", ct);
+            if (descendantIds is not null)
+            {
+                foreach (var childId in descendantIds)
+                {
+                    if (childId == Guid.Empty)
+                        continue;
+
+                    await cacheService.RemoveByPrefixAsync(
+                        TenantCacheScope.BuildScopedPrefix(childId, "Roles:"),
+                        ct
+                    );
+                    await cacheService.RemoveByPrefixAsync(
+                        TenantCacheScope.BuildScopedPrefix(childId, "Permissions:"),
+                        ct
+                    );
+                }
+            }
+
             await cacheService.RemoveByPrefixAsync("Tenant:", ct);
         }
     }

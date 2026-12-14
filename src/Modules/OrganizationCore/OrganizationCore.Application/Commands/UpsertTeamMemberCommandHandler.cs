@@ -25,6 +25,7 @@ public sealed class UpsertTeamMemberCommandHandler
     private readonly IAdminReader? _adminReader;
     private readonly IDepartmentRepository? _departmentRepository;
     private readonly IOperationalScopeAccessResolver? _scopeResolver;
+    private readonly IOperationalScopeCacheStampService? _scopeCacheStamp;
 
     public UpsertTeamMemberCommandHandler(
         ITeamRepository teamRepository,
@@ -34,7 +35,8 @@ public sealed class UpsertTeamMemberCommandHandler
         ICurrentUser currentUser,
         IAdminReader? adminReader = null,
         IDepartmentRepository? departmentRepository = null,
-        IOperationalScopeAccessResolver? scopeResolver = null
+        IOperationalScopeAccessResolver? scopeResolver = null,
+        IOperationalScopeCacheStampService? scopeCacheStamp = null
     )
     {
         _teamRepository = teamRepository;
@@ -45,6 +47,7 @@ public sealed class UpsertTeamMemberCommandHandler
         _adminReader = adminReader;
         _departmentRepository = departmentRepository;
         _scopeResolver = scopeResolver;
+        _scopeCacheStamp = scopeCacheStamp;
     }
 
     public async Task<Result<string>> Handle(UpsertTeamMemberCommand request, CancellationToken ct)
@@ -156,6 +159,11 @@ public sealed class UpsertTeamMemberCommandHandler
             existing.IsActive = true;
             _membershipRepository.Update(existing);
             await _unitOfWork.SaveChangesAsync(ct);
+            if (_scopeCacheStamp is not null)
+            {
+                await _scopeCacheStamp.BumpAsync(adminId.Value, team.TenantId.Value, ct);
+            }
+
             return _idEncryption.Encrypt(existing.Id);
         }
 
@@ -173,6 +181,10 @@ public sealed class UpsertTeamMemberCommandHandler
         };
         await _membershipRepository.AddAsync(membership, ct);
         await _unitOfWork.SaveChangesAsync(ct);
+        if (_scopeCacheStamp is not null)
+        {
+            await _scopeCacheStamp.BumpAsync(adminId.Value, team.TenantId.Value, ct);
+        }
 
         return _idEncryption.Encrypt(membership.Id);
     }

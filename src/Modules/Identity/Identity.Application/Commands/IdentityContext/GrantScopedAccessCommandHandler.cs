@@ -36,6 +36,7 @@ public sealed partial class GrantScopedAccessCommandHandler
     private readonly ILocalizer _l;
     private readonly IAdminRepository? _adminRepository;
     private readonly IDataScopeService? _dataScopeService;
+    private readonly IOperationalScopeCacheStampService? _scopeCacheStamp;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="GrantScopedAccessCommandHandler"/> class.
@@ -50,7 +51,8 @@ public sealed partial class GrantScopedAccessCommandHandler
         IPublisher publisher,
         ILocalizer l,
         IAdminRepository? adminRepository = null,
-        IDataScopeService? dataScopeService = null
+        IDataScopeService? dataScopeService = null,
+        IOperationalScopeCacheStampService? scopeCacheStamp = null
     )
     {
         _scopeGrants = scopeGrants;
@@ -63,6 +65,7 @@ public sealed partial class GrantScopedAccessCommandHandler
         _l = l;
         _adminRepository = adminRepository;
         _dataScopeService = dataScopeService;
+        _scopeCacheStamp = scopeCacheStamp;
     }
 
     /// <summary>
@@ -234,6 +237,14 @@ public sealed partial class GrantScopedAccessCommandHandler
         await _scopeGrants.AddAsync(grant, ct);
         await _unitOfWork.SaveChangesAsync(ct);
         _permissionCache.InvalidateAdmin(adminId);
+        if (
+            _scopeCacheStamp is not null
+            && targetTenantId is Guid scopeTenantId
+            && scopeTenantId != Guid.Empty
+        )
+        {
+            await _scopeCacheStamp.BumpAsync(adminId, scopeTenantId, ct);
+        }
 
         await _publisher.Publish(
             new DomainEventNotification<ScopedAccessGrantedEvent>(

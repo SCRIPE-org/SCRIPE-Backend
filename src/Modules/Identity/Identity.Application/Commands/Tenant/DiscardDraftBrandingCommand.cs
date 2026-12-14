@@ -13,5 +13,5 @@ public sealed record DiscardDraftBrandingCommand() : ICommand, IInvalidatesCache
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 
     /// <summary>Gets the cache key prefixes invalidated when draft branding is discarded.</summary>
-    public string[] CachePrefixesToInvalidate => ["Tenant:", "TenantBranding:", "TenantSettings:"];
+    public string[] CachePrefixesToInvalidate => ["TenantBranding:", "TenantSettings:"];
 }

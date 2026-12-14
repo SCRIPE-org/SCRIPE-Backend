@@ -26,6 +26,7 @@ public sealed class RevokeScopedAccessCommandHandler
     private readonly ILocalizer _l;
     private readonly IAdminRepository? _adminRepository;
     private readonly IDataScopeService? _dataScopeService;
+    private readonly IOperationalScopeCacheStampService? _scopeCacheStamp;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="RevokeScopedAccessCommandHandler"/> class.
@@ -39,7 +40,8 @@ public sealed class RevokeScopedAccessCommandHandler
         IPublisher publisher,
         ILocalizer l,
         IAdminRepository? adminRepository = null,
-        IDataScopeService? dataScopeService = null
+        IDataScopeService? dataScopeService = null,
+        IOperationalScopeCacheStampService? scopeCacheStamp = null
     )
     {
         _scopeGrants = scopeGrants;
@@ -51,6 +53,7 @@ public sealed class RevokeScopedAccessCommandHandler
         _l = l;
         _adminRepository = adminRepository;
         _dataScopeService = dataScopeService;
+        _scopeCacheStamp = scopeCacheStamp;
     }
 
     /// <summary>
@@ -126,6 +129,14 @@ public sealed class RevokeScopedAccessCommandHandler
         _scopeGrants.Update(grant);
         await _unitOfWork.SaveChangesAsync(ct);
         _permissionCache.InvalidateAdmin(grant.AdminId);
+        if (
+            _scopeCacheStamp is not null
+            && grant.TenantId is Guid scopeTenantId
+            && scopeTenantId != Guid.Empty
+        )
+        {
+            await _scopeCacheStamp.BumpAsync(grant.AdminId, scopeTenantId, ct);
+        }
 
         await _publisher.Publish(
             new DomainEventNotification<ScopedAccessRevokedEvent>(

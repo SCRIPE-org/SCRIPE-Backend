@@ -22,6 +22,7 @@ public sealed class RevokeTeamMemberCommandHandler
     private readonly ICurrentUser _currentUser;
     private readonly IDepartmentRepository? _departmentRepository;
     private readonly IOperationalScopeAccessResolver? _scopeResolver;
+    private readonly IOperationalScopeCacheStampService? _scopeCacheStamp;
 
     public RevokeTeamMemberCommandHandler(
         ITeamRepository teamRepository,
@@ -30,7 +31,8 @@ public sealed class RevokeTeamMemberCommandHandler
         IIdEncryptionService idEncryption,
         ICurrentUser currentUser,
         IDepartmentRepository? departmentRepository = null,
-        IOperationalScopeAccessResolver? scopeResolver = null
+        IOperationalScopeAccessResolver? scopeResolver = null,
+        IOperationalScopeCacheStampService? scopeCacheStamp = null
     )
     {
         _teamRepository = teamRepository;
@@ -40,6 +42,7 @@ public sealed class RevokeTeamMemberCommandHandler
         _currentUser = currentUser;
         _departmentRepository = departmentRepository;
         _scopeResolver = scopeResolver;
+        _scopeCacheStamp = scopeCacheStamp;
     }
 
     public async Task<Result> Handle(RevokeTeamMemberCommand request, CancellationToken ct)
@@ -100,6 +103,10 @@ public sealed class RevokeTeamMemberCommandHandler
         existing.IsActive = false;
         _membershipRepository.Update(existing);
         await _unitOfWork.SaveChangesAsync(ct);
+        if (_scopeCacheStamp is not null)
+        {
+            await _scopeCacheStamp.BumpAsync(adminId.Value, team.TenantId.Value, ct);
+        }
 
         return Result.Success();
     }
