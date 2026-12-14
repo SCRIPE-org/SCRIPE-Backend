@@ -1183,4 +1183,439 @@ public sealed class CustomFieldsConcurrencyAndLifecycleTests
             Substitute.For<ILocalizer>()
         );
     }
+
+    [Fact]
+    public async Task SQLite_ChangeFieldType_RestagesAndCommitsAllMutations_WhenExecutionStrategyRetriesAfterSaveChanges()
+    {
+        await using var connection = new SqliteConnection("DataSource=:memory:");
+        await connection.OpenAsync();
+
+        var tenantId = Guid.NewGuid();
+        var fieldId = Guid.NewGuid();
+        var versionId = Guid.NewGuid();
+        var valueId = Guid.NewGuid();
+        var priorRunId = Guid.NewGuid();
+        var t0 = new DateTime(2026, 8, 21, 12, 0, 0, DateTimeKind.Utc);
+
+        await using (var seed = CreateSqliteContext(connection, tenantId))
+        {
+            await seed.Database.EnsureCreatedAsync();
+            seed.CustomFields.Add(
+                new CustomField
+                {
+                    Id = fieldId,
+                    TenantId = tenantId,
+                    EntityTypeKey = "party.person",
+                    Key = "badge",
+                    LabelEn = "Badge",
+                    ValueType = CustomFieldValueType.Number,
+                }
+            );
+            seed.FieldDefinitions.Add(
+                new FieldDefinition
+                {
+                    Id = fieldId,
+                    TenantId = tenantId,
+                    EntityTypeKey = "party.person",
+                    StableKey = "badge",
+                    LabelEn = "Badge",
+                    Status = FieldDefinitionStatus.Published,
+                    ConcurrencyStamp = Guid.NewGuid(),
+                }
+            );
+            seed.FieldVersions.Add(
+                new FieldVersion
+                {
+                    Id = versionId,
+                    TenantId = tenantId,
+                    FieldDefinitionId = fieldId,
+                    VersionNumber = 1,
+                    ValueType = CustomFieldValueType.Number,
+                    Status = FieldVersionStatus.Published,
+                    ConcurrencyStamp = Guid.NewGuid(),
+                }
+            );
+            seed.EntityFieldValues.Add(
+                new EntityFieldValue
+                {
+                    Id = valueId,
+                    TenantId = tenantId,
+                    EntityTypeKey = "party.person",
+                    OwnerEntityId = Guid.NewGuid(),
+                    FieldDefinitionId = fieldId,
+                    FieldVersionId = versionId,
+                    ValueNumber = 42m,
+                }
+            );
+            seed.FieldValueSnapshots.Add(
+                new FieldValueSnapshot
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = tenantId,
+                    JobRunId = priorRunId,
+                    EntityFieldValueId = valueId,
+                    FieldDefinitionId = fieldId,
+                    PriorStateJson = "{}",
+                    CapturedAtUtc = t0.AddHours(-1),
+                    ExpiresAtUtc = t0.AddDays(6),
+                }
+            );
+            await seed.SaveChangesAsync();
+        }
+
+        Guid newRunId;
+        await using (var runDb = CreateSqliteContext(connection, tenantId, isSuperAdmin: true))
+        {
+            var currentUser = Substitute.For<ICurrentUser>();
+            currentUser.IsSuperAdmin.Returns(true);
+            currentUser.TenantId.Returns(tenantId);
+            var enc = Substitute.For<IIdEncryptionService>();
+            enc.TryDecrypt("enc-badge").Returns(fieldId);
+            var clock = Substitute.For<IDateTimeProvider>();
+            clock.UtcNow.Returns(t0);
+
+            var retryingUow = new RetryingOnceAfterPostSaveFailureUnitOfWork(runDb);
+            var handler = new ChangeFieldTypeCommandHandler(
+                new CustomFieldRepository(runDb),
+                new FieldDefinitionRepository(runDb),
+                new FieldVersionRepository(runDb),
+                new EntityFieldValueRepository(runDb),
+                new EntityFieldValueOptionRepository(runDb),
+                new FieldValueSnapshotRepository(runDb),
+                retryingUow,
+                enc,
+                currentUser,
+                clock,
+                NullLogger<ChangeFieldTypeCommandHandler>.Instance,
+                Substitute.For<ILocalizer>()
+            );
+
+            var result = await handler.Handle(
+                new ChangeFieldTypeCommand("enc-badge", CustomFieldValueType.Text, false),
+                CancellationToken.None
+            );
+
+            result.IsSuccess.Should().BeTrue();
+            retryingUow.Attempts.Should().Be(2);
+            newRunId = result.Value.JobRunId;
+        }
+
+        await using var verify = CreateSqliteContext(connection, tenantId);
+        (await verify.CustomFields.SingleAsync(f => f.Id == fieldId))
+            .ValueType.Should()
+            .Be(CustomFieldValueType.Text);
+        (await verify.FieldVersions.SingleAsync(v => v.Id == versionId))
+            .ValueType.Should()
+            .Be(CustomFieldValueType.Text);
+        var val = await verify.EntityFieldValues.SingleAsync(v => v.Id == valueId);
+        decimal.Parse(val.ValueText!, System.Globalization.CultureInfo.InvariantCulture)
+            .Should()
+            .Be(42m);
+        val.ValueNumber.Should().BeNull();
+        var snaps = await verify
+            .FieldValueSnapshots.IgnoreQueryFilters()
+            .Where(s => s.FieldDefinitionId == fieldId)
+            .ToListAsync();
+        snaps.Single(s => s.JobRunId == priorRunId).ExpiresAtUtc.Should().Be(t0);
+        snaps.Should().ContainSingle(s => s.JobRunId == newRunId);
+    }
+
+    [Fact]
+    public async Task SQLite_ChangeFieldType_DoesNotStampPlatformTwin_WhenTenantFieldHasNoTwinOfItsOwn()
+    {
+        await using var connection = new SqliteConnection("DataSource=:memory:");
+        await connection.OpenAsync();
+
+        var tenantId = Guid.NewGuid();
+        var platformTwinId = Guid.NewGuid();
+        var tenantFieldId = Guid.NewGuid();
+        var platStamp = Guid.NewGuid();
+        var t0 = new DateTime(2026, 8, 21, 12, 0, 0, DateTimeKind.Utc);
+
+        await using (var seed = CreateSqliteContext(connection, tenantId: null))
+        {
+            await seed.Database.EnsureCreatedAsync();
+            seed.FieldDefinitions.Add(
+                new FieldDefinition
+                {
+                    Id = platformTwinId,
+                    TenantId = null,
+                    EntityTypeKey = "party.person",
+                    StableKey = "badge",
+                    LabelEn = "Platform Badge",
+                    Status = FieldDefinitionStatus.Published,
+                    ConcurrencyStamp = platStamp,
+                }
+            );
+            seed.CustomFields.Add(
+                new CustomField
+                {
+                    Id = tenantFieldId,
+                    TenantId = tenantId,
+                    EntityTypeKey = "party.person",
+                    Key = "badge",
+                    LabelEn = "Tenant Badge",
+                    ValueType = CustomFieldValueType.Number,
+                }
+            );
+            await seed.SaveChangesAsync();
+        }
+
+        await using (var tenantDb = CreateSqliteContext(connection, tenantId, isSuperAdmin: true))
+        {
+            var handler = BuildChangeHandler(tenantDb, tenantId, tenantFieldId, t0);
+            var res = await handler.Handle(
+                new ChangeFieldTypeCommand("enc-badge", CustomFieldValueType.Text, false),
+                CancellationToken.None
+            );
+            res.IsSuccess.Should().BeTrue();
+        }
+
+        await using var verify = CreateSqliteContext(connection, tenantId: null);
+        (
+            await verify
+                .FieldDefinitions.IgnoreQueryFilters()
+                .SingleAsync(d => d.Id == platformTwinId)
+        )
+            .ConcurrencyStamp.Should()
+            .Be(platStamp);
+    }
+
+    [Fact]
+    public async Task SQLite_RollbackFieldTypeChange_RefusesCrossTenantAndPlatformAccess_ToTenantOwnedRun()
+    {
+        await using var connection = new SqliteConnection("DataSource=:memory:");
+        await connection.OpenAsync();
+
+        var tenantA = Guid.NewGuid();
+        var tenantB = Guid.NewGuid();
+        var fieldId = Guid.NewGuid();
+        var versionId = Guid.NewGuid();
+        var valueId = Guid.NewGuid();
+        var t0 = new DateTime(2026, 8, 21, 12, 0, 0, DateTimeKind.Utc);
+
+        await using (var seed = CreateSqliteContext(connection, tenantA))
+        {
+            await seed.Database.EnsureCreatedAsync();
+            seed.CustomFields.Add(
+                new CustomField
+                {
+                    Id = fieldId,
+                    TenantId = tenantA,
+                    EntityTypeKey = "party.person",
+                    Key = "badge",
+                    LabelEn = "Badge",
+                    ValueType = CustomFieldValueType.Number,
+                }
+            );
+            seed.FieldDefinitions.Add(
+                new FieldDefinition
+                {
+                    Id = fieldId,
+                    TenantId = tenantA,
+                    EntityTypeKey = "party.person",
+                    StableKey = "badge",
+                    LabelEn = "Badge",
+                    Status = FieldDefinitionStatus.Published,
+                    ConcurrencyStamp = Guid.NewGuid(),
+                }
+            );
+            seed.FieldVersions.Add(
+                new FieldVersion
+                {
+                    Id = versionId,
+                    TenantId = tenantA,
+                    FieldDefinitionId = fieldId,
+                    VersionNumber = 1,
+                    ValueType = CustomFieldValueType.Number,
+                    Status = FieldVersionStatus.Published,
+                    ConcurrencyStamp = Guid.NewGuid(),
+                }
+            );
+            seed.EntityFieldValues.Add(
+                new EntityFieldValue
+                {
+                    Id = valueId,
+                    TenantId = tenantA,
+                    EntityTypeKey = "party.person",
+                    OwnerEntityId = Guid.NewGuid(),
+                    FieldDefinitionId = fieldId,
+                    FieldVersionId = versionId,
+                    ValueNumber = 42m,
+                }
+            );
+            await seed.SaveChangesAsync();
+        }
+
+        Guid runA;
+        await using (var dbA = CreateSqliteContext(connection, tenantA, isSuperAdmin: true))
+        {
+            var change = await BuildChangeHandler(dbA, tenantA, fieldId, t0)
+                .Handle(
+                    new ChangeFieldTypeCommand("enc-badge", CustomFieldValueType.Text, false),
+                    CancellationToken.None
+                );
+            change.IsSuccess.Should().BeTrue();
+            runA = change.Value.JobRunId;
+        }
+
+        // Cross-tenant admin (Tenant B) must be refused without touching Tenant A data.
+        await using (var dbB = CreateSqliteContext(connection, tenantB, isSuperAdmin: true))
+        {
+            var userB = Substitute.For<ICurrentUser>();
+            userB.IsSuperAdmin.Returns(true);
+            userB.TenantId.Returns(tenantB);
+            var rbB = BuildRollbackHandler(dbB, userB, t0);
+            var deniedB = await rbB.Handle(
+                new RollbackFieldTypeChangeCommand(runA),
+                CancellationToken.None
+            );
+            deniedB.IsSuccess.Should().BeFalse();
+            deniedB.Error.Code.Should().Be(ErrorCodes.NotFound);
+        }
+
+        // Platform admin (TenantId == null) must NOT silently bypass Tenant A ownership either.
+        await using (
+            var dbPlat = CreateSqliteContext(connection, tenantId: null, isSuperAdmin: true)
+        )
+        {
+            var userPlat = Substitute.For<ICurrentUser>();
+            userPlat.IsSuperAdmin.Returns(true);
+            userPlat.IsSystemProtectedAdmin.Returns(true);
+            userPlat.TenantId.Returns((Guid?)null);
+            userPlat.ClaimTenantId.Returns((Guid?)null);
+            var rbPlat = BuildRollbackHandler(dbPlat, userPlat, t0);
+            var deniedPlat = await rbPlat.Handle(
+                new RollbackFieldTypeChangeCommand(runA),
+                CancellationToken.None
+            );
+            deniedPlat.IsSuccess.Should().BeFalse();
+            deniedPlat.Error.Code.Should().Be(ErrorCodes.NotFound);
+        }
+
+        // Verify Tenant A data remained intact, then confirm Tenant A owner can still roll back.
+        await using (var verifyMid = CreateSqliteContext(connection, tenantA))
+        {
+            (await verifyMid.CustomFields.SingleAsync(f => f.Id == fieldId))
+                .ValueType.Should()
+                .Be(CustomFieldValueType.Text);
+            var midVal = await verifyMid.EntityFieldValues.SingleAsync(v => v.Id == valueId);
+            decimal.Parse(midVal.ValueText!, System.Globalization.CultureInfo.InvariantCulture)
+                .Should()
+                .Be(42m);
+        }
+
+        await using (var dbAOwner = CreateSqliteContext(connection, tenantA, isSuperAdmin: true))
+        {
+            var userA = Substitute.For<ICurrentUser>();
+            userA.IsSuperAdmin.Returns(true);
+            userA.TenantId.Returns(tenantA);
+            var ok = await BuildRollbackHandler(dbAOwner, userA, t0)
+                .Handle(new RollbackFieldTypeChangeCommand(runA), CancellationToken.None);
+            ok.IsSuccess.Should().BeTrue();
+            ok.Value.TypeReverted.Should().BeTrue();
+            ok.Value.Restored.Should().Be(1);
+        }
+    }
+
+    private static RollbackFieldTypeChangeCommandHandler BuildRollbackHandler(
+        CustomFieldsDbContext db,
+        ICurrentUser currentUser,
+        DateTime utcNow
+    )
+    {
+        var clock = Substitute.For<IDateTimeProvider>();
+        clock.UtcNow.Returns(utcNow);
+        return new RollbackFieldTypeChangeCommandHandler(
+            new FieldValueSnapshotRepository(db),
+            new EntityFieldValueRepository(db),
+            new CustomFieldRepository(db),
+            new FieldDefinitionRepository(db),
+            new FieldVersionRepository(db),
+            new CustomFieldsUnitOfWork(db),
+            currentUser,
+            NullLogger<RollbackFieldTypeChangeCommandHandler>.Instance,
+            clock: clock
+        );
+    }
+
+    private sealed class RetryingOnceAfterPostSaveFailureUnitOfWork(CustomFieldsDbContext context)
+        : ICustomFieldsUnitOfWork
+    {
+        private readonly CustomFieldsUnitOfWork _inner = new(context);
+        public int Attempts { get; private set; }
+
+        public Task<int> SaveChangesAsync(CancellationToken ct = default) =>
+            _inner.SaveChangesAsync(ct);
+
+        public Task BeginTransactionAsync(CancellationToken ct = default) =>
+            _inner.BeginTransactionAsync(ct);
+
+        public Task BeginTransactionAsync(
+            System.Data.IsolationLevel isolationLevel,
+            CancellationToken ct = default
+        ) => _inner.BeginTransactionAsync(isolationLevel, ct);
+
+        public Task CommitTransactionAsync(CancellationToken ct = default) =>
+            _inner.CommitTransactionAsync(ct);
+
+        public Task RollbackTransactionAsync(CancellationToken ct = default) =>
+            _inner.RollbackTransactionAsync(ct);
+
+        public async Task ExecuteInTransactionAsync(
+            Func<CancellationToken, Task> operation,
+            CancellationToken ct = default
+        )
+        {
+            await ExecuteInTransactionAsync<object?>(
+                async token =>
+                {
+                    await operation(token);
+                    return null;
+                },
+                ct
+            );
+        }
+
+        public async Task<T> ExecuteInTransactionAsync<T>(
+            Func<CancellationToken, Task<T>> operation,
+            CancellationToken ct = default
+        )
+        {
+            while (true)
+            {
+                Attempts++;
+                await using var tx = await context.Database.BeginTransactionAsync(ct);
+                try
+                {
+                    var result = await operation(ct);
+                    if (Attempts == 1)
+                    {
+                        throw new TimeoutException(
+                            "Simulated transient failure after SaveChangesAsync."
+                        );
+                    }
+
+                    await tx.CommitAsync(ct);
+                    return result;
+                }
+                catch (TimeoutException) when (Attempts == 1)
+                {
+                    await tx.RollbackAsync(CancellationToken.None);
+                }
+            }
+        }
+
+        public bool IsUniqueConstraintViolation(Exception exception) =>
+            _inner.IsUniqueConstraintViolation(exception);
+
+        public bool IsConcurrencyConflict(Exception exception) =>
+            _inner.IsConcurrencyConflict(exception);
+
+        public void ResetTracker() => _inner.ResetTracker();
+
+        public void Dispose() => _inner.Dispose();
+
+        public ValueTask DisposeAsync() => _inner.DisposeAsync();
+    }
 }
