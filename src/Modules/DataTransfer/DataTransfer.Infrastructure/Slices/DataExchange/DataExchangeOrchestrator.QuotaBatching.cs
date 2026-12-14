@@ -76,6 +76,7 @@ public sealed partial class DataExchangeOrchestrator
         var reserved = 0;
         var maxLimit = -1;
         var remaining = int.MaxValue;
+        int? poolRemaining = null;
 
         if (!string.IsNullOrWhiteSpace(desc.QuotaResourceType))
         {
@@ -94,11 +95,16 @@ public sealed partial class DataExchangeOrchestrator
                             ct
                         );
 
+                reserved = snap.Reserved;
+                if (snap.PoolMax is int poolMax && poolMax >= 0 && snap.PoolUsage is int poolUsage)
+                {
+                    poolRemaining = Math.Max(0, poolMax - poolUsage);
+                }
+
                 if (snap.IsEnforced && snap.MaxLimit >= 0)
                 {
                     enforced = true;
                     used = snap.Used;
-                    reserved = snap.Reserved;
                     maxLimit = snap.MaxLimit;
                     remaining = snap.RemainingSlots;
                 }
@@ -151,14 +157,17 @@ public sealed partial class DataExchangeOrchestrator
                         liveUsageCache[usageCacheKey] = liveUsed;
                     }
 
-                    var featureRemaining = Math.Max(0, featureLimit - liveUsed);
-                    if (!enforced || featureRemaining < remaining)
-                    {
-                        enforced = true;
-                        used = liveUsed;
-                        maxLimit = maxLimit >= 0 ? Math.Min(maxLimit, featureLimit) : featureLimit;
-                        remaining = featureRemaining;
-                    }
+                    // Apply the live feature limit authoritatively without capping at a stale
+                    // persisted QuotaCounter.Max, while factoring in active reservations and pool limits.
+                    var effectiveUsed =
+                        reserved > 0 ? Math.Max(liveUsed, used + reserved) : liveUsed;
+                    var featureRemaining = Math.Max(0, featureLimit - effectiveUsed);
+                    enforced = true;
+                    used = liveUsed;
+                    maxLimit = featureLimit;
+                    remaining = poolRemaining.HasValue
+                        ? Math.Min(featureRemaining, poolRemaining.Value)
+                        : featureRemaining;
                 }
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
