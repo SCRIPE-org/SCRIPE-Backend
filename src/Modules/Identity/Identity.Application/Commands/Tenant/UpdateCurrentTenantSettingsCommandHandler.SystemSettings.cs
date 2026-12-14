@@ -48,8 +48,8 @@ public sealed partial class UpdateCurrentTenantSettingsCommandHandler
             );
         }
 
-        var sysSettings = existingSys
-            ?? new Identity.Domain.Entities.SystemSettings { Id = Guid.NewGuid() };
+        var sysSettings =
+            existingSys ?? new Identity.Domain.Entities.SystemSettings { Id = Guid.NewGuid() };
 
         // Map tenant branding fields → system default fields
         if (request.LogoUrl != null)
@@ -71,28 +71,55 @@ public sealed partial class UpdateCurrentTenantSettingsCommandHandler
         if (request.PrivacyPolicyUrl != null)
             sysSettings.DefaultPrivacyPolicyUrl = request.PrivacyPolicyUrl;
 
-        // Customization system
-        if (request.LoginBrandingJson != null)
-            sysSettings.LoginBrandingJson = request.LoginBrandingJson;
-        if (request.DraftBrandingJson != null)
-            sysSettings.DraftBrandingJson = request.DraftBrandingJson;
-        if (request.DashboardThemeJson != null)
-        {
-            sysSettings.DashboardThemeJson = DashboardThemeJsonValidator.ValidateAndSanitize(
+        // Customization system (validated & sanitized)
+        if (
+            BrandingJsonSanitizer.ValidateAndApplyObjectJson(
+                request.LoginBrandingJson,
+                nameof(request.LoginBrandingJson),
+                20000,
+                v => sysSettings.LoginBrandingJson = v
+            ) is
+            { } loginErr
+        )
+            return loginErr;
+        if (
+            BrandingJsonSanitizer.ValidateAndApplyObjectJson(
+                request.DraftBrandingJson,
+                nameof(request.DraftBrandingJson),
+                20000,
+                v => sysSettings.DraftBrandingJson = v
+            ) is
+            { } draftErr
+        )
+            return draftErr;
+        if (
+            BrandingJsonSanitizer.ValidateAndApplyThemeJson(
                 request.DashboardThemeJson,
-                out _
-            );
-        }
-        if (request.SlotConfigJson != null)
-            sysSettings.SlotConfigJson = request.SlotConfigJson;
-        if (request.DraftDashboardThemeJson != null)
-        {
-            // Same reasoning as the tenant branch above.
-            sysSettings.DraftDashboardThemeJson = DashboardThemeJsonValidator.ValidateAndSanitize(
+                nameof(request.DashboardThemeJson),
+                v => sysSettings.DashboardThemeJson = v
+            ) is
+            { } themeErr
+        )
+            return themeErr;
+        if (
+            BrandingJsonSanitizer.ValidateAndApplyObjectJson(
+                request.SlotConfigJson,
+                nameof(request.SlotConfigJson),
+                10000,
+                v => sysSettings.SlotConfigJson = v
+            ) is
+            { } slotErr
+        )
+            return slotErr;
+        if (
+            BrandingJsonSanitizer.ValidateAndApplyThemeJson(
                 request.DraftDashboardThemeJson,
-                out _
-            );
-        }
+                nameof(request.DraftDashboardThemeJson),
+                v => sysSettings.DraftDashboardThemeJson = v
+            ) is
+            { } draftThemeErr
+        )
+            return draftThemeErr;
 
         await _customizationRepo.UpsertSystemSettingsAsync(sysSettings, ct);
         sysSettings.AdvanceRowVersion();

@@ -10,6 +10,9 @@ public record UpdateTenantSettingsRequest
     /// <summary>Gets or sets the optimistic concurrency token for concurrent update protection.</summary>
     public byte[]? RowVersion { get; set; }
 
+    /// <summary>Gets or sets the optional cryptographic Sudo step-up token.</summary>
+    public string? StepUpToken { get; set; }
+
     /// <summary>Null leaves the legacy Venue operational scope policy property unchanged.</summary>
     public VenueOperatorScopeMode? VenueOperatorScopeMode { get; init; }
 

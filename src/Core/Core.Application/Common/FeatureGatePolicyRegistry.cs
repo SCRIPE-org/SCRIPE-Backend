@@ -164,6 +164,7 @@ public static class FeatureGatePolicyRegistry
         "DeleteTenantCommand",
         "ManageTenantSubscriptionCommand",
         "UpdateTenantSettingsCommand",
+        "UpdateTenantSecurityPolicyCommand",
         "UpdateCurrentTenantSettingsCommand",
         "UpdateCurrentAdminSettingsCommand",
         "UpdateSystemSettingsCommand",

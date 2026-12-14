@@ -236,8 +236,13 @@ public sealed partial class CustomizationController : ControllerBase
             PasswordHistoryCount: request.PasswordHistoryCount,
             CheckBreachedPasswords: request.CheckBreachedPasswords,
             AuthenticationMode: request.AuthenticationMode,
-            AllowOwnerBreakGlassLocalLogin: request.AllowOwnerBreakGlassLocalLogin
-        );
+            AllowOwnerBreakGlassLocalLogin: request.AllowOwnerBreakGlassLocalLogin,
+            DraftDashboardThemeJson: request.DraftDashboardThemeJson
+        )
+        {
+            RowVersion = request.RowVersion,
+            StepUpToken = request.StepUpToken,
+        };
 
         var result = await _mediator.Send(command);
 

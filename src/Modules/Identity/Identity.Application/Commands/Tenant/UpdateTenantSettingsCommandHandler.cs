@@ -130,54 +130,27 @@ public sealed partial class UpdateTenantSettingsCommandHandler
             );
         }
 
-        if (
-            request.Require2FA == true
-            && _featureChecker is not null
-            && !await _featureChecker.IsEnabledAsync(tenantId, "Identity.2FA.Enabled", ct)
-        )
+        if (TenantSecurityPolicyMutationHelper.HasSecurityPolicyMutation(request))
         {
-            return Error.Validation(
-                ErrorCodes.FeatureDisabled,
-                _l["tenant.require2FaFeatureDisabled"]
+            return Error.Forbidden(
+                "Identity.SecurityPolicyMutationForbidden",
+                "Security policy settings cannot be modified through general tenant settings. Use the dedicated security policy endpoint (requires tenant_security_policy.update)."
             );
         }
 
         // Create or update settings
-        var settings = tenant.Settings
-            ?? new Identity.Domain.Entities.TenantSettings { TenantId = tenantId };
+        var settings =
+            tenant.Settings ?? new Identity.Domain.Entities.TenantSettings { TenantId = tenantId };
 
-        if (request.VenueOperatorScopeMode.HasValue)
-            settings.VenueOperatorScopeMode = request.VenueOperatorScopeMode.Value;
-
-        // Apply updates (only if value provided)
+        // Apply quota, audit, and branding updates (security policies live under security-policy endpoints)
         if (request.MaxAdmins.HasValue)
             settings.MaxAdmins = request.MaxAdmins.Value;
         if (request.MaxRoles.HasValue)
             settings.MaxRoles = request.MaxRoles.Value;
         if (request.MaxSubTenants.HasValue)
             settings.MaxSubTenants = request.MaxSubTenants.Value;
-        if (request.PasswordMinLength.HasValue)
-            settings.PasswordMinLength = request.PasswordMinLength.Value;
-        if (request.PasswordRequireUppercase.HasValue)
-            settings.PasswordRequireUppercase = request.PasswordRequireUppercase.Value;
-        if (request.PasswordRequireLowercase.HasValue)
-            settings.PasswordRequireLowercase = request.PasswordRequireLowercase.Value;
-        if (request.PasswordRequireNumber.HasValue)
-            settings.PasswordRequireNumber = request.PasswordRequireNumber.Value;
-        if (request.PasswordRequireSpecial.HasValue)
-            settings.PasswordRequireSpecial = request.PasswordRequireSpecial.Value;
-        if (request.PasswordHistoryCount.HasValue)
-            settings.PasswordHistoryCount = request.PasswordHistoryCount.Value;
-        if (request.CheckBreachedPasswords.HasValue)
-            settings.CheckBreachedPasswords = request.CheckBreachedPasswords.Value;
         if (request.PasswordExpiryDays.HasValue)
             settings.PasswordExpiryDays = request.PasswordExpiryDays.Value;
-        if (request.LoginLockoutThreshold.HasValue)
-            settings.LoginLockoutThreshold = request.LoginLockoutThreshold.Value;
-        if (request.LoginLockoutMinutes.HasValue)
-            settings.LoginLockoutMinutes = request.LoginLockoutMinutes.Value;
-        if (request.Require2FA.HasValue)
-            settings.Require2FA = request.Require2FA.Value;
         if (request.AuditRetentionDays.HasValue)
             settings.AuditRetentionDays = request.AuditRetentionDays.Value;
         if (request.AuditEnabled.HasValue)
@@ -196,47 +169,11 @@ public sealed partial class UpdateTenantSettingsCommandHandler
             settings.LoginHeadline = request.LoginHeadline;
         if (request.LoginSubtitle != null)
             settings.LoginSubtitle = request.LoginSubtitle;
-        if (request.IdentityProviderMode != null)
-            settings.IdentityProviderMode = request.IdentityProviderMode;
 
-        if (request.AuthenticationMode == Identity.Domain.Enums.TenantAuthenticationMode.SsoOnly)
+        if (ApplyCustomizationSettings(request, settings) is { } customizationErr)
         {
-            var effectiveIdpMode = request.IdentityProviderMode
-                ?? settings.IdentityProviderMode
-                ?? "inherit";
-            var hasActiveAdminSso = false;
-            var hasActiveUserSso = false;
-            if (_identityProviderRepository is not null)
-            {
-                var adminProviders = await _identityProviderRepository.GetEnabledForAdminsAsync(
-                    tenantId,
-                    effectiveIdpMode,
-                    ct
-                );
-                var userProviders = await _identityProviderRepository.GetEnabledForUsersAsync(
-                    tenantId,
-                    effectiveIdpMode,
-                    ct
-                );
-                hasActiveAdminSso = adminProviders.Any(p => p.EnabledForAdmins && !p.IsDeleted);
-                hasActiveUserSso = userProviders.Any(p => p.EnabledForUsers && !p.IsDeleted);
-            }
-
-            if (!hasActiveAdminSso && !hasActiveUserSso)
-            {
-                return Error.Validation(
-                    ErrorCodes.ValidationFailed,
-                    "At least one active SSO identity provider must be configured and enabled before enforcing SsoOnly authentication."
-                );
-            }
+            return customizationErr;
         }
-
-        if (request.AuthenticationMode.HasValue)
-            settings.AuthenticationMode = request.AuthenticationMode.Value;
-        if (request.AllowOwnerBreakGlassLocalLogin.HasValue)
-            settings.AllowOwnerBreakGlassLocalLogin = request.AllowOwnerBreakGlassLocalLogin.Value;
-
-        ApplyCustomizationSettings(request, settings);
 
         tenant.Settings = settings;
         _tenantRepository.Update(tenant);

@@ -151,4 +151,7 @@ public record TenantSettingsResponse
 
     /// <summary>Gets whether owner break-glass local login is permitted when SsoOnly is active.</summary>
     public bool AllowOwnerBreakGlassLocalLogin { get; init; } = true;
+
+    /// <summary>Gets the optimistic concurrency token for settings and security policy mutations.</summary>
+    public byte[]? RowVersion { get; init; }
 }
