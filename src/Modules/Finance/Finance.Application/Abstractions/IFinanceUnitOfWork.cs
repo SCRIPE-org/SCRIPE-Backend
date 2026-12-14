@@ -11,6 +11,8 @@ public enum FinanceUniqueConstraint
     AccountingPeriodCode,
     AccountingPeriodFiscalNumber,
     JournalEntryNumber,
+    ExpenseCategoryCode,
+    ExpenseNumber,
     CustomerInvoiceNumber,
     CustomerInvoiceReservation,
     CustomerInvoiceSourceReference,

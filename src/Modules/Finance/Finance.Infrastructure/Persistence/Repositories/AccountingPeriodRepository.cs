@@ -127,4 +127,23 @@ public class AccountingPeriodRepository
             : await AsNoTracking()
                 .Where(e => e.TenantId == tenantId && ids.Contains(e.Id) && !e.IsDeleted)
                 .ToListAsync(ct);
+
+    public Task<AccountingPeriod?> GetOpenForDateAsync(
+        Guid tenantId,
+        Guid legalEntityId,
+        DateOnly date,
+        CancellationToken ct = default
+    ) =>
+        AsNoTracking()
+            .Where(e =>
+                e.TenantId == tenantId
+                && e.LegalEntityId == legalEntityId
+                && !e.IsDeleted
+                && e.Status == AccountingPeriodStatus.Open
+                && e.StartDate <= date
+                && e.EndDate >= date
+            )
+            .OrderByDescending(e => e.FiscalYear)
+            .ThenByDescending(e => e.PeriodNumber)
+            .FirstOrDefaultAsync(ct);
 }

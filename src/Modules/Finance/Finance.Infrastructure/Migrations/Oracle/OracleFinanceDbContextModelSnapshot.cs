@@ -927,6 +927,654 @@ namespace Finance.Infrastructure.Migrations.Oracle
                     b.ToTable("CUSTOMER_INVOICE_LINES", "FINANCE");
                 });
 
+            modelBuilder.Entity("Finance.Domain.Entities.Expense", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
+
+                    b.Property<Guid?>("AccountingPeriodId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ACCOUNTING_PERIOD_ID");
+
+                    b.Property<DateTime?>("ApprovedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("APPROVED_AT");
+
+                    b.Property<Guid?>("ApprovedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("APPROVED_BY");
+
+                    b.Property<Guid?>("BranchId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("BRANCH_ID");
+
+                    b.Property<string>("CancellationReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("CANCELLATION_REASON");
+
+                    b.Property<DateTime?>("CancelledAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CANCELLED_AT");
+
+                    b.Property<Guid?>("CancelledBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CANCELLED_BY");
+
+                    b.Property<Guid>("CategoryId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CATEGORY_ID");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATED_BY");
+
+                    b.Property<string>("CurrencyCode")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("VARCHAR2(3)")
+                        .HasColumnName("CURRENCY_CODE")
+                        .IsFixedLength();
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
+
+                    b.Property<Guid?>("DepartmentId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DEPARTMENT_ID");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("DESCRIPTION");
+
+                    b.Property<DateTime>("ExpenseDate")
+                        .HasColumnType("DATE")
+                        .HasColumnName("EXPENSE_DATE");
+
+                    b.Property<string>("ExpenseNumber")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("VARCHAR2(50)")
+                        .HasColumnName("EXPENSE_NUMBER");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ACTIVE");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
+
+                    b.Property<Guid?>("JournalEntryId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("JOURNAL_ENTRY_ID");
+
+                    b.Property<string>("JournalEntryNumber")
+                        .HasMaxLength(50)
+                        .HasColumnType("VARCHAR2(50)")
+                        .HasColumnName("JOURNAL_ENTRY_NUMBER");
+
+                    b.Property<Guid>("LegalEntityId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("LEGAL_ENTITY_ID");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIED_AT");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIED_BY");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
+
+                    b.Property<string>("PayeeName")
+                        .HasMaxLength(200)
+                        .HasColumnType("VARCHAR2(200)")
+                        .HasColumnName("PAYEE_NAME");
+
+                    b.Property<int>("PaymentMode")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("PAYMENT_MODE");
+
+                    b.Property<int>("PaymentStatus")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("PAYMENT_STATUS");
+
+                    b.Property<DateTime?>("PostedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("POSTED_AT");
+
+                    b.Property<Guid?>("PostedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("POSTED_BY");
+
+                    b.Property<string>("ReferenceNumber")
+                        .HasMaxLength(120)
+                        .HasColumnType("VARCHAR2(120)")
+                        .HasColumnName("REFERENCE_NUMBER");
+
+                    b.Property<DateTime?>("RejectedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("REJECTED_AT");
+
+                    b.Property<Guid?>("RejectedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("REJECTED_BY");
+
+                    b.Property<string>("RejectionReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("REJECTION_REASON");
+
+                    b.Property<Guid?>("ReversalJournalEntryId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("REVERSAL_JOURNAL_ENTRY_ID");
+
+                    b.Property<Guid?>("SettlementAccountId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("SETTLEMENT_ACCOUNT_ID");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("STATUS");
+
+                    b.Property<DateTime?>("SubmittedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("SUBMITTED_AT");
+
+                    b.Property<Guid?>("SubmittedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("SUBMITTED_BY");
+
+                    b.Property<decimal>("SubtotalAmount")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("DECIMAL(18,4)")
+                        .HasColumnName("SUBTOTAL_AMOUNT");
+
+                    b.Property<Guid?>("TaxAccountId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TAX_ACCOUNT_ID");
+
+                    b.Property<decimal>("TaxAmount")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("DECIMAL(18,4)")
+                        .HasColumnName("TAX_AMOUNT");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANT_ID");
+
+                    b.Property<decimal>("TotalAmount")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("DECIMAL(18,4)")
+                        .HasColumnName("TOTAL_AMOUNT");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("NUMBER(19)")
+                        .HasDefaultValue(1L)
+                        .HasColumnName("VERSION");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "JournalEntryId")
+                        .HasDatabaseName("IX_FIN_EXP_JE");
+
+                    b.HasIndex("TenantId", "LegalEntityId", "ExpenseNumber")
+                        .IsUnique()
+                        .HasDatabaseName("UX_FIN_EXP_SCOPE_NUM");
+
+                    b.HasIndex("TenantId", "BranchId", "DepartmentId", "ExpenseDate")
+                        .HasDatabaseName("IX_FIN_EXP_ORG_DT");
+
+                    b.HasIndex("TenantId", "LegalEntityId", "CategoryId", "ExpenseDate")
+                        .HasDatabaseName("IX_FIN_EXP_CAT_DT");
+
+                    b.HasIndex("TenantId", "LegalEntityId", "Status", "ExpenseDate")
+                        .HasDatabaseName("IX_FIN_EXP_SCOPE_STAT_DT");
+
+                    b.ToTable("EXPENSES", "FINANCE");
+                });
+
+            modelBuilder.Entity("Finance.Domain.Entities.ExpenseAttachment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("VARCHAR2(120)")
+                        .HasColumnName("CONTENT_TYPE");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATED_BY");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
+
+                    b.Property<string>("DocumentMediaId")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("DOCUMENT_MEDIA_ID");
+
+                    b.Property<Guid>("ExpenseId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("EXPENSE_ID");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("VARCHAR2(255)")
+                        .HasColumnName("FILE_NAME");
+
+                    b.Property<long>("FileSize")
+                        .HasColumnType("NUMBER(19)")
+                        .HasColumnName("FILE_SIZE");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ACTIVE");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
+
+                    b.Property<Guid>("LegalEntityId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("LEGAL_ENTITY_ID");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIED_AT");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIED_BY");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANT_ID");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("VARCHAR2(200)")
+                        .HasColumnName("TITLE");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("NUMBER(19)")
+                        .HasDefaultValue(1L)
+                        .HasColumnName("VERSION");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExpenseId");
+
+                    b.HasIndex("TenantId", "ExpenseId")
+                        .HasDatabaseName("IX_FIN_EXPATT_EXP");
+
+                    b.ToTable("EXPENSE_ATTACHMENTS", "FINANCE");
+                });
+
+            modelBuilder.Entity("Finance.Domain.Entities.ExpenseCategory", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("VARCHAR2(40)")
+                        .HasColumnName("CODE");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATED_BY");
+
+                    b.Property<Guid>("DefaultExpenseAccountId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DEFAULT_EXPENSE_ACCOUNT_ID");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("DESCRIPTION");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ACTIVE");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
+
+                    b.Property<Guid>("LegalEntityId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("LEGAL_ENTITY_ID");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIED_AT");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIED_BY");
+
+                    b.Property<string>("NameAr")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("VARCHAR2(200)")
+                        .HasColumnName("NAME_AR");
+
+                    b.Property<string>("NameEn")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("VARCHAR2(200)")
+                        .HasColumnName("NAME_EN");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
+
+                    b.Property<Guid?>("ParentCategoryId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("PARENT_CATEGORY_ID");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANT_ID");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("NUMBER(19)")
+                        .HasDefaultValue(1L)
+                        .HasColumnName("VERSION");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "DefaultExpenseAccountId")
+                        .HasDatabaseName("IX_FIN_EXPCAT_ACCT");
+
+                    b.HasIndex("TenantId", "ParentCategoryId")
+                        .HasDatabaseName("IX_FIN_EXPCAT_PARENT");
+
+                    b.HasIndex("TenantId", "LegalEntityId", "Code")
+                        .IsUnique()
+                        .HasDatabaseName("UX_FIN_EXPCAT_SCOPE_CODE");
+
+                    b.ToTable("EXPENSE_CATEGORIES", "FINANCE");
+                });
+
+            modelBuilder.Entity("Finance.Domain.Entities.ExpenseHistory", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("VARCHAR2(50)")
+                        .HasColumnName("ACTION");
+
+                    b.Property<string>("ActorDisplayName")
+                        .HasMaxLength(150)
+                        .HasColumnType("VARCHAR2(150)")
+                        .HasColumnName("ACTOR_DISPLAY_NAME");
+
+                    b.Property<Guid?>("ActorUserId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ACTOR_USER_ID");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATED_BY");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
+
+                    b.Property<Guid>("ExpenseId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("EXPENSE_ID");
+
+                    b.Property<int?>("FromStatus")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("FROM_STATUS");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ACTIVE");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
+
+                    b.Property<Guid>("LegalEntityId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("LEGAL_ENTITY_ID");
+
+                    b.Property<string>("MetadataJson")
+                        .HasMaxLength(2000)
+                        .HasColumnType("VARCHAR2(2000)")
+                        .HasColumnName("METADATA_JSON");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIED_AT");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIED_BY");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
+
+                    b.Property<DateTime>("OccurredAtUtc")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("OCCURRED_AT_UTC");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANT_ID");
+
+                    b.Property<int?>("ToStatus")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("TO_STATUS");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("NUMBER(19)")
+                        .HasDefaultValue(1L)
+                        .HasColumnName("VERSION");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExpenseId");
+
+                    b.HasIndex("TenantId", "ExpenseId", "OccurredAtUtc")
+                        .HasDatabaseName("IX_FIN_EXPHIS_EXP_AT");
+
+                    b.ToTable("EXPENSE_HISTORIES", "FINANCE");
+                });
+
+            modelBuilder.Entity("Finance.Domain.Entities.ExpenseLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("DECIMAL(18,4)")
+                        .HasColumnName("AMOUNT");
+
+                    b.Property<Guid?>("BranchId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("BRANCH_ID");
+
+                    b.Property<Guid?>("CategoryId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CATEGORY_ID");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATED_BY");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
+
+                    b.Property<Guid?>("DepartmentId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DEPARTMENT_ID");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(300)
+                        .HasColumnType("VARCHAR2(300)")
+                        .HasColumnName("DESCRIPTION");
+
+                    b.Property<Guid>("ExpenseAccountId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("EXPENSE_ACCOUNT_ID");
+
+                    b.Property<Guid>("ExpenseId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("EXPENSE_ID");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ACTIVE");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
+
+                    b.Property<Guid>("LegalEntityId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("LEGAL_ENTITY_ID");
+
+                    b.Property<int>("LineNumber")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("LINE_NUMBER");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIED_AT");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIED_BY");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANT_ID");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("NUMBER(19)")
+                        .HasDefaultValue(1L)
+                        .HasColumnName("VERSION");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExpenseId");
+
+                    b.HasIndex("TenantId", "BranchId", "DepartmentId")
+                        .HasDatabaseName("IX_FIN_EXPLN_ORG");
+
+                    b.HasIndex("TenantId", "ExpenseAccountId", "CategoryId")
+                        .HasDatabaseName("IX_FIN_EXPLN_CAT_ACCT");
+
+                    b.HasIndex("TenantId", "ExpenseId", "LineNumber")
+                        .IsUnique()
+                        .HasDatabaseName("UX_FIN_EXPLN_EXP_NUM");
+
+                    b.ToTable("EXPENSE_LINES", "FINANCE");
+                });
+
             modelBuilder.Entity("Finance.Domain.Entities.JournalEntry", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1893,6 +2541,33 @@ namespace Finance.Infrastructure.Migrations.Oracle
                     b.HasOne("Finance.Domain.Entities.CustomerInvoice", null)
                         .WithMany()
                         .HasForeignKey("InvoiceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Finance.Domain.Entities.ExpenseAttachment", b =>
+                {
+                    b.HasOne("Finance.Domain.Entities.Expense", null)
+                        .WithMany()
+                        .HasForeignKey("ExpenseId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Finance.Domain.Entities.ExpenseHistory", b =>
+                {
+                    b.HasOne("Finance.Domain.Entities.Expense", null)
+                        .WithMany()
+                        .HasForeignKey("ExpenseId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Finance.Domain.Entities.ExpenseLine", b =>
+                {
+                    b.HasOne("Finance.Domain.Entities.Expense", null)
+                        .WithMany()
+                        .HasForeignKey("ExpenseId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

@@ -54,4 +54,12 @@ public interface IAccountingPeriodRepository : IRepository<AccountingPeriod, Gui
         IReadOnlyCollection<Guid> ids,
         CancellationToken ct = default
     );
+
+    /// <summary>Finds an active open period for the legal entity whose date range covers the target date.</summary>
+    Task<AccountingPeriod?> GetOpenForDateAsync(
+        Guid tenantId,
+        Guid legalEntityId,
+        DateOnly date,
+        CancellationToken ct = default
+    );
 }

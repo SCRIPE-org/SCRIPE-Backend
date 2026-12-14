@@ -12,6 +12,8 @@ public sealed class FinanceEntityTypeCatalog : IEntityTypeCatalog
     public const string RecordedPaymentKey = "finance.recorded-payment";
     public const string PaymentReceiptKey = "finance.payment-receipt";
     public const string PaymentRefundKey = "finance.payment-refund";
+    public const string ExpenseCategoryKey = "finance.expense-category";
+    public const string ExpenseKey = "finance.expense";
 
     /// <inheritdoc />
     public void Register(IEntityTypeRegistry registry)
@@ -49,6 +51,22 @@ public sealed class FinanceEntityTypeCatalog : IEntityTypeCatalog
             "استرداد الدفع",
             "finance.refunds",
             hasFrontendScreen: false
+        );
+        registry.Register(
+            ExpenseCategoryKey,
+            "Finance",
+            "Expense Category",
+            "فئة المصروفات",
+            "finance.expense-categories",
+            hasFrontendScreen: true
+        );
+        registry.Register(
+            ExpenseKey,
+            "Finance",
+            "Operating Expense",
+            "مصروف تشغيلي",
+            "finance.expenses",
+            hasFrontendScreen: true
         );
     }
 }

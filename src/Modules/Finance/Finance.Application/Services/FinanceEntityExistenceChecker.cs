@@ -18,7 +18,9 @@ public sealed class FinanceEntityExistenceChecker(
     IPaymentRefundRepository refunds,
     IPaymentRefundLineRepository refundLines,
     FinanceOperationalScopeGuard scopeGuard,
-    ICurrentUser currentUser
+    ICurrentUser currentUser,
+    IExpenseCategoryRepository? expenseCategories = null,
+    IExpenseRepository? expenses = null
 ) : IEntityExistenceChecker
 {
     public IReadOnlyList<string> HandledKeys { get; } =
@@ -27,6 +29,8 @@ public sealed class FinanceEntityExistenceChecker(
         FinanceEntityTypeCatalog.RecordedPaymentKey,
         FinanceEntityTypeCatalog.PaymentReceiptKey,
         FinanceEntityTypeCatalog.PaymentRefundKey,
+        FinanceEntityTypeCatalog.ExpenseCategoryKey,
+        FinanceEntityTypeCatalog.ExpenseKey,
     ];
 
     public async Task<bool> ExistsAsync(
@@ -67,6 +71,16 @@ public sealed class FinanceEntityExistenceChecker(
                 ct
             ),
             FinanceEntityTypeCatalog.PaymentRefundKey => await RefundExistsInScopeAsync(
+                entityId,
+                effectiveTenantId,
+                ct
+            ),
+            FinanceEntityTypeCatalog.ExpenseCategoryKey => await ExpenseCategoryExistsAsync(
+                entityId,
+                effectiveTenantId,
+                ct
+            ),
+            FinanceEntityTypeCatalog.ExpenseKey => await ExpenseExistsInScopeAsync(
                 entityId,
                 effectiveTenantId,
                 ct
@@ -202,6 +216,45 @@ public sealed class FinanceEntityExistenceChecker(
 
         return (
             await scopeGuard.EnsureCanAccessInvoiceHeaderAsync(tenantId, invoice, ct)
+        ).IsSuccess;
+    }
+
+    private async Task<bool> ExpenseCategoryExistsAsync(
+        Guid categoryId,
+        Guid tenantId,
+        CancellationToken ct
+    )
+    {
+        if (expenseCategories is null)
+            return false;
+
+        var category = await expenseCategories.GetByIdAsync(categoryId, ct);
+        return category is not null && !category.IsDeleted && category.TenantId == tenantId;
+    }
+
+    private async Task<bool> ExpenseExistsInScopeAsync(
+        Guid expenseId,
+        Guid tenantId,
+        CancellationToken ct
+    )
+    {
+        if (expenses is null)
+            return false;
+
+        var expense = await expenses.GetByIdAsync(expenseId, ct);
+        if (expense is null || expense.IsDeleted || expense.TenantId != tenantId)
+            return false;
+
+        return (
+            await scopeGuard.EnsureCanAccessScopeAsync(
+                tenantId,
+                expense.BranchId,
+                null,
+                expense.DepartmentId,
+                null,
+                null,
+                ct
+            )
         ).IsSuccess;
     }
 }

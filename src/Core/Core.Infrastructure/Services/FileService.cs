@@ -122,6 +122,25 @@ public sealed partial class FileService : IFileService
                 AllowedExtensions = ["pdf", "doc", "docx", "png", "jpg", "jpeg", "txt"],
                 MaxFileSizeMb = 10,
             },
+            ["finance-expense-doc"] = new FileSettings
+            {
+                StoragePath = "FileHost/finance-expense-docs",
+                RequestPath = "/api/files/finance-expense-docs",
+                AllowedExtensions =
+                [
+                    "pdf",
+                    "doc",
+                    "docx",
+                    "xls",
+                    "xlsx",
+                    "png",
+                    "jpg",
+                    "jpeg",
+                    "webp",
+                    "txt",
+                ],
+                MaxFileSizeMb = 10,
+            },
         };
     }
 
