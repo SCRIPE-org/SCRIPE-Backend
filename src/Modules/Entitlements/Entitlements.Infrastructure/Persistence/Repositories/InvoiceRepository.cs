@@ -236,10 +236,18 @@ public class InvoiceRepository : IInvoiceRepository
 
         if (excludedTenantIds.Count <= 500)
         {
-            var totalRevenue = await query.SumAsync(i => (decimal?)i.Total, ct) ?? 0m;
-            var monthlyRows = await query
-                .Where(i => i.PaidAt.HasValue && i.PaidAt.Value >= trendStartUtc)
-                .GroupBy(i => new { i.PaidAt!.Value.Year, i.PaidAt!.Value.Month })
+            // Single grouped SQL scan across all paid invoices: in-window rows group by month while
+            // pre-window rows roll up into (0, 0), giving snapshot consistency between total and monthly sums.
+            var groupedRows = await query
+                .GroupBy(i => new
+                {
+                    Year = i.PaidAt.HasValue && i.PaidAt.Value >= trendStartUtc
+                        ? i.PaidAt.Value.Year
+                        : 0,
+                    Month = i.PaidAt.HasValue && i.PaidAt.Value >= trendStartUtc
+                        ? i.PaidAt.Value.Month
+                        : 0,
+                })
                 .Select(g => new
                 {
                     g.Key.Year,
@@ -248,11 +256,16 @@ public class InvoiceRepository : IInvoiceRepository
                 })
                 .ToListAsync(ct);
 
-            var monthlyMap = new Dictionary<string, decimal>(monthlyRows.Count);
-            foreach (var row in monthlyRows)
+            var totalRevenue = 0m;
+            var monthlyMap = new Dictionary<string, decimal>();
+            foreach (var row in groupedRows)
             {
-                var key = $"{row.Year:D4}-{row.Month:D2}";
-                monthlyMap[key] = row.Revenue;
+                totalRevenue += row.Revenue;
+                if (row.Year > 0 && row.Month > 0)
+                {
+                    var key = $"{row.Year:D4}-{row.Month:D2}";
+                    monthlyMap[key] = row.Revenue;
+                }
             }
 
             return new PaidCommercialRevenueSummary(totalRevenue, monthlyMap);
