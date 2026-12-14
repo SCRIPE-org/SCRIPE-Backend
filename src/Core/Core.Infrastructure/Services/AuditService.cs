@@ -321,6 +321,75 @@ public class AuditService : IAuditService
         }
     }
 
+    public async Task WriteLogsAsync(IEnumerable<AuditLog> logs, CancellationToken ct = default)
+    {
+        var logList = logs as IReadOnlyList<AuditLog> ?? logs.ToList();
+        if (logList.Count == 0)
+            return;
+
+        try
+        {
+            using var scope = _scopeFactory.CreateScope();
+            using var rlsScope = BeginAuditWriteScope(
+                scope.ServiceProvider,
+                "AuditService.WriteLogsAsync"
+            );
+            var context = scope.ServiceProvider.GetService<IAuditDbContext>();
+            if (context is null)
+            {
+                _logger.LogDebug(
+                    "Batch audit write skipped: no IAuditDbContext registered in this container."
+                );
+                return;
+            }
+
+            var isNpgsql =
+                context is DbContext dbContext
+                && dbContext.Database.ProviderName?.Contains(
+                    "Npgsql",
+                    StringComparison.OrdinalIgnoreCase
+                ) == true;
+
+            foreach (var batch in logList.Chunk(500))
+            {
+                foreach (var log in batch)
+                {
+                    if (isNpgsql)
+                    {
+                        log.Timestamp =
+                            log.Timestamp.Kind == DateTimeKind.Utc
+                                ? log.Timestamp
+                                : DateTime.SpecifyKind(log.Timestamp, DateTimeKind.Utc);
+                    }
+
+                    if (log.Id == Guid.Empty)
+                        log.Id = Guid.NewGuid();
+
+                    context.AuditLogs.Add(log);
+                }
+
+                await context.SaveChangesAsync(ct);
+            }
+
+            foreach (var log in logList)
+            {
+                if (log.EventType != AuditEventTypes.Request)
+                {
+                    _ = BroadcastAuditEventAsync(log);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(
+                ex,
+                "Failed to write audit log batch ({Count} entries): {Message}",
+                logList.Count,
+                ex.Message
+            );
+        }
+    }
+
     private static IDisposable BeginAuditWriteScope(IServiceProvider sp, string operation) =>
         sp.GetService<IRlsElevationScope>()?.Begin(RlsElevationReason.AuditWrite, operation)
         ?? RlsElevationScope.BeginAmbient(RlsElevationReason.AuditWrite, operation);

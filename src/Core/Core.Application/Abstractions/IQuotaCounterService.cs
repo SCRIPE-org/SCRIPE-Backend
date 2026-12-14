@@ -167,5 +167,6 @@ public sealed record QuotaStatusSnapshot(
     int RemainingSlots,
     Guid? PoolRootTenantId = null,
     int? PoolMax = null,
-    int? PoolUsage = null
+    int? PoolUsage = null,
+    bool IsLookupFailure = false
 );
