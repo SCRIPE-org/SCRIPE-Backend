@@ -55,29 +55,6 @@ public static partial class BrandingJsonSanitizer
         "prototype",
     };
 
-    private static readonly HashSet<string> UrlKeyNames = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "url",
-        "href",
-        "src",
-        "logo",
-        "logoUrl",
-        "darkLogoUrl",
-        "lightLogoUrl",
-        "favicon",
-        "faviconUrl",
-        "backgroundImage",
-        "backgroundImageUrl",
-        "heroImage",
-        "heroImageUrl",
-        "bannerImage",
-        "bannerUrl",
-        "termsOfServiceUrl",
-        "privacyPolicyUrl",
-        "supportUrl",
-        "redirectUrl",
-    };
-
     private static readonly Regex SafeIdentifierRegex = MySafeIdentifierRegex();
     private static readonly Regex HexColorRegex = MyHexColorRegex();
     private static readonly Regex CssEscapeRegex = MyCssEscapeRegex();
@@ -98,7 +75,7 @@ public static partial class BrandingJsonSanitizer
     )]
     private static partial Regex MyHexColorRegex();
 
-    [GeneratedRegex(@"\\(?:[0-9a-fA-F]{1,6}\s?|[@a-zA-Z():;{}])", RegexOptions.Compiled)]
+    [GeneratedRegex(@"\\(?:[0-9a-fA-F]{1,6}\s?|[\s\S])?", RegexOptions.Compiled)]
     private static partial Regex MyCssEscapeRegex();
 
     [GeneratedRegex(@"/\*[\s\S]*?\*/", RegexOptions.Compiled)]

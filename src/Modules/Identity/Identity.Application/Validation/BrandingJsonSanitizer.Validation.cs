@@ -23,9 +23,9 @@ public static partial class BrandingJsonSanitizer
             return true;
         }
 
-        if (CssEscapeRegex.IsMatch(value))
+        if (value.Contains('\\', StringComparison.Ordinal) || CssEscapeRegex.IsMatch(value))
         {
-            reason = "Contains prohibited CSS escape sequences.";
+            reason = "Contains prohibited CSS escape sequences or backslashes.";
             return true;
         }
 
@@ -74,7 +74,8 @@ public static partial class BrandingJsonSanitizer
         string fieldName,
         string? propertyName,
         int depth,
-        out string? error
+        out string? error,
+        bool inTokensSection = false
     )
     {
         if (depth > MaxDepth)
@@ -113,7 +114,17 @@ public static partial class BrandingJsonSanitizer
                         return false;
                     }
 
-                    if (!ValidateElement(prop.Value, fieldName, prop.Name, depth + 1, out error))
+                    var childInTokens = inTokensSection || IsTokenContainerKey(prop.Name);
+                    if (
+                        !ValidateElement(
+                            prop.Value,
+                            fieldName,
+                            prop.Name,
+                            depth + 1,
+                            out error,
+                            childInTokens
+                        )
+                    )
                     {
                         return false;
                     }
@@ -135,7 +146,16 @@ public static partial class BrandingJsonSanitizer
                         return false;
                     }
 
-                    if (!ValidateElement(item, fieldName, propertyName, depth + 1, out error))
+                    if (
+                        !ValidateElement(
+                            item,
+                            fieldName,
+                            propertyName,
+                            depth + 1,
+                            out error,
+                            inTokensSection
+                        )
+                    )
                     {
                         return false;
                     }
@@ -150,6 +170,7 @@ public static partial class BrandingJsonSanitizer
                     fieldName,
                     propertyName,
                     element.GetString(),
+                    inTokensSection,
                     out error
                 );
 
@@ -170,6 +191,7 @@ public static partial class BrandingJsonSanitizer
         string fieldName,
         string? propertyName,
         string? value,
+        bool inTokensSection,
         out string? error
     )
     {
@@ -196,7 +218,16 @@ public static partial class BrandingJsonSanitizer
             }
         }
 
-        if (propertyName != null && IsColorOrStyleTokenKey(propertyName))
+        if (propertyName != null && IsFontFamilyKey(propertyName))
+        {
+            if (!IsValidFontFamilyValue(value))
+            {
+                error = $"{fieldName}.{propertyName} must use a governed platform font family.";
+                return false;
+            }
+        }
+
+        if (inTokensSection || (propertyName != null && IsColorOrStyleTokenKey(propertyName)))
         {
             if (value.IndexOfAny([';', '{', '}', '<', '>']) >= 0)
             {
@@ -215,22 +246,4 @@ public static partial class BrandingJsonSanitizer
         error = null;
         return true;
     }
-
-    private static bool IsUrlKey(string key) =>
-        UrlKeyNames.Contains(key)
-        || key.EndsWith("Url", StringComparison.OrdinalIgnoreCase)
-        || key.EndsWith("Href", StringComparison.OrdinalIgnoreCase)
-        || key.EndsWith("Src", StringComparison.OrdinalIgnoreCase)
-        || key.EndsWith("Image", StringComparison.OrdinalIgnoreCase)
-        || key.EndsWith("Logo", StringComparison.OrdinalIgnoreCase)
-        || key.EndsWith("Favicon", StringComparison.OrdinalIgnoreCase);
-
-    private static bool IsColorOrStyleTokenKey(string key) =>
-        key.EndsWith("Color", StringComparison.OrdinalIgnoreCase)
-        || key.EndsWith("Bg", StringComparison.OrdinalIgnoreCase)
-        || key.EndsWith("Font", StringComparison.OrdinalIgnoreCase)
-        || key.EndsWith("FontFamily", StringComparison.OrdinalIgnoreCase)
-        || key.EndsWith("Radius", StringComparison.OrdinalIgnoreCase)
-        || key.EndsWith("Shadow", StringComparison.OrdinalIgnoreCase)
-        || key.EndsWith("Gradient", StringComparison.OrdinalIgnoreCase);
 }
