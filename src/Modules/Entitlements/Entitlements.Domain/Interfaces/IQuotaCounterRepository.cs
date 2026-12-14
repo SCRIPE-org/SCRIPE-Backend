@@ -157,6 +157,15 @@ public interface IQuotaCounterRepository
     );
 
     /// <summary>
+    /// Reads multiple quota counter snapshots for <paramref name="tenantId"/> in a single query.
+    /// </summary>
+    Task<IReadOnlyDictionary<string, QuotaCounterSnapshot>?> GetQuotaStatusesAsync(
+        Guid tenantId,
+        IReadOnlyCollection<string>? resourceTypes = null,
+        CancellationToken ct = default
+    ) => Task.FromResult<IReadOnlyDictionary<string, QuotaCounterSnapshot>?>(null);
+
+    /// <summary>
     /// Ensures a quota counter row exists for <paramref name="tenantId"/> and <paramref name="resourceType"/>,
     /// updating <c>Max</c> to <paramref name="maxLimit"/> without erasing existing usage or active reservations,
     /// and initializing <c>Used</c> from <paramref name="currentUsed"/> when newly inserted or still zero.

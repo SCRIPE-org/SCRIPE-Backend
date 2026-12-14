@@ -360,6 +360,56 @@ public sealed partial class QuotaCounterService : IQuotaCounterService
         }
     }
 
+    public async Task<IReadOnlyDictionary<
+        string,
+        QuotaStatusSnapshot
+    >?> GetQuotaStatusesByTenantAsync(
+        Guid tenantId,
+        IReadOnlyCollection<string>? resourceTypes = null,
+        CancellationToken ct = default
+    )
+    {
+        try
+        {
+            using var scope = _serviceProvider.CreateScope();
+            var repo = scope.ServiceProvider.GetRequiredService<IQuotaCounterRepository>();
+            var snapshots = await repo.GetQuotaStatusesAsync(tenantId, resourceTypes, ct);
+            if (snapshots is null)
+            {
+                return null;
+            }
+
+            var mapped = new Dictionary<string, QuotaStatusSnapshot>(
+                snapshots.Count,
+                StringComparer.OrdinalIgnoreCase
+            );
+            foreach (var (key, snap) in snapshots)
+            {
+                mapped[key] = new QuotaStatusSnapshot(
+                    snap.IsEnforced,
+                    snap.Used,
+                    snap.Reserved,
+                    snap.MaxLimit,
+                    snap.RemainingSlots,
+                    snap.PoolRootTenantId,
+                    snap.PoolMax,
+                    snap.PoolUsage
+                );
+            }
+
+            return mapped;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(
+                ex,
+                "Error reading batched quota statuses for tenant {TenantId}",
+                tenantId
+            );
+            return null;
+        }
+    }
+
     public async Task EnsureCounterAsync(
         Guid tenantId,
         string resourceType,

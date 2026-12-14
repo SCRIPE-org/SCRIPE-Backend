@@ -122,6 +122,16 @@ public interface IQuotaCounterService
     );
 
     /// <summary>
+    /// Reads multiple persisted quota counter snapshots for <paramref name="tenantId"/> in a single
+    /// batched store query. Returns <c>null</c> only for legacy test doubles that do not implement batching.
+    /// </summary>
+    Task<IReadOnlyDictionary<string, QuotaStatusSnapshot>?> GetQuotaStatusesByTenantAsync(
+        Guid tenantId,
+        IReadOnlyCollection<string>? resourceTypes = null,
+        CancellationToken ct = default
+    ) => Task.FromResult<IReadOnlyDictionary<string, QuotaStatusSnapshot>?>(null);
+
+    /// <summary>
     /// Ensures a quota counter row exists for <paramref name="tenantId"/> and <paramref name="resourceType"/>,
     /// synchronizing <c>Max</c> to <paramref name="maxLimit"/> without erasing existing usage or active
     /// reservations, and initializing <c>Used</c> from <paramref name="currentUsed"/> when created or zero.
