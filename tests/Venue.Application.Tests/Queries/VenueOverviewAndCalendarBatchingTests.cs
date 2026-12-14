@@ -5,8 +5,10 @@ using NSubstitute;
 using Venue.Application.Authorization;
 using Venue.Application.Queries;
 using Venue.Application.Tests.Authorization;
+using Venue.Application.Tests.Persistence;
 using Venue.Domain.Entities;
 using Venue.Domain.Interfaces;
+using Venue.Infrastructure.Services;
 
 namespace Venue.Application.Tests.Queries;
 
@@ -322,6 +324,19 @@ public sealed class VenueOverviewAndCalendarBatchingTests
         result.IsSuccess.Should().BeTrue();
         result.Value.Resources.Should().HaveCount(9);
 
+        await reservationsRepo
+            .Received(1)
+            .GetOperationsCalendarAllocationsAsync(
+                Arg.Is<IReadOnlyCollection<Guid>>(arg =>
+                    arg.Count == 9 && allowedIds.All(id => arg.Contains(id))
+                ),
+                Arg.Any<DateTime>(),
+                Arg.Any<DateTime>(),
+                Arg.Any<DateTime>(),
+                500,
+                Arg.Any<CancellationToken>()
+            );
+
         await profileReader
             .Received(1)
             .GetOperationalScopeTargetsAsync(
@@ -346,5 +361,133 @@ public sealed class VenueOverviewAndCalendarBatchingTests
                 Arg.Any<OperationalScopeTarget>(),
                 Arg.Any<CancellationToken>()
             );
+    }
+
+    [Fact]
+    public async Task FacilityResourceProfileReader_GetOperationalScopeTargets_ExcludesSoftDeletedHierarchyRows()
+    {
+        var tenantId = Guid.NewGuid();
+        var siteId = Guid.NewGuid();
+        await using var harness = new ReservationRepositoryTestHarness();
+        await using var ctx = harness.CreateContext(tenantId);
+
+        var liveVenue = new VenueProfile
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            SiteId = siteId,
+            Name = "Live Venue",
+            Code = "LV",
+            IsActive = true,
+        };
+        var deletedVenue = new VenueProfile
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            SiteId = siteId,
+            Name = "Deleted Venue",
+            Code = "DV",
+            IsActive = true,
+            IsDeleted = true,
+        };
+        ctx.VenueProfiles.AddRange(liveVenue, deletedVenue);
+
+        var liveFacility = new Facility
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            VenueProfileId = liveVenue.Id,
+            Name = "Live Facility",
+            Code = "LF",
+            IsActive = true,
+        };
+        var deletedFacility = new Facility
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            VenueProfileId = liveVenue.Id,
+            Name = "Deleted Facility",
+            Code = "DF",
+            IsActive = true,
+            IsDeleted = true,
+        };
+        var facilityUnderDeletedVenue = new Facility
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            VenueProfileId = deletedVenue.Id,
+            Name = "Facility In Deleted Venue",
+            Code = "FDV",
+            IsActive = true,
+        };
+        ctx.Facilities.AddRange(liveFacility, deletedFacility, facilityUnderDeletedVenue);
+
+        var liveProfile = new FacilityResourceProfile
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            FacilityId = liveFacility.Id,
+            Name = "Live Court Profile",
+            Code = "LCP",
+            IsActive = true,
+        };
+        var deletedProfile = new FacilityResourceProfile
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            FacilityId = liveFacility.Id,
+            Name = "Deleted Profile",
+            Code = "DCP",
+            IsActive = true,
+            IsDeleted = true,
+        };
+        var profileInDeletedFacility = new FacilityResourceProfile
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            FacilityId = deletedFacility.Id,
+            Name = "Profile In Deleted Facility",
+            Code = "PDF",
+            IsActive = true,
+        };
+        var profileInDeletedVenue = new FacilityResourceProfile
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            FacilityId = facilityUnderDeletedVenue.Id,
+            Name = "Profile In Deleted Venue",
+            Code = "PDV",
+            IsActive = true,
+        };
+        ctx.FacilityResourceProfiles.AddRange(
+            liveProfile,
+            deletedProfile,
+            profileInDeletedFacility,
+            profileInDeletedVenue
+        );
+        await ctx.SaveChangesAsync();
+
+        var reader = new FacilityResourceProfileReader(
+            Substitute.For<IFacilityResourceProfileRepository>(),
+            Substitute.For<IFacilityRepository>(),
+            Substitute.For<IVenueProfileRepository>(),
+            ctx
+        );
+
+        var targets = await reader.GetOperationalScopeTargetsAsync(
+            tenantId,
+            [
+                liveProfile.Id,
+                deletedProfile.Id,
+                profileInDeletedFacility.Id,
+                profileInDeletedVenue.Id,
+            ],
+            CancellationToken.None
+        );
+
+        targets.Should().ContainSingle();
+        targets[0].FacilityResourceProfileId.Should().Be(liveProfile.Id);
+        targets[0].FacilityId.Should().Be(liveFacility.Id);
+        targets[0].SiteId.Should().Be(siteId);
     }
 }
