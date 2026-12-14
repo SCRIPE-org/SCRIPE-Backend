@@ -2,6 +2,8 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Core.Application.RowLevelSecurity;
+using Core.Domain.RowLevelSecurity;
 using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
 
@@ -123,6 +125,7 @@ public sealed class GetFieldVersionsQueryHandler
     private readonly IIdEncryptionService _enc;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
+    private readonly IRlsElevationScope? _rlsElevation;
 
     public GetFieldVersionsQueryHandler(
         ICustomFieldRepository fields,
@@ -132,7 +135,8 @@ public sealed class GetFieldVersionsQueryHandler
         IFieldVisibilityRuleRepository rules,
         IIdEncryptionService enc,
         ICurrentUser currentUser,
-        ILocalizer localizer
+        ILocalizer localizer,
+        IRlsElevationScope? rlsElevation = null
     )
     {
         _fields = fields;
@@ -143,6 +147,7 @@ public sealed class GetFieldVersionsQueryHandler
         _enc = enc;
         _currentUser = currentUser;
         _l = localizer;
+        _rlsElevation = rlsElevation;
     }
 
     public async Task<Result<FieldVersionsResponse>> Handle(
@@ -218,6 +223,18 @@ public sealed class GetFieldVersionsQueryHandler
         // the same bulk-load discipline IFieldVersionRepository's own doc comment insists on for the
         // value save path, and a chain is unbounded in length.
         var options = await _options.GetByVersionIdsAsync(versionIds, ct);
+        using var rlsScope =
+            field.TenantId is null
+            && !_currentUser.TenantId.HasValue
+            && (
+                _currentUser.IsSystemProtectedAdmin
+                || (_currentUser.IsSuperAdmin && _currentUser.ClaimTenantId is null)
+            )
+                ? _rlsElevation?.Begin(
+                    RlsElevationReason.PlatformCrossTenant,
+                    "CustomFields.GetFieldVersions.CountRules"
+                )
+                : null;
         var rules = await _rules.GetByVersionIdsIgnoringTenantAsync(versionIds, ct);
 
         var optionCounts = options

@@ -2,7 +2,9 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Core.Application.RowLevelSecurity;
 using Core.Domain.Abstractions;
+using Core.Domain.RowLevelSecurity;
 using CustomFields.Application.Abstractions;
 using CustomFields.Application.Services;
 using CustomFields.Domain.Interfaces;
@@ -38,6 +40,7 @@ public sealed class DeleteCustomFieldCommandHandler
     private readonly ICurrentUser _currentUser;
     private readonly IFieldUsageProbe _usage;
     private readonly ILocalizer _l;
+    private readonly IRlsElevationScope? _rlsElevation;
 
     public DeleteCustomFieldCommandHandler(
         ICustomFieldRepository repository,
@@ -46,7 +49,8 @@ public sealed class DeleteCustomFieldCommandHandler
         ICustomFieldsUnitOfWork unitOfWork,
         ICurrentUser currentUser,
         IFieldUsageProbe usage,
-        ILocalizer localizer
+        ILocalizer localizer,
+        IRlsElevationScope? rlsElevation = null
     )
     {
         _repository = repository;
@@ -56,6 +60,7 @@ public sealed class DeleteCustomFieldCommandHandler
         _currentUser = currentUser;
         _usage = usage;
         _l = localizer;
+        _rlsElevation = rlsElevation;
     }
 
     public async Task<Result> Handle(DeleteCustomFieldCommand request, CancellationToken ct)
@@ -118,6 +123,19 @@ public sealed class DeleteCustomFieldCommandHandler
             // because a platform field's VALUES belong to tenants -- a caller-scoped count would
             // return roughly zero while thousands of rows exist, and the gate would wave through the
             // most destructive delete the product offers.
+            using var rlsScope =
+                entity.TenantId is null
+                && !_currentUser.TenantId.HasValue
+                && (
+                    _currentUser.IsSystemProtectedAdmin
+                    || (_currentUser.IsSuperAdmin && _currentUser.ClaimTenantId is null)
+                )
+                    ? _rlsElevation?.Begin(
+                        RlsElevationReason.PlatformCrossTenant,
+                        "CustomFields.DeleteCustomField.UsageProbe"
+                    )
+                    : null;
+
             var snapshot = entity.TenantId is null
                 ? await _usage.ProbePlatformWideAsync(entity, ct)
                 : await _usage.ProbeCallerScopedAsync(entity, ct);

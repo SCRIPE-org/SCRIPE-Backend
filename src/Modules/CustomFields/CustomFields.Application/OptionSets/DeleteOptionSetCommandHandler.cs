@@ -2,6 +2,8 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Core.Application.RowLevelSecurity;
+using Core.Domain.RowLevelSecurity;
 using CustomFields.Application.Abstractions;
 using CustomFields.Domain.Interfaces;
 
@@ -34,6 +36,7 @@ public sealed class DeleteOptionSetCommandHandler : IRequestHandler<DeleteOption
     private readonly ICustomFieldsUnitOfWork _uow;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
+    private readonly IRlsElevationScope? _rlsElevation;
 
     public DeleteOptionSetCommandHandler(
         IOptionSetRepository sets,
@@ -41,7 +44,8 @@ public sealed class DeleteOptionSetCommandHandler : IRequestHandler<DeleteOption
         IIdEncryptionService idEncryption,
         ICustomFieldsUnitOfWork unitOfWork,
         ICurrentUser currentUser,
-        ILocalizer localizer
+        ILocalizer localizer,
+        IRlsElevationScope? rlsElevation = null
     )
     {
         _sets = sets;
@@ -50,6 +54,7 @@ public sealed class DeleteOptionSetCommandHandler : IRequestHandler<DeleteOption
         _uow = unitOfWork;
         _currentUser = currentUser;
         _l = localizer;
+        _rlsElevation = rlsElevation;
     }
 
     public async Task<Result> Handle(DeleteOptionSetCommand request, CancellationToken ct)
@@ -89,6 +94,19 @@ public sealed class DeleteOptionSetCommandHandler : IRequestHandler<DeleteOption
         {
             return OptionSetRefusals.SystemManaged(set, _l);
         }
+
+        using var rlsScope =
+            set.TenantId is null
+            && !_currentUser.TenantId.HasValue
+            && (
+                _currentUser.IsSystemProtectedAdmin
+                || (_currentUser.IsSuperAdmin && _currentUser.ClaimTenantId is null)
+            )
+                ? _rlsElevation?.Begin(
+                    RlsElevationReason.PlatformCrossTenant,
+                    "CustomFields.DeleteOptionSet.CountBoundVersions"
+                )
+                : null;
 
         var boundFields = await _versions.CountBoundFieldVersionsIgnoringTenantAsync(set.Id, ct);
         if (boundFields > 0)

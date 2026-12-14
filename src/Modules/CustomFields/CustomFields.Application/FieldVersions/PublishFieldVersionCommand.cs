@@ -4,6 +4,8 @@ using Core.Application.Caching;
 using Core.Application.Common;
 using Core.Application.Idempotency;
 using Core.Application.Localization;
+using Core.Application.RowLevelSecurity;
+using Core.Domain.RowLevelSecurity;
 using CustomFields.Application.Abstractions;
 using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
@@ -95,6 +97,7 @@ public sealed class PublishFieldVersionCommandHandler
     private readonly IDateTimeProvider _clock;
     private readonly ILogger<PublishFieldVersionCommandHandler> _logger;
     private readonly ILocalizer _l;
+    private readonly IRlsElevationScope? _rlsElevation;
 
     public PublishFieldVersionCommandHandler(
         ICustomFieldRepository fields,
@@ -106,7 +109,8 @@ public sealed class PublishFieldVersionCommandHandler
         ICurrentUser currentUser,
         IDateTimeProvider clock,
         ILogger<PublishFieldVersionCommandHandler> logger,
-        ILocalizer localizer
+        ILocalizer localizer,
+        IRlsElevationScope? rlsElevation = null
     )
     {
         _fields = fields;
@@ -119,6 +123,7 @@ public sealed class PublishFieldVersionCommandHandler
         _clock = clock;
         _logger = logger;
         _l = localizer;
+        _rlsElevation = rlsElevation;
     }
 
     public async Task<Result<PublishFieldVersionResult>> Handle(
@@ -172,6 +177,18 @@ public sealed class PublishFieldVersionCommandHandler
             .FirstOrDefault();
 
         // â”€â”€ The rule-enforcement backstop. Cross-tenant on BOTH sides, or the comparison is a lie. â”€â”€
+        using var rlsScope =
+            field.TenantId is null
+            && !_currentUser.TenantId.HasValue
+            && (
+                _currentUser.IsSystemProtectedAdmin
+                || (_currentUser.IsSuperAdmin && _currentUser.ClaimTenantId is null)
+            )
+                ? _rlsElevation?.Begin(
+                    RlsElevationReason.PlatformCrossTenant,
+                    "CustomFields.PublishFieldVersion.CheckRules"
+                )
+                : null;
         var draftRules = await _rules.GetByVersionIdsIgnoringTenantAsync([draft.Id], ct);
 
         if (incumbent is not null)

@@ -4,6 +4,8 @@ using Core.Application.Caching;
 using Core.Application.Common;
 using Core.Application.Idempotency;
 using Core.Application.Localization;
+using Core.Application.RowLevelSecurity;
+using Core.Domain.RowLevelSecurity;
 using CustomFields.Application.Abstractions;
 using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
@@ -84,6 +86,7 @@ public sealed partial class RollbackFieldTypeChangeCommandHandler
     private readonly ICustomFieldsUnitOfWork _uow;
     private readonly ICurrentUser _currentUser;
     private readonly ILogger<RollbackFieldTypeChangeCommandHandler> _logger;
+    private readonly IRlsElevationScope? _rlsElevation;
 
     public RollbackFieldTypeChangeCommandHandler(
         IFieldValueSnapshotRepository snapshots,
@@ -93,7 +96,8 @@ public sealed partial class RollbackFieldTypeChangeCommandHandler
         IFieldVersionRepository versions,
         ICustomFieldsUnitOfWork uow,
         ICurrentUser currentUser,
-        ILogger<RollbackFieldTypeChangeCommandHandler> logger
+        ILogger<RollbackFieldTypeChangeCommandHandler> logger,
+        IRlsElevationScope? rlsElevation = null
     )
     {
         _snapshots = snapshots;
@@ -104,6 +108,7 @@ public sealed partial class RollbackFieldTypeChangeCommandHandler
         _uow = uow;
         _currentUser = currentUser;
         _logger = logger;
+        _rlsElevation = rlsElevation;
     }
 
     public async Task<Result<RollbackFieldTypeChangeResult>> Handle(
@@ -118,6 +123,18 @@ public sealed partial class RollbackFieldTypeChangeCommandHandler
                 "Rolling back a field type change requires a Super Admin."
             );
         }
+
+        using var rlsScope =
+            !_currentUser.TenantId.HasValue
+            && (
+                _currentUser.IsSystemProtectedAdmin
+                || (_currentUser.IsSuperAdmin && _currentUser.ClaimTenantId is null)
+            )
+                ? _rlsElevation?.Begin(
+                    RlsElevationReason.PlatformCrossTenant,
+                    "CustomFields.RollbackFieldTypeChange"
+                )
+                : null;
 
         // Cross-tenant by necessity: this command runs with no tenant context, so reading through the
         // ambient filter would return only null-tenant snapshots and "restore" nothing for every real
