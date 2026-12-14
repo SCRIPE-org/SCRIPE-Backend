@@ -115,4 +115,14 @@ public interface IBranchRepository : IRepository<Branch, Guid>
     /// child would otherwise be silently orphaned. Used to reject the delete instead.
     /// </summary>
     Task<bool> HasChildrenAsync(Guid branchId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Batch-loads active and inactive non-deleted branches for a single tenant.
+    /// Returns <see langword="null"/> only on default/unconfigured test doubles.
+    /// </summary>
+    Task<IReadOnlyList<Branch>?> GetByIdsAsync(
+        Guid tenantId,
+        IEnumerable<Guid> branchIds,
+        CancellationToken ct = default
+    ) => Task.FromResult<IReadOnlyList<Branch>?>(null);
 }

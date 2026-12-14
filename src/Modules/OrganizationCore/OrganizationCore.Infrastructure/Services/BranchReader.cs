@@ -39,4 +39,42 @@ public sealed class BranchReader : IBranchReader
             branch.TimeZone
         );
     }
+
+    public async Task<IReadOnlyDictionary<Guid, BranchSummary>> GetByIdsAsync(
+        Guid tenantId,
+        IEnumerable<Guid> branchIds,
+        CancellationToken ct = default
+    )
+    {
+        var map = new Dictionary<Guid, BranchSummary>();
+        if (branchIds is null || tenantId == Guid.Empty)
+        {
+            return map;
+        }
+
+        var branches = await _repository.GetByIdsAsync(tenantId, branchIds, ct);
+        if (branches is null)
+        {
+            return map;
+        }
+
+        foreach (var branch in branches)
+        {
+            if (branch.IsDeleted || branch.TenantId != tenantId)
+            {
+                continue;
+            }
+
+            map[branch.Id] = new BranchSummary(
+                branch.Id,
+                tenantId,
+                branch.Name,
+                null,
+                branch.IsActive,
+                branch.TimeZone
+            );
+        }
+
+        return map;
+    }
 }
