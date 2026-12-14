@@ -2,6 +2,8 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Core.Application.RowLevelSecurity;
+using Core.Domain.RowLevelSecurity;
 using CustomFields.Application.Abstractions;
 using CustomFields.Application.ValueTypes;
 using CustomFields.Domain.Entities;
@@ -28,6 +30,7 @@ public sealed class ReconcileEntityFieldValuesQueryHandler
     private readonly IEntityTypeRegistry _entityTypes;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
+    private readonly IRlsElevationScope? _rlsElevation;
 
     private readonly ReconciliationComparisonEngine _comparisonEngine;
     private readonly ReconciliationVerdictEvaluator _verdictEvaluator;
@@ -41,7 +44,8 @@ public sealed class ReconcileEntityFieldValuesQueryHandler
         IValueTypeHandlerRegistry registry,
         IEntityTypeRegistry entityTypes,
         ICurrentUser currentUser,
-        ILocalizer localizer
+        ILocalizer localizer,
+        IRlsElevationScope? rlsElevation = null
     )
     {
         _customFieldValues = customFieldValues;
@@ -52,6 +56,7 @@ public sealed class ReconcileEntityFieldValuesQueryHandler
         _entityTypes = entityTypes;
         _currentUser = currentUser;
         _l = localizer;
+        _rlsElevation = rlsElevation;
 
         _comparisonEngine = new ReconciliationComparisonEngine(registry);
         _verdictEvaluator = new ReconciliationVerdictEvaluator();
@@ -74,6 +79,11 @@ public sealed class ReconcileEntityFieldValuesQueryHandler
                 _l["customFields.backfill.forbiddenNotSuperAdmin"]
             );
         }
+
+        using var rlsScope = _rlsElevation?.Begin(
+            RlsElevationReason.PlatformCrossTenant,
+            "CustomFields.ReconcileEntityFieldValues"
+        );
 
         if (
             request.EntityTypeKey is { } requestedEntityTypeKey

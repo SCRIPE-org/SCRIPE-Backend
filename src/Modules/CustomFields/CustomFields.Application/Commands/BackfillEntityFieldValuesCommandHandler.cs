@@ -2,6 +2,8 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Core.Application.RowLevelSecurity;
+using Core.Domain.RowLevelSecurity;
 using CustomFields.Application.Abstractions;
 using CustomFields.Application.ValueTypes;
 using CustomFields.Domain.Entities;
@@ -64,6 +66,7 @@ public sealed partial class BackfillEntityFieldValuesCommandHandler
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly ILogger<BackfillEntityFieldValuesCommandHandler> _logger;
     private readonly ILocalizer _l;
+    private readonly IRlsElevationScope? _rlsElevation;
 
     public BackfillEntityFieldValuesCommandHandler(
         ICustomFieldValueRepository customFieldValues,
@@ -75,7 +78,8 @@ public sealed partial class BackfillEntityFieldValuesCommandHandler
         ICurrentUser currentUser,
         IServiceScopeFactory scopeFactory,
         ILogger<BackfillEntityFieldValuesCommandHandler> logger,
-        ILocalizer localizer
+        ILocalizer localizer,
+        IRlsElevationScope? rlsElevation = null
     )
     {
         _customFieldValues = customFieldValues;
@@ -88,6 +92,7 @@ public sealed partial class BackfillEntityFieldValuesCommandHandler
         _scopeFactory = scopeFactory;
         _logger = logger;
         _l = localizer;
+        _rlsElevation = rlsElevation;
     }
 
     public async Task<Result<BackfillEntityFieldValuesResult>> Handle(
@@ -111,6 +116,11 @@ public sealed partial class BackfillEntityFieldValuesCommandHandler
                 _l["customFields.backfill.forbiddenNotSuperAdmin"]
             );
         }
+
+        using var rlsScope = _rlsElevation?.Begin(
+            RlsElevationReason.PlatformCrossTenant,
+            "CustomFields.BackfillEntityFieldValues"
+        );
 
         // Cross-tenant historical read: soft-deleted CustomFieldValue rows are excluded by the
         // repository while bypassing the tenant query filter across all historical records.
