@@ -764,4 +764,213 @@ public sealed class RoleGraphAndSecurityPolicyCachingTests : IDisposable
             .Received(2)
             .GetActiveVerifiedByDomainAsync("portal.clubcustom.org", Arg.Any<CancellationToken>());
     }
+
+    [Fact]
+    public async Task SecurityPolicyService_ParentOnlyPrefixEviction_ImmediatelyTightensInheritingChildPolicy()
+    {
+        var parentId = Guid.NewGuid();
+        var childId = Guid.NewGuid();
+        var tenantRepo = Substitute.For<ITenantRepository>();
+        var featureChecker = Substitute.For<IFeatureChecker>();
+        featureChecker
+            .IsEnabledAsync(childId, "Identity.2FA.Enabled", Arg.Any<CancellationToken>())
+            .Returns(true);
+
+        var parentSettings = new TenantSettings
+        {
+            TenantId = parentId,
+            PasswordMinLength = 8,
+            LoginLockoutThreshold = 10,
+            Require2FA = false,
+        };
+
+        tenantRepo
+            .GetByIdWithSettingsReadOnlyAsync(childId, Arg.Any<CancellationToken>())
+            .Returns(
+                new Tenant
+                {
+                    Id = childId,
+                    Name = "Child Club",
+                    Code = "CHILD2",
+                    ParentTenantId = parentId,
+                    Settings = null,
+                }
+            );
+        tenantRepo
+            .GetByIdWithSettingsReadOnlyAsync(parentId, Arg.Any<CancellationToken>())
+            .Returns(
+                new Tenant
+                {
+                    Id = parentId,
+                    Name = "Parent Org",
+                    Code = "PARENT2",
+                    Settings = parentSettings,
+                }
+            );
+
+        var sut = new SecurityPolicyService(
+            tenantRepo,
+            featureChecker,
+            Microsoft.Extensions.Options.Options.Create(new SecurityOptions()),
+            Microsoft.Extensions.Options.Options.Create(new JwtOptions()),
+            Microsoft.Extensions.Options.Options.Create(new VerificationSettings()),
+            NullLogger<SecurityPolicyService>.Instance,
+            cacheService: _cacheService
+        );
+
+        var initial = await sut.GetEffectivePolicyAsync(childId);
+        initial.Password.MinLength.Should().Be(8);
+        initial.Lockout.MaxAttempts.Should().Be(10);
+        initial.Mfa.Require2FA.Should().BeFalse();
+
+        // Simulate self-service or rollback CachingBehavior eviction strictly under t={parentId}:TenantSettings:
+        // WITHOUT publishing TenantSettingsChangedEvent or evicting t={childId}:TenantSettings:.
+        parentSettings.PasswordMinLength = 14;
+        parentSettings.LoginLockoutThreshold = 3;
+        parentSettings.Require2FA = true;
+        await _cacheService.RemoveByPrefixAsync(
+            TenantCacheScope.BuildScopedPrefix(parentId, "TenantSettings:")
+        );
+
+        (
+            await _cacheService.ExistsAsync(
+                SecurityPolicyService.BuildTenantSettingsNodeCacheKey(childId)
+            )
+        )
+            .Should()
+            .BeTrue();
+
+        var tightened = await sut.GetEffectivePolicyAsync(childId);
+        tightened.Password.MinLength.Should().Be(14);
+        tightened.Lockout.MaxAttempts.Should().Be(3);
+        tightened.Mfa.Require2FA.Should().BeTrue();
+
+        // Child node stayed cached (1 DB hit); only parent node was re-read (2 DB hits).
+        await tenantRepo
+            .Received(1)
+            .GetByIdWithSettingsReadOnlyAsync(childId, Arg.Any<CancellationToken>());
+        await tenantRepo
+            .Received(2)
+            .GetByIdWithSettingsReadOnlyAsync(parentId, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task UpdateTenantCommandHandler_PlatformAdminContext_EvictsScopedTenantSettingsAndDescendants()
+    {
+        var parentId = Guid.NewGuid();
+        var childId = Guid.NewGuid();
+        var otherTenantId = Guid.NewGuid();
+
+        await _cacheService.SetAsync(
+            TenantCacheScope.BuildScopedPrefix(parentId, "Tenant:Detail"),
+            "parent"
+        );
+        await _cacheService.SetAsync(
+            SecurityPolicyService.BuildTenantSettingsNodeCacheKey(parentId),
+            new SecurityPolicyService.CachedTenantSettingsNode(
+                null,
+                SecurityPolicyService.CachedEffectiveSecuritySettings.Empty
+            )
+        );
+        await _cacheService.SetAsync(
+            TenantCacheScope.BuildScopedPrefix(childId, "Tenant:Detail"),
+            "child"
+        );
+        await _cacheService.SetAsync(
+            SecurityPolicyService.BuildTenantSettingsNodeCacheKey(childId),
+            new SecurityPolicyService.CachedTenantSettingsNode(
+                parentId,
+                SecurityPolicyService.CachedEffectiveSecuritySettings.Empty
+            )
+        );
+        await _cacheService.SetAsync(
+            SecurityPolicyService.BuildTenantSettingsNodeCacheKey(otherTenantId),
+            new SecurityPolicyService.CachedTenantSettingsNode(
+                null,
+                SecurityPolicyService.CachedEffectiveSecuritySettings.Empty
+            )
+        );
+
+        var tenantRepo = Substitute.For<ITenantRepository>();
+        var ids = Substitute.For<IIdEncryptionService>();
+        var uow = Substitute.For<IIdentityUnitOfWork>();
+        var scopeSvc = Substitute.For<IDataScopeService>();
+        var permCache = Substitute.For<IAdminPermissionCache>();
+        var currentUser = Substitute.For<ICurrentUser>();
+        var localizer = Substitute.For<ILocalizer>();
+        localizer[Arg.Any<string>()].Returns(ci => ci.Arg<string>());
+
+        ids.TryDecrypt("enc-parent").Returns(parentId);
+        // Platform admin context: EffectiveTenantId == null (CachingBehavior cannot scope)
+        currentUser.EffectiveTenantId.Returns((Guid?)null);
+        currentUser.IncludeChildTenants.Returns(false);
+        currentUser.HasPermission("tenants.update").Returns(true);
+        currentUser.CanAccessTenant(parentId).Returns(true);
+        scopeSvc
+            .GetAccessibleTenantIdsAsync("tenants.update", Arg.Any<CancellationToken>())
+            .Returns((IReadOnlyList<Guid>?)null);
+
+        var parentTenant = new Tenant
+        {
+            Id = parentId,
+            Name = "Parent Old",
+            Code = "PAR",
+            IsActive = true,
+        };
+        tenantRepo.GetByIdAsync(parentId, Arg.Any<CancellationToken>()).Returns(parentTenant);
+        tenantRepo.GetDescendantIdsAsync(parentId, Arg.Any<CancellationToken>()).Returns([childId]);
+
+        var handler = new UpdateTenantCommandHandler(
+            tenantRepo,
+            ids,
+            uow,
+            scopeSvc,
+            permCache,
+            currentUser,
+            localizer,
+            cacheService: _cacheService
+        );
+
+        var result = await handler.Handle(
+            new UpdateTenantCommand("enc-parent", "Parent Updated", null, null, true),
+            CancellationToken.None
+        );
+
+        result.IsSuccess.Should().BeTrue();
+        (
+            await _cacheService.ExistsAsync(
+                TenantCacheScope.BuildScopedPrefix(parentId, "Tenant:Detail")
+            )
+        )
+            .Should()
+            .BeFalse();
+        (
+            await _cacheService.ExistsAsync(
+                SecurityPolicyService.BuildTenantSettingsNodeCacheKey(parentId)
+            )
+        )
+            .Should()
+            .BeFalse();
+        (
+            await _cacheService.ExistsAsync(
+                TenantCacheScope.BuildScopedPrefix(childId, "Tenant:Detail")
+            )
+        )
+            .Should()
+            .BeFalse();
+        (
+            await _cacheService.ExistsAsync(
+                SecurityPolicyService.BuildTenantSettingsNodeCacheKey(childId)
+            )
+        )
+            .Should()
+            .BeFalse();
+        (
+            await _cacheService.ExistsAsync(
+                SecurityPolicyService.BuildTenantSettingsNodeCacheKey(otherTenantId)
+            )
+        )
+            .Should()
+            .BeTrue();
+    }
 }

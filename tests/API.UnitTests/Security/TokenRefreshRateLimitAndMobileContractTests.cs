@@ -33,7 +33,8 @@ public sealed class TokenRefreshRateLimitAndMobileContractTests
     private static async Task<(WebApplication App, HttpClient Client)> StartAuthRefreshHostAsync(
         ISender mediator,
         int natLimit,
-        int perTokenLimit
+        int perTokenLimit,
+        bool includeCookieAuth = true
     )
     {
         var builder = WebApplication.CreateBuilder(
@@ -87,7 +88,24 @@ public sealed class TokenRefreshRateLimitAndMobileContractTests
 
         var app = builder.Build();
         app.UseForwardedHeadersConfiguration();
-        app.UseCookieAuth();
+        if (includeCookieAuth)
+        {
+            app.UseCookieAuth();
+        }
+        else
+        {
+            app.Use(
+                async (ctx, next) =>
+                {
+                    if (ctx.Request.Headers.ContainsKey("X-Test-Simulate-Cookie-Consumed"))
+                    {
+                        ctx.Items[CookieAuthMiddleware.CookieConsumedContextKey] = true;
+                    }
+
+                    await next();
+                }
+            );
+        }
         app.UseRateLimitingConfiguration(builder.Configuration);
         app.MapControllers();
 
@@ -339,6 +357,163 @@ public sealed class TokenRefreshRateLimitAndMobileContractTests
         {
             client.Dispose();
             await app.DisposeAsync();
+        }
+    }
+
+    [Fact]
+    public async Task CookieBodyDualTokenSmuggling_IsRejectedWith400_AndNeverBypassesPerTokenLimit()
+    {
+        var mediator = Substitute.For<ISender>();
+        mediator
+            .Send(Arg.Any<RefreshTokenCommand>(), Arg.Any<CancellationToken>())
+            .Returns(
+                Result.Success(
+                    new TokenResponse("jwt-ok", "rt-next", DateTime.UtcNow.AddMinutes(30))
+                )
+            );
+
+        // 1. Full pipeline (CookieAuthMiddleware + RateLimiting): decoy cookie + victim JSON body
+        //    (including case-variant RefreshToken) is rejected immediately with 400 and never hits mediator.
+        var (fullApp, fullClient) = await StartAuthRefreshHostAsync(
+            mediator,
+            natLimit: 120,
+            perTokenLimit: 2,
+            includeCookieAuth: true
+        );
+        try
+        {
+            const string attackerIp = "198.51.100.91";
+            for (var i = 0; i < 4; i++)
+            {
+                using var smuggleReq = new HttpRequestMessage(
+                    HttpMethod.Post,
+                    "/api/v1/auth/user/refresh"
+                );
+                smuggleReq.Headers.Add("X-Forwarded-For", attackerIp);
+                smuggleReq.Headers.Add("Cookie", $"scripe_refresh_token=decoy-cookie-{i}");
+                smuggleReq.Content = new StringContent(
+                    i % 2 == 0
+                        ? """{"refreshToken":"victim-target-token"}"""
+                        : """{"REFRESHTOKEN":"victim-target-token"}""",
+                    System.Text.Encoding.UTF8,
+                    "application/json"
+                );
+                var resp = await fullClient.SendAsync(smuggleReq);
+                resp.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+                var err = JsonDocument.Parse(await resp.Content.ReadAsStringAsync());
+                err.RootElement.GetProperty("errorCode")
+                    .GetString()
+                    .Should()
+                    .Be(ErrorCodes.ValidationFailed);
+            }
+
+            await mediator
+                .Received(0)
+                .Send(Arg.Any<RefreshTokenCommand>(), Arg.Any<CancellationToken>());
+
+            // Legitimate identical cookie + body value still uses cookie/per-token limit cleanly
+            for (var i = 0; i < 2; i++)
+            {
+                using var sameReq = new HttpRequestMessage(
+                    HttpMethod.Post,
+                    "/api/v1/auth/user/refresh"
+                );
+                sameReq.Headers.Add("X-Forwarded-For", attackerIp);
+                sameReq.Headers.Add("Cookie", "scripe_refresh_token=matching-token");
+                sameReq.Content = JsonContent.Create(new { refreshToken = "matching-token" });
+                (await fullClient.SendAsync(sameReq)).StatusCode.Should().Be(HttpStatusCode.OK);
+            }
+
+            using var sameLimited = new HttpRequestMessage(
+                HttpMethod.Post,
+                "/api/v1/auth/user/refresh"
+            );
+            sameLimited.Headers.Add("X-Forwarded-For", attackerIp);
+            sameLimited.Headers.Add("Cookie", "scripe_refresh_token=matching-token");
+            sameLimited.Content = JsonContent.Create(new { refreshToken = "matching-token" });
+            (await fullClient.SendAsync(sameLimited))
+                .StatusCode.Should()
+                .Be(HttpStatusCode.TooManyRequests);
+        }
+        finally
+        {
+            fullClient.Dispose();
+            await fullApp.DisposeAsync();
+        }
+
+        // 2. Controller defense-in-depth without CookieAuthMiddleware:
+        //    (a) mismatched cookie + body still returns 400 VALIDATION_ERROR;
+        //    (b) pre-marked CookieConsumedContextKey with no recognized matching cookie STILL throttles
+        //        the body token at perTokenLimit=2 (429 RATE_LIMIT_EXCEEDED).
+        mediator.ClearReceivedCalls();
+        var (ctrlApp, ctrlClient) = await StartAuthRefreshHostAsync(
+            mediator,
+            natLimit: 120,
+            perTokenLimit: 2,
+            includeCookieAuth: false
+        );
+        try
+        {
+            const string ip = "198.51.100.92";
+            using (
+                var mismatchReq = new HttpRequestMessage(
+                    HttpMethod.Post,
+                    "/api/v1/auth/admin/refresh"
+                )
+            )
+            {
+                mismatchReq.Headers.Add("X-Forwarded-For", ip);
+                mismatchReq.Headers.Add("Cookie", "scripe_refresh_token=decoy-cookie");
+                mismatchReq.Content = JsonContent.Create(
+                    new { refreshToken = "victim-admin-token" }
+                );
+                var mismatchResp = await ctrlClient.SendAsync(mismatchReq);
+                mismatchResp.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+                var body = JsonDocument.Parse(await mismatchResp.Content.ReadAsStringAsync());
+                body.RootElement.GetProperty("errorCode")
+                    .GetString()
+                    .Should()
+                    .Be(ErrorCodes.ValidationFailed);
+            }
+
+            await mediator
+                .Received(0)
+                .Send(Arg.Any<RefreshTokenCommand>(), Arg.Any<CancellationToken>());
+
+            for (var i = 0; i < 2; i++)
+            {
+                using var req = new HttpRequestMessage(
+                    HttpMethod.Post,
+                    "/api/v1/auth/admin/refresh"
+                );
+                req.Headers.Add("X-Forwarded-For", ip);
+                req.Headers.Add("X-Test-Simulate-Cookie-Consumed", "true");
+                req.Headers.Add("Cookie", $"unrecognized_cookie=decoy-{i}");
+                req.Content = JsonContent.Create(new { refreshToken = "victim-admin-token" });
+                (await ctrlClient.SendAsync(req)).StatusCode.Should().Be(HttpStatusCode.OK);
+            }
+
+            using var throttled = new HttpRequestMessage(
+                HttpMethod.Post,
+                "/api/v1/auth/admin/refresh"
+            );
+            throttled.Headers.Add("X-Forwarded-For", ip);
+            throttled.Headers.Add("X-Test-Simulate-Cookie-Consumed", "true");
+            throttled.Headers.Add("Cookie", "unrecognized_cookie=decoy-99");
+            throttled.Content = JsonContent.Create(new { refreshToken = "victim-admin-token" });
+            var throttledResp = await ctrlClient.SendAsync(throttled);
+            throttledResp.StatusCode.Should().Be(HttpStatusCode.TooManyRequests);
+            var throttledJson = JsonDocument.Parse(await throttledResp.Content.ReadAsStringAsync());
+            throttledJson
+                .RootElement.GetProperty("errorCode")
+                .GetString()
+                .Should()
+                .Be(ErrorCodes.RateLimitExceeded);
+        }
+        finally
+        {
+            ctrlClient.Dispose();
+            await ctrlApp.DisposeAsync();
         }
     }
 }
