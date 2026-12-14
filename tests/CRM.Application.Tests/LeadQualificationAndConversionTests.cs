@@ -2246,5 +2246,105 @@ public class LeadQualificationAndConversionTests
         lead.EstimatedValue.Should().Be(50000m);
     }
 
+    [Fact]
+    public async Task ConvertLead_CommittedConversionDecrementsLeadQuotaOnce_AndReplayDoesNotDoubleDecrement()
+    {
+        var leadId = Guid.NewGuid();
+        var partyId = Guid.NewGuid();
+        var rowVersion = Guid.NewGuid().ToByteArray();
+        var lead = new CrmLead
+        {
+            Id = leadId,
+            TenantId = _tenantId,
+            Title = "Quota Reconciled Lead",
+            CompanyName = "Ahly Ventures",
+            FirstName = "Omar",
+            LastName = "Fadel",
+            Status = LeadStatus.Qualified,
+            VerifiedPartyId = partyId,
+            RowVersion = rowVersion,
+        };
+
+        var quotaCounter = Substitute.For<IQuotaCounterService>();
+        var savedReceipts = new Dictionary<string, CrmIdempotencyReceipt>();
+        CrmOpportunity? persistedOpp = null;
+
+        _leadRepository
+            .GetByIdWithTrackingAsync(leadId, Arg.Any<CancellationToken>())
+            .Returns(lead);
+        _leadRepository.GetByIdAsync(leadId, Arg.Any<CancellationToken>()).Returns(lead);
+        _opportunityRepository
+            .When(r => r.AddAsync(Arg.Any<CrmOpportunity>(), Arg.Any<CancellationToken>()))
+            .Do(ci => persistedOpp = ci.Arg<CrmOpportunity>());
+        _opportunityRepository
+            .GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(_ => persistedOpp);
+
+        _idempotencyStore
+            .GetReceiptAsync(
+                _tenantId,
+                "crm.leads.convert",
+                Arg.Any<string>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(ci =>
+                savedReceipts.TryGetValue(ci.ArgAt<string>(2), out var receipt) ? receipt : null
+            );
+        _idempotencyStore
+            .When(s => s.AddReceipt(Arg.Any<CrmIdempotencyReceipt>()))
+            .Do(ci =>
+            {
+                var r = ci.Arg<CrmIdempotencyReceipt>();
+                savedReceipts[r.IdempotencyKeyHash] = r;
+            });
+
+        var handler = new ConvertLeadToOpportunityCommandHandler(
+            _leadRepository,
+            _opportunityRepository,
+            _pipelineRepository,
+            _accountPartyRefRepository,
+            _contactPartyRefRepository,
+            _correlationRepository,
+            _unitOfWork,
+            _idempotencyStore,
+            _currentUser,
+            _visibilityPolicy,
+            _idEncryption,
+            _restrictedFieldsResolver,
+            _partyWriteFacade,
+            governanceDependencies: new global::CRM.Application.Services.CrmStageGovernanceDependencies(
+                quotaCounterService: quotaCounter
+            )
+        );
+
+        var command = new ConvertLeadToOpportunityCommand(
+            LeadId: "enc_" + leadId.ToString("N"),
+            OpportunityTitle: "Enterprise Club Deal",
+            EstimatedAmount: 100000m,
+            CurrencyCode: "EGP",
+            TargetStageKey: null,
+            TargetCloseDate: null,
+            DealKind: DealKind.NewBusiness,
+            DirectCreateRationale: null,
+            ExpectedRowVersion: Convert.ToBase64String(rowVersion),
+            IdempotencyKey: "idem_convert_quota_once"
+        );
+
+        var firstResult = await handler.Handle(command, CancellationToken.None);
+        firstResult.IsSuccess.Should().BeTrue();
+        lead.Status.Should().Be(LeadStatus.Converted);
+
+        var replayResult = await handler.Handle(command, CancellationToken.None);
+        replayResult.IsSuccess.Should().BeTrue();
+
+        await quotaCounter
+            .Received(1)
+            .DecrementUsedAsync(
+                _tenantId,
+                QuotaResourceTypes.CrmLead,
+                Arg.Any<CancellationToken>()
+            );
+    }
+
     #endregion
 }
