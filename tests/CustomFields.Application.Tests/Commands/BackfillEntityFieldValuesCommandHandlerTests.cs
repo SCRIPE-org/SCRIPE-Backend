@@ -2,6 +2,8 @@ using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Core.Domain.RowLevelSecurity;
+using Core.Infrastructure.RowLevelSecurity;
 using CustomFields.Application.Abstractions;
 using CustomFields.Application.Commands;
 using CustomFields.Application.ValueTypes;
@@ -644,5 +646,86 @@ public sealed class BackfillEntityFieldValuesCommandHandlerTests
         await _entityFieldValues
             .DidNotReceive()
             .AddAsync(Arg.Any<EntityFieldValue>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldOpenPlatformCrossTenantRlsElevation_AndDisposeOnExit()
+    {
+        var rlsElevation = new RlsElevationScope();
+        var services = new ServiceCollection();
+        services.AddScoped<IEntityFieldValueRepository>(_ => _entityFieldValues);
+        services.AddScoped<ICustomFieldsUnitOfWork>(_ => _unitOfWork);
+        var provider = services.BuildServiceProvider();
+
+        var handler = new BackfillEntityFieldValuesCommandHandler(
+            _customFieldValues,
+            _fieldDefinitions,
+            _fieldVersions,
+            _fieldOptions,
+            _entityFieldValues,
+            _registry,
+            _currentUser,
+            provider.GetRequiredService<IServiceScopeFactory>(),
+            NullLogger<BackfillEntityFieldValuesCommandHandler>.Instance,
+            _l,
+            rlsElevation
+        );
+
+        var defId = Guid.NewGuid();
+        var versionId = Guid.NewGuid();
+        var source = Value(Guid.NewGuid(), defId, Guid.NewGuid(), valueText: "tenant-value");
+        bool elevatedDuringRead = false;
+        bool elevatedInsideBatchSave = false;
+
+        _customFieldValues
+            .GetAllLiveIgnoringTenantAsync(Arg.Any<CancellationToken>())
+            .Returns(_ =>
+            {
+                elevatedDuringRead =
+                    rlsElevation.IsElevated
+                    && rlsElevation.CurrentReason == RlsElevationReason.PlatformCrossTenant;
+                return new List<CustomFieldValue> { source };
+            });
+        _fieldDefinitions
+            .GetAllIdsIgnoringTenantAsync(Arg.Any<CancellationToken>())
+            .Returns(new List<Guid> { defId });
+        _fieldVersions
+            .GetByDefinitionIdsAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                new List<FieldVersion>
+                {
+                    new()
+                    {
+                        Id = versionId,
+                        FieldDefinitionId = defId,
+                        VersionNumber = 1,
+                        ValueType = CustomFieldValueType.Text,
+                        Status = FieldVersionStatus.Published,
+                    },
+                }
+            );
+        _unitOfWork
+            .SaveChangesAsync(Arg.Any<CancellationToken>())
+            .Returns(_ =>
+            {
+                elevatedInsideBatchSave =
+                    rlsElevation.IsElevated
+                    && rlsElevation.CurrentReason == RlsElevationReason.PlatformCrossTenant;
+                return Task.FromResult(1);
+            });
+
+        var result = await handler.Handle(
+            new BackfillEntityFieldValuesCommand(),
+            CancellationToken.None
+        );
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.ValuesCreated.Should().Be(1);
+        elevatedDuringRead.Should().BeTrue();
+        elevatedInsideBatchSave.Should().BeTrue();
+        rlsElevation.IsElevated.Should().BeFalse();
     }
 }

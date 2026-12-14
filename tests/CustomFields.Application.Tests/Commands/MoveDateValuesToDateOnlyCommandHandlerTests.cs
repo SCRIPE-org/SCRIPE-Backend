@@ -2,6 +2,8 @@ using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Core.Domain.RowLevelSecurity;
+using Core.Infrastructure.RowLevelSecurity;
 using CustomFields.Application.Abstractions;
 using CustomFields.Application.Commands;
 using CustomFields.Domain.Entities;
@@ -439,6 +441,17 @@ public sealed class MoveDateValuesToDateOnlyCommandHandlerTests
             .GetAllLiveIgnoringTenantAsync(Arg.Any<CancellationToken>())
             .Returns(new List<CustomField> { DateDefinition(definitionId) });
         SetupCustomFieldValueStore(new[] { first, second });
+        var excludedSnapshots = new List<Guid[]>();
+        _customFieldValues
+            .When(x =>
+                x.GetDateValueBatchForMigrationIgnoringTenantAsync(
+                    Arg.Any<IReadOnlyCollection<Guid>>(),
+                    Arg.Any<IReadOnlyCollection<Guid>>(),
+                    Arg.Any<int>(),
+                    Arg.Any<CancellationToken>()
+                )
+            )
+            .Do(call => excludedSnapshots.Add(call.ArgAt<IReadOnlyCollection<Guid>>(1).ToArray()));
         // Wrapped so a correct implementation (ex.GetBaseException().Message) must
         // drill past "wrapper" down to the real inner message.
         _unitOfWork
@@ -462,14 +475,20 @@ public sealed class MoveDateValuesToDateOnlyCommandHandlerTests
         result
             .Value.CustomFieldValueFailures.Select(f => f.RowId)
             .Should()
-            .BeEquivalentTo(
-                new[] { firstId, secondId },
-                options => options.IgnoringCollectionOrder()
+            .BeEquivalentTo(new[] { firstId, secondId }, options =>
+                options.IgnoringCollectionOrder()
             );
         result
             .Value.CustomFieldValueFailures.Should()
             .OnlyContain(f => f.ErrorMessage == "simulated batch failure");
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+        excludedSnapshots.Should().HaveCount(2);
+        excludedSnapshots[0].Should().BeEmpty();
+        excludedSnapshots[1]
+            .Should()
+            .BeEquivalentTo(new[] { firstId, secondId }, options =>
+                options.IgnoringCollectionOrder()
+            );
     }
 
     [Fact]
@@ -541,5 +560,98 @@ public sealed class MoveDateValuesToDateOnlyCommandHandlerTests
                 Arg.Any<int>(),
                 Arg.Any<CancellationToken>()
             );
+    }
+
+    [Fact]
+    public async Task Handle_ShouldOpenPlatformCrossTenantRlsElevation_AcrossBatchedScopes_AndDisposeOnExit()
+    {
+        var rlsElevation = new RlsElevationScope();
+        var services = new ServiceCollection();
+        services.AddScoped<ICustomFieldValueRepository>(_ => _customFieldValues);
+        services.AddScoped<IEntityFieldValueRepository>(_ => _entityFieldValues);
+        services.AddScoped<ICustomFieldsUnitOfWork>(_ => _unitOfWork);
+        var provider = services.BuildServiceProvider();
+
+        var handler = new MoveDateValuesToDateOnlyCommandHandler(
+            _customFields,
+            _fieldVersions,
+            _currentUser,
+            provider.GetRequiredService<IServiceScopeFactory>(),
+            NullLogger<MoveDateValuesToDateOnlyCommandHandler>.Instance,
+            _l,
+            rlsElevation
+        );
+
+        var defId = Guid.NewGuid();
+        var row = Value(Guid.NewGuid(), defId, new DateTime(2026, 2, 3, 0, 0, 0, DateTimeKind.Utc));
+        row.TenantId = Guid.NewGuid();
+        bool elevatedDuringInitialRead = false;
+        bool elevatedInsideBatchScopeSave = false;
+        RlsElevationReason? reasonDuringSave = null;
+
+        _customFields
+            .GetAllLiveIgnoringTenantAsync(Arg.Any<CancellationToken>())
+            .Returns(_ =>
+            {
+                elevatedDuringInitialRead =
+                    rlsElevation.IsElevated
+                    && rlsElevation.CurrentReason == RlsElevationReason.PlatformCrossTenant;
+                return new List<CustomField> { DateDefinition(defId) };
+            });
+        SetupCustomFieldValueStore(new[] { row });
+        _unitOfWork
+            .SaveChangesAsync(Arg.Any<CancellationToken>())
+            .Returns(_ =>
+            {
+                elevatedInsideBatchScopeSave = rlsElevation.IsElevated;
+                reasonDuringSave = rlsElevation.CurrentReason;
+                return Task.FromResult(1);
+            });
+
+        var result = await handler.Handle(
+            new MoveDateValuesToDateOnlyCommand(),
+            CancellationToken.None
+        );
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.CustomFieldValueRowsMoved.Should().Be(1);
+        elevatedDuringInitialRead.Should().BeTrue();
+        elevatedInsideBatchScopeSave.Should().BeTrue();
+        reasonDuringSave.Should().Be(RlsElevationReason.PlatformCrossTenant);
+        rlsElevation.IsElevated.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Handle_ShouldNotOpenRlsElevation_WhenCallerIsTenantBoundSuperAdmin()
+    {
+        var rlsElevation = new RlsElevationScope();
+        _currentUser.ClaimTenantId.Returns(Guid.NewGuid());
+        var services = new ServiceCollection();
+        services.AddScoped<ICustomFieldValueRepository>(_ => _customFieldValues);
+        services.AddScoped<IEntityFieldValueRepository>(_ => _entityFieldValues);
+        services.AddScoped<ICustomFieldsUnitOfWork>(_ => _unitOfWork);
+        var provider = services.BuildServiceProvider();
+
+        var handler = new MoveDateValuesToDateOnlyCommandHandler(
+            _customFields,
+            _fieldVersions,
+            _currentUser,
+            provider.GetRequiredService<IServiceScopeFactory>(),
+            NullLogger<MoveDateValuesToDateOnlyCommandHandler>.Instance,
+            _l,
+            rlsElevation
+        );
+
+        var result = await handler.Handle(
+            new MoveDateValuesToDateOnlyCommand(),
+            CancellationToken.None
+        );
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.Forbidden);
+        rlsElevation.IsElevated.Should().BeFalse();
+        await _customFields
+            .DidNotReceive()
+            .GetAllLiveIgnoringTenantAsync(Arg.Any<CancellationToken>());
     }
 }

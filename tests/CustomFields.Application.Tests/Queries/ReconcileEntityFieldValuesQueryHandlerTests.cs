@@ -2,6 +2,8 @@ using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Core.Domain.RowLevelSecurity;
+using Core.Infrastructure.RowLevelSecurity;
 using CustomFields.Application.Queries;
 using CustomFields.Application.ValueTypes;
 using CustomFields.Domain.Entities;
@@ -2450,5 +2452,71 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
         result
             .Value.BlockingReasons.Should()
             .Contain(r => r.Contains("tenant", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public async Task Handle_ShouldOpenPlatformCrossTenantRlsElevation_DuringCrossTenantReads_AndDisposeOnExit()
+    {
+        var rlsElevation = new RlsElevationScope();
+        var handler = new ReconcileEntityFieldValuesQueryHandler(
+            _customFieldValues,
+            _entityFieldValues,
+            _fieldOptions,
+            _fieldVersions,
+            _entityFieldValueOptions,
+            _registry,
+            _entityTypes,
+            _currentUser,
+            _l,
+            rlsElevation
+        );
+
+        var entityTypeKey = "crm.lead";
+        _entityTypes
+            .Get(entityTypeKey)
+            .Returns(
+                new EntityTypeItem(entityTypeKey, "CRM", "Lead", "العميل المحتمل", "crm.leads")
+            );
+
+        bool elevatedDuringSourceRead = false;
+        bool elevatedDuringTargetRead = false;
+        _customFieldValues
+            .GetForReconciliationIgnoringTenantAsync(
+                Arg.Any<string?>(),
+                Arg.Any<Guid?>(),
+                Arg.Any<int>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(_ =>
+            {
+                elevatedDuringSourceRead =
+                    rlsElevation.IsElevated
+                    && rlsElevation.CurrentReason == RlsElevationReason.PlatformCrossTenant;
+                return new List<CustomFieldValue>();
+            });
+        _entityFieldValues
+            .GetForReconciliationIgnoringTenantAsync(
+                Arg.Any<string?>(),
+                Arg.Any<Guid?>(),
+                Arg.Any<int>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(_ =>
+            {
+                elevatedDuringTargetRead =
+                    rlsElevation.IsElevated
+                    && rlsElevation.CurrentReason == RlsElevationReason.PlatformCrossTenant;
+                return new List<EntityFieldValue>();
+            });
+
+        var result = await handler.Handle(
+            new ReconcileEntityFieldValuesQuery(EntityTypeKey: entityTypeKey, TenantId: null),
+            CancellationToken.None
+        );
+
+        result.IsSuccess.Should().BeTrue();
+        elevatedDuringSourceRead.Should().BeTrue();
+        elevatedDuringTargetRead.Should().BeTrue();
+        rlsElevation.IsElevated.Should().BeFalse();
     }
 }

@@ -2,6 +2,8 @@ using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Core.Domain.RowLevelSecurity;
+using Core.Infrastructure.RowLevelSecurity;
 using CustomFields.Application.Abstractions;
 using CustomFields.Application.Commands;
 using CustomFields.Domain.Entities;
@@ -191,5 +193,39 @@ public sealed class SweepOrphanedFieldDefinitionTwinsCommandHandlerTests
             .Single(p => p.Resource == "custom-fields" && p.Action == "sweep-orphaned-twins");
 
         permission.PlatformOnly.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Handle_ShouldOpenPlatformCrossTenantRlsElevation_AndDisposeOnExit()
+    {
+        var rlsElevation = new RlsElevationScope();
+        var handler = new SweepOrphanedFieldDefinitionTwinsCommandHandler(
+            _customFields,
+            _fieldDefinitions,
+            _unitOfWork,
+            _currentUser,
+            _l,
+            rlsElevation
+        );
+
+        bool elevatedDuringRead = false;
+        _customFields
+            .GetAllDeletedIdsIgnoringTenantAsync(Arg.Any<CancellationToken>())
+            .Returns(_ =>
+            {
+                elevatedDuringRead =
+                    rlsElevation.IsElevated
+                    && rlsElevation.CurrentReason == RlsElevationReason.PlatformCrossTenant;
+                return Array.Empty<Guid>();
+            });
+
+        var result = await handler.Handle(
+            new SweepOrphanedFieldDefinitionTwinsCommand(),
+            CancellationToken.None
+        );
+
+        result.IsSuccess.Should().BeTrue();
+        elevatedDuringRead.Should().BeTrue();
+        rlsElevation.IsElevated.Should().BeFalse();
     }
 }
