@@ -19,6 +19,7 @@ public sealed record UpdateCurrentTenantSecurityPolicyCommand(
     bool? PasswordRequireSpecial = null,
     bool? PasswordRequireLowercase = null,
     int? PasswordHistoryCount = null,
+    int? PasswordExpiryDays = null,
     bool? CheckBreachedPasswords = null,
     int? LoginLockoutThreshold = null,
     int? LoginLockoutMinutes = null,

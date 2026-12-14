@@ -128,6 +128,7 @@ public sealed partial class TenantsController
             PasswordRequireSpecial: request.PasswordRequireSpecial,
             PasswordRequireLowercase: request.PasswordRequireLowercase,
             PasswordHistoryCount: request.PasswordHistoryCount,
+            PasswordExpiryDays: request.PasswordExpiryDays,
             CheckBreachedPasswords: request.CheckBreachedPasswords,
             LoginLockoutThreshold: request.LoginLockoutThreshold,
             LoginLockoutMinutes: request.LoginLockoutMinutes,

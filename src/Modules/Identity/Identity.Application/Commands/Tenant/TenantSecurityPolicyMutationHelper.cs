@@ -23,6 +23,7 @@ internal static class TenantSecurityPolicyMutationHelper
         bool? PasswordRequireSpecial,
         bool? PasswordRequireLowercase,
         int? PasswordHistoryCount,
+        int? PasswordExpiryDays,
         bool? CheckBreachedPasswords,
         int? LoginLockoutThreshold,
         int? LoginLockoutMinutes,
@@ -41,6 +42,7 @@ internal static class TenantSecurityPolicyMutationHelper
         || request.PasswordRequireSpecial.HasValue
         || request.PasswordRequireLowercase.HasValue
         || request.PasswordHistoryCount.HasValue
+        || request.PasswordExpiryDays.HasValue
         || request.CheckBreachedPasswords.HasValue
         || request.LoginLockoutThreshold.HasValue
         || request.LoginLockoutMinutes.HasValue
@@ -57,6 +59,7 @@ internal static class TenantSecurityPolicyMutationHelper
         || request.PasswordRequireSpecial.HasValue
         || request.PasswordRequireLowercase.HasValue
         || request.PasswordHistoryCount.HasValue
+        || request.PasswordExpiryDays.HasValue
         || request.CheckBreachedPasswords.HasValue
         || request.LoginLockoutThreshold.HasValue
         || request.LoginLockoutMinutes.HasValue
@@ -83,9 +86,11 @@ internal static class TenantSecurityPolicyMutationHelper
         var settings = tenant.Settings!;
 
         if (
-            patch.RowVersion is { Length: > 0 }
-            && settings.RowVersion is { Length: > 0 }
-            && !AccountConcurrencyHelper.MatchesVersion(settings.RowVersion, patch.RowVersion)
+            settings.RowVersion is { Length: > 0 }
+            && (
+                patch.RowVersion is null or { Length: 0 }
+                || !AccountConcurrencyHelper.MatchesVersion(settings.RowVersion, patch.RowVersion)
+            )
         )
         {
             var conflictMsg = localizer["entity.concurrencyConflict"];
@@ -158,6 +163,8 @@ internal static class TenantSecurityPolicyMutationHelper
             settings.PasswordRequireLowercase = patch.PasswordRequireLowercase.Value;
         if (patch.PasswordHistoryCount.HasValue)
             settings.PasswordHistoryCount = patch.PasswordHistoryCount.Value;
+        if (patch.PasswordExpiryDays.HasValue)
+            settings.PasswordExpiryDays = patch.PasswordExpiryDays.Value;
         if (patch.CheckBreachedPasswords.HasValue)
             settings.CheckBreachedPasswords = patch.CheckBreachedPasswords.Value;
         if (patch.LoginLockoutThreshold.HasValue)

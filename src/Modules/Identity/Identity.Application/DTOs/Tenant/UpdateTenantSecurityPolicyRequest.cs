@@ -27,6 +27,9 @@ public sealed record UpdateTenantSecurityPolicyRequest
     /// <summary>Number of previous passwords remembered to prevent reuse (0 to 24).</summary>
     public int? PasswordHistoryCount { get; init; }
 
+    /// <summary>Maximum password age in days before rotation is required (0 = never expires, up to 3650).</summary>
+    public int? PasswordExpiryDays { get; init; }
+
     /// <summary>Whether passwords should be screened against known breach corpuses.</summary>
     public bool? CheckBreachedPasswords { get; init; }
 

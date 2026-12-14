@@ -84,7 +84,11 @@ public sealed class UpdateTenantSecurityPolicyCommandHandler
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
         }
 
-        if (!_currentUser.IsSystemProtectedAdmin && !_currentUser.EffectiveTenantId.HasValue)
+        if (
+            !_currentUser.IsSystemProtectedAdmin
+            && !_currentUser.EffectiveTenantId.HasValue
+            && accessibleTenantIds == null
+        )
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
         }
@@ -102,6 +106,7 @@ public sealed class UpdateTenantSecurityPolicyCommandHandler
             request.PasswordRequireSpecial,
             request.PasswordRequireLowercase,
             request.PasswordHistoryCount,
+            request.PasswordExpiryDays,
             request.CheckBreachedPasswords,
             request.LoginLockoutThreshold,
             request.LoginLockoutMinutes,

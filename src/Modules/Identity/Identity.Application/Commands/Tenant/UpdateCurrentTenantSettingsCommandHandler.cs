@@ -132,8 +132,6 @@ public sealed partial class UpdateCurrentTenantSettingsCommandHandler
             settings.MaxRoles = request.MaxRoles.Value;
         if (request.MaxSubTenants.HasValue)
             settings.MaxSubTenants = request.MaxSubTenants.Value;
-        if (request.PasswordExpiryDays.HasValue)
-            settings.PasswordExpiryDays = request.PasswordExpiryDays.Value;
         if (request.AuditRetentionDays.HasValue)
             settings.AuditRetentionDays = request.AuditRetentionDays.Value;
         if (request.AuditEnabled.HasValue)

@@ -83,6 +83,7 @@ public sealed class UpdateCurrentTenantSecurityPolicyCommandHandler
             request.PasswordRequireSpecial,
             request.PasswordRequireLowercase,
             request.PasswordHistoryCount,
+            request.PasswordExpiryDays,
             request.CheckBreachedPasswords,
             request.LoginLockoutThreshold,
             request.LoginLockoutMinutes,
