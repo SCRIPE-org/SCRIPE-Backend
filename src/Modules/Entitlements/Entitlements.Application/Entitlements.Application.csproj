@@ -16,9 +16,6 @@
     <ProjectReference Include="..\..\..\Core\Core.Application\Core.Application.csproj" />
   </ItemGroup>
 
-  <ItemGroup>
-    <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.14" />
-  </ItemGroup>
 
   <ItemGroup>
     <PackageReference

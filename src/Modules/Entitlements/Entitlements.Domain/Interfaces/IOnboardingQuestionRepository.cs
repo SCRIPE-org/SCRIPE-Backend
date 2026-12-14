@@ -23,6 +23,12 @@ public interface IOnboardingQuestionRepository : IRepository<OnboardingQuestion,
     /// </summary>
     Task<IReadOnlyList<OnboardingQuestion>> GetFullFlowAsync(CancellationToken ct = default);
 
+    /// <summary>Find a question with its Options collection loaded with no tracking.</summary>
+    Task<OnboardingQuestion?> GetWithOptionsAsync(Guid id, CancellationToken ct = default);
+
+    /// <summary>Find a question with its Options collection loaded and tracked for update.</summary>
+    Task<OnboardingQuestion?> GetWithOptionsTrackedAsync(Guid id, CancellationToken ct = default);
+
     /// <summary>Find a question by its stable Key slug. Returns null if not found.</summary>
     Task<OnboardingQuestion?> GetByKeyAsync(string key, CancellationToken ct = default);
 

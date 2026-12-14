@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using Core.Domain.Abstractions;
 using Entitlements.Domain.Entities;
 
@@ -18,6 +19,23 @@ public interface IEditionRepository : IRepository<Edition, Guid>
         bool excludeSystemEditions = false,
         CancellationToken ct = default
     );
+
+    /// <summary>
+    /// Get paginated projected edition summaries with optional search, retirement, system-edition, and tenant scoping filters.
+    /// </summary>
+    Task<(IReadOnlyList<TResult> Items, int TotalCount)> GetProjectedPagedAsync<TResult>(
+        int page,
+        int pageSize,
+        string? search,
+        bool includeRetired,
+        Guid? visibleToTenantId,
+        bool excludeSystemEditions,
+        Expression<Func<Edition, TResult>> selector,
+        CancellationToken ct = default
+    );
+
+    /// <summary>Check whether any active (non-deleted) edition references the given category.</summary>
+    Task<bool> AnyByCategoryIdAsync(Guid categoryId, CancellationToken ct = default);
 
     /// <summary>Check if an edition with the given name already exists.</summary>
     Task<bool> NameExistsAsync(string name, Guid? excludeId = null, CancellationToken ct = default);

@@ -25,7 +25,7 @@ public class EditionCategoryRepository
     {
         var query = AsNoTracking().Where(new NotDeletedSpec<EditionCategory>());
 
-        if (!string.IsNullOrEmpty(search))
+        if (!string.IsNullOrWhiteSpace(search))
         {
             var pattern = $"%{search}%";
             query = query.Where(c =>

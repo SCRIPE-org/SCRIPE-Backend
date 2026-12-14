@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using Core.Domain.Specifications;
 using Core.Infrastructure.Persistence;
 using Entitlements.Domain.Interfaces;
@@ -37,6 +38,40 @@ public class FeatureRepository : Repository<Entity, Guid>, IFeatureRepository
             .OrderByDescending(e => e.CreatedAt)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
+            .ToListAsync(ct);
+
+        return (items, totalCount);
+    }
+
+    public async Task<(
+        IReadOnlyList<TResult> Items,
+        int TotalCount
+    )> GetProjectedPagedAsync<TResult>(
+        int page,
+        int pageSize,
+        string? search,
+        Expression<Func<Entity, TResult>> selector,
+        CancellationToken ct = default
+    )
+    {
+        var query = AsNoTracking().Where(f => !f.IsDeleted);
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var pattern = $"%{search}%";
+            query = query.Where(f =>
+                EF.Functions.Like(f.Name, pattern) || EF.Functions.Like(f.DisplayNameEn, pattern)
+            );
+        }
+
+        var totalCount = await query.CountAsync(ct);
+
+        var items = await query
+            .OrderBy(f => f.SortOrder)
+            .ThenBy(f => f.Name)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .Select(selector)
             .ToListAsync(ct);
 
         return (items, totalCount);

@@ -68,6 +68,45 @@ public class RecommendationRuleRepository
         return (items, totalCount);
     }
 
+    public async Task<(IReadOnlyList<RecommendationRule> Items, int TotalCount)> GetAdminPagedAsync(
+        int page,
+        int pageSize,
+        string? search = null,
+        Guid? categoryId = null,
+        bool? isSystem = null,
+        CancellationToken ct = default
+    )
+    {
+        var query = AsNoTracking().Where(r => !r.IsDeleted);
+
+        if (categoryId.HasValue)
+            query = query.Where(r => r.EditionCategoryId == categoryId.Value);
+
+        if (isSystem.HasValue)
+            query = query.Where(r => r.IsSystem == isSystem.Value);
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var pattern = $"%{search}%";
+            query = query.Where(r =>
+                EF.Functions.Like(r.Name, pattern)
+                || EF.Functions.Like(r.ReasonEn, pattern)
+                || EF.Functions.Like(r.ReasonAr, pattern)
+            );
+        }
+
+        var totalCount = await query.CountAsync(ct);
+
+        var items = await query
+            .OrderBy(r => r.Priority)
+            .ThenBy(r => r.Name)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(ct);
+
+        return (items, totalCount);
+    }
+
     public async Task<bool> NameExistsAsync(
         string name,
         Guid? excludeId = null,

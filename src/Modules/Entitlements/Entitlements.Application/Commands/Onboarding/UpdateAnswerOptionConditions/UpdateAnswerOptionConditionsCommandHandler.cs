@@ -4,7 +4,6 @@ using Core.Application.Common;
 using Entitlements.Application.Abstractions;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
-using Microsoft.EntityFrameworkCore;
 
 namespace Entitlements.Application.Commands.Onboarding.UpdateAnswerOptionConditions;
 

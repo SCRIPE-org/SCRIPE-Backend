@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using Core.Domain.Specifications;
 using Core.Infrastructure.Persistence;
 using Entitlements.Domain.Entities;
@@ -261,4 +262,51 @@ public class EditionRepository : Repository<Edition, Guid>, IEditionRepository
 
         return await query.AnyAsync(ct) ? await query.MinAsync(e => e.TierLevel, ct) : (int?)null;
     }
+
+    public async Task<(
+        IReadOnlyList<TResult> Items,
+        int TotalCount
+    )> GetProjectedPagedAsync<TResult>(
+        int page,
+        int pageSize,
+        string? search,
+        bool includeRetired,
+        Guid? visibleToTenantId,
+        bool excludeSystemEditions,
+        Expression<Func<Edition, TResult>> selector,
+        CancellationToken ct = default
+    )
+    {
+        var query = AsNoTracking()
+            .Where(e => !e.IsDeleted)
+            .Where(e => includeRetired || !e.IsRetired)
+            .Where(e => !excludeSystemEditions || !e.IsSystem)
+            .Where(e => visibleToTenantId == null || e.Scope != EditionScope.Internal)
+            .Where(e => visibleToTenantId == null || e.CreatedByTenantId == visibleToTenantId);
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var pattern = $"%{search}%";
+            query = query.Where(e =>
+                EF.Functions.Like(e.Name, pattern)
+                || EF.Functions.Like(e.DisplayNameEn, pattern)
+                || (e.DisplayNameAr != null && EF.Functions.Like(e.DisplayNameAr, pattern))
+            );
+        }
+
+        var totalCount = await query.CountAsync(ct);
+
+        var items = await query
+            .OrderBy(e => e.TierLevel)
+            .ThenBy(e => e.Name)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .Select(selector)
+            .ToListAsync(ct);
+
+        return (items, totalCount);
+    }
+
+    public Task<bool> AnyByCategoryIdAsync(Guid categoryId, CancellationToken ct = default) =>
+        AsNoTracking().AnyAsync(e => e.EditionCategoryId == categoryId && !e.IsDeleted, ct);
 }

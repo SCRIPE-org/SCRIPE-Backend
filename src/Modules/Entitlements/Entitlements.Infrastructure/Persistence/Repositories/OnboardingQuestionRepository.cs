@@ -113,4 +113,17 @@ public class OnboardingQuestionRepository
 
         return (items, totalCount);
     }
+
+    public Task<OnboardingQuestion?> GetWithOptionsAsync(Guid id, CancellationToken ct = default) =>
+        AsNoTracking()
+            .Include(q => q.Options)
+            .FirstOrDefaultAsync(q => q.Id == id && !q.IsDeleted, ct);
+
+    public Task<OnboardingQuestion?> GetWithOptionsTrackedAsync(
+        Guid id,
+        CancellationToken ct = default
+    ) =>
+        AsQueryable()
+            .Include(q => q.Options)
+            .FirstOrDefaultAsync(q => q.Id == id && !q.IsDeleted, ct);
 }
