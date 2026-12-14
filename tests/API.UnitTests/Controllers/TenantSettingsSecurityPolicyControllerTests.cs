@@ -51,7 +51,7 @@ public sealed class TenantSettingsSecurityPolicyControllerTests
             .Template.Should()
             .Be("{id}/security-policy");
 
-        var idParam = tenantAction.GetParameters().First(p => p.Name == "id");
+        var idParam = tenantAction!.GetParameters().First(p => p.Name == "id");
         idParam.ParameterType.Should().Be(typeof(Guid));
         var modelBinder = idParam.GetCustomAttribute<ModelBinderAttribute>();
         modelBinder.Should().NotBeNull();
@@ -66,6 +66,27 @@ public sealed class TenantSettingsSecurityPolicyControllerTests
         var deleteBinder = deleteIdParam.GetCustomAttribute<ModelBinderAttribute>();
         deleteBinder.Should().NotBeNull();
         deleteBinder!.BinderType.Should().Be(typeof(EncryptedGuidModelBinder));
+
+        typeof(CustomizationController)
+            .GetMethod(nameof(CustomizationController.GetDashboardPresets))!
+            .GetCustomAttribute<PermissionRequiredAttribute>()!
+            .Permission.Should()
+            .Be("tenant_settings.view");
+        typeof(CustomizationController)
+            .GetMethod(nameof(CustomizationController.SaveDashboardPreset))!
+            .GetCustomAttribute<PermissionRequiredAttribute>()!
+            .Permission.Should()
+            .Be("tenant_settings.update");
+        typeof(CustomizationController)
+            .GetMethod(nameof(CustomizationController.ApplyDashboardPreset))!
+            .GetCustomAttribute<PermissionRequiredAttribute>()!
+            .Permission.Should()
+            .Be("tenant_settings.update");
+        typeof(CustomizationController)
+            .GetMethod(nameof(CustomizationController.DeleteDashboardPreset))!
+            .GetCustomAttribute<PermissionRequiredAttribute>()!
+            .Permission.Should()
+            .Be("tenant_settings.update");
     }
 
     [Fact]
@@ -90,6 +111,7 @@ public sealed class TenantSettingsSecurityPolicyControllerTests
             new UpdateTenantSecurityPolicyRequest
             {
                 PasswordMinLength = 14,
+                PasswordExpiryDays = 90,
                 Require2FA = true,
                 OperationalScopeMode = VenueOperatorScopeMode.Restricted,
                 RowVersion = rv,
@@ -100,6 +122,7 @@ public sealed class TenantSettingsSecurityPolicyControllerTests
         result.Should().BeOfType<NoContentResult>();
         captured.Should().NotBeNull();
         captured!.PasswordMinLength.Should().Be(14);
+        captured.PasswordExpiryDays.Should().Be(90);
         captured.Require2FA.Should().Be(true);
         captured.VenueOperatorScopeMode.Should().Be(VenueOperatorScopeMode.Restricted);
         captured.RowVersion.Should().Equal(rv);

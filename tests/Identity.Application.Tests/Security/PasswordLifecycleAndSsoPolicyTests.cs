@@ -306,7 +306,8 @@ public sealed class PasswordLifecycleAndSsoPolicyTests
         var blocked = await handler.Handle(
             new UpdateTenantSecurityPolicyCommand(
                 tenantId,
-                AuthenticationMode: TenantAuthenticationMode.SsoOnly
+                AuthenticationMode: TenantAuthenticationMode.SsoOnly,
+                RowVersion: tenant.Settings!.RowVersion
             ),
             CancellationToken.None
         );
@@ -328,7 +329,8 @@ public sealed class PasswordLifecycleAndSsoPolicyTests
             new UpdateTenantSecurityPolicyCommand(
                 tenantId,
                 AuthenticationMode: TenantAuthenticationMode.SsoOnly,
-                AllowOwnerBreakGlassLocalLogin: true
+                AllowOwnerBreakGlassLocalLogin: true,
+                RowVersion: tenant.Settings!.RowVersion
             ),
             CancellationToken.None
         );

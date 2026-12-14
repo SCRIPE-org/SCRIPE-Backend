@@ -121,6 +121,8 @@ public sealed class CustomizationAndSecurityPolicyContainmentTests
             new UpdateCurrentTenantSettingsCommand(PasswordRequireSpecial: false),
             new UpdateCurrentTenantSettingsCommand(PasswordRequireLowercase: false),
             new UpdateCurrentTenantSettingsCommand(PasswordHistoryCount: 0),
+            new UpdateCurrentTenantSettingsCommand(PasswordExpiryDays: 0),
+            new UpdateCurrentTenantSettingsCommand(PasswordExpiryDays: 9999),
             new UpdateCurrentTenantSettingsCommand(CheckBreachedPasswords: false),
             new UpdateCurrentTenantSettingsCommand(LoginLockoutThreshold: 20),
             new UpdateCurrentTenantSettingsCommand(LoginLockoutMinutes: 1),
@@ -172,6 +174,22 @@ public sealed class CustomizationAndSecurityPolicyContainmentTests
             auditService: audit
         );
 
+        var missingNullResult = await currentHandler.Handle(
+            new UpdateCurrentTenantSecurityPolicyCommand(PasswordMinLength: 16, RowVersion: null),
+            CancellationToken.None
+        );
+        missingNullResult.IsFailure.Should().BeTrue();
+        missingNullResult.Error.Type.Should().Be(ErrorType.Conflict);
+        missingNullResult.Error.Code.Should().Be(ErrorCodes.ConcurrencyConflict);
+
+        var missingEmptyResult = await currentHandler.Handle(
+            new UpdateCurrentTenantSecurityPolicyCommand(PasswordMinLength: 16, RowVersion: []),
+            CancellationToken.None
+        );
+        missingEmptyResult.IsFailure.Should().BeTrue();
+        missingEmptyResult.Error.Type.Should().Be(ErrorType.Conflict);
+        missingEmptyResult.Error.Code.Should().Be(ErrorCodes.ConcurrencyConflict);
+
         var staleResult = await currentHandler.Handle(
             new UpdateCurrentTenantSecurityPolicyCommand(
                 PasswordMinLength: 16,
@@ -187,12 +205,14 @@ public sealed class CustomizationAndSecurityPolicyContainmentTests
         var successResult = await currentHandler.Handle(
             new UpdateCurrentTenantSecurityPolicyCommand(
                 PasswordMinLength: 16,
+                PasswordExpiryDays: 90,
                 RowVersion: currentRowVersion
             ),
             CancellationToken.None
         );
         successResult.IsSuccess.Should().BeTrue();
         tenant.Settings.PasswordMinLength.Should().Be(16);
+        tenant.Settings.PasswordExpiryDays.Should().Be(90);
         tenant.Settings.RowVersion.Should().NotEqual(currentRowVersion);
 
         var dataScope = Substitute.For<IDataScopeService>();
@@ -209,6 +229,18 @@ public sealed class CustomizationAndSecurityPolicyContainmentTests
             secAdmin,
             CreateLocalizer()
         );
+        var drillMissingRv = await drillHandler.Handle(
+            new UpdateTenantSecurityPolicyCommand(
+                tenantId,
+                LoginLockoutThreshold: 3,
+                RowVersion: null
+            ),
+            CancellationToken.None
+        );
+        drillMissingRv.IsFailure.Should().BeTrue();
+        drillMissingRv.Error.Type.Should().Be(ErrorType.Conflict);
+        drillMissingRv.Error.Code.Should().Be(ErrorCodes.ConcurrencyConflict);
+
         var drillStale = await drillHandler.Handle(
             new UpdateTenantSecurityPolicyCommand(
                 tenantId,
@@ -219,6 +251,115 @@ public sealed class CustomizationAndSecurityPolicyContainmentTests
         );
         drillStale.IsFailure.Should().BeTrue();
         drillStale.Error.Type.Should().Be(ErrorType.Conflict);
+    }
+
+    [Fact]
+    public async Task UpdateTenantSettings_ShouldBlockPasswordExpiryDays_WhileDelegatedPlatformSecAdminCanUpdatePolicy()
+    {
+        var tenantId = Guid.NewGuid();
+        var otherTenantId = Guid.NewGuid();
+        var tenant = new Tenant
+        {
+            Id = tenantId,
+            Code = "CLUB1",
+            Name = "Club One",
+            Settings = new TenantSettings { TenantId = tenantId, PasswordExpiryDays = 30 },
+        };
+        var tenantRepo = Substitute.For<ITenantRepository>();
+        tenantRepo.GetByIdWithSettingsAsync(tenantId, Arg.Any<CancellationToken>()).Returns(tenant);
+        var uow = Substitute.For<IIdentityUnitOfWork>();
+        var idEnc = CreatePassthroughEncryption();
+
+        // 1. UpdateTenantSettingsCommand with PasswordExpiryDays must return 403 Identity.SecurityPolicyMutationForbidden
+        var generalScope = Substitute.For<IDataScopeService>();
+        generalScope
+            .GetAccessibleTenantIdsAsync("tenants.update", Arg.Any<CancellationToken>())
+            .Returns([tenantId]);
+        var tenantEditor = FakeCurrentUser
+            .Authenticated()
+            .WithId(Guid.NewGuid())
+            .ForTenant(tenantId)
+            .WithPermissions("tenants.update");
+        var blockedGeneral = await new UpdateTenantSettingsCommandHandler(
+            tenantRepo,
+            idEnc,
+            generalScope,
+            uow,
+            Substitute.For<IPublisher>(),
+            tenantEditor,
+            CreateLocalizer()
+        ).Handle(
+            new UpdateTenantSettingsCommand(idEnc.Encrypt(tenantId), PasswordExpiryDays: 0),
+            CancellationToken.None
+        );
+        blockedGeneral.IsFailure.Should().BeTrue();
+        blockedGeneral.Error.Code.Should().Be("Identity.SecurityPolicyMutationForbidden");
+        tenant.Settings.PasswordExpiryDays.Should().Be(30);
+
+        // 2. Delegated non-protected platform security admin (EffectiveTenantId == null, explicit accessibleTenantIds)
+        var delegatedSecAdmin = Substitute.For<ICurrentUser>();
+        delegatedSecAdmin.IsAuthenticated.Returns(true);
+        delegatedSecAdmin.Id.Returns(Guid.NewGuid());
+        delegatedSecAdmin.IsSystemProtectedAdmin.Returns(false);
+        delegatedSecAdmin.EffectiveTenantId.Returns((Guid?)null);
+        delegatedSecAdmin.HasPermission("tenant_security_policy.update").Returns(true);
+        delegatedSecAdmin.CanAccessTenant(tenantId).Returns(true);
+        delegatedSecAdmin.CanAccessTenant(otherTenantId).Returns(true);
+
+        var secScope = Substitute.For<IDataScopeService>();
+        secScope
+            .GetAccessibleTenantIdsAsync(
+                "tenant_security_policy.update",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns([tenantId]);
+        var secHandler = new UpdateTenantSecurityPolicyCommandHandler(
+            tenantRepo,
+            secScope,
+            uow,
+            delegatedSecAdmin,
+            CreateLocalizer()
+        );
+
+        var outOfScope = await secHandler.Handle(
+            new UpdateTenantSecurityPolicyCommand(
+                otherTenantId,
+                PasswordExpiryDays: 60,
+                RowVersion: tenant.Settings.RowVersion
+            ),
+            CancellationToken.None
+        );
+        outOfScope.IsFailure.Should().BeTrue();
+        outOfScope.Error.Code.Should().Be(ErrorCodes.NotFound);
+
+        var delegatedOk = await secHandler.Handle(
+            new UpdateTenantSecurityPolicyCommand(
+                tenantId,
+                PasswordExpiryDays: 60,
+                RowVersion: tenant.Settings.RowVersion
+            ),
+            CancellationToken.None
+        );
+        delegatedOk.IsSuccess.Should().BeTrue();
+        tenant.Settings.PasswordExpiryDays.Should().Be(60);
+
+        // 3. Unscoped non-protected platform admin (accessibleTenantIds == null, EffectiveTenantId == null) still fails closed
+        secScope
+            .GetAccessibleTenantIdsAsync(
+                "tenant_security_policy.update",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns((IReadOnlyList<Guid>?)null);
+        var unscopedFail = await secHandler.Handle(
+            new UpdateTenantSecurityPolicyCommand(
+                tenantId,
+                PasswordExpiryDays: 45,
+                RowVersion: tenant.Settings.RowVersion
+            ),
+            CancellationToken.None
+        );
+        unscopedFail.IsFailure.Should().BeTrue();
+        unscopedFail.Error.Code.Should().Be(ErrorCodes.NotFound);
     }
 
     // ── F-SEC-002 & F-SEC-012: Branding & Theme JSON Sanitization ────────────────
@@ -241,6 +382,19 @@ public sealed class CustomizationAndSecurityPolicyContainmentTests
     [InlineData("""{"__proto__":{"isAdmin":true}}""")]
     [InlineData("""{"a":{"b":{"c":{"d":{"e":{"f":{"g":"too-deep"}}}}}}}""")]
     [InlineData("""{"primaryColor":"#fff; } body { color: red"}""")]
+    [InlineData("""{"tokens":{"color.surface":"#fff; } body { color: red"}}""")]
+    [InlineData("""{"tokens":{"radius.card":"12px; background:red"}}""")]
+    [InlineData("""{"logoUrl":"data:text\\/html,<script>alert(1)</script>"}""")]
+    [InlineData("""{"iconUrl":"data:image\\/svg\\+xml,<svg/>"}""")]
+    [InlineData("""{"tokens":{"font.heading":"Evil External Font"}}""")]
+    [InlineData("""{"tokens":{"font.body":"Inter:wght@400"}}""")]
+    [InlineData(
+        """{"blocks":[{"type":"avatarStack","props":{"avatarUrls":["https://cdn.scripe.org/a.png","javascript:alert(1)"]}}]}"""
+    )]
+    [InlineData(
+        """{"blocks":[{"type":"avatarStack","props":{"avatarUrls":["https://169.254.169.254/latest/meta-data"]}}]}"""
+    )]
+    [InlineData("""{"blocks":[{"type":"testimonial","props":{"avatar":"javascript:alert(1)"}}]}""")]
     public void BrandingJsonSanitizer_ShouldRejectDangerousPayloads(string maliciousJson)
     {
         var result = BrandingJsonSanitizer.ValidateAndSanitizeObjectJson(
@@ -257,7 +411,7 @@ public sealed class CustomizationAndSecurityPolicyContainmentTests
     public void BrandingJsonSanitizer_ShouldAcceptValidBrandingAndAllowlistPayloads()
     {
         var validBranding =
-            """{"primaryColor":"#7c3aed","logoUrl":"https://cdn.scripe.org/logo.png","headline":"Welcome Club"}""";
+            """{"primaryColor":"#7c3aed","logoUrl":"https://cdn.scripe.org/logo.png","headline":"Welcome Club","tokens":{"color.primary":"#7c3aed","font.heading":"Plus Jakarta Sans","font.body":"Cairo","radius.card":"16px"}}""";
         var brandingRes = BrandingJsonSanitizer.ValidateAndSanitizeObjectJson(
             validBranding,
             "LoginBrandingJson",
@@ -835,6 +989,158 @@ public sealed class CustomizationAndSecurityPolicyContainmentTests
         );
         quotaB.IsFailure.Should().BeTrue();
         quotaB.Error.Code.Should().Be(ErrorCodes.QuotaExceeded);
+    }
+
+    [Fact]
+    public async Task DashboardPresets_ShouldRequireFeatureFlag_AndIncrementVersionAndAuditLogOnApply()
+    {
+        typeof(IRequireFeature)
+            .IsAssignableFrom(typeof(ApplyDashboardPresetCommand))
+            .Should()
+            .BeTrue();
+        typeof(IRequireFeature)
+            .IsAssignableFrom(typeof(SaveDashboardPresetCommand))
+            .Should()
+            .BeTrue();
+        typeof(IRequireFeature)
+            .IsAssignableFrom(typeof(DeleteDashboardPresetCommand))
+            .Should()
+            .BeTrue();
+
+        var tenantId = Guid.NewGuid();
+        var adminId = Guid.NewGuid();
+        var presetId = Guid.NewGuid();
+        var enc = CreatePassthroughEncryption();
+        var customRepo = Substitute.For<ICustomizationRepository>();
+        customRepo
+            .GetDashboardPresetByIdAsync(presetId, Arg.Any<CancellationToken>())
+            .Returns(
+                new DashboardPreset
+                {
+                    Id = presetId,
+                    Name = "Corporate Blue",
+                    Slug = "corporate-blue",
+                    IsSystem = true,
+                    ThemeDataJson = """{"colorTheme":"blue","compactMode":true}""",
+                }
+            );
+        SettingsAuditLog? auditEntry = null;
+        customRepo
+            .AddAuditLogAsync(
+                Arg.Do<SettingsAuditLog>(a => auditEntry = a),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(Task.CompletedTask);
+
+        var tenant = new Tenant
+        {
+            Id = tenantId,
+            Code = "C1",
+            Name = "Club 1",
+            Settings = new TenantSettings
+            {
+                TenantId = tenantId,
+                SettingsVersion = 4,
+                DashboardThemeJson = """{"colorTheme":"default"}""",
+            },
+        };
+        var tenantRepo = Substitute.For<ITenantRepository>();
+        tenantRepo
+            .GetByIdAsync(tenantId, Arg.Any<string[]>(), Arg.Any<CancellationToken>())
+            .Returns(tenant);
+        var uow = Substitute.For<IIdentityUnitOfWork>();
+
+        var disabledFeatures = Substitute.For<IFeatureChecker>();
+        disabledFeatures
+            .IsEnabledAsync(
+                tenantId,
+                "Identity.DashboardBuilder.Presets.Enabled",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(false);
+
+        var caller = FakeCurrentUser
+            .Authenticated()
+            .WithId(adminId)
+            .ForTenant(tenantId)
+            .WithPermissions("tenant_settings.update");
+
+        var disabledApply = await new ApplyDashboardPresetCommandHandler(
+            customRepo,
+            tenantRepo,
+            enc,
+            uow,
+            caller,
+            CreateLocalizer(),
+            disabledFeatures
+        ).Handle(new ApplyDashboardPresetCommand(enc.Encrypt(presetId)), CancellationToken.None);
+        disabledApply.IsFailure.Should().BeTrue();
+        disabledApply.Error.Code.Should().Be(ErrorCodes.FeatureDisabled);
+        tenant.Settings.SettingsVersion.Should().Be(4);
+        auditEntry.Should().BeNull();
+
+        customRepo
+            .GetDashboardPresetByIdAsync(presetId, Arg.Any<CancellationToken>())
+            .Returns(
+                new DashboardPreset
+                {
+                    Id = presetId,
+                    Name = "Corporate Blue",
+                    Slug = "corporate-blue",
+                    IsSystem = false,
+                    TenantId = tenantId,
+                    ThemeDataJson = """{"colorTheme":"blue","compactMode":true}""",
+                }
+            );
+        var disabledDelete = await new DeleteDashboardPresetCommandHandler(
+            customRepo,
+            enc,
+            uow,
+            caller,
+            CreateLocalizer(),
+            disabledFeatures
+        ).Handle(new DeleteDashboardPresetCommand(enc.Encrypt(presetId)), CancellationToken.None);
+        disabledDelete.IsFailure.Should().BeTrue();
+        disabledDelete.Error.Code.Should().Be(ErrorCodes.FeatureDisabled);
+
+        customRepo
+            .GetDashboardPresetByIdAsync(presetId, Arg.Any<CancellationToken>())
+            .Returns(
+                new DashboardPreset
+                {
+                    Id = presetId,
+                    Name = "Corporate Blue",
+                    Slug = "corporate-blue",
+                    IsSystem = true,
+                    ThemeDataJson = """{"colorTheme":"blue","compactMode":true}""",
+                }
+            );
+
+        var enabledFeatures = Substitute.For<IFeatureChecker>();
+        enabledFeatures
+            .IsEnabledAsync(
+                tenantId,
+                "Identity.DashboardBuilder.Presets.Enabled",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
+
+        var okApply = await new ApplyDashboardPresetCommandHandler(
+            customRepo,
+            tenantRepo,
+            enc,
+            uow,
+            caller,
+            CreateLocalizer(),
+            enabledFeatures
+        ).Handle(new ApplyDashboardPresetCommand(enc.Encrypt(presetId)), CancellationToken.None);
+        okApply.IsSuccess.Should().BeTrue();
+        tenant.Settings.SettingsVersion.Should().Be(5);
+        auditEntry.Should().NotBeNull();
+        auditEntry!.ChangeType.Should().Be("preset-apply");
+        auditEntry.VersionNumber.Should().Be(5);
+        auditEntry.PreviousValueJson.Should().Be("""{"colorTheme":"default"}""");
+        auditEntry.NewValueJson.Should().Contain("blue");
     }
 
     // ── F-SEC-004: Admin Settings Key Whitelist Enforcement ────────────────────

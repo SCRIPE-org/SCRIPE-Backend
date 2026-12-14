@@ -9,6 +9,7 @@ using Identity.Application.Commands.DashboardPreset;
 using Identity.Application.Commands.IdentityContext;
 using Identity.Application.Commands.Menu;
 using Identity.Application.Commands.Tenant;
+using Identity.Application.Queries.DashboardPreset;
 using Identity.Application.Queries.Tenant;
 using Identity.Application.Queries.Workspace;
 using Identity.Application.Services;
@@ -1198,6 +1199,46 @@ public sealed class IdentityAuthorizationRefusalTests
         ).Handle(new DeleteDashboardPresetCommand(_enc.Encrypt(presetId)), CancellationToken.None);
         crossRes.IsSuccess.Should().BeFalse();
         crossRes.Error.Code.Should().Be(ErrorCodes.Forbidden);
+    }
+
+    [Fact]
+    [AuthorizationRefusal(
+        typeof(GetDashboardPresetsQueryHandler),
+        "tenant_settings.view or system_settings.view gates dashboard preset listing"
+    )]
+    public async Task GetDashboardPresets_ShouldRefuse_UnauthorizedTenantOrPlatformCallers()
+    {
+        var customizationRepo = Substitute.For<ICustomizationRepository>();
+
+        var tenantNoPerm = FakeCurrentUser
+            .Authenticated()
+            .WithId(CallerId)
+            .ForTenant(TenantA)
+            .WithPermissions("roles.view");
+        var tenantRes = await new GetDashboardPresetsQueryHandler(
+            customizationRepo,
+            _enc,
+            tenantNoPerm,
+            _l
+        ).Handle(new GetDashboardPresetsQuery(), CancellationToken.None);
+        tenantRes.IsSuccess.Should().BeFalse();
+        tenantRes.Error.Code.Should().Be(ErrorCodes.Forbidden);
+
+        var platformNoPerm = FakeCurrentUser
+            .Authenticated()
+            .WithId(CallerId)
+            .WithPermissions("tenant_settings.view");
+        var platformRes = await new GetDashboardPresetsQueryHandler(
+            customizationRepo,
+            _enc,
+            platformNoPerm,
+            _l
+        ).Handle(new GetDashboardPresetsQuery(), CancellationToken.None);
+        platformRes.IsSuccess.Should().BeFalse();
+        platformRes.Error.Code.Should().Be(ErrorCodes.Forbidden);
+        await customizationRepo
+            .DidNotReceive()
+            .GetDashboardPresetsAsync(Arg.Any<Guid?>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]

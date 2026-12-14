@@ -101,7 +101,10 @@ public sealed class SudoStepUpAndEntitlementDeadlockTests
             features
         );
         var currentRes = await currentSecurityHandler.Handle(
-            new UpdateCurrentTenantSecurityPolicyCommand(Require2FA: true),
+            new UpdateCurrentTenantSecurityPolicyCommand(
+                Require2FA: true,
+                RowVersion: tenant.Settings.RowVersion
+            ),
             CancellationToken.None
         );
         currentRes.IsFailure.Should().BeTrue();
@@ -152,7 +155,11 @@ public sealed class SudoStepUpAndEntitlementDeadlockTests
             features
         );
         var drillRes = await drillSecurityHandler.Handle(
-            new UpdateTenantSecurityPolicyCommand(tenantId, Require2FA: true),
+            new UpdateTenantSecurityPolicyCommand(
+                tenantId,
+                Require2FA: true,
+                RowVersion: tenant.Settings.RowVersion
+            ),
             CancellationToken.None
         );
         drillRes.IsFailure.Should().BeTrue();

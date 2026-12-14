@@ -162,7 +162,11 @@ public sealed class OwaspZeroTrustAuditRegressionTests
             loc
         );
         var updateMode = await secHandler.Handle(
-            new UpdateTenantSecurityPolicyCommand(tenantId, IdentityProviderMode: "custom"),
+            new UpdateTenantSecurityPolicyCommand(
+                tenantId,
+                IdentityProviderMode: "custom",
+                RowVersion: tenant.Settings.RowVersion
+            ),
             CancellationToken.None
         );
         updateMode.IsSuccess.Should().BeTrue();
