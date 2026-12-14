@@ -61,6 +61,20 @@ public sealed class FieldValueSnapshotRepository
                 ? utcNow
                 : DateTime.SpecifyKind(utcNow, DateTimeKind.Utc);
 
+        if (Context.Database.IsRelational())
+        {
+            // Conditional set-based update: rows concurrently purged by FieldValueSnapshotPurgeJob
+            // simply match zero rows instead of raising a spurious DbUpdateConcurrencyException.
+            return await AsQueryableIgnoreFilters()
+                .Where(s =>
+                    s.FieldDefinitionId == fieldDefinitionId
+                    && s.JobRunId != activeJobRunId
+                    && s.ExpiresAtUtc > normalizedNow
+                    && !s.IsDeleted
+                )
+                .ExecuteUpdateAsync(s => s.SetProperty(x => x.ExpiresAtUtc, normalizedNow), ct);
+        }
+
         var stale = await AsQueryableIgnoreFilters()
             .Where(s =>
                 s.FieldDefinitionId == fieldDefinitionId
@@ -73,6 +87,11 @@ public sealed class FieldValueSnapshotRepository
         {
             snapshot.ExpiresAtUtc = normalizedNow;
             Update(snapshot);
+        }
+
+        if (stale.Count > 0)
+        {
+            await Context.SaveChangesAsync(ct);
         }
 
         return stale.Count;

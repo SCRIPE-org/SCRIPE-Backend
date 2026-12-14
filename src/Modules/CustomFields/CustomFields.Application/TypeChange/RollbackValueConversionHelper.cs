@@ -52,7 +52,20 @@ internal static class RollbackValueConversionHelper
 
         if (ValueTypeConversion.Classify(currentType, priorType) != ConversionKind.Impossible)
         {
-            return ValueTypeConversion.Convert(value, currentType, priorType, []);
+            var converted = ValueTypeConversion.Convert(value, currentType, priorType, []);
+            if (
+                converted.Converted
+                && priorType == CustomFieldValueType.Number
+                && value.ValueNumber is { } number
+                && !FitsNumeric18Scale6(number)
+            )
+            {
+                return RowConversionResult.Failed(
+                    "Value exceeds numeric(18,6) storage precision and cannot be stored without rounding or overflow."
+                );
+            }
+
+            return converted;
         }
 
         // Exact inverses of forward conversions whose reverse stays off the general admin
@@ -107,6 +120,13 @@ internal static class RollbackValueConversionHelper
             return RowConversionResult.Failed("Value is not a valid number.");
         }
 
+        if (!FitsNumeric18Scale6(parsed))
+        {
+            return RowConversionResult.Failed(
+                "Value exceeds numeric(18,6) storage precision and cannot be stored without rounding or overflow."
+            );
+        }
+
         value.ValueNumber = parsed;
         value.ValueLongText = null;
         return RowConversionResult.Ok;
@@ -126,6 +146,13 @@ internal static class RollbackValueConversionHelper
             return RowConversionResult.Failed("Value is not a valid number.");
         }
 
+        if (!FitsNumeric18Scale6(parsed))
+        {
+            return RowConversionResult.Failed(
+                "Value exceeds numeric(18,6) storage precision and cannot be stored without rounding or overflow."
+            );
+        }
+
         var check = CheckNumberRange(parsed, min, max, requireWhole, rangeError);
         if (!check.Converted)
         {
@@ -136,6 +163,10 @@ internal static class RollbackValueConversionHelper
         value.ValueText = null;
         return RowConversionResult.Ok;
     }
+
+    private static bool FitsNumeric18Scale6(decimal value) =>
+        Math.Abs(decimal.Truncate(value)) < 1_000_000_000_000m
+        && decimal.Round(value, 6, MidpointRounding.AwayFromZero) == value;
 
     private static RowConversionResult CheckNumberRange(
         decimal? number,
