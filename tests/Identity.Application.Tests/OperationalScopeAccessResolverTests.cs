@@ -259,26 +259,25 @@ public sealed class OperationalScopeAccessResolverTests
         allowed.Should().BeEquivalentTo([target1.ResourceId, target2.ResourceId]);
         await _audit
             .Received(1)
-            .WriteLogAsync(
-                Arg.Is<AuditLog>(log =>
-                    log.EventType == "VenueOperationalScopeOverrideUsed"
-                    && log.EntityType == "OperationalScopeTarget"
-                    && log.EntityId == target1.ResourceId.ToString()
-                    && log.UserId == _adminId
+            .WriteLogsAsync(
+                Arg.Is<IEnumerable<AuditLog>>(logs =>
+                    logs.Count() == 2
+                    && logs.Any(l =>
+                        l.EventType == "VenueOperationalScopeOverrideUsed"
+                        && l.EntityType == "OperationalScopeTarget"
+                        && l.EntityId == target1.ResourceId.ToString()
+                        && l.UserId == _adminId
+                    )
+                    && logs.Any(l =>
+                        l.EventType == "VenueOperationalScopeOverrideUsed"
+                        && l.EntityType == "OperationalScopeTarget"
+                        && l.EntityId == target2.ResourceId.ToString()
+                        && l.UserId == _adminId
+                    )
                 ),
                 Arg.Any<CancellationToken>()
             );
-        await _audit
-            .Received(1)
-            .WriteLogAsync(
-                Arg.Is<AuditLog>(log =>
-                    log.EventType == "VenueOperationalScopeOverrideUsed"
-                    && log.EntityType == "OperationalScopeTarget"
-                    && log.EntityId == target2.ResourceId.ToString()
-                    && log.UserId == _adminId
-                ),
-                Arg.Any<CancellationToken>()
-            );
+        await _audit.DidNotReceiveWithAnyArgs().WriteLogAsync(default!, default);
     }
 
     [Fact]
@@ -312,6 +311,7 @@ public sealed class OperationalScopeAccessResolverTests
 
         allowed.Should().BeEquivalentTo([allowedTarget.ResourceId]);
         await _audit.DidNotReceiveWithAnyArgs().WriteLogAsync(default!, default);
+        await _audit.DidNotReceiveWithAnyArgs().WriteLogsAsync(default!, default);
     }
 
     private void SetMode(VenueOperatorScopeMode mode) =>
