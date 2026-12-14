@@ -92,7 +92,7 @@ public class CustomFieldValueRepository : Repository<Entity, Guid>, ICustomField
             return Array.Empty<Entity>();
         }
 
-        var query = AsQueryableIgnoreFilters()
+        var query = AsNoTrackingIgnoreFilters()
             .Where(v =>
                 dateDefinitionIds.Contains(v.CustomFieldId)
                 && v.ValueDate != null
@@ -105,6 +105,80 @@ public class CustomFieldValueRepository : Repository<Entity, Guid>, ICustomField
         }
 
         return await query.OrderBy(v => v.Id).Take(batchSize).ToListAsync(ct);
+    }
+
+    public async Task<DateValueStampBatchResult> StampDateOnlyConditionallyAsync(
+        IReadOnlyList<DateValueStampCandidate> candidates,
+        CancellationToken ct = default
+    )
+    {
+        if (candidates.Count == 0)
+        {
+            return new DateValueStampBatchResult(0, Array.Empty<Guid>());
+        }
+
+        if (!Context.Database.IsRelational())
+        {
+            var candidateIds = candidates.Select(c => c.RowId).Distinct().ToArray();
+            var tracked = await AsQueryableIgnoreFilters()
+                .Where(v => candidateIds.Contains(v.Id))
+                .ToDictionaryAsync(v => v.Id, ct);
+
+            var moved = 0;
+            var skipped = new List<Guid>();
+            foreach (var candidate in candidates)
+            {
+                var expectedUtc = DateValueMigrationHelper.EnsureUtc(
+                    candidate.ExpectedValueDateUtc
+                );
+                if (
+                    tracked.TryGetValue(candidate.RowId, out var row)
+                    && row.ValueDate == expectedUtc
+                    && row.ValueDateOnly == null
+                )
+                {
+                    row.ValueDateOnly = candidate.NewValueDateOnly;
+                    moved++;
+                }
+                else
+                {
+                    skipped.Add(candidate.RowId);
+                }
+            }
+
+            if (moved > 0)
+            {
+                await Context.SaveChangesAsync(ct);
+            }
+
+            return new DateValueStampBatchResult(moved, skipped);
+        }
+
+        var utcNow = DateTime.UtcNow;
+        return await DateValueMigrationHelper.StampRelationalAsync(
+            Context,
+            candidates,
+            (ids, expectedUtc, newDateOnly, token) =>
+                AsQueryableIgnoreFilters()
+                    .Where(v =>
+                        ids.Contains(v.Id)
+                        && !v.IsDeleted
+                        && v.ValueDate == expectedUtc
+                        && v.ValueDateOnly == null
+                    )
+                    .ExecuteUpdateAsync(
+                        s =>
+                            s.SetProperty(v => v.ValueDateOnly, newDateOnly)
+                                .SetProperty(v => v.ModifiedAt, utcNow),
+                        token
+                    ),
+            async (ids, token) =>
+                await AsNoTrackingIgnoreFilters()
+                    .Where(v => ids.Contains(v.Id) && !v.IsDeleted && v.ValueDateOnly == null)
+                    .Select(v => v.Id)
+                    .ToListAsync(token),
+            ct
+        );
     }
 
     public async Task<IReadOnlyList<Entity>> GetForReconciliationIgnoringTenantAsync(

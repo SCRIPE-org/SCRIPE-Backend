@@ -182,6 +182,16 @@ public interface IEntityFieldValueRepository : IRepository<Entity, Guid>
     );
 
     /// <summary>
+    /// Stamps <c>ValueDateOnly</c> conditionally only when the stored row still matches
+    /// <see cref="DateValueStampCandidate.ExpectedValueDateUtc"/>, <c>ValueDateOnly</c> is null,
+    /// and <c>!IsDeleted</c>, preventing concurrent tenant Date edits from being overwritten.
+    /// </summary>
+    Task<DateValueStampBatchResult> StampDateOnlyConditionallyAsync(
+        IReadOnlyList<DateValueStampCandidate> candidates,
+        CancellationToken ct = default
+    );
+
+    /// <summary>
     /// Loads a deterministic, capped no-tracking batch of live <see cref="EntityFieldValue"/> rows
     /// across tenants for reconciliation, optionally narrowed by <paramref name="entityTypeKey"/>
     /// and <paramref name="tenantId"/> (including platform-owned <c>null</c> tenant rows).
