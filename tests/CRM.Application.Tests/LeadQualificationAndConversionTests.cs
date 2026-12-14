@@ -2346,5 +2346,124 @@ public class LeadQualificationAndConversionTests
             );
     }
 
+    [Fact]
+    public async Task MoveLeadStage_RevertingConvertedToTodoAndReConverting_BalancesLeadQuotaUsage()
+    {
+        var leadPipelineId = Guid.NewGuid();
+        var oppId = Guid.NewGuid();
+        var leadId = Guid.NewGuid();
+        var leadPipeline = new CrmPipeline
+        {
+            Id = leadPipelineId,
+            TenantId = _tenantId,
+            Key = "lead",
+            NameEn = "Lead Pipeline",
+            NameAr = "مسار العملاء",
+            IsActive = true,
+            IsDefault = true,
+            Stages = new List<CrmPipelineStage>
+            {
+                new()
+                {
+                    Id = Guid.NewGuid(),
+                    PipelineId = leadPipelineId,
+                    StageKey = "lead.new",
+                    LabelEn = "New",
+                    LabelAr = "جديد",
+                    SortOrder = 10,
+                    StatusCategory = "todo",
+                },
+                new()
+                {
+                    Id = Guid.NewGuid(),
+                    PipelineId = leadPipelineId,
+                    StageKey = "lead.converted",
+                    LabelEn = "Converted",
+                    LabelAr = "محول",
+                    SortOrder = 30,
+                    StatusCategory = "done",
+                    TriggerDealConversion = true,
+                },
+            },
+        };
+
+        var lead = new CrmLead
+        {
+            Id = leadId,
+            TenantId = _tenantId,
+            PipelineId = leadPipelineId,
+            Title = "Stage Toggle Quota Lead",
+            StageKey = "lead.converted",
+            Status = LeadStatus.Converted,
+            ConvertedOpportunityId = oppId,
+            VerifiedPartyId = Guid.NewGuid(),
+            RowVersion = Guid.NewGuid().ToByteArray(),
+        };
+
+        var quotaCounter = Substitute.For<IQuotaCounterService>();
+        _leadRepository
+            .GetByIdWithTrackingAsync(leadId, Arg.Any<CancellationToken>())
+            .Returns(lead);
+        _leadRepository.GetByIdAsync(leadId, Arg.Any<CancellationToken>()).Returns(lead);
+        _pipelineRepository
+            .GetByIdWithStagesAsync(leadPipelineId, Arg.Any<CancellationToken>())
+            .Returns(leadPipeline);
+        _pipelineRepository
+            .GetActivePipelineAsync("lead", Arg.Any<CancellationToken>())
+            .Returns(leadPipeline);
+
+        var handler = new MoveLeadStageCommandHandler(
+            _leadRepository,
+            _pipelineRepository,
+            _unitOfWork,
+            _currentUser,
+            _idEncryption,
+            _restrictedFieldsResolver,
+            opportunityRepository: _opportunityRepository,
+            governanceDependencies: new global::CRM.Application.Services.CrmStageGovernanceDependencies(
+                quotaCounterService: quotaCounter
+            )
+        );
+
+        // Revert Converted -> todo stage (lead becomes counted again)
+        var revertResult = await handler.Handle(
+            new MoveLeadStageCommand(
+                LeadId: "enc_" + leadId.ToString("N"),
+                TargetStageKey: "lead.new",
+                ExpectedRowVersion: Convert.ToBase64String(lead.RowVersion)
+            ),
+            CancellationToken.None
+        );
+        revertResult.IsSuccess.Should().BeTrue();
+        lead.Status.Should().Be(LeadStatus.New);
+
+        // Move back forward todo -> Converted (re-releases the counted slot)
+        var reconvertResult = await handler.Handle(
+            new MoveLeadStageCommand(
+                LeadId: "enc_" + leadId.ToString("N"),
+                TargetStageKey: "lead.converted",
+                ExpectedRowVersion: Convert.ToBase64String(lead.RowVersion)
+            ),
+            CancellationToken.None
+        );
+        reconvertResult.IsSuccess.Should().BeTrue();
+        lead.Status.Should().Be(LeadStatus.Converted);
+
+        await quotaCounter
+            .Received(1)
+            .IncrementUsedAsync(
+                _tenantId,
+                QuotaResourceTypes.CrmLead,
+                Arg.Any<CancellationToken>()
+            );
+        await quotaCounter
+            .Received(1)
+            .DecrementUsedAsync(
+                _tenantId,
+                QuotaResourceTypes.CrmLead,
+                Arg.Any<CancellationToken>()
+            );
+    }
+
     #endregion
 }
