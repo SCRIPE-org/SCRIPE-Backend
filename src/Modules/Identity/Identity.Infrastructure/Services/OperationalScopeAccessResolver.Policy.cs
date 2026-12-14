@@ -33,24 +33,22 @@ public sealed partial class OperationalScopeAccessResolver
             return decision;
 
         var utcNow = DateTime.UtcNow;
-        foreach (var target in distinctTargets)
-        {
-            await _audit.WriteLogAsync(
-                new AuditLog
-                {
-                    EventType = "VenueOperationalScopeOverrideUsed",
-                    EntityType = "OperationalScopeTarget",
-                    EntityId = entityIdSelector(target).ToString(),
-                    Metadata =
-                        $"{{\"tenantId\":\"{tenantId}\",\"siteId\":\"{target.SiteId}\",\"facilityId\":\"{target.FacilityId}\",\"operation\":\"{operation}\"}}",
-                    UserId = _currentUser.Id,
-                    Username = _currentUser.Username,
-                    IsAdmin = true,
-                    Timestamp = utcNow,
-                },
-                ct
-            );
-        }
+        var logs = distinctTargets
+            .Select(target => new AuditLog
+            {
+                EventType = "VenueOperationalScopeOverrideUsed",
+                EntityType = "OperationalScopeTarget",
+                EntityId = entityIdSelector(target).ToString(),
+                Metadata =
+                    $"{{\"tenantId\":\"{tenantId}\",\"siteId\":\"{target.SiteId}\",\"facilityId\":\"{target.FacilityId}\",\"operation\":\"{operation}\"}}",
+                UserId = _currentUser.Id,
+                Username = _currentUser.Username,
+                IsAdmin = true,
+                Timestamp = utcNow,
+            })
+            .ToArray();
+
+        await _audit.WriteLogsAsync(logs, ct);
 
         return ScopePolicyDecision.AllowAll;
     }

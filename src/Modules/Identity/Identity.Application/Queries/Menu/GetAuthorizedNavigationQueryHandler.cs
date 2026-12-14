@@ -118,15 +118,8 @@ public sealed partial class GetAuthorizedNavigationQueryHandler
             adminWorkspaceEntryPreferenceRepository: _adminWorkspaceEntryPreferenceRepository
         );
 
-        var pins = (
-            _currentUser.Id is Guid pinAdminId
-                ? await _pinRepository.GetByAdminIdAsync(pinAdminId, adminTenantId, ct)
-                : null
-        ) ?? [];
-        var pinDict = pins.ToDictionary(p => p.WorkspaceId, p => p.SortOrder);
-        await DefaultPinnedWorkspaceSelector.ProjectVirtualDefaultPinIfFreshAsync(
+        var pinDict = await DefaultPinnedWorkspaceSelector.ResolvePinsWithVirtualDefaultAsync(
             evaluation,
-            pinDict,
             _currentUser.Id,
             adminTenantId,
             _currentUser.IsImpersonating,

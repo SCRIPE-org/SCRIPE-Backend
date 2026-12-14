@@ -108,19 +108,10 @@ public sealed class GetAuthorizedWorkspacesQueryHandler
             adminWorkspaceEntryPreferenceRepository: _adminWorkspaceEntryPreferenceRepository
         );
 
-        var pins = (
-            _currentUser.Id is Guid adminId
-                ? await _pinRepository.GetByAdminIdAsync(adminId, adminTenantId, ct)
-                : null
-        ) ?? [];
-        var pinDict = pins.ToDictionary(p => p.WorkspaceId, p => p.SortOrder);
-
-        // Read-only default pin projection on GET: when a brand-new admin has never pinned or
-        // unpinned any workspace (!HasAnyPinsAsync), project the first unlocked accessible workspace
-        // as pinned in memory instead of issuing an INSERT + SaveChanges on HTTP GET.
-        await DefaultPinnedWorkspaceSelector.ProjectVirtualDefaultPinIfFreshAsync(
+        // Read active pins and pin history from one snapshot to keep virtual default pin
+        // projection atomic with concurrent writes without issuing writes on HTTP GET.
+        var pinDict = await DefaultPinnedWorkspaceSelector.ResolvePinsWithVirtualDefaultAsync(
             evaluation,
-            pinDict,
             _currentUser.Id,
             adminTenantId,
             _currentUser.IsImpersonating,

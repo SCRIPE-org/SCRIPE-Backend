@@ -1,5 +1,4 @@
 using Core.Application.Abstractions;
-using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 using WorkspaceEntity = Identity.Domain.Entities.Workspace;
 
@@ -7,14 +6,24 @@ namespace Identity.Application.Queries.Menu;
 
 /// <summary>
 /// Shared selector and read-only projection helpers for the virtual default workspace pin.
-/// Ensures <c>GET</c> navigation queries and <c>POST</c> workspace pin mutations stay consistent
-/// without issuing writes on <c>HTTP GET</c>.
+/// Reuses <see cref="IMenuAccessEvaluationService"/> / <see cref="MenuAccessEvaluationLoader"/>
+/// so <c>GET</c> navigation queries and <c>POST</c> workspace pin mutations select the exact same
+/// virtual default without issuing writes on <c>HTTP GET</c>.
 /// </summary>
 internal static class DefaultPinnedWorkspaceSelector
 {
-    internal static async Task ProjectVirtualDefaultPinIfFreshAsync(
+    internal static WorkspaceEntity? SelectVirtualDefaultWorkspace(
+        MenuAccessEvaluationResult evaluation
+    ) =>
+        evaluation
+            .Workspaces.Where(w => w.IsIncludedInRail && !w.IsLocked)
+            .OrderBy(w => w.Workspace.SortOrder)
+            .ThenBy(w => w.Workspace.Key, StringComparer.Ordinal)
+            .Select(w => w.Workspace)
+            .FirstOrDefault();
+
+    internal static async Task<Dictionary<Guid, int>> ResolvePinsWithVirtualDefaultAsync(
         MenuAccessEvaluationResult evaluation,
-        IDictionary<Guid, int> pinDict,
         Guid? adminId,
         Guid? tenantContext,
         bool isImpersonating,
@@ -22,124 +31,81 @@ internal static class DefaultPinnedWorkspaceSelector
         CancellationToken ct
     )
     {
-        if (pinDict.Count > 0 || adminId is not Guid freshAdminId || isImpersonating)
-            return;
+        if (adminId is not Guid freshAdminId)
+            return [];
 
-        if (await pinRepository.HasAnyPinsAsync(freshAdminId, tenantContext, ct))
-            return;
+        Dictionary<Guid, int> pinDict;
+        bool hasAnyPinHistory;
 
-        var defaultPinnedWorkspace = evaluation
-            .Workspaces.Where(w => w.IsIncludedInRail && !w.IsLocked)
-            .OrderBy(w => w.Workspace.SortOrder)
-            .ThenBy(w => w.Workspace.Key, StringComparer.Ordinal)
-            .FirstOrDefault();
-
-        if (defaultPinnedWorkspace is not null)
+        var snapshot = await pinRepository.GetSnapshotForAdminAsync(
+            freshAdminId,
+            tenantContext,
+            ct
+        );
+        if (snapshot is not null)
         {
-            pinDict[defaultPinnedWorkspace.Workspace.Id] = 0;
+            pinDict = snapshot.ActivePins.ToDictionary(p => p.WorkspaceId, p => p.SortOrder);
+            hasAnyPinHistory = snapshot.HasAnyPinHistory;
         }
+        else
+        {
+            var pins = (await pinRepository.GetByAdminIdAsync(freshAdminId, tenantContext, ct))
+                ?? [];
+            pinDict = pins.ToDictionary(p => p.WorkspaceId, p => p.SortOrder);
+            hasAnyPinHistory =
+                pinDict.Count > 0
+                || await pinRepository.HasAnyPinsAsync(freshAdminId, tenantContext, ct);
+        }
+
+        if (pinDict.Count == 0 && !isImpersonating && !hasAnyPinHistory)
+        {
+            var defaultPinnedWorkspace = SelectVirtualDefaultWorkspace(evaluation);
+            if (defaultPinnedWorkspace is not null)
+            {
+                pinDict[defaultPinnedWorkspace.Id] = 0;
+            }
+        }
+
+        return pinDict;
     }
 
-    internal static async Task<WorkspaceEntity?> SelectFirstAccessibleAsync(
+    internal static async Task<WorkspaceEntity?> ResolveVirtualDefaultAsync(
+        IMenuAccessEvaluationService? menuEvaluationService,
+        Guid? adminId,
+        Guid? tenantContext,
+        Guid? claimTenantId,
         bool isSuperAdmin,
         bool isSystemProtectedAdmin,
         IEnumerable<string>? permissions,
-        Guid? tenantContext,
+        bool isMembershipContext,
         IWorkspaceRepository workspaceRepository,
         IMenuItemRepository menuItemRepository,
         IFeatureChecker featureChecker,
-        bool bypassTenantFeatureGateForSuperAdmin,
         CancellationToken ct
     )
     {
-        var workspaces = (await workspaceRepository.GetAllEnabledAsync(ct)) ?? [];
-        if (workspaces.Count == 0)
-            return null;
-
-        var hasTenantContext = tenantContext.HasValue;
-        var bypassesFeatureGate =
-            isSystemProtectedAdmin || (bypassTenantFeatureGateForSuperAdmin && isSuperAdmin);
-        var adminPermissions = (permissions ?? []).ToHashSet(StringComparer.OrdinalIgnoreCase);
-
-        var contextFiltered = workspaces
-            .Where(w =>
-                w.ContextScope == WorkspaceContextScope.Both
-                || (hasTenantContext && w.ContextScope == WorkspaceContextScope.TenantOnly)
-                || (!hasTenantContext && w.ContextScope == WorkspaceContextScope.PlatformOnly)
-            )
-            .ToList();
-
-        var moduleWorkspaces = contextFiltered
-            .Where(w => w.Type == WorkspaceType.Module && !string.IsNullOrEmpty(w.FeatureFlag))
-            .ToList();
-
-        var unlockedFlags = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        if (bypassesFeatureGate)
-        {
-            unlockedFlags.UnionWith(moduleWorkspaces.Select(w => w.FeatureFlag!));
-        }
-        else if (hasTenantContext && moduleWorkspaces.Count > 0)
-        {
-            var requestedFlags = moduleWorkspaces
-                .Select(w => w.FeatureFlag!)
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .ToArray();
-            var enabledFlags = await featureChecker.GetEnabledFlagsAsync(
-                tenantContext!.Value,
-                requestedFlags,
-                ct
+        var evaluation = menuEvaluationService is not null
+            ? await menuEvaluationService.EvaluateForCurrentUserAsync(ct)
+            : await MenuAccessEvaluationLoader.LoadAndEvaluateAsync(
+                adminId: adminId,
+                effectiveTenantId: tenantContext,
+                claimTenantId: claimTenantId ?? tenantContext,
+                isSuperAdmin: isSuperAdmin,
+                isSystemProtectedAdmin: isSystemProtectedAdmin,
+                permissions: permissions ?? [],
+                menuItemRepository: menuItemRepository,
+                workspaceRepository: workspaceRepository,
+                featureChecker: featureChecker,
+                roleMenuItemRepository: null,
+                overrideRepository: null,
+                adminRepository: null,
+                permissionCache: null,
+                evaluator: null,
+                ct: ct,
+                isMembershipContext: isMembershipContext
             );
-            if (enabledFlags is ISet<string>)
-            {
-                unlockedFlags.UnionWith(enabledFlags);
-            }
-            else
-            {
-                foreach (var flag in requestedFlags)
-                {
-                    if (await featureChecker.IsEnabledAsync(tenantContext.Value, flag, ct))
-                        unlockedFlags.Add(flag);
-                }
-            }
-        }
 
-        IReadOnlyList<MenuItem> allMenuItems =
-            isSuperAdmin || isSystemProtectedAdmin
-                ? []
-                : (await menuItemRepository.GetAllActiveAsync(ct)) ?? [];
-
-        return contextFiltered
-            .OrderBy(w => w.SortOrder)
-            .ThenBy(w => w.Key, StringComparer.Ordinal)
-            .FirstOrDefault(w =>
-            {
-                if (w.Type == WorkspaceType.Module)
-                {
-                    if (!hasTenantContext)
-                        return false;
-                    if (
-                        !string.IsNullOrEmpty(w.FeatureFlag)
-                        && !unlockedFlags.Contains(w.FeatureFlag)
-                    )
-                        return false;
-                }
-
-                if (isSuperAdmin || isSystemProtectedAdmin)
-                    return true;
-
-                if (
-                    !string.IsNullOrEmpty(w.RequiredPermission)
-                    && !adminPermissions.Contains(w.RequiredPermission)
-                )
-                    return false;
-
-                return allMenuItems
-                    .Where(m => m.WorkspaceId == w.Id)
-                    .Any(m =>
-                        string.IsNullOrEmpty(m.Resource)
-                        || adminPermissions.Contains($"{m.Resource}.view")
-                    );
-            });
+        return SelectVirtualDefaultWorkspace(evaluation);
     }
 
     internal static bool IsDuplicateKeyException(Exception ex)

@@ -79,6 +79,24 @@ public class AdminWorkspacePinRepository : IAdminWorkspacePinRepository
     }
 
     /// <inheritdoc />
+    public async Task<AdminWorkspacePinSnapshot> GetSnapshotForAdminAsync(
+        Guid adminId,
+        Guid? tenantId,
+        CancellationToken ct = default
+    )
+    {
+        var allPins = await _context
+            .AdminWorkspacePins.AsNoTracking()
+            .Where(p => p.AdminId == adminId && p.TenantId == tenantId)
+            .OrderBy(p => p.SortOrder)
+            .ThenBy(p => p.PinnedAt)
+            .ToListAsync(ct);
+
+        var activePins = allPins.Where(p => !p.IsDeleted).ToArray();
+        return new AdminWorkspacePinSnapshot(activePins, allPins.Count > 0);
+    }
+
+    /// <inheritdoc />
     public async Task AddAsync(AdminWorkspacePin pin, CancellationToken ct = default)
     {
         await _context.AdminWorkspacePins.AddAsync(pin, ct);

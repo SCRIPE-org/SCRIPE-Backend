@@ -45,6 +45,15 @@ public interface IAdminWorkspacePinRepository
     /// </summary>
     Task<bool> HasAnyPinsAsync(Guid adminId, Guid? tenantId, CancellationToken ct = default);
 
+    /// <summary>
+    /// Reads active (<c>!IsDeleted</c>) pins and overall pin-history presence from one snapshot.
+    /// </summary>
+    Task<AdminWorkspacePinSnapshot> GetSnapshotForAdminAsync(
+        Guid adminId,
+        Guid? tenantId,
+        CancellationToken ct = default
+    );
+
     /// <summary>Persists a new pin.</summary>
     Task AddAsync(Identity.Domain.Entities.AdminWorkspacePin pin, CancellationToken ct = default);
 

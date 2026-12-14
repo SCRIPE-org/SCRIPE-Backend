@@ -33,6 +33,7 @@ public sealed class BootstrapAdminPinsCommandHandler
     private readonly IFeatureChecker _featureChecker;
     private readonly ICacheService? _cacheService;
     private readonly INavigationCacheStampService? _navCacheStampService;
+    private readonly IMenuAccessEvaluationService? _menuEvaluationService;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="BootstrapAdminPinsCommandHandler"/> class.
@@ -45,7 +46,8 @@ public sealed class BootstrapAdminPinsCommandHandler
         IIdentityUnitOfWork unitOfWork,
         IFeatureChecker featureChecker,
         ICacheService? cacheService = null,
-        INavigationCacheStampService? navCacheStampService = null
+        INavigationCacheStampService? navCacheStampService = null,
+        IMenuAccessEvaluationService? menuEvaluationService = null
     )
     {
         _currentUser = currentUser;
@@ -56,6 +58,7 @@ public sealed class BootstrapAdminPinsCommandHandler
         _featureChecker = featureChecker;
         _cacheService = cacheService;
         _navCacheStampService = navCacheStampService;
+        _menuEvaluationService = menuEvaluationService;
     }
 
     /// <summary>
@@ -77,15 +80,18 @@ public sealed class BootstrapAdminPinsCommandHandler
         if (hasExisting)
             return false;
 
-        var firstAccessible = await DefaultPinnedWorkspaceSelector.SelectFirstAccessibleAsync(
+        var firstAccessible = await DefaultPinnedWorkspaceSelector.ResolveVirtualDefaultAsync(
+            _menuEvaluationService,
+            adminId,
+            tenantContext,
+            _currentUser.ClaimTenantId,
             _currentUser.IsSuperAdmin,
             _currentUser.IsSystemProtectedAdmin,
             _currentUser.Permissions,
-            tenantContext,
+            _currentUser.IsMembershipContext,
             _workspaceRepository,
             _menuItemRepository,
             _featureChecker,
-            bypassTenantFeatureGateForSuperAdmin: true,
             ct
         );
 
