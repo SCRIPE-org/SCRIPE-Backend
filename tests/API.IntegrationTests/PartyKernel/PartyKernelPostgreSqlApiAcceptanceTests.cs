@@ -2290,6 +2290,9 @@ public sealed class PartyKernelPostgreSqlApiAcceptanceTests
 
         public Task WriteLogAsync(AuditLog log, CancellationToken ct = default) =>
             Task.CompletedTask;
+
+        public Task WriteLogsAsync(IEnumerable<AuditLog> logs, CancellationToken ct = default) =>
+            Task.CompletedTask;
     }
 }
 
