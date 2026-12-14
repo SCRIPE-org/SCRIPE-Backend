@@ -318,17 +318,24 @@ public sealed partial class MoveLeadStageCommandHandler
 
         await _unitOfWork.SaveChangesAsync(ct);
 
-        if (
-            wasCountedBeforeConversion
-            && lead.Status == LeadStatus.Converted
-            && _quotaCounterService is not null
-        )
+        if (_quotaCounterService is not null)
         {
-            await _quotaCounterService.DecrementUsedAsync(
-                tenantId.Value,
-                QuotaResourceTypes.CrmLead,
-                ct
-            );
+            if (wasCountedBeforeConversion && lead.Status == LeadStatus.Converted)
+            {
+                await _quotaCounterService.DecrementUsedAsync(
+                    tenantId.Value,
+                    QuotaResourceTypes.CrmLead,
+                    ct
+                );
+            }
+            else if (!wasCountedBeforeConversion && lead.Status != LeadStatus.Converted)
+            {
+                await _quotaCounterService.IncrementUsedAsync(
+                    tenantId.Value,
+                    QuotaResourceTypes.CrmLead,
+                    ct
+                );
+            }
         }
 
         foreach (var postAction in postCommitActions)
