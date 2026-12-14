@@ -5,7 +5,7 @@ using Venue.Domain.Interfaces;
 
 namespace Venue.Application.Queries;
 
-/// <summary>Queue, resource-activity, and timeline assembly helpers for <see cref="GetVenueOverviewQueryHandler"/>.</summary>
+/// <summary>Queue, resource-activity, and party-name batching helpers for <see cref="GetVenueOverviewQueryHandler"/>.</summary>
 public sealed partial class GetVenueOverviewQueryHandler
 {
     private async Task<List<VenueOverviewUpNextItemDto>> BuildUpNextAsync(
@@ -14,7 +14,7 @@ public sealed partial class GetVenueOverviewQueryHandler
         TimeZoneContext zone,
         DateTime asOfUtc,
         Guid tenantId,
-        Dictionary<Guid, string> partyNameCache,
+        Dictionary<Guid, string?> partyNameCache,
         CancellationToken ct
     )
     {
@@ -28,6 +28,13 @@ public sealed partial class GetVenueOverviewQueryHandler
             .Take(8)
             .ToList();
 
+        await PreloadPartyNamesAsync(
+            tenantId,
+            upcomingAllocations.Select(a => a.Reservation.CustomerPartyId),
+            partyNameCache,
+            ct
+        );
+
         var upNextList = new List<VenueOverviewUpNextItemDto>(upcomingAllocations.Count);
         foreach (var alloc in upcomingAllocations)
         {
@@ -36,14 +43,12 @@ public sealed partial class GetVenueOverviewQueryHandler
                 ? resourceObj.Name
                 : $"Resource {res.ResourceId.ToString()[..6]}";
 
-            var customerDisplayName = await GetPartyNameAsync(
-                tenantId,
+            var customerDisplayName = partyNameCache.TryGetValue(
                 res.CustomerPartyId,
-                partyNameCache,
-                ct
-            );
-            var startLocal = zone.ToLocal(res.RequestedStartUtc).ToString("yyyy-MM-ddTHH:mm:ss");
-            var endLocal = zone.ToLocal(res.RequestedEndUtc).ToString("yyyy-MM-ddTHH:mm:ss");
+                out var cached
+            )
+                ? cached
+                : await GetPartyNameAsync(tenantId, res.CustomerPartyId, partyNameCache, ct);
 
             upNextList.Add(
                 new VenueOverviewUpNextItemDto(
@@ -58,8 +63,8 @@ public sealed partial class GetVenueOverviewQueryHandler
                     Status: res.Status.ToString(),
                     StartUtc: res.RequestedStartUtc,
                     EndUtc: res.RequestedEndUtc,
-                    StartLocal: startLocal,
-                    EndLocal: endLocal
+                    StartLocal: zone.ToLocal(res.RequestedStartUtc).ToString("yyyy-MM-ddTHH:mm:ss"),
+                    EndLocal: zone.ToLocal(res.RequestedEndUtc).ToString("yyyy-MM-ddTHH:mm:ss")
                 )
             );
         }
@@ -73,19 +78,22 @@ public sealed partial class GetVenueOverviewQueryHandler
         string encryptedFacilityId,
         DateTime asOfUtc,
         Guid tenantId,
-        Dictionary<Guid, string> partyNameCache,
+        Dictionary<Guid, string?> partyNameCache,
         CancellationToken ct
     )
     {
-        var resourceActivityList = new List<VenueOverviewResourceActivityItemDto>(
-            facilityResources.Count
-        );
+        var perResourceSelections = new List<(
+            SchedulableResource Resource,
+            OperationsCalendarAllocation? ActiveNow,
+            OperationsCalendarAllocation? NextUpcoming
+        )>(facilityResources.Count);
+        var activityPartyIds = new List<Guid>(facilityResources.Count);
+
         foreach (var res in facilityResources)
         {
             var resAllocations = allocations
                 .Where(a => a.Reservation.ResourceId == res.Id)
                 .ToList();
-
             var activeNow = resAllocations.FirstOrDefault(a =>
                 a.Reservation.RequestedStartUtc <= asOfUtc
                 && a.Reservation.RequestedEndUtc >= asOfUtc
@@ -94,75 +102,77 @@ public sealed partial class GetVenueOverviewQueryHandler
                     || a.Reservation.Status == ReservationStatus.Confirmed
                 )
             );
+            var nextUpcoming =
+                activeNow == null
+                    ? resAllocations
+                        .Where(a =>
+                            a.Reservation.RequestedStartUtc > asOfUtc
+                            && a.Reservation.Status != ReservationStatus.Cancelled
+                            && a.Reservation.Status != ReservationStatus.Expired
+                        )
+                        .OrderBy(a => a.Reservation.RequestedStartUtc)
+                        .FirstOrDefault()
+                    : null;
 
-            if (activeNow != null)
+            perResourceSelections.Add((res, activeNow, nextUpcoming));
+            var selectedPartyId = activeNow?.Reservation.CustomerPartyId
+                ?? nextUpcoming?.Reservation.CustomerPartyId
+                ?? Guid.Empty;
+            if (selectedPartyId != Guid.Empty)
             {
-                var customerDisplayName = await GetPartyNameAsync(
-                    tenantId,
-                    activeNow.Reservation.CustomerPartyId,
-                    partyNameCache,
-                    ct
-                );
+                activityPartyIds.Add(selectedPartyId);
+            }
+        }
+
+        await PreloadPartyNamesAsync(tenantId, activityPartyIds, partyNameCache, ct);
+
+        var resourceActivityList = new List<VenueOverviewResourceActivityItemDto>(
+            facilityResources.Count
+        );
+        foreach (var (res, activeNow, nextUpcoming) in perResourceSelections)
+        {
+            var selected = activeNow ?? nextUpcoming;
+            if (selected == null)
+            {
                 resourceActivityList.Add(
                     new VenueOverviewResourceActivityItemDto(
                         ResourceId: _ids.Encrypt(res.Id),
                         ResourceName: res.Name,
                         FacilityId: encryptedFacilityId,
-                        StatusLabel: "checkedIn",
-                        CurrentOrNextEndUtc: activeNow.Reservation.RequestedEndUtc,
-                        CurrentOrNextStartUtc: activeNow.Reservation.RequestedStartUtc,
-                        ActiveReservationId: _ids.Encrypt(activeNow.Reservation.Id),
-                        ReservationNumber: activeNow.Reservation.ReservationNumber,
-                        CustomerDisplayName: customerDisplayName
+                        StatusLabel: "noActiveBooking",
+                        CurrentOrNextEndUtc: null,
+                        CurrentOrNextStartUtc: null,
+                        ActiveReservationId: null,
+                        ReservationNumber: null,
+                        CustomerDisplayName: null
                     )
                 );
                 continue;
             }
 
-            var nextUpcoming = resAllocations
-                .Where(a =>
-                    a.Reservation.RequestedStartUtc > asOfUtc
-                    && a.Reservation.Status != ReservationStatus.Cancelled
-                    && a.Reservation.Status != ReservationStatus.Expired
-                )
-                .OrderBy(a => a.Reservation.RequestedStartUtc)
-                .FirstOrDefault();
-
-            if (nextUpcoming != null)
-            {
-                var customerDisplayName = await GetPartyNameAsync(
+            var customerDisplayName = partyNameCache.TryGetValue(
+                selected.Reservation.CustomerPartyId,
+                out var cachedName
+            )
+                ? cachedName
+                : await GetPartyNameAsync(
                     tenantId,
-                    nextUpcoming.Reservation.CustomerPartyId,
+                    selected.Reservation.CustomerPartyId,
                     partyNameCache,
                     ct
                 );
-                resourceActivityList.Add(
-                    new VenueOverviewResourceActivityItemDto(
-                        ResourceId: _ids.Encrypt(res.Id),
-                        ResourceName: res.Name,
-                        FacilityId: encryptedFacilityId,
-                        StatusLabel: "nextBooking",
-                        CurrentOrNextEndUtc: nextUpcoming.Reservation.RequestedEndUtc,
-                        CurrentOrNextStartUtc: nextUpcoming.Reservation.RequestedStartUtc,
-                        ActiveReservationId: _ids.Encrypt(nextUpcoming.Reservation.Id),
-                        ReservationNumber: nextUpcoming.Reservation.ReservationNumber,
-                        CustomerDisplayName: customerDisplayName
-                    )
-                );
-                continue;
-            }
 
             resourceActivityList.Add(
                 new VenueOverviewResourceActivityItemDto(
                     ResourceId: _ids.Encrypt(res.Id),
                     ResourceName: res.Name,
                     FacilityId: encryptedFacilityId,
-                    StatusLabel: "noActiveBooking",
-                    CurrentOrNextEndUtc: null,
-                    CurrentOrNextStartUtc: null,
-                    ActiveReservationId: null,
-                    ReservationNumber: null,
-                    CustomerDisplayName: null
+                    StatusLabel: activeNow != null ? "checkedIn" : "nextBooking",
+                    CurrentOrNextEndUtc: selected.Reservation.RequestedEndUtc,
+                    CurrentOrNextStartUtc: selected.Reservation.RequestedStartUtc,
+                    ActiveReservationId: _ids.Encrypt(selected.Reservation.Id),
+                    ReservationNumber: selected.Reservation.ReservationNumber,
+                    CustomerDisplayName: customerDisplayName
                 )
             );
         }
@@ -170,79 +180,48 @@ public sealed partial class GetVenueOverviewQueryHandler
         return resourceActivityList;
     }
 
-    private OperationsCalendarResponse BuildTimelineDay(
-        DateOnly dateLocal,
-        string timeZoneId,
-        DateTime fromUtc,
-        DateTime toUtc,
-        DateTime asOfUtc,
-        OperationsCalendarAllocationPage allocationsPage
+    private async Task PreloadPartyNamesAsync(
+        Guid tenantId,
+        IEnumerable<Guid> partyIds,
+        Dictionary<Guid, string?> partyNameCache,
+        CancellationToken ct
     )
     {
-        var timelineBlocks = allocationsPage
-            .Items.Select(item => new OperationsCalendarBlockResponse(
-                _ids.Encrypt(item.Reservation.Id),
-                item.Reservation.ReservationNumber,
-                _ids.Encrypt(item.Reservation.ResourceId),
-                item.Reservation.Status,
-                item.Reservation.RequestedStartUtc,
-                item.Reservation.RequestedEndUtc,
-                item.Reservation.Quantity,
-                _ids.Encrypt(item.Reservation.CustomerPartyId),
-                item.HoldExpiresAtUtc
-            ))
-            .ToList();
+        if (_partyReader == null || tenantId == Guid.Empty)
+            return;
 
-        return new OperationsCalendarResponse(
-            dateLocal,
-            timeZoneId,
-            fromUtc,
-            toUtc,
-            asOfUtc,
-            allocationsPage.IsTruncated,
-            timelineBlocks
-        );
-    }
+        var missingIds = partyIds
+            .Where(id => id != Guid.Empty && !partyNameCache.ContainsKey(id))
+            .Distinct()
+            .ToArray();
+        if (missingIds.Length == 0)
+            return;
 
-    private List<CalendarResourceDto> BuildTimelineResources(
-        IReadOnlyList<SchedulableResource> facilityResources,
-        IReadOnlyList<FacilityResourceProfile> profiles,
-        string encryptedFacilityId,
-        string facilityName,
-        string timeZoneId
-    )
-    {
-        var profileMap = profiles.ToDictionary(p => p.Id);
-        return facilityResources
-            .Select(r =>
+        try
+        {
+            var batched = await _partyReader.GetDisplayNamesByIdsAsync(tenantId, missingIds, ct);
+            if (batched is IDictionary<Guid, string>)
             {
-                var prof = profileMap.TryGetValue(r.FacilityResourceProfileId, out var p)
-                    ? p
-                    : null;
-                var kindCode = !string.IsNullOrWhiteSpace(prof?.ResourceKindCode)
-                    ? prof!.ResourceKindCode
-                    : (
-                        !string.IsNullOrWhiteSpace(r.NamedUnitLabel) ? r.NamedUnitLabel! : "General"
-                    );
-
-                return new CalendarResourceDto(
-                    Id: _ids.Encrypt(r.Id),
-                    Name: r.Name,
-                    ProfileId: _ids.Encrypt(r.FacilityResourceProfileId),
-                    ProfileName: prof?.Name ?? string.Empty,
-                    FacilityId: encryptedFacilityId,
-                    FacilityName: facilityName,
-                    ResourceKindCode: kindCode,
-                    TimeZoneId: timeZoneId
-                );
-            })
-            .ToList();
+                foreach (var partyId in missingIds)
+                {
+                    partyNameCache[partyId] =
+                        batched.TryGetValue(partyId, out var displayName)
+                        && !string.IsNullOrWhiteSpace(displayName)
+                            ? displayName
+                            : null;
+                }
+            }
+        }
+        catch
+        {
+            // Graceful degradation on cross-module customer enrichment
+        }
     }
 
     private async Task<string?> GetPartyNameAsync(
         Guid tenantId,
         Guid partyId,
-        Dictionary<Guid, string> partyNameCache,
+        Dictionary<Guid, string?> partyNameCache,
         CancellationToken ct
     )
     {

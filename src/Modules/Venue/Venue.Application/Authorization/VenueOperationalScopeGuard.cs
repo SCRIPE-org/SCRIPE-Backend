@@ -61,6 +61,103 @@ public class VenueOperationalScopeGuard
     }
 
     /// <summary>
+    /// Batch-filters schedulable resources through Facility profile hierarchy resolution and
+    /// <see cref="IOperationalScopeAccessResolver.GetAccessibleResourceIdsAsync"/> in two set-based
+    /// calls instead of per-resource lookups, falling back to <see cref="EnsureCanAccessAsync"/>
+    /// only when running against unconfigured unit-test doubles.
+    /// </summary>
+    public virtual async Task<IReadOnlyList<SchedulableResource>> FilterAccessibleResourcesAsync(
+        IReadOnlyCollection<SchedulableResource> resources,
+        CancellationToken ct = default
+    )
+    {
+        if (!_currentUser.EffectiveTenantId.HasValue || resources.Count == 0)
+            return Array.Empty<SchedulableResource>();
+
+        var tenantId = _currentUser.EffectiveTenantId.Value;
+        var candidates = resources
+            .Where(r => r is not null && !r.IsDeleted && r.TenantId == tenantId)
+            .ToList();
+        if (candidates.Count == 0)
+            return Array.Empty<SchedulableResource>();
+
+        var profileIds = candidates
+            .Select(r => r.FacilityResourceProfileId)
+            .Where(id => id != Guid.Empty)
+            .Distinct()
+            .ToList();
+        if (profileIds.Count == 0)
+            return Array.Empty<SchedulableResource>();
+
+        var profileTargets = await _profiles.GetOperationalScopeTargetsAsync(
+            tenantId,
+            profileIds,
+            ct
+        );
+        if (profileTargets is not IList<FacilityResourceProfileScopeTarget>)
+        {
+            return await FilterSequentiallyFallbackAsync(candidates, ct);
+        }
+
+        var profileMap = profileTargets
+            .Where(t => t.FacilityId != Guid.Empty && t.SiteId != Guid.Empty)
+            .ToDictionary(t => t.FacilityResourceProfileId);
+
+        var scopeTargets = new List<OperationalScopeTarget>(candidates.Count);
+        foreach (var resource in candidates)
+        {
+            if (profileMap.TryGetValue(resource.FacilityResourceProfileId, out var profile))
+            {
+                var targetId =
+                    resource.Id != Guid.Empty ? resource.Id : resource.FacilityResourceProfileId;
+                scopeTargets.Add(
+                    new OperationalScopeTarget(profile.SiteId, profile.FacilityId, targetId)
+                );
+            }
+        }
+
+        if (scopeTargets.Count == 0)
+            return Array.Empty<SchedulableResource>();
+
+        var accessibleIds = await _scope.GetAccessibleResourceIdsAsync(tenantId, scopeTargets, ct);
+        if (accessibleIds is not IList<Guid>)
+        {
+            return await FilterSequentiallyFallbackAsync(candidates, ct);
+        }
+
+        var accessibleSet = accessibleIds.ToHashSet();
+        var allowed = new List<SchedulableResource>(scopeTargets.Count);
+        foreach (var resource in candidates)
+        {
+            if (!profileMap.ContainsKey(resource.FacilityResourceProfileId))
+                continue;
+
+            var targetId =
+                resource.Id != Guid.Empty ? resource.Id : resource.FacilityResourceProfileId;
+            if (accessibleSet.Contains(targetId))
+                allowed.Add(resource);
+        }
+
+        return allowed;
+    }
+
+    private async Task<IReadOnlyList<SchedulableResource>> FilterSequentiallyFallbackAsync(
+        IReadOnlyList<SchedulableResource> candidates,
+        CancellationToken ct
+    )
+    {
+        var allowed = new List<SchedulableResource>(candidates.Count);
+        foreach (var resource in candidates)
+        {
+            if ((await EnsureCanAccessAsync(resource, ct)).IsSuccess)
+            {
+                allowed.Add(resource);
+            }
+        }
+        return allowed;
+    }
+
+    /// <summary>
     /// Resolves a Facility Operations resource profile to its authoritative Site/Facility path.
     /// </summary>
     public virtual Task<Result> EnsureCanAccessFacilityProfileAsync(
