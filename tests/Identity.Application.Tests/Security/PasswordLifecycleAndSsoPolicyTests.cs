@@ -252,7 +252,9 @@ public sealed class PasswordLifecycleAndSsoPolicyTests
 
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.Id.Returns(Guid.NewGuid());
+        currentUser.EffectiveTenantId.Returns(tenantId);
         currentUser.HasPermission("tenants.update").Returns(true);
+        currentUser.HasPermission("tenant_security_policy.update").Returns(true);
         currentUser.CanAccessTenant(tenantId).Returns(true);
 
         var idpRepo = Substitute.For<IIdentityProviderRepository>();
@@ -263,7 +265,8 @@ public sealed class PasswordLifecycleAndSsoPolicyTests
             .GetEnabledForUsersAsync(tenantId, "inherit", Arg.Any<CancellationToken>())
             .Returns([]);
 
-        var handler = new UpdateTenantSettingsCommandHandler(
+        // General tenant settings endpoint must refuse security policy mutations (F-SEC-001)
+        var legacyHandler = new UpdateTenantSettingsCommandHandler(
             tenantRepo,
             enc,
             scope,
@@ -273,10 +276,36 @@ public sealed class PasswordLifecycleAndSsoPolicyTests
             l,
             identityProviderRepository: idpRepo
         );
-
-        var blocked = await handler.Handle(
+        var refused = await legacyHandler.Handle(
             new UpdateTenantSettingsCommand(
                 "enc-tenant",
+                AuthenticationMode: TenantAuthenticationMode.SsoOnly
+            ),
+            CancellationToken.None
+        );
+        refused.IsFailure.Should().BeTrue();
+        refused.Error.Code.Should().Be("Identity.SecurityPolicyMutationForbidden");
+
+        var securityScope = Substitute.For<IDataScopeService>();
+        securityScope
+            .GetAccessibleTenantIdsAsync(
+                "tenant_security_policy.update",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns([tenantId]);
+
+        var handler = new UpdateTenantSecurityPolicyCommandHandler(
+            tenantRepo,
+            securityScope,
+            Substitute.For<IIdentityUnitOfWork>(),
+            currentUser,
+            l,
+            identityProviderRepository: idpRepo
+        );
+
+        var blocked = await handler.Handle(
+            new UpdateTenantSecurityPolicyCommand(
+                tenantId,
                 AuthenticationMode: TenantAuthenticationMode.SsoOnly
             ),
             CancellationToken.None
@@ -296,8 +325,8 @@ public sealed class PasswordLifecycleAndSsoPolicyTests
             ]);
 
         var allowed = await handler.Handle(
-            new UpdateTenantSettingsCommand(
-                "enc-tenant",
+            new UpdateTenantSecurityPolicyCommand(
+                tenantId,
                 AuthenticationMode: TenantAuthenticationMode.SsoOnly,
                 AllowOwnerBreakGlassLocalLogin: true
             ),

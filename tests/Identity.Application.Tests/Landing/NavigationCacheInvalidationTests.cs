@@ -655,6 +655,7 @@ public sealed class NavigationCacheInvalidationTests
                     MenuItemId = menuItemId,
                     Scope = MenuOverrideScope.User,
                     AdminId = adminId,
+                    TenantId = tenantId,
                 }
             );
         cache.LongBumps.Clear();
@@ -785,8 +786,10 @@ public sealed class NavigationCacheInvalidationTests
         )
         {
             LongBumps.Add(key);
-            var updated = _longs.AddOrUpdate(key, value, (_, existing) =>
-                Math.Max(existing, value)
+            var updated = _longs.AddOrUpdate(
+                key,
+                value,
+                (_, existing) => Math.Max(existing, value)
             );
             return Task.FromResult(updated);
         }

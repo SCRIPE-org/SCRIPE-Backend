@@ -1,0 +1,932 @@
+using System.Reflection;
+using System.Text.Json;
+using AstraFlow.Assertions;
+using AstraFlow.Mediator;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
+using Identity.Application.Abstractions;
+using Identity.Application.Commands.DashboardPreset;
+using Identity.Application.Commands.Menu;
+using Identity.Application.Commands.Tenant;
+using Identity.Application.Commands.Theme;
+using Identity.Application.DTOs.Tenant;
+using Identity.Application.Queries.DashboardPreset;
+using Identity.Application.Queries.Tenant;
+using Identity.Application.Validation;
+using Identity.Domain.Entities;
+using Identity.Domain.Enums;
+using Identity.Domain.Interfaces;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Hosting;
+using NSubstitute;
+using TestCommon.Authorization;
+using Xunit;
+
+namespace Identity.Application.Tests.Security;
+
+/// <summary>
+/// Negative security and containment regression suite for SCRIPE-805 covering:
+/// split tenant security policies + optimistic concurrency (<c>F-SEC-001</c>/<c>F-SEC-013</c>),
+/// CSS/XSS/JSON sanitization + validator length parity (<c>F-SEC-002</c>/<c>F-SEC-011</c>/<c>F-SEC-012</c>),
+/// public branding draft strip + complete SafeMode bypass (<c>F-SEC-010</c>/<c>F-SEC-014</c>),
+/// menu override tenant isolation + cycle detection (<c>F-SEC-003</c>),
+/// admin override + dashboard preset hardening (<c>F-SEC-004</c>/<c>F-SEC-008</c>/<c>F-SEC-016</c>),
+/// and non-SuperAdmin platform/public feature-gate safety (<c>F-BE-ARCH-05</c>).
+/// </summary>
+public sealed class CustomizationAndSecurityPolicyContainmentTests
+{
+    private static ILocalizer CreateLocalizer()
+    {
+        var loc = Substitute.For<ILocalizer>();
+        loc[Arg.Any<string>()].Returns(ci => ci.Arg<string>());
+        loc[Arg.Any<string>(), Arg.Any<object>()].Returns(ci => ci.Arg<string>());
+        loc.NotFound(Arg.Any<string>()).Returns(ci => $"notFound:{ci.Arg<string>()}");
+        loc.Entity(Arg.Any<string>()).Returns(ci => ci.Arg<string>());
+        return loc;
+    }
+
+    private static IIdEncryptionService CreatePassthroughEncryption()
+    {
+        var enc = Substitute.For<IIdEncryptionService>();
+        enc.Encrypt(Arg.Any<Guid>()).Returns(ci => ci.Arg<Guid>().ToString("N"));
+        enc.TryDecrypt(Arg.Any<string>())
+            .Returns(ci => Guid.TryParse(ci.Arg<string>(), out var g) ? g : null);
+        return enc;
+    }
+
+    // ── F-SEC-001 & F-SEC-013: Split Security Policy & Optimistic Concurrency ──
+
+    [Theory]
+    [MemberData(nameof(SecurityPolicyWeakeningPayloads))]
+    public async Task GeneralBrandingSettingsUpdate_ShouldBlockAllSecurityPolicyMutations(
+        UpdateCurrentTenantSettingsCommand attackCommand
+    )
+    {
+        var tenantId = Guid.NewGuid();
+        var tenant = new Tenant
+        {
+            Id = tenantId,
+            Code = "CLUB1",
+            Name = "Club One",
+            Settings = new TenantSettings
+            {
+                TenantId = tenantId,
+                Require2FA = true,
+                PasswordMinLength = 14,
+                LoginLockoutThreshold = 3,
+                AuthenticationMode = TenantAuthenticationMode.SsoOnly,
+                VenueOperatorScopeMode = VenueOperatorScopeMode.Restricted,
+            },
+        };
+        var tenantRepo = Substitute.For<ITenantRepository>();
+        tenantRepo.GetByIdWithSettingsAsync(tenantId, Arg.Any<CancellationToken>()).Returns(tenant);
+        tenantRepo
+            .GetByIdAsync(tenantId, Arg.Any<string[]>(), Arg.Any<CancellationToken>())
+            .Returns(tenant);
+        var uow = Substitute.For<IIdentityUnitOfWork>();
+        var brandingAdmin = FakeCurrentUser
+            .Authenticated()
+            .WithId(Guid.NewGuid())
+            .ForTenant(tenantId)
+            .WithPermissions("tenant_settings.update");
+
+        var handler = new UpdateCurrentTenantSettingsCommandHandler(
+            tenantRepo,
+            Substitute.For<ICustomizationRepository>(),
+            brandingAdmin,
+            uow,
+            CreateLocalizer()
+        );
+
+        var result = await handler.Handle(attackCommand, CancellationToken.None);
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be("Identity.SecurityPolicyMutationForbidden");
+        tenant.Settings.Require2FA.Should().BeTrue();
+        tenant.Settings.PasswordMinLength.Should().Be(14);
+        tenant.Settings.LoginLockoutThreshold.Should().Be(3);
+        tenant.Settings.AuthenticationMode.Should().Be(TenantAuthenticationMode.SsoOnly);
+        tenant.Settings.VenueOperatorScopeMode.Should().Be(VenueOperatorScopeMode.Restricted);
+        await uow.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    public static TheoryData<UpdateCurrentTenantSettingsCommand> SecurityPolicyWeakeningPayloads =>
+        new()
+        {
+            new UpdateCurrentTenantSettingsCommand(Require2FA: false),
+            new UpdateCurrentTenantSettingsCommand(PasswordMinLength: 8),
+            new UpdateCurrentTenantSettingsCommand(PasswordRequireUppercase: false),
+            new UpdateCurrentTenantSettingsCommand(PasswordRequireNumber: false),
+            new UpdateCurrentTenantSettingsCommand(PasswordRequireSpecial: false),
+            new UpdateCurrentTenantSettingsCommand(PasswordRequireLowercase: false),
+            new UpdateCurrentTenantSettingsCommand(PasswordHistoryCount: 0),
+            new UpdateCurrentTenantSettingsCommand(CheckBreachedPasswords: false),
+            new UpdateCurrentTenantSettingsCommand(LoginLockoutThreshold: 20),
+            new UpdateCurrentTenantSettingsCommand(LoginLockoutMinutes: 1),
+            new UpdateCurrentTenantSettingsCommand(IdentityProviderMode: "inherit"),
+            new UpdateCurrentTenantSettingsCommand(
+                AuthenticationMode: TenantAuthenticationMode.Hybrid
+            ),
+            new UpdateCurrentTenantSettingsCommand(AllowOwnerBreakGlassLocalLogin: true),
+            new UpdateCurrentTenantSettingsCommand(
+                VenueOperatorScopeMode: VenueOperatorScopeMode.TenantWide
+            ),
+        };
+
+    [Fact]
+    public async Task SecurityPolicyHandlers_ShouldRejectStaleRowVersionWith409_AndAdvanceOnSuccess()
+    {
+        var tenantId = Guid.NewGuid();
+        var initialVersion = Guid.NewGuid().ToByteArray();
+        var tenant = new Tenant
+        {
+            Id = tenantId,
+            Code = "CLUB1",
+            Name = "Club One",
+            Settings = new TenantSettings { TenantId = tenantId, PasswordMinLength = 10 },
+        };
+        var currentRowVersion = tenant.Settings.RowVersion!;
+        var staleRowVersion = new byte[] { 1, 2, 3, 4 };
+        if (staleRowVersion.SequenceEqual(currentRowVersion))
+            staleRowVersion[0] ^= 0xFF;
+
+        var tenantRepo = Substitute.For<ITenantRepository>();
+        tenantRepo.GetByIdWithSettingsAsync(tenantId, Arg.Any<CancellationToken>()).Returns(tenant);
+        tenantRepo
+            .GetByIdAsync(tenantId, Arg.Any<string[]>(), Arg.Any<CancellationToken>())
+            .Returns(tenant);
+        var uow = Substitute.For<IIdentityUnitOfWork>();
+        var audit = Substitute.For<IAuditService>();
+        var secAdmin = FakeCurrentUser
+            .Authenticated()
+            .WithId(Guid.NewGuid())
+            .ForTenant(tenantId)
+            .WithPermissions("tenant_security_policy.update");
+
+        var currentHandler = new UpdateCurrentTenantSecurityPolicyCommandHandler(
+            tenantRepo,
+            secAdmin,
+            uow,
+            CreateLocalizer(),
+            auditService: audit
+        );
+
+        var staleResult = await currentHandler.Handle(
+            new UpdateCurrentTenantSecurityPolicyCommand(
+                PasswordMinLength: 16,
+                RowVersion: staleRowVersion
+            ),
+            CancellationToken.None
+        );
+        staleResult.IsFailure.Should().BeTrue();
+        staleResult.Error.Type.Should().Be(ErrorType.Conflict);
+        staleResult.Error.Code.Should().Be(ErrorCodes.ConcurrencyConflict);
+        tenant.Settings.PasswordMinLength.Should().Be(10);
+
+        var successResult = await currentHandler.Handle(
+            new UpdateCurrentTenantSecurityPolicyCommand(
+                PasswordMinLength: 16,
+                RowVersion: currentRowVersion
+            ),
+            CancellationToken.None
+        );
+        successResult.IsSuccess.Should().BeTrue();
+        tenant.Settings.PasswordMinLength.Should().Be(16);
+        tenant.Settings.RowVersion.Should().NotEqual(currentRowVersion);
+
+        var dataScope = Substitute.For<IDataScopeService>();
+        dataScope
+            .GetAccessibleTenantIdsAsync(
+                "tenant_security_policy.update",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns([tenantId]);
+        var drillHandler = new UpdateTenantSecurityPolicyCommandHandler(
+            tenantRepo,
+            dataScope,
+            uow,
+            secAdmin,
+            CreateLocalizer()
+        );
+        var drillStale = await drillHandler.Handle(
+            new UpdateTenantSecurityPolicyCommand(
+                tenantId,
+                LoginLockoutThreshold: 3,
+                RowVersion: initialVersion
+            ),
+            CancellationToken.None
+        );
+        drillStale.IsFailure.Should().BeTrue();
+        drillStale.Error.Type.Should().Be(ErrorType.Conflict);
+    }
+
+    // ── F-SEC-002 & F-SEC-012: Branding & Theme JSON Sanitization ────────────────
+
+    [Theory]
+    [InlineData("""{"customCss":"body{display:none}"}""")]
+    [InlineData("""{"cardBg":"@import url(https://evil.test/x.css);"}""")]
+    [InlineData("""{"cardBg":"\\69mport 'https://evil.test/x.css'"}""")]
+    [InlineData("""{"cardBg":"@/*bypass*/import 'https://evil.test/x.css'"}""")]
+    [InlineData("""{"accent":"expression(alert(1))"}""")]
+    [InlineData("""{"bg":"image-set(url(https://evil.test/ping.png) 1x)"}""")]
+    [InlineData(
+        """{"bg":"cross-fade(url(https://evil.test/a.png), url(https://evil.test/b.png))"}"""
+    )]
+    [InlineData("""{"headline":"<script>alert(1)</script>"}""")]
+    [InlineData("""{"subtitle":"</style><script>alert(1)</script>"}""")]
+    [InlineData("""{"logoUrl":"javascript:alert(1)"}""")]
+    [InlineData("""{"logoUrl":"http://insecure.example.com/logo.png"}""")]
+    [InlineData("""{"btn":"<img src=x onerror=alert(1)>"}""")]
+    [InlineData("""{"__proto__":{"isAdmin":true}}""")]
+    [InlineData("""{"a":{"b":{"c":{"d":{"e":{"f":{"g":"too-deep"}}}}}}}""")]
+    [InlineData("""{"primaryColor":"#fff; } body { color: red"}""")]
+    public void BrandingJsonSanitizer_ShouldRejectDangerousPayloads(string maliciousJson)
+    {
+        var result = BrandingJsonSanitizer.ValidateAndSanitizeObjectJson(
+            maliciousJson,
+            "LoginBrandingJson",
+            20000
+        );
+
+        result.IsValid.Should().BeFalse($"payload '{maliciousJson}' must be rejected.");
+        result.SanitizedJson.Should().BeNull();
+    }
+
+    [Fact]
+    public void BrandingJsonSanitizer_ShouldAcceptValidBrandingAndAllowlistPayloads()
+    {
+        var validBranding =
+            """{"primaryColor":"#7c3aed","logoUrl":"https://cdn.scripe.org/logo.png","headline":"Welcome Club"}""";
+        var brandingRes = BrandingJsonSanitizer.ValidateAndSanitizeObjectJson(
+            validBranding,
+            "LoginBrandingJson",
+            20000
+        );
+        brandingRes.IsValid.Should().BeTrue();
+        brandingRes.SanitizedJson.Should().NotBeNullOrWhiteSpace();
+
+        var validLayouts = """["nexus","compact"]""";
+        var layoutRes = BrandingJsonSanitizer.ValidateAndSanitizeStringArrayJson(
+            validLayouts,
+            "AllowedLayoutsJson",
+            5000
+        );
+        layoutRes.IsValid.Should().BeTrue();
+
+        var badLayouts = """["<script>alert(1)</script>"]""";
+        BrandingJsonSanitizer
+            .ValidateAndSanitizeStringArrayJson(badLayouts, "AllowedLayoutsJson", 5000)
+            .IsValid.Should()
+            .BeFalse();
+    }
+
+    [Fact]
+    public void DashboardThemeJsonValidator_ShouldFixAllFourParserAndRecursionBugs()
+    {
+        // 1. colorThemeCustomized preserved
+        var withCustomized =
+            """{"colorTheme":"blue","colorThemeCustomized":true,"toastDuration":1500}""";
+        var validRes = DashboardThemeJsonValidator.TryValidateStrict(withCustomized);
+        validRes.IsValid.Should().BeTrue();
+        using (var doc = JsonDocument.Parse(validRes.SanitizedJson!))
+        {
+            doc.RootElement.TryGetProperty("colorThemeCustomized", out var prop).Should().BeTrue();
+            prop.GetBoolean().Should().BeTrue();
+        }
+
+        // 2. Non-string HexColorKeys rejected cleanly
+        var nonStringHex = """{"customPrimaryColor":{"evil":1}}""";
+        DashboardThemeJsonValidator.TryValidateStrict(nonStringHex).IsValid.Should().BeFalse();
+
+        // 3. Float/overflow toastDuration handled via TryGetInt32 without throwing
+        var floatDuration = """{"toastDuration":12.5}""";
+        DashboardThemeJsonValidator.TryValidateStrict(floatDuration).IsValid.Should().BeFalse();
+        var overflowDuration = """{"toastDuration":9999999999999}""";
+        DashboardThemeJsonValidator.TryValidateStrict(overflowDuration).IsValid.Should().BeFalse();
+
+        // 4. Nested objects/arrays sanitized recursively
+        var nestedXss =
+            """{"greeting":{"title":"<script>alert(1)</script>"},"kpiCards":[{"label":"\\69mport 'evil'"}]}""";
+        DashboardThemeJsonValidator.TryValidateStrict(nestedXss).IsValid.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task UpdateSystemSettings_AndPublishBranding_ShouldRejectPoisonedPayloads()
+    {
+        var tenantId = Guid.NewGuid();
+        var tenantRepo = Substitute.For<ITenantRepository>();
+        var customRepo = Substitute.For<ICustomizationRepository>();
+        var uow = Substitute.For<IIdentityUnitOfWork>();
+
+        var protectedSys = FakeCurrentUser
+            .SystemProtectedAdmin()
+            .WithId(Guid.NewGuid())
+            .WithPermissions("system_settings.update");
+        var sysHandler = new UpdateSystemSettingsCommandHandler(customRepo, uow, protectedSys);
+        var poisonedSysRes = await sysHandler.Handle(
+            new UpdateSystemSettingsCommand(
+                DashboardThemeJson: """{"customPrimaryColor":{"not":"a-string"}}"""
+            ),
+            CancellationToken.None
+        );
+        poisonedSysRes.IsFailure.Should().BeTrue();
+        poisonedSysRes.Error.Type.Should().Be(ErrorType.Validation);
+
+        // Stored legacy draft with CSS injection cannot be promoted live during publish
+        var tenant = new Tenant
+        {
+            Id = tenantId,
+            Code = "C1",
+            Name = "Club 1",
+            Settings = new TenantSettings
+            {
+                TenantId = tenantId,
+                SettingsVersion = 1,
+                DraftBrandingJson = """{"customCss":"@import 'https://evil.test/x.css';"}""",
+            },
+        };
+        tenantRepo.GetByIdWithSettingsAsync(tenantId, Arg.Any<CancellationToken>()).Returns(tenant);
+        tenantRepo
+            .GetByIdAsync(tenantId, Arg.Any<string[]>(), Arg.Any<CancellationToken>())
+            .Returns(tenant);
+        var tenantAdmin = FakeCurrentUser
+            .Authenticated()
+            .WithId(Guid.NewGuid())
+            .ForTenant(tenantId)
+            .WithPermissions("tenant_settings.update");
+        var pubHandler = new PublishTenantBrandingCommandHandler(
+            tenantRepo,
+            customRepo,
+            uow,
+            tenantAdmin,
+            CreateLocalizer()
+        );
+        var pubRes = await pubHandler.Handle(
+            new PublishTenantBrandingCommand(ExpectedVersion: 1),
+            CancellationToken.None
+        );
+        pubRes.IsFailure.Should().BeTrue();
+        pubRes.Error.Type.Should().Be(ErrorType.Validation);
+        tenant.Settings.LoginBrandingJson.Should().BeNull();
+    }
+
+    // ── F-SEC-011: DB-Aligned Validator Bounds ──────────────────────────────────
+
+    [Fact]
+    public void SettingsValidators_ShouldEnforceDatabaseAlignedLengthsAndFormats()
+    {
+        var adminValidator = new UpdateCurrentAdminSettingsCommandValidator();
+        adminValidator
+            .Validate(new UpdateCurrentAdminSettingsCommand(new string('a', 10001)))
+            .IsValid.Should()
+            .BeFalse();
+
+        var currentValidator = new UpdateCurrentTenantSettingsCommandValidator();
+        currentValidator
+            .Validate(new UpdateCurrentTenantSettingsCommand(PrimaryColor: "not-a-hex-color-token"))
+            .IsValid.Should()
+            .BeFalse();
+        currentValidator
+            .Validate(
+                new UpdateCurrentTenantSettingsCommand(
+                    AuthPagesBrandingJson: new string('a', 15001)
+                )
+            )
+            .IsValid.Should()
+            .BeFalse();
+        currentValidator
+            .Validate(
+                new UpdateCurrentTenantSettingsCommand(
+                    LogoUrl: $"https://cdn.scripe.org/{new string('a', 450)}.png"
+                )
+            )
+            .IsValid.Should()
+            .BeTrue();
+        currentValidator
+            .Validate(
+                new UpdateCurrentTenantSettingsCommand(SlotConfigJson: new string('a', 10000))
+            )
+            .IsValid.Should()
+            .BeTrue();
+    }
+
+    // ── F-SEC-010 & F-SEC-014: Draft Strip + Complete IsSafeMode Bypass ─────────
+
+    [Fact]
+    public async Task PublicAndCurrentBrandingQueries_ShouldStripDrafts_AndBypassAllVisualsInSafeMode()
+    {
+        var tenantId = Guid.NewGuid();
+        var enc = CreatePassthroughEncryption();
+        var sysDefaults = new SystemSettings
+        {
+            DefaultCompanyName = "Platform Co",
+            DefaultLogoUrl = "https://cdn.scripe.org/default-logo.png",
+            DefaultFaviconUrl = "https://cdn.scripe.org/default-fav.ico",
+            DefaultPrimaryColor = "#111111",
+            DefaultSecondaryColor = "#222222",
+            DefaultTermsOfServiceUrl = "https://scripe.org/tos",
+            DefaultPrivacyPolicyUrl = "https://scripe.org/privacy",
+            DraftBrandingJson = """{"secret":"draft"}""",
+        };
+        var tenant = new Tenant
+        {
+            Id = tenantId,
+            Code = "C1",
+            Name = "Club One",
+            IsActive = true,
+            Settings = new TenantSettings
+            {
+                TenantId = tenantId,
+                CompanyName = "Club One Co",
+                LogoUrl = "https://club.example/evil-logo.png",
+                FaviconUrl = "https://club.example/evil-fav.ico",
+                PrimaryColor = "#FF0000",
+                SecondaryColor = "#00FF00",
+                DashboardThemeJson = """{"colorTheme":"crimson"}""",
+                LoginBrandingJson = """{"bg":"custom"}""",
+                DraftBrandingJson = """{"unpublished":"secret-draft"}""",
+                TermsOfServiceUrl = "https://club.example/tos",
+                PrivacyPolicyUrl = "https://club.example/privacy",
+                IsSafeMode = true,
+            },
+        };
+
+        var tenantRepo = Substitute.For<ITenantRepository>();
+        tenantRepo.GetByIdWithSettingsAsync(tenantId, Arg.Any<CancellationToken>()).Returns(tenant);
+        tenantRepo
+            .GetByIdAsync(tenantId, Arg.Any<string[]>(), Arg.Any<CancellationToken>())
+            .Returns(tenant);
+        tenantRepo.GetByCodeAsync("c1", Arg.Any<CancellationToken>()).Returns(tenant);
+        var customRepo = Substitute.For<ICustomizationRepository>();
+        customRepo.GetSystemSettingsAsync(Arg.Any<CancellationToken>()).Returns(sysDefaults);
+        var secPolicy = Substitute.For<ISecurityPolicyService>();
+        var config = new ConfigurationBuilder().Build();
+
+        // System-level GetCurrentTenantBranding must strip DraftBrandingJson
+        var sysUser = FakeCurrentUser.SystemProtectedAdmin().WithId(Guid.NewGuid());
+        var brandingHandler = new GetCurrentTenantBrandingQueryHandler(
+            tenantRepo,
+            customRepo,
+            secPolicy,
+            enc,
+            config,
+            sysUser
+        );
+        var sysBranding = await brandingHandler.Handle(
+            new GetCurrentTenantBrandingQuery(),
+            CancellationToken.None
+        );
+        sysBranding.IsSuccess.Should().BeTrue();
+        sysBranding.Value!.DraftBrandingJson.Should().BeNull();
+
+        // Tenant GetCurrentTenantBranding under IsSafeMode=true must strip drafts AND bypass custom theme/logo/colors
+        var tenantUser = FakeCurrentUser.Authenticated().WithId(Guid.NewGuid()).ForTenant(tenantId);
+        var tenantBrandingHandler = new GetCurrentTenantBrandingQueryHandler(
+            tenantRepo,
+            customRepo,
+            secPolicy,
+            enc,
+            config,
+            tenantUser
+        );
+        var tenantBranding = await tenantBrandingHandler.Handle(
+            new GetCurrentTenantBrandingQuery(),
+            CancellationToken.None
+        );
+        tenantBranding.IsSuccess.Should().BeTrue();
+        tenantBranding.Value!.DraftBrandingJson.Should().BeNull();
+        tenantBranding.Value.IsSafeMode.Should().BeTrue();
+        tenantBranding.Value.DashboardThemeJson.Should().BeNull();
+        tenantBranding.Value.LogoUrl.Should().Be("https://cdn.scripe.org/default-logo.png");
+        tenantBranding.Value.PrimaryColor.Should().Be("#111111");
+        tenantBranding.Value.TermsOfServiceUrl.Should().Be("https://scripe.org/tos");
+
+        // ResolveTenantByDomainQueryHandler under IsSafeMode=true must match identically
+        var resolveHandler = new ResolveTenantByDomainQueryHandler(
+            tenantRepo,
+            Substitute.For<ITenantDomainRepository>(),
+            customRepo,
+            secPolicy,
+            enc,
+            CreateLocalizer(),
+            Substitute.For<IHostEnvironment>()
+        );
+        var resolved = await resolveHandler.Handle(
+            new ResolveTenantByDomainQuery(null, "c1"),
+            CancellationToken.None
+        );
+        resolved.IsSuccess.Should().BeTrue();
+        resolved.Value!.DraftBrandingJson.Should().BeNull();
+        resolved.Value.IsSafeMode.Should().BeTrue();
+        resolved.Value.DashboardThemeJson.Should().BeNull();
+        resolved.Value.LogoUrl.Should().Be("https://cdn.scripe.org/default-logo.png");
+        resolved.Value.PrimaryColor.Should().Be("#111111");
+        resolved.Value.PrivacyPolicyUrl.Should().Be("https://scripe.org/privacy");
+    }
+
+    // ── F-SEC-003 & F-SEC-016: Menu Override Isolation + Cycle Detection & Preset Slugs ──
+
+    [Fact]
+    public async Task SaveMenuOverride_ShouldStampTenantOnUserScope_BlockImpersonation_AndRejectCycles()
+    {
+        var tenantId = Guid.NewGuid();
+        var adminId = Guid.NewGuid();
+        var menuA = Guid.NewGuid();
+        var menuB = Guid.NewGuid();
+        var menuC = Guid.NewGuid();
+
+        var menuRepo = Substitute.For<IMenuItemRepository>();
+        menuRepo
+            .GetByIdAsync(menuA, Arg.Any<CancellationToken>())
+            .Returns(
+                new MenuItem
+                {
+                    Id = menuA,
+                    Slug = "a",
+                    NameEn = "A",
+                    NameAr = "أ",
+                }
+            );
+        menuRepo
+            .GetByIdAsync(menuB, Arg.Any<CancellationToken>())
+            .Returns(
+                new MenuItem
+                {
+                    Id = menuB,
+                    Slug = "b",
+                    NameEn = "B",
+                    NameAr = "ب",
+                }
+            );
+        menuRepo
+            .GetByIdAsync(menuC, Arg.Any<CancellationToken>())
+            .Returns(
+                new MenuItem
+                {
+                    Id = menuC,
+                    Slug = "c",
+                    NameEn = "C",
+                    NameAr = "ج",
+                }
+            );
+        menuRepo
+            .GetAllActiveAsync(Arg.Any<CancellationToken>())
+            .Returns([
+                new MenuItem
+                {
+                    Id = menuA,
+                    Slug = "a",
+                    NameEn = "A",
+                    NameAr = "أ",
+                    ParentMenuItemId = null,
+                },
+                new MenuItem
+                {
+                    Id = menuB,
+                    Slug = "b",
+                    NameEn = "B",
+                    NameAr = "ب",
+                    ParentMenuItemId = menuA,
+                },
+                new MenuItem
+                {
+                    Id = menuC,
+                    Slug = "c",
+                    NameEn = "C",
+                    NameAr = "ج",
+                    ParentMenuItemId = menuB,
+                },
+            ]);
+
+        var overrideRepo = Substitute.For<ITenantMenuOverrideRepository>();
+        TenantMenuOverride? capturedCreate = null;
+        overrideRepo
+            .AddAsync(
+                Arg.Do<TenantMenuOverride>(o => capturedCreate = o),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(ci => Task.FromResult(ci.Arg<TenantMenuOverride>()));
+
+        var uow = Substitute.For<IIdentityUnitOfWork>();
+        var caller = FakeCurrentUser
+            .Authenticated()
+            .WithId(adminId)
+            .ForTenant(tenantId)
+            .WithPermissions("menus.customize", "menus.customize_tenant");
+
+        var handler = new SaveMenuOverrideCommandHandler(
+            overrideRepo,
+            menuRepo,
+            caller,
+            uow,
+            CreateLocalizer()
+        );
+
+        // 1. User-scoped override stamps TenantId = EffectiveTenantId
+        var saveRes = await handler.Handle(
+            new SaveMenuOverrideCommand(
+                menuB,
+                MenuOverrideScope.User,
+                null,
+                null,
+                null,
+                null,
+                false
+            ),
+            CancellationToken.None
+        );
+        saveRes.IsSuccess.Should().BeTrue();
+        capturedCreate.Should().NotBeNull();
+        capturedCreate!.Scope.Should().Be(MenuOverrideScope.User);
+        capturedCreate.TenantId.Should().Be(tenantId);
+
+        // 2. Self-parent cycle rejected
+        var selfCycle = await handler.Handle(
+            new SaveMenuOverrideCommand(
+                menuA,
+                MenuOverrideScope.Tenant,
+                null,
+                null,
+                null,
+                menuA,
+                false
+            ),
+            CancellationToken.None
+        );
+        selfCycle.IsFailure.Should().BeTrue();
+        selfCycle.Error.Type.Should().Be(ErrorType.Validation);
+
+        // 3. Multi-hop ancestor cycle (A -> C where C -> B -> A) rejected
+        var multiHopCycle = await handler.Handle(
+            new SaveMenuOverrideCommand(
+                menuA,
+                MenuOverrideScope.Tenant,
+                null,
+                null,
+                null,
+                menuC,
+                false
+            ),
+            CancellationToken.None
+        );
+        multiHopCycle.IsFailure.Should().BeTrue();
+        multiHopCycle.Error.Type.Should().Be(ErrorType.Validation);
+
+        // 4. Impersonating admin cannot alter personal User-scope menu override
+        var impersonator = Substitute.For<ICurrentUser>();
+        impersonator.IsImpersonating.Returns(true);
+        impersonator.Id.Returns(adminId);
+        impersonator.EffectiveTenantId.Returns(tenantId);
+        impersonator.HasPermission("menus.customize").Returns(true);
+        var impRes = await new SaveMenuOverrideCommandHandler(
+            overrideRepo,
+            menuRepo,
+            impersonator,
+            uow,
+            CreateLocalizer()
+        ).Handle(
+            new SaveMenuOverrideCommand(
+                menuA,
+                MenuOverrideScope.User,
+                null,
+                null,
+                null,
+                null,
+                true
+            ),
+            CancellationToken.None
+        );
+        impRes.IsFailure.Should().BeTrue();
+        impRes.Error.Code.Should().Be(ErrorCodes.Forbidden);
+    }
+
+    [Fact]
+    public async Task DeleteMenuOverride_ShouldRefuseCrossTenantUserOverride_EvenWhenAdminIdMatches()
+    {
+        var adminId = Guid.NewGuid();
+        var tenantA = Guid.NewGuid();
+        var tenantB = Guid.NewGuid();
+        var overrideId = Guid.NewGuid();
+
+        var overrideRepo = Substitute.For<ITenantMenuOverrideRepository>();
+        overrideRepo
+            .GetByIdAsync(overrideId, Arg.Any<CancellationToken>())
+            .Returns(
+                new TenantMenuOverride
+                {
+                    Id = overrideId,
+                    Scope = MenuOverrideScope.User,
+                    AdminId = adminId,
+                    TenantId = tenantB,
+                }
+            );
+        var callerInTenantA = FakeCurrentUser
+            .Authenticated()
+            .WithId(adminId)
+            .ForTenant(tenantA)
+            .WithPermissions("menus.customize");
+
+        var handler = new DeleteMenuOverrideCommandHandler(
+            overrideRepo,
+            callerInTenantA,
+            Substitute.For<IIdentityUnitOfWork>(),
+            CreateLocalizer()
+        );
+
+        var res = await handler.Handle(
+            new DeleteMenuOverrideCommand(overrideId),
+            CancellationToken.None
+        );
+        res.IsFailure.Should().BeTrue();
+        res.Error.Code.Should().Be(ErrorCodes.Forbidden);
+    }
+
+    [Fact]
+    public async Task SaveDashboardPreset_ShouldScopeSlugPerTenant_AndEnforceQuota()
+    {
+        var tenantA = Guid.NewGuid();
+        var tenantB = Guid.NewGuid();
+        var customRepo = Substitute.For<ICustomizationRepository>();
+        var savedSlugs = new List<string>();
+        customRepo
+            .AddDashboardPresetAsync(
+                Arg.Do<DashboardPreset>(p => savedSlugs.Add(p.Slug)),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(Task.CompletedTask);
+        customRepo.CountTenantPresetsAsync(tenantA, Arg.Any<CancellationToken>()).Returns(0);
+        customRepo.CountTenantPresetsAsync(tenantB, Arg.Any<CancellationToken>()).Returns(3);
+
+        var tenantRepo = Substitute.For<ITenantRepository>();
+        foreach (var tid in new[] { tenantA, tenantB })
+        {
+            tenantRepo
+                .GetByIdAsync(tid, Arg.Any<string[]>(), Arg.Any<CancellationToken>())
+                .Returns(
+                    new Tenant
+                    {
+                        Id = tid,
+                        Code = tid.ToString("N")[..4],
+                        Name = "Tenant",
+                        Settings = new TenantSettings
+                        {
+                            TenantId = tid,
+                            DashboardThemeJson = """{"colorTheme":"blue"}""",
+                        },
+                    }
+                );
+        }
+
+        var features = Substitute.For<IFeatureChecker>();
+        features
+            .IsEnabledAsync(
+                Arg.Any<Guid>(),
+                "Identity.DashboardBuilder.Presets.Enabled",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
+        features
+            .GetLimitAsync(
+                Arg.Any<Guid>(),
+                "Identity.DashboardBuilder.Presets.MaxSaved",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(3);
+
+        var callerA = FakeCurrentUser
+            .Authenticated()
+            .WithId(Guid.NewGuid())
+            .ForTenant(tenantA)
+            .WithPermissions("tenant_settings.update");
+        var handlerA = new SaveDashboardPresetCommandHandler(
+            customRepo,
+            tenantRepo,
+            CreatePassthroughEncryption(),
+            Substitute.For<IIdentityUnitOfWork>(),
+            callerA,
+            CreateLocalizer(),
+            features
+        );
+        var saveA = await handlerA.Handle(
+            new SaveDashboardPresetCommand("Executive"),
+            CancellationToken.None
+        );
+        saveA.IsSuccess.Should().BeTrue();
+        savedSlugs.Should().ContainSingle(s => s.EndsWith(tenantA.ToString("N")[..8]));
+
+        var callerB = FakeCurrentUser
+            .Authenticated()
+            .WithId(Guid.NewGuid())
+            .ForTenant(tenantB)
+            .WithPermissions("tenant_settings.update");
+        var handlerB = new SaveDashboardPresetCommandHandler(
+            customRepo,
+            tenantRepo,
+            CreatePassthroughEncryption(),
+            Substitute.For<IIdentityUnitOfWork>(),
+            callerB,
+            CreateLocalizer(),
+            features
+        );
+        var quotaB = await handlerB.Handle(
+            new SaveDashboardPresetCommand("Executive"),
+            CancellationToken.None
+        );
+        quotaB.IsFailure.Should().BeTrue();
+        quotaB.Error.Code.Should().Be(ErrorCodes.QuotaExceeded);
+    }
+
+    // ── F-SEC-004: Admin Settings Key Whitelist Enforcement ────────────────────
+
+    [Fact]
+    public async Task UpdateCurrentAdminSettings_ShouldEnforceKeyWhitelist_AndSanitizeThemeJson()
+    {
+        var adminId = Guid.NewGuid();
+        var tenantId = Guid.NewGuid();
+        var adminRepo = Substitute.For<IAdminRepository>();
+        adminRepo
+            .GetByIdTrackedIgnoreFiltersAsync(adminId, Arg.Any<CancellationToken>())
+            .Returns(
+                new Admin
+                {
+                    Id = adminId,
+                    TenantId = tenantId,
+                    Email = "admin@club.org",
+                    Username = "admin",
+                    PasswordHash = "h",
+                }
+            );
+        var tenantRepo = Substitute.For<ITenantRepository>();
+        tenantRepo
+            .GetByIdWithSettingsReadOnlyAsync(tenantId, Arg.Any<CancellationToken>())
+            .Returns(
+                new Tenant
+                {
+                    Id = tenantId,
+                    Code = "C1",
+                    Name = "Club 1",
+                    Settings = new TenantSettings
+                    {
+                        TenantId = tenantId,
+                        AllowAdminThemeOverride = true,
+                        AllowedAdminSettingsJson = """["colorTheme"]""",
+                    },
+                }
+            );
+        var uow = Substitute.For<IIdentityUnitOfWork>();
+        var caller = FakeCurrentUser.Authenticated().WithId(adminId).ForTenant(tenantId);
+        var handler = new UpdateCurrentAdminSettingsCommandHandler(
+            adminRepo,
+            uow,
+            caller,
+            CreateLocalizer(),
+            tenantRepo
+        );
+
+        var disallowed = await handler.Handle(
+            new UpdateCurrentAdminSettingsCommand("""{"compactMode":true}"""),
+            CancellationToken.None
+        );
+        disallowed.IsFailure.Should().BeTrue();
+        disallowed.Error.Code.Should().Be(ErrorCodes.Forbidden);
+
+        var allowed = await handler.Handle(
+            new UpdateCurrentAdminSettingsCommand("""{"colorTheme":"emerald"}"""),
+            CancellationToken.None
+        );
+        allowed.IsSuccess.Should().BeTrue();
+    }
+
+    // ── F-BE-ARCH-05: FeatureGate Placement Invariant ──────────────────────────
+
+    [Fact]
+    public void PublicAndPlatformBrandingQueries_MustNotImplementIRequireFeature()
+    {
+        typeof(IRequireFeature)
+            .IsAssignableFrom(typeof(ResolveTenantByDomainQuery))
+            .Should()
+            .BeFalse();
+        typeof(IRequireFeature)
+            .IsAssignableFrom(typeof(GetCurrentTenantBrandingQuery))
+            .Should()
+            .BeFalse();
+        typeof(IRequireFeature).IsAssignableFrom(typeof(GetSystemSettingsQuery)).Should().BeFalse();
+        typeof(IRequireFeature)
+            .IsAssignableFrom(typeof(GetCurrentTenantSettingsQuery))
+            .Should()
+            .BeFalse();
+        typeof(IRequireFeature)
+            .IsAssignableFrom(typeof(GetCurrentAdminSettingsQuery))
+            .Should()
+            .BeFalse();
+        typeof(IRequireFeature)
+            .IsAssignableFrom(typeof(GetDashboardPresetsQuery))
+            .Should()
+            .BeFalse();
+        typeof(IRequireFeature)
+            .IsAssignableFrom(typeof(UpdateCurrentTenantSecurityPolicyCommand))
+            .Should()
+            .BeTrue();
+    }
+}

@@ -137,9 +137,32 @@ public sealed class OwaspZeroTrustAuditRegressionTests
         raiseQuota.IsFailure.Should().BeTrue();
         raiseQuota.Error.Code.Should().Be(ErrorCodes.Forbidden);
 
-        // Self-tenant admin updating IdentityProviderMode to "custom" -> allowed
-        var updateMode = await handler.Handle(
+        // Self-tenant admin trying to change IdentityProviderMode via general settings -> blocked (F-SEC-001)
+        var legacyModeUpdate = await handler.Handle(
             new UpdateTenantSettingsCommand("enc-tenant", IdentityProviderMode: "custom"),
+            CancellationToken.None
+        );
+        legacyModeUpdate.IsFailure.Should().BeTrue();
+        legacyModeUpdate.Error.Code.Should().Be("Identity.SecurityPolicyMutationForbidden");
+
+        // Self-tenant admin with tenant_security_policy.update using dedicated security-policy handler -> allowed
+        currentUser.HasPermission("tenant_security_policy.update").Returns(true);
+        currentUser.EffectiveTenantId.Returns(tenantId);
+        dataScope
+            .GetAccessibleTenantIdsAsync(
+                "tenant_security_policy.update",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(new List<Guid> { tenantId });
+        var secHandler = new UpdateTenantSecurityPolicyCommandHandler(
+            tenantRepo,
+            dataScope,
+            uow,
+            currentUser,
+            loc
+        );
+        var updateMode = await secHandler.Handle(
+            new UpdateTenantSecurityPolicyCommand(tenantId, IdentityProviderMode: "custom"),
             CancellationToken.None
         );
         updateMode.IsSuccess.Should().BeTrue();

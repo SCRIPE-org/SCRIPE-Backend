@@ -80,8 +80,28 @@ public sealed class SudoStepUpAndEntitlementDeadlockTests
             CreateLocalizer(),
             features
         );
-        var currentRes = await currentHandler.Handle(
+        var blockedBrandingCurrent = await currentHandler.Handle(
             new UpdateCurrentTenantSettingsCommand(Require2FA: true),
+            CancellationToken.None
+        );
+        blockedBrandingCurrent.IsFailure.Should().BeTrue();
+        blockedBrandingCurrent.Error.Type.Should().Be(ErrorType.Forbidden);
+        blockedBrandingCurrent.Error.Code.Should().Be("Identity.SecurityPolicyMutationForbidden");
+
+        var currentSecurityUser = Substitute.For<ICurrentUser>();
+        currentSecurityUser.EffectiveTenantId.Returns(tenantId);
+        currentSecurityUser.TenantId.Returns(tenantId);
+        currentSecurityUser.HasPermission("tenant_security_policy.update").Returns(true);
+        currentSecurityUser.CanAccessTenant(tenantId).Returns(true);
+        var currentSecurityHandler = new UpdateCurrentTenantSecurityPolicyCommandHandler(
+            tenantRepo,
+            currentSecurityUser,
+            uow,
+            CreateLocalizer(),
+            features
+        );
+        var currentRes = await currentSecurityHandler.Handle(
+            new UpdateCurrentTenantSecurityPolicyCommand(Require2FA: true),
             CancellationToken.None
         );
         currentRes.IsFailure.Should().BeTrue();
@@ -90,6 +110,8 @@ public sealed class SudoStepUpAndEntitlementDeadlockTests
 
         var drillCurrent = Substitute.For<ICurrentUser>();
         drillCurrent.HasPermission("tenants.update").Returns(true);
+        drillCurrent.HasPermission("tenant_security_policy.update").Returns(true);
+        drillCurrent.EffectiveTenantId.Returns(tenantId);
         drillCurrent.CanAccessTenant(tenantId).Returns(true);
         var idEnc = Substitute.For<IIdEncryptionService>();
         idEnc.TryDecrypt("enc-t").Returns(tenantId);
@@ -97,8 +119,14 @@ public sealed class SudoStepUpAndEntitlementDeadlockTests
         dataScope
             .GetAccessibleTenantIdsAsync("tenants.update", Arg.Any<CancellationToken>())
             .Returns((IReadOnlyList<Guid>?)null);
+        dataScope
+            .GetAccessibleTenantIdsAsync(
+                "tenant_security_policy.update",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns((IReadOnlyList<Guid>?)null);
 
-        var drillHandler = new UpdateTenantSettingsCommandHandler(
+        var blockedDrill = await new UpdateTenantSettingsCommandHandler(
             tenantRepo,
             idEnc,
             dataScope,
@@ -107,9 +135,24 @@ public sealed class SudoStepUpAndEntitlementDeadlockTests
             drillCurrent,
             CreateLocalizer(),
             features
-        );
-        var drillRes = await drillHandler.Handle(
+        ).Handle(
             new UpdateTenantSettingsCommand("enc-t", Require2FA: true),
+            CancellationToken.None
+        );
+        blockedDrill.IsFailure.Should().BeTrue();
+        blockedDrill.Error.Type.Should().Be(ErrorType.Forbidden);
+        blockedDrill.Error.Code.Should().Be("Identity.SecurityPolicyMutationForbidden");
+
+        var drillSecurityHandler = new UpdateTenantSecurityPolicyCommandHandler(
+            tenantRepo,
+            dataScope,
+            uow,
+            drillCurrent,
+            CreateLocalizer(),
+            features
+        );
+        var drillRes = await drillSecurityHandler.Handle(
+            new UpdateTenantSecurityPolicyCommand(tenantId, Require2FA: true),
             CancellationToken.None
         );
         drillRes.IsFailure.Should().BeTrue();

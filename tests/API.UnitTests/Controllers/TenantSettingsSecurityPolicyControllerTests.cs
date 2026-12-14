@@ -1,0 +1,141 @@
+using System.Reflection;
+using API.Controllers;
+using API.Extensions;
+using AstraFlow.Assertions;
+using AstraFlow.Mediator;
+using Core.Application.Abstractions;
+using Core.Application.Authorization;
+using Core.Application.Common;
+using global::Identity.Application.Commands.Tenant;
+using global::Identity.Application.DTOs.Tenant;
+using global::Identity.Domain.Enums;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Logging.Abstractions;
+using NSubstitute;
+
+namespace API.UnitTests.Controllers;
+
+/// <summary>
+/// Contract and dispatch verification tests for the split tenant security policy endpoints
+/// and encrypted GUID route model bindings introduced by SCRIPE-805.
+/// </summary>
+public sealed class TenantSettingsSecurityPolicyControllerTests
+{
+    [Fact]
+    public void SecurityPolicyEndpoints_ShouldRequireTenantSecurityPolicyUpdatePermission_AndEncryptedGuidBinder()
+    {
+        var currentAction = typeof(TenantSettingsController).GetMethod(
+            nameof(TenantSettingsController.UpdateSecurityPolicy)
+        );
+        currentAction.Should().NotBeNull();
+        currentAction!
+            .GetCustomAttribute<PermissionRequiredAttribute>()!
+            .Permission.Should()
+            .Be("tenant_security_policy.update");
+        currentAction!
+            .GetCustomAttribute<HttpPutAttribute>()!
+            .Template.Should()
+            .Be("security-policy");
+
+        var tenantAction = typeof(TenantsController).GetMethod(
+            nameof(TenantsController.UpdateTenantSecurityPolicy)
+        );
+        tenantAction.Should().NotBeNull();
+        tenantAction!
+            .GetCustomAttribute<PermissionRequiredAttribute>()!
+            .Permission.Should()
+            .Be("tenant_security_policy.update");
+        tenantAction!
+            .GetCustomAttribute<HttpPutAttribute>()!
+            .Template.Should()
+            .Be("{id}/security-policy");
+
+        var idParam = tenantAction.GetParameters().First(p => p.Name == "id");
+        idParam.ParameterType.Should().Be(typeof(Guid));
+        var modelBinder = idParam.GetCustomAttribute<ModelBinderAttribute>();
+        modelBinder.Should().NotBeNull();
+        modelBinder!.BinderType.Should().Be(typeof(EncryptedGuidModelBinder));
+
+        var deleteOverrideMethod = typeof(MenusController).GetMethod(
+            nameof(MenusController.DeleteOverride)
+        );
+        deleteOverrideMethod.Should().NotBeNull();
+        var deleteIdParam = deleteOverrideMethod!.GetParameters().First(p => p.Name == "id");
+        deleteIdParam.ParameterType.Should().Be(typeof(Guid));
+        var deleteBinder = deleteIdParam.GetCustomAttribute<ModelBinderAttribute>();
+        deleteBinder.Should().NotBeNull();
+        deleteBinder!.BinderType.Should().Be(typeof(EncryptedGuidModelBinder));
+    }
+
+    [Fact]
+    public async Task TenantSettingsController_UpdateSecurityPolicy_ForwardsRowVersionAndStepUpToken()
+    {
+        var mediator = Substitute.For<ISender>();
+        UpdateCurrentTenantSecurityPolicyCommand? captured = null;
+        mediator
+            .Send(
+                Arg.Do<UpdateCurrentTenantSecurityPolicyCommand>(c => captured = c),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(Result.Success());
+
+        var controller = new TenantSettingsController(mediator)
+        {
+            ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() },
+        };
+
+        byte[] rv = [1, 2, 3, 4];
+        var result = await controller.UpdateSecurityPolicy(
+            new UpdateTenantSecurityPolicyRequest
+            {
+                PasswordMinLength = 14,
+                Require2FA = true,
+                OperationalScopeMode = VenueOperatorScopeMode.Restricted,
+                RowVersion = rv,
+                StepUpToken = "sudo-tok-123",
+            }
+        );
+
+        result.Should().BeOfType<NoContentResult>();
+        captured.Should().NotBeNull();
+        captured!.PasswordMinLength.Should().Be(14);
+        captured.Require2FA.Should().Be(true);
+        captured.VenueOperatorScopeMode.Should().Be(VenueOperatorScopeMode.Restricted);
+        captured.RowVersion.Should().Equal(rv);
+        captured.StepUpToken.Should().Be("sudo-tok-123");
+    }
+
+    [Fact]
+    public async Task TenantsController_UpdateTenantSecurityPolicy_Returns409OnConcurrencyConflict()
+    {
+        var tenantId = Guid.NewGuid();
+        var mediator = Substitute.For<ISender>();
+        mediator
+            .Send(Arg.Any<UpdateTenantSecurityPolicyCommand>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Failure(Error.Conflict("CONCURRENCY_CONFLICT", "Stale RowVersion")));
+
+        var controller = new TenantsController(
+            mediator,
+            Substitute.For<IIdEncryptionService>(),
+            Substitute.For<ICurrentUser>(),
+            NullLogger<TenantsController>.Instance
+        )
+        {
+            ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() },
+        };
+
+        var response = await controller.UpdateTenantSecurityPolicy(
+            tenantId,
+            new UpdateTenantSecurityPolicyRequest
+            {
+                PasswordMinLength = 12,
+                RowVersion = [9, 9, 9, 9],
+            }
+        );
+
+        response.Should().BeOfType<ObjectResult>();
+        var obj = (ObjectResult)response;
+        obj.StatusCode.Should().Be(StatusCodes.Status409Conflict);
+    }
+}
