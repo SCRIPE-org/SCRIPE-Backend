@@ -101,13 +101,28 @@ public sealed class BootstrapAdminPinsCommandHandler
         {
             unlockedFlags.UnionWith(moduleWorkspaces.Select(w => w.FeatureFlag!));
         }
-        else if (hasTenantContext)
+        else if (hasTenantContext && moduleWorkspaces.Count > 0)
         {
-            foreach (var mw in moduleWorkspaces)
+            var requestedFlags = moduleWorkspaces
+                .Select(w => w.FeatureFlag!)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            var enabledFlags = await _featureChecker.GetEnabledFlagsAsync(
+                tenantContext!.Value,
+                requestedFlags,
+                ct
+            );
+            if (enabledFlags is ISet<string>)
             {
-                var flag = mw.FeatureFlag!;
-                if (await _featureChecker.IsEnabledAsync(tenantContext!.Value, flag, ct))
-                    unlockedFlags.Add(flag);
+                unlockedFlags.UnionWith(enabledFlags);
+            }
+            else
+            {
+                foreach (var flag in requestedFlags)
+                {
+                    if (await _featureChecker.IsEnabledAsync(tenantContext.Value, flag, ct))
+                        unlockedFlags.Add(flag);
+                }
             }
         }
 
