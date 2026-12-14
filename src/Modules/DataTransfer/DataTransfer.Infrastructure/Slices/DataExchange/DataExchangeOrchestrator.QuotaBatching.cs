@@ -76,6 +76,8 @@ public sealed partial class DataExchangeOrchestrator
         var reserved = 0;
         var maxLimit = -1;
         var remaining = int.MaxValue;
+        var quotaLookupFailed = false;
+        int? poolMaxLimit = null;
         int? poolRemaining = null;
 
         if (!string.IsNullOrWhiteSpace(desc.QuotaResourceType))
@@ -95,18 +97,35 @@ public sealed partial class DataExchangeOrchestrator
                             ct
                         );
 
-                reserved = snap.Reserved;
-                if (snap.PoolMax is int poolMax && poolMax >= 0 && snap.PoolUsage is int poolUsage)
+                if (snap?.IsLookupFailure == true)
                 {
-                    poolRemaining = Math.Max(0, poolMax - poolUsage);
-                }
-
-                if (snap.IsEnforced && snap.MaxLimit >= 0)
-                {
+                    quotaLookupFailed = true;
                     enforced = true;
-                    used = snap.Used;
-                    maxLimit = snap.MaxLimit;
-                    remaining = snap.RemainingSlots;
+                    used = 0;
+                    reserved = 0;
+                    maxLimit = 0;
+                    remaining = 0;
+                }
+                else if (snap is not null)
+                {
+                    reserved = snap.Reserved;
+                    if (
+                        snap.PoolMax is int poolMax
+                        && poolMax >= 0
+                        && snap.PoolUsage is int poolUsage
+                    )
+                    {
+                        poolMaxLimit = poolMax;
+                        poolRemaining = Math.Max(0, poolMax - poolUsage);
+                    }
+
+                    if (snap.IsEnforced && snap.MaxLimit >= 0)
+                    {
+                        enforced = true;
+                        used = snap.Used;
+                        maxLimit = snap.MaxLimit;
+                        remaining = snap.RemainingSlots;
+                    }
                 }
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
@@ -115,6 +134,12 @@ public sealed partial class DataExchangeOrchestrator
             }
             catch (Exception ex)
             {
+                quotaLookupFailed = true;
+                enforced = true;
+                used = 0;
+                reserved = 0;
+                maxLimit = 0;
+                remaining = 0;
                 _logger.LogWarning(
                     ex,
                     "Failed to load persisted quota counter status for tenant {TenantId}, quota {QuotaResourceType}.",
@@ -124,7 +149,7 @@ public sealed partial class DataExchangeOrchestrator
             }
         }
 
-        if (!string.IsNullOrWhiteSpace(desc.QuotaFeatureKey))
+        if (!quotaLookupFailed && !string.IsNullOrWhiteSpace(desc.QuotaFeatureKey))
         {
             try
             {
@@ -168,6 +193,25 @@ public sealed partial class DataExchangeOrchestrator
                     remaining = poolRemaining.HasValue
                         ? Math.Min(featureRemaining, poolRemaining.Value)
                         : featureRemaining;
+                }
+                else if (featureLimit < 0)
+                {
+                    // Unlimited live feature limit (-1): clear stale finite persisted counter
+                    // caps without writing on GET, retaining only explicit pool limits if present.
+                    if (poolRemaining.HasValue && poolMaxLimit.HasValue)
+                    {
+                        enforced = true;
+                        maxLimit = poolMaxLimit.Value;
+                        remaining = poolRemaining.Value;
+                    }
+                    else
+                    {
+                        enforced = false;
+                        used = 0;
+                        reserved = 0;
+                        maxLimit = -1;
+                        remaining = -1;
+                    }
                 }
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
