@@ -13,4 +13,10 @@ public interface ICustomFieldsUnitOfWork : IUnitOfWork
     /// raised while persisting CustomFields changes.
     /// </summary>
     bool IsUniqueConstraintViolation(Exception exception);
+
+    /// <summary>
+    /// Returns true when <paramref name="exception"/> represents an optimistic-concurrency conflict
+    /// raised while persisting CustomFields changes.
+    /// </summary>
+    bool IsConcurrencyConflict(Exception exception);
 }

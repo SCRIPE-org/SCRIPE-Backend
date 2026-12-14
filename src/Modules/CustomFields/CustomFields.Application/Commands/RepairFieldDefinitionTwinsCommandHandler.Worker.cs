@@ -40,7 +40,7 @@ public sealed partial class RepairFieldDefinitionTwinsCommandHandler
             twin.IsRequired = source.IsRequired;
             twin.SortOrder = source.SortOrder;
             twin.IsActive = source.IsActive; // D27: own column, never mapped onto Status
-            definitions.Update(twin);
+            definitions.UpdateMirroredFields(twin);
 
             if (!versionsByDefinitionId.TryGetValue(twin.Id, out var version))
             {
@@ -54,6 +54,14 @@ public sealed partial class RepairFieldDefinitionTwinsCommandHandler
             version.PlaceholderEn = source.PlaceholderEn;
             version.PlaceholderAr = source.PlaceholderAr;
             versions.Update(version);
+
+            // Versions bound to a shared OptionSetVersion derive their FieldOption rows from that
+            // option set (carrying OptionSetItemId links). Running legacy inline BuildOptions here
+            // would deactivate option-set-owned choices and insert unlinked positional opt-N rows.
+            if (version.OptionSetVersionId.HasValue)
+            {
+                continue;
+            }
 
             var existingOptions = optionsByVersionId.TryGetValue(version.Id, out var existing)
                 ? existing

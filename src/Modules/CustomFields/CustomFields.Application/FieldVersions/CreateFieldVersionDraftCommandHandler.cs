@@ -222,7 +222,18 @@ public sealed class CreateFieldVersionDraftCommandHandler
             );
         }
 
-        await _uow.SaveChangesAsync(ct);
+        _definitions.AdvanceConcurrencyStamp(twin);
+        try
+        {
+            await _uow.SaveChangesAsync(ct);
+        }
+        catch (Exception ex) when (_uow.IsConcurrencyConflict(ex))
+        {
+            return Error.Conflict(
+                ErrorCodes.OperationConflict,
+                "The field definition was modified concurrently; retry your request."
+            );
+        }
 
         var tenantsWithRules = sourceRules.Select(r => r.TenantId).Distinct().Count();
 

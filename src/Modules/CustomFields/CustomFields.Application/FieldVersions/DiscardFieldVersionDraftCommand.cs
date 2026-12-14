@@ -238,7 +238,18 @@ public sealed class DiscardFieldVersionDraftCommandHandler
         draft.Status = FieldVersionStatus.Archived;
         _versions.Update(draft);
 
-        await _uow.SaveChangesAsync(ct);
+        _definitions.AdvanceConcurrencyStamp(twin);
+        try
+        {
+            await _uow.SaveChangesAsync(ct);
+        }
+        catch (Exception ex) when (_uow.IsConcurrencyConflict(ex))
+        {
+            return Error.Conflict(
+                ErrorCodes.OperationConflict,
+                "The field definition was modified concurrently; retry your request."
+            );
+        }
 
         // Warning, not information, and at the same level as a publish. This abandons work that
         // carried other tenants' rules forward, and it permanently consumes a version number.

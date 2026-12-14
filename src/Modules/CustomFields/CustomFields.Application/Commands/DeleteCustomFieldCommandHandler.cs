@@ -171,7 +171,7 @@ public sealed class DeleteCustomFieldCommandHandler
         var twin = await _fieldDefinitions.GetByIdAsync(id, ct);
         if (twin is not null && !twin.IsDeleted)
         {
-            _fieldDefinitions.Delete(twin);
+            _fieldDefinitions.SoftDeleteWithConcurrencyToken(twin);
         }
 
         await _unitOfWork.SaveChangesAsync(ct);

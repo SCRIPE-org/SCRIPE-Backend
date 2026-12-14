@@ -53,4 +53,10 @@ public interface IFieldDefinitionRepository : IRepository<FieldDefinition, Guid>
         Guid fieldGroupId,
         CancellationToken ct = default
     );
+
+    void UpdateMirroredFields(FieldDefinition definition);
+
+    void SoftDeleteWithConcurrencyToken(FieldDefinition definition);
+
+    void AdvanceConcurrencyStamp(FieldDefinition definition);
 }

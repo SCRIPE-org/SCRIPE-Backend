@@ -15,13 +15,10 @@ namespace CustomFields.Application.FieldVersions;
 
 /// <summary>
 /// Promotes a <see cref="FieldVersionStatus.Draft"/> version to Published and deprecates the version it
-/// supersedes (P-10), enforcing the "exactly one Published per definition" invariant the schema declares
-/// and nothing previously upheld.
+/// supersedes (P-10), enforcing "exactly one Published per definition" and refusing publishes that
+/// would drop visibility-rule coverage for any tenant.
 /// </summary>
 /// <param name="FieldId">The definition whose draft is being published.</param>
-/// <summary>
-/// Represents the PublishFieldVersionCommand type.
-/// </summary>
 public sealed record PublishFieldVersionCommand(string FieldId)
     : ICommand<PublishFieldVersionResult>,
         IInvalidatesCache,
@@ -34,24 +31,11 @@ public sealed record PublishFieldVersionCommand(string FieldId)
     public string[] CachePrefixesToInvalidate => ["CustomFields:"];
 }
 
-/// <summary>
-/// The outcome of a publish.
-/// </summary>
+/// <summary>Outcome of publishing a draft field version.</summary>
 /// <param name="PublishedVersionId">The version now live.</param>
 /// <param name="VersionNumber">Its number.</param>
 /// <param name="DeprecatedVersionId">The version it superseded, or null when there was none.</param>
-/// <param name="RulesOnPublishedVersion">
-/// How many visibility rules the newly published version carries.
-///
-/// <para>
-/// Returned rather than merely logged because it is the number that says whether enforcement survived
-/// the publish. A caller that sees rules on the outgoing version and zero here has just made every
-/// conditionally hidden field visible, and this is the value that tells them so.
-/// </para>
-/// </param>
-/// <summary>
-/// Represents the PublishFieldVersionResult type.
-/// </summary>
+/// <param name="RulesOnPublishedVersion">Visibility rule count on the newly published version.</param>
 public sealed record PublishFieldVersionResult(
     Guid PublishedVersionId,
     int VersionNumber,
@@ -60,29 +44,8 @@ public sealed record PublishFieldVersionResult(
 );
 
 /// <summary>
-/// Publishes the draft. Follows the shape of <c>PublishTenantPlanCommandHandler</c> in Entitlements —
-/// demote the incumbent, promote the new one, one save — with one addition that module does not need.
-///
-/// <para>
-/// <b>It refuses to publish a draft that would lose visibility-rule enforcement.</b> If the outgoing
-/// published version carries rules and the draft carries none, publishing would turn every
-/// conditionally hidden field unconditionally visible, silently, because zero rules evaluates to nothing
-/// hidden. That is not a state a publish should be able to reach by accident, so it is refused with the
-/// two counts named.
-/// </para>
-///
-/// <para>
-/// The check is a backstop rather than the primary defence: drafts are minted as complete clones by
-/// <see cref="CreateFieldVersionDraftCommandHandler"/>, so a rule-less draft should be impossible. It
-/// exists because "should be impossible" is exactly the class of assumption that stops being true, and
-/// the failure it guards is invisible from the outside.
-/// </para>
-///
-/// <para>
-/// A deliberate consequence worth knowing: an admin who genuinely wants to remove every rule from a
-/// field cannot do it through a publish. They delete the rules on the published version directly. That
-/// is a narrower path, and it is the right one, because it is explicit about what it is doing.
-/// </para>
+/// Publishes a draft field version atomically in one save, serializing concurrent rule edits via
+/// <c>FieldDefinition.ConcurrencyStamp</c> and refusing to publish drafts that drop rule coverage.
 /// </summary>
 public sealed class PublishFieldVersionCommandHandler
     : IRequestHandler<PublishFieldVersionCommand, Result<PublishFieldVersionResult>>
@@ -198,24 +161,36 @@ public sealed class PublishFieldVersionCommandHandler
                 ct
             );
 
-            if (incumbentRules.Count > 0 && draftRules.Count == 0)
+            var draftCountsByTenant = draftRules
+                .GroupBy(r => r.TenantId)
+                .ToDictionary(g => g.Key ?? Guid.Empty, g => g.Count());
+            var lostRuleCount =
+                incumbentRules.Count > 0 && draftRules.Count == 0
+                || incumbentRules
+                    .GroupBy(r => r.TenantId)
+                    .Any(g =>
+                        !draftCountsByTenant.TryGetValue(g.Key ?? Guid.Empty, out var draftCount)
+                        || draftCount < g.Count()
+                    );
+
+            if (lostRuleCount)
             {
                 _logger.LogError(
                     "Publish refused for field {FieldId}: v{Incumbent} carries {Count} visibility "
-                        + "rule(s) and the draft v{Draft} carries none. Publishing would disable rule "
-                        + "enforcement for this field entirely.",
+                        + "rule(s) and the draft v{Draft} carries only {DraftCount}. Publishing would "
+                        + "disable or drop rule enforcement for this field.",
                     field.Id,
                     incumbent.VersionNumber,
                     incumbentRules.Count,
-                    draft.VersionNumber
+                    draft.VersionNumber,
+                    draftRules.Count
                 );
 
                 return Error.Conflict(
                     ErrorCodes.ValidationFailed,
-                    $"The current version has {incumbentRules.Count} visibility rule(s) and the draft "
-                        + "has none. Publishing would make every conditionally hidden field on this "
-                        + "definition unconditionally visible. Copy the rules onto the draft, or delete "
-                        + "them from the current version deliberately, before publishing."
+                    $"The current version has {incumbentRules.Count} visibility rule(s) that would "
+                        + "not all be preserved by this draft. Create a fresh draft carrying every "
+                        + "rule before publishing."
                 );
             }
 
@@ -255,7 +230,19 @@ public sealed class PublishFieldVersionCommandHandler
         // Both status writes land in one save, so there is never a moment with two Published versions
         // or none. A reader between two separate saves would see either duplicate live schemas or a
         // field with no schema at all.
-        await _uow.SaveChangesAsync(ct);
+        _definitions.AdvanceConcurrencyStamp(twin);
+
+        try
+        {
+            await _uow.SaveChangesAsync(ct);
+        }
+        catch (Exception ex) when (_uow.IsConcurrencyConflict(ex))
+        {
+            return Error.Conflict(
+                ErrorCodes.OperationConflict,
+                "The field definition was modified concurrently; retry your request."
+            );
+        }
 
         _logger.LogWarning(
             "Field {FieldId} published v{Version} carrying {Rules} visibility rule(s); "

@@ -86,11 +86,10 @@ public sealed class SweepOrphanedFieldDefinitionTwinsCommandHandler
 
         foreach (var twin in twins)
         {
-            // Same Repository.Delete -> ISoftDeletable conversion
-            // DeleteCustomFieldCommandHandler already relies on
-            // (BaseDbContext.HandleAuditableEntities turns the Deleted state
-            // into Modified + IsDeleted=true) -- never a physical row removal.
-            _fieldDefinitions.Delete(twin);
+            // Rotate ConcurrencyStamp while soft-deleting so any concurrent metadata repair
+            // holding the stale pre-delete snapshot hits DbUpdateConcurrencyException instead of
+            // reviving the deleted twin.
+            _fieldDefinitions.SoftDeleteWithConcurrencyToken(twin);
         }
 
         await _unitOfWork.SaveChangesAsync(ct);

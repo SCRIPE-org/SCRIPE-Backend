@@ -57,4 +57,18 @@ public sealed class CustomFieldsUnitOfWork : UnitOfWork, ICustomFieldsUnitOfWork
 
         return false;
     }
+
+    /// <inheritdoc />
+    public bool IsConcurrencyConflict(Exception exception)
+    {
+        for (Exception? current = exception; current is not null; current = current.InnerException)
+        {
+            if (current is DbUpdateConcurrencyException)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 }
