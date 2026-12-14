@@ -50,11 +50,9 @@ public sealed partial class CrmRecordVisibilityPolicy
                 entityScopes[kind.ToString().ToLowerInvariant()] = perEntity.EffectiveScope;
             }
 
-            var activityOwdRaw = await _dbContext
-                .TenantSettings.Where(s => s.TenantId == tenantId && !s.IsDeleted)
-                .AsNoTracking()
-                .Select(s => s.ActivityVisibilityDefault)
-                .FirstOrDefaultAsync(ct);
+            var activityOwdRaw = (
+                await LoadTenantSettingsAsync(tenantId, ct)
+            )?.ActivityVisibilityDefault;
 
             if (
                 string.Equals(
@@ -134,16 +132,7 @@ public sealed partial class CrmRecordVisibilityPolicy
         {
             return;
         }
-        var managerGrants = await _dbContext
-            .RecordManagerGrants.Where(g =>
-                g.TenantId == tenantId
-                && !g.IsDeleted
-                && g.ManagerUserId == callerUserId
-                && g.RevokedAtUtc == null
-                && (g.ExpiresAtUtc == null || g.ExpiresAtUtc > utcNow)
-            )
-            .AsNoTracking()
-            .ToListAsync(ct);
+        var managerGrants = await GetActiveManagerGrantsAsync(tenantId, callerUserId, utcNow, ct);
 
         foreach (var g in managerGrants)
         {
@@ -187,15 +176,7 @@ public sealed partial class CrmRecordVisibilityPolicy
     )
     {
         var restrictedPipelineIds = new HashSet<Guid>(
-            await _dbContext
-                .Pipelines.AsNoTracking()
-                .Where(p =>
-                    p.TenantId == tenantId
-                    && !p.IsDeleted
-                    && p.AccessMode == CrmPipelineAccessMode.Restricted
-                )
-                .Select(p => p.Id)
-                .ToListAsync(ct)
+            await GetRestrictedPipelineIdsAsync(tenantId, ct)
         );
 
         var accessiblePipelineIds = new HashSet<Guid>();
@@ -207,13 +188,7 @@ public sealed partial class CrmRecordVisibilityPolicy
             && (restrictedPipelineIds.Count > 0 || hasPipelineAll)
         )
         {
-            foreach (
-                var tid in await _teamMembershipReader.GetMemberTeamIdsAsync(
-                    tenantId,
-                    callerUserId,
-                    ct
-                )
-            )
+            foreach (var tid in await GetCachedMemberTeamIdsAsync(tenantId, callerUserId, ct))
             {
                 callerTeamIds.Add(tid);
             }
@@ -224,20 +199,9 @@ public sealed partial class CrmRecordVisibilityPolicy
             : CrmPipelineAccessLevel.Viewer;
 
         var teamIdsForAcl = callerTeamIds.Concat(teamIds).ToHashSet();
-        var aclEntries = await _dbContext
-            .PipelineAccessEntries.Where(a =>
-                a.TenantId == tenantId
-                && !a.IsDeleted
-                && a.RevokedAtUtc == null
-                && (a.ExpiresAtUtc == null || a.ExpiresAtUtc > utcNow)
-                && a.AccessLevel >= requiredAccessLevel
-                && (
-                    (a.PrincipalKind == "User" && a.PrincipalId == callerUserId)
-                    || (a.PrincipalKind == "Team" && teamIdsForAcl.Contains(a.PrincipalId))
-                )
-            )
-            .AsNoTracking()
-            .ToListAsync(ct);
+        var aclEntries = (
+            await GetPipelineAccessEntriesAsync(tenantId, callerUserId, utcNow, teamIdsForAcl, ct)
+        ).Where(a => a.AccessLevel >= requiredAccessLevel);
 
         foreach (var entry in aclEntries)
         {
@@ -301,10 +265,7 @@ public sealed partial class CrmRecordVisibilityPolicy
         CancellationToken ct
     )
     {
-        var settings = await _dbContext
-            .TenantSettings.Where(s => s.TenantId == tenantId && !s.IsDeleted)
-            .AsNoTracking()
-            .FirstOrDefaultAsync(ct);
+        var settings = await LoadTenantSettingsAsync(tenantId, ct);
 
         if (settings is null)
         {

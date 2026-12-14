@@ -104,18 +104,10 @@ public sealed partial class CrmRecordVisibilityPolicy
         CancellationToken ct
     )
     {
-        IReadOnlySet<Guid>? hierarchyDescendants = null;
-        if (_dataScopeService is not null)
-        {
-            var accessible = await _dataScopeService.GetAccessibleTenantIdsAsync(
-                permissionCode,
-                ct
-            );
-            if (accessible is { Count: > 0 })
-            {
-                hierarchyDescendants = accessible.ToHashSet();
-            }
-        }
+        var hierarchyDescendants = await GetCachedAccessibleHierarchyTenantIdsAsync(
+            permissionCode,
+            ct
+        );
 
         return evaluator
             .Evaluate(

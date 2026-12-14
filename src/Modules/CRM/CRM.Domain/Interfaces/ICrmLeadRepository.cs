@@ -103,4 +103,13 @@ public interface ICrmLeadRepository : IRepository<CrmLead, Guid>
         Expression<Func<CrmLead, bool>> visibilityFilter,
         CancellationToken ct = default
     ) => Task.FromResult<CrmLeadFunnelAggregate?>(null);
+
+    /// <summary>
+    /// Batch-loads non-deleted CRM leads by identifier with AsNoTracking and Oracle-safe IN chunking.
+    /// Returns <see langword="null"/> only on default/unconfigured test doubles.
+    /// </summary>
+    Task<IReadOnlyDictionary<Guid, CrmLead>?> GetByIdsAsync(
+        IReadOnlyCollection<Guid> ids,
+        CancellationToken ct = default
+    ) => Task.FromResult<IReadOnlyDictionary<Guid, CrmLead>?>(null);
 }

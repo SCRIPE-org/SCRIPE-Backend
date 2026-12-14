@@ -134,18 +134,7 @@ public sealed partial class CrmRecordVisibilityPolicy
 
         foreach (var actionCode in actionCodes)
         {
-            IReadOnlySet<Guid>? actionHierarchy = null;
-            if (_dataScopeService is not null)
-            {
-                var accessible = await _dataScopeService.GetAccessibleTenantIdsAsync(
-                    actionCode,
-                    ct
-                );
-                if (accessible is { Count: > 0 })
-                {
-                    actionHierarchy = accessible.ToHashSet();
-                }
-            }
+            var actionHierarchy = await GetCachedAccessibleHierarchyTenantIdsAsync(actionCode, ct);
 
             var effective = evaluator.Evaluate(
                 rawGrants,

@@ -7,6 +7,7 @@ using CRM.Domain.Entities;
 using CRM.Domain.Enums;
 using CRM.Domain.Interfaces;
 using CRM.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
 
 namespace CRM.Infrastructure.Services;
 
@@ -24,7 +25,8 @@ namespace CRM.Infrastructure.Services;
 /// </summary>
 public sealed partial class CrmRecordVisibilityPolicy
     : ICrmRecordVisibilityPolicy,
-        ICrmRecordActionPolicy
+        ICrmRecordActionPolicy,
+        IDisposable
 {
     private const string RestrictedPipelineOverridePermission = "crm.pipelines.restricted.override";
     private const string LeadsTriageUnassignedPermission = "crm.leads.triage_unassigned";
@@ -51,6 +53,11 @@ public sealed partial class CrmRecordVisibilityPolicy
         _teamMembershipReader = teamMembershipReader;
         _staffReader = staffReader;
         _dataScopeService = dataScopeService;
+
+        if (_dbContext is not null)
+        {
+            _dbContext.SavedChanges += OnDbContextSavedChanges;
+        }
     }
 
     public Expression<Func<TEntity, bool>> BuildVisibilityPredicate<TEntity>(
