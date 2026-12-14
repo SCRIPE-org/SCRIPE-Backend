@@ -218,4 +218,71 @@ public class InvoiceRepository : IInvoiceRepository
     {
         await _db.Invoices.AddAsync(invoice, ct);
     }
+
+    public async Task<PaidCommercialRevenueSummary?> GetPaidCommercialRevenueSummaryAsync(
+        IReadOnlyCollection<Guid> excludedTenantIds,
+        DateTime trendStartUtc,
+        CancellationToken ct = default
+    )
+    {
+        var query = InvoicesQuery()
+            .AsNoTracking()
+            .Where(i => !i.IsDeleted && i.Status == InvoiceStatus.Paid);
+
+        if (excludedTenantIds.Count is > 0 and <= 500)
+        {
+            query = query.Where(i => !excludedTenantIds.Contains(i.TenantId));
+        }
+
+        if (excludedTenantIds.Count <= 500)
+        {
+            var totalRevenue = await query.SumAsync(i => (decimal?)i.Total, ct) ?? 0m;
+            var monthlyRows = await query
+                .Where(i => i.PaidAt.HasValue && i.PaidAt.Value >= trendStartUtc)
+                .GroupBy(i => new { i.PaidAt!.Value.Year, i.PaidAt!.Value.Month })
+                .Select(g => new
+                {
+                    g.Key.Year,
+                    g.Key.Month,
+                    Revenue = g.Sum(x => x.Total),
+                })
+                .ToListAsync(ct);
+
+            var monthlyMap = new Dictionary<string, decimal>(monthlyRows.Count);
+            foreach (var row in monthlyRows)
+            {
+                var key = $"{row.Year:D4}-{row.Month:D2}";
+                monthlyMap[key] = row.Revenue;
+            }
+
+            return new PaidCommercialRevenueSummary(totalRevenue, monthlyMap);
+        }
+
+        var excludedSet = new HashSet<Guid>(excludedTenantIds);
+        var projected = await query
+            .Select(i => new
+            {
+                i.TenantId,
+                i.Total,
+                i.PaidAt,
+            })
+            .ToListAsync(ct);
+
+        decimal fallbackTotal = 0m;
+        var fallbackMonthly = new Dictionary<string, decimal>();
+        foreach (var row in projected)
+        {
+            if (excludedSet.Contains(row.TenantId))
+                continue;
+
+            fallbackTotal += row.Total;
+            if (row.PaidAt.HasValue && row.PaidAt.Value >= trendStartUtc)
+            {
+                var key = row.PaidAt.Value.ToString("yyyy-MM");
+                fallbackMonthly[key] = fallbackMonthly.GetValueOrDefault(key) + row.Total;
+            }
+        }
+
+        return new PaidCommercialRevenueSummary(fallbackTotal, fallbackMonthly);
+    }
 }
