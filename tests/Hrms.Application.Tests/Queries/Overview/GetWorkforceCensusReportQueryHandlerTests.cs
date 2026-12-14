@@ -39,13 +39,13 @@ public sealed class GetWorkforceCensusReportQueryHandlerTests
         _enc.Encrypt(branchId).Returns("enc-branch");
         _enc.Encrypt(deptId).Returns("enc-dept");
 
+        var branchSummary = new BranchSummary(branchId, tenantId, "Gezira Main Campus", null, true);
         _branchReader
             .GetByIdAsync(tenantId, branchId, Arg.Any<CancellationToken>())
-            .Returns(
-                Result<BranchSummary>.Success(
-                    new BranchSummary(branchId, tenantId, "Gezira Main Campus", null, true)
-                )
-            );
+            .Returns(Result<BranchSummary>.Success(branchSummary));
+        _branchReader
+            .GetByIdsAsync(tenantId, Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new Dictionary<Guid, BranchSummary> { [branchId] = branchSummary });
         var deptSummary = new DepartmentSummary(
             deptId,
             tenantId,
@@ -159,8 +159,22 @@ public sealed class GetWorkforceCensusReportQueryHandlerTests
         await _branchReader
             .DidNotReceive()
             .GetByIdAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await _branchReader
+            .DidNotReceive()
+            .GetByIdsAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<IEnumerable<Guid>>(),
+                Arg.Any<CancellationToken>()
+            );
         await _deptReader
             .DidNotReceive()
             .GetByIdAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await _deptReader
+            .DidNotReceive()
+            .GetByIdsAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<IEnumerable<Guid>>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 }

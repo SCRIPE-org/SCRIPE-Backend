@@ -358,9 +358,13 @@ public class HrmsOverviewTests
         _overviewRepo
             .GetWorkforceCensusAsync(1, 20, null, null, null, null, Arg.Any<CancellationToken>())
             .Returns((rows, 1));
+        var branchSummary = new BranchSummary(branchId, _tenantId, "Alexandria Hub", "ALX", true);
         branchReader
             .GetByIdAsync(_tenantId, branchId, Arg.Any<CancellationToken>())
-            .Returns(new BranchSummary(branchId, _tenantId, "Alexandria Hub", "ALX", true));
+            .Returns(branchSummary);
+        branchReader
+            .GetByIdsAsync(_tenantId, Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new Dictionary<Guid, BranchSummary> { [branchId] = branchSummary });
         var deptSummary = new DepartmentSummary(
             deptId,
             _tenantId,
@@ -427,23 +431,29 @@ public class HrmsOverviewTests
         _overviewRepo
             .GetOverviewDataAsync(asOfDate, null, Arg.Any<CancellationToken>())
             .Returns(rawData);
+        var hqBranchSummary = new BranchSummary(_branchGuid, _tenantId, "Cairo HQ", "CHQ", true);
         branchReader
             .GetByIdAsync(_tenantId, _branchGuid, Arg.Any<CancellationToken>())
-            .Returns(new BranchSummary(_branchGuid, _tenantId, "Cairo HQ", "CHQ", true));
+            .Returns(hqBranchSummary);
+        branchReader
+            .GetByIdsAsync(_tenantId, Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new Dictionary<Guid, BranchSummary> { [_branchGuid] = hqBranchSummary });
+        var finDeptSummary = new DepartmentSummary(
+            deptId,
+            _tenantId,
+            "Finance",
+            _branchGuid,
+            true,
+            "FIN",
+            "Finance",
+            "المالية"
+        );
         deptReader
             .GetByIdAsync(_tenantId, deptId, Arg.Any<CancellationToken>())
-            .Returns(
-                new DepartmentSummary(
-                    deptId,
-                    _tenantId,
-                    "Finance",
-                    _branchGuid,
-                    true,
-                    "FIN",
-                    "Finance",
-                    "المالية"
-                )
-            );
+            .Returns(finDeptSummary);
+        deptReader
+            .GetByIdsAsync(_tenantId, Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new Dictionary<Guid, DepartmentSummary> { [deptId] = finDeptSummary });
 
         var handler = new GetHrmsOverviewQueryHandler(
             _overviewRepo,
