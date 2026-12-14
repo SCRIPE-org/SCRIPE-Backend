@@ -7,7 +7,6 @@ using CustomFields.Application.ValueTypes;
 using CustomFields.Domain.Entities;
 using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
-using Microsoft.EntityFrameworkCore;
 
 namespace CustomFields.Application.Queries;
 
@@ -87,29 +86,18 @@ public sealed class ReconcileEntityFieldValuesQueryHandler
             );
         }
 
-        var sourceQuery = _customFieldValues.AsNoTrackingIgnoreFilters().Where(v => !v.IsDeleted);
-        var targetQuery = _entityFieldValues.AsNoTrackingIgnoreFilters().Where(v => !v.IsDeleted);
-
-        if (request.EntityTypeKey is { } entityTypeKey)
-        {
-            sourceQuery = sourceQuery.Where(v => v.EntityTypeKey == entityTypeKey);
-            targetQuery = targetQuery.Where(v => v.EntityTypeKey == entityTypeKey);
-        }
-
-        if (request.TenantId is { } tenantId)
-        {
-            sourceQuery = sourceQuery.Where(v => v.TenantId == tenantId || v.TenantId == null);
-            targetQuery = targetQuery.Where(v => v.TenantId == tenantId || v.TenantId == null);
-        }
-
-        var sourceBatch = await sourceQuery
-            .OrderBy(v => v.Id)
-            .Take(MaxReconciliationRows + 1)
-            .ToListAsync(ct);
-        var targetBatch = await targetQuery
-            .OrderBy(v => v.Id)
-            .Take(MaxReconciliationRows + 1)
-            .ToListAsync(ct);
+        var sourceBatch = await _customFieldValues.GetForReconciliationIgnoringTenantAsync(
+            request.EntityTypeKey,
+            request.TenantId,
+            MaxReconciliationRows + 1,
+            ct
+        );
+        var targetBatch = await _entityFieldValues.GetForReconciliationIgnoringTenantAsync(
+            request.EntityTypeKey,
+            request.TenantId,
+            MaxReconciliationRows + 1,
+            ct
+        );
 
         var overflowReasons = new List<string>();
         var sourceTruncated = sourceBatch.Count > MaxReconciliationRows;
@@ -164,10 +152,7 @@ public sealed class ReconcileEntityFieldValuesQueryHandler
         {
             foreach (var versionChunk in versionIds.Chunk(500))
             {
-                var chunkOptions = await _fieldOptions
-                    .AsNoTrackingIgnoreFilters()
-                    .Where(o => !o.IsDeleted && versionChunk.Contains(o.FieldVersionId))
-                    .ToListAsync(ct);
+                var chunkOptions = await _fieldOptions.GetByVersionIdsAsync(versionChunk, ct);
                 foreach (var opt in chunkOptions)
                 {
                     targetOptionLabels[opt.Id] = opt.LabelEn;
@@ -176,12 +161,11 @@ public sealed class ReconcileEntityFieldValuesQueryHandler
         }
         else if (request.TenantId is { } optTenantId)
         {
-            var optBatch = await _fieldOptions
-                .AsNoTrackingIgnoreFilters()
-                .Where(o => !o.IsDeleted && (o.TenantId == optTenantId || o.TenantId == null))
-                .OrderBy(o => o.Id)
-                .Take(MaxReconciliationRows + 1)
-                .ToListAsync(ct);
+            var optBatch = await _fieldOptions.GetForReconciliationByTenantIgnoringFilterAsync(
+                optTenantId,
+                MaxReconciliationRows + 1,
+                ct
+            );
             if (optBatch.Count > MaxReconciliationRows)
             {
                 overflowReasons.Add(
@@ -195,18 +179,15 @@ public sealed class ReconcileEntityFieldValuesQueryHandler
         }
 
         var targetEntityValueIds = targetById.Keys.ToList();
-        var allChildOptions = new List<EntityFieldValueOption>();
-        if (targetEntityValueIds.Count > 0)
-        {
-            foreach (var parentChunk in targetEntityValueIds.Chunk(500))
-            {
-                var chunkChildren = await _entityFieldValueOptions
-                    .AsNoTrackingIgnoreFilters()
-                    .Where(o => !o.IsDeleted && parentChunk.Contains(o.EntityFieldValueId))
-                    .ToListAsync(ct);
-                allChildOptions.AddRange(chunkChildren);
-            }
-        }
+        var allChildOptions =
+            targetEntityValueIds.Count > 0
+                ? (
+                    await _entityFieldValueOptions.GetByEntityFieldValueIdsIgnoringTenantAsync(
+                        targetEntityValueIds,
+                        ct
+                    )
+                ).ToList()
+                : [];
 
         var childOptionsByParentId = allChildOptions
             .GroupBy(o => o.EntityFieldValueId)

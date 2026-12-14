@@ -152,4 +152,58 @@ public class EntityFieldValueRepository : Repository<Entity, Guid>, IEntityField
             .Distinct()
             .CountAsync(ct);
     }
+
+    public async Task<IReadOnlyList<Entity>> GetDateValueBatchForMigrationIgnoringTenantAsync(
+        IReadOnlyCollection<Guid> dateVersionIds,
+        IReadOnlyCollection<Guid> excludedIds,
+        int batchSize,
+        CancellationToken ct = default
+    )
+    {
+        if (dateVersionIds.Count == 0 || batchSize <= 0)
+        {
+            return Array.Empty<Entity>();
+        }
+
+        var query = AsQueryableIgnoreFilters()
+            .Where(v =>
+                dateVersionIds.Contains(v.FieldVersionId)
+                && v.ValueDate != null
+                && v.ValueDateOnly == null
+            );
+
+        if (excludedIds.Count > 0)
+        {
+            query = query.Where(v => !excludedIds.Contains(v.Id));
+        }
+
+        return await query.OrderBy(v => v.Id).Take(batchSize).ToListAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<Entity>> GetForReconciliationIgnoringTenantAsync(
+        string? entityTypeKey,
+        Guid? tenantId,
+        int maxRows,
+        CancellationToken ct = default
+    )
+    {
+        if (maxRows <= 0)
+        {
+            return Array.Empty<Entity>();
+        }
+
+        var query = AsNoTrackingIgnoreFilters().Where(v => !v.IsDeleted);
+
+        if (entityTypeKey is not null)
+        {
+            query = query.Where(v => v.EntityTypeKey == entityTypeKey);
+        }
+
+        if (tenantId is { } targetTenantId)
+        {
+            query = query.Where(v => v.TenantId == targetTenantId || v.TenantId == null);
+        }
+
+        return await query.OrderBy(v => v.Id).Take(maxRows).ToListAsync(ct);
+    }
 }

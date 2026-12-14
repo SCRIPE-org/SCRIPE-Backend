@@ -1,4 +1,3 @@
-using System.Linq.Expressions;
 using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
@@ -9,7 +8,6 @@ using CustomFields.Application.ValueTypes;
 using CustomFields.Domain.Entities;
 using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
-using Microsoft.EntityFrameworkCore.Query;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
@@ -107,8 +105,8 @@ public sealed class BackfillEntityFieldValuesCommandHandlerTests
         // doesn't NRE on an unconfigured substitute. Individual tests override
         // whichever of these actually matters for that scenario.
         _customFieldValues
-            .AsNoTrackingIgnoreFilters()
-            .Returns(new TestAsyncEnumerable<CustomFieldValue>(new List<CustomFieldValue>()));
+            .GetAllLiveIgnoringTenantAsync(Arg.Any<CancellationToken>())
+            .Returns(new List<CustomFieldValue>());
         _fieldDefinitions
             .GetAllIdsIgnoringTenantAsync(Arg.Any<CancellationToken>())
             .Returns(Array.Empty<Guid>());
@@ -191,7 +189,9 @@ public sealed class BackfillEntityFieldValuesCommandHandlerTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.Forbidden);
-        _customFieldValues.DidNotReceive().AsNoTrackingIgnoreFilters();
+        await _customFieldValues
+            .DidNotReceive()
+            .GetAllLiveIgnoringTenantAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -202,8 +202,8 @@ public sealed class BackfillEntityFieldValuesCommandHandlerTests
         var valueId = Guid.NewGuid();
         var source = Value(valueId, definitionId, valueText: "already-there");
         _customFieldValues
-            .AsNoTrackingIgnoreFilters()
-            .Returns(new TestAsyncEnumerable<CustomFieldValue>(new[] { source }));
+            .GetAllLiveIgnoringTenantAsync(Arg.Any<CancellationToken>())
+            .Returns(new[] { source });
         _fieldDefinitions
             .GetAllIdsIgnoringTenantAsync(Arg.Any<CancellationToken>())
             .Returns(new List<Guid> { definitionId });
@@ -247,8 +247,8 @@ public sealed class BackfillEntityFieldValuesCommandHandlerTests
         var valueId = Guid.NewGuid();
         var source = Value(valueId, definitionId, valueText: "orphaned");
         _customFieldValues
-            .AsNoTrackingIgnoreFilters()
-            .Returns(new TestAsyncEnumerable<CustomFieldValue>(new[] { source }));
+            .GetAllLiveIgnoringTenantAsync(Arg.Any<CancellationToken>())
+            .Returns(new[] { source });
 
         var result = await _handler.Handle(
             new BackfillEntityFieldValuesCommand(),
@@ -274,8 +274,8 @@ public sealed class BackfillEntityFieldValuesCommandHandlerTests
         var tenantId = Guid.NewGuid();
         var source = Value(valueId, definitionId, tenantId: tenantId, valueText: "Medium");
         _customFieldValues
-            .AsNoTrackingIgnoreFilters()
-            .Returns(new TestAsyncEnumerable<CustomFieldValue>(new[] { source }));
+            .GetAllLiveIgnoringTenantAsync(Arg.Any<CancellationToken>())
+            .Returns(new[] { source });
         _fieldDefinitions
             .GetAllIdsIgnoringTenantAsync(Arg.Any<CancellationToken>())
             .Returns(new List<Guid> { definitionId });
@@ -339,8 +339,8 @@ public sealed class BackfillEntityFieldValuesCommandHandlerTests
         var valueId = Guid.NewGuid();
         var source = Value(valueId, definitionId, valueText: "Discontinued");
         _customFieldValues
-            .AsNoTrackingIgnoreFilters()
-            .Returns(new TestAsyncEnumerable<CustomFieldValue>(new[] { source }));
+            .GetAllLiveIgnoringTenantAsync(Arg.Any<CancellationToken>())
+            .Returns(new[] { source });
         _fieldDefinitions
             .GetAllIdsIgnoringTenantAsync(Arg.Any<CancellationToken>())
             .Returns(new List<Guid> { definitionId });
@@ -399,8 +399,8 @@ public sealed class BackfillEntityFieldValuesCommandHandlerTests
             valueDate: type == CustomFieldValueType.Date ? expectedDate : null
         );
         _customFieldValues
-            .AsNoTrackingIgnoreFilters()
-            .Returns(new TestAsyncEnumerable<CustomFieldValue>(new[] { source }));
+            .GetAllLiveIgnoringTenantAsync(Arg.Any<CancellationToken>())
+            .Returns(new[] { source });
         _fieldDefinitions
             .GetAllIdsIgnoringTenantAsync(Arg.Any<CancellationToken>())
             .Returns(new List<Guid> { definitionId });
@@ -450,8 +450,8 @@ public sealed class BackfillEntityFieldValuesCommandHandlerTests
         var first = Value(firstId, definitionId, valueText: "a");
         var second = Value(secondId, definitionId, valueText: "b");
         _customFieldValues
-            .AsNoTrackingIgnoreFilters()
-            .Returns(new TestAsyncEnumerable<CustomFieldValue>(new[] { first, second }));
+            .GetAllLiveIgnoringTenantAsync(Arg.Any<CancellationToken>())
+            .Returns(new[] { first, second });
         _fieldDefinitions
             .GetAllIdsIgnoringTenantAsync(Arg.Any<CancellationToken>())
             .Returns(new List<Guid> { definitionId });
@@ -513,8 +513,8 @@ public sealed class BackfillEntityFieldValuesCommandHandlerTests
         var first = Value(Guid.NewGuid(), definitionId, valueText: "a");
         var second = Value(Guid.NewGuid(), definitionId, valueText: "b");
         _customFieldValues
-            .AsNoTrackingIgnoreFilters()
-            .Returns(new TestAsyncEnumerable<CustomFieldValue>(new[] { first, second }));
+            .GetAllLiveIgnoringTenantAsync(Arg.Any<CancellationToken>())
+            .Returns(new[] { first, second });
         _fieldDefinitions
             .GetAllIdsIgnoringTenantAsync(Arg.Any<CancellationToken>())
             .Returns(new List<Guid> { definitionId });
@@ -569,8 +569,8 @@ public sealed class BackfillEntityFieldValuesCommandHandlerTests
             .Select(i => Value(Guid.NewGuid(), definitionId, valueText: $"v{i}"))
             .ToList();
         _customFieldValues
-            .AsNoTrackingIgnoreFilters()
-            .Returns(new TestAsyncEnumerable<CustomFieldValue>(sources));
+            .GetAllLiveIgnoringTenantAsync(Arg.Any<CancellationToken>())
+            .Returns(sources);
         _fieldDefinitions
             .GetAllIdsIgnoringTenantAsync(Arg.Any<CancellationToken>())
             .Returns(new List<Guid> { definitionId });
@@ -610,8 +610,8 @@ public sealed class BackfillEntityFieldValuesCommandHandlerTests
         var valueId = Guid.NewGuid();
         var source = Value(valueId, definitionId, valueText: "draft-schema");
         _customFieldValues
-            .AsNoTrackingIgnoreFilters()
-            .Returns(new TestAsyncEnumerable<CustomFieldValue>(new[] { source }));
+            .GetAllLiveIgnoringTenantAsync(Arg.Any<CancellationToken>())
+            .Returns(new[] { source });
         _fieldDefinitions
             .GetAllIdsIgnoringTenantAsync(Arg.Any<CancellationToken>())
             .Returns(new List<Guid> { definitionId });
@@ -644,102 +644,5 @@ public sealed class BackfillEntityFieldValuesCommandHandlerTests
         await _entityFieldValues
             .DidNotReceive()
             .AddAsync(Arg.Any<EntityFieldValue>(), Arg.Any<CancellationToken>());
-    }
-}
-
-// --- EF Core Async Query Mock Helpers ---
-//
-// _customFieldValues.AsNoTrackingIgnoreFilters() returns IQueryable<CustomFieldValue>,
-// and the handler chains a bare EF Core ToListAsync(ct) onto it with no further query
-// composition. EF's ToListAsync requires the queryable to be (or resolve to) a real
-// IAsyncEnumerable<T> -- a plain List<T>.AsQueryable() does not implement that and
-// throws at runtime. These helpers make a substituted IQueryable<T> genuinely async-
-// enumerable using .NET's real LINQ machinery, same technique already proven in
-// Integrations.Application.Tests/Commands/ApiKeyCommandsAndQueriesTests.cs.
-
-public class TestAsyncQueryProvider<TEntity> : IAsyncQueryProvider
-{
-    private readonly IQueryProvider _inner;
-
-    public TestAsyncQueryProvider(IQueryProvider inner)
-    {
-        _inner = inner;
-    }
-
-    public IQueryable CreateQuery(Expression expression)
-    {
-        return new TestAsyncEnumerable<TEntity>(expression);
-    }
-
-    public IQueryable<TElement> CreateQuery<TElement>(Expression expression)
-    {
-        return new TestAsyncEnumerable<TElement>(expression);
-    }
-
-    public object? Execute(Expression expression)
-    {
-        return _inner.Execute(expression);
-    }
-
-    public TResult Execute<TResult>(Expression expression)
-    {
-        return _inner.Execute<TResult>(expression);
-    }
-
-    public TResult ExecuteAsync<TResult>(Expression expression, CancellationToken cancellationToken)
-    {
-        var expectedResultType = typeof(TResult).GetGenericArguments()[0];
-        var executionResult = typeof(IQueryProvider)
-            .GetMethods()
-            .First(method =>
-                method.Name == nameof(IQueryProvider.Execute) && method.IsGenericMethod
-            )
-            .MakeGenericMethod(expectedResultType)
-            .Invoke(_inner, new[] { expression });
-
-        return (TResult)
-            typeof(Task)
-                .GetMethod(nameof(Task.FromResult))!
-                .MakeGenericMethod(expectedResultType)
-                .Invoke(null, new[] { executionResult })!;
-    }
-}
-
-public class TestAsyncEnumerable<T> : EnumerableQuery<T>, IAsyncEnumerable<T>, IQueryable<T>
-{
-    public TestAsyncEnumerable(IEnumerable<T> enumerable)
-        : base(enumerable) { }
-
-    public TestAsyncEnumerable(Expression expression)
-        : base(expression) { }
-
-    public IAsyncEnumerator<T> GetAsyncEnumerator(CancellationToken cancellationToken = default)
-    {
-        return new TestAsyncEnumerator<T>(this.AsEnumerable().GetEnumerator());
-    }
-
-    IQueryProvider IQueryable.Provider => new TestAsyncQueryProvider<T>(this);
-}
-
-public class TestAsyncEnumerator<T> : IAsyncEnumerator<T>
-{
-    private readonly IEnumerator<T> _inner;
-
-    public TestAsyncEnumerator(IEnumerator<T> inner)
-    {
-        _inner = inner;
-    }
-
-    public T Current => _inner.Current;
-
-    public ValueTask DisposeAsync()
-    {
-        _inner.Dispose();
-        return ValueTask.CompletedTask;
-    }
-
-    public ValueTask<bool> MoveNextAsync()
-    {
-        return ValueTask.FromResult(_inner.MoveNext());
     }
 }

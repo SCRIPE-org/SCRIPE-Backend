@@ -42,4 +42,13 @@ public interface IEntityFieldValueOptionRepository : IRepository<Entity, Guid>
         IReadOnlyCollection<Guid> entityFieldValueIds,
         CancellationToken ct = default
     );
+
+    /// <summary>
+    /// Loads all live child <see cref="EntityFieldValueOption"/> rows for the specified parent
+    /// value identifiers across all tenants (no-tracking, chunked safely across providers).
+    /// </summary>
+    Task<IReadOnlyList<Entity>> GetByEntityFieldValueIdsIgnoringTenantAsync(
+        IReadOnlyCollection<Guid> entityFieldValueIds,
+        CancellationToken ct = default
+    );
 }

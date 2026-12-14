@@ -71,4 +71,33 @@ public interface ICustomFieldValueRepository : IRepository<Entity, Guid>
     /// a tenant-scoped count is wrong there.
     /// </summary>
     Task<int> CountForFieldIgnoringTenantAsync(Guid customFieldId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Every live (not soft-deleted) CustomFieldValue row across ALL tenants, read no-tracking
+    /// for cross-tenant backfill sweeps.
+    /// </summary>
+    Task<IReadOnlyList<Entity>> GetAllLiveIgnoringTenantAsync(CancellationToken ct = default);
+
+    /// <summary>
+    /// Loads one tracked cross-tenant batch of unmigrated Date <see cref="CustomFieldValue"/> rows
+    /// (with a non-null <c>ValueDate</c> and null <c>ValueDateOnly</c>), excluding <paramref name="excludedIds"/>.
+    /// </summary>
+    Task<IReadOnlyList<Entity>> GetDateValueBatchForMigrationIgnoringTenantAsync(
+        IReadOnlyCollection<Guid> dateDefinitionIds,
+        IReadOnlyCollection<Guid> excludedIds,
+        int batchSize,
+        CancellationToken ct = default
+    );
+
+    /// <summary>
+    /// Loads a deterministic, capped no-tracking batch of live <see cref="CustomFieldValue"/> rows
+    /// across tenants for reconciliation, optionally narrowed by <paramref name="entityTypeKey"/>
+    /// and <paramref name="tenantId"/> (including platform-owned <c>null</c> tenant rows).
+    /// </summary>
+    Task<IReadOnlyList<Entity>> GetForReconciliationIgnoringTenantAsync(
+        string? entityTypeKey,
+        Guid? tenantId,
+        int maxRows,
+        CancellationToken ct = default
+    );
 }

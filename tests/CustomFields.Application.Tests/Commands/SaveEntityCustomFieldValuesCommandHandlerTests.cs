@@ -1258,9 +1258,12 @@ public sealed class SaveEntityCustomFieldValuesCommandHandlerTests
         _entityFieldValues
             .GetByOwnerAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(new List<EntityFieldValue>());
-        _unitOfWork
-            .SaveChangesAsync(Arg.Any<CancellationToken>())
-            .ThrowsAsync(new DbUpdateException("...", new Exception("UNIQUE constraint failed")));
+        var uniqueViolation = new DbUpdateException(
+            "...",
+            new Exception("UNIQUE constraint failed")
+        );
+        _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>()).ThrowsAsync(uniqueViolation);
+        _unitOfWork.IsUniqueConstraintViolation(uniqueViolation).Returns(true);
 
         var result = await _handler.Handle(ValidCommand(textValue: "x"), CancellationToken.None);
 
@@ -1303,13 +1306,17 @@ public sealed class SaveEntityCustomFieldValuesCommandHandlerTests
         _entityFieldValues
             .GetByOwnerAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(new List<EntityFieldValue>());
+        var providerViolation = new DbUpdateException(
+            "An error occurred while saving the entity changes.",
+            new Exception(providerInnerExceptionMessage)
+        );
+        _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>()).ThrowsAsync(providerViolation);
         _unitOfWork
-            .SaveChangesAsync(Arg.Any<CancellationToken>())
-            .ThrowsAsync(
-                new DbUpdateException(
-                    "An error occurred while saving the entity changes.",
-                    new Exception(providerInnerExceptionMessage)
-                )
+            .IsUniqueConstraintViolation(providerViolation)
+            .Returns(call =>
+                new CustomFields.Infrastructure.Persistence.CustomFieldsUnitOfWork(
+                    null!
+                ).IsUniqueConstraintViolation(call.Arg<Exception>())
             );
 
         var result = await _handler.Handle(ValidCommand(textValue: "x"), CancellationToken.None);
@@ -1384,6 +1391,7 @@ public sealed class SaveEntityCustomFieldValuesCommandHandlerTests
             )
         );
         _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>()).ThrowsAsync(unrelatedFailure);
+        _unitOfWork.IsUniqueConstraintViolation(unrelatedFailure).Returns(false);
 
         var act = async () =>
             await _handler.Handle(ValidCommand(textValue: "x"), CancellationToken.None);

@@ -1,6 +1,5 @@
 using CustomFields.Application.Abstractions;
 using CustomFields.Domain.Interfaces;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -44,17 +43,12 @@ public sealed partial class MoveDateValuesToDateOnlyCommandHandler
             var values = scope.ServiceProvider.GetRequiredService<ICustomFieldValueRepository>();
             var unitOfWork = scope.ServiceProvider.GetRequiredService<ICustomFieldsUnitOfWork>();
 
-            var batch = await values
-                .AsQueryableIgnoreFilters()
-                .Where(v =>
-                    dateDefinitionIds.Contains(v.CustomFieldId)
-                    && v.ValueDate != null
-                    && v.ValueDateOnly == null
-                    && !failedIds.Contains(v.Id)
-                )
-                .OrderBy(v => v.Id)
-                .Take(BatchSize)
-                .ToListAsync(ct);
+            var batch = await values.GetDateValueBatchForMigrationIgnoringTenantAsync(
+                dateDefinitionIds,
+                failedIds,
+                BatchSize,
+                ct
+            );
 
             if (batch.Count == 0)
             {
@@ -139,17 +133,12 @@ public sealed partial class MoveDateValuesToDateOnlyCommandHandler
             var values = scope.ServiceProvider.GetRequiredService<IEntityFieldValueRepository>();
             var unitOfWork = scope.ServiceProvider.GetRequiredService<ICustomFieldsUnitOfWork>();
 
-            var batch = await values
-                .AsQueryableIgnoreFilters()
-                .Where(v =>
-                    dateVersionIds.Contains(v.FieldVersionId)
-                    && v.ValueDate != null
-                    && v.ValueDateOnly == null
-                    && !failedIds.Contains(v.Id)
-                )
-                .OrderBy(v => v.Id)
-                .Take(BatchSize)
-                .ToListAsync(ct);
+            var batch = await values.GetDateValueBatchForMigrationIgnoringTenantAsync(
+                dateVersionIds,
+                failedIds,
+                BatchSize,
+                ct
+            );
 
             if (batch.Count == 0)
             {

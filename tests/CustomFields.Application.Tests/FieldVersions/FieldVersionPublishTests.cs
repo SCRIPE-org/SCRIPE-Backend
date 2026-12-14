@@ -100,6 +100,11 @@ public class FieldVersionPublishTests
         public void Dispose() { }
 
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+
+        public bool IsUniqueConstraintViolation(Exception exception) =>
+            new CustomFields.Infrastructure.Persistence.CustomFieldsUnitOfWork(
+                db
+            ).IsUniqueConstraintViolation(exception);
     }
 
     private CreateFieldVersionDraftCommandHandler Draft()
@@ -260,8 +265,9 @@ public class FieldVersionPublishTests
 
         tenants
             .Should()
-            .BeEquivalentTo([TenantId, OtherTenantId, (Guid?)null], options =>
-                options.IgnoringCollectionOrder()
+            .BeEquivalentTo(
+                [TenantId, OtherTenantId, (Guid?)null],
+                options => options.IgnoringCollectionOrder()
             );
     }
 

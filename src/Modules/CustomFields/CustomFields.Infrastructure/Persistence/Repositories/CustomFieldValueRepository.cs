@@ -75,4 +75,62 @@ public class CustomFieldValueRepository : Repository<Entity, Guid>, ICustomField
     ) =>
         // Tenant filter dropped, !IsDeleted kept. Correct only for a platform-owned definition.
         await AsNoTrackingIgnoreFilters().CountAsync(v => v.CustomFieldId == customFieldId, ct);
+
+    public async Task<IReadOnlyList<Entity>> GetAllLiveIgnoringTenantAsync(
+        CancellationToken ct = default
+    ) => await AsNoTrackingIgnoreFilters().ToListAsync(ct);
+
+    public async Task<IReadOnlyList<Entity>> GetDateValueBatchForMigrationIgnoringTenantAsync(
+        IReadOnlyCollection<Guid> dateDefinitionIds,
+        IReadOnlyCollection<Guid> excludedIds,
+        int batchSize,
+        CancellationToken ct = default
+    )
+    {
+        if (dateDefinitionIds.Count == 0 || batchSize <= 0)
+        {
+            return Array.Empty<Entity>();
+        }
+
+        var query = AsQueryableIgnoreFilters()
+            .Where(v =>
+                dateDefinitionIds.Contains(v.CustomFieldId)
+                && v.ValueDate != null
+                && v.ValueDateOnly == null
+            );
+
+        if (excludedIds.Count > 0)
+        {
+            query = query.Where(v => !excludedIds.Contains(v.Id));
+        }
+
+        return await query.OrderBy(v => v.Id).Take(batchSize).ToListAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<Entity>> GetForReconciliationIgnoringTenantAsync(
+        string? entityTypeKey,
+        Guid? tenantId,
+        int maxRows,
+        CancellationToken ct = default
+    )
+    {
+        if (maxRows <= 0)
+        {
+            return Array.Empty<Entity>();
+        }
+
+        var query = AsNoTrackingIgnoreFilters().Where(v => !v.IsDeleted);
+
+        if (entityTypeKey is not null)
+        {
+            query = query.Where(v => v.EntityTypeKey == entityTypeKey);
+        }
+
+        if (tenantId is { } targetTenantId)
+        {
+            query = query.Where(v => v.TenantId == targetTenantId || v.TenantId == null);
+        }
+
+        return await query.OrderBy(v => v.Id).Take(maxRows).ToListAsync(ct);
+    }
 }

@@ -78,6 +78,11 @@ public class ChangeFieldTypeCommandHandlerTests
         public void Dispose() { }
 
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+
+        public bool IsUniqueConstraintViolation(Exception exception) =>
+            new CustomFields.Infrastructure.Persistence.CustomFieldsUnitOfWork(
+                db
+            ).IsUniqueConstraintViolation(exception);
     }
 
     private ChangeFieldTypeCommandHandler Handler() =>
@@ -292,7 +297,9 @@ public class ChangeFieldTypeCommandHandlerTests
         result.Value.JobRunId.Should().Be(Guid.Empty, "nothing happened, so nothing can be undone");
 
         // Nothing moved, including the row that WOULD have converted.
-        (await _db.EntityFieldValues.FindAsync(good.Id))!.ValueText.Should().Be("42");
+        (await _db.EntityFieldValues.FindAsync(good.Id))!
+            .ValueText.Should()
+            .Be("42");
         (await _db.EntityFieldValues.FindAsync(good.Id))!.ValueNumber.Should().BeNull();
         (await _db.EntityFieldValues.FindAsync(bad.Id))!.ValueText.Should().Be("not a number");
         (await _db.CustomFields.FindAsync(_fieldId))!

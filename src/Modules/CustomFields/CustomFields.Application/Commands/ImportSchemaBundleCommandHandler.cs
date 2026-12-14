@@ -8,7 +8,6 @@ using CustomFields.Application.SchemaPortability;
 using CustomFields.Application.Services;
 using CustomFields.Application.ValueTypes;
 using CustomFields.Domain.Interfaces;
-using Microsoft.EntityFrameworkCore;
 
 namespace CustomFields.Application.Commands;
 
@@ -99,8 +98,8 @@ public sealed class ImportSchemaBundleCommandHandler
 
         foreach (var group in bundle.Groups)
         {
-            var canonicalEntityTypeKey = _entityTypes.Get(group.EntityTypeKey)?.Key
-                ?? group.EntityTypeKey;
+            var canonicalEntityTypeKey =
+                _entityTypes.Get(group.EntityTypeKey)?.Key ?? group.EntityTypeKey;
 
             if (
                 await _groups.StableKeyExistsAsync(
@@ -197,20 +196,7 @@ public sealed class ImportSchemaBundleCommandHandler
         {
             await _unitOfWork.SaveChangesAsync(ct);
         }
-        catch (DbUpdateException dbEx)
-            when (dbEx.InnerException?.Message.Contains(
-                    "UNIQUE",
-                    StringComparison.OrdinalIgnoreCase
-                ) == true
-                || dbEx.InnerException?.Message.Contains(
-                    "duplicate",
-                    StringComparison.OrdinalIgnoreCase
-                ) == true
-                || dbEx.InnerException?.Message.Contains(
-                    "unique constraint",
-                    StringComparison.OrdinalIgnoreCase
-                ) == true
-            )
+        catch (Exception dbEx) when (_unitOfWork.IsUniqueConstraintViolation(dbEx))
         {
             return Error.Conflict(ErrorCodes.AlreadyExists, _l["customFields.import.saveConflict"]);
         }

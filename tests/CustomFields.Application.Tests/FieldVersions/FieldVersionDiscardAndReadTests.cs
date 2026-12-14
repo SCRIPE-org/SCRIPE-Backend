@@ -122,6 +122,11 @@ public class FieldVersionDiscardAndReadTests
         public void Dispose() { }
 
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+
+        public bool IsUniqueConstraintViolation(Exception exception) =>
+            new CustomFields.Infrastructure.Persistence.CustomFieldsUnitOfWork(
+                db
+            ).IsUniqueConstraintViolation(exception);
     }
 
     private CreateFieldVersionDraftCommandHandler Draft()

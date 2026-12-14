@@ -7,7 +7,6 @@ using CustomFields.Application.ValueTypes;
 using CustomFields.Domain.Entities;
 using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -113,19 +112,9 @@ public sealed partial class BackfillEntityFieldValuesCommandHandler
             );
         }
 
-        // Cross-tenant historical read: AsNoTrackingIgnoreFilters() (Repository.cs)
-        // is DbSet.IgnoreQueryFilters().Where(e => !e.IsDeleted).AsNoTracking() --
-        // IgnoreQueryFilters() bypasses the TENANT global filter only (needed here
-        // for the cross-tenant read), while the !IsDeleted exclusion is its own
-        // explicit LINQ .Where clause, not a global filter, so it is NOT removed by
-        // IgnoreQueryFilters(). Soft-deleted CustomFieldValue rows are therefore
-        // correctly excluded from this backfill read, same as everywhere else in the
-        // codebase. ICustomFieldValueRepository has no dedicated "live only" bulk
-        // reader the way IFieldDefinitionRepository does not either at this
-        // layer -- same base-interface-method pattern
-        // BackfillFieldDefinitionsCommandHandler used before Step 1.2 added
-        // ICustomFieldRepository.GetAllLiveIgnoringTenantAsync.
-        var sourceValues = await _customFieldValues.AsNoTrackingIgnoreFilters().ToListAsync(ct);
+        // Cross-tenant historical read: soft-deleted CustomFieldValue rows are excluded by the
+        // repository while bypassing the tenant query filter across all historical records.
+        var sourceValues = await _customFieldValues.GetAllLiveIgnoringTenantAsync(ct);
 
         var definitionIds = (await _fieldDefinitions.GetAllIdsIgnoringTenantAsync(ct)).ToHashSet();
 
