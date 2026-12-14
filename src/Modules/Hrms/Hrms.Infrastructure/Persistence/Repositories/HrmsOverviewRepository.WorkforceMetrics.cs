@@ -12,11 +12,32 @@ public partial class HrmsOverviewRepository
     private sealed record WorkforceAggregationResult(
         WorkforceOverviewCounts Workforce,
         HashSet<Guid> ActiveStaffIdSet,
-        HashSet<Guid> AllScopedStaffIdSet,
         Dictionary<Guid, string> StaffNameById,
-        IQueryable<Guid>? ScopedStaffIdsQuery,
-        bool FilterInMemoryByStaff
+        IReadOnlyList<Guid>? ScopedStaffIds
     );
+
+    private static async Task<List<TRow>> ExecuteStaffScopedQueryAsync<TRow>(
+        IReadOnlyList<Guid>? scopedStaffIds,
+        Func<IReadOnlyCollection<Guid>?, Task<List<TRow>>> executeBatch
+    )
+    {
+        if (scopedStaffIds is null)
+            return await executeBatch(null);
+
+        if (scopedStaffIds.Count == 0)
+            return [];
+
+        if (scopedStaffIds.Count <= 500)
+            return await executeBatch(scopedStaffIds);
+
+        var results = new List<TRow>();
+        foreach (var batch in scopedStaffIds.Chunk(500))
+        {
+            results.AddRange(await executeBatch(batch));
+        }
+
+        return results;
+    }
 
     private sealed record StaffProjectionRow(
         Guid Id,
@@ -56,6 +77,7 @@ public partial class HrmsOverviewRepository
         DateTime todayDate,
         Guid? branchId,
         IReadOnlyCollection<Guid>? allowedBranchIds,
+        HashSet<Guid>? allowedBranchSet,
         CancellationToken ct
     )
     {
@@ -81,20 +103,16 @@ public partial class HrmsOverviewRepository
                 ct
             );
         }
-        else if (allowedBranchIds is not null)
+        else if (allowedBranchSet is not null)
         {
-            staffList = [];
-            foreach (var branchBatch in allowedBranchIds.Distinct().Chunk(500))
-            {
-                staffList.AddRange(
-                    await ProjectStaffAsync(
-                        baseStaffQuery.Where(s =>
-                            s.HomeBranchId.HasValue && branchBatch.Contains(s.HomeBranchId.Value)
-                        ),
-                        ct
-                    )
-                );
-            }
+            // Single SQL snapshot across >500 branches avoids cross-chunk transfer duplication or omission.
+            var allBranchStaff = await ProjectStaffAsync(
+                baseStaffQuery.Where(s => s.HomeBranchId.HasValue),
+                ct
+            );
+            staffList = allBranchStaff
+                .Where(s => allowedBranchSet.Contains(s.HomeBranchId!.Value))
+                .ToList();
         }
         else
         {
@@ -148,18 +166,12 @@ public partial class HrmsOverviewRepository
                     departmentCounts.GetValueOrDefault(s.PrimaryDepartmentId.Value) + 1;
         }
 
-        IQueryable<Guid>? scopedStaffIdsQuery =
-            branchId.HasValue
-                ? baseStaffQuery.Where(s => s.HomeBranchId == branchId.Value).Select(s => s.Id)
-            : allowedBranchIds is { Count: > 0 and <= 500 }
-                ? baseStaffQuery
-                    .Where(s =>
-                        s.HomeBranchId.HasValue && allowedBranchIds.Contains(s.HomeBranchId.Value)
-                    )
-                    .Select(s => s.Id)
-            : null;
-        var filterInMemoryByStaff =
-            (branchId.HasValue || allowedBranchIds is not null) && scopedStaffIdsQuery is null;
+        // Freeze the captured staff membership so every downstream overview metric (contracts,
+        // leaves, compensation, attendance, schedules) evaluates the exact same staff snapshot.
+        IReadOnlyList<Guid>? scopedStaffIds =
+            branchId.HasValue || allowedBranchIds is not null
+                ? allScopedStaffIdSet.ToArray()
+                : null;
 
         return new WorkforceAggregationResult(
             new WorkforceOverviewCounts(
@@ -172,10 +184,8 @@ public partial class HrmsOverviewRepository
                 departmentCounts
             ),
             activeStaffIdSet,
-            allScopedStaffIdSet,
             staffNameById,
-            scopedStaffIdsQuery,
-            filterInMemoryByStaff
+            scopedStaffIds
         );
     }
 }

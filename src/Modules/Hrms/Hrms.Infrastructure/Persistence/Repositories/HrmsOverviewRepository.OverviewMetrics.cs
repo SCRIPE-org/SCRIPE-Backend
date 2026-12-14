@@ -28,50 +28,51 @@ public partial class HrmsOverviewRepository
             : null;
 
         // ── 1. Workforce Pulse (single StaffMembers scan also supplies display names) ──
-        var wfResult = await LoadWorkforceMetricsAsync(todayDate, branchId, allowedBranchIds, ct);
+        var wfResult = await LoadWorkforceMetricsAsync(
+            todayDate,
+            branchId,
+            allowedBranchIds,
+            allowedBranchSet,
+            ct
+        );
         var workforce = wfResult.Workforce;
         var activeCount = workforce.ActiveCount;
         var activeStaffIdSet = wfResult.ActiveStaffIdSet;
-        var allScopedStaffIdSet = wfResult.AllScopedStaffIdSet;
         var staffNameById = wfResult.StaffNameById;
-        var scopedStaffIdsQuery = wfResult.ScopedStaffIdsQuery;
-        var filterInMemoryByStaff = wfResult.FilterInMemoryByStaff;
+        var scopedStaffIds = wfResult.ScopedStaffIds;
 
         // ── 2. EmploymentContracts (single scan for expiring 30/60d + base salary coverage) ──
-        var contractQuery = _context
-            .EmploymentContracts.AsNoTracking()
-            .Where(c =>
-                !c.IsDeleted
-                && c.Status == EmploymentContractStatus.Active
-                && (
-                    (
-                        c.EndDate.HasValue
-                        && c.EndDate.Value.Date >= todayDate
-                        && c.EndDate.Value.Date <= endRange60
-                    ) || (c.BaseSalary.HasValue && c.BaseSalary.Value > 0)
-                )
-            );
-        if (scopedStaffIdsQuery is not null)
-            contractQuery = contractQuery.Where(c => scopedStaffIdsQuery.Contains(c.StaffMemberId));
+        var scopedContracts = await ExecuteStaffScopedQueryAsync(scopedStaffIds, batch =>
+        {
+            var contractQuery = _context
+                .EmploymentContracts.AsNoTracking()
+                .Where(c =>
+                    !c.IsDeleted
+                    && c.Status == EmploymentContractStatus.Active
+                    && (
+                        (
+                            c.EndDate.HasValue
+                            && c.EndDate.Value.Date >= todayDate
+                            && c.EndDate.Value.Date <= endRange60
+                        ) || (c.BaseSalary.HasValue && c.BaseSalary.Value > 0)
+                    )
+                );
+            if (batch is not null)
+                contractQuery = contractQuery.Where(c => batch.Contains(c.StaffMemberId));
 
-        var contractRows =
-            filterInMemoryByStaff && allScopedStaffIdSet.Count == 0
-                ? []
-                : await contractQuery
-                    .Select(c => new
-                    {
-                        c.Id,
-                        c.StaffMemberId,
-                        c.ContractNumber,
-                        ContractType = c.ContractType.ToString(),
-                        c.EndDate,
-                        HasBaseSalary = c.BaseSalary.HasValue && c.BaseSalary.Value > 0,
-                    })
-                    .ToListAsync(ct);
+            return contractQuery
+                .Select(c => new
+                {
+                    c.Id,
+                    c.StaffMemberId,
+                    c.ContractNumber,
+                    ContractType = c.ContractType.ToString(),
+                    c.EndDate,
+                    HasBaseSalary = c.BaseSalary.HasValue && c.BaseSalary.Value > 0,
+                })
+                .ToListAsync(ct);
+        });
 
-        var scopedContracts = filterInMemoryByStaff
-            ? contractRows.Where(c => allScopedStaffIdSet.Contains(c.StaffMemberId)).ToList()
-            : contractRows;
         var expiringRows = scopedContracts
             .Where(c =>
                 c.EndDate.HasValue
@@ -95,52 +96,70 @@ public partial class HrmsOverviewRepository
         var count30 = expiringRows.Count(c => c.EndDate!.Value.Date <= endRange30);
         var count60 = expiringRows.Count;
 
-        // ── 3. LeaveRequests + LeaveTypes (single left-joined query for pending + today approved) ──
-        var leaveQuery = _context
-            .LeaveRequests.AsNoTracking()
-            .Where(l =>
-                !l.IsDeleted
-                && (
-                    l.Status == LeaveRequestStatus.Pending
-                    || (
-                        l.Status == LeaveRequestStatus.Approved
+        // ── 3a. Approved Leave scalar count (zero LeaveTypes join / row materialization) ──
+        var approvedLeaveCount = 0;
+        if (scopedStaffIds is null)
+        {
+            approvedLeaveCount = await _context
+                .LeaveRequests.AsNoTracking()
+                .CountAsync(
+                    l =>
+                        !l.IsDeleted
+                        && l.Status == LeaveRequestStatus.Approved
                         && l.StartDate <= asOfDate
-                        && l.EndDate >= asOfDate
-                    )
-                )
-            );
-        if (scopedStaffIdsQuery is not null)
-            leaveQuery = leaveQuery.Where(l => scopedStaffIdsQuery.Contains(l.StaffMemberId));
+                        && l.EndDate >= asOfDate,
+                    ct
+                );
+        }
+        else if (scopedStaffIds.Count > 0)
+        {
+            foreach (var batch in scopedStaffIds.Chunk(500))
+            {
+                approvedLeaveCount += await _context
+                    .LeaveRequests.AsNoTracking()
+                    .CountAsync(
+                        l =>
+                            !l.IsDeleted
+                            && l.Status == LeaveRequestStatus.Approved
+                            && l.StartDate <= asOfDate
+                            && l.EndDate >= asOfDate
+                            && batch.Contains(l.StaffMemberId),
+                        ct
+                    );
+            }
+        }
 
-        var leaveRows =
-            filterInMemoryByStaff && allScopedStaffIdSet.Count == 0
-                ? []
-                : await (
-                    from l in leaveQuery
-                    join t in _context.LeaveTypes.AsNoTracking()
-                        on l.LeaveTypeId equals t.Id
-                        into lt
-                    from t in lt.DefaultIfEmpty()
-                    select new
-                    {
-                        l.Id,
-                        l.StaffMemberId,
-                        l.Status,
-                        l.StartDate,
-                        l.EndDate,
-                        l.TotalDays,
-                        HasType = t != null,
-                        LeaveTypeEn = t != null ? t.NameEn : null,
-                        LeaveTypeAr = t != null ? t.NameAr : null,
-                    }
-                ).ToListAsync(ct);
+        // ── 3b. Pending LeaveRequests + LeaveTypes (top 10 earliest left-joined projection) ──
+        var pendingLeaveRows = await ExecuteStaffScopedQueryAsync(scopedStaffIds, batch =>
+        {
+            var pendingQuery = _context
+                .LeaveRequests.AsNoTracking()
+                .Where(l => !l.IsDeleted && l.Status == LeaveRequestStatus.Pending);
+            if (batch is not null)
+                pendingQuery = pendingQuery.Where(l => batch.Contains(l.StaffMemberId));
 
-        var scopedLeaves = filterInMemoryByStaff
-            ? leaveRows.Where(l => allScopedStaffIdSet.Contains(l.StaffMemberId)).ToList()
-            : leaveRows;
-        var approvedLeaveCount = scopedLeaves.Count(l => l.Status == LeaveRequestStatus.Approved);
-        var pendingLeaveSummaries = scopedLeaves
-            .Where(l => l.Status == LeaveRequestStatus.Pending)
+            return (
+                from l in pendingQuery
+                join t in _context.LeaveTypes.AsNoTracking() on l.LeaveTypeId equals t.Id into lt
+                from t in lt.DefaultIfEmpty()
+                orderby l.StartDate
+                select new
+                {
+                    l.Id,
+                    l.StaffMemberId,
+                    l.StartDate,
+                    l.EndDate,
+                    l.TotalDays,
+                    HasType = t != null,
+                    LeaveTypeEn = t != null ? t.NameEn : null,
+                    LeaveTypeAr = t != null ? t.NameAr : null,
+                }
+            )
+                .Take(10)
+                .ToListAsync(ct);
+        });
+
+        var pendingLeaveSummaries = pendingLeaveRows
             .OrderBy(l => l.StartDate)
             .Take(10)
             .Select(l => new PendingLeaveSummary(
@@ -161,33 +180,29 @@ public partial class HrmsOverviewRepository
             .ToList();
 
         // ── 4. CompensationRecords (single scan for coverage + wage-basis totals) ──
-        var compQuery = _context
-            .CompensationRecords.AsNoTracking()
-            .Where(c =>
-                !c.IsDeleted
-                && c.IsActive
-                && c.EffectiveFrom <= asOfDate
-                && (!c.EffectiveTo.HasValue || c.EffectiveTo.Value >= asOfDate)
-            );
-        if (scopedStaffIdsQuery is not null)
-            compQuery = compQuery.Where(c => scopedStaffIdsQuery.Contains(c.StaffMemberId));
+        var scopedComps = await ExecuteStaffScopedQueryAsync(scopedStaffIds, batch =>
+        {
+            var compQuery = _context
+                .CompensationRecords.AsNoTracking()
+                .Where(c =>
+                    !c.IsDeleted
+                    && c.IsActive
+                    && c.EffectiveFrom <= asOfDate
+                    && (!c.EffectiveTo.HasValue || c.EffectiveTo.Value >= asOfDate)
+                );
+            if (batch is not null)
+                compQuery = compQuery.Where(c => batch.Contains(c.StaffMemberId));
 
-        var compRows =
-            filterInMemoryByStaff && allScopedStaffIdSet.Count == 0
-                ? []
-                : await compQuery
-                    .Select(c => new
-                    {
-                        c.StaffMemberId,
-                        c.WageBasis,
-                        c.BaseRate,
-                        c.Currency,
-                    })
-                    .ToListAsync(ct);
-
-        var scopedComps = filterInMemoryByStaff
-            ? compRows.Where(c => allScopedStaffIdSet.Contains(c.StaffMemberId)).ToList()
-            : compRows;
+            return compQuery
+                .Select(c => new
+                {
+                    c.StaffMemberId,
+                    c.WageBasis,
+                    c.BaseRate,
+                    c.Currency,
+                })
+                .ToListAsync(ct);
+        });
         var coveredStaffIds = new HashSet<Guid>(
             scopedComps
                 .Select(c => c.StaffMemberId)
@@ -215,9 +230,7 @@ public partial class HrmsOverviewRepository
             branchId,
             allowedBranchIds,
             allowedBranchSet,
-            scopedStaffIdsQuery,
-            filterInMemoryByStaff,
-            allScopedStaffIdSet,
+            scopedStaffIds,
             activeStaffIdSet,
             approvedLeaveCount,
             ct

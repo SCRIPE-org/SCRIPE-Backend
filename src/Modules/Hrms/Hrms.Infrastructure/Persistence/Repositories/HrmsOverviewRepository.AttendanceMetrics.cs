@@ -15,36 +15,31 @@ public partial class HrmsOverviewRepository
         Guid? branchId,
         IReadOnlyCollection<Guid>? allowedBranchIds,
         HashSet<Guid>? allowedBranchSet,
-        IQueryable<Guid>? scopedStaffIdsQuery,
-        bool filterInMemoryByStaff,
-        HashSet<Guid> allScopedStaffIdSet,
+        IReadOnlyList<Guid>? scopedStaffIds,
         HashSet<Guid> activeStaffIdSet,
         int approvedLeaveCount,
         CancellationToken ct
     )
     {
-        var attQuery = _context
-            .AttendanceRecords.AsNoTracking()
-            .Where(r => !r.IsDeleted && r.Date == asOfDate);
-        if (scopedStaffIdsQuery is not null)
-            attQuery = attQuery.Where(r => scopedStaffIdsQuery.Contains(r.StaffMemberId));
+        var scopedAtt = await ExecuteStaffScopedQueryAsync(scopedStaffIds, batch =>
+        {
+            var attQuery = _context
+                .AttendanceRecords.AsNoTracking()
+                .Where(r => !r.IsDeleted && r.Date == asOfDate);
+            if (batch is not null)
+                attQuery = attQuery.Where(r => batch.Contains(r.StaffMemberId));
 
-        var attList =
-            filterInMemoryByStaff && allScopedStaffIdSet.Count == 0
-                ? []
-                : await attQuery
-                    .Select(r => new
-                    {
-                        r.StaffMemberId,
-                        r.CheckInTime,
-                        r.LateMinutes,
-                        r.Status,
-                        r.IsConfirmedAbsence,
-                    })
-                    .ToListAsync(ct);
-        var scopedAtt = filterInMemoryByStaff
-            ? attList.Where(r => allScopedStaffIdSet.Contains(r.StaffMemberId)).ToList()
-            : attList;
+            return attQuery
+                .Select(r => new
+                {
+                    r.StaffMemberId,
+                    r.CheckInTime,
+                    r.LateMinutes,
+                    r.Status,
+                    r.IsConfirmedAbsence,
+                })
+                .ToListAsync(ct);
+        });
 
         var holidayCandidates = await _context
             .PublicHolidays.AsNoTracking()
@@ -81,35 +76,30 @@ public partial class HrmsOverviewRepository
         var scheduledCount = 0;
         if (!isHoliday && activeStaffIdSet.Count > 0)
         {
-            var scheduleQuery = _context
-                .StaffScheduleAssignments.AsNoTracking()
-                .Where(sa =>
-                    !sa.IsDeleted
-                    && sa.EffectiveStartDate <= asOfDate
-                    && (!sa.EffectiveEndDate.HasValue || sa.EffectiveEndDate.Value >= asOfDate)
-                );
-            if (scopedStaffIdsQuery is not null)
-                scheduleQuery = scheduleQuery.Where(sa =>
-                    scopedStaffIdsQuery.Contains(sa.StaffMemberId)
-                );
-
-            var scheduleAssignments = await scheduleQuery
-                .Select(sa => new
-                {
-                    sa.StaffMemberId,
-                    DayIsWorking = sa
-                        .WorkSchedule.Days.Where(d => d.DayOfWeek == asOfDate.DayOfWeek)
-                        .Select(d => (bool?)d.IsWorkingDay)
-                        .FirstOrDefault(),
-                })
-                .ToListAsync(ct);
+            var activeStaffIds = activeStaffIdSet.ToArray();
+            var scheduleAssignments = await ExecuteStaffScopedQueryAsync(activeStaffIds, batch =>
+                _context
+                    .StaffScheduleAssignments.AsNoTracking()
+                    .Where(sa =>
+                        !sa.IsDeleted
+                        && sa.EffectiveStartDate <= asOfDate
+                        && (!sa.EffectiveEndDate.HasValue || sa.EffectiveEndDate.Value >= asOfDate)
+                        && batch!.Contains(sa.StaffMemberId)
+                    )
+                    .Select(sa => new
+                    {
+                        sa.StaffMemberId,
+                        DayIsWorking = sa
+                            .WorkSchedule.Days.Where(d => d.DayOfWeek == asOfDate.DayOfWeek)
+                            .Select(d => (bool?)d.IsWorkingDay)
+                            .FirstOrDefault(),
+                    })
+                    .ToListAsync(ct)
+            );
 
             var staffWithExplicitSchedule = new HashSet<Guid>();
             foreach (var sa in scheduleAssignments)
             {
-                if (!activeStaffIdSet.Contains(sa.StaffMemberId))
-                    continue;
-
                 staffWithExplicitSchedule.Add(sa.StaffMemberId);
                 if (sa.DayIsWorking == true)
                     scheduledCount++;
