@@ -486,4 +486,147 @@ public sealed class DataExchangeCatalogBatchingTests
         pooledSummary.QuotaMaxLimit.Should().Be(20);
         pooledSummary.RemainingQuotaSlots.Should().Be(1);
     }
+
+    [Fact]
+    public async Task GetReadOnlyQuotaSnapshot_WhenFeatureLimitIsUnlimited_IgnoresStaleFiniteCounterUnlessPooled()
+    {
+        var tenantId = Guid.NewGuid();
+        var (orchestrator, features, quotas, leads, _, _) = CreateOrchestrator(tenantId);
+
+        // Stale exhausted finite counter while live feature limit is unlimited (-1)
+        features
+            .GetLimitAsync(tenantId, "CRM.Leads.MaxPerTenant", Arg.Any<CancellationToken>())
+            .Returns(-1);
+        quotas
+            .GetQuotaStatusesByTenantAsync(
+                tenantId,
+                Arg.Any<IReadOnlyCollection<string>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                new Dictionary<string, QuotaStatusSnapshot>(StringComparer.OrdinalIgnoreCase)
+                {
+                    ["crm-lead"] = new QuotaStatusSnapshot(true, 50, 0, 50, 0),
+                    ["Parties"] = new QuotaStatusSnapshot(false, 0, 0, -1, int.MaxValue),
+                }
+            );
+
+        var unpooledCatalog = await orchestrator.ListEntitiesAsync(
+            includeQuotas: true,
+            CancellationToken.None
+        );
+        unpooledCatalog.IsSuccess.Should().BeTrue();
+        var unpooledLead = unpooledCatalog.Value.Single(e => e.EntityKey == "crm.lead");
+        unpooledLead.QuotaMaxLimit.Should().BeNull();
+        unpooledLead.RemainingQuotaSlots.Should().BeNull();
+
+        var unpooledDesc = await orchestrator.GetEntityDescriptorAsync(
+            "crm.lead",
+            CancellationToken.None
+        );
+        unpooledDesc.IsSuccess.Should().BeTrue();
+        unpooledDesc.Value.QuotaMaxLimit.Should().BeNull();
+        unpooledDesc.Value.QuotaRemainingSlots.Should().BeNull();
+
+        await leads
+            .DidNotReceive()
+            .GetCurrentUsageCountAsync(tenantId, Arg.Any<CancellationToken>());
+
+        // Pooled cap still enforces poolMax & poolRemaining cleanly when featureLimit is -1
+        quotas
+            .GetQuotaStatusesByTenantAsync(
+                tenantId,
+                Arg.Any<IReadOnlyCollection<string>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                new Dictionary<string, QuotaStatusSnapshot>(StringComparer.OrdinalIgnoreCase)
+                {
+                    ["crm-lead"] = new QuotaStatusSnapshot(
+                        IsEnforced: true,
+                        Used: 50,
+                        Reserved: 0,
+                        MaxLimit: 50,
+                        RemainingSlots: 0,
+                        PoolRootTenantId: Guid.NewGuid(),
+                        PoolMax: 50,
+                        PoolUsage: 49
+                    ),
+                    ["Parties"] = new QuotaStatusSnapshot(false, 0, 0, -1, int.MaxValue),
+                }
+            );
+
+        var pooledCatalog = await orchestrator.ListEntitiesAsync(
+            includeQuotas: true,
+            CancellationToken.None
+        );
+        pooledCatalog.IsSuccess.Should().BeTrue();
+        var pooledLead = pooledCatalog.Value.Single(e => e.EntityKey == "crm.lead");
+        pooledLead.QuotaMaxLimit.Should().Be(50);
+        pooledLead.RemainingQuotaSlots.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task GetReadOnlyQuotaSnapshot_WhenQuotaLookupFailsClosed_PreservesZeroCapacityInsteadOfLiveFeatureLimit()
+    {
+        var tenantId = Guid.NewGuid();
+        var (orchestrator, features, quotas, _, contacts, _) = CreateOrchestrator(tenantId);
+
+        features
+            .GetLimitAsync(
+                tenantId,
+                "PartyKernel.Parties.MaxPerTenant",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(20);
+        contacts.GetCurrentUsageCountAsync(tenantId, Arg.Any<CancellationToken>()).Returns(9);
+        quotas
+            .GetQuotaStatusesByTenantAsync(
+                tenantId,
+                Arg.Any<IReadOnlyCollection<string>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns((IReadOnlyDictionary<string, QuotaStatusSnapshot>?)null);
+        quotas
+            .GetQuotaStatusAsync(tenantId, "Parties", Arg.Any<CancellationToken>())
+            .Returns(
+                new QuotaStatusSnapshot(
+                    IsEnforced: true,
+                    Used: 0,
+                    Reserved: 0,
+                    MaxLimit: 0,
+                    RemainingSlots: 0,
+                    IsLookupFailure: true
+                )
+            );
+        quotas
+            .GetQuotaStatusAsync(tenantId, "crm-lead", Arg.Any<CancellationToken>())
+            .Returns(
+                new QuotaStatusSnapshot(
+                    IsEnforced: true,
+                    Used: 0,
+                    Reserved: 0,
+                    MaxLimit: 0,
+                    RemainingSlots: 0,
+                    IsLookupFailure: true
+                )
+            );
+
+        var catalogResult = await orchestrator.ListEntitiesAsync(
+            includeQuotas: true,
+            CancellationToken.None
+        );
+        catalogResult.IsSuccess.Should().BeTrue();
+        var contactSummary = catalogResult.Value.Single(e => e.EntityKey == "crm.contact");
+        contactSummary.QuotaMaxLimit.Should().Be(0);
+        contactSummary.RemainingQuotaSlots.Should().Be(0);
+
+        var descResult = await orchestrator.GetEntityDescriptorAsync(
+            "crm.contact",
+            CancellationToken.None
+        );
+        descResult.IsSuccess.Should().BeTrue();
+        descResult.Value.QuotaMaxLimit.Should().Be(0);
+        descResult.Value.QuotaRemainingSlots.Should().Be(0);
+    }
 }
