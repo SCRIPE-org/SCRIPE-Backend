@@ -79,6 +79,9 @@ public sealed class ToggleSafeModeCommandHandler : IRequestHandler<ToggleSafeMod
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
 
         var settings = tenant.Settings ?? new TenantSettings { TenantId = tenantId };
+        var previousSafeModeSnapshot = SettingsAuditSnapshotHelper.BuildSafeModeSnapshot(
+            settings.IsSafeMode
+        );
         settings.IsSafeMode = request.Enable;
 
         // Audit log for safe mode toggle
@@ -89,8 +92,10 @@ public sealed class ToggleSafeModeCommandHandler : IRequestHandler<ToggleSafeMod
                 TenantId = tenantId,
                 ChangedByAdminId = _currentUser.Id!.Value,
                 ChangeType = request.Enable ? "safe-mode-on" : "safe-mode-off",
-                PreviousValueJson = null,
-                NewValueJson = null,
+                PreviousValueJson = previousSafeModeSnapshot,
+                NewValueJson = SettingsAuditSnapshotHelper.BuildSafeModeSnapshot(
+                    settings.IsSafeMode
+                ),
                 VersionNumber = settings.SettingsVersion,
                 ChangedAt = DateTime.UtcNow,
             },

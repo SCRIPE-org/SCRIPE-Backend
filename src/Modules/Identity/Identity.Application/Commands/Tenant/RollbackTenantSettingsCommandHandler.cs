@@ -4,6 +4,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Tenant;
+using Identity.Application.Services;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 
@@ -74,11 +75,32 @@ public sealed class RollbackTenantSettingsCommandHandler
                 _l["tenant.versionNotFound", new { version = request.TargetVersion }]
             );
 
-        // We rollback the LoginBrandingJson to what it was BEFORE the target version change
-        // (i.e., restore PreviousValueJson from that snapshot)
-        var previousBranding = tenant.Settings.LoginBrandingJson;
-        tenant.Settings.LoginBrandingJson = auditEntry.PreviousValueJson;
+        var previousBrandingSnapshot = SettingsAuditSnapshotHelper.BuildPublishedBrandingSnapshot(
+            scope: "tenant",
+            loginBrandingJson: tenant.Settings.LoginBrandingJson,
+            authPagesBrandingJson: tenant.Settings.AuthPagesBrandingJson,
+            dashboardThemeJson: tenant.Settings.DashboardThemeJson,
+            includeAuthPagesField: true,
+            includeDashboardThemeField: true
+        );
+        var rollbackTarget = SettingsAuditSnapshotHelper.ParseForRollback(
+            auditEntry.PreviousValueJson
+        );
+        if (rollbackTarget.HasLoginBranding)
+        {
+            tenant.Settings.LoginBrandingJson = rollbackTarget.LoginBrandingJson;
+        }
+        if (rollbackTarget.HasAuthPagesBranding)
+        {
+            tenant.Settings.AuthPagesBrandingJson = rollbackTarget.AuthPagesBrandingJson;
+        }
+        if (rollbackTarget.HasDashboardTheme)
+        {
+            tenant.Settings.DashboardThemeJson = rollbackTarget.DashboardThemeJson;
+        }
         tenant.Settings.DraftBrandingJson = null;
+        tenant.Settings.DraftAuthPagesBrandingJson = null;
+        tenant.Settings.DraftDashboardThemeJson = null;
         tenant.Settings.SettingsVersion++;
 
         // Audit log for rollback
@@ -89,8 +111,15 @@ public sealed class RollbackTenantSettingsCommandHandler
                 TenantId = tenantId.Value,
                 ChangedByAdminId = _currentUser.Id!.Value,
                 ChangeType = "rollback",
-                PreviousValueJson = previousBranding,
-                NewValueJson = tenant.Settings.LoginBrandingJson,
+                PreviousValueJson = previousBrandingSnapshot,
+                NewValueJson = SettingsAuditSnapshotHelper.BuildPublishedBrandingSnapshot(
+                    scope: "tenant",
+                    loginBrandingJson: tenant.Settings.LoginBrandingJson,
+                    authPagesBrandingJson: tenant.Settings.AuthPagesBrandingJson,
+                    dashboardThemeJson: tenant.Settings.DashboardThemeJson,
+                    includeAuthPagesField: true,
+                    includeDashboardThemeField: true
+                ),
                 VersionNumber = tenant.Settings.SettingsVersion,
                 ChangedAt = DateTime.UtcNow,
             },
