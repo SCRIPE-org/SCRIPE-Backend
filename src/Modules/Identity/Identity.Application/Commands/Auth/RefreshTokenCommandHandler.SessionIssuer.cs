@@ -73,17 +73,11 @@ public sealed partial class RefreshTokenCommandHandler
             );
             if (session.IsFailure)
             {
-                if (session.Error.Code == ErrorCodes.SessionRevoked)
-                {
-                    var latestToken = await _refreshTokenRepository.GetByTokenAsync(
-                        request.RefreshToken,
-                        ct
-                    );
-                    if (latestToken?.ReplacedByToken != null)
-                        await RevokeAccountSessionsAsync(latestToken, ct);
-                }
-
-                return session.Error;
+                return await ReconcileSessionIssuerFailureAsync(
+                    session.Error,
+                    request.RefreshToken,
+                    ct
+                );
             }
 
             var response = session.Value.Tokens;
@@ -143,23 +137,65 @@ public sealed partial class RefreshTokenCommandHandler
             );
             if (session.IsFailure)
             {
-                if (session.Error.Code == ErrorCodes.SessionRevoked)
-                {
-                    var latestToken = await _refreshTokenRepository.GetByTokenAsync(
-                        request.RefreshToken,
-                        ct
-                    );
-                    if (latestToken?.ReplacedByToken != null)
-                        await RevokeAccountSessionsAsync(latestToken, ct);
-                }
-
-                return session.Error;
+                return await ReconcileSessionIssuerFailureAsync(
+                    session.Error,
+                    request.RefreshToken,
+                    ct
+                );
             }
 
             return session.Value.Tokens;
         }
 
         return Error.Unauthorized(ErrorCodes.SessionInvalidToken, _l["session.invalidToken"]);
+    }
+
+    private async Task<Error> ReconcileSessionIssuerFailureAsync(
+        Error error,
+        string rawRefreshToken,
+        CancellationToken ct
+    )
+    {
+        if (error.Code != ErrorCodes.SessionRevoked)
+        {
+            return error;
+        }
+
+        return await ReconcileCasFailureErrorAsync(rawRefreshToken, error, ct);
+    }
+
+    private async Task<Error> ReconcileCasFailureErrorAsync(
+        string rawRefreshToken,
+        Error fallbackError,
+        CancellationToken ct
+    )
+    {
+        // Re-read the authoritative row: a failed CAS also means the token may simply have
+        // expired between the initial check and the conditional update. Only a token already
+        // replaced by a successful rotation triggers family-wide reuse revocation.
+        var latestToken = await _refreshTokenRepository.GetByTokenAsync(rawRefreshToken, ct);
+        if (latestToken?.ReplacedByToken != null)
+        {
+            await RevokeAccountSessionsAsync(latestToken, ct);
+            return fallbackError;
+        }
+
+        if (
+            latestToken is not null
+            && !latestToken.RevokedAt.HasValue
+            && (
+                latestToken.ExpiresAt <= DateTime.UtcNow
+                || (
+                    latestToken.AbsoluteExpiresAt.HasValue
+                    && latestToken.AbsoluteExpiresAt.Value <= DateTime.UtcNow
+                )
+            )
+        )
+        {
+            return Error.Unauthorized(ErrorCodes.SessionExpired, _l["session.expired"]);
+        }
+
+        return fallbackError;
     }
 
     private async Task<Result<Identity.Domain.Entities.User>> LoadEligibleUserAsync(

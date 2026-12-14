@@ -196,27 +196,7 @@ public static partial class RateLimitingConfiguration
         RegisterAuthRateLimitPolicies(options, settings, store);
 
         options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-        options.OnRejected = async (context, cancellationToken) =>
-        {
-            context.HttpContext.Response.ContentType = "application/json";
-
-            if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
-            {
-                context.HttpContext.Response.Headers.RetryAfter = (
-                    (int)Math.Ceiling(retryAfter.TotalSeconds)
-                ).ToString();
-            }
-
-            var localizer =
-                context.HttpContext.RequestServices.GetService<Core.Application.Localization.ILocalizer>();
-            var errorMessage = localizer?["system.rateLimitExceeded"]
-                ?? "Too many requests. Please try again later.";
-
-            await context.HttpContext.Response.WriteAsync(
-                $$"""{"error": "{{errorMessage}}"}""",
-                cancellationToken
-            );
-        };
+        options.OnRejected = RefreshTokenRateLimitHelper.HandleRejectedAsync;
     }
 
     private static RateLimitPartition<string> CreateDistributedPartition(
