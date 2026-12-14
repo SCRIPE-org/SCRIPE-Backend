@@ -5,6 +5,7 @@ using Core.Application.Localization;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Tenant;
 using Identity.Application.Services;
+using Identity.Application.Validation;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 
@@ -96,7 +97,10 @@ public sealed class RollbackTenantSettingsCommandHandler
         }
         if (rollbackTarget.HasDashboardTheme)
         {
-            tenant.Settings.DashboardThemeJson = rollbackTarget.DashboardThemeJson;
+            tenant.Settings.DashboardThemeJson = DashboardThemeJsonValidator.ValidateAndSanitize(
+                rollbackTarget.DashboardThemeJson,
+                out _
+            );
         }
         tenant.Settings.DraftBrandingJson = null;
         tenant.Settings.DraftAuthPagesBrandingJson = null;

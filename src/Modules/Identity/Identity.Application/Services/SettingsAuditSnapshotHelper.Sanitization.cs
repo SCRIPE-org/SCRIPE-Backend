@@ -5,36 +5,87 @@ namespace Identity.Application.Services;
 
 internal static partial class SettingsAuditSnapshotHelper
 {
-    private static readonly string[] SensitiveKeySubstrings =
+    private static readonly HashSet<string> AllowedNonSecretKeys = new(StringComparer.Ordinal)
+    {
+        // Non-secret password & MFA policy configuration fields on TenantSettings
+        "passwordminlength",
+        "passwordrequireuppercase",
+        "passwordrequirelowercase",
+        "passwordrequirenumber",
+        "passwordrequirespecial",
+        "passwordhistorycount",
+        "checkbreachedpasswords",
+        "passwordexpirydays",
+        "require2fa",
+        // Canonical auth-page route slugs & UI branding containers (TenantSettings.AuthPagesBrandingJson)
+        "forgotpassword",
+        "resetpassword",
+        "forcechangepassword",
+        "changepassword",
+        "verify2fa",
+        "verifytwofactor",
+        "twofactor",
+        "twofactorauth",
+        "twofactorprompt",
+        "setup2fa",
+    };
+
+    private static readonly HashSet<string> ExplicitSecretContainerKeys = new(
+        StringComparer.Ordinal
+    )
+    {
+        "secrets",
+        "credentials",
+        "backupcodes",
+        "backupcodesjson",
+        "recoverycodes",
+        "oauthsecrets",
+        "apikeys",
+    };
+
+    private static readonly string[] UiCopySuffixes =
     [
-        "password",
-        "passphrase",
+        "label",
+        "placeholder",
+        "headline",
+        "subtitle",
+        "title",
+        "description",
+        "message",
+        "text",
+        "buttontext",
+        "button",
+        "cta",
+        "hint",
+        "helptext",
+        "url",
+        "route",
+        "slug",
+    ];
+
+    private static readonly string[] StrongSecretSubstrings =
+    [
         "secret",
         "apikey",
-        "api_key",
-        "clientsecret",
-        "client_secret",
         "privatekey",
-        "private_key",
         "signingkey",
-        "signing_key",
-        "webhooksecret",
-        "webhook_secret",
+        "encryptionkey",
+        "masterkey",
+        "secretkey",
         "connectionstring",
-        "connection_string",
         "backupcode",
-        "twofactor",
-        "authorization",
+        "recoverycode",
+        "passphrase",
         "credential",
         "accesstoken",
-        "access_token",
         "refreshtoken",
-        "refresh_token",
         "idtoken",
-        "id_token",
-        "bearer",
-        "encryptionkey",
-        "encryption_key",
+        "csrftoken",
+        "antiforgerytoken",
+        "bearertoken",
+        "apitoken",
+        "authtoken",
+        "passwordhash",
         "salt",
     ];
 
@@ -97,16 +148,29 @@ internal static partial class SettingsAuditSnapshotHelper
             var keys = obj.Select(kv => kv.Key).ToList();
             foreach (var key in keys)
             {
-                if (IsSensitiveKey(key))
+                var child = obj[key];
+                if (child is null)
                 {
-                    obj[key] = JsonValue.Create(RedactedPlaceholder);
                     continue;
                 }
 
-                var child = obj[key];
-                if (child is not null)
+                // Recurse into non-secret nested objects/arrays so route containers (e.g. AuthPagesBrandingJson
+                // "pages": { "forgot-password": { ... }, "reset-password": { ... } }) stay intact.
+                if (child is JsonObject or JsonArray)
                 {
+                    if (ExplicitSecretContainerKeys.Contains(NormalizeCompactKey(key)))
+                    {
+                        obj[key] = JsonValue.Create(RedactedPlaceholder);
+                        continue;
+                    }
+
                     SanitizeJsonNodeInPlace(child);
+                    continue;
+                }
+
+                if (IsSensitiveKey(key))
+                {
+                    obj[key] = JsonValue.Create(RedactedPlaceholder);
                 }
             }
         }
@@ -124,29 +188,63 @@ internal static partial class SettingsAuditSnapshotHelper
 
     private static bool IsSensitiveKey(string key)
     {
-        var normalized = key.Trim().ToLowerInvariant();
-        if (normalized.Length == 0)
+        var compact = NormalizeCompactKey(key);
+        if (compact.Length == 0 || AllowedNonSecretKeys.Contains(compact))
         {
             return false;
         }
 
-        // Preserve non-secret password policy configuration counters/flags on TenantSettings.
+        if (StrongSecretSubstrings.Any(s => compact.Contains(s, StringComparison.Ordinal)))
+        {
+            return true;
+        }
+
+        if (compact is "authorization" or "authorizationheader" or "authorizationtoken")
+        {
+            return true;
+        }
+
+        if (UiCopySuffixes.Any(s => compact.EndsWith(s, StringComparison.Ordinal)))
+        {
+            return false;
+        }
+
         if (
-            normalized
-            is "passwordminlength"
-                or "passwordrequireuppercase"
-                or "passwordrequirelowercase"
-                or "passwordrequirenumber"
-                or "passwordrequirespecial"
-                or "passwordhistorycount"
-                or "checkbreachedpasswords"
-                or "passwordexpirydays"
+            compact == "password"
+            || compact.EndsWith("password", StringComparison.Ordinal)
+            || compact.StartsWith("password", StringComparison.Ordinal)
         )
         {
-            return false;
+            return true;
         }
 
-        return SensitiveKeySubstrings.Any(s => normalized.Contains(s, StringComparison.Ordinal));
+        return compact == "token"
+            || (
+                compact.EndsWith("token", StringComparison.Ordinal)
+                && !compact.Contains("design", StringComparison.Ordinal)
+                && !compact.Contains("theme", StringComparison.Ordinal)
+                && !compact.Contains("color", StringComparison.Ordinal)
+            );
+    }
+
+    private static string NormalizeCompactKey(string key)
+    {
+        if (string.IsNullOrWhiteSpace(key))
+        {
+            return string.Empty;
+        }
+
+        Span<char> buffer = stackalloc char[key.Length];
+        var idx = 0;
+        foreach (var ch in key)
+        {
+            if (char.IsLetterOrDigit(ch))
+            {
+                buffer[idx++] = char.ToLowerInvariant(ch);
+            }
+        }
+
+        return new string(buffer[..idx]);
     }
 
     private static bool IsScalarOrNullableScalar(Type type)
