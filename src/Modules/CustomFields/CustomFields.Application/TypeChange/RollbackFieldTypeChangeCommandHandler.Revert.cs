@@ -23,6 +23,102 @@ public sealed partial class RollbackFieldTypeChangeCommandHandler
     }
 
     private async Task<(
+        CustomField? Field,
+        FieldDefinition? Twin,
+        FieldVersion? Published,
+        Error? Error
+    )> LoadAndValidateTargetAsync(
+        Guid jobRunId,
+        IReadOnlyList<FieldValueSnapshot> snapshots,
+        IReadOnlyList<Guid> definitionIds,
+        IReadOnlyList<FieldValuePriorState> validPriors,
+        CancellationToken ct
+    )
+    {
+        if (definitionIds.Count != 1)
+        {
+            return (null, null, null, null);
+        }
+
+        var fieldId = definitionIds[0];
+        var maxCapturedAtUtc = snapshots.Max(s => s.CapturedAtUtc);
+        if (
+            await _snapshots.HasNewerRunForFieldIgnoringTenantAsync(
+                fieldId,
+                jobRunId,
+                maxCapturedAtUtc,
+                ct
+            )
+        )
+        {
+            return (
+                null,
+                null,
+                null,
+                Core.Application.Common.Error.Conflict(
+                    ErrorCodes.OperationConflict,
+                    "A newer field type change has superseded this run; rollback was refused."
+                )
+            );
+        }
+
+        var field = await _fields.GetByIdAsync(fieldId, ct);
+        var targetTypes = validPriors
+            .Where(p => p.TargetValueType.HasValue)
+            .Select(p => p.TargetValueType!.Value)
+            .Distinct()
+            .ToList();
+        if (field is not null && targetTypes.Count == 1 && field.ValueType != targetTypes[0])
+        {
+            return (
+                null,
+                null,
+                null,
+                Core.Application.Common.Error.Conflict(
+                    ErrorCodes.OperationConflict,
+                    "The field's current type no longer matches this conversion run; rollback was refused."
+                )
+            );
+        }
+
+        FieldDefinition? twin = null;
+        FieldVersion? published = null;
+        if (field is not null)
+        {
+            var twins = await _definitions.FindAsync(
+                d => d.EntityTypeKey == field.EntityTypeKey && d.StableKey == field.Key,
+                ct
+            );
+            twin = twins.FirstOrDefault();
+            if (twin is not null)
+            {
+                published = (await _versions.GetByDefinitionIdsAsync([twin.Id], ct))
+                    .Where(v => v.Status == FieldVersionStatus.Published)
+                    .OrderByDescending(v => v.VersionNumber)
+                    .FirstOrDefault();
+                if (
+                    published is not null
+                    && targetTypes.Count == 1
+                    && published.ValueType != targetTypes[0]
+                )
+                {
+                    return (
+                        null,
+                        null,
+                        null,
+                        Core.Application.Common.Error.Conflict(
+                            ErrorCodes.OperationConflict,
+                            "The field's published version type no longer matches this conversion run; rollback was refused."
+                        )
+                    );
+                }
+            }
+        }
+
+        return (field, twin, published, null);
+    }
+
+    private async Task<(
         List<EntityFieldValue> PostConversionRows,
         Error? Failure
     )> PreparePostConversionRowsAsync(
@@ -94,11 +190,12 @@ public sealed partial class RollbackFieldTypeChangeCommandHandler
         return (postConversionRows, null);
     }
 
-    private async Task<bool> RevertTypeAsync(
+    private bool RevertType(
         IReadOnlyList<Guid> definitionIds,
         CustomField? field,
-        CustomFieldValueType? resolved,
-        CancellationToken ct
+        FieldDefinition? twin,
+        FieldVersion? published,
+        CustomFieldValueType? resolved
     )
     {
         if (definitionIds.Count != 1)
@@ -129,23 +226,14 @@ public sealed partial class RollbackFieldTypeChangeCommandHandler
         field.ValueType = resolved.Value;
         _fields.Update(field);
 
-        var twins = await _definitions.FindAsync(
-            d => d.EntityTypeKey == field.EntityTypeKey && d.StableKey == field.Key,
-            ct
-        );
-        var twin = twins.FirstOrDefault();
         if (twin is not null)
         {
-            var published = (await _versions.GetByDefinitionIdsAsync([twin.Id], ct))
-                .Where(v => v.Status == FieldVersionStatus.Published)
-                .OrderByDescending(v => v.VersionNumber)
-                .FirstOrDefault();
+            _definitions.AdvanceConcurrencyStamp(twin);
+        }
 
-            if (published is not null)
-            {
-                published.ValueType = resolved.Value;
-                _versions.Update(published);
-            }
+        if (published is not null)
+        {
+            _versions.UpdateValueTypeWithConcurrencyToken(published, resolved.Value);
         }
 
         return true;

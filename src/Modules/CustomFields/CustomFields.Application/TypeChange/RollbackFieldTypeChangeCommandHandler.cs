@@ -6,6 +6,7 @@ using Core.Application.RowLevelSecurity;
 using Core.Domain.RowLevelSecurity;
 using CustomFields.Application.Abstractions;
 using CustomFields.Domain.Entities;
+using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
 
@@ -94,63 +95,44 @@ public sealed partial class RollbackFieldTypeChangeCommandHandler
         var parsed = snapshots
             .Select(s => (Snapshot: s, Prior: FieldValuePriorState.Deserialize(s.PriorStateJson)))
             .ToList();
-        var validPriors = parsed.Where(p => p.Prior is not null).Select(p => p.Prior!).ToList();
+        var unreadableCount = parsed.Count(p => p.Prior is null);
+        if (unreadableCount > 0)
+        {
+            _logger.LogError(
+                "Rollback of run {JobRunId} refused: {Unreadable} of {Found} snapshot(s) could not "
+                    + "be deserialized. Leaving values and field type unchanged.",
+                request.JobRunId,
+                unreadableCount,
+                snapshots.Count
+            );
+            return Error.Conflict(
+                ErrorCodes.ValidationFailed,
+                $"Cannot roll back run {request.JobRunId}: {unreadableCount} snapshot(s) are "
+                    + "unreadable. Nothing has been changed."
+            );
+        }
+
+        var validPriors = parsed.Select(p => p.Prior!).ToList();
         var definitionIds = snapshots.Select(s => s.FieldDefinitionId).Distinct().ToList();
         var resolvedPriorType = ResolvePriorType(validPriors);
 
-        CustomField? field = null;
-        if (definitionIds.Count == 1)
+        var (field, twin, published, targetError) = await LoadAndValidateTargetAsync(
+            request.JobRunId,
+            snapshots,
+            definitionIds,
+            validPriors,
+            ct
+        );
+        if (targetError is not null)
         {
-            var fieldId = definitionIds[0];
-            var maxCapturedAtUtc = snapshots.Max(s => s.CapturedAtUtc);
-            if (
-                await _snapshots.HasNewerRunForFieldIgnoringTenantAsync(
-                    fieldId,
-                    request.JobRunId,
-                    maxCapturedAtUtc,
-                    ct
-                )
-            )
-            {
-                return Error.Conflict(
-                    ErrorCodes.OperationConflict,
-                    "A newer field type change has superseded this run; rollback was refused."
-                );
-            }
-
-            field = await _fields.GetByIdAsync(fieldId, ct);
-            var targetTypes = validPriors
-                .Where(p => p.TargetValueType.HasValue)
-                .Select(p => p.TargetValueType!.Value)
-                .Distinct()
-                .ToList();
-            if (field is not null && targetTypes.Count == 1 && field.ValueType != targetTypes[0])
-            {
-                return Error.Conflict(
-                    ErrorCodes.OperationConflict,
-                    "The field's current type no longer matches this conversion run; rollback was refused."
-                );
-            }
+            return targetError;
         }
 
         var valuesGone = 0;
-        var unreadable = 0;
         var snapshotRestores = new List<(EntityFieldValue Value, FieldValuePriorState Prior)>();
 
         foreach (var (snapshot, prior) in parsed)
         {
-            if (prior is null)
-            {
-                unreadable++;
-                _logger.LogError(
-                    "Snapshot {SnapshotId} for run {JobRunId} could not be read. The value it covers "
-                        + "has NOT been restored.",
-                    snapshot.Id,
-                    request.JobRunId
-                );
-                continue;
-            }
-
             var value = await _values.GetByIdIgnoringTenantAsync(snapshot.EntityFieldValueId, ct);
             if (value is null)
             {
@@ -164,18 +146,17 @@ public sealed partial class RollbackFieldTypeChangeCommandHandler
                 continue;
             }
 
-            snapshotRestores.Add((value, prior));
+            snapshotRestores.Add((value, prior!));
         }
 
         if (snapshotRestores.Count == 0)
         {
             _logger.LogError(
-                "Rollback of run {JobRunId} restored none of its {Found} values ({Gone} rows gone, "
-                    + "{Unreadable} snapshots unreadable). The declared type was NOT reverted.",
+                "Rollback of run {JobRunId} restored none of its {Found} values ({Gone} rows gone). "
+                    + "The declared type was NOT reverted.",
                 request.JobRunId,
                 snapshots.Count,
-                valuesGone,
-                unreadable
+                valuesGone
             );
 
             return Result.Success(
@@ -183,7 +164,7 @@ public sealed partial class RollbackFieldTypeChangeCommandHandler
                     SnapshotsFound: snapshots.Count,
                     Restored: 0,
                     ValuesGone: valuesGone,
-                    Unreadable: unreadable,
+                    Unreadable: 0,
                     TypeReverted: false
                 )
             );
@@ -199,6 +180,25 @@ public sealed partial class RollbackFieldTypeChangeCommandHandler
         if (postConversionFailure is not null)
         {
             return postConversionFailure;
+        }
+
+        if (definitionIds.Count == 1)
+        {
+            var nowCheck = _clock?.UtcNow ?? DateTime.UtcNow;
+            if (
+                await _snapshots.HasNewerRunForFieldIgnoringTenantAsync(
+                    definitionIds[0],
+                    request.JobRunId,
+                    snapshots.Max(s => s.CapturedAtUtc),
+                    ct
+                ) || snapshots.Any(s => s.ExpiresAtUtc <= nowCheck)
+            )
+            {
+                return Error.Conflict(
+                    ErrorCodes.OperationConflict,
+                    "A newer field type change has superseded this run; rollback was refused."
+                );
+            }
         }
 
         foreach (var (value, prior) in snapshotRestores)
@@ -218,20 +218,28 @@ public sealed partial class RollbackFieldTypeChangeCommandHandler
         }
 
         var restored = snapshotRestores.Count;
-        var typeReverted = await RevertTypeAsync(definitionIds, field, resolvedPriorType, ct);
+        var typeReverted = RevertType(definitionIds, field, twin, published, resolvedPriorType);
 
-        await _uow.SaveChangesAsync(ct);
+        try
+        {
+            await _uow.SaveChangesAsync(ct);
+        }
+        catch (Exception ex) when (_uow.IsConcurrencyConflict(ex))
+        {
+            return Error.Conflict(
+                ErrorCodes.OperationConflict,
+                "The field definition was modified concurrently; rollback was refused."
+            );
+        }
 
         _logger.LogWarning(
             "Rollback of run {JobRunId}: {Restored} of {Found} values restored, {PostConverted} "
-                + "post-conversion values reconciled, {Gone} rows gone, {Unreadable} snapshots unreadable, "
-                + "type reverted: {Reverted}.",
+                + "post-conversion values reconciled, {Gone} rows gone, type reverted: {Reverted}.",
             request.JobRunId,
             restored,
             snapshots.Count,
             postConversionRows.Count,
             valuesGone,
-            unreadable,
             typeReverted
         );
 
@@ -240,7 +248,7 @@ public sealed partial class RollbackFieldTypeChangeCommandHandler
                 SnapshotsFound: snapshots.Count,
                 Restored: restored,
                 ValuesGone: valuesGone,
-                Unreadable: unreadable,
+                Unreadable: 0,
                 TypeReverted: typeReverted
             )
         );

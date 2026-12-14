@@ -137,8 +137,8 @@ public sealed partial class ChangeFieldTypeCommandHandler
             return;
         }
 
-        published.ValueType = target;
-        _versions.Update(published);
+        _versions.UpdateValueTypeWithConcurrencyToken(published, target);
+        _definitions.AdvanceConcurrencyStamp(twin);
     }
 
     private async Task<(int Converted, Error? Failure)> ApplyConversionsAsync(
