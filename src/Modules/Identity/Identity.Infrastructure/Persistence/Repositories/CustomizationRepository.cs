@@ -1,3 +1,7 @@
+using System.Text.Json;
+using Core.Domain.Entities;
+using Core.Domain.Events;
+using Core.Infrastructure.Outbox;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 using Microsoft.EntityFrameworkCore;
@@ -10,6 +14,12 @@ namespace Identity.Infrastructure.Persistence.Repositories;
 /// </summary>
 public class CustomizationRepository : ICustomizationRepository
 {
+    private static readonly JsonSerializerOptions OutboxJsonOptions = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        WriteIndented = false,
+    };
+
     private readonly IdentityDbContext _dbContext;
 
     /// <summary>
@@ -26,6 +36,41 @@ public class CustomizationRepository : ICustomizationRepository
     public async Task AddAuditLogAsync(SettingsAuditLog entry, CancellationToken ct = default)
     {
         await _dbContext.SettingsAuditLogs.AddAsync(entry, ct);
+    }
+
+    /// <inheritdoc />
+    public async Task StageAuditOutboxAsync(AuditLog auditLog, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(auditLog);
+        if (auditLog.Id == Guid.Empty)
+        {
+            auditLog.Id = Guid.NewGuid();
+        }
+
+        var auditEvent = new EntityChangeAuditCommittedEvent(
+            auditLog.Id,
+            auditLog.Timestamp,
+            auditLog
+        );
+
+        await _dbContext.OutboxMessages.AddAsync(
+            new OutboxMessage
+            {
+                Id = auditEvent.EventId,
+                Type = typeof(EntityChangeAuditCommittedEvent).AssemblyQualifiedName
+                    ?? typeof(EntityChangeAuditCommittedEvent).FullName!,
+                Content = JsonSerializer.Serialize(
+                    auditEvent,
+                    typeof(EntityChangeAuditCommittedEvent),
+                    OutboxJsonOptions
+                ),
+                OccurredOn = auditEvent.OccurredOn,
+                ProcessedOn = null,
+                RetryCount = 0,
+                Error = null,
+            },
+            ct
+        );
     }
 
     /// <inheritdoc />
@@ -58,7 +103,9 @@ public class CustomizationRepository : ICustomizationRepository
     {
         return await _dbContext
             .SettingsAuditLogs.Where(x =>
-                x.TenantId == tenantId && x.VersionNumber == versionNumber
+                x.TenantId == tenantId
+                && x.VersionNumber == versionNumber
+                && x.ChangeType != "preset-apply"
             )
             .AsNoTracking()
             .FirstOrDefaultAsync(ct);

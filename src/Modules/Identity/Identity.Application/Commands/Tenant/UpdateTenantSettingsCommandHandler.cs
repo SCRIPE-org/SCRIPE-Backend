@@ -3,8 +3,10 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Events;
 using Core.Application.Localization;
+using Core.Application.RowLevelSecurity;
 using Core.Domain.Abstractions;
 using Core.Domain.Events;
+using Core.Domain.RowLevelSecurity;
 using Identity.Application.Abstractions;
 using Identity.Application.Validation;
 using Identity.Domain.Interfaces;
@@ -27,6 +29,7 @@ public sealed partial class UpdateTenantSettingsCommandHandler
     private readonly ILocalizer _l;
     private readonly IFeatureChecker? _featureChecker;
     private readonly IIdentityProviderRepository? _identityProviderRepository;
+    private readonly IRlsElevationScope? _rlsElevation;
 
     /// <summary>
     /// Initializes a new instance of <see cref="UpdateTenantSettingsCommandHandler"/>.
@@ -40,7 +43,8 @@ public sealed partial class UpdateTenantSettingsCommandHandler
         ICurrentUser currentUser,
         ILocalizer localizer,
         IFeatureChecker? featureChecker = null,
-        IIdentityProviderRepository? identityProviderRepository = null
+        IIdentityProviderRepository? identityProviderRepository = null,
+        IRlsElevationScope? rlsElevation = null
     )
     {
         _tenantRepository = tenantRepository;
@@ -52,6 +56,7 @@ public sealed partial class UpdateTenantSettingsCommandHandler
         _l = localizer;
         _featureChecker = featureChecker;
         _identityProviderRepository = identityProviderRepository;
+        _rlsElevation = rlsElevation;
     }
 
     /// <summary>
@@ -139,8 +144,8 @@ public sealed partial class UpdateTenantSettingsCommandHandler
         }
 
         // Create or update settings
-        var settings =
-            tenant.Settings ?? new Identity.Domain.Entities.TenantSettings { TenantId = tenantId };
+        var settings = tenant.Settings
+            ?? new Identity.Domain.Entities.TenantSettings { TenantId = tenantId };
 
         // Apply quota, audit, and branding updates (security policies live under security-policy endpoints)
         if (request.MaxAdmins.HasValue)
@@ -174,12 +179,23 @@ public sealed partial class UpdateTenantSettingsCommandHandler
         }
 
         tenant.Settings = settings;
-        _tenantRepository.Update(tenant);
         settings.AdvanceRowVersion();
-        tenant.AdvanceRowVersion();
+        var requiresCrossTenantElevation =
+            !_currentUser.EffectiveTenantId.HasValue
+            || _currentUser.EffectiveTenantId.Value != tenantId;
         try
         {
-            await _unitOfWork.SaveChangesAsync(ct);
+            using (
+                var rlsScope = requiresCrossTenantElevation
+                    ? _rlsElevation?.Begin(
+                        RlsElevationReason.PlatformCrossTenant,
+                        "UpdateTenantSettingsCommandHandler.PersistSettings"
+                    )
+                    : null
+            )
+            {
+                await _unitOfWork.SaveChangesAsync(ct);
+            }
         }
         catch (Exception ex) when (ex.GetType().Name == "DbUpdateConcurrencyException")
         {

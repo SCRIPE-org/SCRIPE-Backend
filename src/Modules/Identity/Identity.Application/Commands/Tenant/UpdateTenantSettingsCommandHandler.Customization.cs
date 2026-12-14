@@ -4,6 +4,9 @@ using Identity.Domain.Entities;
 
 namespace Identity.Application.Commands.Tenant;
 
+/// <summary>
+/// Branding and customization field validation partial for <see cref="UpdateTenantSettingsCommandHandler"/>.
+/// </summary>
 public sealed partial class UpdateTenantSettingsCommandHandler
 {
     private static Error? ApplyCustomizationSettings(

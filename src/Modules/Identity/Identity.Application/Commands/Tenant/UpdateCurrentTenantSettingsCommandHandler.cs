@@ -122,8 +122,7 @@ public sealed partial class UpdateCurrentTenantSettingsCommandHandler
         }
 
         // Create settings if none exist
-        var settings =
-            tenant.Settings
+        var settings = tenant.Settings
             ?? new Identity.Domain.Entities.TenantSettings { TenantId = tenantId.Value };
 
         if (request.MaxAdmins.HasValue)
@@ -176,9 +175,7 @@ public sealed partial class UpdateCurrentTenantSettingsCommandHandler
         }
 
         tenant.Settings = settings;
-        _tenantRepository.Update(tenant);
         settings.AdvanceRowVersion();
-        tenant.AdvanceRowVersion();
         try
         {
             await _unitOfWork.SaveChangesAsync(ct);

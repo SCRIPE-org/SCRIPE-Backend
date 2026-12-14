@@ -126,7 +126,6 @@ public sealed class ApplyDashboardPresetCommandHandler
             }
             tenant.Settings.SettingsVersion++;
             tenant.Settings.AdvanceRowVersion();
-            _tenantRepository.Update(tenant);
 
             if (_currentUser.Id is Guid actorAdminId && actorAdminId != Guid.Empty)
             {
@@ -158,8 +157,7 @@ public sealed class ApplyDashboardPresetCommandHandler
             }
 
             // System admin — apply to system-level defaults
-            var sys =
-                await _customizationRepo.GetSystemSettingsAsync(ct)
+            var sys = await _customizationRepo.GetSystemSettingsAsync(ct)
                 ?? new SystemSettings { Id = Guid.NewGuid() };
             if (
                 Validation.BrandingJsonSanitizer.ValidateAndApplyThemeJson(

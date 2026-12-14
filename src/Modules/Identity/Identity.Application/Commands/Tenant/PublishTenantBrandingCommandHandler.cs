@@ -94,9 +94,12 @@ public sealed class PublishTenantBrandingCommandHandler
         var previousBranding = settings.LoginBrandingJson;
 
         // Validate & re-sanitize draft branding before promoting draft -> live (F-SEC-002).
+        var normalizedDraftBranding = Validation.BrandingJsonSanitizer.StripEmptyLegacyCustomCss(
+            settings.DraftBrandingJson
+        );
         if (
             Validation.BrandingJsonSanitizer.ValidateAndApplyObjectJson(
-                settings.DraftBrandingJson,
+                normalizedDraftBranding,
                 nameof(settings.DraftBrandingJson),
                 20000,
                 v => settings.LoginBrandingJson = v
@@ -153,7 +156,6 @@ public sealed class PublishTenantBrandingCommandHandler
             ct
         );
 
-        _tenantRepository.Update(tenant);
         await _unitOfWork.SaveChangesAsync(ct);
 
         return Result.Success();
@@ -190,9 +192,12 @@ public sealed class PublishTenantBrandingCommandHandler
         var previousBranding = sys.LoginBrandingJson;
 
         // Publish: draft → live (re-sanitize at publish boundary)
+        var normalizedSysDraft = Validation.BrandingJsonSanitizer.StripEmptyLegacyCustomCss(
+            sys.DraftBrandingJson
+        );
         if (
             Validation.BrandingJsonSanitizer.ValidateAndApplyObjectJson(
-                sys.DraftBrandingJson,
+                normalizedSysDraft,
                 nameof(sys.DraftBrandingJson),
                 20000,
                 v => sys.LoginBrandingJson = v

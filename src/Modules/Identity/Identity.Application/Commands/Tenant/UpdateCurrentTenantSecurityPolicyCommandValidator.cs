@@ -13,6 +13,11 @@ public sealed class UpdateCurrentTenantSecurityPolicyCommandValidator
     /// </summary>
     public UpdateCurrentTenantSecurityPolicyCommandValidator()
     {
+        RuleFor(v => v.RowVersion)
+            .NotEmpty()
+            .WithMessage(
+                "A current RowVersion concurrency token is required to update tenant security policy."
+            );
         RuleFor(v => v.PasswordMinLength)
             .InclusiveBetween(8, 128)
             .When(v => v.PasswordMinLength.HasValue);

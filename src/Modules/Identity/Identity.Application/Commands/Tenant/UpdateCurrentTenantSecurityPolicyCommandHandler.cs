@@ -2,6 +2,7 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Core.Application.RowLevelSecurity;
 using Identity.Application.Abstractions;
 using Identity.Application.Services;
 using Identity.Domain.Interfaces;
@@ -23,6 +24,9 @@ public sealed class UpdateCurrentTenantSecurityPolicyCommandHandler
     private readonly IFeatureChecker? _featureChecker;
     private readonly IIdentityProviderRepository? _identityProviderRepository;
     private readonly IAuditService? _auditService;
+    private readonly ICustomizationRepository? _customizationRepository;
+    private readonly IHttpContextInfo? _httpContextInfo;
+    private readonly IRlsElevationScope? _rlsElevation;
 
     /// <summary>
     /// Initializes a new instance of <see cref="UpdateCurrentTenantSecurityPolicyCommandHandler"/>.
@@ -34,7 +38,10 @@ public sealed class UpdateCurrentTenantSecurityPolicyCommandHandler
         ILocalizer localizer,
         IFeatureChecker? featureChecker = null,
         IIdentityProviderRepository? identityProviderRepository = null,
-        IAuditService? auditService = null
+        IAuditService? auditService = null,
+        ICustomizationRepository? customizationRepository = null,
+        IHttpContextInfo? httpContextInfo = null,
+        IRlsElevationScope? rlsElevation = null
     )
     {
         _tenantRepository = tenantRepository;
@@ -44,6 +51,9 @@ public sealed class UpdateCurrentTenantSecurityPolicyCommandHandler
         _featureChecker = featureChecker;
         _identityProviderRepository = identityProviderRepository;
         _auditService = auditService;
+        _customizationRepository = customizationRepository;
+        _httpContextInfo = httpContextInfo;
+        _rlsElevation = rlsElevation;
     }
 
     /// <summary>
@@ -99,13 +109,15 @@ public sealed class UpdateCurrentTenantSecurityPolicyCommandHandler
             tenantId,
             tenant,
             patch,
-            _tenantRepository,
             _unitOfWork,
             _currentUser,
             _l,
             _featureChecker,
             _identityProviderRepository,
             _auditService,
+            _customizationRepository,
+            _httpContextInfo,
+            _rlsElevation,
             ct
         );
     }

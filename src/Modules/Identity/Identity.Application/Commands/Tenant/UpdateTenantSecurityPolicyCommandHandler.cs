@@ -2,6 +2,7 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Core.Application.RowLevelSecurity;
 using Identity.Application.Abstractions;
 using Identity.Application.Services;
 using Identity.Domain.Interfaces;
@@ -24,6 +25,9 @@ public sealed class UpdateTenantSecurityPolicyCommandHandler
     private readonly IFeatureChecker? _featureChecker;
     private readonly IIdentityProviderRepository? _identityProviderRepository;
     private readonly IAuditService? _auditService;
+    private readonly ICustomizationRepository? _customizationRepository;
+    private readonly IHttpContextInfo? _httpContextInfo;
+    private readonly IRlsElevationScope? _rlsElevation;
 
     /// <summary>
     /// Initializes a new instance of <see cref="UpdateTenantSecurityPolicyCommandHandler"/>.
@@ -36,7 +40,10 @@ public sealed class UpdateTenantSecurityPolicyCommandHandler
         ILocalizer localizer,
         IFeatureChecker? featureChecker = null,
         IIdentityProviderRepository? identityProviderRepository = null,
-        IAuditService? auditService = null
+        IAuditService? auditService = null,
+        ICustomizationRepository? customizationRepository = null,
+        IHttpContextInfo? httpContextInfo = null,
+        IRlsElevationScope? rlsElevation = null
     )
     {
         _tenantRepository = tenantRepository;
@@ -47,6 +54,9 @@ public sealed class UpdateTenantSecurityPolicyCommandHandler
         _featureChecker = featureChecker;
         _identityProviderRepository = identityProviderRepository;
         _auditService = auditService;
+        _customizationRepository = customizationRepository;
+        _httpContextInfo = httpContextInfo;
+        _rlsElevation = rlsElevation;
     }
 
     /// <summary>
@@ -70,24 +80,28 @@ public sealed class UpdateTenantSecurityPolicyCommandHandler
             return Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"] ?? "Forbidden");
         }
 
-        if (!_currentUser.CanAccessTenant(request.TenantId))
-        {
-            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
-        }
-
         var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
             "tenant_security_policy.update",
             ct
         );
-        if (accessibleTenantIds != null && !accessibleTenantIds.Contains(request.TenantId))
-        {
-            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
-        }
 
-        if (
-            !_currentUser.IsSystemProtectedAdmin
-            && !_currentUser.EffectiveTenantId.HasValue
-            && accessibleTenantIds == null
+        if (accessibleTenantIds is not null)
+        {
+            if (!accessibleTenantIds.Contains(request.TenantId))
+            {
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
+            }
+
+            var isDelegatedPlatformPrincipal =
+                !_currentUser.EffectiveTenantId.HasValue && !_currentUser.IsSystemProtectedAdmin;
+            if (!isDelegatedPlatformPrincipal && !_currentUser.CanAccessTenant(request.TenantId))
+            {
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
+            }
+        }
+        else if (
+            (!_currentUser.IsSystemProtectedAdmin && !_currentUser.EffectiveTenantId.HasValue)
+            || !_currentUser.CanAccessTenant(request.TenantId)
         )
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
@@ -122,13 +136,15 @@ public sealed class UpdateTenantSecurityPolicyCommandHandler
             request.TenantId,
             tenant,
             patch,
-            _tenantRepository,
             _unitOfWork,
             _currentUser,
             _l,
             _featureChecker,
             _identityProviderRepository,
             _auditService,
+            _customizationRepository,
+            _httpContextInfo,
+            _rlsElevation,
             ct
         );
     }

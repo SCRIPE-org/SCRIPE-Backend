@@ -74,6 +74,14 @@ public sealed class RollbackTenantSettingsCommandHandler
                 _l["tenant.versionNotFound", new { version = request.TargetVersion }]
             );
 
+        if (
+            string.Equals(auditEntry.ChangeType, "preset-apply", StringComparison.OrdinalIgnoreCase)
+        )
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                "Dashboard preset application entries cannot be rolled back onto login branding."
+            );
+
         // We rollback the LoginBrandingJson to what it was BEFORE the target version change
         // (i.e., restore PreviousValueJson from that snapshot)
         var previousBranding = tenant.Settings.LoginBrandingJson;
@@ -97,9 +105,7 @@ public sealed class RollbackTenantSettingsCommandHandler
             ct
         );
 
-        _tenantRepository.Update(tenant);
         tenant.Settings.AdvanceRowVersion();
-        tenant.AdvanceRowVersion();
         try
         {
             await _unitOfWork.SaveChangesAsync(ct);

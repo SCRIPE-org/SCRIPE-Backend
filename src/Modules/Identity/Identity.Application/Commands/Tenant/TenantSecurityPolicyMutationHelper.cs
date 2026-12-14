@@ -2,6 +2,9 @@ using System.Text.Json;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Core.Application.RowLevelSecurity;
+using Core.Domain.Entities;
+using Core.Domain.RowLevelSecurity;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands.Account;
 using Identity.Domain.Entities;
@@ -14,9 +17,9 @@ namespace Identity.Application.Commands.Tenant;
 /// Shared security policy validation, mutation, concurrency check, and detection helpers
 /// enforcing separation between branding/customization updates and tenant security policy updates.
 /// </summary>
-internal static class TenantSecurityPolicyMutationHelper
+internal static partial class TenantSecurityPolicyMutationHelper
 {
-    internal sealed record SecurityPolicyPatch(
+    internal sealed class SecurityPolicyPatch(
         int? PasswordMinLength,
         bool? PasswordRequireUppercase,
         bool? PasswordRequireNumber,
@@ -33,7 +36,25 @@ internal static class TenantSecurityPolicyMutationHelper
         bool? AllowOwnerBreakGlassLocalLogin,
         VenueOperatorScopeMode? VenueOperatorScopeMode,
         byte[]? RowVersion
-    );
+    )
+    {
+        public int? PasswordMinLength { get; } = PasswordMinLength;
+        public bool? PasswordRequireUppercase { get; } = PasswordRequireUppercase;
+        public bool? PasswordRequireNumber { get; } = PasswordRequireNumber;
+        public bool? PasswordRequireSpecial { get; } = PasswordRequireSpecial;
+        public bool? PasswordRequireLowercase { get; } = PasswordRequireLowercase;
+        public int? PasswordHistoryCount { get; } = PasswordHistoryCount;
+        public int? PasswordExpiryDays { get; } = PasswordExpiryDays;
+        public bool? CheckBreachedPasswords { get; } = CheckBreachedPasswords;
+        public int? LoginLockoutThreshold { get; } = LoginLockoutThreshold;
+        public int? LoginLockoutMinutes { get; } = LoginLockoutMinutes;
+        public bool? Require2FA { get; } = Require2FA;
+        public string? IdentityProviderMode { get; } = IdentityProviderMode;
+        public TenantAuthenticationMode? AuthenticationMode { get; } = AuthenticationMode;
+        public bool? AllowOwnerBreakGlassLocalLogin { get; } = AllowOwnerBreakGlassLocalLogin;
+        public VenueOperatorScopeMode? VenueOperatorScopeMode { get; } = VenueOperatorScopeMode;
+        public byte[]? RowVersion { get; } = RowVersion;
+    }
 
     internal static bool HasSecurityPolicyMutation(UpdateCurrentTenantSettingsCommand request) =>
         request.PasswordMinLength.HasValue
@@ -73,24 +94,27 @@ internal static class TenantSecurityPolicyMutationHelper
         Guid tenantId,
         Domain.Entities.Tenant tenant,
         SecurityPolicyPatch patch,
-        ITenantRepository tenantRepository,
         IIdentityUnitOfWork unitOfWork,
         ICurrentUser currentUser,
         ILocalizer localizer,
         IFeatureChecker? featureChecker,
         IIdentityProviderRepository? identityProviderRepository,
         IAuditService? auditService,
+        ICustomizationRepository? customizationRepository,
+        IHttpContextInfo? httpContextInfo,
+        IRlsElevationScope? rlsElevation,
         CancellationToken ct
     )
     {
         var settings = tenant.Settings!;
 
+        var expectedRowVersion = settings.RowVersion is { Length: > 0 }
+            ? settings.RowVersion
+            : null;
         if (
-            settings.RowVersion is { Length: > 0 }
-            && (
-                patch.RowVersion is null or { Length: 0 }
-                || !AccountConcurrencyHelper.MatchesVersion(settings.RowVersion, patch.RowVersion)
-            )
+            expectedRowVersion is null
+            || patch.RowVersion is null or { Length: 0 }
+            || !AccountConcurrencyHelper.MatchesVersion(expectedRowVersion, patch.RowVersion)
         )
         {
             var conflictMsg = localizer["entity.concurrencyConflict"];
@@ -120,7 +144,9 @@ internal static class TenantSecurityPolicyMutationHelper
             }
         }
 
-        if (patch.AuthenticationMode == TenantAuthenticationMode.SsoOnly)
+        var resultingAuthMode = patch.AuthenticationMode ?? settings.AuthenticationMode;
+        var resultingIdpMode = patch.IdentityProviderMode ?? settings.IdentityProviderMode;
+        if (resultingAuthMode == TenantAuthenticationMode.SsoOnly)
         {
             if (identityProviderRepository == null)
             {
@@ -130,15 +156,14 @@ internal static class TenantSecurityPolicyMutationHelper
                 );
             }
 
-            var mode = patch.IdentityProviderMode ?? settings.IdentityProviderMode;
             var adminProviders = await identityProviderRepository.GetEnabledForAdminsAsync(
                 tenantId,
-                mode,
+                resultingIdpMode,
                 ct
             );
             var userProviders = await identityProviderRepository.GetEnabledForUsersAsync(
                 tenantId,
-                mode,
+                resultingIdpMode,
                 ct
             );
 
@@ -186,34 +211,50 @@ internal static class TenantSecurityPolicyMutationHelper
         settings.ModifiedBy = currentUser.Id;
         settings.AdvanceRowVersion();
 
-        tenantRepository.Update(tenant);
-
-        var conflictError = await AccountConcurrencyHelper.SaveChangesOrConflictAsync(
-            unitOfWork,
-            "Security policy settings were modified by another operation. Please refresh and retry.",
-            ct
+        var securityAuditLog = BuildSecurityPolicyAuditLog(
+            tenantId,
+            settings,
+            patch,
+            currentUser,
+            httpContextInfo
         );
+        if (customizationRepository != null)
+        {
+            await customizationRepository.StageAuditOutboxAsync(securityAuditLog, ct);
+        }
+
+        var requiresCrossTenantElevation =
+            !currentUser.EffectiveTenantId.HasValue
+            || currentUser.EffectiveTenantId.Value != tenantId;
+
+        Error? conflictError;
+        using (
+            var rlsScope = requiresCrossTenantElevation
+                ? rlsElevation?.Begin(
+                    RlsElevationReason.PlatformCrossTenant,
+                    "TenantSecurityPolicyMutationHelper.PersistPolicy"
+                )
+                : null
+        )
+        {
+            conflictError = await AccountConcurrencyHelper.SaveChangesOrConflictAsync(
+                unitOfWork,
+                "Security policy settings were modified by another operation. Please refresh and retry.",
+                ct
+            );
+        }
+
         if (conflictError != null)
         {
             return conflictError;
         }
 
-        if (auditService != null)
-        {
-            await auditService.LogSecurityEventAsync(
-                "Tenant.SecurityPolicyUpdated",
-                JsonSerializer.Serialize(
-                    new
-                    {
-                        TenantId = tenantId,
-                        ActorId = currentUser.Id,
-                        patch.Require2FA,
-                        AuthenticationMode = patch.AuthenticationMode?.ToString(),
-                    }
-                ),
-                ct
-            );
-        }
+        await TryDeliverImmediateSecurityAuditAsync(
+            auditService,
+            securityAuditLog,
+            hasDurableOutbox: customizationRepository != null,
+            ct
+        );
 
         return Result.Success();
     }
