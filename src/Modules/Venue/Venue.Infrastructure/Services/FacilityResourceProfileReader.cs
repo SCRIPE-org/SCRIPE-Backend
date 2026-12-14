@@ -103,23 +103,34 @@ public sealed class FacilityResourceProfileReader : IFacilityResourceProfileRead
 
         // This query stays entirely in Facility Operations. It deliberately emits only scalar
         // hierarchy facts, preserving the existing single-item reader's fail-closed posture for
-        // a missing Facility/Venue while enabling a consumer to scope-filter before pagination.
-        return await (
-            from profile in _context.FacilityResourceProfiles.AsNoTracking()
-            join facility in _context.Facilities.AsNoTracking()
-                on profile.FacilityId equals facility.Id
-            join venue in _context.VenueProfiles.AsNoTracking()
-                on facility.VenueProfileId equals venue.Id
-            where
-                ids.Contains(profile.Id)
-                && profile.TenantId == tenantId
-                && facility.TenantId == tenantId
-                && venue.TenantId == tenantId
-            select new FacilityResourceProfileScopeTarget(
-                profile.Id,
-                facility.Id,
-                facility.IsActive && venue.IsActive ? venue.SiteId : Guid.Empty
-            )
-        ).ToListAsync(ct);
+        // a missing or soft-deleted Profile/Facility/Venue while keeping Oracle IN batches <= 500.
+        var results = new List<FacilityResourceProfileScopeTarget>(ids.Length);
+        foreach (var batch in ids.Chunk(500))
+        {
+            var batchTargets = await (
+                from profile in _context.FacilityResourceProfiles.AsNoTracking()
+                join facility in _context.Facilities.AsNoTracking()
+                    on profile.FacilityId equals facility.Id
+                join venue in _context.VenueProfiles.AsNoTracking()
+                    on facility.VenueProfileId equals venue.Id
+                where
+                    batch.Contains(profile.Id)
+                    && !profile.IsDeleted
+                    && !facility.IsDeleted
+                    && !venue.IsDeleted
+                    && profile.TenantId == tenantId
+                    && facility.TenantId == tenantId
+                    && venue.TenantId == tenantId
+                select new FacilityResourceProfileScopeTarget(
+                    profile.Id,
+                    facility.Id,
+                    facility.IsActive && venue.IsActive ? venue.SiteId : Guid.Empty
+                )
+            ).ToListAsync(ct);
+
+            results.AddRange(batchTargets);
+        }
+
+        return results;
     }
 }
