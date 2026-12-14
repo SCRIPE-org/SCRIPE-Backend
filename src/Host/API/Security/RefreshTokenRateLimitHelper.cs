@@ -82,16 +82,13 @@ internal static class RefreshTokenRateLimitHelper
         return null;
     }
 
-    internal static bool HasIncomingRefreshCookie(HttpContext? context) =>
+    internal static bool IsRelayAuthenticated(HttpContext? context) =>
         context is not null
-        && (
-            (
-                context.Items.TryGetValue(
-                    CookieAuthMiddleware.CookieConsumedContextKey,
-                    out var consumed
-                ) && consumed is true
-            ) || !string.IsNullOrEmpty(ResolveIncomingRefreshCookie(context))
-        );
+        && context.Items.TryGetValue(
+            CookieAuthMiddleware.RelayAuthenticatedContextKey,
+            out var relayAuth
+        )
+        && relayAuth is true;
 
     internal static string ComputeTokenHashPrefix(string rawToken)
     {
@@ -107,7 +104,9 @@ internal static class RefreshTokenRateLimitHelper
     )
     {
         var natLimit = ResolveNatIpLimit(settings);
-        var cookieToken = ResolveIncomingRefreshCookie(context);
+        var cookieToken = IsRelayAuthenticated(context)
+            ? null
+            : ResolveIncomingRefreshCookie(context);
         var window = TimeSpan.FromMinutes(1);
 
         if (!string.IsNullOrEmpty(cookieToken))
@@ -147,10 +146,35 @@ internal static class RefreshTokenRateLimitHelper
             return null;
         }
 
-        // Cookie-backed browser requests already enforced per-token throttling in middleware.
-        if (HasIncomingRefreshCookie(context))
+        if (!IsRelayAuthenticated(context))
         {
-            return null;
+            var cookieToken = ResolveIncomingRefreshCookie(context);
+            if (!string.IsNullOrEmpty(cookieToken))
+            {
+                if (
+                    !string.Equals(
+                        cookieToken.Trim(),
+                        rawRefreshToken.Trim(),
+                        StringComparison.Ordinal
+                    )
+                )
+                {
+                    const string conflictMessage =
+                        "Conflicting refresh tokens supplied in cookie and request body.";
+                    return new BadRequestObjectResult(
+                        new
+                        {
+                            statusCode = StatusCodes.Status400BadRequest,
+                            errorCode = ErrorCodes.ValidationFailed,
+                            message = conflictMessage,
+                            error = conflictMessage,
+                        }
+                    );
+                }
+
+                // Exact-match cookie refresh was already per-token throttled in middleware.
+                return null;
+            }
         }
 
         var store = context.RequestServices?.GetService<IRateLimitCounterStore>();
