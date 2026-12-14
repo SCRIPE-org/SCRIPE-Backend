@@ -356,7 +356,7 @@ public sealed partial class QuotaCounterService : IQuotaCounterService
                 tenantId,
                 resourceType
             );
-            return new QuotaStatusSnapshot(true, 0, 0, 0, 0);
+            return new QuotaStatusSnapshot(true, 0, 0, 0, 0, IsLookupFailure: true);
         }
     }
 
