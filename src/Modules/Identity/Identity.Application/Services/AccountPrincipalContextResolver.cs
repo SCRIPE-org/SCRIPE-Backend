@@ -37,8 +37,15 @@ public sealed class AccountPrincipalContextResolver : IAccountPrincipalContextRe
     }
 
     /// <inheritdoc />
+    public Task<AccountPrincipalContextDto> ResolveAsync(
+        Admin admin,
+        CancellationToken ct = default
+    ) => ResolveAsync(admin, prefetchedMemberships: null, ct);
+
+    /// <inheritdoc />
     public async Task<AccountPrincipalContextDto> ResolveAsync(
         Admin admin,
+        IReadOnlyList<AdminClubMembershipReadModel>? prefetchedMemberships,
         CancellationToken ct = default
     )
     {
@@ -62,7 +69,9 @@ public sealed class AccountPrincipalContextResolver : IAccountPrincipalContextRe
         var hasStandingRootAuthority =
             isPlatformAdmin && (admin.IsSuperAdmin || admin.IsProtected || hasPlatformSuperRole);
 
-        var memberships = await _sovereignRepo.GetClubMembershipsAsync(admin.Id, ct);
+        var memberships = prefetchedMemberships
+            ?? await _sovereignRepo.GetClubMembershipsAsync(admin.Id, ct)
+            ?? [];
 
         Guid? activeTenantGuid = isPlatformAdmin
             ? null

@@ -1,5 +1,6 @@
 using Identity.Application.DTOs.Account;
 using Identity.Domain.Entities;
+using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Abstractions;
 
@@ -13,4 +14,14 @@ public interface IAccountPrincipalContextResolver
     /// Computes canonical principal context for the supplied administrator entity.
     /// </summary>
     Task<AccountPrincipalContextDto> ResolveAsync(Admin admin, CancellationToken ct = default);
+
+    /// <summary>
+    /// Computes canonical principal context reusing caller-loaded club memberships to avoid
+    /// duplicate database queries within the same request handler.
+    /// </summary>
+    Task<AccountPrincipalContextDto> ResolveAsync(
+        Admin admin,
+        IReadOnlyList<AdminClubMembershipReadModel>? prefetchedMemberships,
+        CancellationToken ct = default
+    ) => ResolveAsync(admin, ct);
 }

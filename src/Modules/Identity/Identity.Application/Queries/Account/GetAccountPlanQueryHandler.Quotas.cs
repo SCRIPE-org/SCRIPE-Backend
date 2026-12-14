@@ -19,6 +19,27 @@ public sealed partial class GetAccountPlanQueryHandler
     )
     {
         var source = isPlatformSovereign ? "platform" : "edition";
+        IReadOnlyDictionary<string, QuotaStatusSnapshot>? batchedQuotas = null;
+        if (
+            !isPlatformSovereign
+            && tenantId is Guid batchTid
+            && batchTid != Guid.Empty
+            && _quotaCounterService is not null
+        )
+        {
+            batchedQuotas = await _quotaCounterService.GetQuotaStatusesByTenantAsync(
+                batchTid,
+                [
+                    QuotaResourceTypes.Admin,
+                    QuotaResourceTypes.User,
+                    QuotaResourceTypes.Role,
+                    QuotaResourceTypes.ApiKey,
+                    QuotaResourceTypes.Reservation,
+                    QuotaResourceTypes.CrmLead,
+                ],
+                ct
+            );
+        }
 
         async Task<(int Limit, int CounterUsed)> ResolveAsync(
             string quotaCode,
@@ -38,11 +59,14 @@ public sealed partial class GetAccountPlanQueryHandler
             var counterUsed = 0;
             if (resourceType is not null && _quotaCounterService is not null)
             {
-                var snapshot = await _quotaCounterService.GetQuotaStatusAsync(
-                    tid,
-                    resourceType,
-                    ct
-                );
+                var snapshot =
+                    batchedQuotas is IDictionary<string, QuotaStatusSnapshot>
+                        ? (
+                            batchedQuotas.TryGetValue(resourceType, out var preloaded)
+                                ? preloaded
+                                : new QuotaStatusSnapshot(false, 0, 0, -1, int.MaxValue)
+                        )
+                        : await _quotaCounterService.GetQuotaStatusAsync(tid, resourceType, ct);
                 if (snapshot is not null && snapshot.IsEnforced)
                 {
                     counterUsed = snapshot.Used + snapshot.Reserved;
