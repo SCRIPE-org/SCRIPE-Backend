@@ -1,24 +1,32 @@
 using System.Data.Common;
 using Core.Application.Abstractions;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.Logging;
 
 namespace Core.Infrastructure.Persistence;
 
 /// <summary>
-/// Clears or detaches tracked audit outbox rows after explicit EF transactions. SaveChanges can
-/// succeed while an enclosing unit of work remains open, so rollback must detach rolled-back rows.
+/// Clears or detaches tracked audit outbox rows after confirmed explicit EF transactions.
+/// Reconciles audit state and deferred resources solely on confirmed commit or rollback so
+/// nonterminal errors (such as savepoint failures) leave outer transaction state intact.
 /// </summary>
 public sealed class AuditableEntityTransactionInterceptor : DbTransactionInterceptor
 {
     private readonly AuditableEntityInterceptor _auditInterceptor;
+    private readonly ILogger<AuditableEntityTransactionInterceptor>? _logger;
 
     /// <summary>
     /// Creates a transaction interceptor that reconciles tracked audit outbox rows with transaction outcomes.
     /// </summary>
     /// <param name="auditInterceptor">The interceptor that owns pending entity-change audit snapshots.</param>
-    public AuditableEntityTransactionInterceptor(AuditableEntityInterceptor auditInterceptor)
+    /// <param name="logger">Optional diagnostic logger for post-commit and lease-release failures.</param>
+    public AuditableEntityTransactionInterceptor(
+        AuditableEntityInterceptor auditInterceptor,
+        ILogger<AuditableEntityTransactionInterceptor>? logger = null
+    )
     {
         _auditInterceptor = auditInterceptor;
+        _logger = logger;
     }
 
     public override void TransactionCommitted(
@@ -32,7 +40,7 @@ public sealed class AuditableEntityTransactionInterceptor : DbTransactionInterce
                 .FlushCommittedChangesAsync(eventData.Context)
                 .GetAwaiter()
                 .GetResult();
-            TransactionCompletionRegistry.CompleteCommitted(eventData.Context);
+            TransactionCompletionRegistry.CompleteCommitted(eventData.Context, _logger);
         }
 
         base.TransactionCommitted(transaction, eventData);
@@ -52,7 +60,8 @@ public sealed class AuditableEntityTransactionInterceptor : DbTransactionInterce
             );
             await TransactionCompletionRegistry.CompleteCommittedAsync(
                 eventData.Context,
-                cancellationToken
+                cancellationToken,
+                _logger
             );
         }
 
@@ -67,7 +76,7 @@ public sealed class AuditableEntityTransactionInterceptor : DbTransactionInterce
         if (eventData.Context is not null)
         {
             _auditInterceptor.DiscardPendingChanges(eventData.Context);
-            TransactionCompletionRegistry.CompleteRolledBack(eventData.Context);
+            TransactionCompletionRegistry.CompleteRolledBack(eventData.Context, _logger);
         }
 
         base.TransactionRolledBack(transaction, eventData);
@@ -82,38 +91,9 @@ public sealed class AuditableEntityTransactionInterceptor : DbTransactionInterce
         if (eventData.Context is not null)
         {
             _auditInterceptor.DiscardPendingChanges(eventData.Context);
-            await TransactionCompletionRegistry.CompleteRolledBackAsync(eventData.Context);
+            await TransactionCompletionRegistry.CompleteRolledBackAsync(eventData.Context, _logger);
         }
 
         await base.TransactionRolledBackAsync(transaction, eventData, cancellationToken);
-    }
-
-    public override void TransactionFailed(
-        DbTransaction transaction,
-        TransactionErrorEventData eventData
-    )
-    {
-        if (eventData.Context is not null)
-        {
-            _auditInterceptor.DiscardPendingChanges(eventData.Context);
-            TransactionCompletionRegistry.CompleteRolledBack(eventData.Context);
-        }
-
-        base.TransactionFailed(transaction, eventData);
-    }
-
-    public override async Task TransactionFailedAsync(
-        DbTransaction transaction,
-        TransactionErrorEventData eventData,
-        CancellationToken cancellationToken = default
-    )
-    {
-        if (eventData.Context is not null)
-        {
-            _auditInterceptor.DiscardPendingChanges(eventData.Context);
-            await TransactionCompletionRegistry.CompleteRolledBackAsync(eventData.Context);
-        }
-
-        await base.TransactionFailedAsync(transaction, eventData, cancellationToken);
     }
 }

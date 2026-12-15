@@ -684,6 +684,7 @@ public sealed class IdempotencyBehavior<TRequest, TResponse>
                 var transaction = ownsTransaction
                     ? await moduleContext.Database.BeginTransactionAsync(cancellationToken)
                     : moduleContext.Database.CurrentTransaction!;
+                var rollbackAttempted = false;
 
                 try
                 {
@@ -714,7 +715,8 @@ public sealed class IdempotencyBehavior<TRequest, TResponse>
                             await transaction.CommitAsync(cancellationToken);
                             await TransactionCompletionRegistry.CompleteCommittedAsync(
                                 moduleContext,
-                                cancellationToken
+                                cancellationToken,
+                                _logger
                             );
                         }
                     }
@@ -722,15 +724,27 @@ public sealed class IdempotencyBehavior<TRequest, TResponse>
                     {
                         if (ownsTransaction)
                         {
+                            rollbackAttempted = true;
                             try
                             {
                                 await transaction.RollbackAsync(CancellationToken.None);
                             }
                             finally
                             {
-                                await TransactionCompletionRegistry.CompleteRolledBackAsync(
-                                    moduleContext
-                                );
+                                try
+                                {
+                                    await TransactionCompletionRegistry.CompleteRolledBackAsync(
+                                        moduleContext,
+                                        _logger
+                                    );
+                                }
+                                catch (Exception cleanupEx)
+                                {
+                                    _logger.LogError(
+                                        cleanupEx,
+                                        "Deferred transaction cleanup failed after idempotent result failure."
+                                    );
+                                }
                             }
                         }
 
@@ -741,7 +755,7 @@ public sealed class IdempotencyBehavior<TRequest, TResponse>
                                 claim.Id,
                                 rlsElevation,
                                 isAnonymous,
-                                cancellationToken
+                                CancellationToken.None
                             );
                         }
                     }
@@ -750,17 +764,29 @@ public sealed class IdempotencyBehavior<TRequest, TResponse>
                 }
                 catch (Exception)
                 {
-                    if (ownsTransaction)
+                    if (ownsTransaction && !rollbackAttempted)
                     {
+                        rollbackAttempted = true;
                         try
                         {
                             await transaction.RollbackAsync(CancellationToken.None);
                         }
                         finally
                         {
-                            await TransactionCompletionRegistry.CompleteRolledBackAsync(
-                                moduleContext
-                            );
+                            try
+                            {
+                                await TransactionCompletionRegistry.CompleteRolledBackAsync(
+                                    moduleContext,
+                                    _logger
+                                );
+                            }
+                            catch (Exception cleanupEx)
+                            {
+                                _logger.LogError(
+                                    cleanupEx,
+                                    "Deferred transaction cleanup failed during exception rollback."
+                                );
+                            }
                         }
                     }
                     await ReleaseClaimAsync(

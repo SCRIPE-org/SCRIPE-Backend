@@ -318,9 +318,13 @@ public sealed partial class AuditLogRepository : IAuditLogRepository
         // Mark records as archived by setting Metadata with tier tag.
         // In production, this would INSERT INTO archive table + DELETE from hot.
         // This implementation uses a metadata tag approach for single-table simplicity.
+        // IgnoreQueryFilters: system-wide archival job executes without an HTTP tenant context;
+        // exempt permanent SecurityPolicyRollout reconciliation markers from archival/purge.
         var records = await _context
-            .AuditLogs.Where(a =>
+            .AuditLogs.IgnoreQueryFilters()
+            .Where(a =>
                 a.Timestamp < cutoffDate
+                && a.EventType != AuditEventTypes.SecurityPolicyRollout
                 && (a.Metadata == null || !a.Metadata.Contains("\"archivalTier\""))
             )
             .Take(10000) // Process in batches
@@ -344,10 +348,13 @@ public sealed partial class AuditLogRepository : IAuditLogRepository
         CancellationToken cancellationToken = default
     )
     {
-        // Remove records that are in cold tier AND past the final retention date
+        // Remove records that are in cold tier AND past the final retention date (never purge system rollout markers)
+        // IgnoreQueryFilters: system-wide purge executes across all tenants without an HTTP context.
         var expiredRecords = await _context
-            .AuditLogs.Where(a =>
+            .AuditLogs.IgnoreQueryFilters()
+            .Where(a =>
                 a.Timestamp < cutoffDate
+                && a.EventType != AuditEventTypes.SecurityPolicyRollout
                 && a.Metadata != null
                 && a.Metadata.Contains("\"archivalTier\":2")
             )

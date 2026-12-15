@@ -1,5 +1,8 @@
+using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.Extensions.Logging;
 
 namespace Core.Application.Abstractions;
 
@@ -81,12 +84,60 @@ public static class TransactionCompletionRegistry
     }
 
     /// <summary>
+    /// Captures the current post-commit action count on <paramref name="context"/> as a savepoint
+    /// boundary so rolled-back savepoints discard only actions registered inside that savepoint.
+    /// </summary>
+    public static int CapturePostCommitActionCheckpoint(DbContext? context)
+    {
+        if (context is null || !PendingByContext.TryGetValue(context, out var state))
+        {
+            return 0;
+        }
+
+        lock (state.Gate)
+        {
+            return state.PostCommitActions.Count;
+        }
+    }
+
+    /// <summary>
+    /// Discards post-commit actions registered after <paramref name="checkpoint"/> when an inner
+    /// savepoint rolls back, while retaining earlier actions and all outer-transaction leases.
+    /// </summary>
+    public static void RollbackPostCommitActionsToCheckpoint(DbContext? context, int checkpoint)
+    {
+        if (
+            checkpoint < 0
+            || context is null
+            || !PendingByContext.TryGetValue(context, out var state)
+        )
+        {
+            return;
+        }
+
+        lock (state.Gate)
+        {
+            if (checkpoint < state.PostCommitActions.Count)
+            {
+                state.PostCommitActions.RemoveRange(
+                    checkpoint,
+                    state.PostCommitActions.Count - checkpoint
+                );
+            }
+        }
+    }
+
+    /// <summary>
     /// Executes registered post-commit actions and then disposes all transaction-scoped resources
-    /// registered for <paramref name="context"/>. Safe and idempotent across repeated invocations.
+    /// registered for <paramref name="context"/>. Since database commit has already succeeded,
+    /// individual post-commit action or lease-disposal failures are isolated and reported via
+    /// diagnostics rather than escaping as commit failures; remaining actions and disposals still run.
+    /// Safe and idempotent across repeated invocations.
     /// </summary>
     public static async Task CompleteCommittedAsync(
         DbContext? context,
-        CancellationToken ct = default
+        CancellationToken ct = default,
+        ILogger? logger = null
     )
     {
         var (actions, disposables) = TakeAndClear(context);
@@ -95,30 +146,43 @@ public static class TransactionCompletionRegistry
             return;
         }
 
+        var diagnosticLogger = ResolveLogger(context, logger);
         try
         {
             foreach (var action in actions)
             {
-                await action(ct);
+                try
+                {
+                    await action(ct);
+                }
+                catch (Exception ex)
+                {
+                    ReportDiagnostic(
+                        diagnosticLogger,
+                        ex,
+                        "Post-commit action failed after transaction commit succeeded."
+                    );
+                }
             }
         }
         finally
         {
-            await DisposeAllSafelyAsync(disposables);
+            await DisposeAllSafelyAsync(disposables, diagnosticLogger);
         }
     }
 
     /// <summary>
     /// Synchronous wrapper around <see cref="CompleteCommittedAsync"/> for synchronous transaction commit hooks.
     /// </summary>
-    public static void CompleteCommitted(DbContext? context) =>
-        CompleteCommittedAsync(context, CancellationToken.None).GetAwaiter().GetResult();
+    public static void CompleteCommitted(DbContext? context, ILogger? logger = null) =>
+        CompleteCommittedAsync(context, CancellationToken.None, logger).GetAwaiter().GetResult();
 
     /// <summary>
-    /// Discards post-commit actions (preserving rollback semantics) and disposes all transaction-scoped
-    /// resources registered for <paramref name="context"/>. Safe and idempotent across repeated invocations.
+    /// Discards post-commit actions (preserving rollback semantics) and best-effort disposes all
+    /// transaction-scoped resources registered for <paramref name="context"/>, logging disposal
+    /// failures without masking originating rollback exceptions. Safe and idempotent across repeated calls.
     /// </summary>
-    public static async Task CompleteRolledBackAsync(DbContext? context)
+    public static async Task CompleteRolledBackAsync(DbContext? context, ILogger? logger = null)
     {
         var (_, disposables) = TakeAndClear(context);
         if (disposables.Length == 0)
@@ -126,14 +190,14 @@ public static class TransactionCompletionRegistry
             return;
         }
 
-        await DisposeAllSafelyAsync(disposables);
+        await DisposeAllSafelyAsync(disposables, ResolveLogger(context, logger));
     }
 
     /// <summary>
     /// Synchronous wrapper around <see cref="CompleteRolledBackAsync"/> for synchronous rollback/dispose hooks.
     /// </summary>
-    public static void CompleteRolledBack(DbContext? context) =>
-        CompleteRolledBackAsync(context).GetAwaiter().GetResult();
+    public static void CompleteRolledBack(DbContext? context, ILogger? logger = null) =>
+        CompleteRolledBackAsync(context, logger).GetAwaiter().GetResult();
 
     private static (
         Func<CancellationToken, Task>[] Actions,
@@ -160,9 +224,31 @@ public static class TransactionCompletionRegistry
         }
     }
 
-    private static async Task DisposeAllSafelyAsync(IAsyncDisposable[] disposables)
+    private static ILogger? ResolveLogger(DbContext? context, ILogger? logger)
     {
-        List<Exception>? exceptions = null;
+        if (logger is not null)
+        {
+            return logger;
+        }
+
+        try
+        {
+            var factory =
+                (context as IInfrastructure<IServiceProvider>)?.Instance?.GetService(
+                    typeof(ILoggerFactory)
+                ) as ILoggerFactory;
+            return factory?.CreateLogger(
+                "Core.Application.Abstractions.TransactionCompletionRegistry"
+            );
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static async Task DisposeAllSafelyAsync(IAsyncDisposable[] disposables, ILogger? logger)
+    {
         foreach (var resource in disposables)
         {
             try
@@ -171,17 +257,23 @@ public static class TransactionCompletionRegistry
             }
             catch (Exception ex)
             {
-                exceptions ??= [];
-                exceptions.Add(ex);
+                ReportDiagnostic(
+                    logger,
+                    ex,
+                    "Failed to dispose transaction-scoped resource after transaction completion."
+                );
             }
         }
+    }
 
-        if (exceptions is { Count: > 0 })
+    private static void ReportDiagnostic(ILogger? logger, Exception ex, string message)
+    {
+        if (logger is not null)
         {
-            throw new AggregateException(
-                "One or more transaction-scoped resources failed to dispose.",
-                exceptions
-            );
+            logger.LogError(ex, message);
+            return;
         }
+
+        Trace.TraceError("{0}: {1}", message, ex);
     }
 }

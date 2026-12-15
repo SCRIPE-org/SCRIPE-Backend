@@ -244,4 +244,7 @@ public static class AuditEventTypes
     public const string QrSessionCreated = "QrSessionCreated";
     public const string QrSessionApproved = "QrSessionApproved";
     public const string QrSessionRejected = "QrSessionRejected";
+
+    /// <summary>Permanent rollout reconciliation marker for commercial tenant security-policy permissions (exempt from archival/purge).</summary>
+    public const string SecurityPolicyRollout = "Identity.SecurityPolicyRollout";
 }

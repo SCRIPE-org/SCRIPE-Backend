@@ -91,6 +91,9 @@ public partial class UnitOfWork
         CancellationToken ct
     )
     {
+        var actionCheckpoint = TransactionCompletionRegistry.CapturePostCommitActionCheckpoint(
+            _context
+        );
         var savepointName = ambientTransaction.SupportsSavepoints
             ? $"uow_{Guid.NewGuid():N}"[..24]
             : null;
@@ -106,10 +109,20 @@ public partial class UnitOfWork
             {
                 if (savepointName is not null)
                 {
-                    await ambientTransaction.RollbackToSavepointAsync(
-                        savepointName,
-                        CancellationToken.None
-                    );
+                    try
+                    {
+                        await ambientTransaction.RollbackToSavepointAsync(
+                            savepointName,
+                            CancellationToken.None
+                        );
+                    }
+                    finally
+                    {
+                        TransactionCompletionRegistry.RollbackPostCommitActionsToCheckpoint(
+                            _context,
+                            actionCheckpoint
+                        );
+                    }
                 }
                 return result;
             }
@@ -135,6 +148,13 @@ public partial class UnitOfWork
                 catch
                 {
                     // Preserve the originating exception; the outer transaction owner rolls back on catch.
+                }
+                finally
+                {
+                    TransactionCompletionRegistry.RollbackPostCommitActionsToCheckpoint(
+                        _context,
+                        actionCheckpoint
+                    );
                 }
             }
 

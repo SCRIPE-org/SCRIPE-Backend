@@ -107,9 +107,15 @@ public partial class UnitOfWork : IUnitOfWork
         }
         finally
         {
-            await TransactionCompletionRegistry.CompleteRolledBackAsync(_context);
-            await _transaction.DisposeAsync();
-            _transaction = null;
+            try
+            {
+                await TransactionCompletionRegistry.CompleteRolledBackAsync(_context);
+            }
+            finally
+            {
+                await _transaction.DisposeAsync();
+                _transaction = null;
+            }
         }
     }
 
@@ -170,8 +176,19 @@ public partial class UnitOfWork : IUnitOfWork
     {
         if (!_disposed && disposing)
         {
-            TransactionCompletionRegistry.CompleteRolledBack(_context);
-            _transaction?.Dispose();
+            var ownedTransaction = _transaction;
+            _transaction = null;
+            if (ownedTransaction is not null)
+            {
+                try
+                {
+                    ownedTransaction.Dispose();
+                }
+                finally
+                {
+                    TransactionCompletionRegistry.CompleteRolledBack(_context);
+                }
+            }
             // NOTE: Do NOT dispose DbContext here - let DI container manage its lifetime
             // _context.Dispose(); // REMOVED - caused issues when other services use context after UnitOfWork disposal
         }
@@ -180,10 +197,24 @@ public partial class UnitOfWork : IUnitOfWork
 
     protected virtual async ValueTask DisposeAsyncCore()
     {
-        await TransactionCompletionRegistry.CompleteRolledBackAsync(_context);
-        if (_transaction != null)
+        if (_disposed)
         {
-            await _transaction.DisposeAsync();
+            return;
+        }
+
+        _disposed = true;
+        var ownedTransaction = _transaction;
+        _transaction = null;
+        if (ownedTransaction is not null)
+        {
+            try
+            {
+                await ownedTransaction.DisposeAsync();
+            }
+            finally
+            {
+                await TransactionCompletionRegistry.CompleteRolledBackAsync(_context);
+            }
         }
         // NOTE: Do NOT dispose DbContext here - let DI container manage its lifetime
         // await _context.DisposeAsync(); // REMOVED
