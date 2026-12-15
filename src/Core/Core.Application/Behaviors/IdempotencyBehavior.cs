@@ -712,13 +712,26 @@ public sealed class IdempotencyBehavior<TRequest, TResponse>
                         if (ownsTransaction)
                         {
                             await transaction.CommitAsync(cancellationToken);
+                            await TransactionCompletionRegistry.CompleteCommittedAsync(
+                                moduleContext,
+                                cancellationToken
+                            );
                         }
                     }
                     else
                     {
                         if (ownsTransaction)
                         {
-                            await transaction.RollbackAsync(cancellationToken);
+                            try
+                            {
+                                await transaction.RollbackAsync(CancellationToken.None);
+                            }
+                            finally
+                            {
+                                await TransactionCompletionRegistry.CompleteRolledBackAsync(
+                                    moduleContext
+                                );
+                            }
                         }
 
                         if (response is Result { IsSuccess: false })
@@ -739,7 +752,16 @@ public sealed class IdempotencyBehavior<TRequest, TResponse>
                 {
                     if (ownsTransaction)
                     {
-                        await transaction.RollbackAsync(CancellationToken.None);
+                        try
+                        {
+                            await transaction.RollbackAsync(CancellationToken.None);
+                        }
+                        finally
+                        {
+                            await TransactionCompletionRegistry.CompleteRolledBackAsync(
+                                moduleContext
+                            );
+                        }
                     }
                     await ReleaseClaimAsync(
                         moduleContext,
@@ -749,6 +771,13 @@ public sealed class IdempotencyBehavior<TRequest, TResponse>
                         CancellationToken.None
                     );
                     throw;
+                }
+                finally
+                {
+                    if (ownsTransaction)
+                    {
+                        await transaction.DisposeAsync();
+                    }
                 }
             });
         }

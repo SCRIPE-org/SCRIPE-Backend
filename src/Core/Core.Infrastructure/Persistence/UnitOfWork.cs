@@ -1,5 +1,5 @@
 using System.Data;
-using Core.Application.Common;
+using Core.Application.Abstractions;
 using Core.Domain.Abstractions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -9,7 +9,7 @@ namespace Core.Infrastructure.Persistence;
 /// <summary>
 /// Unit of Work implementation for managing database transactions.
 /// </summary>
-public class UnitOfWork : IUnitOfWork
+public partial class UnitOfWork : IUnitOfWork
 {
     private readonly DbContext _context;
     private IDbContextTransaction? _transaction;
@@ -49,6 +49,7 @@ public class UnitOfWork : IUnitOfWork
         {
             await _context.SaveChangesAsync(ct);
             await _transaction.CommitAsync(ct);
+            await TransactionCompletionRegistry.CompleteCommittedAsync(_context, ct);
         }
         catch (Exception failure)
         {
@@ -57,9 +58,18 @@ public class UnitOfWork : IUnitOfWork
                 // A failed flush or commit still needs transaction-scoped cleanup. Use a
                 // non-cancelable token so request cancellation cannot skip rollback callbacks.
                 await _transaction.RollbackAsync(CancellationToken.None);
+                await TransactionCompletionRegistry.CompleteRolledBackAsync(_context);
             }
             catch (Exception rollbackFailure)
             {
+                try
+                {
+                    await TransactionCompletionRegistry.CompleteRolledBackAsync(_context);
+                }
+                catch
+                {
+                    // Preserve commit+rollback failure details below.
+                }
                 throw new AggregateException(
                     "Transaction commit failed and rollback cleanup also failed.",
                     failure,
@@ -97,6 +107,7 @@ public class UnitOfWork : IUnitOfWork
         }
         finally
         {
+            await TransactionCompletionRegistry.CompleteRolledBackAsync(_context);
             await _transaction.DisposeAsync();
             _transaction = null;
         }
@@ -142,111 +153,6 @@ public class UnitOfWork : IUnitOfWork
         CancellationToken ct = default
     ) => ExecuteInTransactionCoreAsync(operation, isolationLevel, ct);
 
-    private async Task<T> ExecuteInTransactionCoreAsync<T>(
-        Func<CancellationToken, Task<T>> operation,
-        IsolationLevel? isolationLevel,
-        CancellationToken ct
-    )
-    {
-        // Enlist in any active relational transaction (e.g. opened by IdempotencyBehavior) so
-        // handlers using IUnitOfWork.ExecuteInTransactionAsync do not collide with
-        // RelationalConnection.EnsureNoTransactions() or RetryingExecutionStrategy limits.
-        var ambientTransaction = _context.Database.CurrentTransaction;
-        if (ambientTransaction is not null)
-        {
-            return await ExecuteInAmbientTransactionAsync(ambientTransaction, operation, ct);
-        }
-
-        var strategy = _context.Database.CreateExecutionStrategy();
-        return await strategy.ExecuteAsync(
-            async (cancellationToken) =>
-            {
-                await using var transaction = isolationLevel.HasValue
-                    ? await _context.Database.BeginTransactionAsync(
-                        isolationLevel.Value,
-                        cancellationToken
-                    )
-                    : await _context.Database.BeginTransactionAsync(cancellationToken);
-                try
-                {
-                    var result = await operation(cancellationToken);
-                    if (result is Result res && !res.IsSuccess)
-                    {
-                        await transaction.RollbackAsync(CancellationToken.None);
-                        return result;
-                    }
-
-                    await _context.SaveChangesAsync(cancellationToken);
-                    await transaction.CommitAsync(cancellationToken);
-                    return result;
-                }
-                catch
-                {
-                    await transaction.RollbackAsync(CancellationToken.None);
-                    throw;
-                }
-            },
-            ct
-        );
-    }
-
-    private async Task<T> ExecuteInAmbientTransactionAsync<T>(
-        IDbContextTransaction ambientTransaction,
-        Func<CancellationToken, Task<T>> operation,
-        CancellationToken ct
-    )
-    {
-        var savepointName = ambientTransaction.SupportsSavepoints
-            ? $"uow_{Guid.NewGuid():N}"[..24]
-            : null;
-        if (savepointName is not null)
-        {
-            await ambientTransaction.CreateSavepointAsync(savepointName, ct);
-        }
-
-        try
-        {
-            var result = await operation(ct);
-            if (result is Result res && !res.IsSuccess)
-            {
-                if (savepointName is not null)
-                {
-                    await ambientTransaction.RollbackToSavepointAsync(
-                        savepointName,
-                        CancellationToken.None
-                    );
-                }
-                return result;
-            }
-
-            await _context.SaveChangesAsync(ct);
-            if (savepointName is not null)
-            {
-                await ambientTransaction.ReleaseSavepointAsync(savepointName, ct);
-            }
-            return result;
-        }
-        catch
-        {
-            if (savepointName is not null)
-            {
-                try
-                {
-                    await ambientTransaction.RollbackToSavepointAsync(
-                        savepointName,
-                        CancellationToken.None
-                    );
-                }
-                catch
-                {
-                    // Preserve the originating exception; the outer transaction owner rolls back on catch.
-                }
-            }
-
-            throw;
-        }
-    }
-
     public void Dispose()
     {
         Dispose(true);
@@ -264,6 +170,7 @@ public class UnitOfWork : IUnitOfWork
     {
         if (!_disposed && disposing)
         {
+            TransactionCompletionRegistry.CompleteRolledBack(_context);
             _transaction?.Dispose();
             // NOTE: Do NOT dispose DbContext here - let DI container manage its lifetime
             // _context.Dispose(); // REMOVED - caused issues when other services use context after UnitOfWork disposal
@@ -273,6 +180,7 @@ public class UnitOfWork : IUnitOfWork
 
     protected virtual async ValueTask DisposeAsyncCore()
     {
+        await TransactionCompletionRegistry.CompleteRolledBackAsync(_context);
         if (_transaction != null)
         {
             await _transaction.DisposeAsync();
