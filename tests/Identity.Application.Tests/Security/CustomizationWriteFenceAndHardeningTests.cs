@@ -2,8 +2,10 @@ using System.Collections.Concurrent;
 using System.Text.Json;
 using AstraFlow.Assertions;
 using Core.Application.Abstractions;
+using Core.Application.Behaviors;
 using Core.Application.Common;
 using Core.Application.Events;
+using Core.Application.Idempotency;
 using Core.Application.Localization;
 using Core.Application.RowLevelSecurity;
 using Core.Domain.Abstractions;
@@ -12,7 +14,9 @@ using Core.Domain.Enums;
 using Core.Domain.Events;
 using Core.Domain.ReferenceData;
 using Core.Domain.RowLevelSecurity;
+using Core.Infrastructure.Architecture;
 using Core.Infrastructure.Database;
+using Core.Infrastructure.Locking;
 using Core.Infrastructure.Outbox;
 using Core.Infrastructure.Persistence;
 using Core.Infrastructure.RowLevelSecurity;
@@ -33,9 +37,12 @@ using Identity.Domain.Interfaces;
 using Identity.Infrastructure.Persistence;
 using Identity.Infrastructure.Persistence.Repositories;
 using Identity.Infrastructure.Persistence.Seeding;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
@@ -289,14 +296,22 @@ public sealed class CustomizationWriteFenceAndHardeningTests
             .SeedContext.Set<OutboxMessage>()
             .AsNoTracking()
             .Where(o => o.Type.Contains(nameof(EntityChangeAuditCommittedEvent)))
+            .OrderBy(o => o.OccurredOn)
             .ToListAsync();
         outboxEvents.Should().HaveCount(2);
-        outboxEvents
-            .All(o =>
-                o.Content.Contains(tenantId.ToString("D"), StringComparison.OrdinalIgnoreCase)
+        var auditJsonOpts = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
+        var deserializedAudits = outboxEvents
+            .Select(o =>
+                JsonSerializer.Deserialize<EntityChangeAuditCommittedEvent>(
+                    o.Content,
+                    auditJsonOpts
+                )!
             )
-            .Should()
-            .BeTrue();
+            .ToList();
+        deserializedAudits.Should().OnlyContain(e => e.AuditLog.TenantId == tenantId);
+        deserializedAudits.Should().OnlyContain(e => e.AuditLog.EntityType == "TenantSettings");
+        deserializedAudits.Select(e => e.AuditLog.UserId).Should().Contain(tenantAdminId);
+        deserializedAudits.Select(e => e.AuditLog.UserId).Should().Contain(delegatedAdminId);
 
         await auditService
             .Received(2)
@@ -777,13 +792,39 @@ public sealed class CustomizationWriteFenceAndHardeningTests
             .ForTenant(tenantId)
             .WithPermissions("tenant_settings.update");
 
-        var savedPresets = new ConcurrentBag<DashboardPreset>();
+        var stagedPresets = new ConcurrentBag<DashboardPreset>();
+        var committedPresets = new ConcurrentBag<DashboardPreset>();
         var customRepo = Substitute.For<ICustomizationRepository>();
         var tenantRepo = Substitute.For<ITenantRepository>();
         var uow = Substitute.For<IIdentityUnitOfWork>();
         var featureChecker = Substitute.For<IFeatureChecker>();
         var distLock = Substitute.For<IDistributedLock>();
         var lockLease = Substitute.For<IAsyncDisposable>();
+        var commitEntered = new TaskCompletionSource(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
+        var allowFirstCommit = new TaskCompletionSource(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
+        var saveAttempt = 0;
+        var countChecks = 0;
+
+        uow.SaveChangesAsync(Arg.Any<CancellationToken>())
+            .Returns(async _ =>
+            {
+                if (Interlocked.Increment(ref saveAttempt) == 1)
+                {
+                    commitEntered.TrySetResult();
+                    await allowFirstCommit.Task;
+                }
+
+                while (stagedPresets.TryTake(out var staged))
+                {
+                    committedPresets.Add(staged);
+                }
+
+                return 1;
+            });
 
         featureChecker
             .IsEnabledAsync(
@@ -826,16 +867,16 @@ public sealed class CustomizationWriteFenceAndHardeningTests
 
         customRepo
             .CountTenantPresetsAsync(tenantId, Arg.Any<CancellationToken>())
-            .Returns(async _ =>
+            .Returns(_ =>
             {
-                await Task.Delay(25);
-                return savedPresets.Count;
+                Interlocked.Increment(ref countChecks);
+                return Task.FromResult(committedPresets.Count);
             });
         customRepo
             .AddDashboardPresetAsync(Arg.Any<DashboardPreset>(), Arg.Any<CancellationToken>())
             .Returns(ci =>
             {
-                savedPresets.Add(ci.Arg<DashboardPreset>());
+                stagedPresets.Add(ci.Arg<DashboardPreset>());
                 return Task.CompletedTask;
             });
 
@@ -851,17 +892,28 @@ public sealed class CustomizationWriteFenceAndHardeningTests
         );
 
         var longName = new string('A', 120) + " Super Long Enterprise Dashboard Preset Name";
-        var tasks = new[]
-        {
-            handler.Handle(new SaveDashboardPresetCommand(longName), CancellationToken.None),
-            handler.Handle(new SaveDashboardPresetCommand(longName), CancellationToken.None),
-        };
-        var results = await Task.WhenAll(tasks);
+        var firstTask = handler.Handle(
+            new SaveDashboardPresetCommand(longName),
+            CancellationToken.None
+        );
+        await commitEntered.Task;
+        committedPresets.Should().BeEmpty();
+
+        var secondTask = handler.Handle(
+            new SaveDashboardPresetCommand(longName),
+            CancellationToken.None
+        );
+        await Task.Delay(35);
+        Volatile.Read(ref countChecks).Should().Be(1);
+        secondTask.IsCompleted.Should().BeFalse();
+
+        allowFirstCommit.TrySetResult();
+        var results = await Task.WhenAll(firstTask, secondTask);
 
         results.Count(r => r.IsSuccess).Should().Be(1);
         results.Count(r => r.IsFailure && r.Error.Code == ErrorCodes.QuotaExceeded).Should().Be(1);
-        savedPresets.Should().HaveCount(1);
-        savedPresets.Single().Slug.Length.Should().BeLessThanOrEqualTo(100);
+        committedPresets.Should().HaveCount(1);
+        committedPresets.Single().Slug.Length.Should().BeLessThanOrEqualTo(100);
         await distLock
             .Received(2)
             .AcquireAsync(
@@ -1719,6 +1771,8 @@ public sealed class CustomizationWriteFenceAndHardeningTests
         sanitized.IsValid.Should().BeTrue();
         sanitized.SanitizedJson.Should().Contain("\"headline\":\"New\"");
 
+        var applyThemeId = Guid.NewGuid();
+        var untouchedBackfillThemeId = Guid.NewGuid();
         harness.SeedContext.Tenants.Add(
             new Tenant
             {
@@ -1746,14 +1800,25 @@ public sealed class CustomizationWriteFenceAndHardeningTests
                 IsActive = true,
             }
         );
-        harness.SeedContext.LoginThemes.Add(
+        harness.SeedContext.LoginThemes.AddRange(
             new LoginTheme
             {
-                Id = Guid.NewGuid(),
+                Id = applyThemeId,
                 Name = "Dup Theme",
                 Slug = "dup-theme",
                 IsFree = true,
                 IsActive = true,
+                IsSystem = false,
+                ThemeDataJson = dupJson,
+            },
+            new LoginTheme
+            {
+                Id = untouchedBackfillThemeId,
+                Name = "Backfill Legacy BuiltIn",
+                Slug = "backfill-legacy-builtin",
+                IsFree = true,
+                IsActive = true,
+                IsSystem = true,
                 ThemeDataJson = dupJson,
             }
         );
@@ -1766,7 +1831,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
             .ForTenant(tenantId)
             .WithPermissions("branding.manage", "tenant_settings.update");
 
-        // PublishTenantBranding + ApplyTheme + BackfillSeeder all succeed cleanly with duplicate JSON keys
+        // PublishTenantBranding + ApplyTheme + BackfillSeeder all persist last-wins headline without customCss
         await using (var db = harness.CreateEnforcedContext(caller))
         {
             var version = (
@@ -1781,6 +1846,13 @@ public sealed class CustomizationWriteFenceAndHardeningTests
             ).Handle(new PublishTenantBrandingCommand(version), CancellationToken.None);
             pubRes.IsSuccess.Should().BeTrue();
 
+            var publishedRow = await db
+                .TenantSettings.AsNoTracking()
+                .SingleAsync(s => s.TenantId == tenantId);
+            publishedRow.LoginBrandingJson.Should().Contain("\"headline\":\"New\"");
+            publishedRow.LoginBrandingJson.Should().NotContain("\"headline\":\"Old\"");
+            publishedRow.LoginBrandingJson.Should().NotContain("customCss");
+
             var themeFc = Substitute.For<IFeatureChecker>();
             themeFc.GetTenantTierLevelAsync(tenantId, Arg.Any<CancellationToken>()).Returns(10);
             var applyRes = await new ApplyThemeCommandHandler(
@@ -1792,6 +1864,13 @@ public sealed class CustomizationWriteFenceAndHardeningTests
                 new RlsElevationScope()
             ).Handle(new ApplyThemeCommand("dup-theme"), CancellationToken.None);
             applyRes.IsSuccess.Should().BeTrue();
+
+            var appliedRow = await db
+                .TenantSettings.AsNoTracking()
+                .SingleAsync(s => s.TenantId == tenantId);
+            appliedRow.DraftBrandingJson.Should().Contain("\"headline\":\"New\"");
+            appliedRow.DraftBrandingJson.Should().NotContain("\"headline\":\"Old\"");
+            appliedRow.DraftBrandingJson.Should().NotContain("customCss");
         }
 
         using (SeedingScope.Begin())
@@ -1803,10 +1882,21 @@ public sealed class CustomizationWriteFenceAndHardeningTests
             );
         }
 
-        // #4921703408 & REV L79: Same-second 80-char preset names save cleanly without slug collision; LeaseExpiry > CriticalSectionTimeout
+        var backfilledTheme = await harness
+            .SeedContext.LoginThemes.IgnoreQueryFilters()
+            .AsNoTracking()
+            .SingleAsync(t => t.Id == untouchedBackfillThemeId);
+        backfilledTheme.ThemeDataJson.Should().Contain("\"headline\":\"New\"");
+        backfilledTheme.ThemeDataJson.Should().NotContain("\"headline\":\"Old\"");
+        backfilledTheme.ThemeDataJson.Should().NotContain("customCss");
+
+        // #4921703408 & #4933207502 & REV L79: Fixed-clock same-second 80-char preset names prove unique suffix distinguishes slugs
         DashboardPresetQuotaLockHelper
             .LeaseExpiry.Should()
             .BeGreaterThan(DashboardPresetQuotaLockHelper.CriticalSectionTimeout);
+        var fixedClock = new FixedTimeProvider(
+            new DateTimeOffset(2026, 12, 15, 12, 0, 0, TimeSpan.Zero)
+        );
         await using (var presetDb = harness.CreateEnforcedContext(caller))
         {
             var fc = Substitute.For<IFeatureChecker>();
@@ -1830,7 +1920,8 @@ public sealed class CustomizationWriteFenceAndHardeningTests
                 new IdentityUnitOfWork(presetDb),
                 caller,
                 CreateLocalizer(),
-                fc
+                fc,
+                timeProvider: fixedClock
             );
 
             var baseName = new string('p', 79);
@@ -1856,6 +1947,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
         slugs.Should().HaveCount(2);
         slugs.Distinct(StringComparer.Ordinal).Should().HaveCount(2);
         slugs.Should().OnlyContain(s => s.Length <= 100);
+        slugs.Should().OnlyContain(s => s.Contains("-20261215120000-", StringComparison.Ordinal));
     }
 
     // ── R2 Hardening: Menu Override 34-Level Hierarchy (#4921703485), Delete-Exposed & Tenant->User Cycles (#4921703427/#4921703436) ──
@@ -2394,6 +2486,1428 @@ public sealed class CustomizationWriteFenceAndHardeningTests
             createRoleRes.IsFailure.Should().BeTrue();
             createRoleRes.Error.Code.Should().Be(ErrorCodes.ValidationFailed);
             createRoleRes.Error.Message.Should().Contain("T_SCRIPE_");
+        }
+    }
+
+    // ── R3 Review Hardening: Cross-Tenant GET RowVersion, Rollback Snapshot Filter, Phosphor Green, Cascade Pool Parity, Menu Masking, Escaped CSS, Outer Transaction Boundaries ──
+
+    [Fact]
+    public async Task CrossTenantSettingsQuery_ProtectedPlatformAdmin_ReturnsSettingsRowVersionForPolicyUpdate_AndFailsClosedBeforeElevation()
+    {
+        var tenantId = Guid.NewGuid();
+        var encryptedId = "enc-cross-tenant";
+        var idEnc = Substitute.For<IIdEncryptionService>();
+        idEnc.TryDecrypt(encryptedId).Returns(tenantId);
+
+        var platformAdmin = FakeCurrentUser
+            .SystemProtectedAdmin()
+            .WithId(Guid.NewGuid())
+            .WithPermissions("tenants.view", "tenant_security_policy.update");
+
+        var settings = new TenantSettings
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            PasswordMinLength = 10,
+        };
+        settings.AdvanceRowVersion();
+        var tenantWithSettings = new Tenant
+        {
+            Id = tenantId,
+            Name = "Target Club",
+            Code = "TGT",
+            IsActive = true,
+            Settings = settings,
+        };
+        var settingsRv = settings.RowVersion!.ToArray();
+        var tenantRv = tenantWithSettings.RowVersion!.ToArray();
+        tenantRv.Should().NotEqual(settingsRv);
+
+        // Simulates PostgreSQL RLS hiding StrictTenant TenantSettings when queried WITHOUT PlatformCrossTenant elevation
+        var tenantRepo = Substitute.For<ITenantRepository>();
+        tenantRepo
+            .GetByIdWithSettingsAsync(tenantId, Arg.Any<CancellationToken>())
+            .Returns(_ =>
+                RlsElevationScope.AmbientReason == RlsElevationReason.PlatformCrossTenant
+                    ? tenantWithSettings
+                    : new Tenant
+                    {
+                        Id = tenantId,
+                        Name = "Target Club",
+                        Code = "TGT",
+                        IsActive = true,
+                        Settings = null,
+                    }
+            );
+
+        var secPolicySvc = Substitute.For<ISecurityPolicyService>();
+        secPolicySvc
+            .GetEffectiveTenantSettingsAsync(tenantId, Arg.Any<CancellationToken>())
+            .Returns(settings);
+        secPolicySvc
+            .GetEffectivePolicyAsync(tenantId, Arg.Any<CancellationToken>())
+            .Returns(CreateDefaultEffectivePolicy(tenantId));
+
+        // 1. Out-of-scope admin MUST be refused BEFORE any cross-tenant RLS elevation occurs
+        var denyScope = Substitute.For<IDataScopeService>();
+        denyScope
+            .GetAccessibleTenantIdsAsync("tenants.view", Arg.Any<CancellationToken>())
+            .Returns(Array.Empty<Guid>());
+        var elevationSpy = Substitute.For<IRlsElevationScope>();
+
+        var deniedRes = await new GetTenantSettingsQueryHandler(
+            tenantRepo,
+            secPolicySvc,
+            idEnc,
+            denyScope,
+            platformAdmin,
+            CreateLocalizer(),
+            elevationSpy
+        ).Handle(new GetTenantSettingsQuery(encryptedId), CancellationToken.None);
+
+        deniedRes.IsFailure.Should().BeTrue();
+        deniedRes.Error.Code.Should().Be(ErrorCodes.NotFound);
+        elevationSpy.DidNotReceive().Begin(Arg.Any<RlsElevationReason>(), Arg.Any<string>());
+        await tenantRepo
+            .DidNotReceive()
+            .GetByIdWithSettingsAsync(tenantId, Arg.Any<CancellationToken>());
+
+        // 2. Authorized platform admin receives TenantSettings.RowVersion (NOT Tenant.RowVersion) and succeeds on follow-up policy PATCH
+        var fullScope = Substitute.For<IDataScopeService>();
+        fullScope
+            .GetAccessibleTenantIdsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns((IReadOnlyList<Guid>?)null);
+
+        var getRes = await new GetTenantSettingsQueryHandler(
+            tenantRepo,
+            secPolicySvc,
+            idEnc,
+            fullScope,
+            platformAdmin,
+            CreateLocalizer(),
+            new RlsElevationScope()
+        ).Handle(new GetTenantSettingsQuery(encryptedId), CancellationToken.None);
+
+        getRes.IsSuccess.Should().BeTrue();
+        getRes.Value!.RowVersion.Should().Equal(settingsRv);
+        getRes.Value!.RowVersion.Should().NotEqual(tenantRv);
+
+        var policyHandler = new UpdateTenantSecurityPolicyCommandHandler(
+            tenantRepo,
+            fullScope,
+            Substitute.For<IIdentityUnitOfWork>(),
+            platformAdmin,
+            CreateLocalizer(),
+            rlsElevation: new RlsElevationScope()
+        );
+        var staleWithTenantRv = await policyHandler.Handle(
+            new UpdateTenantSecurityPolicyCommand(
+                tenantId,
+                PasswordMinLength: 14,
+                RowVersion: tenantRv
+            ),
+            CancellationToken.None
+        );
+        staleWithTenantRv.IsFailure.Should().BeTrue();
+        staleWithTenantRv.Error.Code.Should().Be(ErrorCodes.ConcurrencyConflict);
+
+        var okPolicyRes = await policyHandler.Handle(
+            new UpdateTenantSecurityPolicyCommand(
+                tenantId,
+                PasswordMinLength: 14,
+                RowVersion: getRes.Value.RowVersion
+            ),
+            CancellationToken.None
+        );
+        okPolicyRes.IsSuccess.Should().BeTrue();
+        settings.PasswordMinLength.Should().Be(14);
+        tenantWithSettings.RowVersion.Should().Equal(tenantRv);
+    }
+
+    [Fact]
+    public async Task BrandingRollback_IgnoresSafeModeAndPresetAuditEntries_AndRestoresMatchingPublishSnapshot()
+    {
+        await using var harness = await CreateHarnessAsync();
+        var tenantId = Guid.NewGuid();
+        var adminId = Guid.NewGuid();
+        var sysAdminId = Guid.NewGuid();
+        var idEnc = CreatePassthroughEncryption();
+        const string originalLiveBranding = """{"headline":"Original Live"}""";
+        const string publishedV2Branding = """{"headline":"Published V2"}""";
+
+        harness.SeedContext.Tenants.Add(
+            new Tenant
+            {
+                Id = tenantId,
+                Name = "Rollback Club",
+                Code = "RBC",
+                IsActive = true,
+                Settings = new TenantSettings
+                {
+                    TenantId = tenantId,
+                    SettingsVersion = 1,
+                    LoginBrandingJson = publishedV2Branding,
+                    DashboardThemeJson = """{"colorTheme":"blue"}""",
+                },
+            }
+        );
+        harness.SeedContext.Admins.AddRange(
+            new Admin
+            {
+                Id = adminId,
+                TenantId = tenantId,
+                Username = "rb_admin",
+                Email = "rb_admin@test.local",
+                PasswordHash = "H",
+                IsActive = true,
+            },
+            new Admin
+            {
+                Id = sysAdminId,
+                TenantId = null,
+                Username = "rb_sys",
+                Email = "rb_sys@test.local",
+                PasswordHash = "H",
+                IsActive = true,
+            }
+        );
+        var presetId = Guid.NewGuid();
+        harness.SeedContext.DashboardPresets.Add(
+            new DashboardPreset
+            {
+                Id = presetId,
+                Name = "Clean Slate",
+                Slug = "clean-slate",
+                TenantId = tenantId,
+                CreatedByAdminId = adminId,
+                IsSystem = false,
+                IsActive = true,
+                ThemeDataJson = """{"colorTheme":"slate"}""",
+            }
+        );
+        // Record a real publish snapshot at version 1 whose PreviousValueJson was null (fresh publish),
+        // then simulate preset-apply bumping version to 2 and ToggleSafeMode logging version 2 with null PreviousValueJson.
+        harness.SeedContext.SettingsAuditLogs.Add(
+            new SettingsAuditLog
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                ChangedByAdminId = adminId,
+                ChangeType = "publish",
+                PreviousValueJson = originalLiveBranding,
+                NewValueJson = publishedV2Branding,
+                VersionNumber = 3,
+                ChangedAt = DateTime.UtcNow.AddMinutes(-5),
+            }
+        );
+        await harness.SeedContext.SaveChangesAsync();
+        harness.SeedContext.ChangeTracker.Clear();
+
+        var tenantCaller = FakeCurrentUser
+            .Authenticated()
+            .WithId(adminId)
+            .ForTenant(tenantId)
+            .WithPermissions("branding.manage", "tenant_settings.update");
+        var platformCaller = FakeCurrentUser
+            .SystemProtectedAdmin()
+            .WithId(sysAdminId)
+            .WithPermissions("system_settings.update", "tenants.update");
+
+        var fc = Substitute.For<IFeatureChecker>();
+        fc.IsEnabledAsync(
+                tenantId,
+                "Identity.DashboardBuilder.Presets.Enabled",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
+
+        // Step 1: Preset apply increments SettingsVersion to 2 with "preset-apply"
+        await using (var db = harness.CreateEnforcedContext(tenantCaller))
+        {
+            var presetRes = await new ApplyDashboardPresetCommandHandler(
+                new CustomizationRepository(db),
+                new TenantRepository(db),
+                idEnc,
+                new IdentityUnitOfWork(db),
+                tenantCaller,
+                CreateLocalizer(),
+                fc
+            ).Handle(
+                new ApplyDashboardPresetCommand(idEnc.Encrypt(presetId)),
+                CancellationToken.None
+            );
+            presetRes
+                .IsSuccess.Should()
+                .BeTrue(
+                    presetRes.IsFailure
+                        ? $"{presetRes.Error.Code}: {presetRes.Error.Message}"
+                        : string.Empty
+                );
+        }
+
+        // Step 2: Platform admin toggles safe mode at the same SettingsVersion (2) -> writes "safe-mode-on" with PreviousValueJson = null
+        await using (var sysDb = harness.CreateEnforcedContext(platformCaller))
+        {
+            var safeRes = await new ToggleSafeModeCommandHandler(
+                new TenantRepository(sysDb),
+                new CustomizationRepository(sysDb),
+                idEnc,
+                new IdentityUnitOfWork(sysDb),
+                platformCaller,
+                CreateLocalizer(),
+                new RlsElevationScope()
+            ).Handle(
+                new ToggleSafeModeCommand(idEnc.Encrypt(tenantId), Enable: true),
+                CancellationToken.None
+            );
+            safeRes.IsSuccess.Should().BeTrue();
+        }
+
+        // Step 3: Rolling back version 2 must reject (VERSION_NOT_FOUND) and MUST NOT wipe LoginBrandingJson to null
+        await using (var rbDb = harness.CreateEnforcedContext(tenantCaller))
+        {
+            var rbV2 = await new RollbackTenantSettingsCommandHandler(
+                new TenantRepository(rbDb),
+                new CustomizationRepository(rbDb),
+                new IdentityUnitOfWork(rbDb),
+                tenantCaller,
+                CreateLocalizer()
+            ).Handle(new RollbackTenantSettingsCommand(2), CancellationToken.None);
+            rbV2.IsFailure.Should().BeTrue();
+            rbV2.Error.Code.Should().Be("VERSION_NOT_FOUND");
+        }
+
+        var preserved = await harness
+            .SeedContext.TenantSettings.IgnoreQueryFilters()
+            .AsNoTracking()
+            .SingleAsync(s => s.TenantId == tenantId);
+        preserved.LoginBrandingJson.Should().Be(publishedV2Branding);
+
+        // Step 4: Even with a "safe-mode-off" audit row at version 3 alongside the earlier "publish" row at version 3,
+        // rollback selects the "publish" snapshot and restores originalLiveBranding cleanly.
+        harness.SeedContext.SettingsAuditLogs.Add(
+            new SettingsAuditLog
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                ChangedByAdminId = sysAdminId,
+                ChangeType = "safe-mode-off",
+                PreviousValueJson = null,
+                NewValueJson = null,
+                VersionNumber = 3,
+                ChangedAt = DateTime.UtcNow,
+            }
+        );
+        await harness.SeedContext.SaveChangesAsync();
+        harness.SeedContext.ChangeTracker.Clear();
+
+        await using (var rbDb3 = harness.CreateEnforcedContext(tenantCaller))
+        {
+            var rbV3 = await new RollbackTenantSettingsCommandHandler(
+                new TenantRepository(rbDb3),
+                new CustomizationRepository(rbDb3),
+                new IdentityUnitOfWork(rbDb3),
+                tenantCaller,
+                CreateLocalizer()
+            ).Handle(new RollbackTenantSettingsCommand(3), CancellationToken.None);
+            rbV3.IsSuccess.Should().BeTrue();
+        }
+
+        var rolledBack = await harness
+            .SeedContext.TenantSettings.IgnoreQueryFilters()
+            .AsNoTracking()
+            .SingleAsync(s => s.TenantId == tenantId);
+        rolledBack.LoginBrandingJson.Should().Be(originalLiveBranding);
+    }
+
+    [Fact]
+    public async Task BuiltInPhosphorGreenTheme_SeedAndBackfillNormalizeCustomCss_AndApplyCleanly()
+    {
+        await using var harness = await CreateHarnessAsync();
+        var tenantId = Guid.NewGuid();
+        var adminId = Guid.NewGuid();
+
+        harness.SeedContext.Tenants.Add(
+            new Tenant
+            {
+                Id = tenantId,
+                Name = "CRT Club",
+                Code = "CRT",
+                IsActive = true,
+                Settings = new TenantSettings { TenantId = tenantId },
+            }
+        );
+        harness.SeedContext.Admins.Add(
+            new Admin
+            {
+                Id = adminId,
+                TenantId = tenantId,
+                Username = "crt_admin",
+                Email = "crt@test.local",
+                PasswordHash = "H",
+                IsActive = true,
+            }
+        );
+        await harness.SeedContext.SaveChangesAsync();
+        harness.SeedContext.ChangeTracker.Clear();
+
+        using (SeedingScope.Begin())
+        {
+            await LoginThemeSeeder.SeedIfEmptyAsync(
+                harness.SeedContext,
+                NullLogger.Instance,
+                CancellationToken.None
+            );
+        }
+
+        var builtInThemes = await harness
+            .SeedContext.LoginThemes.IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(t => t.IsSystem)
+            .ToListAsync();
+        builtInThemes.Should().NotBeEmpty();
+        builtInThemes
+            .Should()
+            .OnlyContain(t =>
+                t.ThemeDataJson != null
+                && !t.ThemeDataJson.Contains("customCss", StringComparison.OrdinalIgnoreCase)
+                && !t.ThemeDataJson.Contains("custom_css", StringComparison.OrdinalIgnoreCase)
+            );
+
+        var phosphor = builtInThemes.Single(t => t.Slug == "phosphor-green");
+        harness.SeedContext.LoginThemePurchases.Add(
+            new LoginThemePurchase
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                LoginThemeId = phosphor.Id,
+                PurchasedByAdminId = adminId,
+                PaidAmount = phosphor.Price ?? 39m,
+                Currency = "USD",
+                TransactionRef = "manual-grant",
+                PurchasedAt = DateTime.UtcNow,
+            }
+        );
+        await harness.SeedContext.SaveChangesAsync();
+        harness.SeedContext.ChangeTracker.Clear();
+
+        var caller = FakeCurrentUser
+            .Authenticated()
+            .WithId(adminId)
+            .ForTenant(tenantId)
+            .WithPermissions("branding.manage", "tenant_settings.update");
+        var themeFc = Substitute.For<IFeatureChecker>();
+        themeFc.GetTenantTierLevelAsync(tenantId, Arg.Any<CancellationToken>()).Returns(1);
+
+        // Fresh seeded phosphor-green applies cleanly under ApplyThemeCommandHandler
+        await using (var applyDb = harness.CreateEnforcedContext(caller))
+        {
+            var freshApply = await new ApplyThemeCommandHandler(
+                new LoginThemeRepository(applyDb),
+                new TenantRepository(applyDb),
+                caller,
+                new IdentityUnitOfWork(applyDb),
+                themeFc,
+                new RlsElevationScope()
+            ).Handle(new ApplyThemeCommand("phosphor-green"), CancellationToken.None);
+            freshApply
+                .IsSuccess.Should()
+                .BeTrue(
+                    freshApply.IsFailure
+                        ? $"{freshApply.Error.Code}: {freshApply.Error.Message}"
+                        : string.Empty
+                );
+        }
+
+        // Legacy DB row carrying pre-remediation phosphor-green customCss is repaired by IdentityTenantBackfillSeeder
+        var trackedPhosphor = await harness
+            .SeedContext.LoginThemes.IgnoreQueryFilters()
+            .SingleAsync(t => t.Id == phosphor.Id);
+        trackedPhosphor.ThemeDataJson =
+            """{"headline":"> LOGIN_","customCss":"input { font-family: VT323, monospace !important; text-transform: uppercase; } button { font-family: VT323, monospace !important; text-transform: uppercase; letter-spacing: 2px; }","tokens":{"font.body":"VT323"}}""";
+        await harness.SeedContext.SaveChangesAsync();
+        harness.SeedContext.ChangeTracker.Clear();
+
+        using (SeedingScope.Begin())
+        {
+            await IdentityTenantBackfillSeeder.EnsureAsync(
+                harness.SeedContext,
+                NullLogger.Instance,
+                CancellationToken.None
+            );
+        }
+
+        var repairedPhosphor = await harness
+            .SeedContext.LoginThemes.IgnoreQueryFilters()
+            .AsNoTracking()
+            .SingleAsync(t => t.Id == phosphor.Id);
+        repairedPhosphor.ThemeDataJson.Should().NotContain("customCss");
+
+        await using (var applyDb2 = harness.CreateEnforcedContext(caller))
+        {
+            var repairedApply = await new ApplyThemeCommandHandler(
+                new LoginThemeRepository(applyDb2),
+                new TenantRepository(applyDb2),
+                caller,
+                new IdentityUnitOfWork(applyDb2),
+                themeFc,
+                new RlsElevationScope()
+            ).Handle(new ApplyThemeCommand("phosphor-green"), CancellationToken.None);
+            repairedApply.IsSuccess.Should().BeTrue();
+        }
+    }
+
+    [Fact]
+    public async Task CascadePermissionRevocation_NeverMarksUnrelatedPermChild_AndPreservesEmptiedPoolAcrossSeederRestart()
+    {
+        await using var harness = await CreateHarnessAsync();
+        var idEnc = CreatePassthroughEncryption();
+        var parentId = Guid.NewGuid();
+        var childWithoutPolicyId = Guid.NewGuid();
+        var childWithOnlyPolicyId = Guid.NewGuid();
+
+        var permSettingsUpdate = CreatePermission("tenant_settings", "update");
+        var permPolicyUpdate = CreatePermission("tenant_security_policy", "update");
+        var permUnrelatedX = CreatePermission("crm.widgets", "read");
+        harness.SeedContext.Permissions.AddRange(
+            permSettingsUpdate,
+            permPolicyUpdate,
+            permUnrelatedX
+        );
+
+        harness.SeedContext.Tenants.AddRange(
+            new Tenant
+            {
+                Id = parentId,
+                Code = "PAR_PERM",
+                Name = "Parent Perm",
+                Kind = TenantKind.Customer,
+                IsActive = true,
+            },
+            new Tenant
+            {
+                Id = childWithoutPolicyId,
+                ParentTenantId = parentId,
+                Code = "CH_NO_POL",
+                Name = "Child Without Policy",
+                Kind = TenantKind.Customer,
+                IsActive = true,
+            },
+            new Tenant
+            {
+                Id = childWithOnlyPolicyId,
+                ParentTenantId = parentId,
+                Code = "CH_ONLY_POL",
+                Name = "Child Only Policy",
+                Kind = TenantKind.Customer,
+                IsActive = true,
+            }
+        );
+
+        var roleWithoutPolicy = new Identity.Domain.Entities.Role
+        {
+            Id = Guid.NewGuid(),
+            TenantId = childWithoutPolicyId,
+            Code = "CH_NO_POL_SUPER_ADMIN",
+            NameEn = "Child 1 Admin",
+            NameAr = "مشرف 1",
+            IsTenantSuperAdmin = true,
+            IsActive = true,
+        };
+        var roleWithOnlyPolicy = new Identity.Domain.Entities.Role
+        {
+            Id = Guid.NewGuid(),
+            TenantId = childWithOnlyPolicyId,
+            Code = "CH_ONLY_POL_SUPER_ADMIN",
+            NameEn = "Child 2 Admin",
+            NameAr = "مشرف 2",
+            IsTenantSuperAdmin = true,
+            IsActive = true,
+        };
+        harness.SeedContext.Roles.AddRange(roleWithoutPolicy, roleWithOnlyPolicy);
+
+        harness.SeedContext.TenantPermissions.AddRange(
+            // Parent owns all three so it can revoke both permUnrelatedX and permPolicyUpdate together
+            new TenantPermission
+            {
+                Id = Guid.NewGuid(),
+                TenantId = parentId,
+                PermissionId = permSettingsUpdate.Id,
+                AssignedAt = DateTime.UtcNow,
+                IsActive = true,
+            },
+            new TenantPermission
+            {
+                Id = Guid.NewGuid(),
+                TenantId = parentId,
+                PermissionId = permPolicyUpdate.Id,
+                AssignedAt = DateTime.UtcNow,
+                IsActive = true,
+            },
+            new TenantPermission
+            {
+                Id = Guid.NewGuid(),
+                TenantId = parentId,
+                PermissionId = permUnrelatedX.Id,
+                AssignedAt = DateTime.UtcNow,
+                IsActive = true,
+            },
+            // Child 1 holds tenant_settings.update + permX (never held tenant_security_policy.update)
+            new TenantPermission
+            {
+                Id = Guid.NewGuid(),
+                TenantId = childWithoutPolicyId,
+                PermissionId = permSettingsUpdate.Id,
+                AssignedAt = DateTime.UtcNow,
+                IsActive = true,
+            },
+            new TenantPermission
+            {
+                Id = Guid.NewGuid(),
+                TenantId = childWithoutPolicyId,
+                PermissionId = permUnrelatedX.Id,
+                AssignedAt = DateTime.UtcNow,
+                IsActive = true,
+            },
+            // Child 2 holds ONLY tenant_security_policy.update -> cascade empties its pool completely
+            new TenantPermission
+            {
+                Id = Guid.NewGuid(),
+                TenantId = childWithOnlyPolicyId,
+                PermissionId = permPolicyUpdate.Id,
+                AssignedAt = DateTime.UtcNow,
+                IsActive = true,
+            }
+        );
+        await harness.SeedContext.SaveChangesAsync();
+        harness.SeedContext.ChangeTracker.Clear();
+
+        var platformAdmin = FakeCurrentUser
+            .SystemProtectedAdmin()
+            .WithId(Guid.NewGuid())
+            .WithPermissions("tenants.update");
+
+        var platformScopeAll = Substitute.For<IDataScopeService>();
+        platformScopeAll
+            .GetAccessibleTenantIdsAsync("tenants.update", Arg.Any<CancellationToken>())
+            .Returns((IReadOnlyList<Guid>?)null);
+
+        await using (var updateDb = harness.CreateEnforcedContext(platformAdmin))
+        {
+            var permRes = await new UpdateTenantPermissionsCommandHandler(
+                new TenantRepository(updateDb),
+                new PermissionRepository(updateDb),
+                new TenantPermissionRepository(updateDb),
+                new RolePermissionRepository(updateDb),
+                idEnc,
+                new IdentityUnitOfWork(updateDb),
+                platformScopeAll,
+                platformAdmin,
+                Substitute.For<IAuditService>(),
+                Substitute.For<IAdminPermissionCache>(),
+                Substitute.For<AstraFlow.Mediator.IPublisher>(),
+                CreateLocalizer(),
+                rlsElevation: new RlsElevationScope()
+            ).Handle(
+                new UpdateTenantPermissionsCommand(
+                    idEnc.Encrypt(parentId),
+                    [idEnc.Encrypt(permSettingsUpdate.Id)]
+                ),
+                CancellationToken.None
+            );
+            permRes.IsSuccess.Should().BeTrue();
+        }
+
+        // #4933207418: Child 1 never held tenant_security_policy.update, so cascade removal of permX must NOT mark it reconciled
+        var rolloutMarkerTenants = await harness
+            .SeedContext.AuditLogs.IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(a => a.EventType == RoleAndAdminSeeder.SecurityPolicyRolloutEventType)
+            .Select(a => a.TenantId)
+            .ToListAsync();
+        rolloutMarkerTenants.Should().NotContain(childWithoutPolicyId);
+        rolloutMarkerTenants.Should().Contain(childWithOnlyPolicyId);
+
+        // Run RoleAndAdminSeeder.SyncAsync on restart:
+        // 1. Child 1 (has tenant_settings.update and no rollout marker) receives tenant_security_policy.update cleanly
+        // 2. Child 2 (emptied pool + rollout marker) preserves EMPTY TenantPermission and RolePermission pools (never restores nonPlatformPermissions!)
+        var hasher = Substitute.For<IPasswordHasher>();
+        hasher.Hash(Arg.Any<string>()).Returns(ci => $"H::{ci.Arg<string>()}");
+        var cfg = new ConfigurationBuilder()
+            .AddInMemoryCollection(
+                new Dictionary<string, string?>
+                {
+                    ["SeedDatabase:SuperAdminInitialPassword"] = "BootstrapPass!2026#",
+                }
+            )
+            .Build();
+        var env = Substitute.For<IHostEnvironment>();
+        env.EnvironmentName.Returns(Environments.Development);
+
+        using (SeedingScope.Begin())
+        {
+            await RoleAndAdminSeeder.SyncAsync(
+                harness.SeedContext,
+                hasher,
+                [permSettingsUpdate, permPolicyUpdate, permUnrelatedX],
+                NullLogger.Instance,
+                CancellationToken.None,
+                configuration: cfg,
+                hostEnvironment: env
+            );
+        }
+
+        var child1FinalPerms = await harness
+            .SeedContext.TenantPermissions.IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(tp => tp.TenantId == childWithoutPolicyId && !tp.IsDeleted)
+            .Select(tp => tp.PermissionId)
+            .ToListAsync();
+        child1FinalPerms.Should().Contain(permSettingsUpdate.Id);
+        child1FinalPerms.Should().Contain(permPolicyUpdate.Id);
+        child1FinalPerms.Should().NotContain(permUnrelatedX.Id);
+
+        var child2FinalTenantPerms = await harness
+            .SeedContext.TenantPermissions.IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(tp => tp.TenantId == childWithOnlyPolicyId && !tp.IsDeleted)
+            .ToListAsync();
+        child2FinalTenantPerms.Should().BeEmpty();
+
+        var child2FinalRolePerms = await harness
+            .SeedContext.RolePermissions.IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(rp => rp.RoleId == roleWithOnlyPolicy.Id && !rp.IsDeleted)
+            .ToListAsync();
+        child2FinalRolePerms.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task MenuOverrides_NullParentPersonalMaskingAndMaskDeletion_DetectExposedCycles()
+    {
+        await using var harness = await CreateHarnessAsync();
+        var tenantId = Guid.NewGuid();
+        var adminId = Guid.NewGuid();
+        var workspaceId = Guid.NewGuid();
+        var itemA = Guid.NewGuid();
+        var itemB = Guid.NewGuid();
+
+        harness.SeedContext.Tenants.Add(
+            new Tenant
+            {
+                Id = tenantId,
+                Name = "Mask Cycle Club",
+                Code = "MCC",
+                IsActive = true,
+            }
+        );
+        harness.SeedContext.Workspaces.Add(
+            new Workspace
+            {
+                Id = workspaceId,
+                Key = "mcc-admin",
+                NameEn = "Admin",
+                NameAr = "إدارة",
+                IsActive = true,
+            }
+        );
+        // Base graph: A -> B, B -> root
+        harness.SeedContext.MenuItems.AddRange(
+            new MenuItem
+            {
+                Id = itemB,
+                WorkspaceId = workspaceId,
+                Slug = "b",
+                NameEn = "B",
+                NameAr = "ب",
+                ParentMenuItemId = null,
+                IsActive = true,
+            },
+            new MenuItem
+            {
+                Id = itemA,
+                WorkspaceId = workspaceId,
+                Slug = "a",
+                NameEn = "A",
+                NameAr = "أ",
+                ParentMenuItemId = itemB,
+                IsActive = true,
+            }
+        );
+        await harness.SeedContext.SaveChangesAsync();
+        harness.SeedContext.ChangeTracker.Clear();
+
+        var tenantAdmin = FakeCurrentUser
+            .Authenticated()
+            .WithId(adminId)
+            .ForTenant(tenantId)
+            .WithPermissions("menus.customize", "menus.customize_tenant");
+
+        // Save tenant override: A -> root (Guid.Empty), then personal override: B -> A
+        Guid personalRenameId;
+        await using (var setupDb = harness.CreateEnforcedContext(tenantAdmin))
+        {
+            var saveHandler = new SaveMenuOverrideCommandHandler(
+                new TenantMenuOverrideRepository(setupDb),
+                new MenuItemRepository(setupDb),
+                tenantAdmin,
+                new IdentityUnitOfWork(setupDb),
+                CreateLocalizer()
+            );
+            var tenantSave = await saveHandler.Handle(
+                new SaveMenuOverrideCommand(
+                    itemA,
+                    MenuOverrideScope.Tenant,
+                    "Tenant A",
+                    null,
+                    null,
+                    Guid.Empty,
+                    false
+                ),
+                CancellationToken.None
+            );
+            tenantSave.IsSuccess.Should().BeTrue();
+
+            var personalB = await saveHandler.Handle(
+                new SaveMenuOverrideCommand(
+                    itemB,
+                    MenuOverrideScope.User,
+                    "Personal B",
+                    null,
+                    null,
+                    itemA,
+                    false
+                ),
+                CancellationToken.None
+            );
+            personalB.IsSuccess.Should().BeTrue();
+
+            // #4933207355: Saving personal A with ParentMenuItemIdOverride = null masks Tenant A -> root, exposing base A -> B (A <-> B cycle)
+            var maskingSave = await saveHandler.Handle(
+                new SaveMenuOverrideCommand(
+                    itemA,
+                    MenuOverrideScope.User,
+                    "Masked A Rename",
+                    null,
+                    null,
+                    null,
+                    false
+                ),
+                CancellationToken.None
+            );
+            maskingSave.IsFailure.Should().BeTrue();
+            maskingSave.Error.Code.Should().Be(ErrorCodes.ValidationFailed);
+        }
+
+        // Arch Minor #2 (delete masking):
+        // Suppose personal A(Parent=Guid.Empty) cleanly masks a tenant A(Parent=itemB) override while personal B(Parent=itemA) is active.
+        // Deleting personal A (or removing a null-parent masking row) exposes tenant A -> B -> A and must be refused!
+        await using (var delSetupDb = harness.CreateEnforcedContext(tenantAdmin))
+        {
+            var tenantAOv = await delSetupDb.TenantMenuOverrides.SingleAsync(o =>
+                o.TenantId == tenantId
+                && o.Scope == MenuOverrideScope.Tenant
+                && o.MenuItemId == itemA
+            );
+            tenantAOv.ParentMenuItemIdOverride = itemB;
+
+            // Create personal A(Parent=null) masking the tenant cycle ONLY if base A were root:
+            // Set base A -> null first while tenant A -> B is masked by personal A(Parent=Guid.Empty), then swap tenant A vs personal rename
+            var personalRename = new TenantMenuOverride
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                AdminId = adminId,
+                MenuItemId = itemA,
+                Scope = MenuOverrideScope.User,
+                NameEnOverride = "Safe Root Mask",
+                ParentMenuItemIdOverride = null,
+            };
+            delSetupDb.TenantMenuOverrides.Add(personalRename);
+            await delSetupDb.SaveChangesAsync();
+            personalRenameId = personalRename.Id;
+        }
+
+        // Adjust base item A parent to null so personal A(Parent=null) yields acyclic root (masking cyclic tenant A -> B with personal B -> A)
+        var baseItemA = await harness.SeedContext.MenuItems.SingleAsync(m => m.Id == itemA);
+        baseItemA.ParentMenuItemId = null;
+        await harness.SeedContext.SaveChangesAsync();
+        harness.SeedContext.ChangeTracker.Clear();
+
+        await using (var deleteDb = harness.CreateEnforcedContext(tenantAdmin))
+        {
+            var delRes = await new DeleteMenuOverrideCommandHandler(
+                new TenantMenuOverrideRepository(deleteDb),
+                tenantAdmin,
+                new IdentityUnitOfWork(deleteDb),
+                CreateLocalizer(),
+                menuItemRepository: new MenuItemRepository(deleteDb)
+            ).Handle(new DeleteMenuOverrideCommand(personalRenameId), CancellationToken.None);
+
+            delRes.IsFailure.Should().BeTrue();
+            delRes.Error.Code.Should().Be(ErrorCodes.ValidationFailed);
+        }
+    }
+
+    [Fact]
+    public async Task EscapedLegacyCustomCssKey_NormalizesWhenEmpty_AndStillRejectsUnsafeCssValues()
+    {
+        // #4933207381: \u0043ss escapes must not bypass empty customCss cleanup in BrandingJsonSanitizer or IdentityTenantBackfillSeeder
+        const string escapedEmptyJson = """{"headline":"Hello","custom\u0043ss":""}""";
+        const string escapedEvilJson =
+            """{"headline":"Hello","custom\u0043ss":"body{display:none}"}""";
+
+        var normalizedEmpty = BrandingJsonSanitizer.StripEmptyLegacyCustomCss(escapedEmptyJson);
+        normalizedEmpty.Should().NotBeNull();
+        normalizedEmpty!
+            .Contains("customCss", StringComparison.OrdinalIgnoreCase)
+            .Should()
+            .BeFalse();
+        BrandingJsonSanitizer
+            .ValidateAndSanitizeObjectJson(normalizedEmpty, "DraftBrandingJson", 5000)
+            .IsValid.Should()
+            .BeTrue();
+
+        var preservedEvil = BrandingJsonSanitizer.StripEmptyLegacyCustomCss(escapedEvilJson);
+        BrandingJsonSanitizer
+            .ValidateAndSanitizeObjectJson(preservedEvil, "DraftBrandingJson", 5000)
+            .IsValid.Should()
+            .BeFalse();
+
+        await using var harness = await CreateHarnessAsync();
+        var tenantId = Guid.NewGuid();
+        var adminId = Guid.NewGuid();
+        var emptyThemeId = Guid.NewGuid();
+        harness.SeedContext.Tenants.Add(
+            new Tenant
+            {
+                Id = tenantId,
+                Name = "Escaped Club",
+                Code = "ESC",
+                IsActive = true,
+                Settings = new TenantSettings
+                {
+                    TenantId = tenantId,
+                    DraftBrandingJson = escapedEmptyJson,
+                },
+            }
+        );
+        harness.SeedContext.Admins.Add(
+            new Admin
+            {
+                Id = adminId,
+                TenantId = tenantId,
+                Username = "esc_admin",
+                Email = "esc@test.local",
+                PasswordHash = "H",
+                IsActive = true,
+            }
+        );
+        harness.SeedContext.LoginThemes.Add(
+            new LoginTheme
+            {
+                Id = emptyThemeId,
+                Name = "Escaped Theme",
+                Slug = "escaped-theme",
+                IsFree = true,
+                IsActive = true,
+                IsSystem = true,
+                ThemeDataJson = escapedEmptyJson,
+            }
+        );
+        await harness.SeedContext.SaveChangesAsync();
+        harness.SeedContext.ChangeTracker.Clear();
+
+        var caller = FakeCurrentUser
+            .Authenticated()
+            .WithId(adminId)
+            .ForTenant(tenantId)
+            .WithPermissions("branding.manage");
+        await using (var pubDb = harness.CreateEnforcedContext(caller))
+        {
+            var pubRes = await new PublishTenantBrandingCommandHandler(
+                new TenantRepository(pubDb),
+                new CustomizationRepository(pubDb),
+                new IdentityUnitOfWork(pubDb),
+                caller,
+                CreateLocalizer()
+            ).Handle(new PublishTenantBrandingCommand(0), CancellationToken.None);
+            pubRes.IsSuccess.Should().BeTrue();
+        }
+
+        using (SeedingScope.Begin())
+        {
+            await IdentityTenantBackfillSeeder.EnsureAsync(
+                harness.SeedContext,
+                NullLogger.Instance,
+                CancellationToken.None
+            );
+        }
+
+        var repairedEscapedTheme = await harness
+            .SeedContext.LoginThemes.IgnoreQueryFilters()
+            .AsNoTracking()
+            .SingleAsync(t => t.Id == emptyThemeId);
+        repairedEscapedTheme.ThemeDataJson.Should().NotContain("customCss");
+        repairedEscapedTheme.ThemeDataJson.Should().NotContain("\\u0043");
+    }
+
+    [Fact]
+    public async Task IdempotencyOuterTransaction_HoldsPresetQuotaLockUntilCommit_AndDefersSecurityPolicyAuditUntilCommit()
+    {
+        // Part 1 (#4933207301 / #60cc86e7): Security policy immediate audit must NOT execute if outer IdempotencyBehavior tx rolls back,
+        // and MUST execute after outer IdempotencyBehavior tx commits cleanly.
+        await using var conn = new SqliteConnection("DataSource=:memory:");
+        await conn.OpenAsync();
+        var tenantId = Guid.NewGuid();
+        var adminId = Guid.NewGuid();
+        var caller = FakeCurrentUser
+            .Authenticated()
+            .WithId(adminId)
+            .ForTenant(tenantId)
+            .WithPermissions("tenant_security_policy.update", "tenant_settings.update");
+
+        var failReceiptInterceptor = new FailReceiptSaveChangesInterceptor { ShouldFail = true };
+        var schemaOptions = new DbContextOptionsBuilder<SqlServerIdentityDbContext>()
+            .UseSqlite(conn)
+            .Options;
+        await using (
+            var seedDb = new SqlServerIdentityDbContext(
+                schemaOptions,
+                new DatabaseOptions { Provider = "Sqlite" },
+                FakeCurrentUser.SystemProtectedAdmin().WithId(Guid.NewGuid())
+            )
+        )
+        {
+            await seedDb.Database.EnsureCreatedAsync();
+            seedDb.Tenants.Add(
+                new Tenant
+                {
+                    Id = tenantId,
+                    Name = "Idem Tx Club",
+                    Code = "ITC",
+                    IsActive = true,
+                    Settings = new TenantSettings
+                    {
+                        TenantId = tenantId,
+                        PasswordMinLength = 8,
+                        DashboardThemeJson = """{"colorTheme":"blue"}""",
+                    },
+                }
+            );
+            seedDb.Admins.Add(
+                new Admin
+                {
+                    Id = adminId,
+                    TenantId = tenantId,
+                    Username = "itc_admin",
+                    Email = "itc@test.local",
+                    PasswordHash = "H",
+                    IsActive = true,
+                }
+            );
+            await seedDb.SaveChangesAsync();
+        }
+
+        var auditService = Substitute.For<IAuditService>();
+        auditService
+            .WriteCommittedEntityChangeAsync(Arg.Any<AuditLog>(), Arg.Any<CancellationToken>())
+            .Returns(Task.CompletedTask);
+
+        static async Task<Result> RunPolicyThroughIdempotencyAsync(
+            SqliteConnection sharedConn,
+            ICurrentUser user,
+            IAuditService audit,
+            string key,
+            int targetMinLength,
+            IInterceptor? receiptInterceptor
+        )
+        {
+            var optsBuilder = new DbContextOptionsBuilder<SqlServerIdentityDbContext>().UseSqlite(
+                sharedConn
+            );
+            if (receiptInterceptor is not null)
+            {
+                optsBuilder.AddInterceptors(receiptInterceptor);
+            }
+
+            await using var txDb = new SqlServerIdentityDbContext(
+                optsBuilder.Options,
+                new DatabaseOptions { Provider = "Sqlite" },
+                user
+            );
+            var services = new ServiceCollection();
+            services.AddSingleton(txDb);
+            services.AddSingleton<IdentityDbContext>(txDb);
+            services.AddModuleReceiptContext<SqlServerIdentityDbContext>("Identity");
+            services.AddScoped<IModuleDbContextResolver, ModuleDbContextResolver>();
+            services.AddSingleton(user);
+            services.AddSingleton<IRlsElevationScope>(new RlsElevationScope());
+            services.AddSingleton<IIdempotencyContext>(new IdempotencyContext());
+            services.AddSingleton<IHttpContextAccessor>(new HttpContextAccessor());
+            services.AddSingleton<ICacheService>(new ConfigurableTestCacheService());
+            services.AddLogging();
+
+            await using var sp = services.BuildServiceProvider();
+            var behavior = new IdempotencyBehavior<
+                UpdateCurrentTenantSecurityPolicyCommand,
+                Result
+            >(
+                sp,
+                NullLogger<
+                    IdempotencyBehavior<UpdateCurrentTenantSecurityPolicyCommand, Result>
+                >.Instance
+            );
+
+            var currentRv = (
+                await txDb
+                    .TenantSettings.AsNoTracking()
+                    .SingleAsync(s => s.TenantId == user.TenantId)
+            ).RowVersion;
+            var cmd = new UpdateCurrentTenantSecurityPolicyCommand(
+                PasswordMinLength: targetMinLength,
+                RowVersion: currentRv
+            )
+            {
+                IdempotencyKey = key,
+            };
+
+            var handler = new UpdateCurrentTenantSecurityPolicyCommandHandler(
+                new TenantRepository(txDb),
+                user,
+                new IdentityUnitOfWork(txDb),
+                CreateLocalizer(),
+                auditService: audit,
+                customizationRepository: new CustomizationRepository(txDb),
+                rlsElevation: new RlsElevationScope()
+            );
+
+            return await behavior.Handle(
+                cmd,
+                () => handler.Handle(cmd, CancellationToken.None),
+                CancellationToken.None
+            );
+        }
+
+        // Force failure right before outer tx CommitAsync -> rollback MUST suppress immediate audit & outbox
+        var rollbackAct = async () =>
+            await RunPolicyThroughIdempotencyAsync(
+                conn,
+                caller,
+                auditService,
+                "policy-rollback-key",
+                14,
+                failReceiptInterceptor
+            );
+        await rollbackAct.Should().ThrowAsync<InvalidOperationException>();
+
+        await auditService
+            .DidNotReceive()
+            .WriteCommittedEntityChangeAsync(Arg.Any<AuditLog>(), Arg.Any<CancellationToken>());
+
+        await using (
+            var checkDb = new SqlServerIdentityDbContext(
+                schemaOptions,
+                new DatabaseOptions { Provider = "Sqlite" },
+                caller
+            )
+        )
+        {
+            var settingsAfterRollback = await checkDb
+                .TenantSettings.AsNoTracking()
+                .SingleAsync(s => s.TenantId == tenantId);
+            settingsAfterRollback.PasswordMinLength.Should().Be(8);
+            var outboxAfterRollback = await checkDb
+                .Set<OutboxMessage>()
+                .AsNoTracking()
+                .CountAsync();
+            outboxAfterRollback.Should().Be(0);
+        }
+
+        // Clean retry commits -> policy + outbox persist AND immediate audit runs strictly after commit
+        failReceiptInterceptor.ShouldFail = false;
+        var commitRes = await RunPolicyThroughIdempotencyAsync(
+            conn,
+            caller,
+            auditService,
+            "policy-commit-key",
+            14,
+            receiptInterceptor: null
+        );
+        commitRes.IsSuccess.Should().BeTrue();
+        await auditService
+            .Received(1)
+            .WriteCommittedEntityChangeAsync(
+                Arg.Is<AuditLog>(a => a.TenantId == tenantId && a.IsSuccess),
+                Arg.Any<CancellationToken>()
+            );
+
+        // Part 2 (#4933207290 / #2811729a): SaveDashboardPreset must retain its distributed quota lock until outer IdempotencyBehavior tx commits
+        var distLock = new InMemoryDistributedLock(NullLogger<InMemoryDistributedLock>.Instance);
+        var commitPauseInterceptor = new PauseModifiedReceiptSaveChangesInterceptor();
+
+        var fc = Substitute.For<IFeatureChecker>();
+        fc.IsEnabledAsync(
+                tenantId,
+                "Identity.DashboardBuilder.Presets.Enabled",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
+        fc.GetLimitAsync(
+                tenantId,
+                "Identity.DashboardBuilder.Presets.MaxSaved",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(1);
+
+        var txDb1Options = new DbContextOptionsBuilder<SqlServerIdentityDbContext>()
+            .UseSqlite(conn)
+            .AddInterceptors(commitPauseInterceptor)
+            .Options;
+        await using (
+            var txDb1 = new SqlServerIdentityDbContext(
+                txDb1Options,
+                new DatabaseOptions { Provider = "Sqlite" },
+                caller
+            )
+        )
+        {
+            var services1 = new ServiceCollection();
+            services1.AddSingleton(txDb1);
+            services1.AddModuleReceiptContext<SqlServerIdentityDbContext>("Identity");
+            services1.AddScoped<IModuleDbContextResolver, ModuleDbContextResolver>();
+            services1.AddSingleton(caller);
+            services1.AddSingleton<IRlsElevationScope>(new RlsElevationScope());
+            services1.AddSingleton<IIdempotencyContext>(new IdempotencyContext());
+            services1.AddSingleton<IHttpContextAccessor>(new HttpContextAccessor());
+            services1.AddSingleton<ICacheService>(new ConfigurableTestCacheService());
+            services1.AddLogging();
+            await using var sp1 = services1.BuildServiceProvider();
+
+            var presetBehavior1 = new IdempotencyBehavior<
+                SaveDashboardPresetCommand,
+                Result<string>
+            >(
+                sp1,
+                NullLogger<IdempotencyBehavior<SaveDashboardPresetCommand, Result<string>>>.Instance
+            );
+            var presetCmd1 = new SaveDashboardPresetCommand("First Preset")
+            {
+                IdempotencyKey = "preset-key-1",
+            };
+            var presetHandler1 = new SaveDashboardPresetCommandHandler(
+                new CustomizationRepository(txDb1),
+                new TenantRepository(txDb1),
+                CreatePassthroughEncryption(),
+                new IdentityUnitOfWork(txDb1),
+                caller,
+                CreateLocalizer(),
+                fc,
+                distLock
+            );
+
+            var firstPresetTask = presetBehavior1.Handle(
+                presetCmd1,
+                () => presetHandler1.Handle(presetCmd1, CancellationToken.None),
+                CancellationToken.None
+            );
+
+            // Handler has returned and SaveChangesAsync ran, but IdempotencyBehavior has NOT committed tx1 yet
+            using var safetyCts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            var reachedPause = await Task.WhenAny(
+                commitPauseInterceptor.PausedBeforeCommit,
+                firstPresetTask
+            );
+            if (reachedPause == firstPresetTask)
+            {
+                var earlyRes = await firstPresetTask;
+                throw new InvalidOperationException(
+                    $"Expected commit pause before early completion (IsSuccess={earlyRes.IsSuccess}, Error={earlyRes.Error?.Code}:{earlyRes.Error?.Message})."
+                );
+            }
+
+            await commitPauseInterceptor.PausedBeforeCommit.WaitAsync(safetyCts.Token);
+
+            var lockResource = $"dashboard-preset:quota-lock:{tenantId:N}";
+            var probeLease = await distLock.TryAcquireAsync(
+                lockResource,
+                TimeSpan.FromSeconds(5),
+                CancellationToken.None
+            );
+            probeLease
+                .Should()
+                .BeNull("quota lease must remain held until outer transaction commits");
+
+            await using var db2 = new SqlServerIdentityDbContext(
+                schemaOptions,
+                new DatabaseOptions { Provider = "Sqlite" },
+                caller
+            );
+            var secondHandler = new SaveDashboardPresetCommandHandler(
+                new CustomizationRepository(db2),
+                new TenantRepository(db2),
+                CreatePassthroughEncryption(),
+                new IdentityUnitOfWork(db2),
+                caller,
+                CreateLocalizer(),
+                fc,
+                distLock
+            );
+            var secondPresetTask = secondHandler.Handle(
+                new SaveDashboardPresetCommand("Second Preset"),
+                CancellationToken.None
+            );
+            await Task.Delay(35);
+            secondPresetTask.IsCompleted.Should().BeFalse();
+
+            commitPauseInterceptor.ReleaseCommit();
+            var res1 = await firstPresetTask.WaitAsync(safetyCts.Token);
+            var res2 = await secondPresetTask.WaitAsync(safetyCts.Token);
+            res1.IsSuccess.Should().BeTrue();
+            res2.IsFailure.Should().BeTrue();
+            res2.Error.Code.Should().Be(ErrorCodes.QuotaExceeded);
+        }
+
+        // Lock must now be cleanly released after outer commit completes
+        var releasedLease = await distLock.TryAcquireAsync(
+            $"dashboard-preset:quota-lock:{tenantId:N}",
+            TimeSpan.FromSeconds(5),
+            CancellationToken.None
+        );
+        releasedLease.Should().NotBeNull();
+        if (releasedLease is not null)
+        {
+            await releasedLease.DisposeAsync();
+        }
+    }
+
+    private sealed class FixedTimeProvider(DateTimeOffset utcNow) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => utcNow;
+    }
+
+    private sealed class ConfigurableTestCacheService(Func<string, Task>? onSetAsync = null)
+        : ICacheService
+    {
+        private readonly ConcurrentDictionary<string, object> _store = new(StringComparer.Ordinal);
+
+        public Task<T?> GetAsync<T>(string key, CancellationToken ct = default)
+            where T : class =>
+            Task.FromResult(_store.TryGetValue(key, out var val) && val is T typed ? typed : null);
+
+        public async Task SetAsync<T>(
+            string key,
+            T value,
+            TimeSpan? expiration = null,
+            CancellationToken ct = default
+        )
+            where T : class
+        {
+            if (onSetAsync is not null)
+            {
+                await onSetAsync(key);
+            }
+
+            _store[key] = value;
+        }
+
+        public Task<bool> TryAddAsync<T>(
+            string key,
+            T value,
+            TimeSpan? expiration = null,
+            CancellationToken ct = default
+        )
+            where T : class => Task.FromResult(_store.TryAdd(key, value));
+
+        public Task<long> SetMaxAsync(
+            string key,
+            long value,
+            TimeSpan? expiration = null,
+            CancellationToken ct = default
+        ) => Task.FromResult(value);
+
+        public Task<long?> GetLongAsync(string key, CancellationToken ct = default) =>
+            Task.FromResult<long?>(null);
+
+        public Task RemoveAsync(string key, CancellationToken ct = default)
+        {
+            _store.TryRemove(key, out _);
+            return Task.CompletedTask;
+        }
+
+        public Task RemoveByPrefixAsync(string prefix, CancellationToken ct = default) =>
+            Task.CompletedTask;
+
+        public Task<T> GetOrCreateAsync<T>(
+            string key,
+            Func<Task<T>> factory,
+            TimeSpan? expiration = null,
+            CancellationToken ct = default
+        )
+            where T : class => factory();
+
+        public Task<bool> ExistsAsync(string key, CancellationToken ct = default) =>
+            Task.FromResult(_store.ContainsKey(key));
+    }
+
+    private sealed class FailReceiptSaveChangesInterceptor : SaveChangesInterceptor
+    {
+        public bool ShouldFail { get; set; }
+
+        public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData,
+            InterceptionResult<int> result,
+            CancellationToken cancellationToken = default
+        )
+        {
+            if (
+                ShouldFail
+                && eventData.Context is not null
+                && eventData
+                    .Context.ChangeTracker.Entries<ModuleIdempotencyReceipt>()
+                    .Any(e => e.State is EntityState.Added or EntityState.Modified)
+            )
+            {
+                throw new InvalidOperationException(
+                    "Simulated receipt persistence failure triggering outer tx rollback."
+                );
+            }
+
+            return base.SavingChangesAsync(eventData, result, cancellationToken);
+        }
+    }
+
+    private sealed class PauseModifiedReceiptSaveChangesInterceptor : SaveChangesInterceptor
+    {
+        private readonly TaskCompletionSource _paused = new(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
+        private readonly TaskCompletionSource _release = new(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
+
+        public Task PausedBeforeCommit => _paused.Task;
+
+        public void ReleaseCommit() => _release.TrySetResult();
+
+        public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData,
+            InterceptionResult<int> result,
+            CancellationToken cancellationToken = default
+        )
+        {
+            if (
+                eventData.Context is not null
+                && eventData
+                    .Context.ChangeTracker.Entries<ModuleIdempotencyReceipt>()
+                    .Any(e => e.State == EntityState.Modified)
+            )
+            {
+                _paused.TrySetResult();
+                await _release.Task.WaitAsync(cancellationToken);
+            }
+
+            return await base.SavingChangesAsync(eventData, result, cancellationToken);
         }
     }
 }

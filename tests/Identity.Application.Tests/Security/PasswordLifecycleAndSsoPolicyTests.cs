@@ -240,7 +240,11 @@ public sealed class PasswordLifecycleAndSsoPolicyTests
             Code = "ACME",
             Name = "Acme Club",
             IsActive = true,
-            Settings = new TenantSettings { TenantId = tenantId },
+            Settings = new TenantSettings
+            {
+                TenantId = tenantId,
+                AllowOwnerBreakGlassLocalLogin = false,
+            },
         };
         var tenantRepo = Substitute.For<ITenantRepository>();
         tenantRepo.GetByIdWithSettingsAsync(tenantId, Arg.Any<CancellationToken>()).Returns(tenant);
@@ -336,6 +340,7 @@ public sealed class PasswordLifecycleAndSsoPolicyTests
         );
         allowed.IsSuccess.Should().BeTrue();
         tenant.Settings!.AuthenticationMode.Should().Be(TenantAuthenticationMode.SsoOnly);
+        tenant.Settings!.AllowOwnerBreakGlassLocalLogin.Should().BeTrue();
     }
 
     [Fact]

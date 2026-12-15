@@ -206,6 +206,71 @@ public sealed class CustomizationAndSecurityPolicyContainmentTests
         staleResult.Error.Code.Should().Be(ErrorCodes.ConcurrencyConflict);
         tenant.Settings.PasswordMinLength.Should().Be(10);
 
+        var currentValidator = new UpdateCurrentTenantSecurityPolicyCommandValidator();
+        var currentBehavior = new Core.Application.Behaviors.ValidationBehavior<
+            UpdateCurrentTenantSecurityPolicyCommand,
+            Result
+        >([currentValidator]);
+        foreach (var missingRv in new byte[]?[] { null, [] })
+        {
+            var pipelineMissing = await currentBehavior.Handle(
+                new UpdateCurrentTenantSecurityPolicyCommand(
+                    PasswordMinLength: 16,
+                    RowVersion: missingRv
+                ),
+                () =>
+                    currentHandler.Handle(
+                        new UpdateCurrentTenantSecurityPolicyCommand(
+                            PasswordMinLength: 16,
+                            RowVersion: missingRv
+                        ),
+                        CancellationToken.None
+                    ),
+                CancellationToken.None
+            );
+            pipelineMissing.IsFailure.Should().BeTrue();
+            pipelineMissing.Error.Type.Should().Be(ErrorType.Conflict);
+            pipelineMissing.Error.Code.Should().Be(ErrorCodes.ConcurrencyConflict);
+        }
+
+        var pipelineStale = await currentBehavior.Handle(
+            new UpdateCurrentTenantSecurityPolicyCommand(
+                PasswordMinLength: 16,
+                RowVersion: staleRowVersion
+            ),
+            () =>
+                currentHandler.Handle(
+                    new UpdateCurrentTenantSecurityPolicyCommand(
+                        PasswordMinLength: 16,
+                        RowVersion: staleRowVersion
+                    ),
+                    CancellationToken.None
+                ),
+            CancellationToken.None
+        );
+        pipelineStale.IsFailure.Should().BeTrue();
+        pipelineStale.Error.Type.Should().Be(ErrorType.Conflict);
+        pipelineStale.Error.Code.Should().Be(ErrorCodes.ConcurrencyConflict);
+
+        var pipelineSuccess = await currentBehavior.Handle(
+            new UpdateCurrentTenantSecurityPolicyCommand(
+                PasswordMinLength: 16,
+                RowVersion: currentRowVersion
+            ),
+            () =>
+                currentHandler.Handle(
+                    new UpdateCurrentTenantSecurityPolicyCommand(
+                        PasswordMinLength: 16,
+                        RowVersion: currentRowVersion
+                    ),
+                    CancellationToken.None
+                ),
+            CancellationToken.None
+        );
+        pipelineSuccess.IsSuccess.Should().BeTrue();
+        currentRowVersion = tenant.Settings.RowVersion!;
+        tenant.Settings.PasswordMinLength.Should().Be(16);
+
         var successResult = await currentHandler.Handle(
             new UpdateCurrentTenantSecurityPolicyCommand(
                 PasswordMinLength: 16,
@@ -255,6 +320,75 @@ public sealed class CustomizationAndSecurityPolicyContainmentTests
         );
         drillStale.IsFailure.Should().BeTrue();
         drillStale.Error.Type.Should().Be(ErrorType.Conflict);
+
+        var targetedBehavior = new Core.Application.Behaviors.ValidationBehavior<
+            UpdateTenantSecurityPolicyCommand,
+            Result
+        >([new UpdateTenantSecurityPolicyCommandValidator()]);
+        foreach (var badRv in new byte[]?[] { null, [], initialVersion })
+        {
+            var pipelineRefused = await targetedBehavior.Handle(
+                new UpdateTenantSecurityPolicyCommand(
+                    tenantId,
+                    LoginLockoutThreshold: 3,
+                    RowVersion: badRv
+                ),
+                () =>
+                    drillHandler.Handle(
+                        new UpdateTenantSecurityPolicyCommand(
+                            tenantId,
+                            LoginLockoutThreshold: 3,
+                            RowVersion: badRv
+                        ),
+                        CancellationToken.None
+                    ),
+                CancellationToken.None
+            );
+            pipelineRefused.IsFailure.Should().BeTrue();
+            pipelineRefused.Error.Type.Should().Be(ErrorType.Conflict);
+            pipelineRefused.Error.Code.Should().Be(ErrorCodes.ConcurrencyConflict);
+        }
+
+        // Policy value range validation still applies cleanly when RowVersion passes/runs through pipeline
+        var invalidPolicyVal = await targetedBehavior.Handle(
+            new UpdateTenantSecurityPolicyCommand(
+                tenantId,
+                PasswordMinLength: 4,
+                RowVersion: tenant.Settings.RowVersion
+            ),
+            () =>
+                drillHandler.Handle(
+                    new UpdateTenantSecurityPolicyCommand(
+                        tenantId,
+                        PasswordMinLength: 4,
+                        RowVersion: tenant.Settings.RowVersion
+                    ),
+                    CancellationToken.None
+                ),
+            CancellationToken.None
+        );
+        invalidPolicyVal.IsFailure.Should().BeTrue();
+        invalidPolicyVal.Error.Type.Should().Be(ErrorType.Validation);
+
+        var targetedPipelineOk = await targetedBehavior.Handle(
+            new UpdateTenantSecurityPolicyCommand(
+                tenantId,
+                LoginLockoutThreshold: 4,
+                RowVersion: tenant.Settings.RowVersion
+            ),
+            () =>
+                drillHandler.Handle(
+                    new UpdateTenantSecurityPolicyCommand(
+                        tenantId,
+                        LoginLockoutThreshold: 4,
+                        RowVersion: tenant.Settings.RowVersion
+                    ),
+                    CancellationToken.None
+                ),
+            CancellationToken.None
+        );
+        targetedPipelineOk.IsSuccess.Should().BeTrue();
+        tenant.Settings.LoginLockoutThreshold.Should().Be(4);
     }
 
     [Fact]
@@ -430,6 +564,8 @@ public sealed class CustomizationAndSecurityPolicyContainmentTests
     [InlineData("""{"primaryColor":"#fff; } body { color: red"}""")]
     [InlineData("""{"tokens":{"color.surface":"#fff; } body { color: red"}}""")]
     [InlineData("""{"tokens":{"radius.card":"12px; background:red"}}""")]
+    [InlineData("""{"logoUrl":"data:text/html;base64,SGVsbG8="}""")]
+    [InlineData("""{"iconUrl":"data:image/svg+xml;charset=utf-8,hello"}""")]
     [InlineData("""{"logoUrl":"data:text\\/html,<script>alert(1)</script>"}""")]
     [InlineData("""{"iconUrl":"data:image\\/svg\\+xml,<svg/>"}""")]
     [InlineData("""{"tokens":{"font.heading":"Evil External Font"}}""")]
@@ -1396,5 +1532,37 @@ public sealed class CustomizationAndSecurityPolicyContainmentTests
         tenantPolicyRefused.IsFailure.Should().BeTrue();
         tenantPolicyRefused.Error.Code.Should().Be("Identity.SecurityPolicyMutationForbidden");
         tenantPolicyRefused.Error.Type.Should().Be(ErrorType.Forbidden);
+
+        // #4933207314: Mixed security policy + invalid branding/quota/URL payload STILL returns 403 policy redirect (not 422)
+        var mixedCurrentCmd = new UpdateCurrentTenantSettingsCommand(
+            PrimaryColor: "red",
+            LogoUrl: "http://insecure.example.com/logo.png",
+            AuditRetentionDays: 1,
+            PasswordExpiryDays: 30
+        );
+        var mixedCurrentRes = await currentBehavior.Handle(
+            mixedCurrentCmd,
+            () => currentHandler.Handle(mixedCurrentCmd, CancellationToken.None),
+            CancellationToken.None
+        );
+        mixedCurrentRes.IsFailure.Should().BeTrue();
+        mixedCurrentRes.Error.Code.Should().Be("Identity.SecurityPolicyMutationForbidden");
+        mixedCurrentRes.Error.Type.Should().Be(ErrorType.Forbidden);
+
+        var mixedTenantCmd = new UpdateTenantSettingsCommand(
+            idEnc.Encrypt(tenantId),
+            PrimaryColor: "red",
+            LogoUrl: "http://insecure.example.com/logo.png",
+            AuditRetentionDays: 1,
+            PasswordExpiryDays: 30
+        );
+        var mixedTenantRes = await tenantBehavior.Handle(
+            mixedTenantCmd,
+            () => tenantHandler.Handle(mixedTenantCmd, CancellationToken.None),
+            CancellationToken.None
+        );
+        mixedTenantRes.IsFailure.Should().BeTrue();
+        mixedTenantRes.Error.Code.Should().Be("Identity.SecurityPolicyMutationForbidden");
+        mixedTenantRes.Error.Type.Should().Be(ErrorType.Forbidden);
     }
 }
