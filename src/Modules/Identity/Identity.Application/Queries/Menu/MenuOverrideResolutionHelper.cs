@@ -69,20 +69,25 @@ internal static class MenuOverrideResolutionHelper
             }
         );
 
-        if (HasAnyCycle(BuildParentMap(baseParentById, simulatedOverrides)))
+        if (HasCycleFromNode(BuildParentMap(baseParentById, simulatedOverrides), menuItemId))
         {
             return true;
         }
 
         if (scope == MenuOverrideScope.Tenant && tenantId.HasValue)
         {
-            var tenantOverrides = simulatedOverrides
+            var beforeTenantOverrides = rawOverrides
+                .Where(o => o.Scope == MenuOverrideScope.Tenant)
+                .ToList();
+            var afterTenantOverrides = simulatedOverrides
                 .Where(o => o.Scope == MenuOverrideScope.Tenant)
                 .ToList();
             return await WouldAffectAnyTenantUserAsync(
                 baseParentById,
                 overrideRepository,
-                tenantOverrides,
+                beforeTenantOverrides,
+                afterTenantOverrides,
+                menuItemId,
                 tenantId.Value,
                 ct
             );
@@ -92,9 +97,10 @@ internal static class MenuOverrideResolutionHelper
     }
 
     /// <summary>
-    /// Validates whether deleting an existing menu override would expose a parent cycle in the
-    /// caller's effective hierarchy or (for organization-wide tenant overrides) any tenant user's
-    /// effective personal hierarchy.
+    /// Validates whether deleting an existing menu override would expose a parent cycle involving
+    /// the deleted item's ancestry in the caller's effective hierarchy or (for organization-wide
+    /// tenant overrides) any tenant user's effective personal hierarchy, while permitting
+    /// incremental repair when unrelated pre-existing cycles exist elsewhere.
     /// </summary>
     public static async Task<bool> WouldCreateParentCycleOnDeleteAsync(
         IMenuItemRepository? menuItemRepository,
@@ -115,20 +121,26 @@ internal static class MenuOverrideResolutionHelper
         ) ?? [];
 
         var remainingOverrides = rawOverrides.Where(o => o.Id != existing.Id).ToList();
-        if (HasAnyCycle(BuildParentMap(baseParentById, remainingOverrides)))
+        var afterParentMap = BuildParentMap(baseParentById, remainingOverrides);
+        if (HasCycleFromNode(afterParentMap, existing.MenuItemId))
         {
             return true;
         }
 
         if (existing.Scope == MenuOverrideScope.Tenant && existing.TenantId.HasValue)
         {
-            var tenantOverrides = remainingOverrides
+            var beforeTenantOverrides = rawOverrides
+                .Where(o => o.Scope == MenuOverrideScope.Tenant)
+                .ToList();
+            var afterTenantOverrides = remainingOverrides
                 .Where(o => o.Scope == MenuOverrideScope.Tenant)
                 .ToList();
             return await WouldAffectAnyTenantUserAsync(
                 baseParentById,
                 overrideRepository,
-                tenantOverrides,
+                beforeTenantOverrides,
+                afterTenantOverrides,
+                existing.MenuItemId,
                 existing.TenantId.Value,
                 ct
             );
@@ -140,7 +152,9 @@ internal static class MenuOverrideResolutionHelper
     private static async Task<bool> WouldAffectAnyTenantUserAsync(
         IReadOnlyDictionary<Guid, Guid?> baseParentById,
         ITenantMenuOverrideRepository overrideRepository,
-        IReadOnlyList<TenantMenuOverride> tenantOverrides,
+        IReadOnlyList<TenantMenuOverride> beforeTenantOverrides,
+        IReadOnlyList<TenantMenuOverride> afterTenantOverrides,
+        Guid targetMenuItemId,
         Guid tenantId,
         CancellationToken ct
     )
@@ -155,7 +169,18 @@ internal static class MenuOverrideResolutionHelper
                 .GroupBy(o => o.AdminId!.Value)
         )
         {
-            if (HasAnyCycle(BuildParentMap(baseParentById, tenantOverrides.Concat(adminGroup))))
+            var userList = adminGroup.ToList();
+            var beforeMap = BuildParentMap(baseParentById, beforeTenantOverrides.Concat(userList));
+            var afterMap = BuildParentMap(baseParentById, afterTenantOverrides.Concat(userList));
+
+            beforeMap.TryGetValue(targetMenuItemId, out var beforeParent);
+            afterMap.TryGetValue(targetMenuItemId, out var afterParent);
+            if (beforeParent == afterParent)
+            {
+                continue;
+            }
+
+            if (HasCycleFromNode(afterMap, targetMenuItemId))
             {
                 return true;
             }
@@ -201,43 +226,21 @@ internal static class MenuOverrideResolutionHelper
         return parentMap;
     }
 
-    internal static bool HasAnyCycle(IReadOnlyDictionary<Guid, Guid?> parentMap)
+    internal static bool HasCycleFromNode(
+        IReadOnlyDictionary<Guid, Guid?> parentMap,
+        Guid startMenuItemId
+    )
     {
-        // Iterative 3-color DFS (0 = unvisited, 1 = visiting, 2 = verified acyclic)
-        // supports arbitrarily deep acyclic hierarchies without artificial depth caps.
-        var state = new Dictionary<Guid, int>(parentMap.Count);
-        foreach (var startId in parentMap.Keys)
+        var visited = new HashSet<Guid>();
+        Guid? cursor = startMenuItemId;
+        while (cursor.HasValue && cursor.Value != Guid.Empty)
         {
-            if (state.GetValueOrDefault(startId) != 0)
+            if (!visited.Add(cursor.Value))
             {
-                continue;
+                return true;
             }
 
-            var path = new List<Guid>();
-            Guid? cursor = startId;
-            while (cursor.HasValue && cursor.Value != Guid.Empty)
-            {
-                var current = cursor.Value;
-                var currentState = state.GetValueOrDefault(current);
-                if (currentState == 1)
-                {
-                    return true;
-                }
-
-                if (currentState == 2)
-                {
-                    break;
-                }
-
-                state[current] = 1;
-                path.Add(current);
-                cursor = parentMap.TryGetValue(current, out var nextParent) ? nextParent : null;
-            }
-
-            foreach (var node in path)
-            {
-                state[node] = 2;
-            }
+            cursor = parentMap.TryGetValue(cursor.Value, out var nextParent) ? nextParent : null;
         }
 
         return false;

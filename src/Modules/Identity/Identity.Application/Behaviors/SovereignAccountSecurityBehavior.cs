@@ -92,7 +92,24 @@ public sealed class SovereignAccountSecurityBehavior<TRequest, TResponse>
             );
         }
 
-        if (requiresStrictSudo && sudoCmd is not null)
+        // General tenant settings endpoints reject deprecated security-policy mutations with
+        // Identity.SecurityPolicyMutationForbidden after route/target authorization; avoid demanding
+        // Sudo first for a policy mutation those endpoints refuse to perform.
+        var deferSudoToGeneralSettingsPolicyFence =
+            (
+                request is Commands.Tenant.UpdateCurrentTenantSettingsCommand currentSettingsCmd
+                && Commands.Tenant.TenantSecurityPolicyMutationHelper.HasSecurityPolicyMutation(
+                    currentSettingsCmd
+                )
+            )
+            || (
+                request is Commands.Tenant.UpdateTenantSettingsCommand targetSettingsCmd
+                && Commands.Tenant.TenantSecurityPolicyMutationHelper.HasSecurityPolicyMutation(
+                    targetSettingsCmd
+                )
+            );
+
+        if (requiresStrictSudo && sudoCmd is not null && !deferSudoToGeneralSettingsPolicyFence)
         {
             var outcome = await _sudoService.ValidateCurrentSessionElevationAsync(
                 adminId,

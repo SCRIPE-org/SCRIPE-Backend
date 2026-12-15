@@ -46,12 +46,12 @@ public sealed class UpdateSystemSettingsCommandValidator
             .When(v => v.DefaultLoginSubtitle != null);
         RuleFor(v => v.DefaultPrimaryColor)
             .MaximumLength(20)
-            .Matches(@"^#[0-9a-fA-F]{6}$")
+            .Matches(@"\A#[0-9a-fA-F]{6}\z")
             .WithMessage("DefaultPrimaryColor must be a valid hex color (#RRGGBB).")
             .When(v => !string.IsNullOrEmpty(v.DefaultPrimaryColor));
         RuleFor(v => v.DefaultSecondaryColor)
             .MaximumLength(20)
-            .Matches(@"^#[0-9a-fA-F]{6}$")
+            .Matches(@"\A#[0-9a-fA-F]{6}\z")
             .WithMessage("DefaultSecondaryColor must be a valid hex color (#RRGGBB).")
             .When(v => !string.IsNullOrEmpty(v.DefaultSecondaryColor));
         RuleFor(v => v.DefaultTermsOfServiceUrl)

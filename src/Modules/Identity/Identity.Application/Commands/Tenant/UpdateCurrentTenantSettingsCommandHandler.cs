@@ -55,14 +55,6 @@ public sealed partial class UpdateCurrentTenantSettingsCommandHandler
         CancellationToken ct
     )
     {
-        if (TenantSecurityPolicyMutationHelper.HasSecurityPolicyMutation(request))
-        {
-            return Error.Forbidden(
-                "Identity.SecurityPolicyMutationForbidden",
-                "Security policy settings cannot be modified through branding/customization settings. Use the dedicated security policy endpoint (requires tenant_security_policy.update)."
-            );
-        }
-
         var tenantId = _currentUser.TenantId;
         if (!tenantId.HasValue)
         {
@@ -75,8 +67,24 @@ public sealed partial class UpdateCurrentTenantSettingsCommandHandler
                 return AccountScopePolicyHelper.Forbidden(_l);
             }
 
+            if (TenantSecurityPolicyMutationHelper.HasSecurityPolicyMutation(request))
+            {
+                return Error.Forbidden(
+                    "Identity.SecurityPolicyMutationForbidden",
+                    "Security policy settings cannot be modified through branding/customization settings. Use the dedicated security policy endpoint (requires tenant_security_policy.update)."
+                );
+            }
+
             // System admin → route saves to system settings
             return await HandleSystemSettingsUpdate(request, ct);
+        }
+
+        if (TenantSecurityPolicyMutationHelper.HasSecurityPolicyMutation(request))
+        {
+            return Error.Forbidden(
+                "Identity.SecurityPolicyMutationForbidden",
+                "Security policy settings cannot be modified through branding/customization settings. Use the dedicated security policy endpoint (requires tenant_security_policy.update)."
+            );
         }
 
         // Fetch tenant with settings

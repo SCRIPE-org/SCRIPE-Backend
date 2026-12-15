@@ -198,9 +198,10 @@ public static partial class DashboardThemeJsonValidator
                     var strValue = prop.Value.GetString();
                     if (strValue != null && strValue.Length > MaxStringValueLength)
                     {
-                        errors.Add(
-                            $"Value too long for \"{prop.Name}\": {strValue.Length} chars (max {MaxStringValueLength})"
-                        );
+                        var lenMsg =
+                            $"Value too long for \"{prop.Name}\": {strValue.Length} chars (max {MaxStringValueLength})";
+                        errors.Add(lenMsg);
+                        rejectUnsafeErrors ??= lenMsg;
                         continue;
                     }
 

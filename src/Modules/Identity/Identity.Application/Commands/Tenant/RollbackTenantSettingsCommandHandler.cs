@@ -82,10 +82,33 @@ public sealed class RollbackTenantSettingsCommandHandler
                 "Dashboard preset application entries cannot be rolled back onto login branding."
             );
 
+        string? sanitizedPreviousBranding = null;
+        if (auditEntry.PreviousValueJson is not null)
+        {
+            var normalizedPrevious = Validation.BrandingJsonSanitizer.StripEmptyLegacyCustomCss(
+                auditEntry.PreviousValueJson
+            );
+            var validationRes = Validation.BrandingJsonSanitizer.ValidateAndSanitizeObjectJson(
+                normalizedPrevious,
+                nameof(auditEntry.PreviousValueJson),
+                20000
+            );
+            if (!validationRes.IsValid)
+            {
+                return Error.Validation(
+                    ErrorCodes.ValidationFailed,
+                    validationRes.ErrorMessage
+                        ?? "Stored login branding rollback snapshot failed security sanitization."
+                );
+            }
+
+            sanitizedPreviousBranding = validationRes.SanitizedJson;
+        }
+
         // We rollback the LoginBrandingJson to what it was BEFORE the target version change
         // (i.e., restore PreviousValueJson from that snapshot)
         var previousBranding = tenant.Settings.LoginBrandingJson;
-        tenant.Settings.LoginBrandingJson = auditEntry.PreviousValueJson;
+        tenant.Settings.LoginBrandingJson = sanitizedPreviousBranding;
         tenant.Settings.DraftBrandingJson = null;
         tenant.Settings.SettingsVersion++;
 

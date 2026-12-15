@@ -206,7 +206,8 @@ public sealed partial class UpdateAccountDossierCommandHandler
                 Validation.BrandingJsonSanitizer.ValidateAndApplyThemeJson(
                     request.AdminSettingsJson,
                     nameof(request.AdminSettingsJson),
-                    v => admin.AdminSettingsJson = v
+                    v => admin.AdminSettingsJson = v,
+                    maxLength: 10000
                 ) is
                 { } settingsErr
             )

@@ -24,13 +24,13 @@ public sealed class UpdateTenantSettingsCommandValidator
                 RuleFor(v => v.LogoUrl).MaximumLength(500).When(v => v.LogoUrl != null);
                 RuleFor(v => v.PrimaryColor)
                     .MaximumLength(20)
-                    .Matches(@"^#[0-9a-fA-F]{6}$")
+                    .Matches(@"\A#[0-9a-fA-F]{6}\z")
                     .WithMessage("PrimaryColor must be a valid hex color (#RRGGBB).")
                     .When(v => !string.IsNullOrEmpty(v.PrimaryColor));
                 RuleFor(v => v.CompanyName).MaximumLength(200).When(v => v.CompanyName != null);
                 RuleFor(v => v.SecondaryColor)
                     .MaximumLength(20)
-                    .Matches(@"^#[0-9a-fA-F]{6}$")
+                    .Matches(@"\A#[0-9a-fA-F]{6}\z")
                     .WithMessage("SecondaryColor must be a valid hex color (#RRGGBB).")
                     .When(v => !string.IsNullOrEmpty(v.SecondaryColor));
                 RuleFor(v => v.FaviconUrl).MaximumLength(500).When(v => v.FaviconUrl != null);

@@ -10,7 +10,10 @@ namespace Identity.Infrastructure.Persistence.Seeding;
 /// </summary>
 public static partial class RoleAndAdminSeeder
 {
-    internal const string SecurityPolicyRolloutEventType = "Identity.SecurityPolicyRollout";
+    internal const string SecurityPolicyRolloutEventType = Core.Domain
+        .Entities
+        .AuditEventTypes
+        .SecurityPolicyRollout;
 
     /// <summary>
     /// Rollout parity for SCRIPE-805 (F-SEC-001): ensures existing commercial tenants whose Edition

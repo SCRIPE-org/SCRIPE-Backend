@@ -103,7 +103,8 @@ public static partial class BrandingJsonSanitizer
     public static Error? ValidateAndApplyThemeJson(
         string? input,
         string fieldName,
-        Action<string?> assign
+        Action<string?> assign,
+        int maxLength = 20000
     )
     {
         if (input == null)
@@ -111,7 +112,7 @@ public static partial class BrandingJsonSanitizer
             return null;
         }
 
-        var res = DashboardThemeJsonValidator.TryValidateStrict(input, fieldName);
+        var res = DashboardThemeJsonValidator.TryValidateStrict(input, fieldName, maxLength);
         if (!res.IsValid)
         {
             return Error.Validation(

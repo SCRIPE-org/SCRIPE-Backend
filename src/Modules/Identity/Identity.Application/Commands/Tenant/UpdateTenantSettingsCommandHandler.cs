@@ -138,10 +138,13 @@ public sealed partial class UpdateTenantSettingsCommandHandler
             );
         }
 
-        // Quota / audit controls are platform- or ancestor-owned: a tenant principal editing its
-        // OWN tenant may not change them (it would let a tenant raise its own quotas / hide audit).
-        if (
+        // Quota / audit controls are platform- or ancestor-owned: a tenant principal (home claim or
+        // standing TenantMembership acting in the target tenant) may not raise quotas or weaken audit.
+        var isSelfOrMembershipEdit =
             _currentUser.ClaimTenantId == tenantId
+            || (_currentUser.IsMembershipContext && _currentUser.EffectiveTenantId == tenantId);
+        if (
+            isSelfOrMembershipEdit
             && TenantSettingsSelfEditGuard.ChangesPlatformOwnedFields(
                 tenant.Settings,
                 request.MaxAdmins,

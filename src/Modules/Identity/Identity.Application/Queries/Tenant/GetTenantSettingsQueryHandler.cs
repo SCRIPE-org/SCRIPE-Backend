@@ -74,7 +74,7 @@ public sealed class GetTenantSettingsQueryHandler
         }
         var tenantId = tenantIdDecrypted.Value;
 
-        if (!_currentUser.HasPermission("tenants.view") || !_currentUser.CanAccessTenant(tenantId))
+        if (!_currentUser.HasPermission("tenants.view"))
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
         }
@@ -84,9 +84,42 @@ public sealed class GetTenantSettingsQueryHandler
             "tenants.view",
             ct
         );
-        if (accessibleTenantIds != null && !accessibleTenantIds.Contains(tenantId))
+        if (accessibleTenantIds is not null)
         {
-            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
+            if (!accessibleTenantIds.Contains(tenantId))
+            {
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
+            }
+
+            var isDelegatedPlatformPrincipal =
+                !_currentUser.EffectiveTenantId.HasValue && !_currentUser.IsSystemProtectedAdmin;
+            if (!isDelegatedPlatformPrincipal && !_currentUser.CanAccessTenant(tenantId))
+            {
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
+            }
+        }
+        else
+        {
+            var hasAllTenantsGrant =
+                !_currentUser.IsSystemProtectedAdmin
+                && !_currentUser.EffectiveTenantId.HasValue
+                && string.Equals(
+                    await _dataScopeService.GetEffectiveScopeAsync("tenants.view", ct),
+                    DataScope.AllTenants,
+                    StringComparison.OrdinalIgnoreCase
+                );
+            if (
+                !hasAllTenantsGrant
+                && (
+                    (
+                        !_currentUser.IsSystemProtectedAdmin
+                        && !_currentUser.EffectiveTenantId.HasValue
+                    ) || !_currentUser.CanAccessTenant(tenantId)
+                )
+            )
+            {
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
+            }
         }
 
         // Verify tenant exists and load target settings under scoped cross-tenant RLS elevation

@@ -195,12 +195,41 @@ public sealed class UpdateCurrentAdminSettingsCommandHandler
         HashSet<string> allowed;
         try
         {
-            var arr = JsonSerializer.Deserialize<string[]>(allowedAdminSettingsJson);
-            if (arr == null || arr.Length == 0)
+            using var allowDoc = JsonDocument.Parse(allowedAdminSettingsJson);
+            JsonElement arrayElement;
+            if (allowDoc.RootElement.ValueKind == JsonValueKind.Array)
+            {
+                arrayElement = allowDoc.RootElement;
+            }
+            else if (
+                allowDoc.RootElement.ValueKind == JsonValueKind.Object
+                && allowDoc.RootElement.TryGetProperty("allowedPaths", out var legacyPaths)
+                && legacyPaths.ValueKind == JsonValueKind.Array
+            )
+            {
+                arrayElement = legacyPaths;
+            }
+            else
+            {
+                disallowedKey = "*";
+                return false;
+            }
+
+            if (arrayElement.GetArrayLength() == 0)
             {
                 return true;
             }
-            allowed = new HashSet<string>(arr, StringComparer.Ordinal);
+
+            allowed = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var entry in arrayElement.EnumerateArray())
+            {
+                if (entry.ValueKind != JsonValueKind.String || entry.GetString() is not { } path)
+                {
+                    disallowedKey = "*";
+                    return false;
+                }
+                allowed.Add(path);
+            }
         }
         catch
         {

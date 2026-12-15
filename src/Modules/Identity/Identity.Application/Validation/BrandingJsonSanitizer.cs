@@ -70,7 +70,7 @@ public static partial class BrandingJsonSanitizer
     private static partial Regex MySafeIdentifierRegex();
 
     [GeneratedRegex(
-        @"^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$",
+        @"\A#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})\z",
         RegexOptions.Compiled
     )]
     private static partial Regex MyHexColorRegex();

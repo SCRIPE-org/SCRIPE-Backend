@@ -258,6 +258,6 @@ public static partial class DashboardThemeJsonValidator
         }
     }
 
-    [GeneratedRegex(@"^#[0-9a-fA-F]{6}$")]
+    [GeneratedRegex(@"\A#[0-9a-fA-F]{6}\z")]
     private static partial Regex HexColorRegex();
 }
