@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Data.Common;
 using System.Text.Json;
 using AstraFlow.Assertions;
 using Core.Application.Abstractions;
@@ -19,6 +20,7 @@ using Core.Infrastructure.Database;
 using Core.Infrastructure.Locking;
 using Core.Infrastructure.Outbox;
 using Core.Infrastructure.Persistence;
+using Core.Infrastructure.Persistence.Repositories;
 using Core.Infrastructure.RowLevelSecurity;
 using Core.Infrastructure.Services;
 using Identity.Application.Abstractions;
@@ -34,6 +36,7 @@ using Identity.Application.Validation;
 using Identity.Domain.Entities;
 using Identity.Domain.Enums;
 using Identity.Domain.Interfaces;
+using Identity.Infrastructure.BackgroundJobs;
 using Identity.Infrastructure.Persistence;
 using Identity.Infrastructure.Persistence.Repositories;
 using Identity.Infrastructure.Persistence.Seeding;
@@ -41,6 +44,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -892,36 +896,67 @@ public sealed class CustomizationWriteFenceAndHardeningTests
         );
 
         var longName = new string('A', 120) + " Super Long Enterprise Dashboard Preset Name";
-        var firstTask = handler.Handle(
-            new SaveDashboardPresetCommand(longName),
-            CancellationToken.None
+        using var testCts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        Task<Result<string>> firstTask = Task.FromResult(
+            Result.Failure<string>(Error.Problem("UNSET", "Unset"))
         );
-        await commitEntered.Task;
-        committedPresets.Should().BeEmpty();
-
-        var secondTask = handler.Handle(
-            new SaveDashboardPresetCommand(longName),
-            CancellationToken.None
+        Task<Result<string>> secondTask = Task.FromResult(
+            Result.Failure<string>(Error.Problem("UNSET", "Unset"))
         );
-        await Task.Delay(35);
-        Volatile.Read(ref countChecks).Should().Be(1);
-        secondTask.IsCompleted.Should().BeFalse();
+        try
+        {
+            firstTask = handler.Handle(new SaveDashboardPresetCommand(longName), testCts.Token);
+            var reachedPause = await Task.WhenAny(commitEntered.Task, firstTask)
+                .WaitAsync(testCts.Token);
+            if (reachedPause == firstTask)
+            {
+                var early = await firstTask;
+                throw new InvalidOperationException(
+                    $"Expected first request to pause inside SaveChangesAsync before completing (IsSuccess={early.IsSuccess}, Error={early.Error?.Code}:{early.Error?.Message})."
+                );
+            }
 
-        allowFirstCommit.TrySetResult();
-        var results = await Task.WhenAll(firstTask, secondTask);
+            committedPresets.Should().BeEmpty();
 
-        results.Count(r => r.IsSuccess).Should().Be(1);
-        results.Count(r => r.IsFailure && r.Error.Code == ErrorCodes.QuotaExceeded).Should().Be(1);
-        committedPresets.Should().HaveCount(1);
-        committedPresets.Single().Slug.Length.Should().BeLessThanOrEqualTo(100);
-        await distLock
-            .Received(2)
-            .AcquireAsync(
-                $"dashboard-preset:quota-lock:{tenantId:N}",
-                Arg.Any<TimeSpan>(),
-                Arg.Any<TimeSpan>(),
-                Arg.Any<CancellationToken>()
-            );
+            secondTask = handler.Handle(new SaveDashboardPresetCommand(longName), testCts.Token);
+            await Task.Delay(35, testCts.Token);
+            Volatile.Read(ref countChecks).Should().Be(1);
+            secondTask.IsCompleted.Should().BeFalse();
+
+            allowFirstCommit.TrySetResult();
+            var results = await Task.WhenAll(firstTask, secondTask).WaitAsync(testCts.Token);
+
+            results.Count(r => r.IsSuccess).Should().Be(1);
+            results
+                .Count(r => r.IsFailure && r.Error.Code == ErrorCodes.QuotaExceeded)
+                .Should()
+                .Be(1);
+            committedPresets.Should().HaveCount(1);
+            committedPresets.Single().Slug.Length.Should().BeLessThanOrEqualTo(100);
+            await distLock
+                .Received(2)
+                .AcquireAsync(
+                    $"dashboard-preset:quota-lock:{tenantId:N}",
+                    Arg.Any<TimeSpan>(),
+                    Arg.Any<TimeSpan>(),
+                    Arg.Any<CancellationToken>()
+                );
+        }
+        finally
+        {
+            allowFirstCommit.TrySetResult();
+            if (!firstTask.IsCompleted || !secondTask.IsCompleted)
+            {
+                try
+                {
+                    await Task.WhenAll(firstTask, secondTask).WaitAsync(TimeSpan.FromSeconds(2));
+                }
+                catch
+                {
+                    // Bounded cleanup drain before test exits.
+                }
+            }
+        }
     }
 
     // ── Menu Override Cycle Clear-Parent (#4907313964), Tenant AdminId (#4907313968), Order (#4907313974) ──
@@ -3467,7 +3502,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
             .ForTenant(tenantId)
             .WithPermissions("tenant_security_policy.update", "tenant_settings.update");
 
-        var failReceiptInterceptor = new FailReceiptSaveChangesInterceptor { ShouldFail = true };
+        var failCommitInterceptor = new FailCommitTransactionInterceptor { ShouldFail = true };
         var schemaOptions = new DbContextOptionsBuilder<SqlServerIdentityDbContext>()
             .UseSqlite(conn)
             .Options;
@@ -3589,7 +3624,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
             );
         }
 
-        // Force failure right before outer tx CommitAsync -> rollback MUST suppress immediate audit & outbox
+        // Force failure RIGHT AT CommitAsync AFTER receipt persistence -> rollback MUST suppress immediate audit & outbox
         var rollbackAct = async () =>
             await RunPolicyThroughIdempotencyAsync(
                 conn,
@@ -3597,7 +3632,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
                 auditService,
                 "policy-rollback-key",
                 14,
-                failReceiptInterceptor
+                failCommitInterceptor
             );
         await rollbackAct.Should().ThrowAsync<InvalidOperationException>();
 
@@ -3624,17 +3659,48 @@ public sealed class CustomizationWriteFenceAndHardeningTests
             outboxAfterRollback.Should().Be(0);
         }
 
-        // Clean retry commits -> policy + outbox persist AND immediate audit runs strictly after commit
-        failReceiptInterceptor.ShouldFail = false;
-        var commitRes = await RunPolicyThroughIdempotencyAsync(
-            conn,
-            caller,
-            auditService,
-            "policy-commit-key",
-            14,
-            receiptInterceptor: null
-        );
-        commitRes.IsSuccess.Should().BeTrue();
+        // Clean retry commits -> immediate audit must NOT run after receipt persistence before CommitAsync,
+        // and MUST execute strictly once CommitAsync completes.
+        failCommitInterceptor.ShouldFail = false;
+        var auditPauseInterceptor = new PauseModifiedReceiptSaveChangesInterceptor();
+        using var commitCts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        Task<Result> commitTask = Task.FromResult(Result.Failure(Error.Problem("UNSET", "Unset")));
+        try
+        {
+            commitTask = RunPolicyThroughIdempotencyAsync(
+                conn,
+                caller,
+                auditService,
+                "policy-commit-key",
+                14,
+                auditPauseInterceptor
+            );
+            var reachedAuditPause = await Task.WhenAny(
+                    auditPauseInterceptor.PausedBeforeCommit,
+                    commitTask
+                )
+                .WaitAsync(commitCts.Token);
+            if (reachedAuditPause == commitTask)
+            {
+                var earlyCommitRes = await commitTask;
+                throw new InvalidOperationException(
+                    $"Expected commit pause after receipt save (IsSuccess={earlyCommitRes.IsSuccess}, Error={earlyCommitRes.Error?.Code}:{earlyCommitRes.Error?.Message})."
+                );
+            }
+
+            await auditService
+                .DidNotReceive()
+                .WriteCommittedEntityChangeAsync(Arg.Any<AuditLog>(), Arg.Any<CancellationToken>());
+
+            auditPauseInterceptor.ReleaseCommit();
+            var commitRes = await commitTask.WaitAsync(commitCts.Token);
+            commitRes.IsSuccess.Should().BeTrue();
+        }
+        finally
+        {
+            auditPauseInterceptor.ReleaseCommit();
+        }
+
         await auditService
             .Received(1)
             .WriteCommittedEntityChangeAsync(
@@ -3714,58 +3780,81 @@ public sealed class CustomizationWriteFenceAndHardeningTests
 
             // Handler has returned and SaveChangesAsync ran, but IdempotencyBehavior has NOT committed tx1 yet
             using var safetyCts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
-            var reachedPause = await Task.WhenAny(
-                commitPauseInterceptor.PausedBeforeCommit,
-                firstPresetTask
+            Task<Result<string>> secondPresetTask = Task.FromResult(
+                Result.Failure<string>(Error.Problem("UNSET", "Unset"))
             );
-            if (reachedPause == firstPresetTask)
+            try
             {
-                var earlyRes = await firstPresetTask;
-                throw new InvalidOperationException(
-                    $"Expected commit pause before early completion (IsSuccess={earlyRes.IsSuccess}, Error={earlyRes.Error?.Code}:{earlyRes.Error?.Message})."
+                var reachedPause = await Task.WhenAny(
+                        commitPauseInterceptor.PausedBeforeCommit,
+                        firstPresetTask
+                    )
+                    .WaitAsync(safetyCts.Token);
+                if (reachedPause == firstPresetTask)
+                {
+                    var earlyRes = await firstPresetTask;
+                    throw new InvalidOperationException(
+                        $"Expected commit pause before early completion (IsSuccess={earlyRes.IsSuccess}, Error={earlyRes.Error?.Code}:{earlyRes.Error?.Message})."
+                    );
+                }
+
+                await commitPauseInterceptor.PausedBeforeCommit.WaitAsync(safetyCts.Token);
+
+                var lockResource = $"dashboard-preset:quota-lock:{tenantId:N}";
+                var probeLease = await distLock.TryAcquireAsync(
+                    lockResource,
+                    TimeSpan.FromSeconds(5),
+                    safetyCts.Token
                 );
+                probeLease
+                    .Should()
+                    .BeNull("quota lease must remain held until outer transaction commits");
+
+                await using var db2 = new SqlServerIdentityDbContext(
+                    schemaOptions,
+                    new DatabaseOptions { Provider = "Sqlite" },
+                    caller
+                );
+                var secondHandler = new SaveDashboardPresetCommandHandler(
+                    new CustomizationRepository(db2),
+                    new TenantRepository(db2),
+                    CreatePassthroughEncryption(),
+                    new IdentityUnitOfWork(db2),
+                    caller,
+                    CreateLocalizer(),
+                    fc,
+                    distLock
+                );
+                secondPresetTask = secondHandler.Handle(
+                    new SaveDashboardPresetCommand("Second Preset"),
+                    safetyCts.Token
+                );
+                await Task.Delay(35, safetyCts.Token);
+                secondPresetTask.IsCompleted.Should().BeFalse();
+
+                commitPauseInterceptor.ReleaseCommit();
+                var res1 = await firstPresetTask.WaitAsync(safetyCts.Token);
+                var res2 = await secondPresetTask.WaitAsync(safetyCts.Token);
+                res1.IsSuccess.Should().BeTrue();
+                res2.IsFailure.Should().BeTrue();
+                res2.Error.Code.Should().Be(ErrorCodes.QuotaExceeded);
             }
-
-            await commitPauseInterceptor.PausedBeforeCommit.WaitAsync(safetyCts.Token);
-
-            var lockResource = $"dashboard-preset:quota-lock:{tenantId:N}";
-            var probeLease = await distLock.TryAcquireAsync(
-                lockResource,
-                TimeSpan.FromSeconds(5),
-                CancellationToken.None
-            );
-            probeLease
-                .Should()
-                .BeNull("quota lease must remain held until outer transaction commits");
-
-            await using var db2 = new SqlServerIdentityDbContext(
-                schemaOptions,
-                new DatabaseOptions { Provider = "Sqlite" },
-                caller
-            );
-            var secondHandler = new SaveDashboardPresetCommandHandler(
-                new CustomizationRepository(db2),
-                new TenantRepository(db2),
-                CreatePassthroughEncryption(),
-                new IdentityUnitOfWork(db2),
-                caller,
-                CreateLocalizer(),
-                fc,
-                distLock
-            );
-            var secondPresetTask = secondHandler.Handle(
-                new SaveDashboardPresetCommand("Second Preset"),
-                CancellationToken.None
-            );
-            await Task.Delay(35);
-            secondPresetTask.IsCompleted.Should().BeFalse();
-
-            commitPauseInterceptor.ReleaseCommit();
-            var res1 = await firstPresetTask.WaitAsync(safetyCts.Token);
-            var res2 = await secondPresetTask.WaitAsync(safetyCts.Token);
-            res1.IsSuccess.Should().BeTrue();
-            res2.IsFailure.Should().BeTrue();
-            res2.Error.Code.Should().Be(ErrorCodes.QuotaExceeded);
+            finally
+            {
+                commitPauseInterceptor.ReleaseCommit();
+                if (!firstPresetTask.IsCompleted || !secondPresetTask.IsCompleted)
+                {
+                    try
+                    {
+                        await Task.WhenAll(firstPresetTask, secondPresetTask)
+                            .WaitAsync(TimeSpan.FromSeconds(2));
+                    }
+                    catch
+                    {
+                        // Bounded cleanup drain before fixture disposal.
+                    }
+                }
+            }
         }
 
         // Lock must now be cleanly released after outer commit completes
@@ -3885,12 +3974,13 @@ public sealed class CustomizationWriteFenceAndHardeningTests
         private readonly TaskCompletionSource _release = new(
             TaskCreationOptions.RunContinuationsAsynchronously
         );
+        private int _pendingModifiedReceipt;
 
         public Task PausedBeforeCommit => _paused.Task;
 
         public void ReleaseCommit() => _release.TrySetResult();
 
-        public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
+        public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
             DbContextEventData eventData,
             InterceptionResult<int> result,
             CancellationToken cancellationToken = default
@@ -3903,11 +3993,800 @@ public sealed class CustomizationWriteFenceAndHardeningTests
                     .Any(e => e.State == EntityState.Modified)
             )
             {
+                Interlocked.Exchange(ref _pendingModifiedReceipt, 1);
+            }
+
+            return base.SavingChangesAsync(eventData, result, cancellationToken);
+        }
+
+        public override async ValueTask<int> SavedChangesAsync(
+            SaveChangesCompletedEventData eventData,
+            int result,
+            CancellationToken cancellationToken = default
+        )
+        {
+            if (Interlocked.Exchange(ref _pendingModifiedReceipt, 0) == 1)
+            {
                 _paused.TrySetResult();
                 await _release.Task.WaitAsync(cancellationToken);
             }
 
-            return await base.SavingChangesAsync(eventData, result, cancellationToken);
+            return await base.SavedChangesAsync(eventData, result, cancellationToken);
         }
+    }
+
+    private sealed class FailCommitTransactionInterceptor : DbTransactionInterceptor
+    {
+        public bool ShouldFail { get; set; }
+
+        public override ValueTask<InterceptionResult> TransactionCommittingAsync(
+            DbTransaction transaction,
+            TransactionEventData eventData,
+            InterceptionResult result,
+            CancellationToken cancellationToken = default
+        )
+        {
+            if (ShouldFail)
+            {
+                throw new InvalidOperationException(
+                    "Simulated commit failure triggering outer tx rollback after receipt persistence."
+                );
+            }
+
+            return base.TransactionCommittingAsync(
+                transaction,
+                eventData,
+                result,
+                cancellationToken
+            );
+        }
+    }
+
+    [Fact]
+    public async Task RollbackTenantSettings_SanitizesSnapshotBeforeRestoring_RejectsPoisonedSnapshot_AndPreservesNullOrEmptyLegacyCss()
+    {
+        var tenantId = Guid.NewGuid();
+        var adminId = Guid.NewGuid();
+        var originalBranding = """{"primaryColor":"#112233"}""";
+        var tenant = new Tenant
+        {
+            Id = tenantId,
+            Code = "RB",
+            Name = "Rollback Test",
+            IsActive = true,
+            Settings = new TenantSettings
+            {
+                TenantId = tenantId,
+                LoginBrandingJson = originalBranding,
+                SettingsVersion = 4,
+            },
+        };
+
+        var tenantRepo = Substitute.For<ITenantRepository>();
+        tenantRepo
+            .GetByIdAsync(tenantId, Arg.Any<string[]>(), Arg.Any<CancellationToken>())
+            .Returns(tenant);
+        var customRepo = Substitute.For<ICustomizationRepository>();
+        var uow = Substitute.For<IIdentityUnitOfWork>();
+        var caller = FakeCurrentUser
+            .Authenticated()
+            .WithId(adminId)
+            .ForTenant(tenantId)
+            .WithPermissions("tenant_settings.update");
+        var handler = new RollbackTenantSettingsCommandHandler(
+            tenantRepo,
+            customRepo,
+            uow,
+            caller,
+            CreateLocalizer()
+        );
+
+        // 1. Poisoned PreviousValueJson with non-empty customCss must be rejected without mutating Settings
+        customRepo
+            .GetAuditLogByVersionAsync(tenantId, 3, Arg.Any<CancellationToken>())
+            .Returns(
+                new SettingsAuditLog
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = tenantId,
+                    ChangedByAdminId = adminId,
+                    ChangeType = "publish",
+                    VersionNumber = 3,
+                    PreviousValueJson =
+                        """{"customCss":"body{display:none}","primaryColor":"#000000"}""",
+                    NewValueJson = originalBranding,
+                    ChangedAt = DateTime.UtcNow,
+                }
+            );
+        var poisonedRes = await handler.Handle(
+            new RollbackTenantSettingsCommand(3),
+            CancellationToken.None
+        );
+        poisonedRes.IsFailure.Should().BeTrue();
+        poisonedRes.Error.Code.Should().Be(ErrorCodes.ValidationFailed);
+        tenant.Settings.LoginBrandingJson.Should().Be(originalBranding);
+        tenant.Settings.SettingsVersion.Should().Be(4);
+        await uow.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+
+        // 2. Legacy valid snapshot containing empty customCss restores cleanly with customCss stripped
+        customRepo
+            .GetAuditLogByVersionAsync(tenantId, 2, Arg.Any<CancellationToken>())
+            .Returns(
+                new SettingsAuditLog
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = tenantId,
+                    ChangedByAdminId = adminId,
+                    ChangeType = "publish",
+                    VersionNumber = 2,
+                    PreviousValueJson = """{"customCss":"","primaryColor":"#445566"}""",
+                    NewValueJson = originalBranding,
+                    ChangedAt = DateTime.UtcNow,
+                }
+            );
+        var legacyRes = await handler.Handle(
+            new RollbackTenantSettingsCommand(2),
+            CancellationToken.None
+        );
+        legacyRes.IsSuccess.Should().BeTrue();
+        tenant.Settings.LoginBrandingJson.Should().Be("""{"primaryColor":"#445566"}""");
+
+        // 3. Null pre-customization snapshot restores cleanly to null
+        customRepo
+            .GetAuditLogByVersionAsync(tenantId, 1, Arg.Any<CancellationToken>())
+            .Returns(
+                new SettingsAuditLog
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = tenantId,
+                    ChangedByAdminId = adminId,
+                    ChangeType = "publish",
+                    VersionNumber = 1,
+                    PreviousValueJson = null,
+                    NewValueJson = """{"primaryColor":"#445566"}""",
+                    ChangedAt = DateTime.UtcNow,
+                }
+            );
+        var nullRes = await handler.Handle(
+            new RollbackTenantSettingsCommand(1),
+            CancellationToken.None
+        );
+        nullRes.IsSuccess.Should().BeTrue();
+        tenant.Settings.LoginBrandingJson.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task MenuOverrideResolution_AllowsIncrementalRepairWithUnrelatedCycles_AndStillRejectsExposedCycles()
+    {
+        var tenantId = Guid.NewGuid();
+        var itemA = Guid.NewGuid();
+        var itemB = Guid.NewGuid();
+        var itemC = Guid.NewGuid();
+        var itemD = Guid.NewGuid();
+        var workspaceId = Guid.NewGuid();
+
+        var menuRepo = Substitute.For<IMenuItemRepository>();
+        menuRepo
+            .GetAllActiveAsync(Arg.Any<CancellationToken>())
+            .Returns([
+                new MenuItem
+                {
+                    Id = itemA,
+                    WorkspaceId = workspaceId,
+                    Slug = "a",
+                    NameEn = "A",
+                    NameAr = "أ",
+                    IsActive = true,
+                },
+                new MenuItem
+                {
+                    Id = itemB,
+                    WorkspaceId = workspaceId,
+                    Slug = "b",
+                    NameEn = "B",
+                    NameAr = "ب",
+                    IsActive = true,
+                },
+                new MenuItem
+                {
+                    Id = itemC,
+                    WorkspaceId = workspaceId,
+                    Slug = "c",
+                    NameEn = "C",
+                    NameAr = "ج",
+                    IsActive = true,
+                },
+                new MenuItem
+                {
+                    Id = itemD,
+                    WorkspaceId = workspaceId,
+                    Slug = "d",
+                    NameEn = "D",
+                    NameAr = "د",
+                    IsActive = true,
+                },
+            ]);
+
+        var ovA = new TenantMenuOverride
+        {
+            Id = Guid.NewGuid(),
+            MenuItemId = itemA,
+            Scope = MenuOverrideScope.Tenant,
+            TenantId = tenantId,
+            ParentMenuItemIdOverride = itemB,
+        };
+        var ovB = new TenantMenuOverride
+        {
+            Id = Guid.NewGuid(),
+            MenuItemId = itemB,
+            Scope = MenuOverrideScope.Tenant,
+            TenantId = tenantId,
+            ParentMenuItemIdOverride = itemA,
+        };
+        var ovC = new TenantMenuOverride
+        {
+            Id = Guid.NewGuid(),
+            MenuItemId = itemC,
+            Scope = MenuOverrideScope.Tenant,
+            TenantId = tenantId,
+            ParentMenuItemIdOverride = itemD,
+        };
+        var ovD = new TenantMenuOverride
+        {
+            Id = Guid.NewGuid(),
+            MenuItemId = itemD,
+            Scope = MenuOverrideScope.Tenant,
+            TenantId = tenantId,
+            ParentMenuItemIdOverride = itemC,
+        };
+
+        var ovRepo = Substitute.For<ITenantMenuOverrideRepository>();
+        ovRepo
+            .GetResolvedOverridesAsync(null, tenantId, Arg.Any<CancellationToken>())
+            .Returns([ovA, ovB, ovC, ovD]);
+        ovRepo
+            .GetActiveUserOverridesForTenantAsync(tenantId, Arg.Any<CancellationToken>())
+            .Returns([]);
+
+        // Incremental repair: deleting or rooting A succeeds even though unrelated cycle C<->D still exists
+        var deleteBreaksA = await MenuOverrideResolutionHelper.WouldCreateParentCycleOnDeleteAsync(
+            menuRepo,
+            ovRepo,
+            ovA,
+            CancellationToken.None
+        );
+        deleteBreaksA.Should().BeFalse();
+
+        var rootSaveBreaksA = await MenuOverrideResolutionHelper.WouldCreateParentCycleAsync(
+            menuRepo,
+            ovRepo,
+            itemA,
+            Guid.Empty,
+            MenuOverrideScope.Tenant,
+            null,
+            tenantId,
+            CancellationToken.None
+        );
+        rootSaveBreaksA.Should().BeFalse();
+
+        // Deleting an override that exposes a cycle through fallback base parentage is still rejected
+        menuRepo
+            .GetAllActiveAsync(Arg.Any<CancellationToken>())
+            .Returns([
+                new MenuItem
+                {
+                    Id = itemA,
+                    WorkspaceId = workspaceId,
+                    Slug = "a",
+                    NameEn = "A",
+                    NameAr = "أ",
+                    ParentMenuItemId = itemB,
+                    IsActive = true,
+                },
+                new MenuItem
+                {
+                    Id = itemB,
+                    WorkspaceId = workspaceId,
+                    Slug = "b",
+                    NameEn = "B",
+                    NameAr = "ب",
+                    ParentMenuItemId = null,
+                    IsActive = true,
+                },
+                new MenuItem
+                {
+                    Id = itemC,
+                    WorkspaceId = workspaceId,
+                    Slug = "c",
+                    NameEn = "C",
+                    NameAr = "ج",
+                    IsActive = true,
+                },
+                new MenuItem
+                {
+                    Id = itemD,
+                    WorkspaceId = workspaceId,
+                    Slug = "d",
+                    NameEn = "D",
+                    NameAr = "د",
+                    IsActive = true,
+                },
+            ]);
+        var ovABreaks = new TenantMenuOverride
+        {
+            Id = Guid.NewGuid(),
+            MenuItemId = itemA,
+            Scope = MenuOverrideScope.Tenant,
+            TenantId = tenantId,
+            ParentMenuItemIdOverride = Guid.Empty,
+        };
+        ovRepo
+            .GetResolvedOverridesAsync(null, tenantId, Arg.Any<CancellationToken>())
+            .Returns([ovABreaks, ovB, ovC, ovD]);
+        var deleteExposesFallbackCycle =
+            await MenuOverrideResolutionHelper.WouldCreateParentCycleOnDeleteAsync(
+                menuRepo,
+                ovRepo,
+                ovABreaks,
+                CancellationToken.None
+            );
+        deleteExposesFallbackCycle.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task TransactionCompletionRegistry_IsolatesSavepoints_IgnoresNonterminalFailedHook_AndResistsDisposalAndActionThrows()
+    {
+        await using var conn = new SqliteConnection("DataSource=:memory:");
+        await conn.OpenAsync();
+        var tenantId = Guid.NewGuid();
+        var adminId = Guid.NewGuid();
+        var caller = FakeCurrentUser
+            .Authenticated()
+            .WithId(adminId)
+            .ForTenant(tenantId)
+            .WithPermissions("tenant_security_policy.update");
+
+        var schemaOpts = new DbContextOptionsBuilder<SqlServerIdentityDbContext>()
+            .UseSqlite(conn)
+            .Options;
+        await using (
+            var seedDb = new SqlServerIdentityDbContext(
+                schemaOpts,
+                new DatabaseOptions { Provider = "Sqlite" },
+                FakeCurrentUser.SystemProtectedAdmin().WithId(Guid.NewGuid())
+            )
+        )
+        {
+            await seedDb.Database.EnsureCreatedAsync();
+            seedDb.Tenants.Add(
+                new Tenant
+                {
+                    Id = tenantId,
+                    Name = "Tx Hardening",
+                    Code = "TXH",
+                    IsActive = true,
+                    Settings = new TenantSettings { TenantId = tenantId },
+                }
+            );
+            await seedDb.SaveChangesAsync();
+        }
+
+        // 1. Savepoints discard nested post-commit actions while keeping outer actions & leases intact;
+        //    failing non-owned UnitOfWork disposal must NOT drain the outer transaction;
+        //    post-commit action / disposal failures must NOT convert a committed save into an exception.
+        var executedActions = new List<string>();
+        var throwingLease = Substitute.For<IAsyncDisposable>();
+        throwingLease
+            .When(l => l.DisposeAsync())
+            .Throw(new InvalidOperationException("Simulated Redis lease disposal failure."));
+        var healthyLeaseDisposed = 0;
+        var healthyLease = Substitute.For<IAsyncDisposable>();
+        healthyLease
+            .DisposeAsync()
+            .Returns(_ =>
+            {
+                Interlocked.Increment(ref healthyLeaseDisposed);
+                return ValueTask.CompletedTask;
+            });
+
+        await using (
+            var txDb = new SqlServerIdentityDbContext(
+                schemaOpts,
+                new DatabaseOptions { Provider = "Sqlite" },
+                caller
+            )
+        )
+        {
+            await using var outerUow = new IdentityUnitOfWork(txDb);
+            await outerUow.BeginTransactionAsync();
+
+            TransactionCompletionRegistry
+                .TryRegisterPostCommitAction(txDb, _ =>
+                {
+                    executedActions.Add("outer-before");
+                    return Task.CompletedTask;
+                })
+                .Should()
+                .BeTrue();
+            TransactionCompletionRegistry.TryDeferDisposal(txDb, throwingLease).Should().BeTrue();
+            TransactionCompletionRegistry.TryDeferDisposal(txDb, healthyLease).Should().BeTrue();
+
+            // Disposing a non-owning UnitOfWork wrapper on the same shared DbContext MUST NOT drain outer state
+            await using (var borrowedUow = new IdentityUnitOfWork(txDb))
+            {
+                var failedInner = await borrowedUow.ExecuteInTransactionAsync<Result>(_ =>
+                {
+                    borrowedUow
+                        .TryRegisterPostCommitAction(_ =>
+                        {
+                            executedActions.Add("inner-rolled-back");
+                            return Task.CompletedTask;
+                        })
+                        .Should()
+                        .BeTrue();
+                    return Task.FromResult(Result.Failure(Error.Validation("INNER_FAIL", "fail")));
+                });
+                failedInner.IsFailure.Should().BeTrue();
+            }
+
+            // Outer lease must still not be disposed after borrowed wrapper disposal!
+            Volatile.Read(ref healthyLeaseDisposed).Should().Be(0);
+
+            // Failing post-commit action must not block subsequent actions or fail CommitTransactionAsync
+            TransactionCompletionRegistry
+                .TryRegisterPostCommitAction(txDb, _ =>
+                    throw new InvalidOperationException("Simulated post-commit action failure.")
+                )
+                .Should()
+                .BeTrue();
+            TransactionCompletionRegistry
+                .TryRegisterPostCommitAction(txDb, _ =>
+                {
+                    executedActions.Add("outer-after");
+                    return Task.CompletedTask;
+                })
+                .Should()
+                .BeTrue();
+
+            await outerUow.CommitTransactionAsync();
+        }
+
+        executedActions.Should().Equal("outer-before", "outer-after");
+        Volatile.Read(ref healthyLeaseDisposed).Should().Be(1);
+
+        // 2. Nonterminal TransactionFailed on AuditableEntityTransactionInterceptor does NOT discard audit/leases;
+        //    RollbackTransactionAsync disposes _transaction even if cleanup runs; IdempotencyBehavior still releases claim.
+        var auditInterceptor = new AuditableEntityInterceptor(
+            new ServiceCollection()
+                .BuildServiceProvider()
+                .GetRequiredService<IServiceScopeFactory>()
+        );
+        var txInterceptor = new AuditableEntityTransactionInterceptor(auditInterceptor);
+        var txOpts = new DbContextOptionsBuilder<SqlServerIdentityDbContext>()
+            .UseSqlite(conn)
+            .AddInterceptors(auditInterceptor, txInterceptor)
+            .Options;
+
+        await using (
+            var savepointErrDb = new SqlServerIdentityDbContext(
+                txOpts,
+                new DatabaseOptions { Provider = "Sqlite" },
+                caller
+            )
+        )
+        {
+            await using var outerTx = await savepointErrDb.Database.BeginTransactionAsync();
+            var lease = Substitute.For<IAsyncDisposable>();
+            var disposed = 0;
+            lease
+                .DisposeAsync()
+                .Returns(_ =>
+                {
+                    Interlocked.Increment(ref disposed);
+                    return ValueTask.CompletedTask;
+                });
+            TransactionCompletionRegistry.TryDeferDisposal(savepointErrDb, lease).Should().BeTrue();
+
+            // Simulate nonterminal savepoint error notification while outer transaction remains open
+            var fakeErrorData = (TransactionErrorEventData)
+                System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(
+                    typeof(TransactionErrorEventData)
+                );
+            for (var t = typeof(TransactionErrorEventData); t != null; t = t.BaseType)
+            {
+                if (
+                    t.GetField(
+                        "_context",
+                        System.Reflection.BindingFlags.Instance
+                            | System.Reflection.BindingFlags.NonPublic
+                    ) is
+                    { } ctxField
+                )
+                {
+                    ctxField.SetValue(fakeErrorData, savepointErrDb);
+                    break;
+                }
+            }
+            await txInterceptor.TransactionFailedAsync(
+                outerTx.GetDbTransaction(),
+                fakeErrorData,
+                CancellationToken.None
+            );
+
+            Volatile.Read(ref disposed).Should().Be(0);
+            await outerTx.CommitAsync();
+            Volatile.Read(ref disposed).Should().Be(1);
+        }
+
+        // 3. IdempotencyBehavior still releases claim when handler throws or fails AFTER registering a failing deferred lease
+        await using (
+            var idemDb = new SqlServerIdentityDbContext(
+                schemaOpts,
+                new DatabaseOptions { Provider = "Sqlite" },
+                caller
+            )
+        )
+        {
+            var services = new ServiceCollection();
+            services.AddSingleton(idemDb);
+            services.AddSingleton<IdentityDbContext>(idemDb);
+            services.AddModuleReceiptContext<SqlServerIdentityDbContext>("Identity");
+            services.AddScoped<IModuleDbContextResolver, ModuleDbContextResolver>();
+            services.AddSingleton(caller);
+            services.AddSingleton<IRlsElevationScope>(new RlsElevationScope());
+            services.AddSingleton<IIdempotencyContext>(new IdempotencyContext());
+            services.AddSingleton<IHttpContextAccessor>(new HttpContextAccessor());
+            services.AddSingleton<ICacheService>(new ConfigurableTestCacheService());
+            services.AddLogging();
+            await using var sp = services.BuildServiceProvider();
+
+            var behavior = new IdempotencyBehavior<SaveDashboardPresetCommand, Result<string>>(
+                sp,
+                NullLogger<IdempotencyBehavior<SaveDashboardPresetCommand, Result<string>>>.Instance
+            );
+
+            var failingLeaseOnThrow = Substitute.For<IAsyncDisposable>();
+            failingLeaseOnThrow
+                .When(l => l.DisposeAsync())
+                .Throw(new InvalidOperationException("Simulated lease release error on rollback."));
+            var throwCmd = new SaveDashboardPresetCommand("Throw After Lease")
+            {
+                IdempotencyKey = "throw-lease-release-key",
+            };
+            var throwAct = async () =>
+                await behavior.Handle(
+                    throwCmd,
+                    () =>
+                    {
+                        TransactionCompletionRegistry
+                            .TryDeferDisposal(idemDb, failingLeaseOnThrow)
+                            .Should()
+                            .BeTrue();
+                        throw new ApplicationException("Original handler failure.");
+                    },
+                    CancellationToken.None
+                );
+            await throwAct.Should().ThrowAsync<ApplicationException>();
+            (
+                await idemDb
+                    .Set<ModuleIdempotencyReceipt>()
+                    .AsNoTracking()
+                    .AnyAsync(r => r.Operation == nameof(SaveDashboardPresetCommand))
+            )
+                .Should()
+                .BeFalse(
+                    "claim must be released even if deferred lease disposal throws during rollback"
+                );
+
+            var failingLeaseOnFailureResult = Substitute.For<IAsyncDisposable>();
+            failingLeaseOnFailureResult
+                .When(l => l.DisposeAsync())
+                .Throw(
+                    new InvalidOperationException(
+                        "Simulated lease release error on Result.Failure."
+                    )
+                );
+            var failCmd = new SaveDashboardPresetCommand("Fail After Lease")
+            {
+                IdempotencyKey = "fail-lease-release-key",
+            };
+            var failRes = await behavior.Handle(
+                failCmd,
+                () =>
+                {
+                    TransactionCompletionRegistry
+                        .TryDeferDisposal(idemDb, failingLeaseOnFailureResult)
+                        .Should()
+                        .BeTrue();
+                    return Task.FromResult(Result.Failure<string>(Error.Validation("V", "fail")));
+                },
+                CancellationToken.None
+            );
+            failRes.IsFailure.Should().BeTrue();
+            (
+                await idemDb
+                    .Set<ModuleIdempotencyReceipt>()
+                    .AsNoTracking()
+                    .AnyAsync(r => r.Operation == nameof(SaveDashboardPresetCommand))
+            )
+                .Should()
+                .BeFalse("claim must also be released cleanly after Result.Failure rollback");
+        }
+    }
+
+    [Fact]
+    public async Task AuditArchivalJob_PreservesSecurityPolicyRolloutMarkers_AcrossArchiveAndPurge()
+    {
+        await using var harness = await CreateHarnessAsync();
+        var permSettingsUpdate = CreatePermission("tenant_settings", "update");
+        var permPolicyUpdate = CreatePermission("tenant_security_policy", "update");
+
+        var revokedTenantId = Guid.NewGuid();
+        var emptiedTenantId = Guid.NewGuid();
+        var revokedRoleId = Guid.NewGuid();
+        var emptiedRoleId = Guid.NewGuid();
+
+        harness.SeedContext.Permissions.AddRange(permSettingsUpdate, permPolicyUpdate);
+        harness.SeedContext.Tenants.AddRange(
+            new Tenant
+            {
+                Id = revokedTenantId,
+                Name = "Revoked Policy Tenant",
+                Code = "REV1",
+                IsActive = true,
+                EditionName = "sports-enterprise",
+                Kind = TenantKind.Customer,
+                Settings = new TenantSettings { TenantId = revokedTenantId },
+            },
+            new Tenant
+            {
+                Id = emptiedTenantId,
+                Name = "Emptied Pool Tenant",
+                Code = "EMP1",
+                IsActive = true,
+                EditionName = "sports-enterprise",
+                Kind = TenantKind.Customer,
+                Settings = new TenantSettings { TenantId = emptiedTenantId },
+            }
+        );
+        harness.SeedContext.Roles.AddRange(
+            new Identity.Domain.Entities.Role
+            {
+                Id = revokedRoleId,
+                TenantId = revokedTenantId,
+                Code = "TENANT_SUPER_ADMIN",
+                NameEn = "Super",
+                NameAr = "مدير",
+                IsTenantSuperAdmin = true,
+                IsActive = true,
+            },
+            new Identity.Domain.Entities.Role
+            {
+                Id = emptiedRoleId,
+                TenantId = emptiedTenantId,
+                Code = "TENANT_SUPER_ADMIN",
+                NameEn = "Super",
+                NameAr = "مدير",
+                IsTenantSuperAdmin = true,
+                IsActive = true,
+            }
+        );
+        // revokedTenant holds tenant_settings.update only (operator explicitly revoked tenant_security_policy.update)
+        harness.SeedContext.TenantPermissions.Add(
+            new TenantPermission
+            {
+                Id = Guid.NewGuid(),
+                TenantId = revokedTenantId,
+                PermissionId = permSettingsUpdate.Id,
+                AssignedBy = revokedRoleId,
+                AssignedAt = DateTime.UtcNow,
+            }
+        );
+
+        var agedTs = DateTime.UtcNow.AddDays(-900);
+        harness.SeedContext.AuditLogs.AddRange(
+            new AuditLog
+            {
+                Id = Guid.NewGuid(),
+                EventType = RoleAndAdminSeeder.SecurityPolicyRolloutEventType,
+                EntityType = nameof(TenantPermission),
+                EntityId = revokedTenantId.ToString("N"),
+                TenantId = revokedTenantId,
+                IsSuccess = true,
+                ModuleTag = "Identity",
+                Timestamp = agedTs,
+                Metadata = "Commercial tenant_security_policy.update rollout reconciled.",
+            },
+            new AuditLog
+            {
+                Id = Guid.NewGuid(),
+                EventType = RoleAndAdminSeeder.SecurityPolicyRolloutEventType,
+                EntityType = nameof(TenantPermission),
+                EntityId = emptiedTenantId.ToString("N"),
+                TenantId = emptiedTenantId,
+                IsSuccess = true,
+                ModuleTag = "Identity",
+                Timestamp = agedTs,
+                Metadata = "Commercial tenant_security_policy.update rollout reconciled.",
+            },
+            new AuditLog
+            {
+                Id = Guid.NewGuid(),
+                EventType = AuditEventTypes.Request,
+                EntityType = "Tenant",
+                EntityId = revokedTenantId.ToString("N"),
+                TenantId = revokedTenantId,
+                IsSuccess = true,
+                ModuleTag = "Identity",
+                Timestamp = agedTs,
+            }
+        );
+        await harness.SeedContext.SaveChangesAsync();
+
+        var auditRepo = new AuditLogRepository(harness.SeedContext);
+        var cfg = new ConfigurationBuilder()
+            .AddInMemoryCollection(
+                new Dictionary<string, string?>
+                {
+                    ["Audit:ArchiveAfterDays"] = "90",
+                    ["Audit:PurgeAfterDays"] = "730",
+                    ["SeedDatabase:SuperAdminInitialPassword"] = "BootstrapPass!2026#",
+                }
+            )
+            .Build();
+        var archivalJob = new AuditArchivalJob(
+            auditRepo,
+            cfg,
+            NullLogger<AuditArchivalJob>.Instance
+        );
+        // Execute nightly archival/purge: regular aged record (>730d) is tagged cold-tier and purged,
+        // while permanent SecurityPolicyRollout markers remain exempted across archival and purge.
+        await archivalJob.ExecuteAsync(CancellationToken.None);
+
+        (
+            await harness
+                .SeedContext.AuditLogs.IgnoreQueryFilters()
+                .AnyAsync(a => a.EventType == AuditEventTypes.Request)
+        )
+            .Should()
+            .BeFalse();
+        var survivingMarkers = await harness
+            .SeedContext.AuditLogs.IgnoreQueryFilters()
+            .AsNoTracking()
+            .CountAsync(a => a.EventType == RoleAndAdminSeeder.SecurityPolicyRolloutEventType);
+        survivingMarkers.Should().Be(2);
+
+        // Re-synchronizing roles MUST still respect both the revoked policy grant AND the emptied pool
+        var hasher = Substitute.For<IPasswordHasher>();
+        hasher.Hash(Arg.Any<string>()).Returns(ci => $"H::{ci.Arg<string>()}");
+        var env = Substitute.For<IHostEnvironment>();
+        env.EnvironmentName.Returns(Environments.Development);
+        using (SeedingScope.Begin())
+        {
+            await RoleAndAdminSeeder.SyncAsync(
+                harness.SeedContext,
+                hasher,
+                [permSettingsUpdate, permPolicyUpdate],
+                NullLogger.Instance,
+                CancellationToken.None,
+                configuration: cfg,
+                hostEnvironment: env
+            );
+        }
+
+        var revokedFinalPerms = await harness
+            .SeedContext.TenantPermissions.IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(tp => tp.TenantId == revokedTenantId && !tp.IsDeleted)
+            .Select(tp => tp.PermissionId)
+            .ToListAsync();
+        revokedFinalPerms.Should().BeEquivalentTo([permSettingsUpdate.Id]);
+
+        var emptiedFinalPerms = await harness
+            .SeedContext.TenantPermissions.IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(tp => tp.TenantId == emptiedTenantId && !tp.IsDeleted)
+            .ToListAsync();
+        emptiedFinalPerms.Should().BeEmpty();
     }
 }

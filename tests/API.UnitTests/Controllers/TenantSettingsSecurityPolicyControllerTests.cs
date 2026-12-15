@@ -133,10 +133,16 @@ public sealed class TenantSettingsSecurityPolicyControllerTests
     public async Task TenantsController_UpdateTenantSecurityPolicy_Returns409OnConcurrencyConflict()
     {
         var tenantId = Guid.NewGuid();
+        var rowVersion = new byte[] { 9, 9, 9, 9 };
+        UpdateTenantSecurityPolicyCommand? captured = null;
         var mediator = Substitute.For<ISender>();
         mediator
             .Send(Arg.Any<UpdateTenantSecurityPolicyCommand>(), Arg.Any<CancellationToken>())
-            .Returns(Result.Failure(Error.Conflict("CONCURRENCY_CONFLICT", "Stale RowVersion")));
+            .Returns(ci =>
+            {
+                captured = ci.Arg<UpdateTenantSecurityPolicyCommand>();
+                return Result.Failure(Error.Conflict("CONCURRENCY_CONFLICT", "Stale RowVersion"));
+            });
 
         var controller = new TenantsController(
             mediator,
@@ -153,12 +159,17 @@ public sealed class TenantSettingsSecurityPolicyControllerTests
             new UpdateTenantSecurityPolicyRequest
             {
                 PasswordMinLength = 12,
-                RowVersion = [9, 9, 9, 9],
+                RowVersion = rowVersion,
+                StepUpToken = "sudo-tok-409",
             }
         );
 
         response.Should().BeOfType<ObjectResult>();
         var obj = (ObjectResult)response;
         obj.StatusCode.Should().Be(StatusCodes.Status409Conflict);
+        captured.Should().NotBeNull();
+        captured!.TenantId.Should().Be(tenantId);
+        captured.RowVersion.Should().Equal(rowVersion);
+        captured.StepUpToken.Should().Be("sudo-tok-409");
     }
 }

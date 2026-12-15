@@ -3,15 +3,21 @@ using System.Security.Claims;
 using System.Text.Json;
 using AstraFlow.Assertions;
 using AstraFlow.Mediator;
+using Core.Application;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 using Core.Application.Localization;
 using Core.Infrastructure.Services;
+using Identity.Application;
 using Identity.Application.Abstractions;
+using Identity.Application.Behaviors;
+using Identity.Application.Commands.Auth;
 using Identity.Application.Commands.DashboardPreset;
 using Identity.Application.Commands.Menu;
 using Identity.Application.Commands.Tenant;
 using Identity.Application.Commands.Theme;
+using Identity.Application.DTOs.Auth;
 using Identity.Application.DTOs.Tenant;
 using Identity.Application.Queries.DashboardPreset;
 using Identity.Application.Queries.Tenant;
@@ -21,6 +27,7 @@ using Identity.Domain.Enums;
 using Identity.Domain.Interfaces;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
@@ -452,6 +459,7 @@ public sealed class CustomizationAndSecurityPolicyContainmentTests
         var permCache = Substitute.For<IAdminPermissionCache>();
         var permSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
+            "tenants.view",
             "tenant_security_policy.update",
         };
         permCache
@@ -486,6 +494,21 @@ public sealed class CustomizationAndSecurityPolicyContainmentTests
         delegatedSecAdmin.EffectiveTenantId.Should().BeNull();
         delegatedSecAdmin.CanAccessTenant(tenantId).Should().BeFalse();
 
+        tenantRepo
+            .GetByIdWithSettingsAsync(otherTenantId, Arg.Any<CancellationToken>())
+            .Returns(
+                new Tenant
+                {
+                    Id = otherTenantId,
+                    Code = "CLUB2",
+                    Name = "Club Two",
+                    Settings = new TenantSettings
+                    {
+                        TenantId = otherTenantId,
+                        PasswordExpiryDays = 90,
+                    },
+                }
+            );
         var secScope = Substitute.For<IDataScopeService>();
         secScope
             .GetAccessibleTenantIdsAsync(
@@ -493,6 +516,45 @@ public sealed class CustomizationAndSecurityPolicyContainmentTests
                 Arg.Any<CancellationToken>()
             )
             .Returns([tenantId]);
+        secScope
+            .GetAccessibleTenantIdsAsync("tenants.view", Arg.Any<CancellationToken>())
+            .Returns((IReadOnlyList<Guid>?)null);
+        secScope
+            .GetEffectiveScopeAsync("tenants.view", Arg.Any<CancellationToken>())
+            .Returns(DataScope.AllTenants);
+
+        // Delegated principal with all_tenants tenants.view grant obtains RowVersion via GetTenantSettingsQueryHandler
+        var secPolicySvc = Substitute.For<ISecurityPolicyService>();
+        secPolicySvc
+            .GetEffectiveTenantSettingsAsync(tenantId, Arg.Any<CancellationToken>())
+            .Returns(tenant.Settings);
+        secPolicySvc
+            .GetEffectivePolicyAsync(tenantId, Arg.Any<CancellationToken>())
+            .Returns(
+                new EffectiveSecurityPolicyDto(
+                    tenantId,
+                    new PasswordPolicyDto(8, 128, true, true, true, false, 90, 3, false),
+                    new LockoutPolicyDto(5, 15),
+                    new MfaPolicyDto(false),
+                    new SessionPolicyDto(60, 7, 30, null),
+                    new VerificationPolicyDto(15, 60, 3, 1, 5, 15)
+                )
+            );
+        var settingsQueryHandler = new GetTenantSettingsQueryHandler(
+            tenantRepo,
+            secPolicySvc,
+            idEnc,
+            secScope,
+            delegatedSecAdmin,
+            CreateLocalizer()
+        );
+        var settingsRead = await settingsQueryHandler.Handle(
+            new GetTenantSettingsQuery(idEnc.Encrypt(tenantId)),
+            CancellationToken.None
+        );
+        settingsRead.IsSuccess.Should().BeTrue();
+        settingsRead.Value!.RowVersion!.Should().Equal(tenant.Settings.RowVersion);
+
         var secHandler = new UpdateTenantSecurityPolicyCommandHandler(
             tenantRepo,
             secScope,
@@ -511,12 +573,15 @@ public sealed class CustomizationAndSecurityPolicyContainmentTests
         );
         outOfScope.IsFailure.Should().BeTrue();
         outOfScope.Error.Code.Should().Be(ErrorCodes.NotFound);
+        await tenantRepo
+            .DidNotReceive()
+            .GetByIdWithSettingsAsync(otherTenantId, Arg.Any<CancellationToken>());
 
         var delegatedOk = await secHandler.Handle(
             new UpdateTenantSecurityPolicyCommand(
                 tenantId,
                 PasswordExpiryDays: 60,
-                RowVersion: tenant.Settings.RowVersion
+                RowVersion: settingsRead.Value.RowVersion
             ),
             CancellationToken.None
         );
@@ -1564,5 +1629,275 @@ public sealed class CustomizationAndSecurityPolicyContainmentTests
         mixedTenantRes.IsFailure.Should().BeTrue();
         mixedTenantRes.Error.Code.Should().Be("Identity.SecurityPolicyMutationForbidden");
         mixedTenantRes.Error.Type.Should().Be(ErrorType.Forbidden);
+    }
+
+    [Fact]
+    public async Task RegisteredMediatorPipeline_RejectsDeprecatedPolicyFieldsWithoutDemandingSudo_WhileKeepingSudoForAuditAndPolicyRoutes()
+    {
+        var adminId = Guid.NewGuid();
+        var tenantId = Guid.NewGuid();
+        var otherTenantId = Guid.NewGuid();
+        var idEnc = CreatePassthroughEncryption();
+
+        var caller = FakeCurrentUser
+            .Authenticated()
+            .WithId(adminId)
+            .ForTenant(tenantId)
+            .WithPermissions(
+                "tenant_settings.update",
+                "tenants.update",
+                "tenant_security_policy.update"
+            );
+        var tenantSettings = new TenantSettings { TenantId = tenantId };
+        tenantSettings.AdvanceRowVersion();
+        var tenant = new Tenant
+        {
+            Id = tenantId,
+            Code = "MED",
+            Name = "Mediator Tenant",
+            IsActive = true,
+            Settings = tenantSettings,
+        };
+        var tenantRepo = Substitute.For<ITenantRepository>();
+        tenantRepo.GetByIdWithSettingsAsync(tenantId, Arg.Any<CancellationToken>()).Returns(tenant);
+        var dataScope = Substitute.For<IDataScopeService>();
+        dataScope
+            .GetAccessibleTenantIdsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns([tenantId]);
+        var uow = Substitute.For<IIdentityUnitOfWork>();
+        var customRepo = Substitute.For<ICustomizationRepository>();
+        var evaluator = Substitute.For<ISovereignAccountSecurityEvaluator>();
+        evaluator
+            .EvaluateIpAllowlistAsync(adminId, Arg.Any<string?>(), Arg.Any<CancellationToken>())
+            .Returns((true, null));
+        var sudo = Substitute.For<ISudoService>();
+        sudo.ValidateCurrentSessionElevationAsync(
+                adminId,
+                Arg.Any<string?>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                new SudoValidationOutcome(
+                    false,
+                    "Identity.SudoRequired",
+                    "Sudo step-up is required.",
+                    null,
+                    null
+                )
+            );
+
+        var restrictedFieldsResolver = Substitute.For<IRestrictedFieldsResolver>();
+        restrictedFieldsResolver
+            .GetRestrictedFieldsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(new HashSet<string>(StringComparer.OrdinalIgnoreCase));
+
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddSingleton(CreateLocalizer());
+        services.AddSingleton<IIdEncryptionService>(idEnc);
+        services.AddSingleton<ICurrentUser>(caller);
+        services.AddSingleton<ITenantRepository>(tenantRepo);
+        services.AddSingleton<ICustomizationRepository>(customRepo);
+        services.AddSingleton<IDataScopeService>(dataScope);
+        services.AddSingleton<IIdentityUnitOfWork>(uow);
+        services.AddSingleton<IHttpContextAccessor>(new HttpContextAccessor());
+        services.AddSingleton<IIdempotencyContext>(new IdempotencyContext());
+        services.AddSingleton(Substitute.For<IAuditService>());
+        services.AddSingleton(Substitute.For<ICacheService>());
+        services.AddSingleton(Substitute.For<IFeatureChecker>());
+        services.AddSingleton(restrictedFieldsResolver);
+        services.AddSingleton(Substitute.For<IFieldRestrictionQuery>());
+        services.AddIdentityApplication();
+        services.AddSingleton<ISovereignAccountSecurityEvaluator>(evaluator);
+        services.AddSingleton<ISudoService>(sudo);
+        services.AddCoreApplication(null, typeof(Identity.Application.DependencyInjection));
+
+        await using var sp = services.BuildServiceProvider();
+        using var scope = sp.CreateScope();
+        var sender = scope.ServiceProvider.GetRequiredService<ISender>();
+
+        // General endpoints must return 403 Identity.SecurityPolicyMutationForbidden even without Sudo
+        var currentPolicyRes = await sender.Send(
+            new UpdateCurrentTenantSettingsCommand(PasswordExpiryDays: 0)
+        );
+        currentPolicyRes.IsFailure.Should().BeTrue();
+        currentPolicyRes.Error.Code.Should().Be("Identity.SecurityPolicyMutationForbidden");
+
+        var targetedPolicyRes = await sender.Send(
+            new UpdateTenantSettingsCommand(idEnc.Encrypt(tenantId), PasswordExpiryDays: 0)
+        );
+        targetedPolicyRes.IsFailure.Should().BeTrue();
+        targetedPolicyRes.Error.Code.Should().Be("Identity.SecurityPolicyMutationForbidden");
+
+        // Cross-tenant unauthorized target returns NotFound before disclosing policy redirect
+        var crossTenantRes = await sender.Send(
+            new UpdateTenantSettingsCommand(idEnc.Encrypt(otherTenantId), PasswordExpiryDays: 0)
+        );
+        crossTenantRes.IsFailure.Should().BeTrue();
+        crossTenantRes.Error.Code.Should().Be(ErrorCodes.NotFound);
+
+        // Allowed general-settings audit control and dedicated policy endpoint still require Sudo
+        var auditSudoRes = await sender.Send(
+            new UpdateCurrentTenantSettingsCommand(AuditEnabled: false)
+        );
+        auditSudoRes.IsFailure.Should().BeTrue();
+        auditSudoRes.Error.Code.Should().Be("Identity.SudoRequired");
+
+        var dedicatedSudoRes = await sender.Send(
+            new UpdateCurrentTenantSecurityPolicyCommand(
+                PasswordExpiryDays: 90,
+                RowVersion: tenant.Settings.RowVersion
+            )
+        );
+        dedicatedSudoRes.IsFailure.Should().BeTrue();
+        dedicatedSudoRes.Error.Code.Should().Be("Identity.SudoRequired");
+    }
+
+    [Fact]
+    public async Task CustomizationHardening_LegacyWhitelist_ThemeOversize_NewlineColor_DossierSize_AndMembershipQuotaGuard()
+    {
+        var adminId = Guid.NewGuid();
+        var tenantId = Guid.NewGuid();
+        var homeTenantId = Guid.NewGuid();
+
+        // 1. UpdateCurrentAdminSettings accepts legacy {"allowedPaths":["colorTheme"]} whitelist format
+        var admin = new Admin
+        {
+            Id = adminId,
+            TenantId = tenantId,
+            Email = "admin@legacy.org",
+            Username = "legacy_admin",
+            PasswordHash = "h",
+        };
+        var adminRepo = Substitute.For<IAdminRepository>();
+        adminRepo.GetByIdAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
+        adminRepo
+            .GetByIdTrackedIgnoreFiltersAsync(adminId, Arg.Any<CancellationToken>())
+            .Returns(admin);
+        var tenantRepo = Substitute.For<ITenantRepository>();
+        tenantRepo
+            .GetByIdWithSettingsReadOnlyAsync(tenantId, Arg.Any<CancellationToken>())
+            .Returns(
+                new Tenant
+                {
+                    Id = tenantId,
+                    Code = "LEG",
+                    Name = "Legacy Tenant",
+                    Settings = new TenantSettings
+                    {
+                        TenantId = tenantId,
+                        AllowAdminThemeOverride = true,
+                        AllowedAdminSettingsJson = """{"allowedPaths":["colorTheme"]}""",
+                    },
+                }
+            );
+        var uow = Substitute.For<IIdentityUnitOfWork>();
+        var caller = FakeCurrentUser.Authenticated().WithId(adminId).ForTenant(tenantId);
+        var adminSettingsHandler = new UpdateCurrentAdminSettingsCommandHandler(
+            adminRepo,
+            uow,
+            caller,
+            CreateLocalizer(),
+            tenantRepo
+        );
+
+        var legacyDisallowed = await adminSettingsHandler.Handle(
+            new UpdateCurrentAdminSettingsCommand("""{"compactMode":true}"""),
+            CancellationToken.None
+        );
+        legacyDisallowed.IsFailure.Should().BeTrue();
+        legacyDisallowed.Error.Code.Should().Be(ErrorCodes.Forbidden);
+
+        var legacyAllowed = await adminSettingsHandler.Handle(
+            new UpdateCurrentAdminSettingsCommand("""{"colorTheme":"emerald"}"""),
+            CancellationToken.None
+        );
+        legacyAllowed.IsSuccess.Should().BeTrue();
+
+        // 2. DashboardThemeJsonValidator.TryValidateStrict rejects oversized string values (>200 chars)
+        var oversizedToast = $$$"""{"toastDuration":"{{{new string('x', 201)}}}"}""";
+        var strictOversizeRes = DashboardThemeJsonValidator.TryValidateStrict(oversizedToast);
+        strictOversizeRes.IsValid.Should().BeFalse();
+
+        // 3. Color validators reject trailing LF (#12AB34\n)
+        new UpdateCurrentTenantSettingsCommandValidator()
+            .Validate(new UpdateCurrentTenantSettingsCommand(PrimaryColor: "#12AB34\n"))
+            .IsValid.Should()
+            .BeFalse();
+        new UpdateTenantSettingsCommandValidator()
+            .Validate(new UpdateTenantSettingsCommand("enc-id", SecondaryColor: "#12AB34\n"))
+            .IsValid.Should()
+            .BeFalse();
+        new UpdateSystemSettingsCommandValidator()
+            .Validate(new UpdateSystemSettingsCommand(DefaultPrimaryColor: "#12AB34\n"))
+            .IsValid.Should()
+            .BeFalse();
+
+        // 4. UpdateAccountDossierCommandHandler rejects AdminSettingsJson expanding > 10,000 chars after escaping
+        var expandingTitle = new string('&', 1900);
+        var dossierPayload = $$$"""{"greeting":{"title":"{{{expandingTitle}}}"}}""";
+        dossierPayload.Length.Should().BeLessThan(10000);
+        var dossierHandler = new UpdateAccountDossierCommandHandler(
+            adminRepo,
+            uow,
+            Substitute.For<IAuditService>(),
+            CreateLocalizer(),
+            currentUser: caller
+        );
+        var dossierTooLong = await dossierHandler.Handle(
+            new UpdateAccountDossierCommand(
+                adminId,
+                FirstName: null,
+                LastName: null,
+                PhoneNumber: null,
+                AdminSettingsJson: dossierPayload
+            ),
+            CancellationToken.None
+        );
+        dossierTooLong.IsFailure.Should().BeTrue();
+        dossierTooLong.Error.Code.Should().Be(ErrorCodes.ValidationFailed);
+
+        // 5. Membership context (ClaimTenantId=homeTenantId, EffectiveTenantId=tenantId) cannot edit platform-owned quotas on tenantId
+        var idEnc = CreatePassthroughEncryption();
+        var scopeSvc = Substitute.For<IDataScopeService>();
+        scopeSvc
+            .GetAccessibleTenantIdsAsync("tenants.update", Arg.Any<CancellationToken>())
+            .Returns([tenantId]);
+        var membershipCaller = Substitute.For<ICurrentUser>();
+        membershipCaller.Id.Returns(adminId);
+        membershipCaller.IsAuthenticated.Returns(true);
+        membershipCaller.IsMembershipContext.Returns(true);
+        membershipCaller.ClaimTenantId.Returns(homeTenantId);
+        membershipCaller.EffectiveTenantId.Returns(tenantId);
+        membershipCaller.TenantId.Returns(tenantId);
+        membershipCaller.HasPermission("tenants.update").Returns(true);
+        membershipCaller.CanAccessTenant(tenantId).Returns(true);
+
+        var targetTenant = new Tenant
+        {
+            Id = tenantId,
+            Code = "MEM",
+            Name = "Member Target",
+            Settings = new TenantSettings { TenantId = tenantId, MaxAdmins = 5 },
+        };
+        tenantRepo
+            .GetByIdWithSettingsAsync(tenantId, Arg.Any<CancellationToken>())
+            .Returns(targetTenant);
+        var membershipHandler = new UpdateTenantSettingsCommandHandler(
+            tenantRepo,
+            idEnc,
+            scopeSvc,
+            uow,
+            Substitute.For<IPublisher>(),
+            membershipCaller,
+            CreateLocalizer()
+        );
+        var membershipQuotaAttempt = await membershipHandler.Handle(
+            new UpdateTenantSettingsCommand(idEnc.Encrypt(tenantId), MaxAdmins: 999),
+            CancellationToken.None
+        );
+        membershipQuotaAttempt.IsFailure.Should().BeTrue();
+        membershipQuotaAttempt.Error.Code.Should().Be(ErrorCodes.Forbidden);
+        targetTenant.Settings.MaxAdmins.Should().Be(5);
     }
 }

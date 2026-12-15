@@ -996,10 +996,31 @@ public sealed class IdentityAuthorizationRefusalTests
     public async Task UpdateTenantSecurityPolicy_ShouldRefuse_WhenUnauthorizedOrCrossTenant()
     {
         var tenants = Substitute.For<ITenantRepository>();
+        var tenantBSettings = new TenantSettings { TenantId = TenantB };
+        tenantBSettings.AdvanceRowVersion();
+        tenants
+            .GetByIdWithSettingsAsync(TenantB, Arg.Any<CancellationToken>())
+            .Returns(
+                new Tenant
+                {
+                    Id = TenantB,
+                    Code = "ORG_B",
+                    Name = "Org B",
+                    IsActive = true,
+                    Settings = tenantBSettings,
+                }
+            );
         var dataScope = Substitute.For<IDataScopeService>();
         var uow = Substitute.For<IIdentityUnitOfWork>();
 
-        // 1. Cross-tenant caller holding tenant_security_policy.update for TenantA cannot mutate TenantB
+        // 1. Cross-tenant caller whose CanAccessTenant(TenantB) == false (even if DataScope lists TenantB)
+        // refuses BEFORE loading target TenantB settings.
+        dataScope
+            .GetAccessibleTenantIdsAsync(
+                "tenant_security_policy.update",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns([TenantB]);
         var crossTenantCaller = FakeCurrentUser
             .Authenticated()
             .WithId(CallerId)
@@ -1017,8 +1038,38 @@ public sealed class IdentityAuthorizationRefusalTests
         );
         crossResult.IsSuccess.Should().BeFalse();
         crossResult.Error.Code.Should().Be(ErrorCodes.NotFound);
+        await tenants
+            .DidNotReceive()
+            .GetByIdWithSettingsAsync(TenantB, Arg.Any<CancellationToken>());
 
-        // 2. Missing permission on own tenant refuses with 403 Forbidden
+        // 2. Scope-denied caller (CanAccessTenant == true but DataScope omits target) refuses BEFORE loading target.
+        dataScope
+            .GetAccessibleTenantIdsAsync(
+                "tenant_security_policy.update",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns([TenantA]);
+        var scopedCaller = FakeCurrentUser
+            .SystemProtectedAdmin()
+            .WithId(CallerId)
+            .WithPermissions("tenant_security_policy.update");
+        var scopeDeniedResult = await new UpdateTenantSecurityPolicyCommandHandler(
+            tenants,
+            dataScope,
+            uow,
+            scopedCaller,
+            _l
+        ).Handle(
+            new UpdateTenantSecurityPolicyCommand(TenantB, Require2FA: false),
+            CancellationToken.None
+        );
+        scopeDeniedResult.IsSuccess.Should().BeFalse();
+        scopeDeniedResult.Error.Code.Should().Be(ErrorCodes.NotFound);
+        await tenants
+            .DidNotReceive()
+            .GetByIdWithSettingsAsync(TenantB, Arg.Any<CancellationToken>());
+
+        // 3. Missing permission on own tenant refuses with 403 Forbidden
         var noPermCaller = FakeCurrentUser
             .Authenticated()
             .WithId(CallerId)
@@ -1046,6 +1097,16 @@ public sealed class IdentityAuthorizationRefusalTests
     )]
     public async Task ApplyDashboardPreset_ShouldRefuse_UnauthorizedSystemOrTenantCallers()
     {
+        var tenantAPresetId = Guid.NewGuid();
+        var tenantAPreset = new DashboardPreset
+        {
+            Id = tenantAPresetId,
+            Name = "Owned",
+            Slug = "owned",
+            ThemeDataJson = """{"colorTheme":"blue"}""",
+            IsSystem = false,
+            TenantId = TenantA,
+        };
         var presetId = Guid.NewGuid();
         var preset = new DashboardPreset
         {
@@ -1057,6 +1118,9 @@ public sealed class IdentityAuthorizationRefusalTests
             TenantId = TenantB,
         };
         var customizationRepo = Substitute.For<ICustomizationRepository>();
+        customizationRepo
+            .GetDashboardPresetByIdAsync(tenantAPresetId, Arg.Any<CancellationToken>())
+            .Returns(tenantAPreset);
         customizationRepo
             .GetDashboardPresetByIdAsync(presetId, Arg.Any<CancellationToken>())
             .Returns(preset);
@@ -1079,7 +1143,7 @@ public sealed class IdentityAuthorizationRefusalTests
         sysResult.IsSuccess.Should().BeFalse();
         sysResult.Error.Code.Should().Be(ErrorCodes.Forbidden);
 
-        // 2. Tenant caller without tenant_settings.update is refused
+        // 2. Tenant caller without tenant_settings.update is refused even on its own TenantA preset
         var noPermTenant = FakeCurrentUser.Authenticated().WithId(CallerId).ForTenant(TenantA);
         var noPermResult = await new ApplyDashboardPresetCommandHandler(
             customizationRepo,
@@ -1088,7 +1152,10 @@ public sealed class IdentityAuthorizationRefusalTests
             uow,
             noPermTenant,
             _l
-        ).Handle(new ApplyDashboardPresetCommand(_enc.Encrypt(presetId)), CancellationToken.None);
+        ).Handle(
+            new ApplyDashboardPresetCommand(_enc.Encrypt(tenantAPresetId)),
+            CancellationToken.None
+        );
         noPermResult.IsSuccess.Should().BeFalse();
         noPermResult.Error.Code.Should().Be(ErrorCodes.Forbidden);
 
@@ -1157,16 +1224,30 @@ public sealed class IdentityAuthorizationRefusalTests
     )]
     public async Task DeleteDashboardPreset_ShouldRefuse_WithoutPermissionOrOwnership()
     {
+        var tenantAPresetId = Guid.NewGuid();
         var presetId = Guid.NewGuid();
         var customizationRepo = Substitute.For<ICustomizationRepository>();
+        customizationRepo
+            .GetDashboardPresetByIdAsync(tenantAPresetId, Arg.Any<CancellationToken>())
+            .Returns(
+                new DashboardPreset
+                {
+                    Id = tenantAPresetId,
+                    Name = "Mine",
+                    Slug = "mine",
+                    ThemeDataJson = """{"colorTheme":"blue"}""",
+                    IsSystem = false,
+                    TenantId = TenantA,
+                }
+            );
         customizationRepo
             .GetDashboardPresetByIdAsync(presetId, Arg.Any<CancellationToken>())
             .Returns(
                 new DashboardPreset
                 {
                     Id = presetId,
-                    Name = "Mine",
-                    Slug = "mine",
+                    Name = "Theirs",
+                    Slug = "theirs",
                     ThemeDataJson = """{"colorTheme":"blue"}""",
                     IsSystem = false,
                     TenantId = TenantB,
@@ -1181,7 +1262,10 @@ public sealed class IdentityAuthorizationRefusalTests
             uow,
             noPerm,
             _l
-        ).Handle(new DeleteDashboardPresetCommand(_enc.Encrypt(presetId)), CancellationToken.None);
+        ).Handle(
+            new DeleteDashboardPresetCommand(_enc.Encrypt(tenantAPresetId)),
+            CancellationToken.None
+        );
         noPermRes.IsSuccess.Should().BeFalse();
         noPermRes.Error.Code.Should().Be(ErrorCodes.Forbidden);
 
@@ -1282,7 +1366,7 @@ public sealed class IdentityAuthorizationRefusalTests
                     Settings = new TenantSettings
                     {
                         TenantId = TenantA,
-                        AllowAdminThemeOverride = false,
+                        AllowAdminThemeOverride = true,
                     },
                 }
             );
@@ -1304,7 +1388,23 @@ public sealed class IdentityAuthorizationRefusalTests
         );
         impRes.IsSuccess.Should().BeFalse();
         impRes.Error.Code.Should().Be(ErrorCodes.Forbidden);
+        impRes.Error.Message.Should().Be(_l["auth.impersonationWriteForbidden"]);
 
+        tenantRepo
+            .GetByIdWithSettingsReadOnlyAsync(TenantA, Arg.Any<CancellationToken>())
+            .Returns(
+                new Tenant
+                {
+                    Id = TenantA,
+                    Code = "TA",
+                    Name = "Tenant A",
+                    Settings = new TenantSettings
+                    {
+                        TenantId = TenantA,
+                        AllowAdminThemeOverride = false,
+                    },
+                }
+            );
         var caller = FakeCurrentUser.Authenticated().WithId(CallerId).ForTenant(TenantA);
         var lockedRes = await new UpdateCurrentAdminSettingsCommandHandler(
             adminRepo,
