@@ -8,6 +8,7 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Idempotency;
 using Core.Application.Localization;
+using Core.Infrastructure.RowLevelSecurity;
 using Core.Infrastructure.Services;
 using Identity.Application;
 using Identity.Application.Abstractions;
@@ -21,6 +22,7 @@ using Identity.Application.DTOs.Auth;
 using Identity.Application.DTOs.Tenant;
 using Identity.Application.Queries.DashboardPreset;
 using Identity.Application.Queries.Tenant;
+using Identity.Application.Services;
 using Identity.Application.Validation;
 using Identity.Domain.Entities;
 using Identity.Domain.Enums;
@@ -1814,9 +1816,12 @@ public sealed class CustomizationAndSecurityPolicyContainmentTests
         );
         legacyAllowed.IsSuccess.Should().BeTrue();
 
-        // 2. DashboardThemeJsonValidator.TryValidateStrict rejects oversized string values (>200 chars)
-        var oversizedToast = $$$"""{"toastDuration":"{{{new string('x', 201)}}}"}""";
-        var strictOversizeRes = DashboardThemeJsonValidator.TryValidateStrict(oversizedToast);
+        // 2. DashboardThemeJsonValidator.TryValidateStrict enforces 200-char text limits (200 pass, 201 fail)
+        var allowedLogo = $$$"""{"logoText":"{{{new string('x', 200)}}}"}""";
+        var strictAllowedRes = DashboardThemeJsonValidator.TryValidateStrict(allowedLogo);
+        strictAllowedRes.IsValid.Should().BeTrue();
+        var oversizedLogo = $$$"""{"logoText":"{{{new string('x', 201)}}}"}""";
+        var strictOversizeRes = DashboardThemeJsonValidator.TryValidateStrict(oversizedLogo);
         strictOversizeRes.IsValid.Should().BeFalse();
 
         // 3. Color validators reject trailing LF (#12AB34\n)
@@ -1899,5 +1904,429 @@ public sealed class CustomizationAndSecurityPolicyContainmentTests
         membershipQuotaAttempt.IsFailure.Should().BeTrue();
         membershipQuotaAttempt.Error.Code.Should().Be(ErrorCodes.Forbidden);
         targetTenant.Settings.MaxAdmins.Should().Be(5);
+    }
+
+    [Fact]
+    public async Task CustomizationAndPolicyHardening_InheritedSettingsMaterialization_AllowedPathsObject_DossierPolicy_AndSafeModeReadElevation()
+    {
+        var parentId = Guid.NewGuid();
+        var childId = Guid.NewGuid();
+        var adminId = Guid.NewGuid();
+        var parentSettings = new TenantSettings
+        {
+            TenantId = parentId,
+            PasswordMinLength = 12,
+            Require2FA = true,
+        };
+        parentSettings.AdvanceRowVersion();
+        var parentTenant = new Tenant
+        {
+            Id = parentId,
+            Code = "PAR",
+            Name = "Parent",
+            Settings = parentSettings,
+        };
+        parentTenant.AdvanceRowVersion();
+        var parentRv = parentTenant.RowVersion.ToArray();
+
+        var childTenant = new Tenant
+        {
+            Id = childId,
+            ParentTenantId = parentId,
+            Code = "CHD",
+            Name = "Child",
+            Settings = null,
+        };
+        childTenant.AdvanceRowVersion();
+        var childRv = childTenant.RowVersion.ToArray();
+
+        var tenantRepo = Substitute.For<ITenantRepository>();
+        tenantRepo
+            .GetByIdWithSettingsAsync(childId, Arg.Any<CancellationToken>())
+            .Returns(childTenant);
+        tenantRepo
+            .GetByIdWithSettingsReadOnlyAsync(parentId, Arg.Any<CancellationToken>())
+            .Returns(parentTenant);
+
+        // 1. Child tenant inheriting parent policy materializes local TenantSettings on first policy write without mutating tenant/parent RowVersion
+        var childCaller = FakeCurrentUser
+            .Authenticated()
+            .WithId(adminId)
+            .ForTenant(childId)
+            .WithPermissions("tenant_security_policy.update");
+        var uow = Substitute.For<IIdentityUnitOfWork>();
+        var currentPolicyRes = await new UpdateCurrentTenantSecurityPolicyCommandHandler(
+            tenantRepo,
+            childCaller,
+            uow,
+            CreateLocalizer()
+        ).Handle(
+            new UpdateCurrentTenantSecurityPolicyCommand(
+                PasswordMinLength: 14,
+                RowVersion: childRv
+            ),
+            CancellationToken.None
+        );
+        currentPolicyRes.IsSuccess.Should().BeTrue();
+        childTenant.Settings.Should().NotBeNull();
+        childTenant.Settings!.PasswordMinLength.Should().Be(14);
+        childTenant
+            .Settings.Require2FA.Should()
+            .BeTrue("inherited ancestor baseline fields must be preserved");
+        childTenant.RowVersion.Should().Equal(childRv);
+        parentTenant.RowVersion.Should().Equal(parentRv);
+
+        // Named-tenant route also supports first local write when Settings was inherited
+        childTenant.Settings = null;
+        var namedScope = Substitute.For<IDataScopeService>();
+        namedScope
+            .GetAccessibleTenantIdsAsync(
+                "tenant_security_policy.update",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns([childId]);
+        var platformPolicyRes = await new UpdateTenantSecurityPolicyCommandHandler(
+            tenantRepo,
+            namedScope,
+            uow,
+            FakeCurrentUser
+                .SystemProtectedAdmin()
+                .WithId(adminId)
+                .WithPermissions("tenant_security_policy.update"),
+            CreateLocalizer()
+        ).Handle(
+            new UpdateTenantSecurityPolicyCommand(
+                childId,
+                PasswordMinLength: 15,
+                RowVersion: childRv
+            ),
+            CancellationToken.None
+        );
+        platformPolicyRes.IsSuccess.Should().BeTrue();
+        childTenant.Settings.Should().NotBeNull();
+        childTenant.Settings!.PasswordMinLength.Should().Be(15);
+        childTenant.Settings.Require2FA.Should().BeTrue();
+
+        // 2. Both settings writers accept documented {"allowedPaths":[...]} object format and reject unpermitted extra keys
+        var idEnc = CreatePassthroughEncryption();
+        var allowedScope = Substitute.For<IDataScopeService>();
+        allowedScope
+            .GetAccessibleTenantIdsAsync("tenants.update", Arg.Any<CancellationToken>())
+            .Returns([childId]);
+        var settingsTenant = new Tenant
+        {
+            Id = childId,
+            Code = "SET",
+            Name = "Settings",
+            Settings = new TenantSettings { TenantId = childId },
+        };
+        tenantRepo
+            .GetByIdWithSettingsAsync(childId, Arg.Any<CancellationToken>())
+            .Returns(settingsTenant);
+
+        var currentSettingsRes = await new UpdateCurrentTenantSettingsCommandHandler(
+            tenantRepo,
+            Substitute.For<ICustomizationRepository>(),
+            FakeCurrentUser
+                .Authenticated()
+                .WithId(adminId)
+                .ForTenant(childId)
+                .WithPermissions("tenant_settings.update"),
+            uow,
+            CreateLocalizer()
+        ).Handle(
+            new UpdateCurrentTenantSettingsCommand(
+                AllowedAdminSettingsJson: """{"allowedPaths":["colorTheme","greeting.title"]}"""
+            ),
+            CancellationToken.None
+        );
+        currentSettingsRes.IsSuccess.Should().BeTrue();
+        settingsTenant
+            .Settings.AllowedAdminSettingsJson.Should()
+            .Be("""{"allowedPaths":["colorTheme","greeting.title"]}""");
+
+        var byIdExtraKeyErr = await new UpdateTenantSettingsCommandHandler(
+            tenantRepo,
+            idEnc,
+            allowedScope,
+            uow,
+            Substitute.For<IPublisher>(),
+            FakeCurrentUser
+                .SystemProtectedAdmin()
+                .WithId(adminId)
+                .WithPermissions("tenants.update"),
+            CreateLocalizer()
+        ).Handle(
+            new UpdateTenantSettingsCommand(
+                idEnc.Encrypt(childId),
+                AllowedAdminSettingsJson: """{"allowedPaths":["colorTheme"],"extra":true}"""
+            ),
+            CancellationToken.None
+        );
+        byIdExtraKeyErr.IsFailure.Should().BeTrue();
+        byIdExtraKeyErr.Error.Code.Should().Be(ErrorCodes.ValidationFailed);
+
+        var byIdObjectOk = await new UpdateTenantSettingsCommandHandler(
+            tenantRepo,
+            idEnc,
+            allowedScope,
+            uow,
+            Substitute.For<IPublisher>(),
+            FakeCurrentUser
+                .SystemProtectedAdmin()
+                .WithId(adminId)
+                .WithPermissions("tenants.update"),
+            CreateLocalizer()
+        ).Handle(
+            new UpdateTenantSettingsCommand(
+                idEnc.Encrypt(childId),
+                AllowedAdminSettingsJson: """{"allowedPaths":["greeting.title"]}"""
+            ),
+            CancellationToken.None
+        );
+        byIdObjectOk.IsSuccess.Should().BeTrue();
+
+        // 3. Nested dotted paths work in UpdateCurrentAdminSettingsCommandHandler & UpdateAccountDossierCommandHandler
+        var admin = new Admin
+        {
+            Id = adminId,
+            TenantId = childId,
+            Email = "nested@club.org",
+            Username = "nested_admin",
+            PasswordHash = "h",
+        };
+        var adminRepo = Substitute.For<IAdminRepository>();
+        adminRepo.GetByIdAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
+        adminRepo
+            .GetByIdTrackedIgnoreFiltersAsync(adminId, Arg.Any<CancellationToken>())
+            .Returns(admin);
+        var nestedPolicyTenant = new Tenant
+        {
+            Id = childId,
+            Code = "NEST",
+            Name = "Nested",
+            Settings = new TenantSettings
+            {
+                TenantId = childId,
+                AllowAdminThemeOverride = true,
+                AllowedAdminSettingsJson = """{"allowedPaths":["greeting.title"]}""",
+            },
+        };
+        tenantRepo
+            .GetByIdWithSettingsReadOnlyAsync(childId, Arg.Any<CancellationToken>())
+            .Returns(nestedPolicyTenant);
+
+        var adminHandler = new UpdateCurrentAdminSettingsCommandHandler(
+            adminRepo,
+            uow,
+            FakeCurrentUser.Authenticated().WithId(adminId).ForTenant(childId),
+            CreateLocalizer(),
+            tenantRepo
+        );
+        (
+            await adminHandler.Handle(
+                new UpdateCurrentAdminSettingsCommand("""{"greeting":{"title":"Welcome"}}"""),
+                CancellationToken.None
+            )
+        )
+            .IsSuccess.Should()
+            .BeTrue();
+        var badNested = await adminHandler.Handle(
+            new UpdateCurrentAdminSettingsCommand("""{"greeting":{"font":"mono"}}"""),
+            CancellationToken.None
+        );
+        badNested.IsFailure.Should().BeTrue();
+        badNested.Error.Code.Should().Be(ErrorCodes.Forbidden);
+
+        // UpdateAccountDossier enforces AllowAdminThemeOverride, feature flag, and AllowedAdminSettingsJson
+        var fc = Substitute.For<IFeatureChecker>();
+        fc.IsEnabledAsync(
+                childId,
+                "Identity.DashboardBuilder.AdminOverride.Enabled",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
+        var dossierHandler = new UpdateAccountDossierCommandHandler(
+            adminRepo,
+            uow,
+            Substitute.For<IAuditService>(),
+            CreateLocalizer(),
+            currentUser: FakeCurrentUser.Authenticated().WithId(adminId).ForTenant(childId),
+            tenantRepository: tenantRepo,
+            featureChecker: fc
+        );
+
+        var dossierDisallowed = await dossierHandler.Handle(
+            new UpdateAccountDossierCommand(
+                adminId,
+                FirstName: null,
+                LastName: null,
+                PhoneNumber: null,
+                AdminSettingsJson: """{"compactMode":true}"""
+            ),
+            CancellationToken.None
+        );
+        dossierDisallowed.IsFailure.Should().BeTrue();
+        dossierDisallowed.Error.Code.Should().Be(ErrorCodes.Forbidden);
+
+        nestedPolicyTenant.Settings.AllowAdminThemeOverride = false;
+        var dossierDisabled = await dossierHandler.Handle(
+            new UpdateAccountDossierCommand(
+                adminId,
+                FirstName: null,
+                LastName: null,
+                PhoneNumber: null,
+                AdminSettingsJson: """{"greeting":{"title":"Blocked"}}"""
+            ),
+            CancellationToken.None
+        );
+        dossierDisabled.IsFailure.Should().BeTrue();
+        dossierDisabled.Error.Code.Should().Be(ErrorCodes.Forbidden);
+
+        nestedPolicyTenant.Settings.AllowAdminThemeOverride = true;
+        var dossierAllowed = await dossierHandler.Handle(
+            new UpdateAccountDossierCommand(
+                adminId,
+                FirstName: null,
+                LastName: null,
+                PhoneNumber: null,
+                AdminSettingsJson: """{"greeting":{"title":"Allowed"}}"""
+            ),
+            CancellationToken.None
+        );
+        dossierAllowed.IsSuccess.Should().BeTrue();
+
+        // 4. Delegated settings/policy access refuses PAT, API key, impersonation, client users, and all_tenants ScopeOverride without ScopeGrant
+        var patCaller = Substitute.For<ICurrentUser>();
+        patCaller.IsAuthenticated.Returns(true);
+        patCaller.IsAdmin.Returns(true);
+        patCaller.IsPersonalAccessToken.Returns(true);
+        patCaller.HasPermission("tenants.view").Returns(true);
+        patCaller.HasPermission("tenant_security_policy.update").Returns(true);
+
+        var apiKeyCaller = Substitute.For<ICurrentUser>();
+        apiKeyCaller.IsAuthenticated.Returns(true);
+        apiKeyCaller.IsAdmin.Returns(true);
+        apiKeyCaller.GetClaim("auth_method").Returns("api_key");
+        apiKeyCaller.HasPermission("tenants.view").Returns(true);
+        apiKeyCaller.HasPermission("tenant_security_policy.update").Returns(true);
+
+        var impersonatingCaller = Substitute.For<ICurrentUser>();
+        impersonatingCaller.IsAuthenticated.Returns(true);
+        impersonatingCaller.IsAdmin.Returns(true);
+        impersonatingCaller.IsImpersonating.Returns(true);
+        impersonatingCaller.HasPermission("tenants.view").Returns(true);
+        impersonatingCaller.HasPermission("tenant_security_policy.update").Returns(true);
+
+        var clientCaller = FakeCurrentUser
+            .Authenticated()
+            .WithId(adminId)
+            .WithPermissions("tenants.view", "tenant_security_policy.update")
+            .AsClientUser();
+
+        var permScopeBypassAttempt = Substitute.For<ICurrentUser>();
+        permScopeBypassAttempt.Id.Returns(adminId);
+        permScopeBypassAttempt.IsAuthenticated.Returns(true);
+        permScopeBypassAttempt.IsAdmin.Returns(true);
+        permScopeBypassAttempt.HasPermission("tenants.view").Returns(true);
+        permScopeBypassAttempt.HasPermission("tenant_security_policy.update").Returns(true);
+        permScopeBypassAttempt.PermissionScopes.Returns(
+            new Dictionary<string, string>
+            {
+                ["tenants.view"] = DataScope.AllTenants,
+                ["tenant_security_policy.update"] = DataScope.AllTenants,
+            }
+        );
+        var realDataScope = new DataScopeService(permScopeBypassAttempt);
+        var secPolicyStub = Substitute.For<ISecurityPolicyService>();
+
+        foreach (
+            var blockedCaller in new ICurrentUser[]
+            {
+                patCaller,
+                apiKeyCaller,
+                impersonatingCaller,
+                clientCaller,
+                permScopeBypassAttempt,
+            }
+        )
+        {
+            var effectiveScope = ReferenceEquals(blockedCaller, permScopeBypassAttempt)
+                ? (IDataScopeService)realDataScope
+                : allowedScope;
+            (
+                await new GetTenantSettingsQueryHandler(
+                    tenantRepo,
+                    secPolicyStub,
+                    idEnc,
+                    effectiveScope,
+                    blockedCaller,
+                    CreateLocalizer()
+                ).Handle(new GetTenantSettingsQuery(idEnc.Encrypt(childId)), CancellationToken.None)
+            )
+                .Error!.Code.Should()
+                .Be(ErrorCodes.NotFound);
+
+            (
+                await new UpdateTenantSecurityPolicyCommandHandler(
+                    tenantRepo,
+                    effectiveScope,
+                    uow,
+                    blockedCaller,
+                    CreateLocalizer()
+                ).Handle(
+                    new UpdateTenantSecurityPolicyCommand(
+                        childId,
+                        PasswordMinLength: 14,
+                        RowVersion: childRv
+                    ),
+                    CancellationToken.None
+                )
+            )
+                .Error!.Code.Should()
+                .Be(ErrorCodes.NotFound);
+        }
+
+        // 5. ToggleSafeMode opens PlatformCrossTenant RLS elevation BEFORE loading target tenant
+        var callSequence = new List<string>();
+        var elevationSpy = Substitute.For<Core.Application.RowLevelSecurity.IRlsElevationScope>();
+        elevationSpy
+            .Begin(
+                Core.Domain.RowLevelSecurity.RlsElevationReason.PlatformCrossTenant,
+                Arg.Any<string>()
+            )
+            .Returns(_ =>
+            {
+                callSequence.Add("elevate");
+                return Substitute.For<IDisposable>();
+            });
+        var safeRepo = Substitute.For<ITenantRepository>();
+        safeRepo
+            .GetByIdWithSettingsAsync(childId, Arg.Any<CancellationToken>())
+            .Returns(_ =>
+            {
+                callSequence.Add("read");
+                return new Tenant
+                {
+                    Id = childId,
+                    Code = "SAFE",
+                    Name = "Safe",
+                    Settings = new TenantSettings { TenantId = childId },
+                };
+            });
+        var safeRes = await new ToggleSafeModeCommandHandler(
+            safeRepo,
+            Substitute.For<ICustomizationRepository>(),
+            idEnc,
+            uow,
+            FakeCurrentUser
+                .SystemProtectedAdmin()
+                .WithId(adminId)
+                .WithPermissions("system_settings.update"),
+            CreateLocalizer(),
+            elevationSpy
+        ).Handle(new ToggleSafeModeCommand(idEnc.Encrypt(childId), true), CancellationToken.None);
+        safeRes.IsSuccess.Should().BeTrue();
+        callSequence.Should().Equal("elevate", "read");
     }
 }

@@ -48,6 +48,7 @@ using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using TestCommon.Authorization;
@@ -3671,7 +3672,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
                 conn,
                 caller,
                 auditService,
-                "policy-commit-key",
+                "policy-rollback-key",
                 14,
                 auditPauseInterceptor
             );
@@ -4488,28 +4489,29 @@ public sealed class CustomizationWriteFenceAndHardeningTests
             TransactionCompletionRegistry.TryDeferDisposal(savepointErrDb, lease).Should().BeTrue();
 
             // Simulate nonterminal savepoint error notification while outer transaction remains open
-            var fakeErrorData = (TransactionErrorEventData)
-                System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(
-                    typeof(TransactionErrorEventData)
-                );
-            for (var t = typeof(TransactionErrorEventData); t != null; t = t.BaseType)
-            {
-                if (
-                    t.GetField(
-                        "_context",
-                        System.Reflection.BindingFlags.Instance
-                            | System.Reflection.BindingFlags.NonPublic
-                    ) is
-                    { } ctxField
-                )
-                {
-                    ctxField.SetValue(fakeErrorData, savepointErrDb);
-                    break;
-                }
-            }
+            var eventDef = Substitute.For<EventDefinitionBase>(
+                Substitute.For<ILoggingOptions>(),
+                RelationalEventId.TransactionError,
+                LogLevel.Error,
+                "TransactionError"
+            );
+            var realErrorData = new TransactionErrorEventData(
+                eventDef,
+                (_, _) => "Simulated nonterminal savepoint error.",
+                outerTx.GetDbTransaction(),
+                savepointErrDb,
+                outerTx.TransactionId,
+                Guid.NewGuid(),
+                async: true,
+                action: "Rollback",
+                exception: new InvalidOperationException("savepoint"),
+                startTime: DateTimeOffset.UtcNow,
+                duration: TimeSpan.FromMilliseconds(1)
+            );
+            realErrorData.Context.Should().BeSameAs(savepointErrDb);
             await txInterceptor.TransactionFailedAsync(
                 outerTx.GetDbTransaction(),
-                fakeErrorData,
+                realErrorData,
                 CancellationToken.None
             );
 
@@ -4611,6 +4613,171 @@ public sealed class CustomizationWriteFenceAndHardeningTests
             )
                 .Should()
                 .BeFalse("claim must also be released cleanly after Result.Failure rollback");
+        }
+
+        // 4. Directly disposing an uncommitted transaction prevents stale callbacks on next tx;
+        //    throwing ILogger in diagnostics never escapes CompleteCommittedAsync or skips disposals.
+        var staleCallbackCount = 0;
+        var secondCallbackCount = 0;
+        var staleLeaseDisposed = 0;
+        var secondLeaseDisposed = 0;
+        var throwingLogger = Substitute.For<ILogger>();
+        throwingLogger
+            .When(l =>
+                l.Log(
+                    Arg.Any<LogLevel>(),
+                    Arg.Any<EventId>(),
+                    Arg.Any<object>(),
+                    Arg.Any<Exception?>(),
+                    Arg.Any<Func<object, Exception?, string>>()
+                )
+            )
+            .Do(_ => throw new InvalidOperationException("Logger sink offline."));
+
+        var guardedOpts = new DbContextOptionsBuilder<SqlServerIdentityDbContext>()
+            .UseSqlite(conn)
+            .AddInterceptors(auditInterceptor, txInterceptor)
+            .Options;
+        await using (
+            var staleDb = new SqlServerIdentityDbContext(
+                guardedOpts,
+                new DatabaseOptions { Provider = "Sqlite" },
+                caller
+            )
+        )
+        {
+            var tx1 = await staleDb.Database.BeginTransactionAsync();
+            TransactionCompletionRegistry
+                .TryRegisterPostCommitAction(staleDb, _ =>
+                {
+                    Interlocked.Increment(ref staleCallbackCount);
+                    return Task.CompletedTask;
+                })
+                .Should()
+                .BeTrue();
+            TransactionCompletionRegistry
+                .TryDeferDisposal(
+                    staleDb,
+                    new CallbackAsyncDisposable(() =>
+                    {
+                        Interlocked.Increment(ref staleLeaseDisposed);
+                        return ValueTask.CompletedTask;
+                    })
+                )
+                .Should()
+                .BeTrue();
+
+            // Dispose without RollbackAsync (EF TransactionRolledBack is skipped on raw DisposeAsync)
+            await tx1.DisposeAsync();
+
+            await using var tx2 = await staleDb.Database.BeginTransactionAsync();
+            Volatile.Read(ref staleLeaseDisposed).Should().Be(1);
+            TransactionCompletionRegistry
+                .TryRegisterPostCommitAction(staleDb, _ =>
+                {
+                    Interlocked.Increment(ref secondCallbackCount);
+                    return Task.CompletedTask;
+                })
+                .Should()
+                .BeTrue();
+            TransactionCompletionRegistry
+                .TryDeferDisposal(
+                    staleDb,
+                    new CallbackAsyncDisposable(() =>
+                    {
+                        Interlocked.Increment(ref secondLeaseDisposed);
+                        return ValueTask.CompletedTask;
+                    })
+                )
+                .Should()
+                .BeTrue();
+            await tx2.CommitAsync();
+        }
+
+        Volatile.Read(ref staleCallbackCount).Should().Be(0);
+        Volatile.Read(ref secondCallbackCount).Should().Be(1);
+        Volatile.Read(ref secondLeaseDisposed).Should().Be(1);
+
+        await using (
+            var logDb = new SqlServerIdentityDbContext(
+                schemaOpts,
+                new DatabaseOptions { Provider = "Sqlite" },
+                caller
+            )
+        )
+        {
+            await using var uow = new IdentityUnitOfWork(logDb);
+            await uow.BeginTransactionAsync();
+            var tailDisposed = 0;
+            TransactionCompletionRegistry
+                .TryRegisterPostCommitAction(logDb, _ =>
+                    throw new InvalidOperationException("Action throws while logger also throws.")
+                )
+                .Should()
+                .BeTrue();
+            TransactionCompletionRegistry
+                .TryDeferDisposal(
+                    logDb,
+                    new CallbackAsyncDisposable(() =>
+                        ValueTask.FromException(new InvalidOperationException("Lease 1 throws."))
+                    )
+                )
+                .Should()
+                .BeTrue();
+            TransactionCompletionRegistry
+                .TryDeferDisposal(
+                    logDb,
+                    new CallbackAsyncDisposable(() =>
+                    {
+                        Interlocked.Increment(ref tailDisposed);
+                        return ValueTask.CompletedTask;
+                    })
+                )
+                .Should()
+                .BeTrue();
+
+            var committedTx = logDb.Database.CurrentTransaction!;
+            await committedTx.CommitAsync();
+            var completeAct = () =>
+                TransactionCompletionRegistry.CompleteCommittedAsync(
+                    logDb,
+                    CancellationToken.None,
+                    throwingLogger,
+                    committedTx.TransactionId
+                );
+            await completeAct.Should().NotThrowAsync();
+            Volatile.Read(ref tailDisposed).Should().Be(1);
+        }
+    }
+
+    private sealed class CallbackAsyncDisposable(Func<ValueTask> onDispose) : IAsyncDisposable
+    {
+        public ValueTask DisposeAsync() => onDispose();
+    }
+
+    private sealed class FailOnceRollbackTransactionInterceptor : DbTransactionInterceptor
+    {
+        public bool FailNextRollback { get; set; }
+
+        public override ValueTask<InterceptionResult> TransactionRollingBackAsync(
+            DbTransaction transaction,
+            TransactionEventData eventData,
+            InterceptionResult result,
+            CancellationToken cancellationToken = default
+        )
+        {
+            if (FailNextRollback)
+            {
+                FailNextRollback = false;
+                throw new InvalidOperationException("Simulated pre-provider rollback failure.");
+            }
+
+            return base.TransactionRollingBackAsync(
+                transaction,
+                eventData,
+                result,
+                cancellationToken
+            );
         }
     }
 
@@ -4719,6 +4886,18 @@ public sealed class CustomizationWriteFenceAndHardeningTests
                 IsSuccess = true,
                 ModuleTag = "Identity",
                 Timestamp = agedTs,
+            },
+            new AuditLog
+            {
+                Id = Guid.NewGuid(),
+                EventType = AuditEventTypes.PermissionGranted,
+                EntityType = nameof(Role),
+                EntityId = revokedRoleId.ToString("N"),
+                TenantId = revokedTenantId,
+                IsSuccess = true,
+                ModuleTag = "Identity",
+                Timestamp = DateTime.UtcNow.AddDays(-120),
+                Metadata = """{"roleId":"role-123","changedPermissions":3}""",
             }
         );
         await harness.SeedContext.SaveChangesAsync();
@@ -4756,7 +4935,56 @@ public sealed class CustomizationWriteFenceAndHardeningTests
             .CountAsync(a => a.EventType == RoleAndAdminSeeder.SecurityPolicyRolloutEventType);
         survivingMarkers.Should().Be(2);
 
-        // Re-synchronizing roles MUST still respect both the revoked policy grant AND the emptied pool
+        // Tenant hot-archived record keeps its original Metadata properties alongside archival tags
+        var archivedPermissionAudit = await harness
+            .SeedContext.AuditLogs.IgnoreQueryFilters()
+            .AsNoTracking()
+            .SingleAsync(a => a.EventType == AuditEventTypes.PermissionGranted);
+        archivedPermissionAudit.Metadata.Should().Contain("\"roleId\":\"role-123\"");
+        archivedPermissionAudit.Metadata.Should().Contain("\"changedPermissions\":3");
+        archivedPermissionAudit.Metadata.Should().Contain("\"archivalTier\":2");
+
+        // Re-synchronizing roles MUST still respect both the revoked policy grant AND the emptied pool,
+        // and MUST NOT treat an inactive (IsActive = false) tenant_settings.update pool row as active.
+        var inactiveTenantId = Guid.NewGuid();
+        var inactiveRoleId = Guid.NewGuid();
+        harness.SeedContext.Tenants.Add(
+            new Tenant
+            {
+                Id = inactiveTenantId,
+                Name = "Inactive Pool Tenant",
+                Code = "INA1",
+                IsActive = true,
+                EditionName = "sports-enterprise",
+                Kind = TenantKind.Customer,
+                Settings = new TenantSettings { TenantId = inactiveTenantId },
+            }
+        );
+        harness.SeedContext.Roles.Add(
+            new Identity.Domain.Entities.Role
+            {
+                Id = inactiveRoleId,
+                TenantId = inactiveTenantId,
+                Code = "TENANT_SUPER_ADMIN",
+                NameEn = "Super",
+                NameAr = "مدير",
+                IsTenantSuperAdmin = true,
+                IsActive = true,
+            }
+        );
+        harness.SeedContext.TenantPermissions.Add(
+            new TenantPermission
+            {
+                Id = Guid.NewGuid(),
+                TenantId = inactiveTenantId,
+                PermissionId = permSettingsUpdate.Id,
+                AssignedBy = inactiveRoleId,
+                AssignedAt = DateTime.UtcNow,
+                IsActive = false,
+            }
+        );
+        await harness.SeedContext.SaveChangesAsync();
+
         var hasher = Substitute.For<IPasswordHasher>();
         hasher.Hash(Arg.Any<string>()).Returns(ci => $"H::{ci.Arg<string>()}");
         var env = Substitute.For<IHostEnvironment>();
@@ -4788,5 +5016,334 @@ public sealed class CustomizationWriteFenceAndHardeningTests
             .Where(tp => tp.TenantId == emptiedTenantId && !tp.IsDeleted)
             .ToListAsync();
         emptiedFinalPerms.Should().BeEmpty();
+
+        var inactiveTenantPolicyCount = await harness
+            .SeedContext.TenantPermissions.IgnoreQueryFilters()
+            .AsNoTracking()
+            .CountAsync(tp => tp.TenantId == inactiveTenantId && !tp.IsDeleted && tp.IsActive);
+        inactiveTenantPolicyCount.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task RollbackRetry_UnicodeThemeBackfill_PresetLockIsolation_AndLegacyMenuRetirementCycle()
+    {
+        // 1. IdempotencyBehavior recovers when first RollbackAsync fails -> releases claim so identical key succeeds on retry
+        await using var conn = new SqliteConnection("DataSource=:memory:");
+        await conn.OpenAsync();
+        var tenantId = Guid.NewGuid();
+        var adminId = Guid.NewGuid();
+        var caller = FakeCurrentUser
+            .Authenticated()
+            .WithId(adminId)
+            .ForTenant(tenantId)
+            .WithPermissions("tenant_settings.update", "menus.customize", "menus.customize_tenant");
+
+        var failRollbackInterceptor = new FailOnceRollbackTransactionInterceptor
+        {
+            FailNextRollback = true,
+        };
+        var opts = new DbContextOptionsBuilder<SqlServerIdentityDbContext>()
+            .UseSqlite(conn)
+            .AddInterceptors(failRollbackInterceptor)
+            .Options;
+        await using (
+            var initDb = new SqlServerIdentityDbContext(
+                opts,
+                new DatabaseOptions { Provider = "Sqlite" },
+                caller
+            )
+        )
+        {
+            await initDb.Database.EnsureCreatedAsync();
+            initDb.Tenants.Add(
+                new Tenant
+                {
+                    Id = tenantId,
+                    Code = "RB2",
+                    Name = "Retry Tenant",
+                    IsActive = true,
+                    Settings = new TenantSettings { TenantId = tenantId },
+                }
+            );
+            await initDb.SaveChangesAsync();
+        }
+
+        await using (
+            var retryDb = new SqlServerIdentityDbContext(
+                opts,
+                new DatabaseOptions { Provider = "Sqlite" },
+                caller
+            )
+        )
+        {
+            var services = new ServiceCollection();
+            services.AddSingleton(retryDb);
+            services.AddSingleton<IdentityDbContext>(retryDb);
+            services.AddModuleReceiptContext<SqlServerIdentityDbContext>("Identity");
+            services.AddScoped<IModuleDbContextResolver, ModuleDbContextResolver>();
+            services.AddSingleton(caller);
+            services.AddSingleton<IRlsElevationScope>(new RlsElevationScope());
+            services.AddSingleton<IIdempotencyContext>(new IdempotencyContext());
+            services.AddSingleton<IHttpContextAccessor>(new HttpContextAccessor());
+            services.AddSingleton<ICacheService>(new ConfigurableTestCacheService());
+            services.AddLogging();
+            await using var sp = services.BuildServiceProvider();
+
+            var behavior = new IdempotencyBehavior<SaveDashboardPresetCommand, Result<string>>(
+                sp,
+                NullLogger<IdempotencyBehavior<SaveDashboardPresetCommand, Result<string>>>.Instance
+            );
+            var cmd = new SaveDashboardPresetCommand("Retry Key")
+            {
+                IdempotencyKey = "rollback-retry-key",
+            };
+
+            var firstAct = () =>
+                behavior.Handle(
+                    cmd,
+                    () =>
+                        Task.FromResult(
+                            Result.Failure<string>(Error.Validation("FAIL", "Forced failure"))
+                        ),
+                    CancellationToken.None
+                );
+            await firstAct
+                .Should()
+                .ThrowAsync<InvalidOperationException>()
+                .WithMessage("*Simulated pre-provider rollback failure*");
+
+            var retryRes = await behavior.Handle(
+                cmd,
+                () => Task.FromResult(Result.Success("preset-ok")),
+                CancellationToken.None
+            );
+            retryRes.IsSuccess.Should().BeTrue();
+            retryRes.Value.Should().Be("preset-ok");
+        }
+
+        // 2. IdentityTenantBackfillSeeder preserves 4,000-char Arabic LoginTheme without escaping past 20,000 limit
+        var arabicHeadline = new string('ع', 4000);
+        await using (
+            var themeDb = new SqlServerIdentityDbContext(
+                opts,
+                new DatabaseOptions { Provider = "Sqlite" },
+                FakeCurrentUser.SystemProtectedAdmin().WithId(adminId)
+            )
+        )
+        {
+            themeDb.LoginThemes.Add(
+                new LoginTheme
+                {
+                    Id = Guid.NewGuid(),
+                    Name = "Arabic Unicode BuiltIn",
+                    Slug = "arabic-unicode-builtin",
+                    IsSystem = true,
+                    IsActive = true,
+                    ThemeDataJson = $$$"""{"headline":"{{{arabicHeadline}}}","customCss":""}""",
+                }
+            );
+            await themeDb.SaveChangesAsync();
+
+            using (SeedingScope.Begin())
+            {
+                await IdentityTenantBackfillSeeder.EnsureAsync(themeDb, NullLogger.Instance);
+            }
+
+            var savedTheme = await themeDb
+                .LoginThemes.AsNoTracking()
+                .SingleAsync(t => t.Slug == "arabic-unicode-builtin");
+            savedTheme.ThemeDataJson.Should().NotContain("customCss");
+            savedTheme.ThemeDataJson.Should().Contain(arabicHeadline);
+            savedTheme.ThemeDataJson.Length.Should().BeLessThan(5000);
+        }
+
+        // 3. SaveDashboardPreset acquires tenant DB lock in active tx and ignores Redis unlock failure post-save
+        var throwingLease = Substitute.For<IAsyncDisposable>();
+        throwingLease
+            .When(l => l.DisposeAsync())
+            .Throw(new InvalidOperationException("Simulated Redis release disconnect."));
+        var throwingLock = Substitute.For<IDistributedLock>();
+        throwingLock
+            .AcquireAsync(
+                Arg.Any<string>(),
+                Arg.Any<TimeSpan>(),
+                Arg.Any<TimeSpan>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(throwingLease);
+        var spyTenantRepo = Substitute.For<ITenantRepository>();
+        spyTenantRepo
+            .GetByIdAsync(tenantId, Arg.Any<string[]>(), Arg.Any<CancellationToken>())
+            .Returns(
+                new Tenant
+                {
+                    Id = tenantId,
+                    Code = "RB2",
+                    Name = "Preset",
+                    Settings = new TenantSettings
+                    {
+                        TenantId = tenantId,
+                        DashboardThemeJson = """{"colorTheme":"blue"}""",
+                    },
+                }
+            );
+        var noTxUow = Substitute.For<IIdentityUnitOfWork>();
+        noTxUow.HasActiveTransaction.Returns(false);
+        var customRepo = Substitute.For<ICustomizationRepository>();
+        var presetWithoutTxRes = await new SaveDashboardPresetCommandHandler(
+            customRepo,
+            spyTenantRepo,
+            CreatePassthroughEncryption(),
+            noTxUow,
+            FakeCurrentUser
+                .Authenticated()
+                .WithId(adminId)
+                .ForTenant(tenantId)
+                .WithPermissions("tenant_settings.update"),
+            CreateLocalizer(),
+            distributedLock: throwingLock
+        ).Handle(new SaveDashboardPresetCommand("Resilient Preset"), CancellationToken.None);
+        presetWithoutTxRes.IsSuccess.Should().BeTrue();
+
+        var activeTxUow = Substitute.For<IIdentityUnitOfWork>();
+        activeTxUow.HasActiveTransaction.Returns(true);
+        activeTxUow.TryDeferDisposalUntilTransactionEnd(Arg.Any<IAsyncDisposable>()).Returns(true);
+        var presetWithTxRes = await new SaveDashboardPresetCommandHandler(
+            customRepo,
+            spyTenantRepo,
+            CreatePassthroughEncryption(),
+            activeTxUow,
+            FakeCurrentUser
+                .Authenticated()
+                .WithId(adminId)
+                .ForTenant(tenantId)
+                .WithPermissions("tenant_settings.update"),
+            CreateLocalizer(),
+            distributedLock: throwingLock
+        ).Handle(new SaveDashboardPresetCommand("Locked Preset"), CancellationToken.None);
+        presetWithTxRes.IsSuccess.Should().BeTrue();
+        await spyTenantRepo
+            .Received(1)
+            .LockTenantForQuotaAsync(tenantId, Arg.Any<CancellationToken>());
+
+        // 4. SaveMenuOverride acquires tenant row lock in transaction and rejects retiring a legacy override that exposes a cycle
+        await using (
+            var menuDb = new SqlServerIdentityDbContext(
+                opts,
+                new DatabaseOptions { Provider = "Sqlite" },
+                FakeCurrentUser.SystemProtectedAdmin().WithId(adminId)
+            )
+        )
+        {
+            var wsId = Guid.NewGuid();
+            menuDb.Workspaces.Add(
+                new Workspace
+                {
+                    Id = wsId,
+                    Key = "admin",
+                    NameEn = "Admin",
+                    NameAr = "إدارة",
+                    IsActive = true,
+                }
+            );
+            var itemA = new MenuItem
+            {
+                Id = Guid.NewGuid(),
+                WorkspaceId = wsId,
+                Slug = "menu-a",
+                NameEn = "Menu A",
+                NameAr = "أ",
+                Order = 1,
+                ParentMenuItemId = null,
+            };
+            var itemB = new MenuItem
+            {
+                Id = Guid.NewGuid(),
+                WorkspaceId = wsId,
+                Slug = "menu-b",
+                NameEn = "Menu B",
+                NameAr = "ب",
+                Order = 2,
+                ParentMenuItemId = null,
+            };
+            // Base: A -> B, B -> root; Legacy personal overrides: A -> root, B -> A (retiring legacy A exposes A -> B -> A)
+            itemA.ParentMenuItemId = itemB.Id;
+            menuDb.MenuItems.AddRange(itemA, itemB);
+            var legacyOverrideA = new TenantMenuOverride
+            {
+                Id = Guid.NewGuid(),
+                MenuItemId = itemA.Id,
+                TenantId = null,
+                AdminId = adminId,
+                Scope = MenuOverrideScope.User,
+                ParentMenuItemIdOverride = Guid.Empty,
+                CreatedAt = DateTime.UtcNow,
+            };
+            var legacyOverrideB = new TenantMenuOverride
+            {
+                Id = Guid.NewGuid(),
+                MenuItemId = itemB.Id,
+                TenantId = null,
+                AdminId = adminId,
+                Scope = MenuOverrideScope.User,
+                ParentMenuItemIdOverride = itemA.Id,
+                CreatedAt = DateTime.UtcNow,
+            };
+            menuDb.TenantMenuOverrides.AddRange(legacyOverrideA, legacyOverrideB);
+            await menuDb.SaveChangesAsync();
+
+            var menuSaveHandler = new SaveMenuOverrideCommandHandler(
+                new TenantMenuOverrideRepository(menuDb),
+                new MenuItemRepository(menuDb),
+                caller,
+                new IdentityUnitOfWork(menuDb),
+                CreateLocalizer(),
+                rlsElevation: new RlsElevationScope(),
+                tenantRepository: new TenantRepository(menuDb)
+            );
+            var cycleOnRetireRes = await menuSaveHandler.Handle(
+                new SaveMenuOverrideCommand(
+                    itemA.Id,
+                    MenuOverrideScope.User,
+                    NameEnOverride: null,
+                    NameArOverride: null,
+                    OrderOverride: null,
+                    ParentMenuItemIdOverride: Guid.Empty,
+                    IsHidden: false
+                ),
+                CancellationToken.None
+            );
+            cycleOnRetireRes.IsFailure.Should().BeTrue();
+            cycleOnRetireRes.Error.Code.Should().Be(ErrorCodes.ValidationFailed);
+            (
+                await menuDb
+                    .TenantMenuOverrides.IgnoreQueryFilters()
+                    .AsNoTracking()
+                    .AnyAsync(o => o.Id == legacyOverrideA.Id && !o.IsDeleted)
+            )
+                .Should()
+                .BeTrue("legacy override must NOT be deleted when retirement exposes a cycle");
+
+            // Valid non-cyclic override persists cleanly through ExecuteInTransactionAsync + LockTenantForQuotaAsync
+            var validSaveRes = await menuSaveHandler.Handle(
+                new SaveMenuOverrideCommand(
+                    itemA.Id,
+                    MenuOverrideScope.Tenant,
+                    NameEnOverride: "Tenant A",
+                    NameArOverride: null,
+                    OrderOverride: 5,
+                    ParentMenuItemIdOverride: Guid.Empty,
+                    IsHidden: false
+                ),
+                CancellationToken.None
+            );
+            validSaveRes
+                .IsSuccess.Should()
+                .BeTrue(
+                    validSaveRes.IsFailure
+                        ? $"{validSaveRes.Error.Code}: {validSaveRes.Error.Message}"
+                        : string.Empty
+                );
+        }
     }
 }
