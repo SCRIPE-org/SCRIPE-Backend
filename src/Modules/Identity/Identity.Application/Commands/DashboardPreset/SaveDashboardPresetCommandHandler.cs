@@ -140,17 +140,20 @@ public sealed partial class SaveDashboardPresetCommandHandler
 
         // Generate tenant-isolated slug bounded to 100 chars (F-SEC-016)
         const int maxSlugLength = 100;
+        var presetId = Guid.NewGuid();
         var timestampSuffix = $"-{DateTime.UtcNow:yyyyMMddHHmmss}";
+        var idSuffix = $"-{presetId.ToString("N")[..6]}";
         var tenantSuffix = tenantId.HasValue
             ? $"-{tenantId.Value.ToString("N")[..8]}"
             : string.Empty;
-        var maxBaseLength = maxSlugLength - timestampSuffix.Length - tenantSuffix.Length;
+        var maxBaseLength =
+            maxSlugLength - timestampSuffix.Length - idSuffix.Length - tenantSuffix.Length;
         var baseSlug = GenerateSlugBase(request.Name, maxBaseLength);
-        var slug = $"{baseSlug}{timestampSuffix}{tenantSuffix}";
+        var slug = $"{baseSlug}{timestampSuffix}{idSuffix}{tenantSuffix}";
 
         var preset = new Identity.Domain.Entities.DashboardPreset
         {
-            Id = Guid.NewGuid(),
+            Id = presetId,
             Name = request.Name,
             Slug = slug,
             Description = request.Description,
@@ -171,11 +174,15 @@ public sealed partial class SaveDashboardPresetCommandHandler
                 _distributedLock,
                 ct
             );
+            using var criticalSectionCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            criticalSectionCts.CancelAfter(DashboardPresetQuotaLockHelper.CriticalSectionTimeout);
+            var lockCt = criticalSectionCts.Token;
+
             if (maxSaved >= 0)
             {
                 var currentCount = await _customizationRepo.CountTenantPresetsAsync(
                     tenantId.Value,
-                    ct
+                    lockCt
                 );
                 if (currentCount >= maxSaved)
                 {
@@ -186,8 +193,8 @@ public sealed partial class SaveDashboardPresetCommandHandler
                 }
             }
 
-            await _customizationRepo.AddDashboardPresetAsync(preset, ct);
-            await _unitOfWork.SaveChangesAsync(ct);
+            await _customizationRepo.AddDashboardPresetAsync(preset, lockCt);
+            await _unitOfWork.SaveChangesAsync(lockCt);
         }
         else
         {

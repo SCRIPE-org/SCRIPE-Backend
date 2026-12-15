@@ -82,4 +82,12 @@ public interface ITenantMenuOverrideRepository : IRepository<TenantMenuOverride,
         Guid adminId,
         CancellationToken ct = default
     ) => Task.FromResult<TenantMenuOverride?>(null);
+
+    /// <summary>
+    /// Gets all active user-scoped menu overrides within a tenant across all administrators.
+    /// </summary>
+    Task<IReadOnlyList<TenantMenuOverride>> GetActiveUserOverridesForTenantAsync(
+        Guid tenantId,
+        CancellationToken ct = default
+    ) => Task.FromResult<IReadOnlyList<TenantMenuOverride>>([]);
 }

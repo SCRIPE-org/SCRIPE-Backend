@@ -1,5 +1,6 @@
+using System.Buffers;
+using System.Text;
 using System.Text.Json;
-using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
@@ -101,7 +102,10 @@ public static partial class IdentityTenantBackfillSeeder
     {
         if (
             string.IsNullOrWhiteSpace(json)
-            || !json.Contains("customCss", StringComparison.OrdinalIgnoreCase)
+            || (
+                !json.Contains("customCss", StringComparison.OrdinalIgnoreCase)
+                && !json.Contains("custom_css", StringComparison.OrdinalIgnoreCase)
+            )
         )
         {
             return json;
@@ -109,31 +113,56 @@ public static partial class IdentityTenantBackfillSeeder
 
         try
         {
-            var node = JsonNode.Parse(json);
-            if (node is not JsonObject obj)
+            using var doc = JsonDocument.Parse(json);
+            if (doc.RootElement.ValueKind != JsonValueKind.Object)
             {
                 return json;
             }
 
             var changed = false;
-            foreach (var key in obj.Select(k => k.Key).ToList())
+            var orderedProps = new List<(string Name, JsonElement Value)>();
+            var indexByName = new Dictionary<string, int>(StringComparer.Ordinal);
+            foreach (var prop in doc.RootElement.EnumerateObject())
             {
-                if (
-                    (
-                        key.Equals("customCss", StringComparison.OrdinalIgnoreCase)
-                        || key.Equals("custom_css", StringComparison.OrdinalIgnoreCase)
-                    )
-                    && obj[key] is JsonValue val
-                    && val.TryGetValue<string>(out var str)
-                    && string.IsNullOrWhiteSpace(str)
-                )
+                if (indexByName.TryGetValue(prop.Name, out var existingIdx))
                 {
-                    obj.Remove(key);
+                    orderedProps[existingIdx] = (prop.Name, prop.Value);
                     changed = true;
+                }
+                else
+                {
+                    indexByName[prop.Name] = orderedProps.Count;
+                    orderedProps.Add((prop.Name, prop.Value));
                 }
             }
 
-            return changed ? obj.ToJsonString() : json;
+            var buffer = new ArrayBufferWriter<byte>();
+            using (var writer = new Utf8JsonWriter(buffer))
+            {
+                writer.WriteStartObject();
+                foreach (var (name, val) in orderedProps)
+                {
+                    if (
+                        (
+                            name.Equals("customCss", StringComparison.OrdinalIgnoreCase)
+                            || name.Equals("custom_css", StringComparison.OrdinalIgnoreCase)
+                        )
+                        && val.ValueKind == JsonValueKind.String
+                        && string.IsNullOrWhiteSpace(val.GetString())
+                    )
+                    {
+                        changed = true;
+                        continue;
+                    }
+
+                    writer.WritePropertyName(name);
+                    val.WriteTo(writer);
+                }
+
+                writer.WriteEndObject();
+            }
+
+            return changed ? Encoding.UTF8.GetString(buffer.WrittenSpan) : json;
         }
         catch (JsonException)
         {

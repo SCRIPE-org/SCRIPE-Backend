@@ -157,4 +157,22 @@ public class TenantMenuOverrideRepository
                     && o.AdminId == adminId,
                 ct
             );
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<TenantMenuOverride>> GetActiveUserOverridesForTenantAsync(
+        Guid tenantId,
+        CancellationToken ct = default
+    )
+    {
+        return await DbSet
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(o =>
+                o.Scope == MenuOverrideScope.User
+                && o.TenantId == tenantId
+                && o.AdminId != null
+                && !o.IsDeleted
+            )
+            .ToListAsync(ct);
+    }
 }

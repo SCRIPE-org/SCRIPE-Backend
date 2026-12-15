@@ -147,6 +147,7 @@ public sealed class SaveMenuOverrideCommandHandler
                 _overrideRepository,
                 request.MenuItemId,
                 parentOverride,
+                request.Scope,
                 adminId,
                 tenantId,
                 ct
@@ -166,6 +167,10 @@ public sealed class SaveMenuOverrideCommandHandler
         TenantMenuOverride? legacyPersonalToRetire = null;
         if (request.Scope == MenuOverrideScope.User && tenantId.HasValue && adminId.HasValue)
         {
+            using var rlsScope = _rlsElevation?.Begin(
+                RlsElevationReason.PlatformCrossTenant,
+                "SaveMenuOverrideCommandHandler.LookupLegacyPersonalOverride"
+            );
             legacyPersonalToRetire =
                 await _overrideRepository.FindLegacyUnscopedUserOverrideByKeyAsync(
                     request.MenuItemId,

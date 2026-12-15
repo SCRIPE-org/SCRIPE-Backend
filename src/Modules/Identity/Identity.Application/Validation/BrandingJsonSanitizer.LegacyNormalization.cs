@@ -1,5 +1,6 @@
+using System.Buffers;
+using System.Text;
 using System.Text.Json;
-using System.Text.Json.Nodes;
 
 namespace Identity.Application.Validation;
 
@@ -12,23 +13,32 @@ public static partial class BrandingJsonSanitizer
     /// Strips empty/whitespace legacy <c>customCss</c>/<c>custom_css</c> keys emitted by older
     /// built-in theme builders (e.g. <c>scripe-default</c>) while preserving any non-empty values
     /// so unsafe CSS injection continues to fail fail-closed validation.
+    /// Tolerates duplicate object keys in pre-existing stored drafts without throwing.
     /// </summary>
     internal static string? StripEmptyLegacyCustomCss(string? json)
     {
-        if (string.IsNullOrWhiteSpace(json))
+        if (
+            string.IsNullOrWhiteSpace(json)
+            || (
+                !json.Contains("customCss", StringComparison.OrdinalIgnoreCase)
+                && !json.Contains("custom_css", StringComparison.OrdinalIgnoreCase)
+            )
+        )
         {
             return json;
         }
 
         try
         {
-            var node = JsonNode.Parse(json);
-            if (node is null || !StripEmptyCustomCssKeys(node))
+            using var doc = JsonDocument.Parse(json);
+            var modified = false;
+            var buffer = new ArrayBufferWriter<byte>();
+            using (var writer = new Utf8JsonWriter(buffer))
             {
-                return json;
+                WriteElementWithoutEmptyCustomCss(doc.RootElement, writer, ref modified);
             }
 
-            return node.ToJsonString();
+            return modified ? Encoding.UTF8.GetString(buffer.WrittenSpan) : json;
         }
         catch (JsonException)
         {
@@ -36,62 +46,72 @@ public static partial class BrandingJsonSanitizer
         }
     }
 
-    private static bool StripEmptyCustomCssKeys(JsonNode node)
+    private static void WriteElementWithoutEmptyCustomCss(
+        JsonElement element,
+        Utf8JsonWriter writer,
+        ref bool modified
+    )
     {
-        var modified = false;
-        switch (node)
+        switch (element.ValueKind)
         {
-            case JsonObject obj:
+            case JsonValueKind.Object:
             {
-                List<string>? toRemove = null;
-                foreach (var kvp in obj)
+                writer.WriteStartObject();
+                // Last-wins deduplication prevents JsonObject/writer duplicate-key errors on legacy drafts.
+                var orderedProps = new List<(string Name, JsonElement Value)>();
+                var indexByName = new Dictionary<string, int>(StringComparer.Ordinal);
+                foreach (var prop in element.EnumerateObject())
+                {
+                    if (indexByName.TryGetValue(prop.Name, out var existingIdx))
+                    {
+                        orderedProps[existingIdx] = (prop.Name, prop.Value);
+                        modified = true;
+                    }
+                    else
+                    {
+                        indexByName[prop.Name] = orderedProps.Count;
+                        orderedProps.Add((prop.Name, prop.Value));
+                    }
+                }
+
+                foreach (var (name, val) in orderedProps)
                 {
                     if (
                         (
-                            kvp.Key.Equals("customCss", StringComparison.OrdinalIgnoreCase)
-                            || kvp.Key.Equals("custom_css", StringComparison.OrdinalIgnoreCase)
+                            name.Equals("customCss", StringComparison.OrdinalIgnoreCase)
+                            || name.Equals("custom_css", StringComparison.OrdinalIgnoreCase)
                         )
-                        && kvp.Value is JsonValue val
-                        && val.TryGetValue<string>(out var str)
-                        && string.IsNullOrWhiteSpace(str)
+                        && val.ValueKind == JsonValueKind.String
+                        && string.IsNullOrWhiteSpace(val.GetString())
                     )
                     {
-                        toRemove ??= [];
-                        toRemove.Add(kvp.Key);
-                    }
-                    else if (kvp.Value is not null && StripEmptyCustomCssKeys(kvp.Value))
-                    {
                         modified = true;
-                    }
-                }
-
-                if (toRemove is not null)
-                {
-                    foreach (var key in toRemove)
-                    {
-                        obj.Remove(key);
+                        continue;
                     }
 
-                    modified = true;
+                    writer.WritePropertyName(name);
+                    WriteElementWithoutEmptyCustomCss(val, writer, ref modified);
                 }
 
+                writer.WriteEndObject();
                 break;
             }
 
-            case JsonArray arr:
+            case JsonValueKind.Array:
             {
-                foreach (var item in arr)
+                writer.WriteStartArray();
+                foreach (var item in element.EnumerateArray())
                 {
-                    if (item is not null && StripEmptyCustomCssKeys(item))
-                    {
-                        modified = true;
-                    }
+                    WriteElementWithoutEmptyCustomCss(item, writer, ref modified);
                 }
 
+                writer.WriteEndArray();
                 break;
             }
-        }
 
-        return modified;
+            default:
+                element.WriteTo(writer);
+                break;
+        }
     }
 }
