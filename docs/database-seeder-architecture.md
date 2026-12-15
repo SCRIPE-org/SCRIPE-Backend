@@ -50,6 +50,7 @@ graph TB
 3. **Single Seeding `IHostedService`:**
    - `DatabaseSeeder` is the **only** seeding `IHostedService` in the host container. Individual modules (`Entitlements`, `Compliance`, `Communication`, `Plugins`, etc.) register `IModuleSeeder` only and are orchestrated sequentially by `DatabaseSeeder`.
    - When `SeedDatabase:Enabled` is `false` on web boot, `DatabaseSeeder` exits immediately before running `MigrateAsync()` or any module seeder.
+   - **Mandatory Pre-Migrated Upgrade Step:** When deploying with `SeedDatabase:Enabled=false` (least-privilege runtime containers that rely on external migrations), upgrades MUST execute `scripe db seed -m Identity` (or `dotnet SCRIPE.API.dll --seed --seed-module Identity`) before routing traffic so `IdentityTenantBackfillSeeder` backfills missing `RowVersion` concurrency tokens and normalizes built-in `LoginTheme` records, and `RoleAndAdminSeeder` reconciles commercial security-policy permissions.
 4. **Zero Swallowed Failures & Non-Zero CLI Exit Codes:**
    - Migration (`MigrateAsync`) and module seeder exceptions propagate to `DatabaseSeeder` and `SeedingExtensions.ExecuteCliSeedModeAsync`.
    - On any failure in CLI `--seed` mode, `ExecuteCliSeedModeAsync` logs the critical failure, sets `Environment.ExitCode = 1`, disposes the host cleanly, and aborts startup before Kestrel listens.

@@ -105,8 +105,9 @@ public class CustomizationRepository : ICustomizationRepository
             .SettingsAuditLogs.Where(x =>
                 x.TenantId == tenantId
                 && x.VersionNumber == versionNumber
-                && x.ChangeType != "preset-apply"
+                && (x.ChangeType == "publish" || x.ChangeType == "rollback")
             )
+            .OrderByDescending(x => x.ChangedAt)
             .AsNoTracking()
             .FirstOrDefaultAsync(ct);
     }

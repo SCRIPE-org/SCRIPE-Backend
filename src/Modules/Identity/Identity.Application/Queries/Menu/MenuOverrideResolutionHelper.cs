@@ -58,19 +58,16 @@ internal static class MenuOverrideResolutionHelper
             .Where(o => !(o.Scope == scope && o.MenuItemId == menuItemId))
             .ToList();
 
-        if (proposedParentOverride.HasValue)
-        {
-            simulatedOverrides.Add(
-                new TenantMenuOverride
-                {
-                    MenuItemId = menuItemId,
-                    Scope = scope,
-                    AdminId = adminId,
-                    TenantId = tenantId,
-                    ParentMenuItemIdOverride = proposedParentOverride,
-                }
-            );
-        }
+        simulatedOverrides.Add(
+            new TenantMenuOverride
+            {
+                MenuItemId = menuItemId,
+                Scope = scope,
+                AdminId = adminId,
+                TenantId = tenantId,
+                ParentMenuItemIdOverride = proposedParentOverride,
+            }
+        );
 
         if (HasAnyCycle(BuildParentMap(baseParentById, simulatedOverrides)))
         {
@@ -106,7 +103,7 @@ internal static class MenuOverrideResolutionHelper
         CancellationToken ct
     )
     {
-        if (menuItemRepository is null || !existing.ParentMenuItemIdOverride.HasValue)
+        if (menuItemRepository is null)
         {
             return false;
         }

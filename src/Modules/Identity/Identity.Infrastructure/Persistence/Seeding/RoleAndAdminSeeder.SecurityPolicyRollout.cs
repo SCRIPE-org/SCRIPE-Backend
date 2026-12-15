@@ -96,6 +96,23 @@ public static partial class RoleAndAdminSeeder
         context.ChangeTracker.Clear();
     }
 
+    private static async Task<bool> IsCommercialPoolManagedEmptyAsync(
+        IdentityDbContext context,
+        Guid tenantId,
+        CancellationToken ct
+    ) =>
+        await context
+            .AuditLogs.IgnoreQueryFilters()
+            .AsNoTracking()
+            .AnyAsync(
+                a => a.EventType == SecurityPolicyRolloutEventType && a.TenantId == tenantId,
+                ct
+            )
+        || await context
+            .Set<TenantPermission>()
+            .IgnoreQueryFilters()
+            .AnyAsync(tp => tp.TenantId == tenantId, ct);
+
     private static bool IsAuthoritativeDefaultRoleTarget(
         Role role,
         HashSet<string> targetRoleCodes,

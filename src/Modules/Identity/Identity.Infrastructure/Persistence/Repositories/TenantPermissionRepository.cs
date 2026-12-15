@@ -163,20 +163,35 @@ public class TenantPermissionRepository : ITenantPermissionRepository
         if (tenantIdList.Count == 0 || permIdList.Count == 0)
             return 0;
 
-        var revokesSecurityPolicyUpdate = await _context
+        var securityPolicyPermIds = await _context
             .Permissions.IgnoreQueryFilters()
             .AsNoTracking()
-            .AnyAsync(
-                p =>
-                    permIdList.Contains(p.Id)
-                    && p.Resource == "tenant_security_policy"
-                    && p.Action == "update",
-                ct
-            );
+            .Where(p =>
+                permIdList.Contains(p.Id)
+                && p.Resource == "tenant_security_policy"
+                && p.Action == "update"
+            )
+            .Select(p => p.Id)
+            .ToListAsync(ct);
 
-        if (revokesSecurityPolicyUpdate)
+        if (securityPolicyPermIds.Count > 0)
         {
-            await MarkSecurityPolicyRolloutStateCoreAsync(tenantIdList, ct);
+            var affectedTenantIds = await _context
+                .TenantPermissions.IgnoreQueryFilters()
+                .AsNoTracking()
+                .Where(tp =>
+                    !tp.IsDeleted
+                    && tenantIdList.Contains(tp.TenantId)
+                    && securityPolicyPermIds.Contains(tp.PermissionId)
+                )
+                .Select(tp => tp.TenantId)
+                .Distinct()
+                .ToListAsync(ct);
+
+            if (affectedTenantIds.Count > 0)
+            {
+                await MarkSecurityPolicyRolloutStateCoreAsync(affectedTenantIds, ct);
+            }
         }
 
         return await _context

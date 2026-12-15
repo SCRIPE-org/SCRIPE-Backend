@@ -20,7 +20,8 @@ public static partial class BrandingJsonSanitizer
         if (
             string.IsNullOrWhiteSpace(json)
             || (
-                !json.Contains("customCss", StringComparison.OrdinalIgnoreCase)
+                !json.Contains('\\')
+                && !json.Contains("customCss", StringComparison.OrdinalIgnoreCase)
                 && !json.Contains("custom_css", StringComparison.OrdinalIgnoreCase)
             )
         )

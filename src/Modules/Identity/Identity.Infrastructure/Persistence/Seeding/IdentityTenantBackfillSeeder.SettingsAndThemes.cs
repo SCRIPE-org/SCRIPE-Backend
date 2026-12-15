@@ -40,6 +40,10 @@ public static partial class IdentityTenantBackfillSeeder
             }
 
             await context.SaveChangesAsync(ct);
+            foreach (var setting in legacySettings)
+            {
+                context.Entry(setting).State = EntityState.Detached;
+            }
             updatedSettingsCount += legacySettings.Count;
         }
 
@@ -62,6 +66,10 @@ public static partial class IdentityTenantBackfillSeeder
             }
 
             await context.SaveChangesAsync(ct);
+            foreach (var tenant in legacyTenants)
+            {
+                context.Entry(tenant).State = EntityState.Detached;
+            }
             updatedTenantsCount += legacyTenants.Count;
         }
 
@@ -71,7 +79,15 @@ public static partial class IdentityTenantBackfillSeeder
             .ToListAsync(ct);
         foreach (var theme in builtInThemes)
         {
-            var cleaned = StripEmptyCustomCssProperty(theme.ThemeDataJson);
+            var stripPhosphorLegacyCss = string.Equals(
+                theme.Slug,
+                "phosphor-green",
+                StringComparison.OrdinalIgnoreCase
+            );
+            var cleaned = StripEmptyCustomCssProperty(
+                theme.ThemeDataJson,
+                stripBuiltInPhosphorCss: stripPhosphorLegacyCss
+            );
             if (
                 cleaned is not null
                 && !string.Equals(cleaned, theme.ThemeDataJson, StringComparison.Ordinal)
@@ -98,12 +114,19 @@ public static partial class IdentityTenantBackfillSeeder
         }
     }
 
-    private static string? StripEmptyCustomCssProperty(string? json)
+    private const string LegacyPhosphorCustomCss =
+        "input { font-family: VT323, monospace !important; text-transform: uppercase; } button { font-family: VT323, monospace !important; text-transform: uppercase; letter-spacing: 2px; }";
+
+    private static string? StripEmptyCustomCssProperty(
+        string? json,
+        bool stripBuiltInPhosphorCss = false
+    )
     {
         if (
             string.IsNullOrWhiteSpace(json)
             || (
-                !json.Contains("customCss", StringComparison.OrdinalIgnoreCase)
+                !json.Contains('\\')
+                && !json.Contains("customCss", StringComparison.OrdinalIgnoreCase)
                 && !json.Contains("custom_css", StringComparison.OrdinalIgnoreCase)
             )
         )
@@ -148,7 +171,17 @@ public static partial class IdentityTenantBackfillSeeder
                             || name.Equals("custom_css", StringComparison.OrdinalIgnoreCase)
                         )
                         && val.ValueKind == JsonValueKind.String
-                        && string.IsNullOrWhiteSpace(val.GetString())
+                        && (
+                            string.IsNullOrWhiteSpace(val.GetString())
+                            || (
+                                stripBuiltInPhosphorCss
+                                && string.Equals(
+                                    val.GetString()?.Trim(),
+                                    LegacyPhosphorCustomCss,
+                                    StringComparison.Ordinal
+                                )
+                            )
+                        )
                     )
                     {
                         changed = true;

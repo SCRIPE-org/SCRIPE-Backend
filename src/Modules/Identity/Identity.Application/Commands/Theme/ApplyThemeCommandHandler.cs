@@ -119,7 +119,23 @@ public sealed class ApplyThemeCommandHandler : IRequestHandler<ApplyThemeCommand
         }
         // System admins bypass all gating — they can apply any theme to any tenant
 
-        var tenant = await _tenantRepo.GetByIdAsync(targetTenantId.Value, ct);
+        Identity.Domain.Entities.Tenant? tenant;
+        var requiresCrossTenantReadElevation =
+            !_currentUser.EffectiveTenantId.HasValue
+            || _currentUser.EffectiveTenantId.Value != targetTenantId.Value;
+        using (
+            var readScope = requiresCrossTenantReadElevation
+                ? _rlsElevation?.Begin(
+                    RlsElevationReason.PlatformCrossTenant,
+                    "ApplyThemeCommandHandler.LoadTenantSettings"
+                )
+                : null
+        )
+        {
+            tenant = await _tenantRepo.GetByIdWithSettingsAsync(targetTenantId.Value, ct)
+                ?? await _tenantRepo.GetByIdAsync(targetTenantId.Value, ct);
+        }
+
         if (tenant == null)
             return Result.Failure(Error.NotFound("Tenant.NotFound", "Target tenant not found"));
 
