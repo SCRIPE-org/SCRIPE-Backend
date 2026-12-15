@@ -8,7 +8,8 @@ namespace Core.Infrastructure.Persistence;
 /// <summary>
 /// Clears or detaches tracked audit outbox rows after confirmed explicit EF transactions.
 /// Reconciles audit state and deferred resources solely on confirmed commit or rollback so
-/// nonterminal errors (such as savepoint failures) leave outer transaction state intact.
+/// nonterminal errors (such as savepoint failures) leave outer transaction state intact, while
+/// pruning stale registrations from prior disposed transactions when a new transaction begins.
 /// </summary>
 public sealed class AuditableEntityTransactionInterceptor : DbTransactionInterceptor
 {
@@ -29,6 +30,43 @@ public sealed class AuditableEntityTransactionInterceptor : DbTransactionInterce
         _logger = logger;
     }
 
+    public override DbTransaction TransactionStarted(
+        DbConnection connection,
+        TransactionEndEventData eventData,
+        DbTransaction result
+    )
+    {
+        if (eventData.Context is not null)
+        {
+            TransactionCompletionRegistry.DiscardStaleTransactions(
+                eventData.Context,
+                eventData.TransactionId,
+                _logger
+            );
+        }
+
+        return base.TransactionStarted(connection, eventData, result);
+    }
+
+    public override async ValueTask<DbTransaction> TransactionStartedAsync(
+        DbConnection connection,
+        TransactionEndEventData eventData,
+        DbTransaction result,
+        CancellationToken cancellationToken = default
+    )
+    {
+        if (eventData.Context is not null)
+        {
+            await TransactionCompletionRegistry.DiscardStaleTransactionsAsync(
+                eventData.Context,
+                eventData.TransactionId,
+                _logger
+            );
+        }
+
+        return await base.TransactionStartedAsync(connection, eventData, result, cancellationToken);
+    }
+
     public override void TransactionCommitted(
         DbTransaction transaction,
         TransactionEndEventData eventData
@@ -40,7 +78,11 @@ public sealed class AuditableEntityTransactionInterceptor : DbTransactionInterce
                 .FlushCommittedChangesAsync(eventData.Context)
                 .GetAwaiter()
                 .GetResult();
-            TransactionCompletionRegistry.CompleteCommitted(eventData.Context, _logger);
+            TransactionCompletionRegistry.CompleteCommitted(
+                eventData.Context,
+                _logger,
+                eventData.TransactionId
+            );
         }
 
         base.TransactionCommitted(transaction, eventData);
@@ -61,7 +103,8 @@ public sealed class AuditableEntityTransactionInterceptor : DbTransactionInterce
             await TransactionCompletionRegistry.CompleteCommittedAsync(
                 eventData.Context,
                 cancellationToken,
-                _logger
+                _logger,
+                eventData.TransactionId
             );
         }
 
@@ -76,7 +119,11 @@ public sealed class AuditableEntityTransactionInterceptor : DbTransactionInterce
         if (eventData.Context is not null)
         {
             _auditInterceptor.DiscardPendingChanges(eventData.Context);
-            TransactionCompletionRegistry.CompleteRolledBack(eventData.Context, _logger);
+            TransactionCompletionRegistry.CompleteRolledBack(
+                eventData.Context,
+                _logger,
+                eventData.TransactionId
+            );
         }
 
         base.TransactionRolledBack(transaction, eventData);
@@ -91,7 +138,11 @@ public sealed class AuditableEntityTransactionInterceptor : DbTransactionInterce
         if (eventData.Context is not null)
         {
             _auditInterceptor.DiscardPendingChanges(eventData.Context);
-            await TransactionCompletionRegistry.CompleteRolledBackAsync(eventData.Context, _logger);
+            await TransactionCompletionRegistry.CompleteRolledBackAsync(
+                eventData.Context,
+                _logger,
+                eventData.TransactionId
+            );
         }
 
         await base.TransactionRolledBackAsync(transaction, eventData, cancellationToken);

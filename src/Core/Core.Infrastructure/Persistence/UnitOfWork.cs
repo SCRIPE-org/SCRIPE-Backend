@@ -45,35 +45,53 @@ public partial class UnitOfWork : IUnitOfWork
             throw new InvalidOperationException("No transaction has been started");
         }
 
+        var committedTxId = _transaction.TransactionId;
+        var committed = false;
         try
         {
             await _context.SaveChangesAsync(ct);
             await _transaction.CommitAsync(ct);
-            await TransactionCompletionRegistry.CompleteCommittedAsync(_context, ct);
+            committed = true;
         }
         catch (Exception failure)
         {
+            Exception? capturedRollbackFailure = null;
             try
             {
                 // A failed flush or commit still needs transaction-scoped cleanup. Use a
                 // non-cancelable token so request cancellation cannot skip rollback callbacks.
                 await _transaction.RollbackAsync(CancellationToken.None);
-                await TransactionCompletionRegistry.CompleteRolledBackAsync(_context);
             }
             catch (Exception rollbackFailure)
             {
+                capturedRollbackFailure = rollbackFailure;
+            }
+            finally
+            {
                 try
                 {
-                    await TransactionCompletionRegistry.CompleteRolledBackAsync(_context);
+                    await _transaction.DisposeAsync();
                 }
-                catch
+                catch (Exception disposeFailure)
                 {
-                    // Preserve commit+rollback failure details below.
+                    capturedRollbackFailure ??= disposeFailure;
                 }
+                finally
+                {
+                    _transaction = null;
+                    await TransactionCompletionRegistry.CompleteRolledBackAsync(
+                        _context,
+                        transactionId: committedTxId
+                    );
+                }
+            }
+
+            if (capturedRollbackFailure is not null)
+            {
                 throw new AggregateException(
                     "Transaction commit failed and rollback cleanup also failed.",
                     failure,
-                    rollbackFailure
+                    capturedRollbackFailure
                 );
             }
 
@@ -87,6 +105,15 @@ public partial class UnitOfWork : IUnitOfWork
                 _transaction = null;
             }
         }
+
+        if (committed)
+        {
+            await TransactionCompletionRegistry.CompleteCommittedAsync(
+                _context,
+                ct,
+                transactionId: committedTxId
+            );
+        }
     }
 
     /// <summary>Rolls back the active transaction even when the originating request was cancelled.</summary>
@@ -98,6 +125,7 @@ public partial class UnitOfWork : IUnitOfWork
             return;
         }
 
+        var txId = _transaction.TransactionId;
         try
         {
             // Rollback is cleanup: a cancelled request must not cancel the rollback itself. In
@@ -109,12 +137,15 @@ public partial class UnitOfWork : IUnitOfWork
         {
             try
             {
-                await TransactionCompletionRegistry.CompleteRolledBackAsync(_context);
+                await _transaction.DisposeAsync();
             }
             finally
             {
-                await _transaction.DisposeAsync();
                 _transaction = null;
+                await TransactionCompletionRegistry.CompleteRolledBackAsync(
+                    _context,
+                    transactionId: txId
+                );
             }
         }
     }
@@ -180,13 +211,17 @@ public partial class UnitOfWork : IUnitOfWork
             _transaction = null;
             if (ownedTransaction is not null)
             {
+                var ownedTxId = ownedTransaction.TransactionId;
                 try
                 {
                     ownedTransaction.Dispose();
                 }
                 finally
                 {
-                    TransactionCompletionRegistry.CompleteRolledBack(_context);
+                    TransactionCompletionRegistry.CompleteRolledBack(
+                        _context,
+                        transactionId: ownedTxId
+                    );
                 }
             }
             // NOTE: Do NOT dispose DbContext here - let DI container manage its lifetime
@@ -207,13 +242,17 @@ public partial class UnitOfWork : IUnitOfWork
         _transaction = null;
         if (ownedTransaction is not null)
         {
+            var ownedTxId = ownedTransaction.TransactionId;
             try
             {
                 await ownedTransaction.DisposeAsync();
             }
             finally
             {
-                await TransactionCompletionRegistry.CompleteRolledBackAsync(_context);
+                await TransactionCompletionRegistry.CompleteRolledBackAsync(
+                    _context,
+                    transactionId: ownedTxId
+                );
             }
         }
         // NOTE: Do NOT dispose DbContext here - let DI container manage its lifetime

@@ -330,17 +330,72 @@ public sealed partial class AuditLogRepository : IAuditLogRepository
             .Take(10000) // Process in batches
             .ToListAsync(cancellationToken);
 
+        var archivedAt = DateTime.UtcNow;
         foreach (var record in records)
         {
-            record.Metadata = System.Text.Json.JsonSerializer.Serialize(
-                new { archivalTier = targetTier, archivedAt = DateTime.UtcNow }
-            );
+            record.Metadata = MergeArchivalMetadata(record.Metadata, targetTier, archivedAt);
         }
 
         if (records.Count > 0)
             await _context.SaveChangesAsync(cancellationToken);
 
         return records.Count;
+    }
+
+    private static string MergeArchivalMetadata(
+        string? existingMetadata,
+        int targetTier,
+        DateTime archivedAtUtc
+    )
+    {
+        var writerOptions = new System.Text.Json.JsonWriterOptions
+        {
+            Encoder = System.Text.Encodings.Web.JavaScriptEncoder.Create(
+                System.Text.Unicode.UnicodeRanges.All
+            ),
+        };
+        var buffer = new System.Buffers.ArrayBufferWriter<byte>();
+        using (var writer = new System.Text.Json.Utf8JsonWriter(buffer, writerOptions))
+        {
+            writer.WriteStartObject();
+            if (!string.IsNullOrWhiteSpace(existingMetadata))
+            {
+                try
+                {
+                    using var doc = System.Text.Json.JsonDocument.Parse(existingMetadata);
+                    if (doc.RootElement.ValueKind == System.Text.Json.JsonValueKind.Object)
+                    {
+                        foreach (var prop in doc.RootElement.EnumerateObject())
+                        {
+                            if (
+                                prop.Name.Equals("archivalTier", StringComparison.Ordinal)
+                                || prop.Name.Equals("archivedAt", StringComparison.Ordinal)
+                            )
+                            {
+                                continue;
+                            }
+
+                            prop.WriteTo(writer);
+                        }
+                    }
+                    else
+                    {
+                        writer.WritePropertyName("originalMetadata");
+                        doc.RootElement.WriteTo(writer);
+                    }
+                }
+                catch (System.Text.Json.JsonException)
+                {
+                    writer.WriteString("originalMetadata", existingMetadata);
+                }
+            }
+
+            writer.WriteNumber("archivalTier", targetTier);
+            writer.WriteString("archivedAt", archivedAtUtc);
+            writer.WriteEndObject();
+        }
+
+        return System.Text.Encoding.UTF8.GetString(buffer.WrittenSpan);
     }
 
     public async Task<int> PurgeExpiredArchivesAsync(

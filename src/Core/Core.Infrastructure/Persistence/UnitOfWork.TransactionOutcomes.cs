@@ -38,15 +38,18 @@ public partial class UnitOfWork
         return await strategy.ExecuteAsync(
             async (cancellationToken) =>
             {
-                await using var transaction = isolationLevel.HasValue
+                var transaction = isolationLevel.HasValue
                     ? await _context.Database.BeginTransactionAsync(
                         isolationLevel.Value,
                         cancellationToken
                     )
                     : await _context.Database.BeginTransactionAsync(cancellationToken);
+                var txId = transaction.TransactionId;
+                var completed = false;
+                T result;
                 try
                 {
-                    var result = await operation(cancellationToken);
+                    result = await operation(cancellationToken);
                     if (result is Result res && !res.IsSuccess)
                     {
                         try
@@ -55,31 +58,69 @@ public partial class UnitOfWork
                         }
                         finally
                         {
-                            await TransactionCompletionRegistry.CompleteRolledBackAsync(_context);
+                            try
+                            {
+                                await transaction.DisposeAsync();
+                            }
+                            finally
+                            {
+                                completed = true;
+                                await TransactionCompletionRegistry.CompleteRolledBackAsync(
+                                    _context,
+                                    transactionId: txId
+                                );
+                            }
                         }
+
                         return result;
                     }
 
                     await _context.SaveChangesAsync(cancellationToken);
                     await transaction.CommitAsync(cancellationToken);
-                    await TransactionCompletionRegistry.CompleteCommittedAsync(
-                        _context,
-                        cancellationToken
-                    );
-                    return result;
+                    completed = true;
                 }
                 catch
                 {
-                    try
+                    if (!completed)
                     {
-                        await transaction.RollbackAsync(CancellationToken.None);
+                        try
+                        {
+                            await transaction.RollbackAsync(CancellationToken.None);
+                        }
+                        finally
+                        {
+                            try
+                            {
+                                await transaction.DisposeAsync();
+                            }
+                            finally
+                            {
+                                completed = true;
+                                await TransactionCompletionRegistry.CompleteRolledBackAsync(
+                                    _context,
+                                    transactionId: txId
+                                );
+                            }
+                        }
                     }
-                    finally
-                    {
-                        await TransactionCompletionRegistry.CompleteRolledBackAsync(_context);
-                    }
+
                     throw;
                 }
+
+                try
+                {
+                    await transaction.DisposeAsync();
+                }
+                finally
+                {
+                    await TransactionCompletionRegistry.CompleteCommittedAsync(
+                        _context,
+                        cancellationToken,
+                        transactionId: txId
+                    );
+                }
+
+                return result;
             },
             ct
         );

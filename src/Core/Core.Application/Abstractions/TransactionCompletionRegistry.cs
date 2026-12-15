@@ -1,22 +1,21 @@
-using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.Logging;
 
 namespace Core.Application.Abstractions;
 
 /// <summary>
 /// Tracks transaction-scoped async disposables (e.g. distributed quota leases) and post-commit
-/// callbacks keyed by owning <see cref="DbContext"/> so outer transactions opened by pipeline
-/// behaviors such as <c>IdempotencyBehavior</c> hold locks across commit and run post-commit
-/// delivery strictly after database commit.
+/// callbacks bound to both the owning <see cref="DbContext"/> and exact EF transaction identity so
+/// outer transactions hold locks across commit, post-commit delivery executes strictly after DB
+/// commit, and abandoned/disposed prior transactions can never leak callbacks into a later commit.
 /// </summary>
-public static class TransactionCompletionRegistry
+public static partial class TransactionCompletionRegistry
 {
     private sealed class OutcomeState
     {
         public object Gate { get; } = new();
+        public Guid? ActiveTransactionId { get; set; }
         public List<IAsyncDisposable> Disposables { get; } = [];
         public List<Func<CancellationToken, Task>> PostCommitActions { get; } = [];
     }
@@ -41,17 +40,26 @@ public static class TransactionCompletionRegistry
             return false;
         }
 
+        IAsyncDisposable[] staleDisposables = [];
         var state = PendingByContext.GetOrCreateValue(context);
         lock (state.Gate)
         {
-            if (context.Database.CurrentTransaction is null)
+            var currentTx = context.Database.CurrentTransaction;
+            if (currentTx is null)
             {
                 return false;
             }
 
+            staleDisposables = ResetIfTransactionChangedLocked(state, currentTx.TransactionId);
             state.Disposables.Add(resource);
-            return true;
         }
+
+        if (staleDisposables.Length > 0)
+        {
+            DisposeAllSafelySync(staleDisposables, ResolveLogger(context, null));
+        }
+
+        return true;
     }
 
     /// <summary>
@@ -70,17 +78,26 @@ public static class TransactionCompletionRegistry
             return false;
         }
 
+        IAsyncDisposable[] staleDisposables = [];
         var state = PendingByContext.GetOrCreateValue(context);
         lock (state.Gate)
         {
-            if (context.Database.CurrentTransaction is null)
+            var currentTx = context.Database.CurrentTransaction;
+            if (currentTx is null)
             {
                 return false;
             }
 
+            staleDisposables = ResetIfTransactionChangedLocked(state, currentTx.TransactionId);
             state.PostCommitActions.Add(action);
-            return true;
         }
+
+        if (staleDisposables.Length > 0)
+        {
+            DisposeAllSafelySync(staleDisposables, ResolveLogger(context, null));
+        }
+
+        return true;
     }
 
     /// <summary>
@@ -94,8 +111,14 @@ public static class TransactionCompletionRegistry
             return 0;
         }
 
+        var currentTxId = context.Database.CurrentTransaction?.TransactionId;
         lock (state.Gate)
         {
+            if (currentTxId.HasValue && state.ActiveTransactionId != currentTxId.Value)
+            {
+                return 0;
+            }
+
             return state.PostCommitActions.Count;
         }
     }
@@ -115,8 +138,14 @@ public static class TransactionCompletionRegistry
             return;
         }
 
+        var currentTxId = context.Database.CurrentTransaction?.TransactionId;
         lock (state.Gate)
         {
+            if (currentTxId.HasValue && state.ActiveTransactionId != currentTxId.Value)
+            {
+                return;
+            }
+
             if (checkpoint < state.PostCommitActions.Count)
             {
                 state.PostCommitActions.RemoveRange(
@@ -128,20 +157,66 @@ public static class TransactionCompletionRegistry
     }
 
     /// <summary>
-    /// Executes registered post-commit actions and then disposes all transaction-scoped resources
-    /// registered for <paramref name="context"/>. Since database commit has already succeeded,
-    /// individual post-commit action or lease-disposal failures are isolated and reported via
-    /// diagnostics rather than escaping as commit failures; remaining actions and disposals still run.
-    /// Safe and idempotent across repeated invocations.
+    /// Discards and disposes any orphaned registrations left behind by an earlier abandoned or
+    /// directly disposed transaction before a new <paramref name="activeTransactionId"/> proceeds.
+    /// </summary>
+    public static async Task DiscardStaleTransactionsAsync(
+        DbContext? context,
+        Guid activeTransactionId,
+        ILogger? logger = null
+    )
+    {
+        if (context is null || !PendingByContext.TryGetValue(context, out var state))
+        {
+            return;
+        }
+
+        IAsyncDisposable[] staleDisposables = [];
+        lock (state.Gate)
+        {
+            if (
+                state.ActiveTransactionId.HasValue
+                && state.ActiveTransactionId.Value != activeTransactionId
+            )
+            {
+                staleDisposables = DrainAllLocked(state);
+                state.ActiveTransactionId = activeTransactionId;
+            }
+        }
+
+        if (staleDisposables.Length > 0)
+        {
+            await DisposeAllSafelyAsync(staleDisposables, ResolveLogger(context, logger));
+        }
+    }
+
+    /// <summary>
+    /// Synchronous wrapper around <see cref="DiscardStaleTransactionsAsync"/>.
+    /// </summary>
+    public static void DiscardStaleTransactions(
+        DbContext? context,
+        Guid activeTransactionId,
+        ILogger? logger = null
+    ) =>
+        DiscardStaleTransactionsAsync(context, activeTransactionId, logger)
+            .GetAwaiter()
+            .GetResult();
+
+    /// <summary>
+    /// Executes registered post-commit actions belonging to <paramref name="transactionId"/> (or any
+    /// active registration when omitted) and then disposes all transaction-scoped resources.
+    /// Guaranteed non-throwing after database commit so post-commit or logging errors never mask
+    /// committed writes or trigger rollback handling.
     /// </summary>
     public static async Task CompleteCommittedAsync(
         DbContext? context,
         CancellationToken ct = default,
-        ILogger? logger = null
+        ILogger? logger = null,
+        Guid? transactionId = null
     )
     {
-        var (actions, disposables) = TakeAndClear(context);
-        if (actions.Length == 0 && disposables.Length == 0)
+        var (actions, disposables, staleDisposables) = TakeForCommit(context, transactionId);
+        if (actions.Length == 0 && disposables.Length == 0 && staleDisposables.Length == 0)
         {
             return;
         }
@@ -167,6 +242,11 @@ public static class TransactionCompletionRegistry
         }
         finally
         {
+            if (staleDisposables.Length > 0)
+            {
+                await DisposeAllSafelyAsync(staleDisposables, diagnosticLogger);
+            }
+
             await DisposeAllSafelyAsync(disposables, diagnosticLogger);
         }
     }
@@ -174,17 +254,27 @@ public static class TransactionCompletionRegistry
     /// <summary>
     /// Synchronous wrapper around <see cref="CompleteCommittedAsync"/> for synchronous transaction commit hooks.
     /// </summary>
-    public static void CompleteCommitted(DbContext? context, ILogger? logger = null) =>
-        CompleteCommittedAsync(context, CancellationToken.None, logger).GetAwaiter().GetResult();
+    public static void CompleteCommitted(
+        DbContext? context,
+        ILogger? logger = null,
+        Guid? transactionId = null
+    ) =>
+        CompleteCommittedAsync(context, CancellationToken.None, logger, transactionId)
+            .GetAwaiter()
+            .GetResult();
 
     /// <summary>
     /// Discards post-commit actions (preserving rollback semantics) and best-effort disposes all
     /// transaction-scoped resources registered for <paramref name="context"/>, logging disposal
     /// failures without masking originating rollback exceptions. Safe and idempotent across repeated calls.
     /// </summary>
-    public static async Task CompleteRolledBackAsync(DbContext? context, ILogger? logger = null)
+    public static async Task CompleteRolledBackAsync(
+        DbContext? context,
+        ILogger? logger = null,
+        Guid? transactionId = null
+    )
     {
-        var (_, disposables) = TakeAndClear(context);
+        var disposables = TakeForRollback(context, transactionId);
         if (disposables.Length == 0)
         {
             return;
@@ -196,84 +286,9 @@ public static class TransactionCompletionRegistry
     /// <summary>
     /// Synchronous wrapper around <see cref="CompleteRolledBackAsync"/> for synchronous rollback/dispose hooks.
     /// </summary>
-    public static void CompleteRolledBack(DbContext? context, ILogger? logger = null) =>
-        CompleteRolledBackAsync(context, logger).GetAwaiter().GetResult();
-
-    private static (
-        Func<CancellationToken, Task>[] Actions,
-        IAsyncDisposable[] Disposables
-    ) TakeAndClear(DbContext? context)
-    {
-        if (context is null || !PendingByContext.TryGetValue(context, out var state))
-        {
-            return ([], []);
-        }
-
-        lock (state.Gate)
-        {
-            if (state.PostCommitActions.Count == 0 && state.Disposables.Count == 0)
-            {
-                return ([], []);
-            }
-
-            var actions = state.PostCommitActions.ToArray();
-            var disposables = state.Disposables.ToArray();
-            state.PostCommitActions.Clear();
-            state.Disposables.Clear();
-            return (actions, disposables);
-        }
-    }
-
-    private static ILogger? ResolveLogger(DbContext? context, ILogger? logger)
-    {
-        if (logger is not null)
-        {
-            return logger;
-        }
-
-        try
-        {
-            var factory =
-                (context as IInfrastructure<IServiceProvider>)?.Instance?.GetService(
-                    typeof(ILoggerFactory)
-                ) as ILoggerFactory;
-            return factory?.CreateLogger(
-                "Core.Application.Abstractions.TransactionCompletionRegistry"
-            );
-        }
-        catch
-        {
-            return null;
-        }
-    }
-
-    private static async Task DisposeAllSafelyAsync(IAsyncDisposable[] disposables, ILogger? logger)
-    {
-        foreach (var resource in disposables)
-        {
-            try
-            {
-                await resource.DisposeAsync();
-            }
-            catch (Exception ex)
-            {
-                ReportDiagnostic(
-                    logger,
-                    ex,
-                    "Failed to dispose transaction-scoped resource after transaction completion."
-                );
-            }
-        }
-    }
-
-    private static void ReportDiagnostic(ILogger? logger, Exception ex, string message)
-    {
-        if (logger is not null)
-        {
-            logger.LogError(ex, message);
-            return;
-        }
-
-        Trace.TraceError("{0}: {1}", message, ex);
-    }
+    public static void CompleteRolledBack(
+        DbContext? context,
+        ILogger? logger = null,
+        Guid? transactionId = null
+    ) => CompleteRolledBackAsync(context, logger, transactionId).GetAwaiter().GetResult();
 }
