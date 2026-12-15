@@ -249,12 +249,28 @@ internal static partial class TenantSecurityPolicyMutationHelper
             return conflictError;
         }
 
-        await TryDeliverImmediateSecurityAuditAsync(
-            auditService,
-            securityAuditLog,
-            hasDurableOutbox: customizationRepository != null,
-            ct
-        );
+        var hasDurableOutbox = customizationRepository != null;
+        if (
+            !unitOfWork.HasActiveTransaction
+            || (
+                !unitOfWork.TryRegisterPostCommitAction(postCommitCt =>
+                    TryDeliverImmediateSecurityAuditAsync(
+                        auditService,
+                        securityAuditLog,
+                        hasDurableOutbox,
+                        postCommitCt
+                    )
+                ) && !hasDurableOutbox
+            )
+        )
+        {
+            await TryDeliverImmediateSecurityAuditAsync(
+                auditService,
+                securityAuditLog,
+                hasDurableOutbox,
+                ct
+            );
+        }
 
         return Result.Success();
     }

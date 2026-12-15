@@ -29,6 +29,7 @@ public sealed partial class SaveDashboardPresetCommandHandler
     private readonly ILocalizer _l;
     private readonly IFeatureChecker? _featureChecker;
     private readonly IDistributedLock? _distributedLock;
+    private readonly TimeProvider _timeProvider;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="SaveDashboardPresetCommandHandler"/> class.
@@ -41,7 +42,8 @@ public sealed partial class SaveDashboardPresetCommandHandler
         ICurrentUser currentUser,
         ILocalizer localizer,
         IFeatureChecker? featureChecker = null,
-        IDistributedLock? distributedLock = null
+        IDistributedLock? distributedLock = null,
+        TimeProvider? timeProvider = null
     )
     {
         _customizationRepo = customizationRepo;
@@ -52,6 +54,7 @@ public sealed partial class SaveDashboardPresetCommandHandler
         _l = localizer;
         _featureChecker = featureChecker;
         _distributedLock = distributedLock;
+        _timeProvider = timeProvider ?? TimeProvider.System;
     }
 
     /// <summary>
@@ -141,7 +144,7 @@ public sealed partial class SaveDashboardPresetCommandHandler
         // Generate tenant-isolated slug bounded to 100 chars (F-SEC-016)
         const int maxSlugLength = 100;
         var presetId = Guid.NewGuid();
-        var timestampSuffix = $"-{DateTime.UtcNow:yyyyMMddHHmmss}";
+        var timestampSuffix = $"-{_timeProvider.GetUtcNow().UtcDateTime:yyyyMMddHHmmss}";
         var idSuffix = $"-{presetId.ToString("N")[..6]}";
         var tenantSuffix = tenantId.HasValue
             ? $"-{tenantId.Value.ToString("N")[..8]}"
@@ -169,32 +172,52 @@ public sealed partial class SaveDashboardPresetCommandHandler
 
         if (tenantId.HasValue)
         {
-            await using var admissionLock = await DashboardPresetQuotaLockHelper.AcquireAsync(
+            var admissionLock = await DashboardPresetQuotaLockHelper.AcquireAsync(
                 tenantId.Value,
                 _distributedLock,
                 ct
             );
-            using var criticalSectionCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            criticalSectionCts.CancelAfter(DashboardPresetQuotaLockHelper.CriticalSectionTimeout);
-            var lockCt = criticalSectionCts.Token;
-
-            if (maxSaved >= 0)
+            var lockTransferredToTransaction = false;
+            try
             {
-                var currentCount = await _customizationRepo.CountTenantPresetsAsync(
-                    tenantId.Value,
-                    lockCt
+                using var criticalSectionCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                criticalSectionCts.CancelAfter(
+                    DashboardPresetQuotaLockHelper.CriticalSectionTimeout
                 );
-                if (currentCount >= maxSaved)
+                var lockCt = criticalSectionCts.Token;
+
+                if (maxSaved >= 0)
                 {
-                    return Error.Forbidden(
-                        ErrorCodes.QuotaExceeded,
-                        $"Maximum saved dashboard presets quota ({maxSaved}) reached."
+                    var currentCount = await _customizationRepo.CountTenantPresetsAsync(
+                        tenantId.Value,
+                        lockCt
+                    );
+                    if (currentCount >= maxSaved)
+                    {
+                        return Error.Forbidden(
+                            ErrorCodes.QuotaExceeded,
+                            $"Maximum saved dashboard presets quota ({maxSaved}) reached."
+                        );
+                    }
+                }
+
+                await _customizationRepo.AddDashboardPresetAsync(preset, lockCt);
+                await _unitOfWork.SaveChangesAsync(lockCt);
+
+                if (_unitOfWork.HasActiveTransaction)
+                {
+                    lockTransferredToTransaction = _unitOfWork.TryDeferDisposalUntilTransactionEnd(
+                        admissionLock
                     );
                 }
             }
-
-            await _customizationRepo.AddDashboardPresetAsync(preset, lockCt);
-            await _unitOfWork.SaveChangesAsync(lockCt);
+            finally
+            {
+                if (!lockTransferredToTransaction)
+                {
+                    await admissionLock.DisposeAsync();
+                }
+            }
         }
         else
         {

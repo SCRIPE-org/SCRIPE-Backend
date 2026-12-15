@@ -2,6 +2,8 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Core.Application.RowLevelSecurity;
+using Core.Domain.RowLevelSecurity;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Tenant;
 using Identity.Domain.Interfaces;
@@ -21,6 +23,7 @@ public sealed class GetTenantSettingsQueryHandler
     private readonly IDataScopeService _dataScopeService;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
+    private readonly IRlsElevationScope? _rlsElevation;
 
     /// <summary>
     /// Initializes a new instance of <see cref="GetTenantSettingsQueryHandler"/>.
@@ -37,7 +40,8 @@ public sealed class GetTenantSettingsQueryHandler
         IIdEncryptionService idEncryption,
         IDataScopeService dataScopeService,
         ICurrentUser currentUser,
-        ILocalizer localizer
+        ILocalizer localizer,
+        IRlsElevationScope? rlsElevation = null
     )
     {
         _tenantRepository = tenantRepository;
@@ -46,6 +50,7 @@ public sealed class GetTenantSettingsQueryHandler
         _dataScopeService = dataScopeService;
         _currentUser = currentUser;
         _l = localizer;
+        _rlsElevation = rlsElevation;
     }
 
     /// <summary>
@@ -74,19 +79,34 @@ public sealed class GetTenantSettingsQueryHandler
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
         }
 
-        // Verify tenant exists
-        var tenant = await _tenantRepository.GetByIdWithSettingsAsync(tenantId, ct);
-        if (tenant == null || tenant.IsDeleted)
-        {
-            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
-        }
-
-        // Validate Data Scope
+        // Validate Data Scope BEFORE opening any elevated cross-tenant read
         var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
             "tenants.view",
             ct
         );
         if (accessibleTenantIds != null && !accessibleTenantIds.Contains(tenantId))
+        {
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
+        }
+
+        // Verify tenant exists and load target settings under scoped cross-tenant RLS elevation
+        Identity.Domain.Entities.Tenant? tenant;
+        var requiresCrossTenantReadElevation =
+            !_currentUser.EffectiveTenantId.HasValue
+            || _currentUser.EffectiveTenantId.Value != tenantId;
+        using (
+            var readScope = requiresCrossTenantReadElevation
+                ? _rlsElevation?.Begin(
+                    RlsElevationReason.PlatformCrossTenant,
+                    "GetTenantSettingsQueryHandler.LoadTenantSettings"
+                )
+                : null
+        )
+        {
+            tenant = await _tenantRepository.GetByIdWithSettingsAsync(tenantId, ct);
+        }
+
+        if (tenant == null || tenant.IsDeleted)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
         }
