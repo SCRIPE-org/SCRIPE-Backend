@@ -1,6 +1,8 @@
 using System.Buffers;
 using System.Text;
+using System.Text.Encodings.Web;
 using System.Text.Json;
+using System.Text.Unicode;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
@@ -114,6 +116,11 @@ public static partial class IdentityTenantBackfillSeeder
         }
     }
 
+    private static readonly JsonWriterOptions UnicodePreservingWriterOptions = new()
+    {
+        Encoder = JavaScriptEncoder.Create(UnicodeRanges.All),
+    };
+
     private const string LegacyPhosphorCustomCss =
         "input { font-family: VT323, monospace !important; text-transform: uppercase; } button { font-family: VT323, monospace !important; text-transform: uppercase; letter-spacing: 2px; }";
 
@@ -160,7 +167,7 @@ public static partial class IdentityTenantBackfillSeeder
             }
 
             var buffer = new ArrayBufferWriter<byte>();
-            using (var writer = new Utf8JsonWriter(buffer))
+            using (var writer = new Utf8JsonWriter(buffer, UnicodePreservingWriterOptions))
             {
                 writer.WriteStartObject();
                 foreach (var (name, val) in orderedProps)

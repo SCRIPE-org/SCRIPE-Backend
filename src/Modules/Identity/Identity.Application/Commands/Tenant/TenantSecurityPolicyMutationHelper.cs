@@ -103,16 +103,13 @@ internal static partial class TenantSecurityPolicyMutationHelper
         ICustomizationRepository? customizationRepository,
         IHttpContextInfo? httpContextInfo,
         IRlsElevationScope? rlsElevation,
-        CancellationToken ct
+        CancellationToken ct,
+        ITenantRepository? tenantRepository = null
     )
     {
-        var settings = tenant.Settings!;
-
-        var expectedRowVersion = settings.RowVersion is { Length: > 0 }
-            ? settings.RowVersion
-            : null;
+        var expectedRowVersion = tenant.Settings?.RowVersion ?? tenant.RowVersion;
         if (
-            expectedRowVersion is null
+            expectedRowVersion is null or { Length: 0 }
             || patch.RowVersion is null or { Length: 0 }
             || !AccountConcurrencyHelper.MatchesVersion(expectedRowVersion, patch.RowVersion)
         )
@@ -126,6 +123,16 @@ internal static partial class TenantSecurityPolicyMutationHelper
                     : conflictMsg
             );
         }
+
+        var settings = tenant.Settings
+            ?? await ResolveOrInitializeLocalSettingsAsync(
+                tenantId,
+                tenant,
+                tenantRepository,
+                rlsElevation,
+                ct
+            );
+        tenant.Settings = settings;
 
         if (patch.Require2FA == true && featureChecker != null)
         {

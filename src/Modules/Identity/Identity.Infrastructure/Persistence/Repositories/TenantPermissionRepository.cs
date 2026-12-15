@@ -36,7 +36,7 @@ public class TenantPermissionRepository : ITenantPermissionRepository
             .TenantPermissions.IgnoreQueryFilters()
             .AsNoTracking()
             .Include(tp => tp.Permission)
-            .Where(tp => !tp.IsDeleted)
+            .Where(tp => !tp.IsDeleted && tp.IsActive)
             .Where(new TenantPermissionByTenantSpec(tenantId))
             .ToListAsync(ct);
     }
@@ -52,7 +52,7 @@ public class TenantPermissionRepository : ITenantPermissionRepository
         return await _context
             .TenantPermissions.IgnoreQueryFilters()
             .AsNoTracking()
-            .Where(tp => !tp.IsDeleted)
+            .Where(tp => !tp.IsDeleted && tp.IsActive)
             .Where(new TenantPermissionByTenantSpec(tenantId))
             .Select(tp => tp.PermissionId)
             .ToListAsync(ct);

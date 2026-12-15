@@ -79,6 +79,11 @@ public sealed class ToggleSafeModeCommandHandler : IRequestHandler<ToggleSafeMod
         )
             return Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"]);
 
+        using var rlsScope = _rlsElevation?.Begin(
+            RlsElevationReason.PlatformCrossTenant,
+            "ToggleSafeModeCommandHandler.ToggleSafeMode"
+        );
+
         var tenant = await _tenantRepository.GetByIdWithSettingsAsync(tenantId, ct);
         if (tenant == null || tenant.IsDeleted)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
@@ -106,10 +111,6 @@ public sealed class ToggleSafeModeCommandHandler : IRequestHandler<ToggleSafeMod
         settings.AdvanceRowVersion();
         try
         {
-            using var rlsScope = _rlsElevation?.Begin(
-                RlsElevationReason.PlatformCrossTenant,
-                "ToggleSafeModeCommandHandler.PersistSafeMode"
-            );
             await _unitOfWork.SaveChangesAsync(ct);
         }
         catch (Exception ex) when (ex.GetType().Name == "DbUpdateConcurrencyException")

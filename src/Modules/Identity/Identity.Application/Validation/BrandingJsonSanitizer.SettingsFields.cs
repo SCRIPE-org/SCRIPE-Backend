@@ -68,6 +68,34 @@ public static partial class BrandingJsonSanitizer
     }
 
     /// <summary>
+    /// Validates and sanitizes an optional <c>AllowedAdminSettingsJson</c> allowlist payload (array or <c>allowedPaths</c> object).
+    /// </summary>
+    public static Error? ValidateAndApplyAllowedAdminSettingsJson(
+        string? input,
+        string fieldName,
+        int maxLength,
+        Action<string?> assign
+    )
+    {
+        if (input == null)
+        {
+            return null;
+        }
+
+        var res = ValidateAndSanitizeAllowedAdminSettingsJson(input, fieldName, maxLength);
+        if (!res.IsValid)
+        {
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                res.ErrorMessage ?? $"Invalid {fieldName} payload."
+            );
+        }
+
+        assign(res.SanitizedJson);
+        return null;
+    }
+
+    /// <summary>
     /// Validates and sanitizes an optional JSON string-array allowlist payload, invoking
     /// <paramref name="assign"/> with normalized JSON when valid, or returning a validation <see cref="Error"/>.
     /// </summary>
@@ -201,24 +229,27 @@ public static partial class BrandingJsonSanitizer
                 return err;
         }
 
-        (string? Value, string Name, Action<string?> Assign)[] arrayFields =
-        [
-            (allowedLayoutsJson, nameof(settings.AllowedLayoutsJson), v =>
-                settings.AllowedLayoutsJson = v
-            ),
-            (allowedAdminSettingsJson, nameof(settings.AllowedAdminSettingsJson), v =>
-                settings.AllowedAdminSettingsJson = v
-            ),
-        ];
+        if (
+            ValidateAndApplyStringArrayJson(
+                allowedLayoutsJson,
+                nameof(settings.AllowedLayoutsJson),
+                5000,
+                v => settings.AllowedLayoutsJson = v
+            ) is
+            { } layoutsErr
+        )
+            return layoutsErr;
 
-        foreach (var field in arrayFields)
-        {
-            if (
-                ValidateAndApplyStringArrayJson(field.Value, field.Name, 5000, field.Assign) is
-                { } err
-            )
-                return err;
-        }
+        if (
+            ValidateAndApplyAllowedAdminSettingsJson(
+                allowedAdminSettingsJson,
+                nameof(settings.AllowedAdminSettingsJson),
+                5000,
+                v => settings.AllowedAdminSettingsJson = v
+            ) is
+            { } allowedAdminErr
+        )
+            return allowedAdminErr;
 
         if (allowAdminThemeOverride.HasValue)
             settings.AllowAdminThemeOverride = allowAdminThemeOverride.Value;

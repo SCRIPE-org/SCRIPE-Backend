@@ -212,6 +212,13 @@ public partial class TenantRepository
     public async Task LockTenantForQuotaAsync(Guid tenantId, CancellationToken ct = default)
     {
         var providerName = Context.Database.ProviderName ?? "";
+        if (
+            !Context.Database.IsRelational()
+            || providerName.Contains("InMemory", StringComparison.OrdinalIgnoreCase)
+        )
+        {
+            return;
+        }
 
         var entityType = Context.Model.FindEntityType(typeof(Tenant))!;
         var schema = entityType.GetSchema();
@@ -220,7 +227,12 @@ public partial class TenantRepository
             .FindProperty(nameof(Tenant.Id))!
             .GetColumnName(StoreObjectIdentifier.Table(tableName, schema));
 
-        if (providerName.Contains("Oracle", StringComparison.OrdinalIgnoreCase))
+        if (providerName.Contains("Sqlite", StringComparison.OrdinalIgnoreCase))
+        {
+            var sql = $"SELECT \"{idColumn}\" FROM \"{tableName}\" WHERE \"{idColumn}\" = {{0}}";
+            await Context.Database.ExecuteSqlRawAsync(sql, [tenantId], ct);
+        }
+        else if (providerName.Contains("Oracle", StringComparison.OrdinalIgnoreCase))
         {
             var qualifiedTable = string.IsNullOrEmpty(schema)
                 ? $"\"{tableName}\""

@@ -81,50 +81,17 @@ public sealed class UpdateTenantSecurityPolicyCommandHandler
             return Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"] ?? "Forbidden");
         }
 
-        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
-            "tenant_security_policy.update",
-            ct
-        );
-
-        if (accessibleTenantIds is not null)
-        {
-            if (!accessibleTenantIds.Contains(request.TenantId))
-            {
-                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
-            }
-
-            var isDelegatedPlatformPrincipal =
-                !_currentUser.EffectiveTenantId.HasValue && !_currentUser.IsSystemProtectedAdmin;
-            if (!isDelegatedPlatformPrincipal && !_currentUser.CanAccessTenant(request.TenantId))
-            {
-                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
-            }
-        }
-        else
-        {
-            var hasAllTenantsGrant =
-                !_currentUser.IsSystemProtectedAdmin
-                && !_currentUser.EffectiveTenantId.HasValue
-                && string.Equals(
-                    await _dataScopeService.GetEffectiveScopeAsync(
-                        "tenant_security_policy.update",
-                        ct
-                    ),
-                    DataScope.AllTenants,
-                    StringComparison.OrdinalIgnoreCase
-                );
-            if (
-                !hasAllTenantsGrant
-                && (
-                    (
-                        !_currentUser.IsSystemProtectedAdmin
-                        && !_currentUser.EffectiveTenantId.HasValue
-                    ) || !_currentUser.CanAccessTenant(request.TenantId)
-                )
+        if (
+            !await TenantSettingsDelegatedAccessGuard.CanAccessTargetTenantAsync(
+                _currentUser,
+                _dataScopeService,
+                "tenant_security_policy.update",
+                request.TenantId,
+                ct
             )
-            {
-                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
-            }
+        )
+        {
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
         }
 
         Identity.Domain.Entities.Tenant? tenant;
@@ -143,7 +110,7 @@ public sealed class UpdateTenantSecurityPolicyCommandHandler
             tenant = await _tenantRepository.GetByIdWithSettingsAsync(request.TenantId, ct);
         }
 
-        if (tenant?.Settings == null)
+        if (tenant == null || tenant.IsDeleted)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
         }
@@ -180,7 +147,8 @@ public sealed class UpdateTenantSecurityPolicyCommandHandler
             _customizationRepository,
             _httpContextInfo,
             _rlsElevation,
-            ct
+            ct,
+            _tenantRepository
         );
     }
 }

@@ -77,12 +77,17 @@ public static partial class RoleAndAdminSeeder
                     )
                 );
 
-            var existingTenantPerms = await context
+            var existingTenantPermRows = await context
                 .Set<TenantPermission>()
                 .IgnoreQueryFilters()
                 .Where(tp => tp.TenantId == tenantId && !tp.IsDeleted)
-                .Select(tp => tp.PermissionId)
+                .Select(tp => new { tp.PermissionId, tp.IsActive })
                 .ToListAsync(ct);
+            var existingTenantPerms = existingTenantPermRows.Select(tp => tp.PermissionId).ToList();
+            var activeCommercialTenantPerms = existingTenantPermRows
+                .Where(tp => tp.IsActive)
+                .Select(tp => tp.PermissionId)
+                .ToList();
 
             List<Permission> targetPermissions;
             HashSet<Guid> targetPermIds;
@@ -140,13 +145,14 @@ public static partial class RoleAndAdminSeeder
             {
                 // Commercial tenants with Edition-managed TenantPermission rows MUST keep their Edition boundaries.
                 // Never overwrite TenantPermission with all nonPlatformPermissions on startup restart.
-                var existingSet = existingTenantPerms.ToHashSet();
+                var existingSet = activeCommercialTenantPerms.ToHashSet();
                 await EnsureCommercialSecurityPolicyPoolParityAsync(
                     context,
                     tenantId,
                     role.Id,
                     nonPlatformPermissions,
                     existingSet,
+                    existingTenantPerms.ToHashSet(),
                     ct
                 );
                 targetPermissions = nonPlatformPermissions

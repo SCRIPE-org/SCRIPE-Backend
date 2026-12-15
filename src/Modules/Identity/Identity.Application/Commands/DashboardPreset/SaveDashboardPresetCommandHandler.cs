@@ -7,6 +7,7 @@ using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Tenant;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
+using Microsoft.Extensions.Logging;
 
 namespace Identity.Application.Commands.DashboardPreset;
 
@@ -30,6 +31,7 @@ public sealed partial class SaveDashboardPresetCommandHandler
     private readonly IFeatureChecker? _featureChecker;
     private readonly IDistributedLock? _distributedLock;
     private readonly TimeProvider _timeProvider;
+    private readonly ILogger<SaveDashboardPresetCommandHandler>? _logger;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="SaveDashboardPresetCommandHandler"/> class.
@@ -43,7 +45,8 @@ public sealed partial class SaveDashboardPresetCommandHandler
         ILocalizer localizer,
         IFeatureChecker? featureChecker = null,
         IDistributedLock? distributedLock = null,
-        TimeProvider? timeProvider = null
+        TimeProvider? timeProvider = null,
+        ILogger<SaveDashboardPresetCommandHandler>? logger = null
     )
     {
         _customizationRepo = customizationRepo;
@@ -55,6 +58,7 @@ public sealed partial class SaveDashboardPresetCommandHandler
         _featureChecker = featureChecker;
         _distributedLock = distributedLock;
         _timeProvider = timeProvider ?? TimeProvider.System;
+        _logger = logger;
     }
 
     /// <summary>
@@ -178,6 +182,7 @@ public sealed partial class SaveDashboardPresetCommandHandler
                 ct
             );
             var lockTransferredToTransaction = false;
+            var saveCompleted = false;
             try
             {
                 using var criticalSectionCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -185,6 +190,11 @@ public sealed partial class SaveDashboardPresetCommandHandler
                     DashboardPresetQuotaLockHelper.CriticalSectionTimeout
                 );
                 var lockCt = criticalSectionCts.Token;
+
+                if (_unitOfWork.HasActiveTransaction)
+                {
+                    await _tenantRepository.LockTenantForQuotaAsync(tenantId.Value, lockCt);
+                }
 
                 if (maxSaved >= 0)
                 {
@@ -203,6 +213,7 @@ public sealed partial class SaveDashboardPresetCommandHandler
 
                 await _customizationRepo.AddDashboardPresetAsync(preset, lockCt);
                 await _unitOfWork.SaveChangesAsync(lockCt);
+                saveCompleted = true;
 
                 if (_unitOfWork.HasActiveTransaction)
                 {
@@ -215,7 +226,18 @@ public sealed partial class SaveDashboardPresetCommandHandler
             {
                 if (!lockTransferredToTransaction)
                 {
-                    await admissionLock.DisposeAsync();
+                    try
+                    {
+                        await admissionLock.DisposeAsync();
+                    }
+                    catch (Exception ex) when (saveCompleted)
+                    {
+                        _logger?.LogWarning(
+                            ex,
+                            "Failed to release dashboard preset quota admission lock for tenant {TenantId} after preset save succeeded.",
+                            tenantId.Value
+                        );
+                    }
                 }
             }
         }

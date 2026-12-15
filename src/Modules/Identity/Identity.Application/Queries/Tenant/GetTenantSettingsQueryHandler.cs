@@ -6,6 +6,7 @@ using Core.Application.RowLevelSecurity;
 using Core.Domain.RowLevelSecurity;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Tenant;
+using Identity.Application.Services;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Queries.Tenant;
@@ -79,47 +80,18 @@ public sealed class GetTenantSettingsQueryHandler
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
         }
 
-        // Validate Data Scope BEFORE opening any elevated cross-tenant read
-        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
-            "tenants.view",
-            ct
-        );
-        if (accessibleTenantIds is not null)
-        {
-            if (!accessibleTenantIds.Contains(tenantId))
-            {
-                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
-            }
-
-            var isDelegatedPlatformPrincipal =
-                !_currentUser.EffectiveTenantId.HasValue && !_currentUser.IsSystemProtectedAdmin;
-            if (!isDelegatedPlatformPrincipal && !_currentUser.CanAccessTenant(tenantId))
-            {
-                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
-            }
-        }
-        else
-        {
-            var hasAllTenantsGrant =
-                !_currentUser.IsSystemProtectedAdmin
-                && !_currentUser.EffectiveTenantId.HasValue
-                && string.Equals(
-                    await _dataScopeService.GetEffectiveScopeAsync("tenants.view", ct),
-                    DataScope.AllTenants,
-                    StringComparison.OrdinalIgnoreCase
-                );
-            if (
-                !hasAllTenantsGrant
-                && (
-                    (
-                        !_currentUser.IsSystemProtectedAdmin
-                        && !_currentUser.EffectiveTenantId.HasValue
-                    ) || !_currentUser.CanAccessTenant(tenantId)
-                )
+        // Validate Data Scope and delegated/tenant admission BEFORE opening any elevated cross-tenant read
+        if (
+            !await TenantSettingsDelegatedAccessGuard.CanAccessTargetTenantAsync(
+                _currentUser,
+                _dataScopeService,
+                "tenants.view",
+                tenantId,
+                ct
             )
-            {
-                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
-            }
+        )
+        {
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
         }
 
         // Verify tenant exists and load target settings under scoped cross-tenant RLS elevation

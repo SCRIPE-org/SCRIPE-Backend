@@ -81,7 +81,7 @@ public sealed class UpdateCurrentTenantSecurityPolicyCommandHandler
         }
 
         var tenant = await _tenantRepository.GetByIdWithSettingsAsync(tenantId, ct);
-        if (tenant?.Settings == null)
+        if (tenant == null || tenant.IsDeleted)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
         }
@@ -118,7 +118,8 @@ public sealed class UpdateCurrentTenantSecurityPolicyCommandHandler
             _customizationRepository,
             _httpContextInfo,
             _rlsElevation,
-            ct
+            ct,
+            _tenantRepository
         );
     }
 }

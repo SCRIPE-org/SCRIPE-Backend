@@ -26,7 +26,8 @@ public static partial class RoleAndAdminSeeder
         Guid tenantId,
         Guid assignedByRoleId,
         List<Permission> nonPlatformPermissions,
-        HashSet<Guid> existingSet,
+        HashSet<Guid> activeExistingSet,
+        HashSet<Guid> existingNonDeletedSet,
         CancellationToken ct
     )
     {
@@ -42,7 +43,7 @@ public static partial class RoleAndAdminSeeder
         if (
             tenantSettingsUpdatePerm is null
             || securityPolicyUpdatePerm is null
-            || !existingSet.Contains(tenantSettingsUpdatePerm.Id)
+            || !activeExistingSet.Contains(tenantSettingsUpdatePerm.Id)
         )
         {
             return;
@@ -61,7 +62,7 @@ public static partial class RoleAndAdminSeeder
             return;
         }
 
-        if (existingSet.Add(securityPolicyUpdatePerm.Id))
+        if (!existingNonDeletedSet.Contains(securityPolicyUpdatePerm.Id))
         {
             await context
                 .Set<TenantPermission>()
@@ -79,6 +80,8 @@ public static partial class RoleAndAdminSeeder
                     ct
                 );
         }
+
+        activeExistingSet.Add(securityPolicyUpdatePerm.Id);
 
         await context.AuditLogs.AddAsync(
             new Core.Domain.Entities.AuditLog
