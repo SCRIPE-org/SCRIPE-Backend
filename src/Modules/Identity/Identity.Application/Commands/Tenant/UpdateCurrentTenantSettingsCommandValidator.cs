@@ -62,29 +62,14 @@ public sealed class UpdateCurrentTenantSettingsCommandValidator
             .MaximumLength(20000)
             .When(v => v.DraftDashboardThemeJson != null);
 
-        // SEC-07: bounds on security-critical policy values and safe public-page URLs.
-        RuleFor(v => v.IdentityProviderMode)
-            .Must(m => m is null || m is "inherit" or "custom")
-            .WithMessage("IdentityProviderMode must be 'inherit' or 'custom'.");
-        RuleFor(v => v.AuthenticationMode).IsInEnum().When(v => v.AuthenticationMode.HasValue);
-        RuleFor(v => v.PasswordMinLength)
-            .InclusiveBetween(8, 128)
-            .When(v => v.PasswordMinLength.HasValue);
-        RuleFor(v => v.PasswordHistoryCount)
-            .InclusiveBetween(0, 24)
-            .When(v => v.PasswordHistoryCount.HasValue);
-        RuleFor(v => v.PasswordExpiryDays)
-            .InclusiveBetween(0, 3650)
-            .When(v => v.PasswordExpiryDays.HasValue);
-        RuleFor(v => v.LoginLockoutThreshold)
-            .InclusiveBetween(3, 20)
-            .When(v => v.LoginLockoutThreshold.HasValue);
-        RuleFor(v => v.LoginLockoutMinutes)
-            .InclusiveBetween(1, 1440)
-            .When(v => v.LoginLockoutMinutes.HasValue);
+        // Security-policy fields are rejected with 403 Identity.SecurityPolicyMutationForbidden
+        // in the handler before any value validation so clients receive the dedicated policy redirect.
         RuleFor(v => v.AuditRetentionDays)
             .GreaterThanOrEqualTo(30)
-            .When(v => v.AuditRetentionDays.HasValue);
+            .When(v =>
+                v.AuditRetentionDays.HasValue
+                && !TenantSecurityPolicyMutationHelper.HasSecurityPolicyMutation(v)
+            );
         RuleFor(v => v.LogoUrl)
             .Must(TenantSettingsUrlRules.IsSafePublicUrl)
             .WithMessage("LogoUrl must be an https URL or a stored file path.")

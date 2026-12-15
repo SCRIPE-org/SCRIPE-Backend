@@ -81,19 +81,42 @@ public sealed partial class UpdateTenantSettingsCommandHandler
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
         }
 
-        // Verify tenant exists
-        var tenant = await _tenantRepository.GetByIdWithSettingsAsync(tenantId, ct);
-        if (tenant == null || tenant.IsDeleted)
-        {
-            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
-        }
-
-        // Validate Data Scope
+        // Validate Data Scope and authorization BEFORE checking payload or opening elevated read
         var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
             "tenants.update",
             ct
         );
         if (accessibleTenantIds != null && !accessibleTenantIds.Contains(tenantId))
+        {
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
+        }
+
+        if (TenantSecurityPolicyMutationHelper.HasSecurityPolicyMutation(request))
+        {
+            return Error.Forbidden(
+                "Identity.SecurityPolicyMutationForbidden",
+                "Security policy settings cannot be modified through general tenant settings. Use the dedicated security policy endpoint (requires tenant_security_policy.update)."
+            );
+        }
+
+        // Load tenant with settings under conditional cross-tenant elevation after authorization
+        Identity.Domain.Entities.Tenant? tenant;
+        var requiresCrossTenantReadElevation =
+            !_currentUser.EffectiveTenantId.HasValue
+            || _currentUser.EffectiveTenantId.Value != tenantId;
+        using (
+            var readScope = requiresCrossTenantReadElevation
+                ? _rlsElevation?.Begin(
+                    RlsElevationReason.PlatformCrossTenant,
+                    "UpdateTenantSettingsCommandHandler.LoadTenantSettings"
+                )
+                : null
+        )
+        {
+            tenant = await _tenantRepository.GetByIdWithSettingsAsync(tenantId, ct);
+        }
+
+        if (tenant == null || tenant.IsDeleted)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
         }
@@ -132,14 +155,6 @@ public sealed partial class UpdateTenantSettingsCommandHandler
             return Error.Forbidden(
                 ErrorCodes.Forbidden,
                 "Quota and audit settings can only be changed by a platform administrator or a parent tenant."
-            );
-        }
-
-        if (TenantSecurityPolicyMutationHelper.HasSecurityPolicyMutation(request))
-        {
-            return Error.Forbidden(
-                "Identity.SecurityPolicyMutationForbidden",
-                "Security policy settings cannot be modified through general tenant settings. Use the dedicated security policy endpoint (requires tenant_security_policy.update)."
             );
         }
 

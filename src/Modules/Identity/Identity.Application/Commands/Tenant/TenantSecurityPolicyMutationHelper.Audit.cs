@@ -22,11 +22,11 @@ internal static partial class TenantSecurityPolicyMutationHelper
             EntityId = settings.Id.ToString(),
             TenantId = tenantId,
             UserId = currentUser.Id,
-            Username = currentUser.Username,
+            Username = TruncateNullable(currentUser.Username, 100),
             IsAdmin = currentUser.IsAdmin,
-            IpAddress = httpContextInfo?.IpAddress,
-            UserAgent = httpContextInfo?.UserAgent,
-            CorrelationId = httpContextInfo?.CorrelationId,
+            IpAddress = TruncateNullable(httpContextInfo?.IpAddress, 50),
+            UserAgent = TruncateNullable(httpContextInfo?.UserAgent, 500),
+            CorrelationId = TruncateNullable(httpContextInfo?.CorrelationId, 50),
             ModuleTag = "Identity",
             IsSuccess = true,
             Metadata = JsonSerializer.Serialize(
@@ -47,6 +47,16 @@ internal static partial class TenantSecurityPolicyMutationHelper
             ),
             Timestamp = DateTime.UtcNow,
         };
+
+    private static string? TruncateNullable(string? value, int maxLength)
+    {
+        if (string.IsNullOrEmpty(value))
+        {
+            return value;
+        }
+
+        return value.Length <= maxLength ? value : value[..maxLength];
+    }
 
     private static async Task TryDeliverImmediateSecurityAuditAsync(
         IAuditService? auditService,

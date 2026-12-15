@@ -3,6 +3,7 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Application.RowLevelSecurity;
+using Core.Domain.RowLevelSecurity;
 using Identity.Application.Abstractions;
 using Identity.Application.Services;
 using Identity.Domain.Interfaces;
@@ -99,15 +100,49 @@ public sealed class UpdateTenantSecurityPolicyCommandHandler
                 return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
             }
         }
-        else if (
-            (!_currentUser.IsSystemProtectedAdmin && !_currentUser.EffectiveTenantId.HasValue)
-            || !_currentUser.CanAccessTenant(request.TenantId)
-        )
+        else
         {
-            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
+            var hasAllTenantsGrant =
+                !_currentUser.IsSystemProtectedAdmin
+                && !_currentUser.EffectiveTenantId.HasValue
+                && string.Equals(
+                    await _dataScopeService.GetEffectiveScopeAsync(
+                        "tenant_security_policy.update",
+                        ct
+                    ),
+                    DataScope.AllTenants,
+                    StringComparison.OrdinalIgnoreCase
+                );
+            if (
+                !hasAllTenantsGrant
+                && (
+                    (
+                        !_currentUser.IsSystemProtectedAdmin
+                        && !_currentUser.EffectiveTenantId.HasValue
+                    ) || !_currentUser.CanAccessTenant(request.TenantId)
+                )
+            )
+            {
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
+            }
         }
 
-        var tenant = await _tenantRepository.GetByIdWithSettingsAsync(request.TenantId, ct);
+        Identity.Domain.Entities.Tenant? tenant;
+        var requiresCrossTenantReadElevation =
+            !_currentUser.EffectiveTenantId.HasValue
+            || _currentUser.EffectiveTenantId.Value != request.TenantId;
+        using (
+            var readScope = requiresCrossTenantReadElevation
+                ? _rlsElevation?.Begin(
+                    RlsElevationReason.PlatformCrossTenant,
+                    "UpdateTenantSecurityPolicyCommandHandler.LoadTenantSettings"
+                )
+                : null
+        )
+        {
+            tenant = await _tenantRepository.GetByIdWithSettingsAsync(request.TenantId, ct);
+        }
+
         if (tenant?.Settings == null)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));

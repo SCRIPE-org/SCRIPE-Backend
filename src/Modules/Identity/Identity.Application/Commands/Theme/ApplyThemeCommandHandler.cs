@@ -3,6 +3,8 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Core.Application.RowLevelSecurity;
+using Core.Domain.RowLevelSecurity;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Tenant;
 using Identity.Application.Queries.Theme;
@@ -28,6 +30,7 @@ public sealed class ApplyThemeCommandHandler : IRequestHandler<ApplyThemeCommand
     private readonly ICurrentUser _currentUser;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IFeatureChecker _featureChecker;
+    private readonly IRlsElevationScope? _rlsElevation;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="ApplyThemeCommandHandler"/> class.
@@ -37,7 +40,8 @@ public sealed class ApplyThemeCommandHandler : IRequestHandler<ApplyThemeCommand
         ITenantRepository tenantRepo,
         ICurrentUser currentUser,
         IIdentityUnitOfWork unitOfWork,
-        IFeatureChecker featureChecker
+        IFeatureChecker featureChecker,
+        IRlsElevationScope? rlsElevation = null
     )
     {
         _themeRepo = themeRepo;
@@ -45,6 +49,7 @@ public sealed class ApplyThemeCommandHandler : IRequestHandler<ApplyThemeCommand
         _currentUser = currentUser;
         _unitOfWork = unitOfWork;
         _featureChecker = featureChecker;
+        _rlsElevation = rlsElevation;
     }
 
     /// <summary>
@@ -195,7 +200,15 @@ public sealed class ApplyThemeCommandHandler : IRequestHandler<ApplyThemeCommand
         };
         await _themeRepo.AddApplyLogAsync(applyLog, ct);
 
-        await _unitOfWork.SaveChangesAsync(ct);
+        using (
+            var rlsScope = _rlsElevation?.Begin(
+                RlsElevationReason.PlatformCrossTenant,
+                "ApplyThemeCommandHandler.IncrementThemeUsageAndSave"
+            )
+        )
+        {
+            await _unitOfWork.SaveChangesAsync(ct);
+        }
 
         return Result.Success();
     }
