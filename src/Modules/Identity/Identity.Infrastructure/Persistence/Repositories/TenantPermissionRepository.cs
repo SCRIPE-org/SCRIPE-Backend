@@ -1,7 +1,9 @@
+using Core.Domain.Entities;
 using Core.Infrastructure.Persistence;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 using Identity.Domain.Specifications;
+using Identity.Infrastructure.Persistence.Seeding;
 using Microsoft.EntityFrameworkCore;
 
 namespace Identity.Infrastructure.Persistence.Repositories;
@@ -123,6 +125,26 @@ public class TenantPermissionRepository : ITenantPermissionRepository
     /// </summary>
     public async Task<int> RemoveAllDirectAsync(Guid tenantId, CancellationToken ct)
     {
+        var hadSecurityPolicyUpdate = await _context
+            .TenantPermissions.IgnoreQueryFilters()
+            .AsNoTracking()
+            .AnyAsync(
+                tp =>
+                    !tp.IsDeleted
+                    && tp.TenantId == tenantId
+                    && _context.Permissions.Any(p =>
+                        p.Id == tp.PermissionId
+                        && p.Resource == "tenant_security_policy"
+                        && p.Action == "update"
+                    ),
+                ct
+            );
+
+        if (hadSecurityPolicyUpdate)
+        {
+            await MarkSecurityPolicyRolloutStateCoreAsync(new[] { tenantId }, ct);
+        }
+
         return await _context
             .TenantPermissions.IgnoreQueryFilters()
             .Where(new TenantPermissionByTenantSpec(tenantId))
@@ -140,6 +162,22 @@ public class TenantPermissionRepository : ITenantPermissionRepository
         var permIdList = permissionIds.ToList();
         if (tenantIdList.Count == 0 || permIdList.Count == 0)
             return 0;
+
+        var revokesSecurityPolicyUpdate = await _context
+            .Permissions.IgnoreQueryFilters()
+            .AsNoTracking()
+            .AnyAsync(
+                p =>
+                    permIdList.Contains(p.Id)
+                    && p.Resource == "tenant_security_policy"
+                    && p.Action == "update",
+                ct
+            );
+
+        if (revokesSecurityPolicyUpdate)
+        {
+            await MarkSecurityPolicyRolloutStateCoreAsync(tenantIdList, ct);
+        }
 
         return await _context
             .TenantPermissions.IgnoreQueryFilters()
@@ -169,5 +207,66 @@ public class TenantPermissionRepository : ITenantPermissionRepository
             .Select(tp => tp.TenantId)
             .Distinct()
             .ToListAsync(ct);
+    }
+
+    private async Task MarkSecurityPolicyRolloutStateCoreAsync(
+        IEnumerable<Guid> tenantIds,
+        CancellationToken ct
+    )
+    {
+        var distinctTenantIds = tenantIds.Where(id => id != Guid.Empty).Distinct().ToList();
+        if (distinctTenantIds.Count == 0)
+        {
+            return;
+        }
+
+        var existingMarkers = (
+            await _context
+                .AuditLogs.IgnoreQueryFilters()
+                .AsNoTracking()
+                .Where(a =>
+                    a.EventType == RoleAndAdminSeeder.SecurityPolicyRolloutEventType
+                    && a.TenantId.HasValue
+                    && distinctTenantIds.Contains(a.TenantId.Value)
+                )
+                .Select(a => a.TenantId!.Value)
+                .ToListAsync(ct)
+        ).ToHashSet();
+
+        foreach (var entry in _context.ChangeTracker.Entries<AuditLog>())
+        {
+            if (
+                entry.Entity.EventType == RoleAndAdminSeeder.SecurityPolicyRolloutEventType
+                && entry.Entity.TenantId is Guid trackedTenantId
+            )
+            {
+                existingMarkers.Add(trackedTenantId);
+            }
+        }
+
+        var now = DateTime.UtcNow;
+        foreach (var tid in distinctTenantIds)
+        {
+            if (!existingMarkers.Add(tid))
+            {
+                continue;
+            }
+
+            await _context.AuditLogs.AddAsync(
+                new AuditLog
+                {
+                    Id = Guid.NewGuid(),
+                    EventType = RoleAndAdminSeeder.SecurityPolicyRolloutEventType,
+                    EntityType = nameof(TenantPermission),
+                    EntityId = tid.ToString("N"),
+                    TenantId = tid,
+                    IsSuccess = true,
+                    ModuleTag = "Identity",
+                    Timestamp = now,
+                    Metadata = "Commercial tenant_security_policy.update rollout reconciled.",
+                },
+                ct
+            );
+        }
     }
 }

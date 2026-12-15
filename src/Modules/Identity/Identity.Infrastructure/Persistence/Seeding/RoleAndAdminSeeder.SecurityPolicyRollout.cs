@@ -10,6 +10,8 @@ namespace Identity.Infrastructure.Persistence.Seeding;
 /// </summary>
 public static partial class RoleAndAdminSeeder
 {
+    internal const string SecurityPolicyRolloutEventType = "Identity.SecurityPolicyRollout";
+
     /// <summary>
     /// Rollout parity for SCRIPE-805 (F-SEC-001): ensures existing commercial tenants whose Edition
     /// pool already includes <c>tenant_settings.update</c> also receive
@@ -38,27 +40,58 @@ public static partial class RoleAndAdminSeeder
             tenantSettingsUpdatePerm is null
             || securityPolicyUpdatePerm is null
             || !existingSet.Contains(tenantSettingsUpdatePerm.Id)
-            || !existingSet.Add(securityPolicyUpdatePerm.Id)
         )
         {
             return;
         }
 
-        await context
-            .Set<TenantPermission>()
-            .AddAsync(
-                new TenantPermission
-                {
-                    Id = Guid.NewGuid(),
-                    TenantId = tenantId,
-                    PermissionId = securityPolicyUpdatePerm.Id,
-                    AssignedBy = assignedByRoleId,
-                    AssignedAt = DateTime.UtcNow,
-                    CreatedAt = DateTime.UtcNow,
-                    IsDeleted = false,
-                },
+        var alreadyReconciled = await context
+            .AuditLogs.IgnoreQueryFilters()
+            .AsNoTracking()
+            .AnyAsync(
+                a => a.EventType == SecurityPolicyRolloutEventType && a.TenantId == tenantId,
                 ct
             );
+
+        if (alreadyReconciled)
+        {
+            return;
+        }
+
+        if (existingSet.Add(securityPolicyUpdatePerm.Id))
+        {
+            await context
+                .Set<TenantPermission>()
+                .AddAsync(
+                    new TenantPermission
+                    {
+                        Id = Guid.NewGuid(),
+                        TenantId = tenantId,
+                        PermissionId = securityPolicyUpdatePerm.Id,
+                        AssignedBy = assignedByRoleId,
+                        AssignedAt = DateTime.UtcNow,
+                        CreatedAt = DateTime.UtcNow,
+                        IsDeleted = false,
+                    },
+                    ct
+                );
+        }
+
+        await context.AuditLogs.AddAsync(
+            new Core.Domain.Entities.AuditLog
+            {
+                Id = Guid.NewGuid(),
+                EventType = SecurityPolicyRolloutEventType,
+                EntityType = nameof(TenantPermission),
+                EntityId = tenantId.ToString("N"),
+                TenantId = tenantId,
+                IsSuccess = true,
+                ModuleTag = "Identity",
+                Timestamp = DateTime.UtcNow,
+                Metadata = "Commercial tenant_security_policy.update rollout reconciled.",
+            },
+            ct
+        );
         await context.SaveChangesAsync(ct);
         context.ChangeTracker.Clear();
     }
@@ -75,6 +108,7 @@ public static partial class RoleAndAdminSeeder
             || (
                 role.TenantId.HasValue
                 && internalTenantIds.Contains(role.TenantId.Value)
+                && !role.CreatedBy.HasValue
                 && role.Code.StartsWith("T_SCRIPE_", StringComparison.OrdinalIgnoreCase)
             )
         );
