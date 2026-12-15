@@ -314,35 +314,54 @@ public sealed class OwaspZeroTrustAuditRegressionTests
     [Fact]
     public void A05_SEC07_UpdateTenantSettingsValidator_ShouldRejectScriptUrls_InvalidIdpMode_AndWeakLockoutBounds()
     {
-        var validator = new UpdateTenantSettingsCommandValidator();
+        var settingsValidator = new UpdateTenantSettingsCommandValidator();
+        var policyValidator = new UpdateTenantSecurityPolicyCommandValidator();
 
-        validator
-            .Validate(new UpdateTenantSettingsCommand("enc-id", IdentityProviderMode: "evil"))
+        policyValidator
+            .Validate(
+                new UpdateTenantSecurityPolicyCommand(
+                    Guid.NewGuid(),
+                    IdentityProviderMode: "evil",
+                    RowVersion: [1]
+                )
+            )
             .IsValid.Should()
             .BeFalse();
-        validator
-            .Validate(new UpdateTenantSettingsCommand("enc-id", PasswordMinLength: 4))
+        policyValidator
+            .Validate(
+                new UpdateTenantSecurityPolicyCommand(
+                    Guid.NewGuid(),
+                    PasswordMinLength: 4,
+                    RowVersion: [1]
+                )
+            )
             .IsValid.Should()
             .BeFalse();
-        validator
-            .Validate(new UpdateTenantSettingsCommand("enc-id", LoginLockoutThreshold: 0))
+        policyValidator
+            .Validate(
+                new UpdateTenantSecurityPolicyCommand(
+                    Guid.NewGuid(),
+                    LoginLockoutThreshold: 0,
+                    RowVersion: [1]
+                )
+            )
             .IsValid.Should()
             .BeFalse();
-        validator
+        settingsValidator
             .Validate(new UpdateTenantSettingsCommand("enc-id", AuditRetentionDays: 7))
             .IsValid.Should()
             .BeFalse();
-        validator
+        settingsValidator
             .Validate(new UpdateTenantSettingsCommand("enc-id", LogoUrl: "javascript:alert(1)"))
             .IsValid.Should()
             .BeFalse();
-        validator
+        settingsValidator
             .Validate(
                 new UpdateTenantSettingsCommand("enc-id", FaviconUrl: "data:text/html,<script>")
             )
             .IsValid.Should()
             .BeFalse();
-        validator
+        settingsValidator
             .Validate(
                 new UpdateTenantSettingsCommand(
                     "enc-id",
@@ -352,17 +371,26 @@ public sealed class OwaspZeroTrustAuditRegressionTests
             .IsValid.Should()
             .BeFalse();
 
-        validator
+        settingsValidator
             .Validate(
                 new UpdateTenantSettingsCommand(
                     "enc-id",
+                    AuditRetentionDays: 90,
+                    LogoUrl: "https://cdn.scripe.org/logo.png",
+                    FaviconUrl: "tenant-logos/favicon.ico"
+                )
+            )
+            .IsValid.Should()
+            .BeTrue();
+        policyValidator
+            .Validate(
+                new UpdateTenantSecurityPolicyCommand(
+                    Guid.NewGuid(),
                     IdentityProviderMode: "custom",
                     PasswordMinLength: 12,
                     LoginLockoutThreshold: 5,
                     LoginLockoutMinutes: 15,
-                    AuditRetentionDays: 90,
-                    LogoUrl: "https://cdn.scripe.org/logo.png",
-                    FaviconUrl: "tenant-logos/favicon.ico"
+                    RowVersion: [1]
                 )
             )
             .IsValid.Should()

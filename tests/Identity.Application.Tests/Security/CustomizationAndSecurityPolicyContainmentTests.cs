@@ -1153,6 +1153,7 @@ public sealed class CustomizationAndSecurityPolicyContainmentTests
         ).Handle(new DeleteDashboardPresetCommand(enc.Encrypt(presetId)), CancellationToken.None);
         disabledDelete.IsFailure.Should().BeTrue();
         disabledDelete.Error.Code.Should().Be(ErrorCodes.FeatureDisabled);
+        await uow.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
 
         customRepo
             .GetDashboardPresetByIdAsync(presetId, Arg.Any<CancellationToken>())
@@ -1186,6 +1187,7 @@ public sealed class CustomizationAndSecurityPolicyContainmentTests
             enabledFeatures
         ).Handle(new ApplyDashboardPresetCommand(enc.Encrypt(presetId)), CancellationToken.None);
         okApply.IsSuccess.Should().BeTrue();
+        await uow.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
         tenant.Settings.SettingsVersion.Should().Be(5);
         auditEntry.Should().NotBeNull();
         auditEntry!.ChangeType.Should().Be("preset-apply");
@@ -1285,5 +1287,114 @@ public sealed class CustomizationAndSecurityPolicyContainmentTests
             .IsAssignableFrom(typeof(UpdateCurrentTenantSecurityPolicyCommand))
             .Should()
             .BeTrue();
+    }
+
+    // ── Real ValidationBehavior Pipeline Precedence (#4921703521) ───────────────
+
+    [Fact]
+    public async Task ValidationBehaviorPipeline_Returns403ForSecurityPolicyMutations_EvenWithOutOfRangePolicyValues_WhileRejectingInvalidNonPolicySettingsWith422()
+    {
+        var tenantId = Guid.NewGuid();
+        var caller = FakeCurrentUser
+            .Authenticated()
+            .WithId(Guid.NewGuid())
+            .ForTenant(tenantId)
+            .WithPermissions("tenant_settings.update", "tenants.update");
+        var tenantRepo = Substitute.For<ITenantRepository>();
+        var customRepo = Substitute.For<ICustomizationRepository>();
+        var uow = Substitute.For<IIdentityUnitOfWork>();
+        var idEnc = CreatePassthroughEncryption();
+        var dataScope = Substitute.For<IDataScopeService>();
+        dataScope
+            .GetAccessibleTenantIdsAsync("tenants.update", Arg.Any<CancellationToken>())
+            .Returns([tenantId]);
+
+        var currentHandler = new UpdateCurrentTenantSettingsCommandHandler(
+            tenantRepo,
+            customRepo,
+            caller,
+            uow,
+            CreateLocalizer()
+        );
+        var currentBehavior = new Core.Application.Behaviors.ValidationBehavior<
+            UpdateCurrentTenantSettingsCommand,
+            Result
+        >([new UpdateCurrentTenantSettingsCommandValidator()]);
+
+        var outOfRangePolicyCurrent = await currentBehavior.Handle(
+            new UpdateCurrentTenantSettingsCommand(PasswordExpiryDays: 0, PasswordMinLength: 999),
+            () =>
+                currentHandler.Handle(
+                    new UpdateCurrentTenantSettingsCommand(
+                        PasswordExpiryDays: 0,
+                        PasswordMinLength: 999
+                    ),
+                    CancellationToken.None
+                ),
+            CancellationToken.None
+        );
+        outOfRangePolicyCurrent.IsFailure.Should().BeTrue();
+        outOfRangePolicyCurrent.Error.Code.Should().Be("Identity.SecurityPolicyMutationForbidden");
+        outOfRangePolicyCurrent.Error.Type.Should().Be(ErrorType.Forbidden);
+
+        var mixedInvalidAuditAndPolicy = await currentBehavior.Handle(
+            new UpdateCurrentTenantSettingsCommand(AuditRetentionDays: 0, PasswordExpiryDays: 0),
+            () =>
+                currentHandler.Handle(
+                    new UpdateCurrentTenantSettingsCommand(
+                        AuditRetentionDays: 0,
+                        PasswordExpiryDays: 0
+                    ),
+                    CancellationToken.None
+                ),
+            CancellationToken.None
+        );
+        mixedInvalidAuditAndPolicy.IsFailure.Should().BeTrue();
+        mixedInvalidAuditAndPolicy
+            .Error.Code.Should()
+            .Be("Identity.SecurityPolicyMutationForbidden");
+
+        var pureInvalidAudit = await currentBehavior.Handle(
+            new UpdateCurrentTenantSettingsCommand(AuditRetentionDays: 0),
+            () =>
+                currentHandler.Handle(
+                    new UpdateCurrentTenantSettingsCommand(AuditRetentionDays: 0),
+                    CancellationToken.None
+                ),
+            CancellationToken.None
+        );
+        pureInvalidAudit.IsFailure.Should().BeTrue();
+        pureInvalidAudit.Error.Type.Should().Be(ErrorType.Validation);
+
+        var platformCaller = FakeCurrentUser
+            .SystemProtectedAdmin()
+            .WithId(Guid.NewGuid())
+            .WithPermissions("tenants.update");
+        var tenantHandler = new UpdateTenantSettingsCommandHandler(
+            tenantRepo,
+            idEnc,
+            dataScope,
+            uow,
+            Substitute.For<AstraFlow.Mediator.IPublisher>(),
+            platformCaller,
+            CreateLocalizer()
+        );
+        var tenantBehavior = new Core.Application.Behaviors.ValidationBehavior<
+            UpdateTenantSettingsCommand,
+            Result
+        >([new UpdateTenantSettingsCommandValidator()]);
+        var tenantCmd = new UpdateTenantSettingsCommand(
+            idEnc.Encrypt(tenantId),
+            LoginLockoutThreshold: 999,
+            PasswordMinLength: 2
+        );
+        var tenantPolicyRefused = await tenantBehavior.Handle(
+            tenantCmd,
+            () => tenantHandler.Handle(tenantCmd, CancellationToken.None),
+            CancellationToken.None
+        );
+        tenantPolicyRefused.IsFailure.Should().BeTrue();
+        tenantPolicyRefused.Error.Code.Should().Be("Identity.SecurityPolicyMutationForbidden");
+        tenantPolicyRefused.Error.Type.Should().Be(ErrorType.Forbidden);
     }
 }

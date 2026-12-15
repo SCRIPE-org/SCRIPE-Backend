@@ -1227,6 +1227,11 @@ public sealed class IdentityAuthorizationRefusalTests
         var platformNoPerm = FakeCurrentUser
             .Authenticated()
             .WithId(CallerId)
+            .WithPermissions("system_settings.view");
+
+        var protectedNoPerm = FakeCurrentUser
+            .SystemProtectedAdmin()
+            .WithId(CallerId)
             .WithPermissions("tenant_settings.view");
         var platformRes = await new GetDashboardPresetsQueryHandler(
             customizationRepo,
@@ -1236,6 +1241,15 @@ public sealed class IdentityAuthorizationRefusalTests
         ).Handle(new GetDashboardPresetsQuery(), CancellationToken.None);
         platformRes.IsSuccess.Should().BeFalse();
         platformRes.Error.Code.Should().Be(ErrorCodes.Forbidden);
+
+        var protectedRes = await new GetDashboardPresetsQueryHandler(
+            customizationRepo,
+            _enc,
+            protectedNoPerm,
+            _l
+        ).Handle(new GetDashboardPresetsQuery(), CancellationToken.None);
+        protectedRes.IsSuccess.Should().BeFalse();
+        protectedRes.Error.Code.Should().Be(ErrorCodes.Forbidden);
         await customizationRepo
             .DidNotReceive()
             .GetDashboardPresetsAsync(Arg.Any<Guid?>(), Arg.Any<CancellationToken>());

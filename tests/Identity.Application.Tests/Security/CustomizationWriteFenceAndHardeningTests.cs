@@ -10,14 +10,17 @@ using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Core.Domain.Enums;
 using Core.Domain.Events;
+using Core.Domain.ReferenceData;
 using Core.Domain.RowLevelSecurity;
 using Core.Infrastructure.Database;
 using Core.Infrastructure.Outbox;
 using Core.Infrastructure.Persistence;
 using Core.Infrastructure.RowLevelSecurity;
+using Core.Infrastructure.Services;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands.DashboardPreset;
 using Identity.Application.Commands.Menu;
+using Identity.Application.Commands.Role;
 using Identity.Application.Commands.Tenant;
 using Identity.Application.Commands.Theme;
 using Identity.Application.DTOs.Tenant;
@@ -470,6 +473,14 @@ public sealed class CustomizationWriteFenceAndHardeningTests
             applyRes.IsSuccess.Should().BeTrue();
         }
 
+        // #4921703532: Reload persisted TenantSettings directly from database after preset apply
+        var afterPresetSettings = await harness
+            .SeedContext.TenantSettings.IgnoreQueryFilters()
+            .AsNoTracking()
+            .SingleAsync(s => s.TenantId == tenantId);
+        afterPresetSettings.DashboardThemeJson.Should().Contain("\"colorTheme\":\"blue\"");
+        afterPresetSettings.CompanyName.Should().Be("Zamalek Club");
+
         // Verify #3: ToggleSafeMode succeeds with IRlsElevationScope under enforced write guard
         var platformAdmin = FakeCurrentUser
             .SystemProtectedAdmin()
@@ -497,6 +508,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
             .AsNoTracking()
             .SingleAsync(s => s.TenantId == tenantId);
         finalSettings.IsSafeMode.Should().BeTrue();
+        finalSettings.CompanyName.Should().Be("Zamalek Club");
         finalSettings.SettingsVersion.Should().BeGreaterThanOrEqualTo(2);
     }
 
@@ -1094,6 +1106,9 @@ public sealed class CustomizationWriteFenceAndHardeningTests
 
         tenantRepo.GetByCodeAsync("AHLY", Arg.Any<CancellationToken>()).Returns(tenant);
         tenantRepo.GetByIdWithSettingsAsync(tenantId, Arg.Any<CancellationToken>()).Returns(tenant);
+        tenantRepo
+            .GetByIdAsync(tenantId, Arg.Any<string[]>(), Arg.Any<CancellationToken>())
+            .Returns(tenant);
         var domainRes = await new ResolveTenantByDomainQueryHandler(
             tenantRepo,
             Substitute.For<ITenantDomainRepository>(),
@@ -1124,7 +1139,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
             CreateLocalizer()
         ).Handle(new RollbackTenantSettingsCommand(3), CancellationToken.None);
         rbRes.IsFailure.Should().BeTrue();
-        rbRes.Error.Code.Should().Be(ErrorCodes.NotFound);
+        rbRes.Error.Code.Should().Be(ErrorCodes.ValidationFailed);
     }
 
     // ── Sanitization & Validation (#4907313986/#4907314012/#4907314016/#4907314023/#4907314030/#4907314046) ──
@@ -1475,5 +1490,910 @@ public sealed class CustomizationWriteFenceAndHardeningTests
             .Contain(permPolicyUpdate.Id);
         rolePerms.Where(rp => rp.RoleId == spoofedNameRole.Id).Should().BeEmpty();
         rolePerms.Where(rp => rp.RoleId == spoofedCodeCustomRole.Id).Should().BeEmpty();
+    }
+
+    // ── R2 Hardening: Audit Truncation, Real DataScopeService all_tenants Grant, 403-before-409 Ordering ──
+
+    [Fact]
+    public async Task R2_SecurityPolicyAuditTruncatesOversizedHeaders_RealAllTenantsScopeGrantWorks_AndSettingsPolicyReturns403Before409()
+    {
+        await using var harness = await CreateHarnessAsync();
+        var tenantId = Guid.NewGuid();
+        var otherTenantId = Guid.NewGuid();
+        var delegatedAdminId = Guid.NewGuid();
+        var idEnc = CreatePassthroughEncryption();
+
+        harness.SeedContext.Tenants.Add(
+            new Tenant
+            {
+                Id = tenantId,
+                Name = "R2 Org",
+                Code = "R2ORG",
+                IsActive = true,
+                Settings = new TenantSettings { TenantId = tenantId, PasswordMinLength = 8 },
+            }
+        );
+        await harness.SeedContext.SaveChangesAsync();
+        harness.SeedContext.ChangeTracker.Clear();
+
+        var callerWithGrant = FakeCurrentUser
+            .Authenticated()
+            .WithId(delegatedAdminId)
+            .WithUsername(new string('u', 160))
+            .WithPermissions("tenant_security_policy.update");
+
+        var httpInfo = Substitute.For<IHttpContextInfo>();
+        httpInfo.IpAddress.Returns(new string('9', 90));
+        httpInfo.UserAgent.Returns(new string('a', 700));
+        httpInfo.CorrelationId.Returns(new string('c', 80));
+
+        var grantResolver = Substitute.For<IScopeGrantResolver>();
+        grantResolver
+            .GetActiveGrantAsync(
+                delegatedAdminId,
+                "tenant_security_policy.update",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(new ActiveScopeGrant(DataScope.AllTenants, DateTime.UtcNow.AddHours(1)));
+        var realAllTenantsScope = new DataScopeService(callerWithGrant, null, grantResolver);
+
+        var ungrantedCaller = FakeCurrentUser
+            .Authenticated()
+            .WithId(Guid.NewGuid())
+            .WithPermissions("tenant_security_policy.update");
+        var realEmptyScope = new DataScopeService(ungrantedCaller);
+
+        // Unconfigured/empty DataScopeService fails closed even with non-null target
+        await using (var denyDb = harness.CreateEnforcedContext(ungrantedCaller))
+        {
+            var denied = await new UpdateTenantSecurityPolicyCommandHandler(
+                new TenantRepository(denyDb),
+                realEmptyScope,
+                new IdentityUnitOfWork(denyDb),
+                ungrantedCaller,
+                CreateLocalizer(),
+                rlsElevation: new RlsElevationScope()
+            ).Handle(
+                new UpdateTenantSecurityPolicyCommand(tenantId, PasswordMinLength: 10),
+                CancellationToken.None
+            );
+            denied.IsFailure.Should().BeTrue();
+            denied.Error.Code.Should().Be(ErrorCodes.NotFound);
+        }
+
+        // Real DataScopeService with active all_tenants ScopeGrant succeeds + truncates oversized audit fields (#4921715403 / #4921703445 / REV L74)
+        AuditLog? capturedAudit = null;
+        var auditService = Substitute.For<IAuditService>();
+        auditService
+            .WriteCommittedEntityChangeAsync(
+                Arg.Do<AuditLog>(a => capturedAudit = a),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(Task.CompletedTask);
+
+        await using (var grantDb = harness.CreateEnforcedContext(callerWithGrant))
+        {
+            var latestRv = (
+                await grantDb
+                    .TenantSettings.IgnoreQueryFilters()
+                    .AsNoTracking()
+                    .SingleAsync(s => s.TenantId == tenantId)
+            ).RowVersion;
+
+            var ok = await new UpdateTenantSecurityPolicyCommandHandler(
+                new TenantRepository(grantDb),
+                realAllTenantsScope,
+                new IdentityUnitOfWork(grantDb),
+                callerWithGrant,
+                CreateLocalizer(),
+                auditService: auditService,
+                httpContextInfo: httpInfo,
+                customizationRepository: new CustomizationRepository(grantDb),
+                rlsElevation: new RlsElevationScope()
+            ).Handle(
+                new UpdateTenantSecurityPolicyCommand(
+                    tenantId,
+                    PasswordMinLength: 14,
+                    RowVersion: latestRv
+                ),
+                CancellationToken.None
+            );
+            ok.IsSuccess.Should().BeTrue();
+        }
+
+        capturedAudit.Should().NotBeNull();
+        capturedAudit!.Username!.Length.Should().Be(100);
+        capturedAudit.IpAddress!.Length.Should().Be(50);
+        capturedAudit.UserAgent!.Length.Should().Be(500);
+        capturedAudit.CorrelationId!.Length.Should().Be(50);
+
+        // #4921703458 & #4921703471: UpdateTenantSettings checks authorization BEFORE policy check BEFORE RowVersion 409
+        var staleRv = Guid.NewGuid().ToByteArray();
+        var unauthorizedAdmin = FakeCurrentUser
+            .SystemProtectedAdmin()
+            .WithId(Guid.NewGuid())
+            .WithPermissions("tenants.update");
+        var wrongScope = Substitute.For<IDataScopeService>();
+        wrongScope
+            .GetAccessibleTenantIdsAsync("tenants.update", Arg.Any<CancellationToken>())
+            .Returns([otherTenantId]);
+
+        await using (var unauthDb = harness.CreateEnforcedContext(unauthorizedAdmin))
+        {
+            var authFirst = await new UpdateTenantSettingsCommandHandler(
+                new TenantRepository(unauthDb),
+                idEnc,
+                wrongScope,
+                new IdentityUnitOfWork(unauthDb),
+                Substitute.For<AstraFlow.Mediator.IPublisher>(),
+                unauthorizedAdmin,
+                CreateLocalizer(),
+                rlsElevation: new RlsElevationScope()
+            ).Handle(
+                new UpdateTenantSettingsCommand(idEnc.Encrypt(tenantId), Require2FA: true)
+                {
+                    RowVersion = staleRv,
+                },
+                CancellationToken.None
+            );
+            authFirst.IsFailure.Should().BeTrue();
+            authFirst.Error.Code.Should().Be(ErrorCodes.NotFound);
+        }
+
+        var fullScope = Substitute.For<IDataScopeService>();
+        fullScope
+            .GetAccessibleTenantIdsAsync("tenants.update", Arg.Any<CancellationToken>())
+            .Returns([tenantId]);
+        await using (var settingsDb = harness.CreateEnforcedContext(unauthorizedAdmin))
+        {
+            var policyBeforeConcurrency = await new UpdateTenantSettingsCommandHandler(
+                new TenantRepository(settingsDb),
+                idEnc,
+                fullScope,
+                new IdentityUnitOfWork(settingsDb),
+                Substitute.For<AstraFlow.Mediator.IPublisher>(),
+                unauthorizedAdmin,
+                CreateLocalizer(),
+                rlsElevation: new RlsElevationScope()
+            ).Handle(
+                new UpdateTenantSettingsCommand(idEnc.Encrypt(tenantId), Require2FA: true)
+                {
+                    RowVersion = staleRv,
+                },
+                CancellationToken.None
+            );
+            policyBeforeConcurrency.IsFailure.Should().BeTrue();
+            policyBeforeConcurrency
+                .Error.Code.Should()
+                .Be("Identity.SecurityPolicyMutationForbidden");
+
+            var validUpdate = await new UpdateTenantSettingsCommandHandler(
+                new TenantRepository(settingsDb),
+                idEnc,
+                fullScope,
+                new IdentityUnitOfWork(settingsDb),
+                Substitute.For<AstraFlow.Mediator.IPublisher>(),
+                unauthorizedAdmin,
+                CreateLocalizer(),
+                rlsElevation: new RlsElevationScope()
+            ).Handle(
+                new UpdateTenantSettingsCommand(
+                    idEnc.Encrypt(tenantId),
+                    CompanyName: "Updated Cross Tenant"
+                ),
+                CancellationToken.None
+            );
+            validUpdate.IsSuccess.Should().BeTrue();
+        }
+
+        var reloaded = await harness
+            .SeedContext.TenantSettings.IgnoreQueryFilters()
+            .AsNoTracking()
+            .SingleAsync(s => s.TenantId == tenantId);
+        reloaded.PasswordMinLength.Should().Be(14);
+        reloaded.CompanyName.Should().Be("Updated Cross Tenant");
+    }
+
+    // ── R2 Hardening: Duplicate-Key Legacy JSON (#4921703495) & Same-Second Preset Slugs (#4921703408) ──
+
+    [Fact]
+    public async Task R2_DuplicateJsonKeysNormalizeSafely_AndSameSecondLongPresetsGenerateUniqueBoundedSlugs()
+    {
+        await using var harness = await CreateHarnessAsync();
+        var tenantId = Guid.NewGuid();
+        var adminId = Guid.NewGuid();
+        const string dupJson =
+            """{"primary":"#112233","headline":"Old","headline":"New","customCss":""}""";
+
+        // Unit check on BrandingJsonSanitizer deduplication (last-wins, customCss stripped)
+        var normalized = BrandingJsonSanitizer.StripEmptyLegacyCustomCss(dupJson);
+        normalized.Should().NotBeNull();
+        normalized.Should().Contain("\"headline\":\"New\"");
+        normalized.Should().NotContain("\"headline\":\"Old\"");
+        normalized.Should().NotContain("customCss");
+        var sanitized = BrandingJsonSanitizer.ValidateAndSanitizeObjectJson(
+            normalized!,
+            "DraftBrandingJson",
+            5000
+        );
+        sanitized.IsValid.Should().BeTrue();
+        sanitized.SanitizedJson.Should().Contain("\"headline\":\"New\"");
+
+        harness.SeedContext.Tenants.Add(
+            new Tenant
+            {
+                Id = tenantId,
+                Name = "Dup Json Club",
+                Code = "DJC",
+                IsActive = true,
+                Settings = new TenantSettings
+                {
+                    TenantId = tenantId,
+                    DashboardThemeJson = """{"colorTheme":"blue"}""",
+                    DraftBrandingJson = dupJson,
+                    LoginBrandingJson = dupJson,
+                },
+            }
+        );
+        harness.SeedContext.Admins.Add(
+            new Admin
+            {
+                Id = adminId,
+                TenantId = tenantId,
+                Username = "djc_admin",
+                Email = "djc@test.local",
+                PasswordHash = "H",
+                IsActive = true,
+            }
+        );
+        harness.SeedContext.LoginThemes.Add(
+            new LoginTheme
+            {
+                Id = Guid.NewGuid(),
+                Name = "Dup Theme",
+                Slug = "dup-theme",
+                IsFree = true,
+                IsActive = true,
+                ThemeDataJson = dupJson,
+            }
+        );
+        await harness.SeedContext.SaveChangesAsync();
+        harness.SeedContext.ChangeTracker.Clear();
+
+        var caller = FakeCurrentUser
+            .Authenticated()
+            .WithId(adminId)
+            .ForTenant(tenantId)
+            .WithPermissions("branding.manage", "tenant_settings.update");
+
+        // PublishTenantBranding + ApplyTheme + BackfillSeeder all succeed cleanly with duplicate JSON keys
+        await using (var db = harness.CreateEnforcedContext(caller))
+        {
+            var version = (
+                await db.TenantSettings.AsNoTracking().SingleAsync(s => s.TenantId == tenantId)
+            ).SettingsVersion;
+            var pubRes = await new PublishTenantBrandingCommandHandler(
+                new TenantRepository(db),
+                new CustomizationRepository(db),
+                new IdentityUnitOfWork(db),
+                caller,
+                CreateLocalizer()
+            ).Handle(new PublishTenantBrandingCommand(version), CancellationToken.None);
+            pubRes.IsSuccess.Should().BeTrue();
+
+            var themeFc = Substitute.For<IFeatureChecker>();
+            themeFc.GetTenantTierLevelAsync(tenantId, Arg.Any<CancellationToken>()).Returns(10);
+            var applyRes = await new ApplyThemeCommandHandler(
+                new LoginThemeRepository(db),
+                new TenantRepository(db),
+                caller,
+                new IdentityUnitOfWork(db),
+                themeFc,
+                new RlsElevationScope()
+            ).Handle(new ApplyThemeCommand("dup-theme"), CancellationToken.None);
+            applyRes.IsSuccess.Should().BeTrue();
+        }
+
+        using (SeedingScope.Begin())
+        {
+            await IdentityTenantBackfillSeeder.EnsureAsync(
+                harness.SeedContext,
+                NullLogger.Instance,
+                CancellationToken.None
+            );
+        }
+
+        // #4921703408 & REV L79: Same-second 80-char preset names save cleanly without slug collision; LeaseExpiry > CriticalSectionTimeout
+        DashboardPresetQuotaLockHelper
+            .LeaseExpiry.Should()
+            .BeGreaterThan(DashboardPresetQuotaLockHelper.CriticalSectionTimeout);
+        await using (var presetDb = harness.CreateEnforcedContext(caller))
+        {
+            var fc = Substitute.For<IFeatureChecker>();
+            fc.IsEnabledAsync(
+                    tenantId,
+                    "Identity.DashboardBuilder.Presets.Enabled",
+                    Arg.Any<CancellationToken>()
+                )
+                .Returns(true);
+            fc.GetLimitAsync(
+                    tenantId,
+                    "Identity.DashboardBuilder.Presets.MaxSaved",
+                    Arg.Any<CancellationToken>()
+                )
+                .Returns(10);
+
+            var presetHandler = new SaveDashboardPresetCommandHandler(
+                new CustomizationRepository(presetDb),
+                new TenantRepository(presetDb),
+                CreatePassthroughEncryption(),
+                new IdentityUnitOfWork(presetDb),
+                caller,
+                CreateLocalizer(),
+                fc
+            );
+
+            var baseName = new string('p', 79);
+            var p1 = await presetHandler.Handle(
+                new SaveDashboardPresetCommand(baseName + "a"),
+                CancellationToken.None
+            );
+            var p2 = await presetHandler.Handle(
+                new SaveDashboardPresetCommand(baseName + "b"),
+                CancellationToken.None
+            );
+            p1.IsSuccess.Should().BeTrue();
+            p2.IsSuccess.Should().BeTrue();
+            p1.Value.Should().NotBe(p2.Value);
+        }
+
+        var slugs = await harness
+            .SeedContext.DashboardPresets.IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(p => p.TenantId == tenantId)
+            .Select(p => p.Slug)
+            .ToListAsync();
+        slugs.Should().HaveCount(2);
+        slugs.Distinct(StringComparer.Ordinal).Should().HaveCount(2);
+        slugs.Should().OnlyContain(s => s.Length <= 100);
+    }
+
+    // ── R2 Hardening: Menu Override 34-Level Hierarchy (#4921703485), Delete-Exposed & Tenant->User Cycles (#4921703427/#4921703436) ──
+
+    [Fact]
+    public async Task R2_MenuOverrides_AllowDeepAcyclicHierarchies_AndBlockDeleteExposedOrTenantAffectedUserCycles()
+    {
+        await using var harness = await CreateHarnessAsync();
+        var tenantId = Guid.NewGuid();
+        var workspaceId = Guid.NewGuid();
+        var userA = Guid.NewGuid();
+        var tenantAdminId = Guid.NewGuid();
+
+        harness.SeedContext.Tenants.Add(
+            new Tenant
+            {
+                Id = tenantId,
+                Name = "Menu Club",
+                Code = "MENU",
+                IsActive = true,
+            }
+        );
+        harness.SeedContext.Workspaces.Add(
+            new Workspace
+            {
+                Id = workspaceId,
+                Key = "admin",
+                NameEn = "Admin",
+                NameAr = "إدارة",
+                IsActive = true,
+            }
+        );
+
+        // 34-level base acyclic chain: level[0] (root) <- level[1] <- ... <- level[33]
+        var chain = new List<MenuItem>();
+        for (var i = 0; i < 34; i++)
+        {
+            var item = new MenuItem
+            {
+                Id = Guid.NewGuid(),
+                WorkspaceId = workspaceId,
+                Slug = $"lvl-{i}",
+                NameEn = $"Lvl {i}",
+                NameAr = $"م {i}",
+                ParentMenuItemId = i == 0 ? null : chain[i - 1].Id,
+                IsActive = true,
+            };
+            chain.Add(item);
+        }
+        var extraItem = new MenuItem
+        {
+            Id = Guid.NewGuid(),
+            WorkspaceId = workspaceId,
+            Slug = "lvl-extra",
+            NameEn = "Extra",
+            NameAr = "إضافي",
+            IsActive = true,
+        };
+        harness.SeedContext.MenuItems.AddRange(chain);
+        harness.SeedContext.MenuItems.Add(extraItem);
+        await harness.SeedContext.SaveChangesAsync();
+        harness.SeedContext.ChangeTracker.Clear();
+
+        var tenantCaller = FakeCurrentUser
+            .Authenticated()
+            .WithId(tenantAdminId)
+            .ForTenant(tenantId)
+            .WithPermissions("menus.customize_tenant", "menus.customize");
+        var userCaller = FakeCurrentUser
+            .Authenticated()
+            .WithId(userA)
+            .ForTenant(tenantId)
+            .WithPermissions("menus.customize");
+
+        // #4921703485: Reparenting extraItem under level 33 (35-deep acyclic chain) must succeed (no >32 depth cutoff)
+        await using (var deepDb = harness.CreateEnforcedContext(userCaller))
+        {
+            var deepRes = await new SaveMenuOverrideCommandHandler(
+                new TenantMenuOverrideRepository(deepDb),
+                new MenuItemRepository(deepDb),
+                userCaller,
+                new IdentityUnitOfWork(deepDb),
+                CreateLocalizer(),
+                rlsElevation: new RlsElevationScope()
+            ).Handle(
+                new SaveMenuOverrideCommand(
+                    extraItem.Id,
+                    MenuOverrideScope.User,
+                    null,
+                    null,
+                    null,
+                    ParentMenuItemIdOverride: chain[^1].Id,
+                    false
+                ),
+                CancellationToken.None
+            );
+            deepRes.IsSuccess.Should().BeTrue();
+        }
+
+        // #4921703436: UserA sets chain[0].Parent = chain[1]? No, base has chain[1] -> chain[0].
+        // Set UserA: extraItem.Parent = chain[0] (now extraItem -> chain[0]). Next, Tenant sets chain[0].Parent = extraItem -> CYCLE for UserA!
+        await using (var tenantDb = harness.CreateEnforcedContext(tenantCaller))
+        {
+            var tenantCycle = await new SaveMenuOverrideCommandHandler(
+                new TenantMenuOverrideRepository(tenantDb),
+                new MenuItemRepository(tenantDb),
+                tenantCaller,
+                new IdentityUnitOfWork(tenantDb),
+                CreateLocalizer(),
+                rlsElevation: new RlsElevationScope()
+            ).Handle(
+                new SaveMenuOverrideCommand(
+                    chain[0].Id,
+                    MenuOverrideScope.Tenant,
+                    null,
+                    null,
+                    null,
+                    ParentMenuItemIdOverride: extraItem.Id,
+                    false
+                ),
+                CancellationToken.None
+            );
+            tenantCycle.IsFailure.Should().BeTrue();
+            tenantCycle.Error.Code.Should().Be(ErrorCodes.ValidationFailed);
+        }
+
+        // #4921703427: User override breaking a tenant-level parent cycle cannot be deleted to expose the cycle.
+        // Setup: Tenant sets chain[0].Parent = chain[2]. UserA has chain[0].Parent = Guid.Empty (breaks cycle) + chain[2].Parent = chain[0] (valid).
+        // Deleting UserA's chain[0] override would re-expose Tenant(chain[0] -> chain[2]) + User(chain[2] -> chain[0]).
+        var itemP = new MenuItem
+        {
+            Id = Guid.NewGuid(),
+            WorkspaceId = workspaceId,
+            Slug = "cyc-p",
+            NameEn = "P",
+            NameAr = "ب",
+            IsActive = true,
+        };
+        var itemQ = new MenuItem
+        {
+            Id = Guid.NewGuid(),
+            WorkspaceId = workspaceId,
+            Slug = "cyc-q",
+            NameEn = "Q",
+            NameAr = "ك",
+            IsActive = true,
+        };
+        var tenantPOv = new TenantMenuOverride
+        {
+            Id = Guid.NewGuid(),
+            MenuItemId = itemP.Id,
+            TenantId = tenantId,
+            Scope = MenuOverrideScope.Tenant,
+            ParentMenuItemIdOverride = itemQ.Id,
+        };
+        var userPBreakOv = new TenantMenuOverride
+        {
+            Id = Guid.NewGuid(),
+            MenuItemId = itemP.Id,
+            TenantId = tenantId,
+            AdminId = userA,
+            Scope = MenuOverrideScope.User,
+            ParentMenuItemIdOverride = Guid.Empty,
+        };
+        var userQOv = new TenantMenuOverride
+        {
+            Id = Guid.NewGuid(),
+            MenuItemId = itemQ.Id,
+            TenantId = tenantId,
+            AdminId = userA,
+            Scope = MenuOverrideScope.User,
+            ParentMenuItemIdOverride = itemP.Id,
+        };
+        harness.SeedContext.MenuItems.AddRange(itemP, itemQ);
+        harness.SeedContext.TenantMenuOverrides.AddRange(tenantPOv, userPBreakOv, userQOv);
+        await harness.SeedContext.SaveChangesAsync();
+        harness.SeedContext.ChangeTracker.Clear();
+
+        await using (var delDb = harness.CreateEnforcedContext(userCaller))
+        {
+            var deleteCycleRes = await new DeleteMenuOverrideCommandHandler(
+                new TenantMenuOverrideRepository(delDb),
+                userCaller,
+                new IdentityUnitOfWork(delDb),
+                CreateLocalizer(),
+                rlsElevation: new RlsElevationScope(),
+                menuItemRepository: new MenuItemRepository(delDb)
+            ).Handle(new DeleteMenuOverrideCommand(userPBreakOv.Id), CancellationToken.None);
+            deleteCycleRes.IsFailure.Should().BeTrue();
+            deleteCycleRes.Error.Code.Should().Be(ErrorCodes.ValidationFailed);
+        }
+
+        // Tenant-scope delete exposing User cycle via fallback to Base:
+        // Base: itemX.Parent = itemY; Tenant: itemX.Parent = Guid.Empty (root); User: itemY.Parent = itemX.
+        // Deleting Tenant(itemX -> root) drops itemX back to Base(itemX -> itemY), cycling with User(itemY -> itemX).
+        var itemX = new MenuItem
+        {
+            Id = Guid.NewGuid(),
+            WorkspaceId = workspaceId,
+            Slug = "tx",
+            NameEn = "TX",
+            NameAr = "س",
+            IsActive = true,
+        };
+        var itemY = new MenuItem
+        {
+            Id = Guid.NewGuid(),
+            WorkspaceId = workspaceId,
+            Slug = "ty",
+            NameEn = "TY",
+            NameAr = "ص",
+            IsActive = true,
+        };
+        itemX.ParentMenuItemId = itemY.Id;
+        var tenantXOv = new TenantMenuOverride
+        {
+            Id = Guid.NewGuid(),
+            MenuItemId = itemX.Id,
+            TenantId = tenantId,
+            Scope = MenuOverrideScope.Tenant,
+            ParentMenuItemIdOverride = Guid.Empty,
+        };
+        var userYOv = new TenantMenuOverride
+        {
+            Id = Guid.NewGuid(),
+            MenuItemId = itemY.Id,
+            TenantId = tenantId,
+            AdminId = userA,
+            Scope = MenuOverrideScope.User,
+            ParentMenuItemIdOverride = itemX.Id,
+        };
+        harness.SeedContext.MenuItems.AddRange(itemX, itemY);
+        harness.SeedContext.TenantMenuOverrides.AddRange(tenantXOv, userYOv);
+        await harness.SeedContext.SaveChangesAsync();
+        harness.SeedContext.ChangeTracker.Clear();
+
+        await using (var tenantDelDb = harness.CreateEnforcedContext(tenantCaller))
+        {
+            var tenantDelRes = await new DeleteMenuOverrideCommandHandler(
+                new TenantMenuOverrideRepository(tenantDelDb),
+                tenantCaller,
+                new IdentityUnitOfWork(tenantDelDb),
+                CreateLocalizer(),
+                rlsElevation: new RlsElevationScope(),
+                menuItemRepository: new MenuItemRepository(tenantDelDb)
+            ).Handle(new DeleteMenuOverrideCommand(tenantXOv.Id), CancellationToken.None);
+            tenantDelRes.IsFailure.Should().BeTrue();
+            tenantDelRes.Error.Code.Should().Be(ErrorCodes.ValidationFailed);
+        }
+    }
+
+    // ── R2 Hardening: Rollout Revocation Persistence (#4921703501) & Custom T_SCRIPE_ Guard (REV L76) ──
+
+    [Fact]
+    public async Task R2_ExplicitSecurityPolicyRevocationPersistsAcrossRestartSeeding_AndReservedTScripeRoleCreationOrSpoofedSeedingIsBlocked()
+    {
+        await using var harness = await CreateHarnessAsync();
+        var parentTenantId = Guid.NewGuid();
+        var childTenantId = Guid.NewGuid();
+        var internalTenantId = Guid.NewGuid();
+        var idEnc = CreatePassthroughEncryption();
+
+        var permView = CreatePermission("tenant_settings", "view");
+        var permSettingsUpdate = CreatePermission("tenant_settings", "update");
+        var permPolicyUpdate = CreatePermission("tenant_security_policy", "update");
+        List<Permission> allPermissions = [permView, permSettingsUpdate, permPolicyUpdate];
+
+        harness.SeedContext.Permissions.AddRange(allPermissions);
+        harness.SeedContext.Tenants.AddRange(
+            new Tenant
+            {
+                Id = parentTenantId,
+                Name = "Parent Club",
+                Code = "PRNT",
+                IsActive = true,
+            },
+            new Tenant
+            {
+                Id = childTenantId,
+                ParentTenantId = parentTenantId,
+                Name = "Child Club",
+                Code = "CHLD",
+                IsActive = true,
+            },
+            new Tenant
+            {
+                Id = internalTenantId,
+                Name = "SCRIPE",
+                Code = InternalTenantConstants.ScripeTenantCode,
+                EditionName = InternalTenantConstants.ScripeInternalEditionName,
+                Kind = TenantKind.Internal,
+                IsActive = true,
+            }
+        );
+
+        var parentSuperRole = new Role
+        {
+            Id = Guid.NewGuid(),
+            TenantId = parentTenantId,
+            Code = "PRNT_SA",
+            NameEn = "Tenant Super Admin",
+            NameAr = "مدير عام",
+            IsTenantSuperAdmin = true,
+            IsActive = true,
+        };
+        var childSuperRole = new Role
+        {
+            Id = Guid.NewGuid(),
+            TenantId = childTenantId,
+            Code = "CHLD_SA",
+            NameEn = "Tenant Super Admin",
+            NameAr = "مدير عام",
+            IsTenantSuperAdmin = true,
+            IsActive = true,
+        };
+        var seededTScripeRole = new Role
+        {
+            Id = Guid.NewGuid(),
+            TenantId = internalTenantId,
+            Code = "T_SCRIPE_AUDITOR",
+            NameEn = "System Seeded Auditor",
+            NameAr = "مدقق",
+            CreatedBy = null,
+            IsActive = true,
+        };
+        var userCreatedTScripeRole = new Role
+        {
+            Id = Guid.NewGuid(),
+            TenantId = internalTenantId,
+            Code = "T_SCRIPE_IT_SEC",
+            NameEn = "Custom Forged IT Sec",
+            NameAr = "مخصص",
+            CreatedBy = Guid.NewGuid(),
+            IsActive = true,
+        };
+        harness.SeedContext.Roles.AddRange(
+            parentSuperRole,
+            childSuperRole,
+            seededTScripeRole,
+            userCreatedTScripeRole
+        );
+
+        harness
+            .SeedContext.Set<TenantPermission>()
+            .AddRange(
+                new TenantPermission
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = internalTenantId,
+                    PermissionId = permView.Id,
+                    AssignedBy = seededTScripeRole.Id,
+                    AssignedAt = DateTime.UtcNow,
+                },
+                new TenantPermission
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = parentTenantId,
+                    PermissionId = permSettingsUpdate.Id,
+                    AssignedBy = parentSuperRole.Id,
+                    AssignedAt = DateTime.UtcNow,
+                },
+                new TenantPermission
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = parentTenantId,
+                    PermissionId = permPolicyUpdate.Id,
+                    AssignedBy = parentSuperRole.Id,
+                    AssignedAt = DateTime.UtcNow,
+                },
+                new TenantPermission
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = childTenantId,
+                    PermissionId = permSettingsUpdate.Id,
+                    AssignedBy = childSuperRole.Id,
+                    AssignedAt = DateTime.UtcNow,
+                },
+                new TenantPermission
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = childTenantId,
+                    PermissionId = permPolicyUpdate.Id,
+                    AssignedBy = childSuperRole.Id,
+                    AssignedAt = DateTime.UtcNow,
+                }
+            );
+        await harness.SeedContext.SaveChangesAsync();
+        await harness
+            .SeedContext.Roles.IgnoreQueryFilters()
+            .Where(r => r.Id == seededTScripeRole.Id)
+            .ExecuteUpdateAsync(s => s.SetProperty(r => r.CreatedBy, (Guid?)null));
+        harness.SeedContext.ChangeTracker.Clear();
+
+        // Explicit revocation via UpdateTenantPermissionsCommandHandler (Parent + Cascaded Child)
+        var sysAdmin = FakeCurrentUser
+            .SystemProtectedAdmin()
+            .WithId(Guid.NewGuid())
+            .WithPermissions("tenants.update");
+        var scopeAll = Substitute.For<IDataScopeService>();
+        scopeAll
+            .GetAccessibleTenantIdsAsync("tenants.update", Arg.Any<CancellationToken>())
+            .Returns((IReadOnlyList<Guid>?)null);
+
+        await using (var updateDb = harness.CreateEnforcedContext(sysAdmin))
+        {
+            var revokeRes = await new UpdateTenantPermissionsCommandHandler(
+                new TenantRepository(updateDb),
+                new PermissionRepository(updateDb),
+                new TenantPermissionRepository(updateDb),
+                new RolePermissionRepository(updateDb),
+                idEnc,
+                new IdentityUnitOfWork(updateDb),
+                scopeAll,
+                sysAdmin,
+                Substitute.For<IAuditService>(),
+                Substitute.For<IAdminPermissionCache>(),
+                Substitute.For<AstraFlow.Mediator.IPublisher>(),
+                CreateLocalizer(),
+                rlsElevation: new RlsElevationScope()
+            ).Handle(
+                new UpdateTenantPermissionsCommand(
+                    idEnc.Encrypt(parentTenantId),
+                    [idEnc.Encrypt(permSettingsUpdate.Id)]
+                ),
+                CancellationToken.None
+            );
+            revokeRes.IsSuccess.Should().BeTrue();
+        }
+
+        // Subsequent startup RoleAndAdminSeeder.SyncAsync must NOT re-grant tenant_security_policy.update to parent OR child,
+        // and must NOT assign default permissions to a user-created T_SCRIPE_* role with non-null CreatedBy (REV L76).
+        var seedConfig = new ConfigurationBuilder()
+            .AddInMemoryCollection(
+                new Dictionary<string, string?>
+                {
+                    ["SeedDatabase:SuperAdminInitialPassword"] = "TestBootstrap!2026",
+                }
+            )
+            .Build();
+        var hostEnv = Substitute.For<IHostEnvironment>();
+        hostEnv.EnvironmentName.Returns(Environments.Development);
+
+        var auditorProvider =
+            Substitute.For<Core.Application.Abstractions.Seeding.IModulePermissionProvider>();
+        auditorProvider
+            .GetPermissions()
+            .Returns([
+                new Core.Application.Abstractions.Seeding.PermissionDefinition(
+                    "tenant_settings",
+                    "view",
+                    "View settings",
+                    "عرض الإعدادات",
+                    "View Settings",
+                    "عرض الإعدادات",
+                    DefaultRoles: ["T_SCRIPE_AUDITOR", "T_SCRIPE_IT_SEC"]
+                ),
+            ]);
+
+        using (SeedingScope.Begin())
+        {
+            await RoleAndAdminSeeder.SyncAsync(
+                harness.SeedContext,
+                Substitute.For<IPasswordHasher>(),
+                allPermissions,
+                NullLogger.Instance,
+                CancellationToken.None,
+                permissionProviders: [auditorProvider],
+                configuration: seedConfig,
+                hostEnvironment: hostEnv
+            );
+        }
+
+        var remainingPerms = await harness
+            .SeedContext.Set<TenantPermission>()
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(tp =>
+                !tp.IsDeleted && (tp.TenantId == parentTenantId || tp.TenantId == childTenantId)
+            )
+            .ToListAsync();
+        remainingPerms
+            .Where(tp => tp.TenantId == parentTenantId)
+            .Select(tp => tp.PermissionId)
+            .Should()
+            .Equal(permSettingsUpdate.Id);
+        remainingPerms
+            .Where(tp => tp.TenantId == childTenantId)
+            .Select(tp => tp.PermissionId)
+            .Should()
+            .Equal(permSettingsUpdate.Id);
+
+        var seededRolePerms = await harness
+            .SeedContext.RolePermissions.IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(rp => rp.RoleId == seededTScripeRole.Id && !rp.IsDeleted)
+            .Select(rp => rp.PermissionId)
+            .ToListAsync();
+        seededRolePerms.Should().Contain(permView.Id);
+
+        var forgedRolePerms = await harness
+            .SeedContext.RolePermissions.IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(rp => rp.RoleId == userCreatedTScripeRole.Id && !rp.IsDeleted)
+            .ToListAsync();
+        forgedRolePerms.Should().BeEmpty();
+
+        // CreateRoleCommandHandler rejects reserved T_SCRIPE_ prefix case-insensitively on real repositories
+        var internalCaller = FakeCurrentUser
+            .SystemProtectedAdmin()
+            .WithId(Guid.NewGuid())
+            .WithPermissions("roles.create");
+        await using (var roleDb = harness.CreateEnforcedContext(internalCaller))
+        {
+            var createRoleRes = await new CreateRoleCommandHandler(
+                new RoleRepository(roleDb),
+                new AdminRepository(roleDb, internalCaller),
+                new TenantRepository(roleDb),
+                idEnc,
+                new IdentityUnitOfWork(roleDb),
+                Substitute.For<ITenantQuotaService>(),
+                new DataScopeService(internalCaller),
+                internalCaller,
+                CreateLocalizer()
+            ).Handle(
+                new CreateRoleCommand(
+                    "Spoof",
+                    "مزيف",
+                    "t_scripe_auditor",
+                    null,
+                    null,
+                    idEnc.Encrypt(internalTenantId),
+                    10
+                ),
+                CancellationToken.None
+            );
+            createRoleRes.IsFailure.Should().BeTrue();
+            createRoleRes.Error.Code.Should().Be(ErrorCodes.ValidationFailed);
+            createRoleRes.Error.Message.Should().Contain("T_SCRIPE_");
+        }
     }
 }
