@@ -90,127 +90,135 @@ public sealed class RegisterUserCommandHandler
             );
         }
 
-        if (await _userRepository.UsernameExistsAsync(request.Username, null, ct))
-        {
-            return Error.Conflict(
-                ErrorCodes.AlreadyExists,
-                _l["validation.unique", new { field = _l["fields.username"] }]
-            );
-        }
+        var userId = Guid.NewGuid();
+        var txResult = await _unitOfWork.ExecuteInTransactionAsync<Result<TokenResponse>>(
+            async txCt =>
+            {
+                if (await _userRepository.UsernameExistsAsync(request.Username, null, txCt))
+                {
+                    return Error.Conflict(
+                        ErrorCodes.AlreadyExists,
+                        _l["validation.unique", new { field = _l["fields.username"] }]
+                    );
+                }
 
-        if (
-            !string.IsNullOrEmpty(request.Email)
-            && await _userRepository.EmailExistsAsync(request.Email, null, ct)
-        )
-        {
-            return Error.Conflict(
-                ErrorCodes.AlreadyExists,
-                _l["validation.unique", new { field = _l["fields.email"] }]
-            );
-        }
+                if (
+                    !string.IsNullOrEmpty(request.Email)
+                    && await _userRepository.EmailExistsAsync(request.Email, null, txCt)
+                )
+                {
+                    return Error.Conflict(
+                        ErrorCodes.AlreadyExists,
+                        _l["validation.unique", new { field = _l["fields.email"] }]
+                    );
+                }
 
-        var quotaCheck = await _quotaService.CanCreateUserAsync(tenant.Id, ct);
-        if (quotaCheck.IsFailure)
-        {
-            return Error.Validation(ErrorCodes.QuotaExceeded, quotaCheck.Error.Message);
-        }
+                var quotaCheck = await _quotaService.CanCreateUserAsync(tenant.Id, txCt);
+                if (quotaCheck.IsFailure)
+                {
+                    return Error.Validation(ErrorCodes.QuotaExceeded, quotaCheck.Error.Message);
+                }
 
-        var normalizedEmail = string.IsNullOrWhiteSpace(request.Email)
-            ? null
-            : request.Email.Trim().ToLowerInvariant();
-        var passwordResult = await _passwordValidator.ValidateAsync(
-            request.Password,
-            tenant.Id,
-            new PasswordValidationContext(
-                TenantId: tenant.Id,
-                Email: normalizedEmail,
-                Username: request.Username,
-                TenantName: tenant.Name,
-                TenantCode: tenant.Code
-            ),
+                var normalizedEmail = string.IsNullOrWhiteSpace(request.Email)
+                    ? null
+                    : request.Email.Trim().ToLowerInvariant();
+                var passwordResult = await _passwordValidator.ValidateAsync(
+                    request.Password,
+                    tenant.Id,
+                    new PasswordValidationContext(
+                        TenantId: tenant.Id,
+                        Email: normalizedEmail,
+                        Username: request.Username,
+                        TenantName: tenant.Name,
+                        TenantCode: tenant.Code
+                    ),
+                    txCt
+                );
+                if (passwordResult.IsFailure)
+                {
+                    return passwordResult.Error;
+                }
+
+                var now = DateTime.UtcNow;
+                var user = new Identity.Domain.Entities.User
+                {
+                    Id = userId,
+                    Username = request.Username,
+                    PasswordHash = _passwordHasher.Hash(request.Password),
+                    PasswordLastChanged = now,
+                    Email = normalizedEmail,
+                    PhoneNumber = request.PhoneNumber,
+                    TenantId = tenant.Id,
+                    CreatedAt = now,
+                };
+
+                await _userRepository.AddAsync(user, txCt);
+                await _passwordMutationService.RecordInitialPasswordHistoryAsync(
+                    PasswordPrincipalType.User,
+                    user.Id,
+                    user.PasswordHash,
+                    tenant.Id,
+                    txCt
+                );
+
+                if (_sessionIssuerService is not null)
+                {
+                    var session = await _sessionIssuerService.IssueUserSessionAsync(
+                        new UserSessionIssueRequest(
+                            User: user,
+                            StaySignedIn: false,
+                            EnforceMfaChallenge: false,
+                            IssuedAtUtc: new DateTimeOffset(now, TimeSpan.Zero),
+                            CheckPasswordExpiry: false,
+                            EnforceConcurrentSessionLimit: false,
+                            CommitUnitOfWork: true,
+                            RecordLoginActivity: true
+                        ),
+                        txCt
+                    );
+                    return session.IsFailure
+                        ? Result.Failure<TokenResponse>(session.Error)
+                        : session.Value.Tokens;
+                }
+
+                var accessToken = _jwtService.GenerateUserToken(user.Id, user.Username, tenant.Id);
+                var refreshTokenValue = _jwtService.GenerateRefreshToken();
+
+                var refreshToken = new RefreshToken
+                {
+                    Id = Guid.NewGuid(),
+                    UserId = user.Id,
+                    TenantId = user.TenantId,
+                    Token = refreshTokenValue,
+                    CreatedAt = now,
+                    ExpiresAt = now.AddHours(24),
+                    AbsoluteExpiresAt = now.AddHours(24),
+                };
+
+                await _refreshTokenRepository.AddAsync(refreshToken, txCt);
+                await _unitOfWork.SaveChangesAsync(txCt);
+
+                var expiresAt = _jwtService.GetAccessTokenExpiresAtUtc(
+                    new DateTimeOffset(now, TimeSpan.Zero)
+                );
+                if (expiresAt == default)
+                {
+                    var minutes = _jwtService.ExpiryMinutes > 0 ? _jwtService.ExpiryMinutes : 30;
+                    expiresAt = now.AddMinutes(minutes);
+                }
+
+                return new TokenResponse(
+                    AccessToken: accessToken,
+                    RefreshToken: refreshTokenValue,
+                    ExpiresAt: expiresAt
+                );
+            },
             ct
         );
-        if (passwordResult.IsFailure)
+
+        if (txResult.IsFailure)
         {
-            return passwordResult.Error;
-        }
-
-        var now = DateTime.UtcNow;
-        var user = new Identity.Domain.Entities.User
-        {
-            Id = Guid.NewGuid(),
-            Username = request.Username,
-            PasswordHash = _passwordHasher.Hash(request.Password),
-            PasswordLastChanged = now,
-            Email = normalizedEmail,
-            PhoneNumber = request.PhoneNumber,
-            TenantId = tenant.Id,
-            CreatedAt = now,
-        };
-
-        await _userRepository.AddAsync(user, ct);
-        await _passwordMutationService.RecordInitialPasswordHistoryAsync(
-            PasswordPrincipalType.User,
-            user.Id,
-            user.PasswordHash,
-            tenant.Id,
-            ct
-        );
-
-        TokenResponse tokenResponse;
-        if (_sessionIssuerService is not null)
-        {
-            var session = await _sessionIssuerService.IssueUserSessionAsync(
-                new UserSessionIssueRequest(
-                    User: user,
-                    StaySignedIn: false,
-                    EnforceMfaChallenge: false,
-                    IssuedAtUtc: new DateTimeOffset(now, TimeSpan.Zero),
-                    CheckPasswordExpiry: false,
-                    EnforceConcurrentSessionLimit: false,
-                    CommitUnitOfWork: true,
-                    RecordLoginActivity: true
-                ),
-                ct
-            );
-            if (session.IsFailure)
-                return session.Error;
-
-            tokenResponse = session.Value.Tokens;
-        }
-        else
-        {
-            var accessToken = _jwtService.GenerateUserToken(user.Id, user.Username, tenant.Id);
-            var refreshTokenValue = _jwtService.GenerateRefreshToken();
-
-            var refreshToken = new RefreshToken
-            {
-                Id = Guid.NewGuid(),
-                UserId = user.Id,
-                TenantId = user.TenantId,
-                Token = refreshTokenValue,
-                CreatedAt = now,
-                ExpiresAt = now.AddHours(24),
-                AbsoluteExpiresAt = now.AddHours(24),
-            };
-
-            await _refreshTokenRepository.AddAsync(refreshToken, ct);
-            await _unitOfWork.SaveChangesAsync(ct);
-
-            var expiresAt = _jwtService.GetAccessTokenExpiresAtUtc(
-                new DateTimeOffset(now, TimeSpan.Zero)
-            );
-            if (expiresAt == default)
-            {
-                var minutes = _jwtService.ExpiryMinutes > 0 ? _jwtService.ExpiryMinutes : 30;
-                expiresAt = now.AddMinutes(minutes);
-            }
-
-            tokenResponse = new TokenResponse(
-                AccessToken: accessToken,
-                RefreshToken: refreshTokenValue,
-                ExpiresAt: expiresAt
-            );
+            return txResult;
         }
 
         await _auditService.LogSecurityEventAsync(
@@ -219,13 +227,13 @@ public sealed class RegisterUserCommandHandler
                 new
                 {
                     Entity = "User",
-                    UserId = user.Id,
+                    UserId = userId,
                     TenantId = tenant.Id,
                 }
             ),
             ct
         );
 
-        return tokenResponse;
+        return txResult;
     }
 }

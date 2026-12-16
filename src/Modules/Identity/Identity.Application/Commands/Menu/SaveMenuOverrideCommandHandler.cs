@@ -24,7 +24,6 @@ public sealed partial class SaveMenuOverrideCommandHandler
     private readonly ILocalizer _l;
     private readonly INavigationCacheStampService? _navCacheStampService;
     private readonly IRlsElevationScope? _rlsElevation;
-    private readonly ITenantRepository? _tenantRepository;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="SaveMenuOverrideCommandHandler"/> class.
@@ -47,7 +46,7 @@ public sealed partial class SaveMenuOverrideCommandHandler
         _l = localizer;
         _navCacheStampService = navCacheStampService;
         _rlsElevation = rlsElevation;
-        _tenantRepository = tenantRepository;
+        _ = tenantRepository;
     }
 
     /// <summary>
@@ -141,26 +140,13 @@ public sealed partial class SaveMenuOverrideCommandHandler
             }
         }
 
-        var result = _tenantRepository is not null
-            ? await _unitOfWork.ExecuteInTransactionAsync(
-                async txCt =>
-                {
-                    if (tenantId.HasValue)
-                    {
-                        await _tenantRepository.LockTenantForQuotaAsync(tenantId.Value, txCt);
-                    }
-
-                    return await ValidateAndPersistOverrideAsync(
-                        request,
-                        parentOverride,
-                        adminId,
-                        tenantId,
-                        txCt
-                    );
-                },
+        var result = _unitOfWork.HasActiveTransaction
+            ? await ExecuteWithHierarchyLockAsync(request, parentOverride, adminId, tenantId, ct)
+            : await _unitOfWork.ExecuteInTransactionAsync(
+                txCt =>
+                    ExecuteWithHierarchyLockAsync(request, parentOverride, adminId, tenantId, txCt),
                 ct
-            )
-            : await ValidateAndPersistOverrideAsync(request, parentOverride, adminId, tenantId, ct);
+            );
 
         if (result.IsSuccess)
         {
@@ -187,5 +173,68 @@ public sealed partial class SaveMenuOverrideCommandHandler
             return _navCacheStampService.BumpTenantAsync(tenantId.Value, ct);
 
         return _navCacheStampService.BumpGlobalAsync(ct);
+    }
+
+    private async Task<Result<Guid>> ExecuteWithHierarchyLockAsync(
+        SaveMenuOverrideCommand request,
+        Guid? parentOverride,
+        Guid? adminId,
+        Guid? tenantId,
+        CancellationToken ct
+    )
+    {
+        // Canonical lock ordering prevents deadlocks: platform-user lock ('p') always precedes
+        // tenant hierarchy lock ('t') whenever an in-tenant User save can retire legacy unscoped rows.
+        IAsyncDisposable? personalLock = null;
+        IAsyncDisposable? primaryLock = null;
+        var personalTransferred = false;
+        var primaryTransferred = false;
+        try
+        {
+            if (request.Scope == MenuOverrideScope.User && adminId.HasValue && tenantId.HasValue)
+            {
+                personalLock = await _overrideRepository.AcquireHierarchyLockAsync(
+                    null,
+                    adminId.Value,
+                    ct
+                );
+                if (personalLock is not null)
+                {
+                    personalTransferred = _unitOfWork.TryDeferDisposalUntilTransactionEnd(
+                        personalLock
+                    );
+                }
+            }
+
+            primaryLock = await _overrideRepository.AcquireHierarchyLockAsync(
+                tenantId,
+                adminId,
+                ct
+            );
+            if (primaryLock is not null)
+            {
+                primaryTransferred = _unitOfWork.TryDeferDisposalUntilTransactionEnd(primaryLock);
+            }
+
+            return await ValidateAndPersistOverrideAsync(
+                request,
+                parentOverride,
+                adminId,
+                tenantId,
+                ct
+            );
+        }
+        finally
+        {
+            if (primaryLock is not null && !primaryTransferred)
+            {
+                await primaryLock.DisposeAsync();
+            }
+
+            if (personalLock is not null && !personalTransferred)
+            {
+                await personalLock.DisposeAsync();
+            }
+        }
     }
 }

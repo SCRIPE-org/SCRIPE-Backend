@@ -176,69 +176,15 @@ public sealed partial class SaveDashboardPresetCommandHandler
 
         if (tenantId.HasValue)
         {
-            var admissionLock = await DashboardPresetQuotaLockHelper.AcquireAsync(
+            var err = await SaveTenantPresetWithQuotaLockAsync(
                 tenantId.Value,
-                _distributedLock,
+                maxSaved,
+                preset,
                 ct
             );
-            var lockTransferredToTransaction = false;
-            var saveCompleted = false;
-            try
+            if (err is not null)
             {
-                using var criticalSectionCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-                criticalSectionCts.CancelAfter(
-                    DashboardPresetQuotaLockHelper.CriticalSectionTimeout
-                );
-                var lockCt = criticalSectionCts.Token;
-
-                if (_unitOfWork.HasActiveTransaction)
-                {
-                    await _tenantRepository.LockTenantForQuotaAsync(tenantId.Value, lockCt);
-                }
-
-                if (maxSaved >= 0)
-                {
-                    var currentCount = await _customizationRepo.CountTenantPresetsAsync(
-                        tenantId.Value,
-                        lockCt
-                    );
-                    if (currentCount >= maxSaved)
-                    {
-                        return Error.Forbidden(
-                            ErrorCodes.QuotaExceeded,
-                            $"Maximum saved dashboard presets quota ({maxSaved}) reached."
-                        );
-                    }
-                }
-
-                await _customizationRepo.AddDashboardPresetAsync(preset, lockCt);
-                await _unitOfWork.SaveChangesAsync(lockCt);
-                saveCompleted = true;
-
-                if (_unitOfWork.HasActiveTransaction)
-                {
-                    lockTransferredToTransaction = _unitOfWork.TryDeferDisposalUntilTransactionEnd(
-                        admissionLock
-                    );
-                }
-            }
-            finally
-            {
-                if (!lockTransferredToTransaction)
-                {
-                    try
-                    {
-                        await admissionLock.DisposeAsync();
-                    }
-                    catch (Exception ex) when (saveCompleted)
-                    {
-                        _logger?.LogWarning(
-                            ex,
-                            "Failed to release dashboard preset quota admission lock for tenant {TenantId} after preset save succeeded.",
-                            tenantId.Value
-                        );
-                    }
-                }
+                return err;
             }
         }
         else

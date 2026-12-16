@@ -87,13 +87,6 @@ public sealed partial class CloneRoleCommandHandler
         if (sourceRole.IsSystem && !sourceRole.TenantId.HasValue && !isSystemProtected)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("role"));
 
-        if (_quotaService != null && sourceRole.TenantId.HasValue)
-        {
-            var quotaResult = await _quotaService.CanCreateRoleAsync(sourceRole.TenantId.Value, ct);
-            if (!quotaResult.IsSuccess)
-                return quotaResult.Error;
-        }
-
         var targetPriority = RolePriorityPolicyHelper.ClampNonProtectedPriority(
             (long)sourceRole.Priority + 1
         );
@@ -215,6 +208,18 @@ public sealed partial class CloneRoleCommandHandler
 
         async Task<Result<Guid>> PersistCloneAsync(CancellationToken cancellationToken)
         {
+            // Enforce tenant role quota inside the active transaction so TenantQuotaService's
+            // DB transaction lock serializes concurrent clones cleanly through SaveChangesAsync.
+            if (_quotaService != null && sourceRole.TenantId.HasValue)
+            {
+                var quotaResult = await _quotaService.CanCreateRoleAsync(
+                    sourceRole.TenantId.Value,
+                    cancellationToken
+                );
+                if (!quotaResult.IsSuccess)
+                    return quotaResult.Error;
+            }
+
             await _roleRepository.AddAsync(newRole, cancellationToken);
             if (clonedPermissions.Count > 0)
             {

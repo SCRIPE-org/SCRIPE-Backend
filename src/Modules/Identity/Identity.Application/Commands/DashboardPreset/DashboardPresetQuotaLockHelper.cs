@@ -10,7 +10,7 @@ namespace Identity.Application.Commands.DashboardPreset;
 internal static class DashboardPresetQuotaLockHelper
 {
     private static readonly ConcurrentDictionary<Guid, SemaphoreSlim> LocalLocks = new();
-    internal static readonly TimeSpan LeaseExpiry = TimeSpan.FromMinutes(2);
+    internal static readonly TimeSpan LeaseExpiry = TimeSpan.FromMinutes(10);
     internal static readonly TimeSpan CriticalSectionTimeout = TimeSpan.FromSeconds(60);
 
     public static async Task<IAsyncDisposable> AcquireAsync(

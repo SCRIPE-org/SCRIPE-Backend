@@ -67,6 +67,32 @@ public class TenantMenuOverrideRepository
             .ToListAsync(ct);
     }
 
+    /// <inheritdoc />
+    public async Task<IAsyncDisposable?> AcquireHierarchyLockAsync(
+        Guid? tenantId,
+        Guid? adminId,
+        CancellationToken ct = default
+    )
+    {
+        var lockKey = TransactionLockHelper.BuildMenuHierarchyLockKey(tenantId, adminId);
+        var localLease = await TransactionLockHelper.AcquireLocalGateAsync(lockKey, ct);
+        try
+        {
+            await TenantRepository.AcquireHierarchyTransactionLockAsync(
+                Context,
+                lockKey,
+                tenantId,
+                ct
+            );
+            return localLease;
+        }
+        catch
+        {
+            await localLease.DisposeAsync();
+            throw;
+        }
+    }
+
     /// <summary>
     /// Find an override by its composite key (MenuItemId + TenantId + AdminId).
     /// Includes soft-deleted records so the upsert logic can resurrect them
@@ -79,14 +105,37 @@ public class TenantMenuOverrideRepository
         CancellationToken ct = default
     )
     {
-        return await DbSet.FirstOrDefaultAsync(
-            o =>
+        return await DbSet
+            .Where(o =>
                 o.MenuItemId == menuItemId
                 // Null-safe comparison: Oracle treats NULL = NULL as false
                 && ((!o.TenantId.HasValue && !tenantId.HasValue) || o.TenantId == tenantId)
-                && ((!o.AdminId.HasValue && !adminId.HasValue) || o.AdminId == adminId),
-            ct
-        );
+                && ((!o.AdminId.HasValue && !adminId.HasValue) || o.AdminId == adminId)
+            )
+            .OrderBy(o => o.IsDeleted ? 1 : 0)
+            .ThenByDescending(o => o.ModifiedAt ?? o.CreatedAt)
+            .ThenByDescending(o => o.Id)
+            .FirstOrDefaultAsync(ct);
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<TenantMenuOverride>> FindAllByKeyAsync(
+        Guid menuItemId,
+        Guid? tenantId,
+        Guid? adminId,
+        CancellationToken ct = default
+    )
+    {
+        return await DbSet
+            .Where(o =>
+                o.MenuItemId == menuItemId
+                && ((!o.TenantId.HasValue && !tenantId.HasValue) || o.TenantId == tenantId)
+                && ((!o.AdminId.HasValue && !adminId.HasValue) || o.AdminId == adminId)
+            )
+            .OrderBy(o => o.IsDeleted ? 1 : 0)
+            .ThenByDescending(o => o.ModifiedAt ?? o.CreatedAt)
+            .ThenByDescending(o => o.Id)
+            .ToListAsync(ct);
     }
 
     /// <summary>
@@ -119,6 +168,8 @@ public class TenantMenuOverrideRepository
                     )
                 )
             )
+            .OrderBy(o => o.ModifiedAt ?? o.CreatedAt)
+            .ThenBy(o => o.Id)
             .ToListAsync(ct);
     }
 
@@ -148,15 +199,37 @@ public class TenantMenuOverrideRepository
     ) =>
         DbSet
             .IgnoreQueryFilters()
-            .FirstOrDefaultAsync(
-                o =>
-                    o.MenuItemId == menuItemId
-                    && !o.IsDeleted
-                    && o.Scope == MenuOverrideScope.User
-                    && !o.TenantId.HasValue
-                    && o.AdminId == adminId,
-                ct
-            );
+            .Where(o =>
+                o.MenuItemId == menuItemId
+                && !o.IsDeleted
+                && o.Scope == MenuOverrideScope.User
+                && !o.TenantId.HasValue
+                && o.AdminId == adminId
+            )
+            .OrderByDescending(o => o.ModifiedAt ?? o.CreatedAt)
+            .ThenByDescending(o => o.Id)
+            .FirstOrDefaultAsync(ct);
+
+    /// <inheritdoc />
+    public async Task<
+        IReadOnlyList<TenantMenuOverride>
+    > GetActiveLegacyUnscopedUserOverridesByKeyAsync(
+        Guid menuItemId,
+        Guid adminId,
+        CancellationToken ct = default
+    ) =>
+        await DbSet
+            .IgnoreQueryFilters()
+            .Where(o =>
+                o.MenuItemId == menuItemId
+                && !o.IsDeleted
+                && o.Scope == MenuOverrideScope.User
+                && !o.TenantId.HasValue
+                && o.AdminId == adminId
+            )
+            .OrderByDescending(o => o.ModifiedAt ?? o.CreatedAt)
+            .ThenByDescending(o => o.Id)
+            .ToListAsync(ct);
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<TenantMenuOverride>> GetActiveUserOverridesForTenantAsync(

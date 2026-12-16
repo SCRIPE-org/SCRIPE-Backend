@@ -39,9 +39,9 @@ public sealed partial class SaveMenuOverrideCommandHandler
             );
         }
 
-        // Retire any legacy tenant-less personal override when re-saving in an explicit tenant context,
-        // validating first that deleting the legacy row cannot expose a cycle in the platform hierarchy.
-        TenantMenuOverride? legacyPersonalToRetire = null;
+        // Retire ALL active legacy tenant-less personal overrides when re-saving in an explicit tenant
+        // context, validating first that deleting all matching legacy rows cannot expose a cycle.
+        IReadOnlyList<TenantMenuOverride> legacyPersonalToRetire = [];
         if (request.Scope == MenuOverrideScope.User && tenantId.HasValue && adminId.HasValue)
         {
             using var rlsScope = _rlsElevation?.Begin(
@@ -49,35 +49,41 @@ public sealed partial class SaveMenuOverrideCommandHandler
                 "SaveMenuOverrideCommandHandler.LookupAndValidateLegacyPersonalOverride"
             );
             legacyPersonalToRetire =
-                await _overrideRepository.FindLegacyUnscopedUserOverrideByKeyAsync(
+                await _overrideRepository.GetActiveLegacyUnscopedUserOverridesByKeyAsync(
                     request.MenuItemId,
                     adminId.Value,
                     ct
                 );
-            if (
-                legacyPersonalToRetire is not null
-                && await MenuOverrideResolutionHelper.WouldCreateParentCycleOnDeleteAsync(
-                    _menuItemRepository,
-                    _overrideRepository,
-                    legacyPersonalToRetire,
-                    ct
-                )
-            )
+            if (legacyPersonalToRetire.Count > 0)
             {
-                return Error.Validation(
-                    ErrorCodes.ValidationFailed,
-                    "Retiring the legacy personal menu override would expose a circular parent hierarchy."
-                );
+                var additionalIds = legacyPersonalToRetire.Skip(1).Select(o => o.Id).ToHashSet();
+                if (
+                    await MenuOverrideResolutionHelper.WouldCreateParentCycleOnDeleteAsync(
+                        _menuItemRepository,
+                        _overrideRepository,
+                        legacyPersonalToRetire[0],
+                        ct,
+                        additionalIds
+                    )
+                )
+                {
+                    return Error.Validation(
+                        ErrorCodes.ValidationFailed,
+                        "Retiring the legacy personal menu override would expose a circular parent hierarchy."
+                    );
+                }
             }
         }
 
         var orderOverride = request.OrderOverride;
-        var existing = await _overrideRepository.FindByKeyAsync(
+        var matchingRows = await _overrideRepository.FindAllByKeyAsync(
             request.MenuItemId,
             tenantId,
             adminId,
             ct
         );
+        var existing = matchingRows.FirstOrDefault();
+        var activeDuplicates = matchingRows.Skip(1).Where(o => !o.IsDeleted).ToList();
 
         if (existing != null)
         {
@@ -96,13 +102,11 @@ public sealed partial class SaveMenuOverrideCommandHandler
             existing.AdvanceRowVersion();
 
             _overrideRepository.Update(existing);
-            if (legacyPersonalToRetire is not null)
-            {
-                _overrideRepository.Delete(legacyPersonalToRetire);
-            }
+            RetireOverrides(activeDuplicates);
+            RetireOverrides(legacyPersonalToRetire);
 
             await SaveOverrideWithOptionalLegacyElevationAsync(
-                legacyPersonalToRetire is not null,
+                legacyPersonalToRetire.Count > 0,
                 ct
             );
             return existing.Id;
@@ -124,13 +128,19 @@ public sealed partial class SaveMenuOverrideCommandHandler
         };
 
         await _overrideRepository.AddAsync(newOverride, ct);
-        if (legacyPersonalToRetire is not null)
-        {
-            _overrideRepository.Delete(legacyPersonalToRetire);
-        }
+        RetireOverrides(activeDuplicates);
+        RetireOverrides(legacyPersonalToRetire);
 
-        await SaveOverrideWithOptionalLegacyElevationAsync(legacyPersonalToRetire is not null, ct);
+        await SaveOverrideWithOptionalLegacyElevationAsync(legacyPersonalToRetire.Count > 0, ct);
         return newOverride.Id;
+    }
+
+    private void RetireOverrides(IEnumerable<TenantMenuOverride> overridesToRetire)
+    {
+        foreach (var row in overridesToRetire)
+        {
+            _overrideRepository.Delete(row);
+        }
     }
 
     private async Task SaveOverrideWithOptionalLegacyElevationAsync(

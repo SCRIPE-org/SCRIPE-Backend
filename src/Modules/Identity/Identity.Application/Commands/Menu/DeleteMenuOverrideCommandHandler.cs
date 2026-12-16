@@ -138,44 +138,27 @@ public sealed class DeleteMenuOverrideCommandHandler
                 return Error.Forbidden(ErrorCodes.Forbidden, _l["menu.deleteOwnTenantOverrides"]);
         }
 
-        using (
-            var rlsCycleCheckScope =
-                isOwnerRetiringLegacyPersonalOverride && callerTenantId.HasValue
-                    ? _rlsElevation?.Begin(
-                        RlsElevationReason.PlatformCrossTenant,
-                        "DeleteMenuOverrideCommandHandler.ValidateDeleteHierarchy"
-                    )
-                    : null
-        )
-        {
-            if (
-                await MenuOverrideResolutionHelper.WouldCreateParentCycleOnDeleteAsync(
-                    _menuItemRepository,
-                    _overrideRepository,
-                    existing,
-                    ct
-                )
+        var deleteResult = _unitOfWork.HasActiveTransaction
+            ? await ValidateAndDeleteLockedAsync(
+                existing,
+                isOwnerRetiringLegacyPersonalOverride,
+                callerTenantId,
+                ct
             )
-            {
-                return Error.Validation(
-                    ErrorCodes.ValidationFailed,
-                    "Deleting this menu override would expose a circular parent hierarchy."
-                );
-            }
-        }
+            : await _unitOfWork.ExecuteInTransactionAsync(
+                txCt =>
+                    ValidateAndDeleteLockedAsync(
+                        existing,
+                        isOwnerRetiringLegacyPersonalOverride,
+                        callerTenantId,
+                        txCt
+                    ),
+                ct
+            );
 
-        _overrideRepository.Delete(existing);
-        using (
-            var rlsScope =
-                isOwnerRetiringLegacyPersonalOverride && callerTenantId.HasValue
-                    ? _rlsElevation?.Begin(
-                        RlsElevationReason.PlatformCrossTenant,
-                        "DeleteMenuOverrideCommandHandler.RetireLegacyPersonalOverride"
-                    )
-                    : null
-        )
+        if (deleteResult.IsFailure)
         {
-            await _unitOfWork.SaveChangesAsync(ct);
+            return deleteResult;
         }
 
         if (_navCacheStampService is not null)
@@ -192,5 +175,74 @@ public sealed class DeleteMenuOverrideCommandHandler
         }
 
         return Result.Success();
+    }
+
+    private async Task<Result> ValidateAndDeleteLockedAsync(
+        TenantMenuOverride existing,
+        bool isOwnerRetiringLegacyPersonalOverride,
+        Guid? callerTenantId,
+        CancellationToken ct
+    )
+    {
+        var lockAdminId = existing.Scope == MenuOverrideScope.User ? existing.AdminId : null;
+        var hierarchyLock = await _overrideRepository.AcquireHierarchyLockAsync(
+            existing.TenantId,
+            lockAdminId,
+            ct
+        );
+        var transferred =
+            hierarchyLock is not null
+            && _unitOfWork.TryDeferDisposalUntilTransactionEnd(hierarchyLock);
+        try
+        {
+            using (
+                var rlsCycleCheckScope =
+                    isOwnerRetiringLegacyPersonalOverride && callerTenantId.HasValue
+                        ? _rlsElevation?.Begin(
+                            RlsElevationReason.PlatformCrossTenant,
+                            "DeleteMenuOverrideCommandHandler.ValidateDeleteHierarchy"
+                        )
+                        : null
+            )
+            {
+                if (
+                    await MenuOverrideResolutionHelper.WouldCreateParentCycleOnDeleteAsync(
+                        _menuItemRepository,
+                        _overrideRepository,
+                        existing,
+                        ct
+                    )
+                )
+                {
+                    return Error.Validation(
+                        ErrorCodes.ValidationFailed,
+                        "Deleting this menu override would expose a circular parent hierarchy."
+                    );
+                }
+            }
+
+            _overrideRepository.Delete(existing);
+            using (
+                var rlsScope =
+                    isOwnerRetiringLegacyPersonalOverride && callerTenantId.HasValue
+                        ? _rlsElevation?.Begin(
+                            RlsElevationReason.PlatformCrossTenant,
+                            "DeleteMenuOverrideCommandHandler.RetireLegacyPersonalOverride"
+                        )
+                        : null
+            )
+            {
+                await _unitOfWork.SaveChangesAsync(ct);
+            }
+
+            return Result.Success();
+        }
+        finally
+        {
+            if (hierarchyLock is not null && !transferred)
+            {
+                await hierarchyLock.DisposeAsync();
+            }
+        }
     }
 }

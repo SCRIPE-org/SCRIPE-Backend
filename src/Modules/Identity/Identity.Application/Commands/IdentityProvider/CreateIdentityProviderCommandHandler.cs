@@ -77,7 +77,9 @@ public sealed class CreateIdentityProviderCommandHandler
 
         // Platform principals govern entitlements themselves; edition feature gates and quotas only
         // bind tenant principals.
-        if (tenantId.HasValue && !IdentityProviderScope.IsPlatformPrincipal(_currentUser))
+        var requiresTenantGates =
+            tenantId.HasValue && !IdentityProviderScope.IsPlatformPrincipal(_currentUser);
+        if (requiresTenantGates)
         {
             // SF-7: identity_providers.create is RequiredFeature-gated at role-grant time
             // (see IdentityPermissionProvider), but that only controls which roles get the
@@ -87,7 +89,7 @@ public sealed class CreateIdentityProviderCommandHandler
             // SSO providers after the tenant's plan no longer includes them. Enforce the same
             // flag here, mirroring AddTenantDomainCommandHandler's feature gate.
             var isSsoEnabled = await _featureChecker.IsEnabledAsync(
-                tenantId.Value,
+                tenantId!.Value,
                 "Identity.IdentityProviders.Enabled",
                 ct
             );
@@ -97,56 +99,70 @@ public sealed class CreateIdentityProviderCommandHandler
                     Error.Forbidden(ErrorCodes.Forbidden, _l["identityProvider.ssoNotEnabled"])
                 );
             }
+        }
 
-            var quotaCheck = await _quotaService.CanCreateIdentityProviderAsync(tenantId.Value, ct);
-            if (quotaCheck.IsFailure)
+        // Wrap quota lock check, uniqueness verification, and provider insert in one transaction so
+        // TenantQuotaService.CanCreateIdentityProviderAsync acquires its DB transaction lock cleanly.
+        return await _unitOfWork.ExecuteInTransactionAsync<Result<string>>(
+            async txCt =>
             {
-                return Result.Failure<string>(quotaCheck.Error);
-            }
-        }
+                if (requiresTenantGates)
+                {
+                    var quotaCheck = await _quotaService.CanCreateIdentityProviderAsync(
+                        tenantId!.Value,
+                        txCt
+                    );
+                    if (quotaCheck.IsFailure)
+                    {
+                        return Result.Failure<string>(quotaCheck.Error);
+                    }
+                }
 
-        // Check slug uniqueness within tenant
-        if (await _repository.SlugExistsAsync(request.Slug, tenantId, ct: ct))
-        {
-            return Result.Failure<string>(
-                Error.Conflict("SlugExists", _l["identityProvider.slugAlreadyExists"])
-            );
-        }
+                // Check slug uniqueness within tenant
+                if (await _repository.SlugExistsAsync(request.Slug, tenantId, ct: txCt))
+                {
+                    return Result.Failure<string>(
+                        Error.Conflict("SlugExists", _l["identityProvider.slugAlreadyExists"])
+                    );
+                }
 
-        var provider = new Identity.Domain.Entities.IdentityProvider
-        {
-            Name = request.Name,
-            Slug = request.Slug,
-            Protocol = request.Protocol ?? "oidc",
-            TenantId = tenantId,
-            Authority = request.Authority,
-            AuthorizationEndpoint = request.AuthorizationEndpoint,
-            TokenEndpoint = request.TokenEndpoint,
-            UserInformationEndpoint = request.UserInformationEndpoint,
-            ClientId = request.ClientId,
-            // A blank secret (public clients, SAML) is stored as NULL - never an encrypted empty string.
-            ClientSecretEncrypted = string.IsNullOrWhiteSpace(request.ClientSecret)
-                ? null
-                : _idEncryption.EncryptString(request.ClientSecret),
-            Scopes = request.Scopes ?? "openid profile email",
-            RedirectUri = request.RedirectUri,
-            SamlIdpEntityId = request.SamlIdpEntityId,
-            SamlSsoUrl = request.SamlSsoUrl,
-            SamlCertificate = request.SamlCertificate,
-            ClaimMappingJson = request.ClaimMappingJson,
-            EnabledForAdmins = request.EnabledForAdmins,
-            EnabledForUsers = request.EnabledForUsers,
-            IconUrl = request.IconUrl,
-            ButtonColor = request.ButtonColor,
-            ButtonLabel = request.ButtonLabel,
-            DisplayOrder = request.DisplayOrder,
-            IsActive = request.IsActive ?? true,
-            TrustIdpMfa = request.TrustIdpMfa ?? false,
-        };
+                var provider = new Identity.Domain.Entities.IdentityProvider
+                {
+                    Name = request.Name,
+                    Slug = request.Slug,
+                    Protocol = request.Protocol ?? "oidc",
+                    TenantId = tenantId,
+                    Authority = request.Authority,
+                    AuthorizationEndpoint = request.AuthorizationEndpoint,
+                    TokenEndpoint = request.TokenEndpoint,
+                    UserInformationEndpoint = request.UserInformationEndpoint,
+                    ClientId = request.ClientId,
+                    // A blank secret (public clients, SAML) is stored as NULL - never an encrypted empty string.
+                    ClientSecretEncrypted = string.IsNullOrWhiteSpace(request.ClientSecret)
+                        ? null
+                        : _idEncryption.EncryptString(request.ClientSecret),
+                    Scopes = request.Scopes ?? "openid profile email",
+                    RedirectUri = request.RedirectUri,
+                    SamlIdpEntityId = request.SamlIdpEntityId,
+                    SamlSsoUrl = request.SamlSsoUrl,
+                    SamlCertificate = request.SamlCertificate,
+                    ClaimMappingJson = request.ClaimMappingJson,
+                    EnabledForAdmins = request.EnabledForAdmins,
+                    EnabledForUsers = request.EnabledForUsers,
+                    IconUrl = request.IconUrl,
+                    ButtonColor = request.ButtonColor,
+                    ButtonLabel = request.ButtonLabel,
+                    DisplayOrder = request.DisplayOrder,
+                    IsActive = request.IsActive ?? true,
+                    TrustIdpMfa = request.TrustIdpMfa ?? false,
+                };
 
-        await _repository.AddAsync(provider, ct);
-        await _unitOfWork.SaveChangesAsync(ct);
+                await _repository.AddAsync(provider, txCt);
+                await _unitOfWork.SaveChangesAsync(txCt);
 
-        return _idEncryption.Encrypt(provider.Id);
+                return _idEncryption.Encrypt(provider.Id);
+            },
+            ct
+        );
     }
 }

@@ -90,4 +90,46 @@ public interface ITenantMenuOverrideRepository : IRepository<TenantMenuOverride,
         Guid tenantId,
         CancellationToken ct = default
     ) => Task.FromResult<IReadOnlyList<TenantMenuOverride>>([]);
+
+    /// <summary>
+    /// Acquires a transaction-scoped concurrency lock serializing menu override saves and deletes
+    /// targeting <paramref name="tenantId"/> (or the caller's unscoped personal hierarchy when
+    /// <paramref name="tenantId"/> is <see langword="null"/>) without relying on write-fenced rows.
+    /// </summary>
+    Task<IAsyncDisposable?> AcquireHierarchyLockAsync(
+        Guid? tenantId,
+        Guid? adminId,
+        CancellationToken ct = default
+    ) => Task.FromResult<IAsyncDisposable?>(null);
+
+    /// <summary>
+    /// Returns all persisted overrides matching (<paramref name="menuItemId"/>,
+    /// <paramref name="tenantId"/>, <paramref name="adminId"/>) in canonical deterministic order so
+    /// saves can update one canonical row and retire any nullable-key duplicates atomically.
+    /// </summary>
+    async Task<IReadOnlyList<TenantMenuOverride>> FindAllByKeyAsync(
+        Guid menuItemId,
+        Guid? tenantId,
+        Guid? adminId,
+        CancellationToken ct = default
+    )
+    {
+        var single = await FindByKeyAsync(menuItemId, tenantId, adminId, ct);
+        return single is null ? [] : [single];
+    }
+
+    /// <summary>
+    /// Locates all active legacy pre-hardening personal overrides (<c>Scope = User</c>,
+    /// <c>TenantId = null</c>) matching (<paramref name="menuItemId"/>, <paramref name="adminId"/>)
+    /// across tenant query filters so in-tenant saves atomically validate and retire all matches.
+    /// </summary>
+    async Task<IReadOnlyList<TenantMenuOverride>> GetActiveLegacyUnscopedUserOverridesByKeyAsync(
+        Guid menuItemId,
+        Guid adminId,
+        CancellationToken ct = default
+    )
+    {
+        var single = await FindLegacyUnscopedUserOverrideByKeyAsync(menuItemId, adminId, ct);
+        return single is null ? [] : [single];
+    }
 }

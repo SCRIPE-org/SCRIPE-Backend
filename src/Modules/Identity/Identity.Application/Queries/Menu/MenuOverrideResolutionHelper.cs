@@ -25,7 +25,12 @@ internal static class MenuOverrideResolutionHelper
             return resolved;
         }
 
-        foreach (var ov in overrides.OrderBy(o => o.Scope == MenuOverrideScope.User ? 1 : 0))
+        foreach (
+            var ov in overrides
+                .OrderBy(o => o.Scope == MenuOverrideScope.User ? 1 : 0)
+                .ThenBy(o => o.ModifiedAt ?? o.CreatedAt)
+                .ThenBy(o => o.Id)
+        )
         {
             resolved[ov.MenuItemId] = ov;
         }
@@ -106,7 +111,8 @@ internal static class MenuOverrideResolutionHelper
         IMenuItemRepository? menuItemRepository,
         ITenantMenuOverrideRepository overrideRepository,
         TenantMenuOverride existing,
-        CancellationToken ct
+        CancellationToken ct,
+        IReadOnlyCollection<Guid>? additionalExcludedOverrideIds = null
     )
     {
         if (menuItemRepository is null)
@@ -120,7 +126,15 @@ internal static class MenuOverrideResolutionHelper
             await overrideRepository.GetResolvedOverridesAsync(targetAdminId, existing.TenantId, ct)
         ) ?? [];
 
-        var remainingOverrides = rawOverrides.Where(o => o.Id != existing.Id).ToList();
+        var remainingOverrides = rawOverrides
+            .Where(o =>
+                o.Id != existing.Id
+                && (
+                    additionalExcludedOverrideIds is null
+                    || !additionalExcludedOverrideIds.Contains(o.Id)
+                )
+            )
+            .ToList();
         var afterParentMap = BuildParentMap(baseParentById, remainingOverrides);
         if (HasCycleFromNode(afterParentMap, existing.MenuItemId))
         {

@@ -179,4 +179,117 @@ public partial class TenantRepository : Repository<Tenant, Guid>, ITenantReposit
             .Where(t => !t.IsDeleted && t.Id == id)
             .FirstOrDefaultAsync(ct);
     }
+
+    /// <summary>
+    /// Counts customer tenants (<see cref="TenantKind.Customer"/>) within the accessible scope without loading entities.
+    /// </summary>
+    public async Task<int> CountCustomerTenantsAsync(
+        IReadOnlyList<Guid>? accessibleTenantIds = null,
+        bool activeOnly = false,
+        CancellationToken ct = default
+    )
+    {
+        var query = AsNoTrackingIgnoreFilters()
+            .Where(t => !t.IsDeleted && t.Kind == TenantKind.Customer);
+
+        if (activeOnly)
+            query = query.Where(t => t.IsActive && !t.IsSuspended);
+
+        if (accessibleTenantIds != null)
+        {
+            if (accessibleTenantIds.Count == 0)
+                return 0;
+            query = query.Where(new TenantAccessibleSpec(accessibleTenantIds));
+        }
+
+        return await query.CountAsync(ct);
+    }
+
+    /// <summary>
+    /// Checks whether the specified tenant exists, is not deleted, is active, and is not suspended.
+    /// </summary>
+    public async Task<bool> IsActiveTenantAsync(Guid id, CancellationToken ct = default)
+    {
+        return await AsNoTrackingIgnoreFilters()
+            .AnyAsync(t => t.Id == id && !t.IsDeleted && t.IsActive && !t.IsSuspended, ct);
+    }
+
+    /// <summary>
+    /// Retrieves a paginated list of active, non-deleted, non-suspended tenants authorized for switching.
+    /// </summary>
+    public async Task<(IReadOnlyList<Tenant> Items, int TotalCount)> GetSwitchablePagedAsync(
+        int page,
+        int pageSize,
+        string? search = null,
+        IReadOnlyList<Guid>? accessibleTenantIds = null,
+        CancellationToken ct = default
+    )
+    {
+        var query = AsNoTrackingIgnoreFilters()
+            .Where(t => !t.IsDeleted && t.IsActive && !t.IsSuspended);
+
+        if (accessibleTenantIds != null)
+        {
+            if (accessibleTenantIds.Count == 0)
+            {
+                return (Array.Empty<Tenant>(), 0);
+            }
+
+            query = query.Where(new TenantAccessibleSpec(accessibleTenantIds));
+        }
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            query = query.Where(new TenantSearchSpec(search));
+        }
+
+        var totalCount = await query.CountAsync(ct);
+
+        var items = await query
+            .OrderBy(t => t.HierarchyLevel)
+            .ThenBy(t => t.Name)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(ct);
+
+        return (items, totalCount);
+    }
+
+    /// <summary>
+    /// Counts permissions assigned to a tenant bypassing ambient tenant query filters.
+    /// </summary>
+    public async Task<int> CountAvailablePermissionsAsync(
+        Guid tenantId,
+        CancellationToken ct = default
+    )
+    {
+        var context = (IdentityDbContext)Context;
+        return await context
+            .TenantPermissions.IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(tp => tp.TenantId == tenantId && !tp.IsDeleted)
+            .CountAsync(ct);
+    }
+
+    /// <summary>
+    /// Retrieves identifiers of all direct active child tenants for the specified parent IDs.
+    /// </summary>
+    public async Task<IReadOnlyList<Guid>> GetDirectChildIdsAsync(
+        IEnumerable<Guid> parentIds,
+        CancellationToken ct = default
+    )
+    {
+        var parentIdList = parentIds.ToList();
+        if (parentIdList.Count == 0)
+            return [];
+
+        return await AsNoTracking()
+            .Where(t =>
+                !t.IsDeleted
+                && t.ParentTenantId != null
+                && parentIdList.Contains(t.ParentTenantId.Value)
+            )
+            .Select(t => t.Id)
+            .ToListAsync(ct);
+    }
 }

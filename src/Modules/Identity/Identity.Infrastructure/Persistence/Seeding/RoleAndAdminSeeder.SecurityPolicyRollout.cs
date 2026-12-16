@@ -79,9 +79,8 @@ public static partial class RoleAndAdminSeeder
                     },
                     ct
                 );
+            activeExistingSet.Add(securityPolicyUpdatePerm.Id);
         }
-
-        activeExistingSet.Add(securityPolicyUpdatePerm.Id);
 
         await context.AuditLogs.AddAsync(
             new Core.Domain.Entities.AuditLog
