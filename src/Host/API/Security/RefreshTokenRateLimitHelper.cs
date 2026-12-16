@@ -100,7 +100,8 @@ internal static class RefreshTokenRateLimitHelper
         HttpContext context,
         RateLimitingSettings settings,
         IRateLimitCounterStore store,
-        string clientIp
+        string clientIp,
+        TimeProvider? timeProvider = null
     )
     {
         var natLimit = ResolveNatIpLimit(settings);
@@ -108,6 +109,9 @@ internal static class RefreshTokenRateLimitHelper
             ? null
             : ResolveIncomingRefreshCookie(context);
         var window = TimeSpan.FromMinutes(1);
+        var effectiveTimeProvider = timeProvider
+            ?? context.RequestServices?.GetService<TimeProvider>()
+            ?? TimeProvider.System;
 
         if (!string.IsNullOrEmpty(cookieToken))
         {
@@ -120,7 +124,8 @@ internal static class RefreshTokenRateLimitHelper
                 clientIp,
                 tokenHash,
                 perTokenLimit,
-                natLimit
+                natLimit,
+                effectiveTimeProvider
             ));
         }
 
@@ -131,7 +136,8 @@ internal static class RefreshTokenRateLimitHelper
                 key,
                 natLimit,
                 window,
-                slidingWindow: true
+                slidingWindow: true,
+                effectiveTimeProvider
             )
         );
     }

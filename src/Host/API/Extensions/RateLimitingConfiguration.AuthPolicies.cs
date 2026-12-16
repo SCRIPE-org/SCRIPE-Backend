@@ -10,7 +10,8 @@ public static partial class RateLimitingConfiguration
     private static void RegisterAuthRateLimitPolicies(
         RateLimiterOptions options,
         RateLimitingSettings settings,
-        IRateLimitCounterStore store
+        IRateLimitCounterStore store,
+        TimeProvider? timeProvider = null
     )
     {
         options.AddPolicy("signup", context =>
@@ -99,7 +100,8 @@ public static partial class RateLimitingConfiguration
                 context,
                 settings,
                 store,
-                clientIp
+                clientIp,
+                timeProvider
             );
         });
 

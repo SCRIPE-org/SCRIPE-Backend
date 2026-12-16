@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Threading.RateLimiting;
 using API.Controllers;
 using API.Extensions;
 using API.Middleware;
@@ -20,7 +21,9 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
+using StackExchange.Redis;
 
 namespace API.UnitTests.Security;
 
@@ -34,7 +37,9 @@ public sealed class TokenRefreshRateLimitAndMobileContractTests
         ISender mediator,
         int natLimit,
         int perTokenLimit,
-        bool includeCookieAuth = true
+        bool includeCookieAuth = true,
+        int globalLimit = 5000,
+        TimeProvider? timeProvider = null
     )
     {
         var builder = WebApplication.CreateBuilder(
@@ -45,7 +50,7 @@ public sealed class TokenRefreshRateLimitAndMobileContractTests
             new Dictionary<string, string?>
             {
                 ["RateLimiting:Enabled"] = "true",
-                ["RateLimiting:GlobalLimit"] = "5000",
+                ["RateLimiting:GlobalLimit"] = globalLimit.ToString(),
                 ["RateLimiting:TokenRefreshNatLimit"] = natLimit.ToString(),
                 ["RateLimiting:TokenRefreshPerTokenLimit"] = perTokenLimit.ToString(),
                 ["ForwardedHeaders:Enabled"] = "true",
@@ -63,10 +68,13 @@ public sealed class TokenRefreshRateLimitAndMobileContractTests
         builder.Services.Configure<BrandingSettings>(_ => { });
         builder.Services.Configure<CookieAuthOptions>(_ => { });
         builder.Services.Configure<CentralFederationOptions>(_ => { });
-        builder.Services.Configure<RateLimitingSettings>(
-            builder.Configuration.GetSection(RateLimitingSettings.SectionName)
+        if (timeProvider is not null)
+        {
+            builder.Services.AddSingleton(timeProvider);
+        }
+        builder.Services.AddSingleton<IRateLimitCounterStore>(
+            new InMemoryRateLimitCounterStore(timeProvider)
         );
-        builder.Services.AddSingleton<IRateLimitCounterStore>(new InMemoryRateLimitCounterStore());
         builder.Services.AddForwardedHeadersConfiguration(builder.Configuration);
         builder.Services.AddRateLimitingConfiguration(builder.Configuration);
         builder
@@ -631,5 +639,266 @@ public sealed class TokenRefreshRateLimitAndMobileContractTests
             client.Dispose();
             await app.DisposeAsync();
         }
+    }
+
+    [Fact]
+    public async Task CookieRefresh_WithTightGlobalLimit_DoesNotDoubleAcquireGlobalPermits()
+    {
+        var mediator = Substitute.For<ISender>();
+        mediator
+            .Send(Arg.Any<RefreshTokenCommand>(), Arg.Any<CancellationToken>())
+            .Returns(
+                Result.Success(
+                    new TokenResponse("jwt-ok", "rt-next", DateTime.UtcNow.AddMinutes(30))
+                )
+            );
+
+        // With GlobalLimit=3, all 3 permitted cookie refresh calls must succeed (previously failed on #2 due to double-consume).
+        var (app, client) = await StartAuthRefreshHostAsync(
+            mediator,
+            natLimit: 10,
+            perTokenLimit: 2,
+            includeCookieAuth: true,
+            globalLimit: 3
+        );
+
+        try
+        {
+            const string ip = "198.51.100.95";
+            foreach (var cookie in new[] { "cookie-g-1", "cookie-g-1", "cookie-g-2" })
+            {
+                using var req = new HttpRequestMessage(
+                    HttpMethod.Post,
+                    "/api/v1/auth/admin/refresh"
+                );
+                req.Headers.Add("X-Forwarded-For", ip);
+                req.Headers.Add("Cookie", $"scripe_refresh_token={cookie}");
+                req.Content = JsonContent.Create(new { });
+                var resp = await client.SendAsync(req);
+                resp.StatusCode.Should().Be(HttpStatusCode.OK);
+            }
+
+            using var fourthReq = new HttpRequestMessage(
+                HttpMethod.Post,
+                "/api/v1/auth/admin/refresh"
+            );
+            fourthReq.Headers.Add("X-Forwarded-For", ip);
+            fourthReq.Headers.Add("Cookie", "scripe_refresh_token=cookie-g-2");
+            fourthReq.Content = JsonContent.Create(new { });
+            (await client.SendAsync(fourthReq))
+                .StatusCode.Should()
+                .Be(HttpStatusCode.TooManyRequests);
+        }
+        finally
+        {
+            client.Dispose();
+            await app.DisposeAsync();
+        }
+    }
+
+    [Fact]
+    public async Task SlidingWindowRefresh_AndBodyLimit_ResetExactlyAfterOneMinuteWindow_AndHonorsRedisZsetLua()
+    {
+        var clock = new TestTimeProvider(new DateTimeOffset(2026, 12, 16, 12, 0, 5, TimeSpan.Zero));
+        var mediator = Substitute.For<ISender>();
+        mediator
+            .Send(Arg.Any<RefreshTokenCommand>(), Arg.Any<CancellationToken>())
+            .Returns(ci =>
+            {
+                var cmd = ci.Arg<RefreshTokenCommand>();
+                return cmd.RefreshToken == "never-issued-body-token"
+                    ? Result.Failure<TokenResponse>(
+                        Error.Unauthorized(ErrorCodes.SessionInvalidToken, "Invalid")
+                    )
+                    : Result.Success(
+                        new TokenResponse("jwt-ok", "rt-next", DateTime.UtcNow.AddMinutes(30))
+                    );
+            });
+
+        var (app, client) = await StartAuthRefreshHostAsync(
+            mediator,
+            natLimit: 20,
+            perTokenLimit: 2,
+            includeCookieAuth: true,
+            globalLimit: 5000,
+            timeProvider: clock
+        );
+
+        try
+        {
+            // Verify rate-body-3 via production DI registration (no manual Configure<RateLimitingSettings>):
+            // 2 invalid-token attempts -> 401; 3rd identical body token -> 429 RATE_LIMIT_EXCEEDED.
+            for (var i = 0; i < 2; i++)
+            {
+                using var req = new HttpRequestMessage(
+                    HttpMethod.Post,
+                    "/api/v1/auth/user/refresh"
+                );
+                req.Headers.Add("X-Forwarded-For", "198.51.100.96");
+                req.Content = JsonContent.Create(new { refreshToken = "never-issued-body-token" });
+                (await client.SendAsync(req)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+            }
+
+            using (
+                var bodyThird = new HttpRequestMessage(HttpMethod.Post, "/api/v1/auth/user/refresh")
+            )
+            {
+                bodyThird.Headers.Add("X-Forwarded-For", "198.51.100.96");
+                bodyThird.Content = JsonContent.Create(
+                    new { refreshToken = "never-issued-body-token" }
+                );
+                var resp3 = await client.SendAsync(bodyThird);
+                resp3.StatusCode.Should().Be(HttpStatusCode.TooManyRequests);
+            }
+
+            // Verify rate-admin-after: 2 admin cookie requests early in minute bucket + 3rd throttled ->
+            // advancing clock by 60s MUST immediately allow the untouched admin cookie again.
+            for (var i = 0; i < 2; i++)
+            {
+                using var req = new HttpRequestMessage(
+                    HttpMethod.Post,
+                    "/api/v1/auth/admin/refresh"
+                );
+                req.Headers.Add("X-Forwarded-For", "198.51.100.97");
+                req.Headers.Add("Cookie", "scripe_refresh_token=admin-cookie-window");
+                req.Content = JsonContent.Create(new { });
+                (await client.SendAsync(req)).StatusCode.Should().Be(HttpStatusCode.OK);
+            }
+
+            using (
+                var blocked = new HttpRequestMessage(HttpMethod.Post, "/api/v1/auth/admin/refresh")
+            )
+            {
+                blocked.Headers.Add("X-Forwarded-For", "198.51.100.97");
+                blocked.Headers.Add("Cookie", "scripe_refresh_token=admin-cookie-window");
+                blocked.Content = JsonContent.Create(new { });
+                (await client.SendAsync(blocked))
+                    .StatusCode.Should()
+                    .Be(HttpStatusCode.TooManyRequests);
+            }
+
+            clock.Advance(TimeSpan.FromSeconds(60));
+
+            using (
+                var afterWindow = new HttpRequestMessage(
+                    HttpMethod.Post,
+                    "/api/v1/auth/admin/refresh"
+                )
+            )
+            {
+                afterWindow.Headers.Add("X-Forwarded-For", "198.51.100.97");
+                afterWindow.Headers.Add("Cookie", "scripe_refresh_token=admin-cookie-window");
+                afterWindow.Content = JsonContent.Create(new { });
+                (await client.SendAsync(afterWindow)).StatusCode.Should().Be(HttpStatusCode.OK);
+            }
+        }
+        finally
+        {
+            client.Dispose();
+            await app.DisposeAsync();
+        }
+
+        // Verify RedisRateLimitCounterStore evaluates sorted-set ZREMRANGEBYSCORE/ZCARD Lua for slidingWindow=true
+        var db = Substitute.For<IDatabase>();
+        var mux = Substitute.For<IConnectionMultiplexer>();
+        mux.GetDatabase(Arg.Any<int>(), Arg.Any<object?>()).Returns(db);
+        string? capturedScript = null;
+        RedisKey[]? capturedKeys = null;
+        db.ScriptEvaluateAsync(
+                Arg.Do<string>(s => capturedScript = s),
+                Arg.Do<RedisKey[]?>(k => capturedKeys = k),
+                Arg.Any<RedisValue[]?>(),
+                Arg.Any<CommandFlags>()
+            )
+            .Returns(
+                RedisResult.Create([RedisResult.Create(1L), RedisResult.Create(0L)]),
+                RedisResult.Create([RedisResult.Create(0L), RedisResult.Create(42_000L)])
+            );
+
+        var redisStore = new RedisRateLimitCounterStore(
+            mux,
+            NullLogger<RedisRateLimitCounterStore>.Instance,
+            failClosedOnError: true,
+            timeProvider: clock
+        );
+        var ok = await redisStore.TryAcquireAsync(
+            "token-refresh:tok:1.2.3.4:abc",
+            TimeSpan.FromMinutes(1),
+            2,
+            slidingWindow: true
+        );
+        var limited = await redisStore.TryAcquireAsync(
+            "token-refresh:tok:1.2.3.4:abc",
+            TimeSpan.FromMinutes(1),
+            2,
+            slidingWindow: true
+        );
+
+        ok.IsAcquired.Should().BeTrue();
+        limited.IsAcquired.Should().BeFalse();
+        limited.RetryAfter.Should().Be(TimeSpan.FromSeconds(42));
+        capturedScript.Should().Contain("ZREMRANGEBYSCORE");
+        capturedKeys.Should().ContainSingle(k => k.ToString().StartsWith("rl:sw:"));
+    }
+
+    [Fact]
+    public async Task CookieRefreshRateLimiter_TracksIdleDuration_AndEvictionPreservesDistributedCounters()
+    {
+        var clock = new TestTimeProvider(new DateTimeOffset(2026, 12, 16, 12, 0, 0, TimeSpan.Zero));
+        var store = new InMemoryRateLimitCounterStore(clock);
+
+        var firstPartition = new CookieRefreshRateLimiter(
+            store,
+            "198.51.100.98",
+            "tokhash1",
+            perTokenLimit: 2,
+            natLimit: 10,
+            timeProvider: clock
+        );
+
+        firstPartition.IdleDuration.Should().Be(TimeSpan.Zero);
+        using (var l1 = await firstPartition.AcquireAsync(1))
+        {
+            l1.IsAcquired.Should().BeTrue();
+        }
+
+        clock.Advance(TimeSpan.FromSeconds(25));
+        firstPartition.IdleDuration.Should().Be(TimeSpan.FromSeconds(25));
+
+        using (var l2 = await firstPartition.AcquireAsync(1))
+        {
+            l2.IsAcquired.Should().BeTrue();
+        }
+        firstPartition.IdleDuration.Should().Be(TimeSpan.Zero);
+
+        // Simulate DefaultPartitionedRateLimiter evicting/disposing the idle partition,
+        // then creating a new partition wrapper backed by the same IRateLimitCounterStore.
+        firstPartition.Dispose();
+
+        using var recreatedPartition = new CookieRefreshRateLimiter(
+            store,
+            "198.51.100.98",
+            "tokhash1",
+            perTokenLimit: 2,
+            natLimit: 10,
+            timeProvider: clock
+        );
+        using var thirdAttempt = await recreatedPartition.AcquireAsync(1);
+        thirdAttempt.IsAcquired.Should().BeFalse();
+        thirdAttempt.TryGetMetadata(MetadataName.RetryAfter.Name, out _).Should().BeTrue();
+    }
+
+    private sealed class TestTimeProvider(DateTimeOffset initialUtc) : TimeProvider
+    {
+        private long _utcTicks = initialUtc.UtcTicks;
+
+        public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+
+        public override DateTimeOffset GetUtcNow() =>
+            new(Interlocked.Read(ref _utcTicks), TimeSpan.Zero);
+
+        public override long GetTimestamp() => Interlocked.Read(ref _utcTicks);
+
+        public void Advance(TimeSpan delta) => Interlocked.Add(ref _utcTicks, delta.Ticks);
     }
 }
