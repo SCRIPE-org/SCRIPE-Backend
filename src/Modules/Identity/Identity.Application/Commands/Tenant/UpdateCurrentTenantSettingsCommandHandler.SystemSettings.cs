@@ -48,8 +48,8 @@ public sealed partial class UpdateCurrentTenantSettingsCommandHandler
             );
         }
 
-        var sysSettings =
-            existingSys ?? new Identity.Domain.Entities.SystemSettings { Id = Guid.NewGuid() };
+        var sysSettings = existingSys
+            ?? new Identity.Domain.Entities.SystemSettings { Id = Guid.NewGuid() };
 
         // Map tenant branding fields → system default fields
         if (request.LogoUrl != null)
