@@ -31,6 +31,7 @@ public sealed class FieldValueSnapshotRepository
         }
 
         return await AsQueryableIgnoreFilters()
+            .AsNoTracking()
             .Where(s => s.JobRunId == jobRunId)
             .OrderBy(s => s.Id)
             .ToListAsync(ct);
@@ -47,5 +48,78 @@ public sealed class FieldValueSnapshotRepository
             .OrderBy(s => s.ExpiresAtUtc)
             .Take(take)
             .ToListAsync(ct);
+    }
+
+    public async Task<int> ExpireRunsForFieldIgnoringTenantAsync(
+        Guid fieldDefinitionId,
+        Guid activeJobRunId,
+        DateTime utcNow,
+        CancellationToken ct = default
+    )
+    {
+        var normalizedNow =
+            utcNow.Kind == DateTimeKind.Utc
+                ? utcNow
+                : DateTime.SpecifyKind(utcNow, DateTimeKind.Utc);
+
+        if (Context.Database.IsRelational())
+        {
+            // Conditional set-based update: rows concurrently purged by FieldValueSnapshotPurgeJob
+            // simply match zero rows instead of raising a spurious DbUpdateConcurrencyException,
+            // and CapturedAtUtc <= normalizedNow prevents an older run from expiring a newer run.
+            return await AsQueryableIgnoreFilters()
+                .Where(s =>
+                    s.FieldDefinitionId == fieldDefinitionId
+                    && s.JobRunId != activeJobRunId
+                    && s.CapturedAtUtc <= normalizedNow
+                    && s.ExpiresAtUtc > normalizedNow
+                    && !s.IsDeleted
+                )
+                .ExecuteUpdateAsync(s => s.SetProperty(x => x.ExpiresAtUtc, normalizedNow), ct);
+        }
+
+        var stale = await AsQueryableIgnoreFilters()
+            .Where(s =>
+                s.FieldDefinitionId == fieldDefinitionId
+                && s.JobRunId != activeJobRunId
+                && s.CapturedAtUtc <= normalizedNow
+                && s.ExpiresAtUtc > normalizedNow
+            )
+            .ToListAsync(ct);
+
+        foreach (var snapshot in stale)
+        {
+            snapshot.ExpiresAtUtc = normalizedNow;
+            Update(snapshot);
+        }
+
+        if (stale.Count > 0)
+        {
+            await Context.SaveChangesAsync(ct);
+        }
+
+        return stale.Count;
+    }
+
+    public async Task<bool> HasNewerRunForFieldIgnoringTenantAsync(
+        Guid fieldDefinitionId,
+        Guid jobRunId,
+        DateTime asOfCapturedAtUtc,
+        CancellationToken ct = default
+    )
+    {
+        var normalizedCaptured =
+            asOfCapturedAtUtc.Kind == DateTimeKind.Utc
+                ? asOfCapturedAtUtc
+                : DateTime.SpecifyKind(asOfCapturedAtUtc, DateTimeKind.Utc);
+
+        return await AsNoTrackingIgnoreFilters()
+            .AnyAsync(
+                s =>
+                    s.FieldDefinitionId == fieldDefinitionId
+                    && s.JobRunId != jobRunId
+                    && s.CapturedAtUtc > normalizedCaptured,
+                ct
+            );
     }
 }

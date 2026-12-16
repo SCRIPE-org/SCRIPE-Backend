@@ -222,7 +222,7 @@ public sealed class DeleteCustomFieldCommandHandlerTests
 
         result.IsSuccess.Should().BeTrue();
         _repository.Received(1).Delete(customField);
-        _fieldDefinitions.Received(1).Delete(twin);
+        _fieldDefinitions.Received(1).SoftDeleteWithConcurrencyToken(twin);
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 

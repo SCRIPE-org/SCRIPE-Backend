@@ -1,29 +1,224 @@
-﻿using CustomFields.Domain.Enums;
+﻿using Core.Application.Common;
+using Core.Application.Localization;
+using CustomFields.Domain.Entities;
+using CustomFields.Domain.Enums;
 using Microsoft.Extensions.Logging;
 
 namespace CustomFields.Application.TypeChange;
 
 /// <summary>
-/// Represents the RollbackFieldTypeChangeCommandHandler type.
+/// Post-conversion reconciliation and declared-type reversion helpers for
+/// <see cref="RollbackFieldTypeChangeCommandHandler"/>.
 /// </summary>
 public sealed partial class RollbackFieldTypeChangeCommandHandler
 {
-    /// <summary>
-    /// Moves the field's declared type back to what it was recorded as being before the forward
-    /// change.
-    ///
-    /// <para>
-    /// Refuses when the run's snapshots name more than one field definition. One run changes one
-    /// field, so several definitions in one run means the store is corrupt, and guessing which field to
-    /// revert would be worse than leaving the type alone and saying so.
-    /// </para>
-    /// </summary>
-    private async Task<bool> RevertTypeAsync(
-        IReadOnlyList<Domain.Entities.FieldValueSnapshot> snapshots,
+    private const int ReconciliationBatchSize = 500;
+
+    private static CustomFieldValueType? ResolvePriorType(
+        IReadOnlyList<FieldValuePriorState> priors
+    )
+    {
+        var declared = priors.Select(p => p.PriorValueType).FirstOrDefault(t => t is not null);
+        return declared ?? InferFromColumnFamily(priors);
+    }
+
+    private async Task<(
+        CustomField? Field,
+        FieldDefinition? Twin,
+        FieldVersion? Published,
+        Error? Error
+    )> LoadAndValidateTargetAsync(
+        Guid jobRunId,
+        IReadOnlyList<FieldValueSnapshot> snapshots,
+        IReadOnlyList<Guid> definitionIds,
+        IReadOnlyList<FieldValuePriorState> validPriors,
         CancellationToken ct
     )
     {
-        var definitionIds = snapshots.Select(s => s.FieldDefinitionId).Distinct().ToList();
+        if (definitionIds.Count != 1)
+        {
+            return (
+                null,
+                null,
+                null,
+                Core.Application.Common.Error.NotFound(
+                    ErrorCodes.NotFound,
+                    "No restorable snapshots exist for that run. It may have expired."
+                )
+            );
+        }
+
+        var fieldId = definitionIds[0];
+        var maxCapturedAtUtc = snapshots.Max(s => s.CapturedAtUtc);
+        if (
+            await _snapshots.HasNewerRunForFieldIgnoringTenantAsync(
+                fieldId,
+                jobRunId,
+                maxCapturedAtUtc,
+                ct
+            )
+        )
+        {
+            return (
+                null,
+                null,
+                null,
+                Core.Application.Common.Error.Conflict(
+                    ErrorCodes.OperationConflict,
+                    "A newer field type change has superseded this run; rollback was refused."
+                )
+            );
+        }
+
+        var field = await _fields.GetByIdIgnoringTenantAsync(fieldId, ct);
+        if (field is null || field.TenantId != _currentUser.TenantId)
+        {
+            return (
+                null,
+                null,
+                null,
+                Core.Application.Common.Error.NotFound(
+                    ErrorCodes.NotFound,
+                    "No restorable snapshots exist for that run. It may have expired."
+                )
+            );
+        }
+
+        var targetTypes = validPriors
+            .Where(p => p.TargetValueType.HasValue)
+            .Select(p => p.TargetValueType!.Value)
+            .Distinct()
+            .ToList();
+        if (targetTypes.Count == 1 && field.ValueType != targetTypes[0])
+        {
+            return (
+                null,
+                null,
+                null,
+                Core.Application.Common.Error.Conflict(
+                    ErrorCodes.OperationConflict,
+                    "The field's current type no longer matches this conversion run; rollback was refused."
+                )
+            );
+        }
+
+        FieldDefinition? twin = null;
+        FieldVersion? published = null;
+        var twins = await _definitions.FindAsync(
+            d =>
+                d.EntityTypeKey == field.EntityTypeKey
+                && d.StableKey == field.Key
+                && d.TenantId == field.TenantId,
+            ct
+        );
+        twin = twins.FirstOrDefault();
+        if (twin is not null)
+        {
+            published = (await _versions.GetByDefinitionIdsAsync([twin.Id], ct))
+                .Where(v => v.Status == FieldVersionStatus.Published)
+                .OrderByDescending(v => v.VersionNumber)
+                .FirstOrDefault();
+            if (
+                published is not null
+                && targetTypes.Count == 1
+                && published.ValueType != targetTypes[0]
+            )
+            {
+                return (
+                    null,
+                    null,
+                    null,
+                    Core.Application.Common.Error.Conflict(
+                        ErrorCodes.OperationConflict,
+                        "The field's published version type no longer matches this conversion run; rollback was refused."
+                    )
+                );
+            }
+        }
+
+        return (field, twin, published, null);
+    }
+
+    private async Task<(
+        List<EntityFieldValue> PostConversionRows,
+        Error? Failure
+    )> PreparePostConversionRowsAsync(
+        Guid jobRunId,
+        CustomField? field,
+        CustomFieldValueType? priorType,
+        IReadOnlyList<FieldValueSnapshot> snapshots,
+        CancellationToken ct
+    )
+    {
+        var postConversionRows = new List<EntityFieldValue>();
+        if (field is null || priorType is null)
+        {
+            return (postConversionRows, null);
+        }
+
+        var snapshotValueIds = snapshots.Select(s => s.EntityFieldValueId).ToHashSet();
+        var currentType = field.ValueType;
+
+        for (var skip = 0; ; skip += ReconciliationBatchSize)
+        {
+            var batch = await _values.GetPageByDefinitionIgnoringTenantAsync(
+                field.Id,
+                skip,
+                ReconciliationBatchSize,
+                ct
+            );
+            if (batch.Count == 0)
+            {
+                break;
+            }
+
+            foreach (var row in batch)
+            {
+                if (
+                    snapshotValueIds.Contains(row.Id)
+                    || RollbackValueConversionHelper.IsValueEmpty(row)
+                )
+                {
+                    continue;
+                }
+
+                var outcome = RollbackValueConversionHelper.TryConvertPostConversionValue(
+                    RollbackValueConversionHelper.CloneForDryRun(row),
+                    currentType,
+                    priorType.Value
+                );
+                if (!outcome.Converted)
+                {
+                    return (
+                        [],
+                        Error.Conflict(
+                            ErrorCodes.ValidationFailed,
+                            $"Cannot roll back run {jobRunId}: post-conversion value {row.Id} "
+                                + $"cannot convert back to {priorType}. Nothing has been changed."
+                        )
+                    );
+                }
+
+                postConversionRows.Add(row);
+            }
+
+            if (batch.Count < ReconciliationBatchSize)
+            {
+                break;
+            }
+        }
+
+        return (postConversionRows, null);
+    }
+
+    private bool RevertType(
+        IReadOnlyList<Guid> definitionIds,
+        CustomField? field,
+        FieldDefinition? twin,
+        FieldVersion? published,
+        CustomFieldValueType? resolved
+    )
+    {
         if (definitionIds.Count != 1)
         {
             _logger.LogError(
@@ -33,30 +228,6 @@ public sealed partial class RollbackFieldTypeChangeCommandHandler
             );
             return false;
         }
-
-        var fieldId = definitionIds[0];
-
-        // NOT the FieldVersionId route: every snapshot's prior FieldVersionId points at the version
-        // that was current before the change, but the change command updates that same version row
-        // in place, so re-reading it now would show the NEW type, not the old one. The version is not
-        // a usable source of truth here because it was never left untouched.
-        var priors = snapshots
-            .Select(s => FieldValuePriorState.Deserialize(s.PriorStateJson))
-            .Where(p => p is not null)
-            .Select(p => p!)
-            .ToList();
-
-        // Primary source: the declared type FieldValuePriorState.Capture recorded at the instant
-        // before the forward change touched anything. This is exact -- it distinguishes Percent,
-        // Rating and Number even though all three share ValueNumber, because it was read from the
-        // field itself rather than guessed from a column afterward.
-        var declared = priors.Select(p => p.PriorValueType).FirstOrDefault(t => t is not null);
-
-        // Fallback for a snapshot captured before PriorValueType existed: infer the column family the
-        // stored value populated. Ambiguous by nature (Number/Percent/Rating all share ValueNumber),
-        // but it is what every snapshot could offer before this property existed, and a legacy
-        // snapshot must still roll back rather than hard-fail.
-        var resolved = declared ?? InferFromColumnFamily(priors);
 
         if (resolved is null)
         {
@@ -68,7 +239,6 @@ public sealed partial class RollbackFieldTypeChangeCommandHandler
             return false;
         }
 
-        var field = await _fields.GetByIdAsync(fieldId, ct);
         if (field is null)
         {
             return false;
@@ -77,56 +247,23 @@ public sealed partial class RollbackFieldTypeChangeCommandHandler
         field.ValueType = resolved.Value;
         _fields.Update(field);
 
-        var twins = await _definitions.FindAsync(
-            d => d.EntityTypeKey == field.EntityTypeKey && d.StableKey == field.Key,
-            ct
-        );
-        var twin = twins.FirstOrDefault();
         if (twin is not null)
         {
-            var published = (await _versions.GetByDefinitionIdsAsync([twin.Id], ct))
-                .Where(v => v.Status == FieldVersionStatus.Published)
-                .OrderByDescending(v => v.VersionNumber)
-                .FirstOrDefault();
+            _definitions.AdvanceConcurrencyStamp(twin);
+        }
 
-            if (published is not null)
-            {
-                published.ValueType = resolved.Value;
-                _versions.Update(published);
-            }
+        if (published is not null)
+        {
+            _versions.UpdateValueTypeWithConcurrencyToken(published, resolved.Value);
         }
 
         return true;
     }
 
-    /// <summary>
-    /// The fallback path for a snapshot with no recorded <see cref="FieldValuePriorState.PriorValueType"/>
-    /// -- one written before that property existed. Tries every prior state in the run and uses the
-    /// first that infers to something.
-    /// </summary>
     private static CustomFieldValueType? InferFromColumnFamily(
         IEnumerable<FieldValuePriorState> priors
     ) => priors.Select(InferType).FirstOrDefault(t => t is not null);
 
-    /// <summary>
-    /// Which value type a captured prior state must have belonged to, from the column it populated.
-    /// Only ever consulted as a fallback now -- see <see cref="InferFromColumnFamily"/> -- for a
-    /// snapshot that predates <see cref="FieldValuePriorState.PriorValueType"/>.
-    ///
-    /// <para>
-    /// Ambiguous by nature and honest about it. <c>ValueNumber</c> is shared by Number, Percent and
-    /// Rating, and <c>ValueText</c> by Text and several format-validated types, so this cannot recover
-    /// the exact member in those families — it recovers the column family. Returns null for an empty
-    /// prior state, because a row that held nothing carries no evidence of its own type.
-    /// </para>
-    ///
-    /// <para>
-    /// The consequence is the one this file used to accept unconditionally and now only falls back to:
-    /// for a legacy snapshot with no recorded <c>PriorValueType</c>, a Percent-to-Number rollback would
-    /// still restore the declared type as Number rather than Percent. An operator would have to set
-    /// that back by hand. Every snapshot captured going forward carries the exact answer instead.
-    /// </para>
-    /// </summary>
     private static CustomFieldValueType? InferType(FieldValuePriorState prior)
     {
         if (prior.ValueLongText is not null)

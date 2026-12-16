@@ -20,21 +20,6 @@ public sealed class ModularMonolithArchitectureTests
     private static readonly string BackendRoot = ResolveBackendRoot();
 
     /// <summary>
-    /// Explicitly tracked <c>*.Application.csproj</c> modules that still reference
-    /// <c>Microsoft.EntityFrameworkCore</c> solely for <c>DbUpdateException</c> idempotency-replay
-    /// detection or bounded exception handling pending a dedicated abstraction. New modules MUST
-    /// NOT add Entity Framework Core to their Application layer.
-    /// </summary>
-    private static readonly IReadOnlySet<string> TrackedApplicationEfCoreExceptions =
-        new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-        {
-            "CatalogPricing.Application",
-            "CustomFields.Application",
-            "Entitlements.Application",
-            "Finance.Application",
-        };
-
-    /// <summary>
     /// Explicitly documented infrastructure/streaming API controllers that do not dispatch via
     /// AstraFlow <see cref="ISender"/>. All business controllers MUST dispatch through <see cref="ISender"/>.
     /// </summary>
@@ -45,14 +30,20 @@ public sealed class ModularMonolithArchitectureTests
             "API.Controllers.SystemDiagnosticsController",
         };
 
-    private static readonly HashSet<string> TrackedApplicationAspNetFrameworkExceptions = new(
-        StringComparer.OrdinalIgnoreCase
-    )
-    {
-        "Core.Application",
-        "CRM.Application",
-        "DataTransfer.Application",
-    };
+    /// <summary>
+    /// Module <c>*.Application</c> assemblies that still consume <c>Microsoft.AspNetCore.*</c>
+    /// abstractions transitively through <c>Core.Application</c> (SAML HTTP request/action types
+    /// and guest session HTTP context helpers) outside the <c>SCRIPE-840</c> module-boundary
+    /// remediation scope. All six remediated assemblies (<c>CatalogPricing</c>,
+    /// <c>CustomFields</c>, <c>Entitlements</c>, <c>Finance</c>, <c>CRM</c>, <c>DataTransfer</c>)
+    /// have zero exemptions.
+    /// </summary>
+    private static readonly IReadOnlySet<string> TrackedTransitiveAspNetApplicationAssemblies =
+        new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "Identity.Application",
+            "Venue.Application",
+        };
 
     [Fact]
     public void ModuleProjects_MustHaveZeroCrossModuleProjectReferences()
@@ -295,12 +286,9 @@ public sealed class ModularMonolithArchitectureTests
                     )
                 )
                 {
-                    if (!TrackedApplicationEfCoreExceptions.Contains(projectName))
-                    {
-                        violations.Add(
-                            $"{projectName} has unauthorized EF Core PackageReference '{pkg}' (only tracked DbUpdateException exceptions allowed)"
-                        );
-                    }
+                    violations.Add(
+                        $"{projectName} has forbidden EF Core PackageReference '{pkg}' (move EF Core usage to *.Infrastructure)"
+                    );
                 }
 
                 if (pkg.StartsWith("Microsoft.AspNetCore", StringComparison.OrdinalIgnoreCase))
@@ -313,7 +301,11 @@ public sealed class ModularMonolithArchitectureTests
             {
                 if (
                     fw.StartsWith("Microsoft.AspNetCore", StringComparison.OrdinalIgnoreCase)
-                    && !TrackedApplicationAspNetFrameworkExceptions.Contains(projectName)
+                    && !string.Equals(
+                        projectName,
+                        "Core.Application",
+                        StringComparison.OrdinalIgnoreCase
+                    )
                 )
                 {
                     violations.Add(
@@ -326,7 +318,75 @@ public sealed class ModularMonolithArchitectureTests
         violations
             .Should()
             .BeEmpty(
-                "Application layer must not depend on Infrastructure, ASP.NET Core, or unapproved EF Core packages. Violations: "
+                "Application layer must not depend on Infrastructure, ASP.NET Core, or EF Core packages. Violations: "
+                    + string.Join("; ", violations)
+            );
+    }
+
+    [Fact]
+    public void ApplicationAssemblies_MustNotReferenceEfCoreOrUnexpectedAspNetCore()
+    {
+        var moduleAppCsprojNames = Directory
+            .EnumerateFiles(
+                Path.Combine(BackendRoot, "src", "Modules"),
+                "*.Application.csproj",
+                SearchOption.AllDirectories
+            )
+            .Select(Path.GetFileNameWithoutExtension)
+            .OrderBy(n => n, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        moduleAppCsprojNames.Should().NotBeEmpty();
+
+        var appAssemblies = LoadApplicationAssemblies()
+            .ToDictionary(a => a.GetName().Name!, a => a, StringComparer.OrdinalIgnoreCase);
+
+        var violations = new List<string>();
+        foreach (var moduleAppName in moduleAppCsprojNames)
+        {
+            if (!appAssemblies.TryGetValue(moduleAppName!, out var assembly))
+            {
+                violations.Add($"{moduleAppName} assembly was not found in test output directory");
+                continue;
+            }
+
+            var referencedNames = assembly
+                .GetReferencedAssemblies()
+                .Select(a => a.Name!)
+                .Where(n => !string.IsNullOrWhiteSpace(n))
+                .ToList();
+
+            foreach (
+                var efRef in referencedNames.Where(n =>
+                    n.Equals("Microsoft.EntityFrameworkCore", StringComparison.OrdinalIgnoreCase)
+                    || n.StartsWith(
+                        "Microsoft.EntityFrameworkCore.",
+                        StringComparison.OrdinalIgnoreCase
+                    )
+                )
+            )
+            {
+                violations.Add($"{moduleAppName} references EF Core assembly '{efRef}'");
+            }
+
+            if (!TrackedTransitiveAspNetApplicationAssemblies.Contains(moduleAppName!))
+            {
+                foreach (
+                    var aspRef in referencedNames.Where(n =>
+                        n.Equals("Microsoft.AspNetCore", StringComparison.OrdinalIgnoreCase)
+                        || n.StartsWith("Microsoft.AspNetCore.", StringComparison.OrdinalIgnoreCase)
+                    )
+                )
+                {
+                    violations.Add($"{moduleAppName} references ASP.NET Core assembly '{aspRef}'");
+                }
+            }
+        }
+
+        violations
+            .Should()
+            .BeEmpty(
+                "compiled module *.Application assemblies must not reference EF Core or unapproved ASP.NET Core assemblies. Violations: "
                     + string.Join("; ", violations)
             );
     }

@@ -2,10 +2,11 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Core.Application.RowLevelSecurity;
+using Core.Domain.RowLevelSecurity;
 using CustomFields.Application.Abstractions;
 using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -112,6 +113,7 @@ public sealed partial class MoveDateValuesToDateOnlyCommandHandler
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly ILogger<MoveDateValuesToDateOnlyCommandHandler> _logger;
     private readonly ILocalizer _l;
+    private readonly IRlsElevationScope? _rlsElevation;
 
     public MoveDateValuesToDateOnlyCommandHandler(
         ICustomFieldRepository customFields,
@@ -119,7 +121,8 @@ public sealed partial class MoveDateValuesToDateOnlyCommandHandler
         ICurrentUser currentUser,
         IServiceScopeFactory scopeFactory,
         ILogger<MoveDateValuesToDateOnlyCommandHandler> logger,
-        ILocalizer localizer
+        ILocalizer localizer,
+        IRlsElevationScope? rlsElevation = null
     )
     {
         _customFields = customFields;
@@ -128,6 +131,7 @@ public sealed partial class MoveDateValuesToDateOnlyCommandHandler
         _scopeFactory = scopeFactory;
         _logger = logger;
         _l = localizer;
+        _rlsElevation = rlsElevation;
     }
 
     public async Task<Result<MoveDateValuesToDateOnlyResult>> Handle(
@@ -151,6 +155,11 @@ public sealed partial class MoveDateValuesToDateOnlyCommandHandler
                 _l["customFields.backfill.forbiddenNotSuperAdmin"]
             );
         }
+
+        using var rlsScope = _rlsElevation?.Begin(
+            RlsElevationReason.PlatformCrossTenant,
+            "CustomFields.MoveDateValuesToDateOnly"
+        );
 
         // Small, bounded reference-data reads (definition/version COUNT, not
         // value ROW count) -- safe to load in full up front, same convention

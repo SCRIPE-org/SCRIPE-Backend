@@ -303,12 +303,14 @@ public sealed class CalculatePriceQuoteCommandHandlerTests
         var winner = ExistingQuote();
         winner.Quantity = 3;
         var reads = 0;
+        var writeConflict = new DbUpdateException("Synthetic unique-key race.");
         _quotes
             .GetByCalculationIdempotencyKeyAsync("quote-key", Arg.Any<CancellationToken>())
             .Returns(_ => Task.FromResult(++reads == 1 ? null : winner));
+        _unitOfWork.IsWriteConflict(writeConflict).Returns(true);
         _unitOfWork
             .SaveChangesAsync(Arg.Any<CancellationToken>())
-            .Returns(Task.FromException<int>(new DbUpdateException("Synthetic unique-key race.")));
+            .Returns(Task.FromException<int>(writeConflict));
 
         var result = await _handler.Handle(Command(), CancellationToken.None);
 
@@ -323,6 +325,7 @@ public sealed class CalculatePriceQuoteCommandHandlerTests
     public async Task Handle_WhenSaveFailsWithoutAReplayWinner_PropagatesDatabaseFailure()
     {
         var exception = new DbUpdateException("Synthetic unrelated database failure.");
+        _unitOfWork.IsWriteConflict(exception).Returns(true);
         _unitOfWork
             .SaveChangesAsync(Arg.Any<CancellationToken>())
             .Returns(Task.FromException<int>(exception));
@@ -332,6 +335,25 @@ public sealed class CalculatePriceQuoteCommandHandlerTests
         );
 
         actual.Should().BeSameAs(exception);
+    }
+
+    [Fact]
+    public async Task Handle_WhenSaveThrowsNonWriteConflictException_PropagatesWithoutReplayLookup()
+    {
+        var exception = new InvalidOperationException("Unexpected non-conflict failure.");
+        _unitOfWork.IsWriteConflict(exception).Returns(false);
+        _unitOfWork
+            .SaveChangesAsync(Arg.Any<CancellationToken>())
+            .Returns(Task.FromException<int>(exception));
+
+        var actual = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            _handler.Handle(Command(), CancellationToken.None)
+        );
+
+        actual.Should().BeSameAs(exception);
+        await _quotes
+            .Received(1)
+            .GetByCalculationIdempotencyKeyAsync("quote-key", Arg.Any<CancellationToken>());
     }
 
     private PriceQuote ExistingQuote() =>

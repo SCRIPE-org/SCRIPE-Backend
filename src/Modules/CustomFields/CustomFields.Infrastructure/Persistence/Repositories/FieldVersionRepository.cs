@@ -1,5 +1,6 @@
 using Core.Infrastructure.Persistence;
 using CustomFields.Domain.Entities;
+using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
 using CustomFields.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -36,5 +37,24 @@ public class FieldVersionRepository : Repository<FieldVersion, Guid>, IFieldVers
             .Where(v => v.FieldDefinitionId == fieldDefinitionId)
             .Select(v => v.Id)
             .ToListAsync(ct);
+    }
+
+    public void UpdateValueTypeWithConcurrencyToken(
+        FieldVersion version,
+        CustomFieldValueType newValueType
+    )
+    {
+        var entry = Context.Entry(version);
+        if (entry.State == EntityState.Detached)
+        {
+            var expectedStamp = version.ConcurrencyStamp;
+            DbSet.Attach(version);
+            entry.Property(v => v.ConcurrencyStamp).OriginalValue = expectedStamp;
+        }
+
+        version.ValueType = newValueType;
+        version.ConcurrencyStamp = Guid.NewGuid();
+        entry.Property(v => v.ValueType).IsModified = true;
+        entry.Property(v => v.ConcurrencyStamp).IsModified = true;
     }
 }

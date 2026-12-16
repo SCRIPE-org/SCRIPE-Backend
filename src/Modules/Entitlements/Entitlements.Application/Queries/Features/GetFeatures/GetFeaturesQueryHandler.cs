@@ -1,4 +1,3 @@
-using AstraFlow.Mapper;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
@@ -6,7 +5,6 @@ using Entitlements.Application.DTOs;
 using Entitlements.Application.Projections;
 using Entitlements.Application.Queries.Features.GetFeatures;
 using Entitlements.Domain.Interfaces;
-using Microsoft.EntityFrameworkCore;
 
 namespace Entitlements.Application.Queries.Features.GetFeatures;
 
@@ -37,25 +35,13 @@ public sealed class GetFeaturesQueryHandler
         CancellationToken ct
     )
     {
-        var query = _repository.AsNoTracking().Where(f => !f.IsDeleted);
-
-        if (!string.IsNullOrWhiteSpace(request.Search))
-        {
-            var s = $"%{request.Search}%";
-            query = query.Where(f =>
-                EF.Functions.Like(f.Name, s) || EF.Functions.Like(f.DisplayNameEn, s)
-            );
-        }
-
-        var totalCount = await query.CountAsync(ct);
-
-        var items = await query
-            .OrderBy(f => f.SortOrder)
-            .ThenBy(f => f.Name)
-            .Skip((request.Page - 1) * request.PageSize)
-            .Take(request.PageSize)
-            .ProjectWith(_projection)
-            .ToListAsync(ct);
+        var (items, totalCount) = await _repository.GetProjectedPagedAsync(
+            request.Page,
+            request.PageSize,
+            request.Search,
+            _projection.Expression,
+            ct
+        );
 
         // Encrypt IDs post-materialization (projections select raw GUIDs from database)
         var encryptedItems = items

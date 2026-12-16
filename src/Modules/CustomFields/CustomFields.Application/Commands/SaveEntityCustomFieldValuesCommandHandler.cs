@@ -7,7 +7,6 @@ using CustomFields.Application.ValueTypes;
 using CustomFields.Application.VisibilityRules;
 using CustomFields.Domain.Entities;
 using CustomFields.Domain.Interfaces;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
 namespace CustomFields.Application.Commands;
@@ -147,20 +146,7 @@ public sealed partial class SaveEntityCustomFieldValuesCommandHandler
         {
             await _unitOfWork.SaveChangesAsync(ct);
         }
-        catch (DbUpdateException dbEx)
-            when (dbEx.InnerException?.Message.Contains(
-                    "UNIQUE",
-                    StringComparison.OrdinalIgnoreCase
-                ) == true
-                || dbEx.InnerException?.Message.Contains(
-                    "duplicate",
-                    StringComparison.OrdinalIgnoreCase
-                ) == true
-                || dbEx.InnerException?.Message.Contains(
-                    "unique constraint",
-                    StringComparison.OrdinalIgnoreCase
-                ) == true
-            )
+        catch (Exception dbEx) when (_unitOfWork.IsUniqueConstraintViolation(dbEx))
         {
             _logger.LogWarning(
                 dbEx,

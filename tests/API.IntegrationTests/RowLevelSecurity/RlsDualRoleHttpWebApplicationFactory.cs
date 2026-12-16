@@ -99,27 +99,30 @@ public sealed class RlsDualRoleHttpWebApplicationFactory : TestWebApplicationFac
                 return _cachedSuperAdminSession;
             }
 
-            using var loginReq = new HttpRequestMessage(
-                HttpMethod.Post,
-                "/api/v1/auth/admin/login"
-            );
-            AddMutationSecurityHeaders(loginReq);
-            loginReq.Content = JsonContent.Create(
-                new AdminLoginRequest(
-                    Identifier: "superadmin",
-                    Password: _superAdminPassword,
-                    TenantId: null,
-                    DeviceInfo: "rls-e2e-suite",
-                    IsPlatformAdmin: true
-                )
-            );
-            var loginResp = await ApiClient.SendAsync(loginReq, ct);
+            const string rotatedPassword = "RlsE2e!StrongPass#2026";
+            var loginResp = await SendSuperAdminLoginAsync(ApiClient, _superAdminPassword, ct);
+            if (
+                loginResp.StatusCode == System.Net.HttpStatusCode.Unauthorized
+                && !string.Equals(_superAdminPassword, rotatedPassword, StringComparison.Ordinal)
+            )
+            {
+                // Another IClassFixture<RlsDualRoleHttpWebApplicationFactory> class in the same
+                // database collection may already have rotated the seeded superadmin password.
+                loginResp.Dispose();
+                loginResp = await SendSuperAdminLoginAsync(ApiClient, rotatedPassword, ct);
+                if (loginResp.IsSuccessStatusCode)
+                {
+                    _superAdminPassword = rotatedPassword;
+                }
+            }
+
             loginResp.EnsureSuccessStatusCode();
             var loginCookie = ExtractRefreshTokenCookiePair(loginResp);
             if (loginCookie is not null)
                 RefreshCookieName = loginCookie.Value.Name;
-            var token =
-                await loginResp.Content.ReadFromJsonAsync<TokenResponse>(cancellationToken: ct)
+            var token = await loginResp.Content.ReadFromJsonAsync<TokenResponse>(
+                cancellationToken: ct
+            )
                 ?? throw new InvalidOperationException(
                     "SuperAdmin login returned empty TokenResponse."
                 );
@@ -128,7 +131,6 @@ public sealed class RlsDualRoleHttpWebApplicationFactory : TestWebApplicationFac
 
             if (token.MustChangePassword)
             {
-                const string rotatedPassword = "RlsE2e!StrongPass#2026";
                 using var req = new HttpRequestMessage(
                     HttpMethod.Post,
                     "/api/v1/auth/admin/force-change-password"
@@ -158,8 +160,9 @@ public sealed class RlsDualRoleHttpWebApplicationFactory : TestWebApplicationFac
                     );
 
                 var rotatedCookie = ExtractRefreshTokenCookiePair(changeResp);
-                token =
-                    await changeResp.Content.ReadFromJsonAsync<TokenResponse>(cancellationToken: ct)
+                token = await changeResp.Content.ReadFromJsonAsync<TokenResponse>(
+                    cancellationToken: ct
+                )
                     ?? throw new InvalidOperationException(
                         "ForceChangePassword returned empty TokenResponse."
                     );
@@ -178,6 +181,26 @@ public sealed class RlsDualRoleHttpWebApplicationFactory : TestWebApplicationFac
         {
             _authLock.Release();
         }
+    }
+
+    private static async Task<HttpResponseMessage> SendSuperAdminLoginAsync(
+        HttpClient client,
+        string password,
+        CancellationToken ct
+    )
+    {
+        using var loginReq = new HttpRequestMessage(HttpMethod.Post, "/api/v1/auth/admin/login");
+        AddMutationSecurityHeaders(loginReq);
+        loginReq.Content = JsonContent.Create(
+            new AdminLoginRequest(
+                Identifier: "superadmin",
+                Password: password,
+                TenantId: null,
+                DeviceInfo: "rls-e2e-suite",
+                IsPlatformAdmin: true
+            )
+        );
+        return await client.SendAsync(loginReq, ct);
     }
 
     public static string? ExtractRefreshTokenCookie(HttpResponseMessage response) =>
@@ -227,12 +250,11 @@ public sealed class RlsDualRoleHttpWebApplicationFactory : TestWebApplicationFac
                 )
         )
             return;
-        var grantorId =
-            await idMig
-                .Admins.IgnoreQueryFilters()
-                .Where(a => !a.IsDeleted && a.TenantId == tenantId)
-                .Select(a => (Guid?)a.Id)
-                .FirstOrDefaultAsync()
+        var grantorId = await idMig
+            .Admins.IgnoreQueryFilters()
+            .Where(a => !a.IsDeleted && a.TenantId == tenantId)
+            .Select(a => (Guid?)a.Id)
+            .FirstOrDefaultAsync()
             ?? superAdminId;
         idMig.OperationalScopeGrants.Add(
             new OperationalScopeGrant

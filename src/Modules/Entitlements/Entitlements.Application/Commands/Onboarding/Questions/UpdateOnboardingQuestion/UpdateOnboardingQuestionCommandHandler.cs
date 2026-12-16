@@ -5,7 +5,6 @@ using Core.Application.Localization;
 using Entitlements.Application.Abstractions;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
-using Microsoft.EntityFrameworkCore;
 
 namespace Entitlements.Application.Commands.Onboarding.Questions.UpdateOnboardingQuestion;
 
@@ -47,10 +46,7 @@ public sealed class UpdateOnboardingQuestionCommandHandler
         var id = decryptedId.Value;
 
         // 2. Load entity with options
-        var entity = await _questionRepo
-            .AsQueryable()
-            .Include(q => q.Options)
-            .FirstOrDefaultAsync(q => q.Id == id && !q.IsDeleted, ct);
+        var entity = await _questionRepo.GetWithOptionsTrackedAsync(id, ct);
 
         if (entity is null)
         {

@@ -24,6 +24,16 @@ public interface IRecommendationRuleRepository : IRepository<RecommendationRule,
         CancellationToken ct = default
     );
 
+    /// <summary>Get a paginated list of recommendation rules for admin management ordered by ascending priority, including inactive rules.</summary>
+    Task<(IReadOnlyList<RecommendationRule> Items, int TotalCount)> GetAdminPagedAsync(
+        int page,
+        int pageSize,
+        string? search = null,
+        Guid? categoryId = null,
+        bool? isSystem = null,
+        CancellationToken ct = default
+    );
+
     /// <summary>Check if a rule with the given name already exists. Supply excludeId to allow the owning rule through on edit.</summary>
     Task<bool> NameExistsAsync(string name, Guid? excludeId = null, CancellationToken ct = default);
 }

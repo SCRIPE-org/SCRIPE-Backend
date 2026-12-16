@@ -7,7 +7,6 @@ using CatalogPricing.Domain.Interfaces;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -207,7 +206,7 @@ public sealed partial class OverridePriceQuoteCommandHandler
         {
             await _unitOfWork.SaveChangesAsync(ct);
         }
-        catch (DbUpdateException)
+        catch (Exception ex) when (_unitOfWork.IsWriteConflict(ex))
         {
             var concurrentReplay = await _overrides.GetByIdempotencyKeyAsync(idempotencyKey, ct);
             if (

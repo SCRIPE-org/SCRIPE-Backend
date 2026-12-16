@@ -4,7 +4,6 @@ using Core.Domain.Enums;
 using Finance.Application.Abstractions;
 using Finance.Domain.Entities;
 using Finance.Domain.Interfaces;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
 namespace Finance.Application.Commands;
@@ -25,8 +24,8 @@ public sealed partial class IssueCustomerInvoiceCommandHandler
     )
     {
         var normalizedKey = FinanceHandlerSupport.NormalizeOptional(request.IdempotencyKey, 120);
-        var effectiveSourceReference = normalizedKey
-            ?? FinanceHandlerSupport.NormalizeOptional(request.SourceReference, 200);
+        var effectiveSourceReference =
+            normalizedKey ?? FinanceHandlerSupport.NormalizeOptional(request.SourceReference, 200);
 
         if (normalizedKey is not null)
         {
@@ -121,7 +120,7 @@ public sealed partial class IssueCustomerInvoiceCommandHandler
         {
             await _unitOfWork.SaveChangesAsync(ct);
         }
-        catch (DbUpdateException ex)
+        catch (Exception ex)
             when (_unitOfWork.IsUniqueConstraintViolation(
                     ex,
                     FinanceUniqueConstraint.CustomerInvoiceNumber
@@ -130,7 +129,7 @@ public sealed partial class IssueCustomerInvoiceCommandHandler
         {
             return Error.Conflict(ErrorCodes.AlreadyExists, _l["finance.invoiceNumberConflict"]);
         }
-        catch (DbUpdateException ex)
+        catch (Exception ex)
             when (_unitOfWork.IsUniqueConstraintViolation(
                     ex,
                     FinanceUniqueConstraint.CustomerInvoiceReservation

@@ -39,4 +39,18 @@ public interface IFieldValueSnapshotRepository : IRepository<FieldValueSnapshot,
         int take,
         CancellationToken ct = default
     );
+
+    Task<int> ExpireRunsForFieldIgnoringTenantAsync(
+        Guid fieldDefinitionId,
+        Guid activeJobRunId,
+        DateTime utcNow,
+        CancellationToken ct = default
+    );
+
+    Task<bool> HasNewerRunForFieldIgnoringTenantAsync(
+        Guid fieldDefinitionId,
+        Guid jobRunId,
+        DateTime asOfCapturedAtUtc,
+        CancellationToken ct = default
+    );
 }

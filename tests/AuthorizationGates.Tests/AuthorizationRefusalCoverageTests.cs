@@ -680,6 +680,10 @@ public sealed class AuthorizationRefusalCoverageTests
             "IsSuperAdmin decides whether platform-owned fields appear in the usage report.",
         [typeof(CustomFields.Application.Queries.GetTenantEncryptionStatusQueryHandler)] =
             "IsSuperAdmin determines whether Platform Master Keyring status is returned when tenant context is null.",
+        [typeof(CustomFields.Application.Commands.CreateFieldVisibilityRuleCommandHandler)] =
+            "IsSystemProtectedAdmin and IsSuperAdmin check only whether a null-tenant caller owns "
+            + "the target FieldDefinition twin under platform RLS scope before advancing its concurrency "
+            + "stamp; tenant callers creating rules on global fields skip the platform twin write.",
         [typeof(CustomFields.Application.Commands.ImportSchemaBundleCommandHandler)] =
             "IsSuperAdmin decides whether a Global field group, or a Global field within it, may be "
             + "created from the imported bundle. Covered by "

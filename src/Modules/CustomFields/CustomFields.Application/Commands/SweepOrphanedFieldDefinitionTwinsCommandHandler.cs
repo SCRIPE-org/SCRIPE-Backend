@@ -2,6 +2,8 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Core.Application.RowLevelSecurity;
+using Core.Domain.RowLevelSecurity;
 using CustomFields.Application.Abstractions;
 using CustomFields.Domain.Interfaces;
 
@@ -22,13 +24,15 @@ public sealed class SweepOrphanedFieldDefinitionTwinsCommandHandler
     private readonly ICustomFieldsUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
+    private readonly IRlsElevationScope? _rlsElevation;
 
     public SweepOrphanedFieldDefinitionTwinsCommandHandler(
         ICustomFieldRepository customFields,
         IFieldDefinitionRepository fieldDefinitions,
         ICustomFieldsUnitOfWork unitOfWork,
         ICurrentUser currentUser,
-        ILocalizer localizer
+        ILocalizer localizer,
+        IRlsElevationScope? rlsElevation = null
     )
     {
         _customFields = customFields;
@@ -36,6 +40,7 @@ public sealed class SweepOrphanedFieldDefinitionTwinsCommandHandler
         _unitOfWork = unitOfWork;
         _currentUser = currentUser;
         _l = localizer;
+        _rlsElevation = rlsElevation;
     }
 
     public async Task<Result<OrphanSweepResult>> Handle(
@@ -60,6 +65,11 @@ public sealed class SweepOrphanedFieldDefinitionTwinsCommandHandler
             );
         }
 
+        using var rlsScope = _rlsElevation?.Begin(
+            RlsElevationReason.PlatformCrossTenant,
+            "CustomFields.SweepOrphanedFieldDefinitionTwins"
+        );
+
         var deletedSourceIds = (
             await _customFields.GetAllDeletedIdsIgnoringTenantAsync(ct)
         ).ToHashSet();
@@ -76,11 +86,10 @@ public sealed class SweepOrphanedFieldDefinitionTwinsCommandHandler
 
         foreach (var twin in twins)
         {
-            // Same Repository.Delete -> ISoftDeletable conversion
-            // DeleteCustomFieldCommandHandler already relies on
-            // (BaseDbContext.HandleAuditableEntities turns the Deleted state
-            // into Modified + IsDeleted=true) -- never a physical row removal.
-            _fieldDefinitions.Delete(twin);
+            // Rotate ConcurrencyStamp while soft-deleting so any concurrent metadata repair
+            // holding the stale pre-delete snapshot hits DbUpdateConcurrencyException instead of
+            // reviving the deleted twin.
+            _fieldDefinitions.SoftDeleteWithConcurrencyToken(twin);
         }
 
         await _unitOfWork.SaveChangesAsync(ct);

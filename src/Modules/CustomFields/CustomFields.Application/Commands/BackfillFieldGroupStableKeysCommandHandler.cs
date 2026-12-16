@@ -2,6 +2,8 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Core.Application.RowLevelSecurity;
+using Core.Domain.RowLevelSecurity;
 using CustomFields.Application.Abstractions;
 using CustomFields.Application.Helpers;
 using CustomFields.Domain.Interfaces;
@@ -36,18 +38,21 @@ public sealed class BackfillFieldGroupStableKeysCommandHandler
     private readonly ICustomFieldsUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
+    private readonly IRlsElevationScope? _rlsElevation;
 
     public BackfillFieldGroupStableKeysCommandHandler(
         IFieldGroupRepository fieldGroups,
         ICustomFieldsUnitOfWork unitOfWork,
         ICurrentUser currentUser,
-        ILocalizer localizer
+        ILocalizer localizer,
+        IRlsElevationScope? rlsElevation = null
     )
     {
         _fieldGroups = fieldGroups;
         _unitOfWork = unitOfWork;
         _currentUser = currentUser;
         _l = localizer;
+        _rlsElevation = rlsElevation;
     }
 
     public async Task<Result<FieldGroupStableKeyBackfillResult>> Handle(
@@ -71,6 +76,11 @@ public sealed class BackfillFieldGroupStableKeysCommandHandler
                 _l["customFields.backfill.forbiddenNotSuperAdmin"]
             );
         }
+
+        using var rlsScope = _rlsElevation?.Begin(
+            RlsElevationReason.PlatformCrossTenant,
+            "CustomFields.BackfillFieldGroupStableKeys"
+        );
 
         // Ordered (CreatedAt, Id) by the repository, which is what makes the suffixes below stable
         // across runs and across environments.

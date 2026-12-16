@@ -78,6 +78,16 @@ public class ChangeFieldTypeCommandHandlerTests
         public void Dispose() { }
 
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+
+        public bool IsUniqueConstraintViolation(Exception exception) =>
+            new CustomFields.Infrastructure.Persistence.CustomFieldsUnitOfWork(
+                db
+            ).IsUniqueConstraintViolation(exception);
+
+        public bool IsConcurrencyConflict(Exception exception) =>
+            new CustomFields.Infrastructure.Persistence.CustomFieldsUnitOfWork(
+                db
+            ).IsConcurrencyConflict(exception);
     }
 
     private ChangeFieldTypeCommandHandler Handler() =>
@@ -105,7 +115,8 @@ public class ChangeFieldTypeCommandHandlerTests
             new FieldVersionRepository(_db),
             new RealUnitOfWork(_db),
             _currentUser,
-            NullLogger<RollbackFieldTypeChangeCommandHandler>.Instance
+            NullLogger<RollbackFieldTypeChangeCommandHandler>.Instance,
+            clock: _clock
         );
 
     private void SeedField(CustomFieldValueType type)

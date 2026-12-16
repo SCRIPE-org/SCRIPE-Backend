@@ -3,7 +3,6 @@ using CatalogPricing.Domain.Entities;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
 namespace CatalogPricing.Application.Commands;
@@ -176,14 +175,14 @@ public sealed partial class ConfigureResourceRentalPriceCommandHandler
         {
             await _unitOfWork.SaveChangesAsync(ct);
         }
-        catch (DbUpdateConcurrencyException)
+        catch (Exception ex) when (_unitOfWork.IsConcurrencyConflict(ex))
         {
             return Error.Conflict(
                 ErrorCodes.ConcurrencyConflict,
                 _l["pricing.configurationConcurrent"]
             );
         }
-        catch (DbUpdateException)
+        catch (Exception ex) when (_unitOfWork.IsWriteConflict(ex))
         {
             var concurrentReplay = await _priceBookVersions.GetByConfigurationIdempotencyKeyAsync(
                 idempotencyKey,

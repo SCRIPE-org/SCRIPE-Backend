@@ -42,4 +42,15 @@ public interface IFieldOptionRepository : IRepository<FieldOption, Guid>
         IReadOnlyCollection<Guid> fieldVersionIds,
         CancellationToken ct = default
     );
+
+    /// <summary>
+    /// Loads a capped no-tracking batch of live <see cref="FieldOption"/> rows belonging to
+    /// <paramref name="tenantId"/> or platform-global (<c>null</c> tenant) for reconciliation
+    /// fallback when no field versions are present.
+    /// </summary>
+    Task<IReadOnlyList<FieldOption>> GetForReconciliationByTenantIgnoringFilterAsync(
+        Guid tenantId,
+        int maxRows,
+        CancellationToken ct = default
+    );
 }

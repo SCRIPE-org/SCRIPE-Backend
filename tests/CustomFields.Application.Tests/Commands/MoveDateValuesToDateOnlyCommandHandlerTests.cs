@@ -2,6 +2,8 @@ using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Core.Domain.RowLevelSecurity;
+using Core.Infrastructure.RowLevelSecurity;
 using CustomFields.Application.Abstractions;
 using CustomFields.Application.Commands;
 using CustomFields.Domain.Entities;
@@ -15,13 +17,9 @@ using NSubstitute.ExceptionExtensions;
 namespace CustomFields.Application.Tests.Commands;
 
 /// <summary>
-/// Wave 3.1 Task 6 (ruling R6). Reuses TestAsyncEnumerable/TestAsyncQueryProvider
-/// from BackfillEntityFieldValuesCommandHandlerTests.cs (same namespace, same
-/// project) -- MoveDateValuesToDateOnlyCommandHandler's per-batch queries chain
-/// Where/OrderBy/Take onto AsQueryableIgnoreFilters(), which those helpers
-/// support via EnumerableQuery's own expression-tree evaluation (LINQ-to-Objects),
-/// the same mechanism that already lets a bare ToListAsync() work in the
-/// Backfill/Repair tests.
+/// Bounded-batch date migration command tests. Simulates repository paging and
+/// <c>excludedIds</c> filtering in memory while dedicated SQLite repository tests
+/// verify the EF Core <c>AsQueryableIgnoreFilters</c> query behavior directly.
 /// </summary>
 public sealed class MoveDateValuesToDateOnlyCommandHandlerTests
 {
@@ -51,13 +49,17 @@ public sealed class MoveDateValuesToDateOnlyCommandHandlerTests
     public MoveDateValuesToDateOnlyCommandHandlerTests()
     {
         var services = new ServiceCollection();
-        services.AddScoped<ICustomFieldValueRepository>(_ => _customFieldValues);
-        services.AddScoped<IEntityFieldValueRepository>(_ => _entityFieldValues);
-        services.AddScoped<ICustomFieldsUnitOfWork>(_ =>
+        services.AddScoped<ICustomFieldValueRepository>(_ =>
         {
             _scopesCreated++;
-            return _unitOfWork;
+            return _customFieldValues;
         });
+        services.AddScoped<IEntityFieldValueRepository>(_ =>
+        {
+            _scopesCreated++;
+            return _entityFieldValues;
+        });
+        services.AddScoped<ICustomFieldsUnitOfWork>(_ => _unitOfWork);
         var provider = services.BuildServiceProvider();
 
         _handler = new MoveDateValuesToDateOnlyCommandHandler(
@@ -84,13 +86,123 @@ public sealed class MoveDateValuesToDateOnlyCommandHandlerTests
                 Arg.Any<CancellationToken>()
             )
             .Returns(new List<FieldVersion>());
-        _customFieldValues
-            .AsQueryableIgnoreFilters()
-            .Returns(_ => new TestAsyncEnumerable<CustomFieldValue>(new List<CustomFieldValue>()));
-        _entityFieldValues
-            .AsQueryableIgnoreFilters()
-            .Returns(_ => new TestAsyncEnumerable<EntityFieldValue>(new List<EntityFieldValue>()));
+        SetupCustomFieldValueStore(Array.Empty<CustomFieldValue>());
+        SetupEntityFieldValueStore(Array.Empty<EntityFieldValue>());
         _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(0));
+    }
+
+    private void SetupCustomFieldValueStore(IReadOnlyList<CustomFieldValue> rows)
+    {
+        _customFieldValues
+            .GetDateValueBatchForMigrationIgnoringTenantAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<int>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(call =>
+            {
+                var defIds = call.ArgAt<IReadOnlyCollection<Guid>>(0);
+                var excluded = call.ArgAt<IReadOnlyCollection<Guid>>(1);
+                var batchSize = call.ArgAt<int>(2);
+                return rows.Where(v =>
+                        defIds.Contains(v.CustomFieldId)
+                        && v.ValueDate != null
+                        && v.ValueDateOnly == null
+                        && !excluded.Contains(v.Id)
+                    )
+                    .OrderBy(v => v.Id)
+                    .Take(batchSize)
+                    .ToList();
+            });
+
+        _customFieldValues
+            .StampDateOnlyConditionallyAsync(
+                Arg.Any<IReadOnlyList<DateValueStampCandidate>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(call =>
+            {
+                var candidates = call.ArgAt<IReadOnlyList<DateValueStampCandidate>>(0);
+                var moved = 0;
+                var skipped = new List<Guid>();
+                foreach (var candidate in candidates)
+                {
+                    var row = rows.FirstOrDefault(r =>
+                        r.Id == candidate.RowId
+                        && !r.IsDeleted
+                        && r.ValueDate == candidate.ExpectedValueDateUtc
+                        && r.ValueDateOnly == null
+                    );
+                    if (row is null)
+                    {
+                        skipped.Add(candidate.RowId);
+                        continue;
+                    }
+
+                    row.ValueDateOnly = candidate.NewValueDateOnly;
+                    moved++;
+                }
+
+                return Task.FromResult(new DateValueStampBatchResult(moved, skipped));
+            });
+    }
+
+    private void SetupEntityFieldValueStore(IReadOnlyList<EntityFieldValue> rows)
+    {
+        _entityFieldValues
+            .GetDateValueBatchForMigrationIgnoringTenantAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<int>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(call =>
+            {
+                var versionIds = call.ArgAt<IReadOnlyCollection<Guid>>(0);
+                var excluded = call.ArgAt<IReadOnlyCollection<Guid>>(1);
+                var batchSize = call.ArgAt<int>(2);
+                return rows.Where(v =>
+                        versionIds.Contains(v.FieldVersionId)
+                        && v.ValueDate != null
+                        && v.ValueDateOnly == null
+                        && !excluded.Contains(v.Id)
+                    )
+                    .OrderBy(v => v.Id)
+                    .Take(batchSize)
+                    .ToList();
+            });
+
+        _entityFieldValues
+            .StampDateOnlyConditionallyAsync(
+                Arg.Any<IReadOnlyList<DateValueStampCandidate>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(call =>
+            {
+                var candidates = call.ArgAt<IReadOnlyList<DateValueStampCandidate>>(0);
+                var moved = 0;
+                var skipped = new List<Guid>();
+                foreach (var candidate in candidates)
+                {
+                    var row = rows.FirstOrDefault(r =>
+                        r.Id == candidate.RowId
+                        && !r.IsDeleted
+                        && r.ValueDate == candidate.ExpectedValueDateUtc
+                        && r.ValueDateOnly == null
+                    );
+                    if (row is null)
+                    {
+                        skipped.Add(candidate.RowId);
+                        continue;
+                    }
+
+                    row.ValueDateOnly = candidate.NewValueDateOnly;
+                    moved++;
+                }
+
+                return Task.FromResult(new DateValueStampBatchResult(moved, skipped));
+            });
     }
 
     private static CustomField DateDefinition(Guid id) =>
@@ -190,11 +302,7 @@ public sealed class MoveDateValuesToDateOnlyCommandHandlerTests
         _customFields
             .GetAllLiveIgnoringTenantAsync(Arg.Any<CancellationToken>())
             .Returns(new List<CustomField> { DateDefinition(definitionId) });
-        _customFieldValues
-            .AsQueryableIgnoreFilters()
-            .Returns(_ => new TestAsyncEnumerable<CustomFieldValue>(
-                new List<CustomFieldValue> { row }
-            ));
+        SetupCustomFieldValueStore(new[] { row });
 
         var result = await _handler.Handle(
             new MoveDateValuesToDateOnlyCommand(),
@@ -225,11 +333,7 @@ public sealed class MoveDateValuesToDateOnlyCommandHandlerTests
                 Arg.Any<CancellationToken>()
             )
             .Returns(new List<FieldVersion> { DateVersion(versionId, definitionId) });
-        _entityFieldValues
-            .AsQueryableIgnoreFilters()
-            .Returns(_ => new TestAsyncEnumerable<EntityFieldValue>(
-                new List<EntityFieldValue> { row }
-            ));
+        SetupEntityFieldValueStore(new[] { row });
 
         var result = await _handler.Handle(
             new MoveDateValuesToDateOnlyCommand(),
@@ -270,16 +374,8 @@ public sealed class MoveDateValuesToDateOnlyCommandHandlerTests
                 Arg.Any<CancellationToken>()
             )
             .Returns(new List<FieldVersion> { DateVersion(versionId, dateDefinitionId) });
-        _customFieldValues
-            .AsQueryableIgnoreFilters()
-            .Returns(_ => new TestAsyncEnumerable<CustomFieldValue>(
-                new List<CustomFieldValue> { cfvRow }
-            ));
-        _entityFieldValues
-            .AsQueryableIgnoreFilters()
-            .Returns(_ => new TestAsyncEnumerable<EntityFieldValue>(
-                new List<EntityFieldValue> { efvRow }
-            ));
+        SetupCustomFieldValueStore(new[] { cfvRow });
+        SetupEntityFieldValueStore(new[] { efvRow });
 
         var result = await _handler.Handle(
             new MoveDateValuesToDateOnlyCommand(),
@@ -308,11 +404,7 @@ public sealed class MoveDateValuesToDateOnlyCommandHandlerTests
         _customFields
             .GetAllLiveIgnoringTenantAsync(Arg.Any<CancellationToken>())
             .Returns(new List<CustomField> { TextDefinition(textDefinitionId) }); // no Date-typed definition at all
-        _customFieldValues
-            .AsQueryableIgnoreFilters()
-            .Returns(_ => new TestAsyncEnumerable<CustomFieldValue>(
-                new List<CustomFieldValue> { row }
-            ));
+        SetupCustomFieldValueStore(new[] { row });
 
         var result = await _handler.Handle(
             new MoveDateValuesToDateOnlyCommand(),
@@ -341,11 +433,7 @@ public sealed class MoveDateValuesToDateOnlyCommandHandlerTests
         _customFields
             .GetAllLiveIgnoringTenantAsync(Arg.Any<CancellationToken>())
             .Returns(new List<CustomField> { DateDefinition(definitionId) });
-        _customFieldValues
-            .AsQueryableIgnoreFilters()
-            .Returns(_ => new TestAsyncEnumerable<CustomFieldValue>(
-                new List<CustomFieldValue> { row }
-            ));
+        SetupCustomFieldValueStore(new[] { row });
 
         var result = await _handler.Handle(
             new MoveDateValuesToDateOnlyCommand(),
@@ -375,11 +463,7 @@ public sealed class MoveDateValuesToDateOnlyCommandHandlerTests
         _customFields
             .GetAllLiveIgnoringTenantAsync(Arg.Any<CancellationToken>())
             .Returns(new List<CustomField> { DateDefinition(definitionId) });
-        _customFieldValues
-            .AsQueryableIgnoreFilters()
-            .Returns(_ => new TestAsyncEnumerable<CustomFieldValue>(
-                new List<CustomFieldValue> { row }
-            ));
+        SetupCustomFieldValueStore(new[] { row });
 
         var first = await _handler.Handle(
             new MoveDateValuesToDateOnlyCommand(),
@@ -422,15 +506,25 @@ public sealed class MoveDateValuesToDateOnlyCommandHandlerTests
         _customFields
             .GetAllLiveIgnoringTenantAsync(Arg.Any<CancellationToken>())
             .Returns(new List<CustomField> { DateDefinition(definitionId) });
+        SetupCustomFieldValueStore(new[] { first, second });
+        var excludedSnapshots = new List<Guid[]>();
         _customFieldValues
-            .AsQueryableIgnoreFilters()
-            .Returns(_ => new TestAsyncEnumerable<CustomFieldValue>(
-                new List<CustomFieldValue> { first, second }
-            ));
+            .When(x =>
+                x.GetDateValueBatchForMigrationIgnoringTenantAsync(
+                    Arg.Any<IReadOnlyCollection<Guid>>(),
+                    Arg.Any<IReadOnlyCollection<Guid>>(),
+                    Arg.Any<int>(),
+                    Arg.Any<CancellationToken>()
+                )
+            )
+            .Do(call => excludedSnapshots.Add(call.ArgAt<IReadOnlyCollection<Guid>>(1).ToArray()));
         // Wrapped so a correct implementation (ex.GetBaseException().Message) must
         // drill past "wrapper" down to the real inner message.
-        _unitOfWork
-            .SaveChangesAsync(Arg.Any<CancellationToken>())
+        _customFieldValues
+            .StampDateOnlyConditionallyAsync(
+                Arg.Any<IReadOnlyList<DateValueStampCandidate>>(),
+                Arg.Any<CancellationToken>()
+            )
             .ThrowsAsync(
                 new InvalidOperationException(
                     "wrapper",
@@ -456,7 +550,19 @@ public sealed class MoveDateValuesToDateOnlyCommandHandlerTests
         result
             .Value.CustomFieldValueFailures.Should()
             .OnlyContain(f => f.ErrorMessage == "simulated batch failure");
-        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+        await _customFieldValues
+            .Received(1)
+            .StampDateOnlyConditionallyAsync(
+                Arg.Any<IReadOnlyList<DateValueStampCandidate>>(),
+                Arg.Any<CancellationToken>()
+            );
+        excludedSnapshots.Should().HaveCount(2);
+        excludedSnapshots[0].Should().BeEmpty();
+        excludedSnapshots[1]
+            .Should()
+            .BeEquivalentTo(new[] { firstId, secondId }, options =>
+                options.IgnoringCollectionOrder()
+            );
     }
 
     [Fact]
@@ -487,9 +593,7 @@ public sealed class MoveDateValuesToDateOnlyCommandHandlerTests
         _customFields
             .GetAllLiveIgnoringTenantAsync(Arg.Any<CancellationToken>())
             .Returns(new List<CustomField> { DateDefinition(definitionId) });
-        _customFieldValues
-            .AsQueryableIgnoreFilters()
-            .Returns(_ => new TestAsyncEnumerable<CustomFieldValue>(rows));
+        SetupCustomFieldValueStore(rows);
 
         var result = await _handler.Handle(
             new MoveDateValuesToDateOnlyCommand(),
@@ -498,7 +602,12 @@ public sealed class MoveDateValuesToDateOnlyCommandHandlerTests
 
         result.Value.CustomFieldValueRowsMoved.Should().Be(501);
         rows.Should().OnlyContain(r => r.ValueDateOnly != null);
-        await _unitOfWork.Received(2).SaveChangesAsync(Arg.Any<CancellationToken>());
+        await _customFieldValues
+            .Received(2)
+            .StampDateOnlyConditionallyAsync(
+                Arg.Any<IReadOnlyList<DateValueStampCandidate>>(),
+                Arg.Any<CancellationToken>()
+            );
         _scopesCreated.Should().Be(3);
     }
 
@@ -514,7 +623,174 @@ public sealed class MoveDateValuesToDateOnlyCommandHandlerTests
 
         result.Value.CustomFieldValueRowsMoved.Should().Be(0);
         result.Value.EntityFieldValueRowsMoved.Should().Be(0);
-        _customFieldValues.DidNotReceive().AsQueryableIgnoreFilters();
-        _entityFieldValues.DidNotReceive().AsQueryableIgnoreFilters();
+        await _customFieldValues
+            .DidNotReceive()
+            .GetDateValueBatchForMigrationIgnoringTenantAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<int>(),
+                Arg.Any<CancellationToken>()
+            );
+        await _entityFieldValues
+            .DidNotReceive()
+            .GetDateValueBatchForMigrationIgnoringTenantAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<int>(),
+                Arg.Any<CancellationToken>()
+            );
+    }
+
+    [Fact]
+    public async Task Handle_ShouldOpenPlatformCrossTenantRlsElevation_AcrossBatchedScopes_AndDisposeOnExit()
+    {
+        var rlsElevation = new RlsElevationScope();
+        var services = new ServiceCollection();
+        services.AddScoped<ICustomFieldValueRepository>(_ => _customFieldValues);
+        services.AddScoped<IEntityFieldValueRepository>(_ => _entityFieldValues);
+        services.AddScoped<ICustomFieldsUnitOfWork>(_ => _unitOfWork);
+        var provider = services.BuildServiceProvider();
+
+        var handler = new MoveDateValuesToDateOnlyCommandHandler(
+            _customFields,
+            _fieldVersions,
+            _currentUser,
+            provider.GetRequiredService<IServiceScopeFactory>(),
+            NullLogger<MoveDateValuesToDateOnlyCommandHandler>.Instance,
+            _l,
+            rlsElevation
+        );
+
+        var defId = Guid.NewGuid();
+        var row = Value(Guid.NewGuid(), defId, new DateTime(2026, 2, 3, 0, 0, 0, DateTimeKind.Utc));
+        row.TenantId = Guid.NewGuid();
+        bool elevatedDuringInitialRead = false;
+        bool elevatedInsideBatchScopeSave = false;
+        RlsElevationReason? reasonDuringSave = null;
+
+        _customFields
+            .GetAllLiveIgnoringTenantAsync(Arg.Any<CancellationToken>())
+            .Returns(_ =>
+            {
+                elevatedDuringInitialRead =
+                    rlsElevation.IsElevated
+                    && rlsElevation.CurrentReason == RlsElevationReason.PlatformCrossTenant;
+                return new List<CustomField> { DateDefinition(defId) };
+            });
+        SetupCustomFieldValueStore(new[] { row });
+        _customFieldValues
+            .StampDateOnlyConditionallyAsync(
+                Arg.Any<IReadOnlyList<DateValueStampCandidate>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(_ =>
+            {
+                elevatedInsideBatchScopeSave = rlsElevation.IsElevated;
+                reasonDuringSave = rlsElevation.CurrentReason;
+                row.ValueDateOnly = new DateOnly(2026, 2, 3);
+                return Task.FromResult(new DateValueStampBatchResult(1, Array.Empty<Guid>()));
+            });
+
+        var result = await handler.Handle(
+            new MoveDateValuesToDateOnlyCommand(),
+            CancellationToken.None
+        );
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.CustomFieldValueRowsMoved.Should().Be(1);
+        elevatedDuringInitialRead.Should().BeTrue();
+        elevatedInsideBatchScopeSave.Should().BeTrue();
+        reasonDuringSave.Should().Be(RlsElevationReason.PlatformCrossTenant);
+        rlsElevation.IsElevated.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Handle_ShouldNotOpenRlsElevation_WhenCallerIsTenantBoundSuperAdmin()
+    {
+        var rlsElevation = new RlsElevationScope();
+        _currentUser.ClaimTenantId.Returns(Guid.NewGuid());
+        var services = new ServiceCollection();
+        services.AddScoped<ICustomFieldValueRepository>(_ => _customFieldValues);
+        services.AddScoped<IEntityFieldValueRepository>(_ => _entityFieldValues);
+        services.AddScoped<ICustomFieldsUnitOfWork>(_ => _unitOfWork);
+        var provider = services.BuildServiceProvider();
+
+        var handler = new MoveDateValuesToDateOnlyCommandHandler(
+            _customFields,
+            _fieldVersions,
+            _currentUser,
+            provider.GetRequiredService<IServiceScopeFactory>(),
+            NullLogger<MoveDateValuesToDateOnlyCommandHandler>.Instance,
+            _l,
+            rlsElevation
+        );
+
+        var result = await handler.Handle(
+            new MoveDateValuesToDateOnlyCommand(),
+            CancellationToken.None
+        );
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.Forbidden);
+        rlsElevation.IsElevated.Should().BeFalse();
+        await _customFields
+            .DidNotReceive()
+            .GetAllLiveIgnoringTenantAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldSkipConcurrentlyModifiedRowAndTerminate_WithoutOverwritingNewDate()
+    {
+        var definitionId = Guid.NewGuid();
+        var valueId = Guid.NewGuid();
+        var initialDate = new DateTime(2026, 2, 10, 12, 0, 0, DateTimeKind.Utc);
+        var newerConcurrentDate = new DateTime(2026, 11, 20, 12, 0, 0, DateTimeKind.Utc);
+        var row = Value(valueId, definitionId, initialDate);
+
+        _customFields
+            .GetAllLiveIgnoringTenantAsync(Arg.Any<CancellationToken>())
+            .Returns(new List<CustomField> { DateDefinition(definitionId) });
+
+        _customFieldValues
+            .GetDateValueBatchForMigrationIgnoringTenantAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<int>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(call =>
+            {
+                var excluded = call.ArgAt<IReadOnlyCollection<Guid>>(1);
+                return excluded.Contains(valueId) ? Array.Empty<CustomFieldValue>() : new[] { row };
+            });
+
+        _customFieldValues
+            .StampDateOnlyConditionallyAsync(
+                Arg.Any<IReadOnlyList<DateValueStampCandidate>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(call =>
+            {
+                // Concurrent tenant update changed ValueDate after the batch read.
+                row.ValueDate = newerConcurrentDate;
+                return Task.FromResult(new DateValueStampBatchResult(0, new[] { valueId }));
+            });
+
+        var result = await _handler.Handle(
+            new MoveDateValuesToDateOnlyCommand(),
+            CancellationToken.None
+        );
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.CustomFieldValueRowsMoved.Should().Be(0);
+        result.Value.CustomFieldValueRowsFailed.Should().Be(1);
+        row.ValueDate.Should().Be(newerConcurrentDate);
+        row.ValueDateOnly.Should().BeNull();
+        await _customFieldValues
+            .Received(1)
+            .StampDateOnlyConditionallyAsync(
+                Arg.Any<IReadOnlyList<DateValueStampCandidate>>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 }

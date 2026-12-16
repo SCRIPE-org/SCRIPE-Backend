@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using Core.Domain.Abstractions;
 using Entitlements.Domain.Entities;
 
@@ -16,6 +17,15 @@ public interface IFeatureRepository : IRepository<Entity, Guid>
         int pageSize,
         string? search = null,
         CancellationToken cancellationToken = default
+    );
+
+    /// <summary>Get paginated projected list of features with optional search.</summary>
+    Task<(IReadOnlyList<TResult> Items, int TotalCount)> GetProjectedPagedAsync<TResult>(
+        int page,
+        int pageSize,
+        string? search,
+        Expression<Func<Entity, TResult>> selector,
+        CancellationToken ct = default
     );
 
     /// <summary>Check if a feature with the given name already exists.</summary>
