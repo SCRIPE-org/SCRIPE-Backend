@@ -156,7 +156,18 @@ public sealed partial class CreateRoleCommandHandler
 
             prefix = tenant.Code;
         }
-        var code = $"{prefix}_{request.Code}".ToUpperInvariant();
+        var rawCode = request.Code.Trim();
+        var code = $"{prefix}_{rawCode}".ToUpperInvariant();
+        if (
+            rawCode.StartsWith("T_SCRIPE_", StringComparison.OrdinalIgnoreCase)
+            || code.StartsWith("T_SCRIPE_", StringComparison.OrdinalIgnoreCase)
+        )
+        {
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                "Role codes beginning with reserved prefix 'T_SCRIPE_' cannot be created manually."
+            );
+        }
 
         // Check for duplicate code AFTER prefix is applied, scoped explicitly to target tenantId
         if (await _roleRepository.CodeExistsAsync(code, tenantId, excludeId: null, ct))

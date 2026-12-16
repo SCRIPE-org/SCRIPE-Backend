@@ -185,11 +185,15 @@ public sealed partial class MenusController
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    public async Task<IActionResult> DeleteOverride(string id)
+    public async Task<IActionResult> DeleteOverride([FromRoute] string id)
     {
+        if (string.IsNullOrWhiteSpace(id))
+            return this.BadRequestError("Invalid menu override ID.", ErrorCodes.InvalidId);
+
         var decryptedId = _idEncryption.TryDecrypt(id);
         if (decryptedId is null || decryptedId == Guid.Empty)
             return this.BadRequestError("Invalid menu override ID.", ErrorCodes.InvalidId);
+
         var result = await _mediator.Send(new DeleteMenuOverrideCommand(decryptedId.Value));
 
         return this.ToIdempotentOkResult(

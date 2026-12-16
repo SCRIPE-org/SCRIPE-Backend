@@ -2,6 +2,8 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Core.Application.RowLevelSecurity;
+using Core.Domain.RowLevelSecurity;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Tenant;
 using Identity.Application.Services;
@@ -26,6 +28,7 @@ public sealed class ToggleSafeModeCommandHandler : IRequestHandler<ToggleSafeMod
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
+    private readonly IRlsElevationScope? _rlsElevation;
 
     /// <summary>
     /// Initializes a new instance of <see cref="ToggleSafeModeCommandHandler"/>.
@@ -36,7 +39,8 @@ public sealed class ToggleSafeModeCommandHandler : IRequestHandler<ToggleSafeMod
         IIdEncryptionService idEncryption,
         IIdentityUnitOfWork unitOfWork,
         ICurrentUser currentUser,
-        ILocalizer localizer
+        ILocalizer localizer,
+        IRlsElevationScope? rlsElevation = null
     )
     {
         _tenantRepository = tenantRepository;
@@ -45,6 +49,7 @@ public sealed class ToggleSafeModeCommandHandler : IRequestHandler<ToggleSafeMod
         _unitOfWork = unitOfWork;
         _currentUser = currentUser;
         _l = localizer;
+        _rlsElevation = rlsElevation;
     }
 
     /// <summary>
@@ -74,7 +79,12 @@ public sealed class ToggleSafeModeCommandHandler : IRequestHandler<ToggleSafeMod
         )
             return Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"]);
 
-        var tenant = await _tenantRepository.GetByIdAsync(tenantId, ["Settings"], ct);
+        using var rlsScope = _rlsElevation?.Begin(
+            RlsElevationReason.PlatformCrossTenant,
+            "ToggleSafeModeCommandHandler.ToggleSafeMode"
+        );
+
+        var tenant = await _tenantRepository.GetByIdWithSettingsAsync(tenantId, ct);
         if (tenant == null || tenant.IsDeleted)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
 
@@ -103,9 +113,7 @@ public sealed class ToggleSafeModeCommandHandler : IRequestHandler<ToggleSafeMod
         );
 
         tenant.Settings = settings;
-        _tenantRepository.Update(tenant);
         settings.AdvanceRowVersion();
-        tenant.AdvanceRowVersion();
         try
         {
             await _unitOfWork.SaveChangesAsync(ct);

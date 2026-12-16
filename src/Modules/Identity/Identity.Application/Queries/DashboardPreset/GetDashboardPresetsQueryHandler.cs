@@ -20,6 +20,7 @@ public sealed class GetDashboardPresetsQueryHandler
     private readonly ICustomizationRepository _customizationRepo;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ICurrentUser _currentUser;
+    private readonly ILocalizer? _l;
 
     /// <summary>
     /// Initializes a new instance of <see cref="GetDashboardPresetsQueryHandler"/>.
@@ -27,15 +28,18 @@ public sealed class GetDashboardPresetsQueryHandler
     /// <param name="customizationRepo">Repository for querying tenant and system customization settings.</param>
     /// <param name="idEncryption">Service for encrypting and decrypting external entity identifiers.</param>
     /// <param name="currentUser">Accessor for the currently authenticated principal.</param>
+    /// <param name="localizer">Optional localizer for authorization messages.</param>
     public GetDashboardPresetsQueryHandler(
         ICustomizationRepository customizationRepo,
         IIdEncryptionService idEncryption,
-        ICurrentUser currentUser
+        ICurrentUser currentUser,
+        ILocalizer? localizer = null
     )
     {
         _customizationRepo = customizationRepo;
         _idEncryption = idEncryption;
         _currentUser = currentUser;
+        _l = localizer;
     }
 
     /// <summary>
@@ -49,7 +53,33 @@ public sealed class GetDashboardPresetsQueryHandler
         CancellationToken ct
     )
     {
-        var presets = await _customizationRepo.GetDashboardPresetsAsync(_currentUser.TenantId, ct);
+        var tenantId = _currentUser.EffectiveTenantId ?? _currentUser.TenantId;
+        if (tenantId.HasValue)
+        {
+            if (
+                !_currentUser.HasPermission("tenant_settings.view")
+                && !_currentUser.HasPermission("tenant_settings.update")
+            )
+            {
+                return Error.Forbidden(ErrorCodes.Forbidden, _l?["auth.forbidden"] ?? "Forbidden");
+            }
+        }
+        else
+        {
+            if (
+                _currentUser.ContextTenantId.HasValue
+                || !_currentUser.IsSystemProtectedAdmin
+                || (
+                    !_currentUser.HasPermission("system_settings.view")
+                    && !_currentUser.HasPermission("system_settings.update")
+                )
+            )
+            {
+                return Error.Forbidden(ErrorCodes.Forbidden, _l?["auth.forbidden"] ?? "Forbidden");
+            }
+        }
+
+        var presets = await _customizationRepo.GetDashboardPresetsAsync(tenantId, ct);
 
         var result = presets
             .Select(p => new DashboardPresetListResponse

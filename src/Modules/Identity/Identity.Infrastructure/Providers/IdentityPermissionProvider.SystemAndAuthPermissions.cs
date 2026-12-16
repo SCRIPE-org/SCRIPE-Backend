@@ -75,6 +75,25 @@ public sealed partial class IdentityPermissionProvider
                 "Tenant Settings",
                 RequiredFeature: "Tenancy.Settings.Enabled"
             ),
+            new PermissionDefinition(
+                "tenant_security_policy",
+                "update",
+                "Modify authentication, password, MFA, lockout, and operational security policies for your own tenant.",
+                "تعديل سياسات المصادقة وكلمة المرور والمصادقة الثنائية وقفل الدخول والأمان الخاصة بمؤسستك.",
+                "Update Tenant Security Policy",
+                "تعديل السياسة الأمنية للمؤسسة",
+                "Tenant Settings",
+                RequiredFeature: "Tenancy.Settings.Enabled",
+                DefaultRoles:
+                [
+                    "SYSTEM_SUPER_ADMIN",
+                    "T_SCRIPE_SA",
+                    "T_SCRIPE_IT_SEC",
+                    "TENANT_OWNER",
+                    "TENANT_ADMIN",
+                    "TENANT_SUPER_ADMIN",
+                ]
+            ),
             // ═══ RECYCLE BIN (2 permissions) ═══
             new PermissionDefinition(
                 "recycle_bin",

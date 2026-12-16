@@ -69,13 +69,13 @@ public record TenantSettingsResponse
     /// <summary>Gets the custom brand logo image URL.</summary>
     public string? LogoUrl { get; init; }
 
-    /// <summary>Gets the custom primary brand color hex or token.</summary>
+    /// <summary>Gets the custom primary brand hex color (<c>#RRGGBB</c>).</summary>
     public string? PrimaryColor { get; init; }
 
     /// <summary>Gets the custom tenant company display name.</summary>
     public string? CompanyName { get; init; }
 
-    /// <summary>Gets the custom secondary brand color hex or token.</summary>
+    /// <summary>Gets the custom secondary brand hex color (<c>#RRGGBB</c>).</summary>
     public string? SecondaryColor { get; init; }
 
     /// <summary>Gets the custom browser favicon URL.</summary>
@@ -151,4 +151,7 @@ public record TenantSettingsResponse
 
     /// <summary>Gets whether owner break-glass local login is permitted when SsoOnly is active.</summary>
     public bool AllowOwnerBreakGlassLocalLogin { get; init; } = true;
+
+    /// <summary>Gets the optimistic concurrency token for settings and security policy mutations.</summary>
+    public byte[]? RowVersion { get; init; }
 }

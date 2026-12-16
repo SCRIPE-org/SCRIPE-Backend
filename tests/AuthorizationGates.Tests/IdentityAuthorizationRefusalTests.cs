@@ -5,9 +5,11 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.ReferenceData;
 using Identity.Application.Abstractions;
+using Identity.Application.Commands.DashboardPreset;
 using Identity.Application.Commands.IdentityContext;
 using Identity.Application.Commands.Menu;
 using Identity.Application.Commands.Tenant;
+using Identity.Application.Queries.DashboardPreset;
 using Identity.Application.Queries.Tenant;
 using Identity.Application.Queries.Workspace;
 using Identity.Application.Services;
@@ -479,12 +481,20 @@ public sealed class IdentityAuthorizationRefusalTests
         menuItems
             .GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(callInfo => new MenuItem { Id = callInfo.Arg<Guid>() });
+        var uow = Substitute.For<IIdentityUnitOfWork>();
+        uow.ExecuteInTransactionAsync(
+                Arg.Any<Func<CancellationToken, Task<Result<Guid>>>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(ci =>
+                ci.Arg<Func<CancellationToken, Task<Result<Guid>>>>()(ci.Arg<CancellationToken>())
+            );
 
         return new SaveMenuOverrideCommandHandler(
             Substitute.For<ITenantMenuOverrideRepository>(),
             menuItems,
             caller,
-            Substitute.For<IIdentityUnitOfWork>(),
+            uow,
             _l
         );
     }
@@ -492,7 +502,19 @@ public sealed class IdentityAuthorizationRefusalTests
     private DeleteMenuOverrideCommandHandler BuildDeleteMenuOverrideHandler(
         ICurrentUser caller,
         ITenantMenuOverrideRepository overrides
-    ) => new(overrides, caller, Substitute.For<IIdentityUnitOfWork>(), _l);
+    )
+    {
+        var uow = Substitute.For<IIdentityUnitOfWork>();
+        uow.ExecuteInTransactionAsync(
+                Arg.Any<Func<CancellationToken, Task<Result>>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(ci =>
+                ci.Arg<Func<CancellationToken, Task<Result>>>()(ci.Arg<CancellationToken>())
+            );
+
+        return new(overrides, caller, uow, _l);
+    }
 
     // ── Workspace enumeration ──────────────────────────────────────────────────
 
@@ -934,6 +956,488 @@ public sealed class IdentityAuthorizationRefusalTests
 
         allTenantsResult.IsSuccess.Should().BeFalse();
         allTenantsResult.Error.Code.Should().Be(ErrorCodes.Forbidden);
+        await uow.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    // ── Split Security Policy & Customization Containment Refusals (SCRIPE-805) ──
+
+    [Fact]
+    [AuthorizationRefusal(
+        typeof(UpdateCurrentTenantSecurityPolicyCommandHandler),
+        "tenant_security_policy.update and active tenant context gate current-tenant security policy updates"
+    )]
+    public async Task UpdateCurrentTenantSecurityPolicy_ShouldRefuse_WhenPermissionOrTenantMissing()
+    {
+        var tenants = Substitute.For<ITenantRepository>();
+        var uow = Substitute.For<IIdentityUnitOfWork>();
+
+        // 1. Caller holding only tenant_settings.update (without tenant_security_policy.update) is refused
+        var brandingOnlyCaller = FakeCurrentUser
+            .Authenticated()
+            .WithId(CallerId)
+            .ForTenant(TenantA)
+            .WithPermissions("tenant_settings.update");
+        var missingPermResult = await new UpdateCurrentTenantSecurityPolicyCommandHandler(
+            tenants,
+            brandingOnlyCaller,
+            uow,
+            _l
+        ).Handle(
+            new UpdateCurrentTenantSecurityPolicyCommand(Require2FA: false),
+            CancellationToken.None
+        );
+        missingPermResult.IsSuccess.Should().BeFalse();
+        missingPermResult.Error.Code.Should().Be(ErrorCodes.Forbidden);
+
+        // 2. Tenantless caller is refused
+        var tenantlessCaller = FakeCurrentUser
+            .Authenticated()
+            .WithId(CallerId)
+            .WithPermissions("tenant_security_policy.update");
+        var tenantlessResult = await new UpdateCurrentTenantSecurityPolicyCommandHandler(
+            tenants,
+            tenantlessCaller,
+            uow,
+            _l
+        ).Handle(
+            new UpdateCurrentTenantSecurityPolicyCommand(PasswordMinLength: 8),
+            CancellationToken.None
+        );
+        tenantlessResult.IsSuccess.Should().BeFalse();
+        tenantlessResult.Error.Code.Should().Be(ErrorCodes.Forbidden);
+        await uow.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    [AuthorizationRefusal(
+        typeof(UpdateTenantSecurityPolicyCommandHandler),
+        "tenant_security_policy.update, CanAccessTenant, and DataScopeService gate targeted tenant security policy updates"
+    )]
+    public async Task UpdateTenantSecurityPolicy_ShouldRefuse_WhenUnauthorizedOrCrossTenant()
+    {
+        var tenants = Substitute.For<ITenantRepository>();
+        var tenantBSettings = new TenantSettings { TenantId = TenantB };
+        tenantBSettings.AdvanceRowVersion();
+        tenants
+            .GetByIdWithSettingsAsync(TenantB, Arg.Any<CancellationToken>())
+            .Returns(
+                new Tenant
+                {
+                    Id = TenantB,
+                    Code = "ORG_B",
+                    Name = "Org B",
+                    IsActive = true,
+                    Settings = tenantBSettings,
+                }
+            );
+        var dataScope = Substitute.For<IDataScopeService>();
+        var uow = Substitute.For<IIdentityUnitOfWork>();
+
+        // 1. Cross-tenant caller whose CanAccessTenant(TenantB) == false (even if DataScope lists TenantB)
+        // refuses BEFORE loading target TenantB settings.
+        dataScope
+            .GetAccessibleTenantIdsAsync(
+                "tenant_security_policy.update",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns([TenantB]);
+        var crossTenantCaller = FakeCurrentUser
+            .Authenticated()
+            .WithId(CallerId)
+            .ForTenant(TenantA)
+            .WithPermissions("tenant_security_policy.update");
+        var crossResult = await new UpdateTenantSecurityPolicyCommandHandler(
+            tenants,
+            dataScope,
+            uow,
+            crossTenantCaller,
+            _l
+        ).Handle(
+            new UpdateTenantSecurityPolicyCommand(TenantB, Require2FA: false),
+            CancellationToken.None
+        );
+        crossResult.IsSuccess.Should().BeFalse();
+        crossResult.Error.Code.Should().Be(ErrorCodes.NotFound);
+        await tenants
+            .DidNotReceive()
+            .GetByIdWithSettingsAsync(TenantB, Arg.Any<CancellationToken>());
+
+        // 2. Scope-denied caller (CanAccessTenant == true but DataScope omits target) refuses BEFORE loading target.
+        dataScope
+            .GetAccessibleTenantIdsAsync(
+                "tenant_security_policy.update",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns([TenantA]);
+        var scopedCaller = FakeCurrentUser
+            .SystemProtectedAdmin()
+            .WithId(CallerId)
+            .WithPermissions("tenant_security_policy.update");
+        var scopeDeniedResult = await new UpdateTenantSecurityPolicyCommandHandler(
+            tenants,
+            dataScope,
+            uow,
+            scopedCaller,
+            _l
+        ).Handle(
+            new UpdateTenantSecurityPolicyCommand(TenantB, Require2FA: false),
+            CancellationToken.None
+        );
+        scopeDeniedResult.IsSuccess.Should().BeFalse();
+        scopeDeniedResult.Error.Code.Should().Be(ErrorCodes.NotFound);
+        await tenants
+            .DidNotReceive()
+            .GetByIdWithSettingsAsync(TenantB, Arg.Any<CancellationToken>());
+
+        // 3. Missing permission on own tenant refuses with 403 Forbidden
+        var noPermCaller = FakeCurrentUser
+            .Authenticated()
+            .WithId(CallerId)
+            .ForTenant(TenantA)
+            .WithPermissions("tenants.update", "tenant_settings.update");
+        var noPermResult = await new UpdateTenantSecurityPolicyCommandHandler(
+            tenants,
+            dataScope,
+            uow,
+            noPermCaller,
+            _l
+        ).Handle(
+            new UpdateTenantSecurityPolicyCommand(TenantA, PasswordMinLength: 10),
+            CancellationToken.None
+        );
+        noPermResult.IsSuccess.Should().BeFalse();
+        noPermResult.Error.Code.Should().Be(ErrorCodes.Forbidden);
+        await uow.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    [AuthorizationRefusal(
+        typeof(ApplyDashboardPresetCommandHandler),
+        "system_settings.update / IsSystemProtectedAdmin gates platform default preset application and tenant_settings.update / tenant visibility gates tenant preset application"
+    )]
+    public async Task ApplyDashboardPreset_ShouldRefuse_UnauthorizedSystemOrTenantCallers()
+    {
+        var tenantAPresetId = Guid.NewGuid();
+        var tenantAPreset = new DashboardPreset
+        {
+            Id = tenantAPresetId,
+            Name = "Owned",
+            Slug = "owned",
+            ThemeDataJson = """{"colorTheme":"blue"}""",
+            IsSystem = false,
+            TenantId = TenantA,
+        };
+        var presetId = Guid.NewGuid();
+        var preset = new DashboardPreset
+        {
+            Id = presetId,
+            Name = "Other",
+            Slug = "other",
+            ThemeDataJson = """{"colorTheme":"blue"}""",
+            IsSystem = false,
+            TenantId = TenantB,
+        };
+        var customizationRepo = Substitute.For<ICustomizationRepository>();
+        customizationRepo
+            .GetDashboardPresetByIdAsync(tenantAPresetId, Arg.Any<CancellationToken>())
+            .Returns(tenantAPreset);
+        customizationRepo
+            .GetDashboardPresetByIdAsync(presetId, Arg.Any<CancellationToken>())
+            .Returns(preset);
+        var tenants = Substitute.For<ITenantRepository>();
+        var uow = Substitute.For<IIdentityUnitOfWork>();
+
+        // 1. Non-protected platform caller without system_settings.update is refused
+        var nonProtected = FakeCurrentUser
+            .Authenticated()
+            .WithId(CallerId)
+            .WithPermissions("system_settings.update");
+        var sysResult = await new ApplyDashboardPresetCommandHandler(
+            customizationRepo,
+            tenants,
+            _enc,
+            uow,
+            nonProtected,
+            _l
+        ).Handle(new ApplyDashboardPresetCommand(_enc.Encrypt(presetId)), CancellationToken.None);
+        sysResult.IsSuccess.Should().BeFalse();
+        sysResult.Error.Code.Should().Be(ErrorCodes.Forbidden);
+
+        // 2. Tenant caller without tenant_settings.update is refused even on its own TenantA preset
+        var noPermTenant = FakeCurrentUser.Authenticated().WithId(CallerId).ForTenant(TenantA);
+        var noPermResult = await new ApplyDashboardPresetCommandHandler(
+            customizationRepo,
+            tenants,
+            _enc,
+            uow,
+            noPermTenant,
+            _l
+        ).Handle(
+            new ApplyDashboardPresetCommand(_enc.Encrypt(tenantAPresetId)),
+            CancellationToken.None
+        );
+        noPermResult.IsSuccess.Should().BeFalse();
+        noPermResult.Error.Code.Should().Be(ErrorCodes.Forbidden);
+
+        // 3. TenantA caller with tenant_settings.update cannot apply TenantB private preset
+        var tenantACaller = FakeCurrentUser
+            .Authenticated()
+            .WithId(CallerId)
+            .ForTenant(TenantA)
+            .WithPermissions("tenant_settings.update");
+        var crossPresetResult = await new ApplyDashboardPresetCommandHandler(
+            customizationRepo,
+            tenants,
+            _enc,
+            uow,
+            tenantACaller,
+            _l
+        ).Handle(new ApplyDashboardPresetCommand(_enc.Encrypt(presetId)), CancellationToken.None);
+        crossPresetResult.IsSuccess.Should().BeFalse();
+        crossPresetResult.Error.Code.Should().Be(ErrorCodes.Forbidden);
+        await uow.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    [AuthorizationRefusal(
+        typeof(SaveDashboardPresetCommandHandler),
+        "tenant_settings.update and system_settings.update gate saving dashboard presets"
+    )]
+    public async Task SaveDashboardPreset_ShouldRefuse_WithoutSettingsUpdatePermission()
+    {
+        var customizationRepo = Substitute.For<ICustomizationRepository>();
+        var tenants = Substitute.For<ITenantRepository>();
+        var uow = Substitute.For<IIdentityUnitOfWork>();
+
+        var tenantNoPerm = FakeCurrentUser.Authenticated().WithId(CallerId).ForTenant(TenantA);
+        var tenantRes = await new SaveDashboardPresetCommandHandler(
+            customizationRepo,
+            tenants,
+            _enc,
+            uow,
+            tenantNoPerm,
+            _l
+        ).Handle(new SaveDashboardPresetCommand("NoPerm"), CancellationToken.None);
+        tenantRes.IsSuccess.Should().BeFalse();
+        tenantRes.Error.Code.Should().Be(ErrorCodes.Forbidden);
+
+        var platformNoProtected = FakeCurrentUser
+            .Authenticated()
+            .WithId(CallerId)
+            .WithPermissions("system_settings.update");
+        var platformRes = await new SaveDashboardPresetCommandHandler(
+            customizationRepo,
+            tenants,
+            _enc,
+            uow,
+            platformNoProtected,
+            _l
+        ).Handle(new SaveDashboardPresetCommand("NoPerm"), CancellationToken.None);
+        platformRes.IsSuccess.Should().BeFalse();
+        platformRes.Error.Code.Should().Be(ErrorCodes.Forbidden);
+    }
+
+    [Fact]
+    [AuthorizationRefusal(
+        typeof(DeleteDashboardPresetCommandHandler),
+        "tenant_settings.update, system_settings.update, and preset tenant ownership gate deleting dashboard presets"
+    )]
+    public async Task DeleteDashboardPreset_ShouldRefuse_WithoutPermissionOrOwnership()
+    {
+        var tenantAPresetId = Guid.NewGuid();
+        var presetId = Guid.NewGuid();
+        var customizationRepo = Substitute.For<ICustomizationRepository>();
+        customizationRepo
+            .GetDashboardPresetByIdAsync(tenantAPresetId, Arg.Any<CancellationToken>())
+            .Returns(
+                new DashboardPreset
+                {
+                    Id = tenantAPresetId,
+                    Name = "Mine",
+                    Slug = "mine",
+                    ThemeDataJson = """{"colorTheme":"blue"}""",
+                    IsSystem = false,
+                    TenantId = TenantA,
+                }
+            );
+        customizationRepo
+            .GetDashboardPresetByIdAsync(presetId, Arg.Any<CancellationToken>())
+            .Returns(
+                new DashboardPreset
+                {
+                    Id = presetId,
+                    Name = "Theirs",
+                    Slug = "theirs",
+                    ThemeDataJson = """{"colorTheme":"blue"}""",
+                    IsSystem = false,
+                    TenantId = TenantB,
+                }
+            );
+        var uow = Substitute.For<IIdentityUnitOfWork>();
+
+        var noPerm = FakeCurrentUser.Authenticated().WithId(CallerId).ForTenant(TenantA);
+        var noPermRes = await new DeleteDashboardPresetCommandHandler(
+            customizationRepo,
+            _enc,
+            uow,
+            noPerm,
+            _l
+        ).Handle(
+            new DeleteDashboardPresetCommand(_enc.Encrypt(tenantAPresetId)),
+            CancellationToken.None
+        );
+        noPermRes.IsSuccess.Should().BeFalse();
+        noPermRes.Error.Code.Should().Be(ErrorCodes.Forbidden);
+
+        var crossTenant = FakeCurrentUser
+            .Authenticated()
+            .WithId(CallerId)
+            .ForTenant(TenantA)
+            .WithPermissions("tenant_settings.update");
+        var crossRes = await new DeleteDashboardPresetCommandHandler(
+            customizationRepo,
+            _enc,
+            uow,
+            crossTenant,
+            _l
+        ).Handle(new DeleteDashboardPresetCommand(_enc.Encrypt(presetId)), CancellationToken.None);
+        crossRes.IsSuccess.Should().BeFalse();
+        crossRes.Error.Code.Should().Be(ErrorCodes.Forbidden);
+    }
+
+    [Fact]
+    [AuthorizationRefusal(
+        typeof(GetDashboardPresetsQueryHandler),
+        "tenant_settings.view or system_settings.view gates dashboard preset listing"
+    )]
+    public async Task GetDashboardPresets_ShouldRefuse_UnauthorizedTenantOrPlatformCallers()
+    {
+        var customizationRepo = Substitute.For<ICustomizationRepository>();
+
+        var tenantNoPerm = FakeCurrentUser
+            .Authenticated()
+            .WithId(CallerId)
+            .ForTenant(TenantA)
+            .WithPermissions("roles.view");
+        var tenantRes = await new GetDashboardPresetsQueryHandler(
+            customizationRepo,
+            _enc,
+            tenantNoPerm,
+            _l
+        ).Handle(new GetDashboardPresetsQuery(), CancellationToken.None);
+        tenantRes.IsSuccess.Should().BeFalse();
+        tenantRes.Error.Code.Should().Be(ErrorCodes.Forbidden);
+
+        var platformNoPerm = FakeCurrentUser
+            .Authenticated()
+            .WithId(CallerId)
+            .WithPermissions("system_settings.view");
+
+        var protectedNoPerm = FakeCurrentUser
+            .SystemProtectedAdmin()
+            .WithId(CallerId)
+            .WithPermissions("tenant_settings.view");
+        var platformRes = await new GetDashboardPresetsQueryHandler(
+            customizationRepo,
+            _enc,
+            platformNoPerm,
+            _l
+        ).Handle(new GetDashboardPresetsQuery(), CancellationToken.None);
+        platformRes.IsSuccess.Should().BeFalse();
+        platformRes.Error.Code.Should().Be(ErrorCodes.Forbidden);
+
+        var protectedRes = await new GetDashboardPresetsQueryHandler(
+            customizationRepo,
+            _enc,
+            protectedNoPerm,
+            _l
+        ).Handle(new GetDashboardPresetsQuery(), CancellationToken.None);
+        protectedRes.IsSuccess.Should().BeFalse();
+        protectedRes.Error.Code.Should().Be(ErrorCodes.Forbidden);
+        await customizationRepo
+            .DidNotReceive()
+            .GetDashboardPresetsAsync(Arg.Any<Guid?>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task UpdateCurrentAdminSettings_ShouldRefuse_WhenImpersonatingOrOverrideLocked()
+    {
+        var admin = new Admin
+        {
+            Id = CallerId,
+            TenantId = TenantA,
+            Email = "admin@tenant-a.test",
+            Username = "admin_a",
+            PasswordHash = "hash",
+        };
+        var adminRepo = Substitute.For<IAdminRepository>();
+        adminRepo
+            .GetByIdTrackedIgnoreFiltersAsync(CallerId, Arg.Any<CancellationToken>())
+            .Returns(admin);
+        var tenantRepo = Substitute.For<ITenantRepository>();
+        tenantRepo
+            .GetByIdWithSettingsReadOnlyAsync(TenantA, Arg.Any<CancellationToken>())
+            .Returns(
+                new Tenant
+                {
+                    Id = TenantA,
+                    Code = "TA",
+                    Name = "Tenant A",
+                    Settings = new TenantSettings
+                    {
+                        TenantId = TenantA,
+                        AllowAdminThemeOverride = true,
+                    },
+                }
+            );
+        var uow = Substitute.For<IIdentityUnitOfWork>();
+
+        var impersonating = Substitute.For<ICurrentUser>();
+        impersonating.IsImpersonating.Returns(true);
+        impersonating.Id.Returns(CallerId);
+        impersonating.EffectiveTenantId.Returns(TenantA);
+        var impRes = await new UpdateCurrentAdminSettingsCommandHandler(
+            adminRepo,
+            uow,
+            impersonating,
+            _l,
+            tenantRepo
+        ).Handle(
+            new UpdateCurrentAdminSettingsCommand("""{"colorTheme":"emerald"}"""),
+            CancellationToken.None
+        );
+        impRes.IsSuccess.Should().BeFalse();
+        impRes.Error.Code.Should().Be(ErrorCodes.Forbidden);
+        impRes.Error.Message.Should().Be(_l["auth.impersonationWriteForbidden"]);
+
+        tenantRepo
+            .GetByIdWithSettingsReadOnlyAsync(TenantA, Arg.Any<CancellationToken>())
+            .Returns(
+                new Tenant
+                {
+                    Id = TenantA,
+                    Code = "TA",
+                    Name = "Tenant A",
+                    Settings = new TenantSettings
+                    {
+                        TenantId = TenantA,
+                        AllowAdminThemeOverride = false,
+                    },
+                }
+            );
+        var caller = FakeCurrentUser.Authenticated().WithId(CallerId).ForTenant(TenantA);
+        var lockedRes = await new UpdateCurrentAdminSettingsCommandHandler(
+            adminRepo,
+            uow,
+            caller,
+            _l,
+            tenantRepo
+        ).Handle(
+            new UpdateCurrentAdminSettingsCommand("""{"colorTheme":"emerald"}"""),
+            CancellationToken.None
+        );
+        lockedRes.IsSuccess.Should().BeFalse();
+        lockedRes.Error.Code.Should().Be(ErrorCodes.Forbidden);
         await uow.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 }

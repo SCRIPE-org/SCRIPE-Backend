@@ -76,6 +76,14 @@ public sealed class RollbackTenantSettingsCommandHandler
                 _l["tenant.versionNotFound", new { version = request.TargetVersion }]
             );
 
+        if (
+            string.Equals(auditEntry.ChangeType, "preset-apply", StringComparison.OrdinalIgnoreCase)
+        )
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                "Dashboard preset application entries cannot be rolled back onto login branding."
+            );
+
         var previousBrandingSnapshot = SettingsAuditSnapshotHelper.BuildPublishedBrandingSnapshot(
             scope: "tenant",
             loginBrandingJson: tenant.Settings.LoginBrandingJson,
@@ -87,20 +95,58 @@ public sealed class RollbackTenantSettingsCommandHandler
         var rollbackTarget = SettingsAuditSnapshotHelper.ParseForRollback(
             auditEntry.PreviousValueJson
         );
+
+        var loginValidation = ValidateObjectSnapshotField(
+            rollbackTarget.HasLoginBranding,
+            rollbackTarget.LoginBrandingJson,
+            nameof(rollbackTarget.LoginBrandingJson),
+            20000,
+            "Stored login branding rollback snapshot failed security sanitization."
+        );
+        if (loginValidation.IsFailure)
+            return loginValidation.Error;
+
+        var authPagesValidation = ValidateObjectSnapshotField(
+            rollbackTarget.HasAuthPagesBranding,
+            rollbackTarget.AuthPagesBrandingJson,
+            nameof(rollbackTarget.AuthPagesBrandingJson),
+            15000,
+            "Stored auth-pages branding rollback snapshot failed security sanitization."
+        );
+        if (authPagesValidation.IsFailure)
+            return authPagesValidation.Error;
+
+        string? sanitizedDashboardTheme = null;
+        if (rollbackTarget.HasDashboardTheme && rollbackTarget.DashboardThemeJson is not null)
+        {
+            var themeValidation = DashboardThemeJsonValidator.TryValidateStrict(
+                rollbackTarget.DashboardThemeJson,
+                nameof(rollbackTarget.DashboardThemeJson),
+                20000
+            );
+            if (!themeValidation.IsValid)
+            {
+                return Error.Validation(
+                    ErrorCodes.ValidationFailed,
+                    themeValidation.ErrorMessage
+                        ?? "Stored dashboard theme rollback snapshot failed security sanitization."
+                );
+            }
+
+            sanitizedDashboardTheme = themeValidation.SanitizedJson;
+        }
+
         if (rollbackTarget.HasLoginBranding)
         {
-            tenant.Settings.LoginBrandingJson = rollbackTarget.LoginBrandingJson;
+            tenant.Settings.LoginBrandingJson = loginValidation.Value;
         }
         if (rollbackTarget.HasAuthPagesBranding)
         {
-            tenant.Settings.AuthPagesBrandingJson = rollbackTarget.AuthPagesBrandingJson;
+            tenant.Settings.AuthPagesBrandingJson = authPagesValidation.Value;
         }
         if (rollbackTarget.HasDashboardTheme)
         {
-            tenant.Settings.DashboardThemeJson = DashboardThemeJsonValidator.ValidateAndSanitize(
-                rollbackTarget.DashboardThemeJson,
-                out _
-            );
+            tenant.Settings.DashboardThemeJson = sanitizedDashboardTheme;
         }
         tenant.Settings.DraftBrandingJson = null;
         tenant.Settings.DraftAuthPagesBrandingJson = null;
@@ -130,9 +176,7 @@ public sealed class RollbackTenantSettingsCommandHandler
             ct
         );
 
-        _tenantRepository.Update(tenant);
         tenant.Settings.AdvanceRowVersion();
-        tenant.AdvanceRowVersion();
         try
         {
             await _unitOfWork.SaveChangesAsync(ct);
@@ -150,5 +194,35 @@ public sealed class RollbackTenantSettingsCommandHandler
         }
 
         return Result.Success();
+    }
+
+    private static Result<string?> ValidateObjectSnapshotField(
+        bool hasField,
+        string? rawJson,
+        string fieldName,
+        int maxLength,
+        string fallbackErrorMessage
+    )
+    {
+        if (!hasField || rawJson is null)
+        {
+            return Result.Success<string?>(null);
+        }
+
+        var normalized = BrandingJsonSanitizer.StripEmptyLegacyCustomCss(rawJson);
+        var validationRes = BrandingJsonSanitizer.ValidateAndSanitizeObjectJson(
+            normalized,
+            fieldName,
+            maxLength
+        );
+        if (!validationRes.IsValid)
+        {
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                validationRes.ErrorMessage ?? fallbackErrorMessage
+            );
+        }
+
+        return Result.Success(validationRes.SanitizedJson);
     }
 }

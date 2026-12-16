@@ -1,8 +1,10 @@
+using System.Data;
 using Identity.Domain.Entities;
 using Identity.Domain.Enums;
 using Identity.Domain.Specifications;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace Identity.Infrastructure.Persistence.Repositories;
 
@@ -74,44 +76,6 @@ public partial class TenantRepository
     }
 
     /// <summary>
-    /// Counts permissions assigned to a tenant bypassing ambient tenant query filters.
-    /// </summary>
-    public async Task<int> CountAvailablePermissionsAsync(
-        Guid tenantId,
-        CancellationToken ct = default
-    )
-    {
-        var context = (IdentityDbContext)Context;
-        return await context
-            .TenantPermissions.IgnoreQueryFilters()
-            .AsNoTracking()
-            .Where(tp => tp.TenantId == tenantId && !tp.IsDeleted)
-            .CountAsync(ct);
-    }
-
-    /// <summary>
-    /// Retrieves identifiers of all direct active child tenants for the specified parent IDs.
-    /// </summary>
-    public async Task<IReadOnlyList<Guid>> GetDirectChildIdsAsync(
-        IEnumerable<Guid> parentIds,
-        CancellationToken ct = default
-    )
-    {
-        var parentIdList = parentIds.ToList();
-        if (parentIdList.Count == 0)
-            return [];
-
-        return await AsNoTracking()
-            .Where(t =>
-                !t.IsDeleted
-                && t.ParentTenantId != null
-                && parentIdList.Contains(t.ParentTenantId.Value)
-            )
-            .Select(t => t.Id)
-            .ToListAsync(ct);
-    }
-
-    /// <summary>
     /// Counts tenants within the accessible scope without loading entities or related data.
     /// </summary>
     public async Task<int> CountAsync(
@@ -132,124 +96,164 @@ public partial class TenantRepository
     }
 
     /// <summary>
-    /// Counts customer tenants (<see cref="TenantKind.Customer"/>) within the accessible scope without loading entities.
-    /// </summary>
-    public async Task<int> CountCustomerTenantsAsync(
-        IReadOnlyList<Guid>? accessibleTenantIds = null,
-        bool activeOnly = false,
-        CancellationToken ct = default
-    )
-    {
-        var query = AsNoTrackingIgnoreFilters()
-            .Where(t => !t.IsDeleted && t.Kind == TenantKind.Customer);
-
-        if (activeOnly)
-            query = query.Where(t => t.IsActive && !t.IsSuspended);
-
-        if (accessibleTenantIds != null)
-        {
-            if (accessibleTenantIds.Count == 0)
-                return 0;
-            query = query.Where(new TenantAccessibleSpec(accessibleTenantIds));
-        }
-
-        return await query.CountAsync(ct);
-    }
-
-    /// <summary>
-    /// Checks whether the specified tenant exists, is not deleted, is active, and is not suspended.
-    /// </summary>
-    public async Task<bool> IsActiveTenantAsync(Guid id, CancellationToken ct = default)
-    {
-        return await AsNoTrackingIgnoreFilters()
-            .AnyAsync(t => t.Id == id && !t.IsDeleted && t.IsActive && !t.IsSuspended, ct);
-    }
-
-    /// <summary>
-    /// Retrieves a paginated list of active, non-deleted, non-suspended tenants authorized for switching.
-    /// </summary>
-    public async Task<(IReadOnlyList<Tenant> Items, int TotalCount)> GetSwitchablePagedAsync(
-        int page,
-        int pageSize,
-        string? search = null,
-        IReadOnlyList<Guid>? accessibleTenantIds = null,
-        CancellationToken ct = default
-    )
-    {
-        var query = AsNoTrackingIgnoreFilters()
-            .Where(t => !t.IsDeleted && t.IsActive && !t.IsSuspended);
-
-        if (accessibleTenantIds != null)
-        {
-            if (accessibleTenantIds.Count == 0)
-            {
-                return (Array.Empty<Tenant>(), 0);
-            }
-
-            query = query.Where(new TenantAccessibleSpec(accessibleTenantIds));
-        }
-
-        if (!string.IsNullOrWhiteSpace(search))
-        {
-            query = query.Where(new TenantSearchSpec(search));
-        }
-
-        var totalCount = await query.CountAsync(ct);
-
-        var items = await query
-            .OrderBy(t => t.HierarchyLevel)
-            .ThenBy(t => t.Name)
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
-            .ToListAsync(ct);
-
-        return (items, totalCount);
-    }
-
-    /// <summary>
     /// Acquires a provider-specific row-level database lock on the tenant row for quota serialization.
     /// </summary>
     public async Task LockTenantForQuotaAsync(Guid tenantId, CancellationToken ct = default)
     {
         var providerName = Context.Database.ProviderName ?? "";
+        if (
+            !Context.Database.IsRelational()
+            || providerName.Contains("InMemory", StringComparison.OrdinalIgnoreCase)
+        )
+        {
+            return;
+        }
 
-        var entityType = Context.Model.FindEntityType(typeof(Tenant))!;
+        if (
+            providerName.Contains("Npgsql", StringComparison.OrdinalIgnoreCase)
+            || providerName.Contains("PostgreSQL", StringComparison.OrdinalIgnoreCase)
+        )
+        {
+            // PostgreSQL advisory transaction lock works cleanly under FORCE RLS on write-fenced
+            // Tenant rows and stays held until COMMIT/ROLLBACK without relaxing Tenant policies.
+            await AcquirePostgresAdvisoryXactLockAsync(Context, $"tenant:quota:{tenantId:N}", ct);
+            return;
+        }
+
+        if (providerName.Contains("Sqlite", StringComparison.OrdinalIgnoreCase))
+        {
+            await AcquireTenantRowLockAsync(Context, tenantId, isOracle: false, ct);
+        }
+        else if (providerName.Contains("Oracle", StringComparison.OrdinalIgnoreCase))
+        {
+            await AcquireTenantRowLockAsync(Context, tenantId, isOracle: true, ct);
+        }
+        else
+        {
+            await AcquireSqlServerAppLockAsync(Context, $"tenant:quota:{tenantId:N}", ct);
+        }
+    }
+
+    internal static async Task AcquireHierarchyTransactionLockAsync(
+        DbContext context,
+        string lockKey,
+        Guid? tenantId,
+        CancellationToken ct
+    )
+    {
+        var providerName = context.Database.ProviderName ?? string.Empty;
+        if (
+            !context.Database.IsRelational()
+            || providerName.Contains("InMemory", StringComparison.OrdinalIgnoreCase)
+        )
+        {
+            return;
+        }
+
+        if (
+            providerName.Contains("Npgsql", StringComparison.OrdinalIgnoreCase)
+            || providerName.Contains("PostgreSQL", StringComparison.OrdinalIgnoreCase)
+        )
+        {
+            await AcquirePostgresAdvisoryXactLockAsync(context, lockKey, ct);
+        }
+        else if (providerName.Contains("SqlServer", StringComparison.OrdinalIgnoreCase))
+        {
+            await AcquireSqlServerAppLockAsync(context, lockKey, ct);
+        }
+        else if (
+            providerName.Contains("Oracle", StringComparison.OrdinalIgnoreCase) && tenantId.HasValue
+        )
+        {
+            await AcquireTenantRowLockAsync(context, tenantId.Value, isOracle: true, ct);
+        }
+    }
+
+    internal static async Task AcquirePostgresAdvisoryXactLockAsync(
+        DbContext context,
+        string lockKey,
+        CancellationToken ct
+    )
+    {
+        if (context.Database.CurrentTransaction is null)
+        {
+            throw new InvalidOperationException(
+                $"Transaction-scoped PostgreSQL advisory lock '{lockKey}' requires an active database transaction."
+            );
+        }
+
+        await context.Database.ExecuteSqlRawAsync(
+            "SELECT pg_advisory_xact_lock(hashtextextended({0}, 0))",
+            [lockKey],
+            ct
+        );
+    }
+
+    internal static async Task AcquireSqlServerAppLockAsync(
+        DbContext context,
+        string lockKey,
+        CancellationToken ct
+    )
+    {
+        var currentTx = context.Database.CurrentTransaction
+            ?? throw new InvalidOperationException(
+                $"Transaction-scoped SQL Server application lock '{lockKey}' requires an active database transaction."
+            );
+
+        var connection = context.Database.GetDbConnection();
+        if (connection.State != ConnectionState.Open)
+        {
+            await connection.OpenAsync(ct);
+        }
+
+        await using var cmd = connection.CreateCommand();
+        cmd.Transaction = currentTx.GetDbTransaction();
+        cmd.CommandText =
+            "DECLARE @rc int; EXEC @rc = sp_getapplock @Resource = @res, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 30000; SELECT @rc;";
+        var param = cmd.CreateParameter();
+        param.ParameterName = "@res";
+        param.DbType = DbType.String;
+        param.Size = 255;
+        param.Value = lockKey.Length <= 255 ? lockKey : lockKey[..255];
+        cmd.Parameters.Add(param);
+
+        var result = await cmd.ExecuteScalarAsync(ct);
+        var returnCode = result is null or DBNull ? -999 : Convert.ToInt32(result);
+        if (returnCode < 0)
+        {
+            throw new InvalidOperationException(
+                $"Failed to acquire transaction-scoped SQL Server application lock '{lockKey}' (sp_getapplock returned {returnCode})."
+            );
+        }
+    }
+
+    private static async Task AcquireTenantRowLockAsync(
+        DbContext context,
+        Guid tenantId,
+        bool isOracle,
+        CancellationToken ct
+    )
+    {
+        var entityType = context.Model.FindEntityType(typeof(Tenant))!;
         var schema = entityType.GetSchema();
         var tableName = entityType.GetTableName()!;
         var idColumn = entityType
             .FindProperty(nameof(Tenant.Id))!
             .GetColumnName(StoreObjectIdentifier.Table(tableName, schema));
 
-        if (providerName.Contains("Oracle", StringComparison.OrdinalIgnoreCase))
+        if (!isOracle)
         {
-            var qualifiedTable = string.IsNullOrEmpty(schema)
-                ? $"\"{tableName}\""
-                : $"\"{schema}\".\"{tableName}\"";
-            var sql =
-                $"SELECT \"{idColumn}\" FROM {qualifiedTable} WHERE \"{idColumn}\" = :p0 FOR UPDATE";
-            await Context.Database.ExecuteSqlRawAsync(sql, [tenantId], ct);
+            var sql = $"SELECT \"{idColumn}\" FROM \"{tableName}\" WHERE \"{idColumn}\" = {{0}}";
+            await context.Database.ExecuteSqlRawAsync(sql, [tenantId], ct);
+            return;
         }
-        else if (
-            providerName.Contains("Npgsql", StringComparison.OrdinalIgnoreCase)
-            || providerName.Contains("PostgreSQL", StringComparison.OrdinalIgnoreCase)
-        )
-        {
-            var qualifiedTable = string.IsNullOrEmpty(schema)
-                ? $"\"{tableName}\""
-                : $"\"{schema}\".\"{tableName}\"";
-            var sql =
-                $"SELECT \"{idColumn}\" FROM {qualifiedTable} WHERE \"{idColumn}\" = {{0}} FOR UPDATE";
-            await Context.Database.ExecuteSqlRawAsync(sql, [tenantId], ct);
-        }
-        else
-        {
-            var qualifiedTable = string.IsNullOrEmpty(schema)
-                ? $"[{tableName}]"
-                : $"[{schema}].[{tableName}]";
-            var sql =
-                $"SELECT [{idColumn}] FROM {qualifiedTable} WITH (UPDLOCK, ROWLOCK) WHERE [{idColumn}] = {{0}}";
-            await Context.Database.ExecuteSqlRawAsync(sql, [tenantId], ct);
-        }
+
+        var qualifiedTable = string.IsNullOrEmpty(schema)
+            ? $"\"{tableName}\""
+            : $"\"{schema}\".\"{tableName}\"";
+        var oracleSql =
+            $"SELECT \"{idColumn}\" FROM {qualifiedTable} WHERE \"{idColumn}\" = :p0 FOR UPDATE";
+        await context.Database.ExecuteSqlRawAsync(oracleSql, [tenantId], ct);
     }
 
     /// <summary>

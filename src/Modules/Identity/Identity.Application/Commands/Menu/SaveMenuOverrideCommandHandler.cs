@@ -2,7 +2,7 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using Core.Domain.Abstractions;
+using Core.Application.RowLevelSecurity;
 using Identity.Application.Abstractions;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
@@ -11,9 +11,10 @@ namespace Identity.Application.Commands.Menu;
 
 /// <summary>
 /// Executes the business operations for processing the <see cref="SaveMenuOverrideCommand"/> command.
-/// Integrates with atomic database tracking changes, and localized response localization codes to validate rules, update records, and persist changes.
+/// Integrates with atomic database tracking changes, per-tenant serialization locks, and localized response
+/// localization codes to validate rules, update records, and persist changes.
 /// </summary>
-public sealed class SaveMenuOverrideCommandHandler
+public sealed partial class SaveMenuOverrideCommandHandler
     : IRequestHandler<SaveMenuOverrideCommand, Result<Guid>>
 {
     private readonly ITenantMenuOverrideRepository _overrideRepository;
@@ -22,6 +23,7 @@ public sealed class SaveMenuOverrideCommandHandler
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
     private readonly INavigationCacheStampService? _navCacheStampService;
+    private readonly IRlsElevationScope? _rlsElevation;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="SaveMenuOverrideCommandHandler"/> class.
@@ -32,7 +34,9 @@ public sealed class SaveMenuOverrideCommandHandler
         ICurrentUser currentUser,
         IIdentityUnitOfWork unitOfWork,
         ILocalizer localizer,
-        INavigationCacheStampService? navCacheStampService = null
+        INavigationCacheStampService? navCacheStampService = null,
+        IRlsElevationScope? rlsElevation = null,
+        ITenantRepository? tenantRepository = null
     )
     {
         _overrideRepository = overrideRepository;
@@ -41,6 +45,8 @@ public sealed class SaveMenuOverrideCommandHandler
         _unitOfWork = unitOfWork;
         _l = localizer;
         _navCacheStampService = navCacheStampService;
+        _rlsElevation = rlsElevation;
+        _ = tenantRepository;
     }
 
     /// <summary>
@@ -80,16 +86,23 @@ public sealed class SaveMenuOverrideCommandHandler
         switch (request.Scope)
         {
             case MenuOverrideScope.User:
+                if (_currentUser.IsImpersonating)
+                    return Error.Forbidden(
+                        ErrorCodes.Forbidden,
+                        _l["auth.impersonationWriteForbidden"]
+                    );
+
                 adminId = _currentUser.Id;
                 if (!adminId.HasValue)
                     return Error.Validation(
                         ErrorCodes.ValidationFailed,
                         _l["menu.cannotDetermineAdminId"]
                     );
+                tenantId = _currentUser.EffectiveTenantId;
                 break;
 
             case MenuOverrideScope.Tenant:
-                tenantId = _currentUser.TenantId;
+                tenantId = _currentUser.EffectiveTenantId ?? _currentUser.TenantId;
                 if (!tenantId.HasValue)
                     return Error.Validation(ErrorCodes.ValidationFailed, _l["menu.tenantRequired"]);
                 break;
@@ -105,61 +118,42 @@ public sealed class SaveMenuOverrideCommandHandler
         // Guid.Empty = "move to root" (clear parent) — store null in DB
         // null = "don't override parent" (keep current/base value)
         // valid Guid = reparent to that ID
-        var orderOverride = request.OrderOverride;
         Guid? parentOverride = request.ParentMenuItemIdOverride;
 
-        // Note: User scope CAN set order/parent overrides (personal DnD)
-        // The scope only affects who the override applies to, not which fields.
-
-        // 5. Try to find existing override (upsert)
-        var existing = await _overrideRepository.FindByKeyAsync(
-            request.MenuItemId,
-            tenantId,
-            adminId,
-            ct
-        );
-
-        if (existing != null)
+        if (parentOverride is Guid targetParentId && targetParentId != Guid.Empty)
         {
-            // Update existing override (or resurrect if soft-deleted)
-            existing.IsDeleted = false; // Resurrect if soft-deleted
-            existing.DeletedAt = null; // Clear stale deletion metadata
-            existing.DeletedBy = null;
-            existing.Scope = request.Scope;
-            existing.NameEnOverride = request.NameEnOverride;
-            existing.NameArOverride = request.NameArOverride;
-            existing.OrderOverride = orderOverride;
-            // Guid.Empty sentinel → store Guid.Empty in DB (signals "override parent to root")
-            existing.ParentMenuItemIdOverride = parentOverride;
-            existing.IsHidden = request.IsHidden;
-            existing.ModifiedAt = DateTime.UtcNow;
+            if (targetParentId == request.MenuItemId)
+            {
+                return Error.Validation(
+                    ErrorCodes.ValidationFailed,
+                    "A menu item override cannot reference itself as its parent."
+                );
+            }
 
-            _overrideRepository.Update(existing);
-            await _unitOfWork.SaveChangesAsync(ct);
-            await BumpNavStampAsync(request.Scope, adminId, tenantId, ct);
-            return existing.Id;
+            var parentMenuItem = await _menuItemRepository.GetByIdAsync(targetParentId, ct);
+            if (parentMenuItem == null || parentMenuItem.IsDeleted)
+            {
+                return Error.Validation(
+                    ErrorCodes.ValidationFailed,
+                    "Target parent menu item does not exist."
+                );
+            }
         }
 
-        // 6. Create new override
-        var newOverride = new TenantMenuOverride
-        {
-            Id = Guid.NewGuid(),
-            MenuItemId = request.MenuItemId,
-            TenantId = tenantId,
-            AdminId = adminId,
-            Scope = request.Scope,
-            NameEnOverride = request.NameEnOverride,
-            NameArOverride = request.NameArOverride,
-            OrderOverride = orderOverride,
-            ParentMenuItemIdOverride = parentOverride,
-            IsHidden = request.IsHidden,
-            CreatedAt = DateTime.UtcNow,
-        };
+        var result = _unitOfWork.HasActiveTransaction
+            ? await ExecuteWithHierarchyLockAsync(request, parentOverride, adminId, tenantId, ct)
+            : await _unitOfWork.ExecuteInTransactionAsync(
+                txCt =>
+                    ExecuteWithHierarchyLockAsync(request, parentOverride, adminId, tenantId, txCt),
+                ct
+            );
 
-        await _overrideRepository.AddAsync(newOverride, ct);
-        await _unitOfWork.SaveChangesAsync(ct);
-        await BumpNavStampAsync(request.Scope, adminId, tenantId, ct);
-        return newOverride.Id;
+        if (result.IsSuccess)
+        {
+            await BumpNavStampAsync(request.Scope, adminId, tenantId, ct);
+        }
+
+        return result;
     }
 
     private Task BumpNavStampAsync(
@@ -179,5 +173,68 @@ public sealed class SaveMenuOverrideCommandHandler
             return _navCacheStampService.BumpTenantAsync(tenantId.Value, ct);
 
         return _navCacheStampService.BumpGlobalAsync(ct);
+    }
+
+    private async Task<Result<Guid>> ExecuteWithHierarchyLockAsync(
+        SaveMenuOverrideCommand request,
+        Guid? parentOverride,
+        Guid? adminId,
+        Guid? tenantId,
+        CancellationToken ct
+    )
+    {
+        // Canonical lock ordering prevents deadlocks: platform-user lock ('p') always precedes
+        // tenant hierarchy lock ('t') whenever an in-tenant User save can retire legacy unscoped rows.
+        IAsyncDisposable? personalLock = null;
+        IAsyncDisposable? primaryLock = null;
+        var personalTransferred = false;
+        var primaryTransferred = false;
+        try
+        {
+            if (request.Scope == MenuOverrideScope.User && adminId.HasValue && tenantId.HasValue)
+            {
+                personalLock = await _overrideRepository.AcquireHierarchyLockAsync(
+                    null,
+                    adminId.Value,
+                    ct
+                );
+                if (personalLock is not null)
+                {
+                    personalTransferred = _unitOfWork.TryDeferDisposalUntilTransactionEnd(
+                        personalLock
+                    );
+                }
+            }
+
+            primaryLock = await _overrideRepository.AcquireHierarchyLockAsync(
+                tenantId,
+                adminId,
+                ct
+            );
+            if (primaryLock is not null)
+            {
+                primaryTransferred = _unitOfWork.TryDeferDisposalUntilTransactionEnd(primaryLock);
+            }
+
+            return await ValidateAndPersistOverrideAsync(
+                request,
+                parentOverride,
+                adminId,
+                tenantId,
+                ct
+            );
+        }
+        finally
+        {
+            if (primaryLock is not null && !primaryTransferred)
+            {
+                await primaryLock.DisposeAsync();
+            }
+
+            if (personalLock is not null && !personalTransferred)
+            {
+                await personalLock.DisposeAsync();
+            }
+        }
     }
 }

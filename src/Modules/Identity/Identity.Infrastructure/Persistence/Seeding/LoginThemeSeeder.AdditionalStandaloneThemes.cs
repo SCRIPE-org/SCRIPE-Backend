@@ -167,7 +167,7 @@ public static partial class LoginThemeSeeder
                     Slug = "phosphor-green",
                     Desc = "Retro CRT monitor aesthetics with phosphor-green glow.",
                     LongDesc =
-                        "Phosphor Green recreates the nostalgic glow of vintage CRT monitors. VT323 pixel font, scanline effects via custom CSS, and pure green-on-black create an unforgettable retro experience.",
+                        "Phosphor Green recreates the nostalgic glow of vintage CRT monitors with crisp VT323 pixel typography and pure green-on-black contrast.",
                     Category = "dark",
                     Accent = "#4ade80",
                     Tags = "[\"retro\",\"crt\",\"phosphor\",\"pixel\"]",
@@ -200,6 +200,7 @@ public static partial class LoginThemeSeeder
                     DarkMuted = "#166534",
                     DarkBorder = "#14532d",
                     FontFamily = "VT323",
+                    HeadingFont = "VT323",
                     FontFamilyAr = "Cairo",
                     HeadingSize = 28,
                     BodySize = 16,
@@ -211,8 +212,6 @@ public static partial class LoginThemeSeeder
                     ElementGap = 16,
                     InputHeight = 44,
                     BtnSize = "lg",
-                    CustomCss =
-                        "input { font-family: VT323, monospace !important; text-transform: uppercase; } button { font-family: VT323, monospace !important; text-transform: uppercase; letter-spacing: 2px; }",
                     ForgotPassword = new(
                         "centered",
                         "> RECOVERY_MODE",

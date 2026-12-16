@@ -184,7 +184,7 @@ internal static partial class SettingsAuditSnapshotHelper
 
         try
         {
-            var node = JsonNode.Parse(previousValueJson);
+            var node = ParseJsonNodeLastWins(previousValueJson);
             if (node is JsonObject obj && obj.ContainsKey("_schemaVersion"))
             {
                 SanitizeJsonNodeInPlace(obj);

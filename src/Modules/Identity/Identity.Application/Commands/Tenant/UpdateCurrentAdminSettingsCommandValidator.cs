@@ -14,7 +14,7 @@ public sealed class UpdateCurrentAdminSettingsCommandValidator
     public UpdateCurrentAdminSettingsCommandValidator()
     {
         RuleFor(v => v.AdminSettingsJson)
-            .MaximumLength(100_000)
+            .MaximumLength(10000)
             .When(v => v.AdminSettingsJson != null);
     }
 }

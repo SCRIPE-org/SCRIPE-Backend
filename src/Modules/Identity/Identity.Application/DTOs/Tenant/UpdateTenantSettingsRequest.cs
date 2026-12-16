@@ -10,6 +10,9 @@ public record UpdateTenantSettingsRequest
     /// <summary>Gets or sets the optimistic concurrency token for concurrent update protection.</summary>
     public byte[]? RowVersion { get; set; }
 
+    /// <summary>Gets or sets the optional cryptographic Sudo step-up token.</summary>
+    public string? StepUpToken { get; set; }
+
     /// <summary>Null leaves the legacy Venue operational scope policy property unchanged.</summary>
     public VenueOperatorScopeMode? VenueOperatorScopeMode { get; init; }
 
@@ -75,13 +78,13 @@ public record UpdateTenantSettingsRequest
     /// <summary>Gets the custom brand logo image URL.</summary>
     public string? LogoUrl { get; init; }
 
-    /// <summary>Gets the custom primary brand color hex or token.</summary>
+    /// <summary>Gets the custom primary brand hex color (<c>#RRGGBB</c>).</summary>
     public string? PrimaryColor { get; init; }
 
     /// <summary>Gets the custom tenant company display name.</summary>
     public string? CompanyName { get; init; }
 
-    /// <summary>Gets the custom secondary brand color hex or token.</summary>
+    /// <summary>Gets the custom secondary brand hex color (<c>#RRGGBB</c>).</summary>
     public string? SecondaryColor { get; init; }
 
     /// <summary>Gets the custom browser favicon URL.</summary>

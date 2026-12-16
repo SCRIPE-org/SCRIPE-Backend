@@ -2,8 +2,12 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Core.Application.RowLevelSecurity;
+using Core.Domain.RowLevelSecurity;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Tenant;
+using Identity.Application.Services;
+using Identity.Application.Validation;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Queries.Tenant;
@@ -21,6 +25,7 @@ public sealed class GetTenantSettingsQueryHandler
     private readonly IDataScopeService _dataScopeService;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
+    private readonly IRlsElevationScope? _rlsElevation;
 
     /// <summary>
     /// Initializes a new instance of <see cref="GetTenantSettingsQueryHandler"/>.
@@ -37,7 +42,8 @@ public sealed class GetTenantSettingsQueryHandler
         IIdEncryptionService idEncryption,
         IDataScopeService dataScopeService,
         ICurrentUser currentUser,
-        ILocalizer localizer
+        ILocalizer localizer,
+        IRlsElevationScope? rlsElevation = null
     )
     {
         _tenantRepository = tenantRepository;
@@ -46,6 +52,7 @@ public sealed class GetTenantSettingsQueryHandler
         _dataScopeService = dataScopeService;
         _currentUser = currentUser;
         _l = localizer;
+        _rlsElevation = rlsElevation;
     }
 
     /// <summary>
@@ -69,24 +76,43 @@ public sealed class GetTenantSettingsQueryHandler
         }
         var tenantId = tenantIdDecrypted.Value;
 
-        if (!_currentUser.HasPermission("tenants.view") || !_currentUser.CanAccessTenant(tenantId))
+        if (!_currentUser.HasPermission("tenants.view"))
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
         }
 
-        // Verify tenant exists
-        var tenant = await _tenantRepository.GetByIdWithSettingsAsync(tenantId, ct);
+        // Validate Data Scope and delegated/tenant admission BEFORE opening any elevated cross-tenant read
+        if (
+            !await TenantSettingsDelegatedAccessGuard.CanAccessTargetTenantAsync(
+                _currentUser,
+                _dataScopeService,
+                "tenants.view",
+                tenantId,
+                ct
+            )
+        )
+        {
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
+        }
+
+        // Verify tenant exists and load target settings under scoped cross-tenant RLS elevation
+        Identity.Domain.Entities.Tenant? tenant;
+        var requiresCrossTenantReadElevation =
+            !_currentUser.EffectiveTenantId.HasValue
+            || _currentUser.EffectiveTenantId.Value != tenantId;
+        using (
+            var readScope = requiresCrossTenantReadElevation
+                ? _rlsElevation?.Begin(
+                    RlsElevationReason.PlatformCrossTenant,
+                    "GetTenantSettingsQueryHandler.LoadTenantSettings"
+                )
+                : null
+        )
+        {
+            tenant = await _tenantRepository.GetByIdWithSettingsAsync(tenantId, ct);
+        }
+
         if (tenant == null || tenant.IsDeleted)
-        {
-            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
-        }
-
-        // Validate Data Scope
-        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
-            "tenants.view",
-            ct
-        );
-        if (accessibleTenantIds != null && !accessibleTenantIds.Contains(tenantId))
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
         }
@@ -116,9 +142,13 @@ public sealed class GetTenantSettingsQueryHandler
             AuditRetentionDays = settings?.AuditRetentionDays ?? 90,
             AuditEnabled = settings?.AuditEnabled ?? true,
             LogoUrl = settings?.LogoUrl,
-            PrimaryColor = settings?.PrimaryColor,
+            PrimaryColor = TenantSettingsColorRules.NormalizeReadableHexColor(
+                settings?.PrimaryColor
+            ),
             CompanyName = settings?.CompanyName,
-            SecondaryColor = settings?.SecondaryColor,
+            SecondaryColor = TenantSettingsColorRules.NormalizeReadableHexColor(
+                settings?.SecondaryColor
+            ),
             FaviconUrl = settings?.FaviconUrl,
             LoginHeadline = settings?.LoginHeadline,
             LoginSubtitle = settings?.LoginSubtitle,
@@ -140,6 +170,9 @@ public sealed class GetTenantSettingsQueryHandler
             AuthenticationMode = settings?.AuthenticationMode
                 ?? Identity.Domain.Enums.TenantAuthenticationMode.Hybrid,
             AllowOwnerBreakGlassLocalLogin = settings?.AllowOwnerBreakGlassLocalLogin ?? true,
+            RowVersion = tenant.Settings is not null
+                ? tenant.Settings.RowVersion
+                : tenant.RowVersion,
         };
     }
 }

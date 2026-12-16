@@ -112,6 +112,7 @@ public sealed class SettingsAuditLogSnapshotTests
         tenantRepo
             .GetByIdAsync(tenantId, Arg.Any<string[]>(), Arg.Any<CancellationToken>())
             .Returns(tenant);
+        tenantRepo.GetByIdWithSettingsAsync(tenantId, Arg.Any<CancellationToken>()).Returns(tenant);
         var customRepo = Substitute.For<ICustomizationRepository>();
         await customRepo.AddAuditLogAsync(
             Arg.Do<SettingsAuditLog>(e => recorded = e),
@@ -203,6 +204,7 @@ public sealed class SettingsAuditLogSnapshotTests
         tenantRepo
             .GetByIdAsync(tenantId, Arg.Any<string[]>(), Arg.Any<CancellationToken>())
             .Returns(tenant);
+        tenantRepo.GetByIdWithSettingsAsync(tenantId, Arg.Any<CancellationToken>()).Returns(tenant);
         var customRepo = Substitute.For<ICustomizationRepository>();
         await customRepo.AddAuditLogAsync(
             Arg.Do<SettingsAuditLog>(e => recordedEntries.Add(e)),
@@ -303,6 +305,7 @@ public sealed class SettingsAuditLogSnapshotTests
         tenantRepo
             .GetByIdAsync(tenantId, Arg.Any<string[]>(), Arg.Any<CancellationToken>())
             .Returns(tenant);
+        tenantRepo.GetByIdWithSettingsAsync(tenantId, Arg.Any<CancellationToken>()).Returns(tenant);
         var customRepo = Substitute.For<ICustomizationRepository>();
         await customRepo.AddAuditLogAsync(
             Arg.Do<SettingsAuditLog>(e => recordedEntries.Add(e)),
@@ -412,6 +415,7 @@ public sealed class SettingsAuditLogSnapshotTests
         tenantRepo
             .GetByIdAsync(tenantId, Arg.Any<string[]>(), Arg.Any<CancellationToken>())
             .Returns(tenant);
+        tenantRepo.GetByIdWithSettingsAsync(tenantId, Arg.Any<CancellationToken>()).Returns(tenant);
         var customRepo = Substitute.For<ICustomizationRepository>();
         await customRepo.AddAuditLogAsync(
             Arg.Do<SettingsAuditLog>(e => recorded = e),
@@ -498,6 +502,7 @@ public sealed class SettingsAuditLogSnapshotTests
         tenantRepo
             .GetByIdAsync(tenantId, Arg.Any<string[]>(), Arg.Any<CancellationToken>())
             .Returns(tenant);
+        tenantRepo.GetByIdWithSettingsAsync(tenantId, Arg.Any<CancellationToken>()).Returns(tenant);
         var customRepo = Substitute.For<ICustomizationRepository>();
         customRepo
             .GetAuditLogByVersionAsync(tenantId, 3, Arg.Any<CancellationToken>())
@@ -511,7 +516,7 @@ public sealed class SettingsAuditLogSnapshotTests
                     TenantId = tenantId,
                     ChangedByAdminId = adminId,
                     ChangeType = "publish",
-                    PreviousValueJson = "{\"primaryColor\":\"#legacy\"}",
+                    PreviousValueJson = "{\"primaryColor\":\"#223344\"}",
                     VersionNumber = 2,
                 }
             );
@@ -550,12 +555,12 @@ public sealed class SettingsAuditLogSnapshotTests
             CancellationToken.None
         );
         legacyRollback.IsSuccess.Should().BeTrue();
-        tenant.Settings.LoginBrandingJson.Should().Be("{\"primaryColor\":\"#legacy\"}");
+        tenant.Settings.LoginBrandingJson.Should().Be("{\"primaryColor\":\"#223344\"}");
 
         recordedEntries.Should().HaveCount(2);
         recordedEntries[0].PreviousValueJson.Should().Contain("#cc0000");
         recordedEntries[0].NewValueJson.Should().Contain("#102030");
-        recordedEntries[1].NewValueJson.Should().Contain("#legacy");
+        recordedEntries[1].NewValueJson.Should().Contain("#223344");
     }
 
     [Fact]
@@ -589,6 +594,7 @@ public sealed class SettingsAuditLogSnapshotTests
         tenantRepo
             .GetByIdAsync(tenantId, Arg.Any<string[]>(), Arg.Any<CancellationToken>())
             .Returns(tenant);
+        tenantRepo.GetByIdWithSettingsAsync(tenantId, Arg.Any<CancellationToken>()).Returns(tenant);
         var customRepo = Substitute.For<ICustomizationRepository>();
         await customRepo.AddAuditLogAsync(
             Arg.Do<SettingsAuditLog>(e => auditLogs.Add(e)),

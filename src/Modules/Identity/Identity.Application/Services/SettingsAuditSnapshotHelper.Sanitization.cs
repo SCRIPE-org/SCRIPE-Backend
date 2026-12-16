@@ -101,7 +101,7 @@ internal static partial class SettingsAuditSnapshotHelper
 
         try
         {
-            var node = JsonNode.Parse(rawJson);
+            var node = ParseJsonNodeLastWins(rawJson);
             if (node is null)
             {
                 return null;
@@ -125,7 +125,7 @@ internal static partial class SettingsAuditSnapshotHelper
 
         try
         {
-            var parsed = JsonNode.Parse(rawJson);
+            var parsed = ParseJsonNodeLastWins(rawJson);
             if (parsed is not null)
             {
                 SanitizeJsonNodeInPlace(parsed);
@@ -257,5 +257,42 @@ internal static partial class SettingsAuditSnapshotHelper
             || underlying == typeof(decimal)
             || underlying == typeof(DateTime)
             || underlying == typeof(DateTimeOffset);
+    }
+
+    private static JsonNode? ParseJsonNodeLastWins(string rawJson)
+    {
+        using var doc = JsonDocument.Parse(rawJson);
+        return ConvertElementToJsonNode(doc.RootElement);
+    }
+
+    private static JsonNode? ConvertElementToJsonNode(JsonElement element) =>
+        element.ValueKind switch
+        {
+            JsonValueKind.Object => BuildObjectLastWins(element),
+            JsonValueKind.Array => BuildArray(element),
+            JsonValueKind.Null => null,
+            _ => JsonNode.Parse(element.GetRawText()),
+        };
+
+    private static JsonObject BuildObjectLastWins(JsonElement element)
+    {
+        var obj = new JsonObject();
+        foreach (var prop in element.EnumerateObject())
+        {
+            obj[prop.Name] = ConvertElementToJsonNode(prop.Value);
+        }
+
+        return obj;
+    }
+
+    private static JsonArray BuildArray(JsonElement element)
+    {
+        var arr = new JsonArray();
+        foreach (var item in element.EnumerateArray())
+        {
+            arr.Add(ConvertElementToJsonNode(item));
+        }
+
+        return arr;
     }
 }

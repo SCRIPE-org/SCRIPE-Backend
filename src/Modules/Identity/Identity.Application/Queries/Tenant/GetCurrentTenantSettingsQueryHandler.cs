@@ -5,6 +5,7 @@ using Core.Application.Localization;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Tenant;
 using Identity.Application.Services;
+using Identity.Application.Validation;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Queries.Tenant;
@@ -109,6 +110,7 @@ public sealed class GetCurrentTenantSettingsQueryHandler
                 IsSafeMode = false,
                 AuthenticationMode = Identity.Domain.Enums.TenantAuthenticationMode.Hybrid,
                 AllowOwnerBreakGlassLocalLogin = true,
+                RowVersion = sysSettings?.RowVersion,
             };
         }
 
@@ -151,9 +153,13 @@ public sealed class GetCurrentTenantSettingsQueryHandler
             AuditEnabled = settings?.AuditEnabled ?? true,
             // Branding: tenant → system defaults
             LogoUrl = settings?.LogoUrl ?? systemSettings?.DefaultLogoUrl,
-            PrimaryColor = settings?.PrimaryColor ?? systemSettings?.DefaultPrimaryColor,
+            PrimaryColor = TenantSettingsColorRules.NormalizeReadableHexColor(
+                settings?.PrimaryColor ?? systemSettings?.DefaultPrimaryColor
+            ),
             CompanyName = settings?.CompanyName ?? systemSettings?.DefaultCompanyName,
-            SecondaryColor = settings?.SecondaryColor ?? systemSettings?.DefaultSecondaryColor,
+            SecondaryColor = TenantSettingsColorRules.NormalizeReadableHexColor(
+                settings?.SecondaryColor ?? systemSettings?.DefaultSecondaryColor
+            ),
             FaviconUrl = settings?.FaviconUrl ?? systemSettings?.DefaultFaviconUrl,
             LoginHeadline = settings?.LoginHeadline ?? systemSettings?.DefaultLoginHeadline,
             LoginSubtitle = settings?.LoginSubtitle ?? systemSettings?.DefaultLoginSubtitle,
@@ -178,6 +184,9 @@ public sealed class GetCurrentTenantSettingsQueryHandler
             AuthenticationMode = settings?.AuthenticationMode
                 ?? Identity.Domain.Enums.TenantAuthenticationMode.Hybrid,
             AllowOwnerBreakGlassLocalLogin = settings?.AllowOwnerBreakGlassLocalLogin ?? true,
+            RowVersion = tenant.Settings is not null
+                ? tenant.Settings.RowVersion
+                : tenant.RowVersion,
         };
     }
 }

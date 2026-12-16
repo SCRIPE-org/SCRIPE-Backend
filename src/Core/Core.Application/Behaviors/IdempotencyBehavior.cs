@@ -684,6 +684,9 @@ public sealed class IdempotencyBehavior<TRequest, TResponse>
                 var transaction = ownsTransaction
                     ? await moduleContext.Database.BeginTransactionAsync(cancellationToken)
                     : moduleContext.Database.CurrentTransaction!;
+                var transactionId = transaction.TransactionId;
+                var transactionEnded = false;
+                var transactionCommitted = false;
 
                 try
                 {
@@ -712,13 +715,42 @@ public sealed class IdempotencyBehavior<TRequest, TResponse>
                         if (ownsTransaction)
                         {
                             await transaction.CommitAsync(cancellationToken);
+                            transactionCommitted = true;
+                            try
+                            {
+                                await transaction.DisposeAsync();
+                            }
+                            finally
+                            {
+                                transactionEnded = true;
+                            }
+
+                            await TransactionCompletionRegistry.CompleteCommittedAsync(
+                                moduleContext,
+                                cancellationToken,
+                                _logger,
+                                transactionId
+                            );
                         }
                     }
                     else
                     {
                         if (ownsTransaction)
                         {
-                            await transaction.RollbackAsync(cancellationToken);
+                            await transaction.RollbackAsync(CancellationToken.None);
+                            try
+                            {
+                                await transaction.DisposeAsync();
+                            }
+                            finally
+                            {
+                                transactionEnded = true;
+                                await TransactionCompletionRegistry.CompleteRolledBackAsync(
+                                    moduleContext,
+                                    _logger,
+                                    transactionId
+                                );
+                            }
                         }
 
                         if (response is Result { IsSuccess: false })
@@ -728,7 +760,7 @@ public sealed class IdempotencyBehavior<TRequest, TResponse>
                                 claim.Id,
                                 rlsElevation,
                                 isAnonymous,
-                                cancellationToken
+                                CancellationToken.None
                             );
                         }
                     }
@@ -737,10 +769,44 @@ public sealed class IdempotencyBehavior<TRequest, TResponse>
                 }
                 catch (Exception)
                 {
-                    if (ownsTransaction)
+                    if (ownsTransaction && !transactionEnded && !transactionCommitted)
                     {
-                        await transaction.RollbackAsync(CancellationToken.None);
+                        try
+                        {
+                            await transaction.RollbackAsync(CancellationToken.None);
+                        }
+                        catch (Exception rollbackEx)
+                        {
+                            _logger.LogError(
+                                rollbackEx,
+                                "Transaction rollback failed while cleaning up idempotent execution."
+                            );
+                        }
+                        finally
+                        {
+                            try
+                            {
+                                await transaction.DisposeAsync();
+                            }
+                            catch (Exception disposeEx)
+                            {
+                                _logger.LogError(
+                                    disposeEx,
+                                    "Transaction disposal failed while cleaning up idempotent execution."
+                                );
+                            }
+                            finally
+                            {
+                                transactionEnded = true;
+                                await TransactionCompletionRegistry.CompleteRolledBackAsync(
+                                    moduleContext,
+                                    _logger,
+                                    transactionId
+                                );
+                            }
+                        }
                     }
+
                     await ReleaseClaimAsync(
                         moduleContext,
                         claim.Id,
@@ -749,6 +815,13 @@ public sealed class IdempotencyBehavior<TRequest, TResponse>
                         CancellationToken.None
                     );
                     throw;
+                }
+                finally
+                {
+                    if (ownsTransaction && !transactionEnded)
+                    {
+                        await transaction.DisposeAsync();
+                    }
                 }
             });
         }

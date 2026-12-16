@@ -185,6 +185,8 @@ internal static partial class AccountFeatureGateEvaluator
         "sub_tenants.",
         "tenant_settings.",
         "tenant-settings.",
+        "tenant_security_policy.",
+        "tenant-security-policy.",
         "identity.",
         "identity_context.",
         "identity_providers.",

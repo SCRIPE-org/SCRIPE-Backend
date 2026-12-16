@@ -51,6 +51,8 @@ public sealed class SudoCommandCoverageReflectionTests
     [InlineData(typeof(CreateAccountPlanActionCommand))]
     [InlineData(typeof(UpdateCurrentTenantSettingsCommand))]
     [InlineData(typeof(UpdateTenantSettingsCommand))]
+    [InlineData(typeof(UpdateCurrentTenantSecurityPolicyCommand))]
+    [InlineData(typeof(UpdateTenantSecurityPolicyCommand))]
     public void SensitiveAccountSecurityCommands_ShouldImplementISovereignSudoProtectedCommand(
         Type commandType
     )
@@ -224,6 +226,15 @@ public sealed class SudoCommandCoverageReflectionTests
         new UpdateTenantSettingsCommand(
             "enc-tenant",
             VenueOperatorScopeMode: VenueOperatorScopeMode.Restricted
+        )
+            .EnforceStrictStepUp.Should()
+            .BeTrue();
+        new UpdateCurrentTenantSecurityPolicyCommand(Require2FA: false)
+            .EnforceStrictStepUp.Should()
+            .BeTrue();
+        new UpdateTenantSecurityPolicyCommand(
+            Guid.NewGuid(),
+            AuthenticationMode: TenantAuthenticationMode.Hybrid
         )
             .EnforceStrictStepUp.Should()
             .BeTrue();

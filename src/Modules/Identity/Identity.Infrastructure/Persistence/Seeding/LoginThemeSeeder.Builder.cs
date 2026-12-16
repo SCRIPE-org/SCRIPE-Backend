@@ -60,7 +60,6 @@ public static partial class LoginThemeSeeder
             d.DarkBgType == "gradient" && !string.IsNullOrEmpty(d.DarkBgGradientFrom)
                 ? $"linear-gradient({d.BgGradientDirection}, {d.DarkBgGradientFrom}, {d.DarkBgGradientTo})"
                 : "";
-        var css = d.CustomCss.Replace("\"", "\\\"").Replace("\n", "\\n");
 
         // Build pages JSON
         var pagesJson = "";
@@ -107,7 +106,6 @@ public static partial class LoginThemeSeeder
                 "elementGap": {{d.ElementGap}},
                 "inputHeight": {{d.InputHeight}},
                 "btnSize": "{{d.BtnSize}}",
-                "customCss": "{{css}}",
                 "colors": {
                     "primary": "{{d.Primary}}",
                     "background": "{{d.Background}}",

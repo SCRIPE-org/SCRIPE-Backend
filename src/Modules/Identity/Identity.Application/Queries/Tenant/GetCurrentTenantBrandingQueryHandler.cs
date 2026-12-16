@@ -79,7 +79,7 @@ public sealed class GetCurrentTenantBrandingQueryHandler
                     AuthPagesBrandingJson: null,
                     TermsOfServiceUrl: sysSettings?.DefaultTermsOfServiceUrl,
                     PrivacyPolicyUrl: sysSettings?.DefaultPrivacyPolicyUrl,
-                    DraftBrandingJson: sysSettings?.DraftBrandingJson,
+                    DraftBrandingJson: null,
                     SettingsVersion: sysSettings?.SettingsVersion ?? 0,
                     Mode: "system",
                     PasswordPolicy: systemPolicy
@@ -93,6 +93,8 @@ public sealed class GetCurrentTenantBrandingQueryHandler
 
         var settings = tenant.Settings
             ?? await _securityPolicyService.GetEffectiveTenantSettingsAsync(tenantId.Value, ct);
+        var systemDefaults = await _customizationRepository.GetSystemSettingsAsync(ct);
+        var isSafeMode = settings?.IsSafeMode == true;
         var passwordPolicy = await _securityPolicyService.GetPasswordPolicyAsync(
             tenantId.Value,
             ct
@@ -101,34 +103,58 @@ public sealed class GetCurrentTenantBrandingQueryHandler
             new PublicTenantBrandingDto(
                 TenantId: _idEncryption.Encrypt(tenant.Id),
                 Name: tenant.Name,
-                CompanyName: settings?.CompanyName,
-                LogoUrl: settings?.LogoUrl,
-                FaviconUrl: settings?.FaviconUrl,
-                PrimaryColor: settings?.PrimaryColor,
-                SecondaryColor: settings?.SecondaryColor,
-                LoginHeadline: settings?.LoginHeadline,
-                LoginSubtitle: settings?.LoginSubtitle,
+                CompanyName: isSafeMode
+                    ? systemDefaults?.DefaultCompanyName
+                    : (settings?.CompanyName ?? systemDefaults?.DefaultCompanyName),
+                LogoUrl: isSafeMode
+                    ? systemDefaults?.DefaultLogoUrl
+                    : (settings?.LogoUrl ?? systemDefaults?.DefaultLogoUrl),
+                FaviconUrl: isSafeMode
+                    ? systemDefaults?.DefaultFaviconUrl
+                    : (settings?.FaviconUrl ?? systemDefaults?.DefaultFaviconUrl),
+                PrimaryColor: isSafeMode
+                    ? Validation.TenantSettingsColorRules.NormalizeReadableHexColor(
+                        systemDefaults?.DefaultPrimaryColor
+                    )
+                    : Validation.TenantSettingsColorRules.NormalizeReadableHexColor(
+                        settings?.PrimaryColor ?? systemDefaults?.DefaultPrimaryColor
+                    ),
+                SecondaryColor: isSafeMode
+                    ? Validation.TenantSettingsColorRules.NormalizeReadableHexColor(
+                        systemDefaults?.DefaultSecondaryColor
+                    )
+                    : Validation.TenantSettingsColorRules.NormalizeReadableHexColor(
+                        settings?.SecondaryColor ?? systemDefaults?.DefaultSecondaryColor
+                    ),
+                LoginHeadline: isSafeMode
+                    ? systemDefaults?.DefaultLoginHeadline
+                    : (settings?.LoginHeadline ?? systemDefaults?.DefaultLoginHeadline),
+                LoginSubtitle: isSafeMode
+                    ? systemDefaults?.DefaultLoginSubtitle
+                    : (settings?.LoginSubtitle ?? systemDefaults?.DefaultLoginSubtitle),
                 IdentityProviderMode: settings?.IdentityProviderMode ?? "inherit",
-                LoginBrandingJson: settings?.IsSafeMode == true
+                LoginBrandingJson: isSafeMode
                     ? null
-                    : settings?.LoginBrandingJson,
-                LoginTextOverridesJson: settings?.IsSafeMode == true
+                    : (settings?.LoginBrandingJson ?? systemDefaults?.LoginBrandingJson),
+                LoginTextOverridesJson: isSafeMode ? null : settings?.LoginTextOverridesJson,
+                CustomFeaturesJson: isSafeMode ? null : settings?.CustomFeaturesJson,
+                SlotConfigJson: isSafeMode
                     ? null
-                    : settings?.LoginTextOverridesJson,
-                CustomFeaturesJson: settings?.IsSafeMode == true
+                    : (settings?.SlotConfigJson ?? systemDefaults?.SlotConfigJson),
+                DashboardThemeJson: isSafeMode
                     ? null
-                    : settings?.CustomFeaturesJson,
-                SlotConfigJson: settings?.IsSafeMode == true ? null : settings?.SlotConfigJson,
-                DashboardThemeJson: settings?.DashboardThemeJson,
+                    : (settings?.DashboardThemeJson ?? systemDefaults?.DashboardThemeJson),
                 AllowAdminThemeOverride: settings?.AllowAdminThemeOverride ?? true,
                 AllowedAdminSettingsJson: settings?.AllowedAdminSettingsJson,
-                AuthPagesBrandingJson: settings?.IsSafeMode == true
-                    ? null
-                    : settings?.AuthPagesBrandingJson,
-                TermsOfServiceUrl: settings?.TermsOfServiceUrl,
-                PrivacyPolicyUrl: settings?.PrivacyPolicyUrl,
-                IsSafeMode: settings?.IsSafeMode ?? false,
-                DraftBrandingJson: settings?.DraftBrandingJson,
+                AuthPagesBrandingJson: isSafeMode ? null : settings?.AuthPagesBrandingJson,
+                TermsOfServiceUrl: isSafeMode
+                    ? systemDefaults?.DefaultTermsOfServiceUrl
+                    : (settings?.TermsOfServiceUrl ?? systemDefaults?.DefaultTermsOfServiceUrl),
+                PrivacyPolicyUrl: isSafeMode
+                    ? systemDefaults?.DefaultPrivacyPolicyUrl
+                    : (settings?.PrivacyPolicyUrl ?? systemDefaults?.DefaultPrivacyPolicyUrl),
+                IsSafeMode: isSafeMode,
+                DraftBrandingJson: null,
                 SettingsVersion: settings?.SettingsVersion ?? 0,
                 Mode: "my",
                 PasswordPolicy: passwordPolicy,

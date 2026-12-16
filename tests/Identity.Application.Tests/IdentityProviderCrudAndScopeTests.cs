@@ -170,6 +170,13 @@ public sealed class IdentityProviderCrudAndScopeTests
 
         var repo = Substitute.For<IIdentityProviderRepository>();
         var uow = Substitute.For<IIdentityUnitOfWork>();
+        uow.ExecuteInTransactionAsync(
+                Arg.Any<Func<CancellationToken, Task<Result<string>>>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(ci =>
+                ci.Arg<Func<CancellationToken, Task<Result<string>>>>()(ci.Arg<CancellationToken>())
+            );
         var enc = Substitute.For<IIdEncryptionService>();
         var user = Substitute.For<ICurrentUser>();
         var loc = Substitute.For<ILocalizer>();
@@ -693,34 +700,59 @@ public sealed class IdentityProviderCrudAndScopeTests
     [Fact]
     public async Task Sec07_TenantSettings_ShouldEnforceBounds_SafeUrls_AndBlockTenantSelfEditOfQuotasAndAudit()
     {
-        var validator = new UpdateTenantSettingsCommandValidator();
-        validator
-            .Validate(new UpdateTenantSettingsCommand("tid", IdentityProviderMode: "invalid"))
+        var settingsValidator = new UpdateTenantSettingsCommandValidator();
+        var policyValidator = new UpdateTenantSecurityPolicyCommandValidator();
+        policyValidator
+            .Validate(
+                new UpdateTenantSecurityPolicyCommand(
+                    Guid.NewGuid(),
+                    IdentityProviderMode: "invalid",
+                    RowVersion: [1]
+                )
+            )
             .IsValid.Should()
             .BeFalse();
-        validator
-            .Validate(new UpdateTenantSettingsCommand("tid", PasswordMinLength: 4))
+        policyValidator
+            .Validate(
+                new UpdateTenantSecurityPolicyCommand(
+                    Guid.NewGuid(),
+                    PasswordMinLength: 4,
+                    RowVersion: [1]
+                )
+            )
             .IsValid.Should()
             .BeFalse();
-        validator
-            .Validate(new UpdateTenantSettingsCommand("tid", LoginLockoutThreshold: 1))
+        policyValidator
+            .Validate(
+                new UpdateTenantSecurityPolicyCommand(
+                    Guid.NewGuid(),
+                    LoginLockoutThreshold: 1,
+                    RowVersion: [1]
+                )
+            )
             .IsValid.Should()
             .BeFalse();
-        validator
+        settingsValidator
             .Validate(new UpdateTenantSettingsCommand("tid", AuditRetentionDays: 5))
             .IsValid.Should()
             .BeFalse();
-        validator
+        settingsValidator
             .Validate(new UpdateTenantSettingsCommand("tid", LogoUrl: "javascript:alert(1)"))
             .IsValid.Should()
             .BeFalse();
-        validator
+        settingsValidator
             .Validate(
-                new UpdateTenantSettingsCommand(
-                    "tid",
+                new UpdateTenantSettingsCommand("tid", LogoUrl: "https://cdn.example.com/logo.png")
+            )
+            .IsValid.Should()
+            .BeTrue();
+        policyValidator
+            .Validate(
+                new UpdateTenantSecurityPolicyCommand(
+                    Guid.NewGuid(),
                     IdentityProviderMode: "custom",
                     PasswordMinLength: 12,
-                    LogoUrl: "https://cdn.example.com/logo.png"
+                    RowVersion: [1]
                 )
             )
             .IsValid.Should()

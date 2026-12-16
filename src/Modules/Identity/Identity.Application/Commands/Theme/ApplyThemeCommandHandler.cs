@@ -2,6 +2,9 @@ using System.Text.Json;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
+using Core.Application.RowLevelSecurity;
+using Core.Domain.RowLevelSecurity;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Tenant;
 using Identity.Application.Queries.Theme;
@@ -27,6 +30,7 @@ public sealed class ApplyThemeCommandHandler : IRequestHandler<ApplyThemeCommand
     private readonly ICurrentUser _currentUser;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IFeatureChecker _featureChecker;
+    private readonly IRlsElevationScope? _rlsElevation;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="ApplyThemeCommandHandler"/> class.
@@ -36,7 +40,8 @@ public sealed class ApplyThemeCommandHandler : IRequestHandler<ApplyThemeCommand
         ITenantRepository tenantRepo,
         ICurrentUser currentUser,
         IIdentityUnitOfWork unitOfWork,
-        IFeatureChecker featureChecker
+        IFeatureChecker featureChecker,
+        IRlsElevationScope? rlsElevation = null
     )
     {
         _themeRepo = themeRepo;
@@ -44,6 +49,7 @@ public sealed class ApplyThemeCommandHandler : IRequestHandler<ApplyThemeCommand
         _currentUser = currentUser;
         _unitOfWork = unitOfWork;
         _featureChecker = featureChecker;
+        _rlsElevation = rlsElevation;
     }
 
     /// <summary>
@@ -113,7 +119,23 @@ public sealed class ApplyThemeCommandHandler : IRequestHandler<ApplyThemeCommand
         }
         // System admins bypass all gating — they can apply any theme to any tenant
 
-        var tenant = await _tenantRepo.GetByIdAsync(targetTenantId.Value, ct);
+        Identity.Domain.Entities.Tenant? tenant;
+        var requiresCrossTenantReadElevation =
+            !_currentUser.EffectiveTenantId.HasValue
+            || _currentUser.EffectiveTenantId.Value != targetTenantId.Value;
+        using (
+            var readScope = requiresCrossTenantReadElevation
+                ? _rlsElevation?.Begin(
+                    RlsElevationReason.PlatformCrossTenant,
+                    "ApplyThemeCommandHandler.LoadTenantSettings"
+                )
+                : null
+        )
+        {
+            tenant = await _tenantRepo.GetByIdWithSettingsAsync(targetTenantId.Value, ct)
+                ?? await _tenantRepo.GetByIdAsync(targetTenantId.Value, ct);
+        }
+
         if (tenant == null)
             return Result.Failure(Error.NotFound("Tenant.NotFound", "Target tenant not found"));
 
@@ -127,18 +149,53 @@ public sealed class ApplyThemeCommandHandler : IRequestHandler<ApplyThemeCommand
         // Get previous theme slug for audit log
         var previousSlug = await _themeRepo.GetCurrentThemeSlugAsync(targetTenantId.Value, ct);
 
-        // CORE: Copy ThemeDataJson → DraftBrandingJson
-        if (request.MergeWithCurrent && !string.IsNullOrEmpty(settings.DraftBrandingJson))
+        // CORE: Validate/sanitize & copy ThemeDataJson → DraftBrandingJson
+        var normalizedThemeJson = Validation.BrandingJsonSanitizer.StripEmptyLegacyCustomCss(
+            theme.ThemeDataJson
+        );
+        if (
+            !request.MergeWithCurrent
+            && (
+                string.IsNullOrWhiteSpace(normalizedThemeJson)
+                || IsEmptyJsonObject(normalizedThemeJson)
+            )
+        )
         {
-            settings.DraftBrandingJson = DeepMergeJson(
-                settings.DraftBrandingJson,
-                theme.ThemeDataJson
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                "Selected theme has no configuration data to apply."
             );
         }
-        else
+
+        var normalizedDraftJson = Validation.BrandingJsonSanitizer.StripEmptyLegacyCustomCss(
+            settings.DraftBrandingJson
+        );
+        var mergedOrRaw =
+            request.MergeWithCurrent && !string.IsNullOrEmpty(normalizedDraftJson)
+                ? DeepMergeJson(normalizedDraftJson, normalizedThemeJson)
+                : normalizedThemeJson;
+
+        if (string.IsNullOrWhiteSpace(mergedOrRaw) || IsEmptyJsonObject(mergedOrRaw))
         {
-            settings.DraftBrandingJson = theme.ThemeDataJson;
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                "Selected theme has no configuration data to apply."
+            );
         }
+
+        if (
+            Validation.BrandingJsonSanitizer.ValidateAndApplyObjectJson(
+                mergedOrRaw,
+                nameof(settings.DraftBrandingJson),
+                20000,
+                v => settings.DraftBrandingJson = v
+            ) is
+            { } draftErr
+        )
+        {
+            return draftErr;
+        }
+        settings.AdvanceRowVersion();
 
         // Increment usage count (business metric)
         theme.UsageCount++;
@@ -159,7 +216,15 @@ public sealed class ApplyThemeCommandHandler : IRequestHandler<ApplyThemeCommand
         };
         await _themeRepo.AddApplyLogAsync(applyLog, ct);
 
-        await _unitOfWork.SaveChangesAsync(ct);
+        using (
+            var rlsScope = _rlsElevation?.Begin(
+                RlsElevationReason.PlatformCrossTenant,
+                "ApplyThemeCommandHandler.IncrementThemeUsageAndSave"
+            )
+        )
+        {
+            await _unitOfWork.SaveChangesAsync(ct);
+        }
 
         return Result.Success();
     }
@@ -187,6 +252,25 @@ public sealed class ApplyThemeCommandHandler : IRequestHandler<ApplyThemeCommand
         catch
         {
             return sourceJson!;
+        }
+    }
+
+    private static bool IsEmptyJsonObject(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            return true;
+        }
+
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            return doc.RootElement.ValueKind == JsonValueKind.Object
+                && !doc.RootElement.EnumerateObject().MoveNext();
+        }
+        catch (JsonException)
+        {
+            return false;
         }
     }
 }
