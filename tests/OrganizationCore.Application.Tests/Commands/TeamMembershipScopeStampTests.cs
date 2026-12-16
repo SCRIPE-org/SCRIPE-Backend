@@ -145,5 +145,259 @@ public sealed class TeamMembershipScopeStampTests
         await scopeStamp
             .Received(3)
             .BumpAsync(targetAdminId, tenantId, Arg.Any<CancellationToken>());
+
+        Received.InOrder(() =>
+        {
+            uow.SaveChangesAsync(Arg.Any<CancellationToken>());
+            scopeStamp.BumpAsync(targetAdminId, tenantId, Arg.Any<CancellationToken>());
+            uow.SaveChangesAsync(Arg.Any<CancellationToken>());
+            scopeStamp.BumpAsync(targetAdminId, tenantId, Arg.Any<CancellationToken>());
+            uow.SaveChangesAsync(Arg.Any<CancellationToken>());
+            scopeStamp.BumpAsync(targetAdminId, tenantId, Arg.Any<CancellationToken>());
+        });
+    }
+
+    [Fact]
+    public async Task UpsertAndRevokeTeamMember_WhenSaveChangesFails_DoesNotBumpScopeStamp()
+    {
+        var tenantId = Guid.NewGuid();
+        var teamId = Guid.NewGuid();
+        var deptId = Guid.NewGuid();
+        var branchId = Guid.NewGuid();
+        var callerId = Guid.NewGuid();
+        var targetAdminId = Guid.NewGuid();
+
+        var teamRepo = Substitute.For<ITeamRepository>();
+        var membershipRepo = Substitute.For<ITeamMembershipRepository>();
+        var uow = Substitute.For<IOrganizationCoreUnitOfWork>();
+        var ids = Substitute.For<IIdEncryptionService>();
+        var currentUser = Substitute.For<ICurrentUser>();
+        var adminReader = Substitute.For<IAdminReader>();
+        var deptRepo = Substitute.For<IDepartmentRepository>();
+        var scopeResolver = Substitute.For<IOperationalScopeAccessResolver>();
+        var scopeStamp = Substitute.For<IOperationalScopeCacheStampService>();
+
+        ids.TryDecrypt("enc-team").Returns(teamId);
+        ids.TryDecrypt("enc-admin").Returns(targetAdminId);
+
+        currentUser.Id.Returns(callerId);
+        currentUser.TenantId.Returns(tenantId);
+        currentUser.EffectiveTenantId.Returns(tenantId);
+        currentUser.IsSystemProtectedAdmin.Returns(true);
+        currentUser.HasPermissionForTenant("teams.update", tenantId).Returns(true);
+
+        teamRepo
+            .GetByIdAsync(teamId, Arg.Any<CancellationToken>())
+            .Returns(
+                new Team
+                {
+                    Id = teamId,
+                    TenantId = tenantId,
+                    DepartmentId = deptId,
+                    Name = "Operations",
+                }
+            );
+        deptRepo
+            .GetByIdAsync(deptId, Arg.Any<CancellationToken>())
+            .Returns(
+                new Department
+                {
+                    Id = deptId,
+                    TenantId = tenantId,
+                    BranchId = branchId,
+                    Name = "Ops",
+                }
+            );
+        scopeResolver
+            .CanAccessBranchAsync(
+                tenantId,
+                branchId,
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
+        adminReader
+            .GetByIdAsync(tenantId, targetAdminId, Arg.Any<CancellationToken>())
+            .Returns(
+                Result.Success(
+                    new AdminSummary(targetAdminId, tenantId, "ops-admin", "ops@test.local")
+                )
+            );
+        membershipRepo
+            .GetByTeamAndAdminAsync(teamId, targetAdminId, Arg.Any<CancellationToken>())
+            .Returns(
+                new TeamMembership
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = tenantId,
+                    TeamId = teamId,
+                    AdminId = targetAdminId,
+                    IsActive = true,
+                }
+            );
+
+        uow.SaveChangesAsync(Arg.Any<CancellationToken>())
+            .Returns<Task<int>>(_ =>
+                Task.FromException<int>(new InvalidOperationException("DB down"))
+            );
+
+        var upsertHandler = new UpsertTeamMemberCommandHandler(
+            teamRepo,
+            membershipRepo,
+            uow,
+            ids,
+            currentUser,
+            adminReader,
+            deptRepo,
+            scopeResolver,
+            scopeStamp
+        );
+        var revokeHandler = new RevokeTeamMemberCommandHandler(
+            teamRepo,
+            membershipRepo,
+            uow,
+            ids,
+            currentUser,
+            deptRepo,
+            scopeResolver,
+            scopeStamp
+        );
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            upsertHandler.Handle(
+                new UpsertTeamMemberCommand("enc-team", "enc-admin"),
+                CancellationToken.None
+            )
+        );
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            revokeHandler.Handle(
+                new RevokeTeamMemberCommand("enc-team", "enc-admin"),
+                CancellationToken.None
+            )
+        );
+
+        await scopeStamp
+            .DidNotReceive()
+            .BumpAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task UpsertAndRevokeTeamMember_WhenAuthorizationFails_DoesNotPersistOrBumpScopeStamp()
+    {
+        var tenantId = Guid.NewGuid();
+        var teamId = Guid.NewGuid();
+        var deptId = Guid.NewGuid();
+        var branchId = Guid.NewGuid();
+        var targetAdminId = Guid.NewGuid();
+
+        var teamRepo = Substitute.For<ITeamRepository>();
+        var membershipRepo = Substitute.For<ITeamMembershipRepository>();
+        var uow = Substitute.For<IOrganizationCoreUnitOfWork>();
+        var ids = Substitute.For<IIdEncryptionService>();
+        var currentUser = Substitute.For<ICurrentUser>();
+        var adminReader = Substitute.For<IAdminReader>();
+        var deptRepo = Substitute.For<IDepartmentRepository>();
+        var scopeResolver = Substitute.For<IOperationalScopeAccessResolver>();
+        var scopeStamp = Substitute.For<IOperationalScopeCacheStampService>();
+
+        ids.TryDecrypt("enc-team").Returns(teamId);
+        ids.TryDecrypt("enc-admin").Returns(targetAdminId);
+
+        currentUser.Id.Returns(Guid.NewGuid());
+        currentUser.TenantId.Returns(tenantId);
+        currentUser.EffectiveTenantId.Returns(tenantId);
+        currentUser.IsSystemProtectedAdmin.Returns(false);
+
+        teamRepo
+            .GetByIdAsync(teamId, Arg.Any<CancellationToken>())
+            .Returns(
+                new Team
+                {
+                    Id = teamId,
+                    TenantId = tenantId,
+                    DepartmentId = deptId,
+                    Name = "Operations",
+                }
+            );
+        deptRepo
+            .GetByIdAsync(deptId, Arg.Any<CancellationToken>())
+            .Returns(
+                new Department
+                {
+                    Id = deptId,
+                    TenantId = tenantId,
+                    BranchId = branchId,
+                    Name = "Ops",
+                }
+            );
+
+        var upsertHandler = new UpsertTeamMemberCommandHandler(
+            teamRepo,
+            membershipRepo,
+            uow,
+            ids,
+            currentUser,
+            adminReader,
+            deptRepo,
+            scopeResolver,
+            scopeStamp
+        );
+        var revokeHandler = new RevokeTeamMemberCommandHandler(
+            teamRepo,
+            membershipRepo,
+            uow,
+            ids,
+            currentUser,
+            deptRepo,
+            scopeResolver,
+            scopeStamp
+        );
+
+        // Case 1: Missing teams.update permission
+        currentUser.HasPermissionForTenant("teams.update", tenantId).Returns(false);
+        (
+            await upsertHandler.Handle(
+                new UpsertTeamMemberCommand("enc-team", "enc-admin"),
+                CancellationToken.None
+            )
+        )
+            .IsFailure.Should()
+            .BeTrue();
+        (
+            await revokeHandler.Handle(
+                new RevokeTeamMemberCommand("enc-team", "enc-admin"),
+                CancellationToken.None
+            )
+        )
+            .IsFailure.Should()
+            .BeTrue();
+
+        // Case 2: Permission granted, but caller lacks branch scope access
+        currentUser.HasPermissionForTenant("teams.update", tenantId).Returns(true);
+        scopeResolver
+            .CanAccessBranchAsync(
+                tenantId,
+                branchId,
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(false);
+        var branchDeniedUpsert = await upsertHandler.Handle(
+            new UpsertTeamMemberCommand("enc-team", "enc-admin"),
+            CancellationToken.None
+        );
+        var branchDeniedRevoke = await revokeHandler.Handle(
+            new RevokeTeamMemberCommand("enc-team", "enc-admin"),
+            CancellationToken.None
+        );
+        branchDeniedUpsert.IsFailure.Should().BeTrue();
+        branchDeniedUpsert.Error.Type.Should().Be(ErrorType.Forbidden);
+        branchDeniedRevoke.IsFailure.Should().BeTrue();
+        branchDeniedRevoke.Error.Type.Should().Be(ErrorType.Forbidden);
+
+        await uow.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+        await scopeStamp
+            .DidNotReceive()
+            .BumpAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }
 }

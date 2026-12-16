@@ -228,6 +228,113 @@ public sealed class TenantHierarchyCacheIsolationTests
     }
 
     [Fact]
+    public async Task RoleOrAdminInheritanceInvalidator_WithoutHierarchyHeader_BumpsDescendantNavStamps_NeverUnrelatedTenantsOrGlobal()
+    {
+        var cache = new RecordingScopedCacheService();
+        var stampService = new NavigationCacheStampService(cache);
+        var parentTenant = Guid.NewGuid();
+        var childTenant = Guid.NewGuid();
+        var unrelatedTenant = Guid.NewGuid();
+        var readerId = Guid.NewGuid();
+
+        var hierarchy = Substitute.For<ITenantHierarchyService>();
+        hierarchy
+            .GetDescendantIdsAsync(parentTenant, Arg.Any<CancellationToken>())
+            .Returns([childTenant]);
+        var sp = new ServiceCollection()
+            .AddSingleton<INavigationCacheStampService>(stampService)
+            .AddSingleton(hierarchy)
+            .BuildServiceProvider();
+
+        var childReader = CreateTenantUser(childTenant, readerId, includeChildren: false);
+        var childNavBehavior = new CachingBehavior<SampleNavQuery, Result<string>>(
+            cache,
+            childReader,
+            NullLogger<CachingBehavior<SampleNavQuery, Result<string>>>.Instance,
+            sp
+        );
+        var unrelatedReader = CreateTenantUser(unrelatedTenant, readerId, includeChildren: false);
+        var unrelatedNavBehavior = new CachingBehavior<SampleNavQuery, Result<string>>(
+            cache,
+            unrelatedReader,
+            NullLogger<CachingBehavior<SampleNavQuery, Result<string>>>.Instance,
+            sp
+        );
+
+        var childReads = 0;
+        var unrelatedReads = 0;
+        (
+            await childNavBehavior.Handle(
+                new SampleNavQuery(),
+                () => Task.FromResult(Result.Success($"child-{++childReads}")),
+                CancellationToken.None
+            )
+        )
+            .Value.Should()
+            .Be("child-1");
+        (
+            await unrelatedNavBehavior.Handle(
+                new SampleNavQuery(),
+                () => Task.FromResult(Result.Success($"unrelated-{++unrelatedReads}")),
+                CancellationToken.None
+            )
+        )
+            .Value.Should()
+            .Be("unrelated-1");
+
+        // Parent writer omits X-Tenant-Scope: Hierarchy (includeChildren: false) when mutating Admin:/Roles:/Permissions:
+        var parentWriter = CreateTenantUser(parentTenant, Guid.NewGuid(), includeChildren: false);
+        var mutationBehavior = new CachingBehavior<SamplePrefixMutatingCommand, Result>(
+            cache,
+            parentWriter,
+            NullLogger<CachingBehavior<SamplePrefixMutatingCommand, Result>>.Instance,
+            sp
+        );
+
+        var mutationRes = await mutationBehavior.Handle(
+            new SamplePrefixMutatingCommand(
+                "Admin:",
+                "Roles:",
+                "Permissions:",
+                "AuthorizedNavigation:"
+            ),
+            () => Task.FromResult(Result.Success()),
+            CancellationToken.None
+        );
+        mutationRes.IsSuccess.Should().BeTrue();
+
+        (await cache.GetLongAsync(NavigationCacheStampService.TenantKey(parentTenant)))
+            .Should()
+            .BeGreaterThan(0);
+        (await cache.GetLongAsync(NavigationCacheStampService.TenantKey(childTenant)))
+            .Should()
+            .BeGreaterThan(0);
+        (await cache.GetLongAsync(NavigationCacheStampService.TenantKey(unrelatedTenant)))
+            .Should()
+            .BeNull();
+        (await cache.GetLongAsync("nav:v:g")).Should().BeNull();
+
+        (
+            await childNavBehavior.Handle(
+                new SampleNavQuery(),
+                () => Task.FromResult(Result.Success($"child-{++childReads}")),
+                CancellationToken.None
+            )
+        )
+            .Value.Should()
+            .Be("child-2");
+        (
+            await unrelatedNavBehavior.Handle(
+                new SampleNavQuery(),
+                () => Task.FromResult(Result.Success($"unrelated-{++unrelatedReads}")),
+                CancellationToken.None
+            )
+        )
+            .Value.Should()
+            .Be("unrelated-1");
+    }
+
+    [Fact]
     public async Task BuildScopedCacheKey_DifferentiatesRolesPermissionsPermissionScopesAndRestrictedFields()
     {
         var cache = new RecordingScopedCacheService();
