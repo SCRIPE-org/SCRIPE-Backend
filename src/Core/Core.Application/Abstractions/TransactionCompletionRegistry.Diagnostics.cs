@@ -57,8 +57,7 @@ public static partial class TransactionCompletionRegistry
                 && state.ActiveTransactionId.Value != expectedTransactionId.Value
             )
             {
-                var stale = DrainAllLocked(state);
-                return ([], [], stale);
+                return ([], [], []);
             }
 
             var actions = state.PostCommitActions.ToArray();
@@ -94,8 +93,7 @@ public static partial class TransactionCompletionRegistry
                 && state.ActiveTransactionId.Value != expectedTransactionId.Value
             )
             {
-                // Orphaned earlier registrations belong to an abandoned transaction; still discard/dispose them cleanly.
-                return DrainAllLocked(state);
+                return [];
             }
 
             return DrainAllLocked(state);
