@@ -1,5 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Caching;
+using Identity.Application.Queries.Role;
 
 namespace Identity.Application.Events;
 
@@ -96,7 +97,7 @@ internal static class SubscriptionCacheInvalidationHelper
             var encrypted = idEncryption?.Encrypt(roleId);
             if (!string.IsNullOrWhiteSpace(encrypted))
             {
-                var canonical = encrypted.Trim().TrimEnd('=');
+                var canonical = GetRoleByIdQuery.NormalizeToken(encrypted);
                 tokens.Add(canonical);
                 var padLen = (4 - (canonical.Length % 4)) % 4;
                 if (padLen > 0)

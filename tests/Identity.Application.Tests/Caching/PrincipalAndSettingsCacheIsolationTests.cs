@@ -841,8 +841,10 @@ public sealed class PrincipalAndSettingsCacheIsolationTests : IDisposable
         var idEnc = Substitute.For<IIdEncryptionService>();
 
         // 59-char unpadded base64url token -> canonical padding length is 1 ('=')
-        const string unpaddedToken = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
+        const string unpaddedToken = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA-_";
         const string paddedToken = unpaddedToken + "=";
+        const string standardBase64PaddedToken =
+            " AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA+/= ";
         const string otherToken = "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB";
 
         idEnc.Encrypt(roleA).Returns(unpaddedToken);
@@ -851,6 +853,12 @@ public sealed class PrincipalAndSettingsCacheIsolationTests : IDisposable
             .CacheKey.Should()
             .Be($"Roles:permissions:{unpaddedToken}");
         new GetRoleByIdQuery(paddedToken).CacheKey.Should().Be($"Roles:{unpaddedToken}");
+        new GetRolePermissionsQuery(standardBase64PaddedToken)
+            .CacheKey.Should()
+            .Be($"Roles:permissions:{unpaddedToken}");
+        new GetRoleByIdQuery(standardBase64PaddedToken)
+            .CacheKey.Should()
+            .Be($"Roles:{unpaddedToken}");
 
         await cache.SetAsync(
             $"Roles:permissions:{paddedToken}::scope:t=platform;u=p1",
