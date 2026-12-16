@@ -198,17 +198,7 @@ public sealed partial class UpdateTenantPermissionsCommandHandler
 
         if (_cacheService is not null)
         {
-            await _cacheService.RemoveByPrefixAsync(
-                TenantCacheScope.BuildScopedPrefix(tenantId, "Permissions:"),
-                ct
-            );
-            foreach (var childId in affectedDescendantTenantIds.Distinct())
-            {
-                await _cacheService.RemoveByPrefixAsync(
-                    TenantCacheScope.BuildScopedPrefix(childId, "Permissions:"),
-                    ct
-                );
-            }
+            await InvalidatePermissionSubtreeCachesAsync(tenantId, affectedDescendantTenantIds, ct);
         }
 
         IReadOnlyList<Permission> removedPermissions =
@@ -247,5 +237,61 @@ public sealed partial class UpdateTenantPermissionsCommandHandler
             ),
             ct
         );
+    }
+
+    private async Task InvalidatePermissionSubtreeCachesAsync(
+        Guid tenantId,
+        IReadOnlyList<Guid> affectedDescendantTenantIds,
+        CancellationToken ct
+    )
+    {
+        if (_cacheService is null)
+            return;
+
+        // Collect the full descendant subtree in top-down order (parent first) so retries after a
+        // post-commit parent cache failure still evict child caches even when delta is empty.
+        var orderedTargets = new List<Guid> { tenantId };
+        var seen = new HashSet<Guid> { tenantId };
+        foreach (var descendantId in await CollectDescendantTenantIdsAsync(tenantId, ct))
+        {
+            if (seen.Add(descendantId))
+                orderedTargets.Add(descendantId);
+        }
+        foreach (var childId in affectedDescendantTenantIds)
+        {
+            if (seen.Add(childId))
+                orderedTargets.Add(childId);
+        }
+
+        foreach (var targetTenantId in orderedTargets)
+        {
+            await CacheGenerationFence.BumpGenerationAsync(
+                _cacheService,
+                CacheGenerationFence.BuildTenantEntitlementsGenerationKey(targetTenantId),
+                ct: ct
+            );
+            await _cacheService.RemoveByPrefixAsync(
+                TenantCacheScope.BuildScopedPrefix(targetTenantId, "Permissions:"),
+                ct
+            );
+        }
+    }
+
+    private async Task<List<Guid>> CollectDescendantTenantIdsAsync(
+        Guid rootTenantId,
+        CancellationToken ct
+    )
+    {
+        var visited = new HashSet<Guid> { rootTenantId };
+        var descendants = new List<Guid>();
+        var frontier = new List<Guid> { rootTenantId };
+        while (frontier.Count > 0)
+        {
+            var childIds = await _tenantRepository.GetDirectChildIdsAsync(frontier, ct) ?? [];
+            var nextFrontier = childIds.Where(visited.Add).ToList();
+            descendants.AddRange(nextFrontier);
+            frontier = nextFrontier;
+        }
+        return descendants;
     }
 }

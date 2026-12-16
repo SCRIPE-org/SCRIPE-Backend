@@ -1,14 +1,22 @@
 using AstraFlow.Assertions;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
+using Core.Application.Caching;
 using Core.Application.Localization;
 using Core.Application.Settings;
+using Core.Infrastructure.Database;
 using Core.Infrastructure.Services;
 using Identity.Application.Abstractions;
+using Identity.Application.Commands.Tenant;
 using Identity.Application.Commands.TenantDomain;
 using Identity.Application.Options;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
+using Identity.Infrastructure.Persistence;
+using Identity.Infrastructure.Persistence.Repositories;
 using Identity.Infrastructure.Services;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -212,5 +220,489 @@ public sealed class CacheFenceConcurrencyAndResilienceTests : IDisposable
     {
         await gate;
         return result;
+    }
+
+    [Fact]
+    public async Task AdminRepository_GetWithRolesAsync_ConcurrentEntitlementSync_NeverRestoresStaleEntitlements()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+
+        var tenantId = Guid.NewGuid();
+        var adminId = Guid.NewGuid();
+        var roleId = Guid.NewGuid();
+        var permId = Guid.NewGuid();
+        var preAuthUser = Substitute.For<ICurrentUser>();
+        preAuthUser.TenantId.Returns((Guid?)null);
+
+        var options = new DbContextOptionsBuilder<SqlServerIdentityDbContext>()
+            .UseSqlite(connection)
+            .Options;
+        await using (
+            var seed = new SqlServerIdentityDbContext(
+                options,
+                new DatabaseOptions { Provider = "SqlServer" },
+                preAuthUser
+            )
+        )
+        {
+            await seed.Database.EnsureCreatedAsync();
+            seed.Tenants.Add(
+                new Tenant
+                {
+                    Id = tenantId,
+                    Name = "Club Race",
+                    Code = "CLUB_RACE",
+                    IsActive = true,
+                }
+            );
+            seed.Permissions.Add(
+                new Permission
+                {
+                    Id = permId,
+                    Resource = "crm.leads",
+                    Action = "view",
+                    RequiredModule = "CRM",
+                    IsActive = true,
+                }
+            );
+            seed.TenantPermissions.Add(
+                new TenantPermission
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = tenantId,
+                    PermissionId = permId,
+                    IsActive = true,
+                }
+            );
+            seed.Roles.Add(
+                new Role
+                {
+                    Id = roleId,
+                    TenantId = tenantId,
+                    Code = "STAFF",
+                    NameEn = "Staff",
+                    NameAr = "موظف",
+                    Priority = 10,
+                    IsActive = true,
+                }
+            );
+            seed.RolePermissions.Add(
+                new RolePermission
+                {
+                    Id = Guid.NewGuid(),
+                    RoleId = roleId,
+                    PermissionId = permId,
+                    IsActive = true,
+                }
+            );
+            seed.Admins.Add(
+                new Admin
+                {
+                    Id = adminId,
+                    TenantId = tenantId,
+                    Username = "race.admin",
+                    Email = "race.admin@scripe.test",
+                    PasswordHash = "hash",
+                    IsActive = true,
+                    IsAccountActivated = true,
+                }
+            );
+            seed.AdminRoles.Add(
+                new AdminRole
+                {
+                    Id = Guid.NewGuid(),
+                    AdminId = adminId,
+                    RoleId = roleId,
+                }
+            );
+            await seed.SaveChangesAsync();
+        }
+
+        // Pause the first reader right after DB read (pre-SetAsync generation fence read)
+        // so TenantPermissionManager commits revocation & bumps generation concurrently.
+        var dbSnapshotReadDone = new TaskCompletionSource(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
+        var releaseReaderToFence = new TaskCompletionSource(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
+        var genKey = CacheGenerationFence.BuildTenantEntitlementsGenerationKey(tenantId);
+        var readerGenReads = 0;
+
+        var pausedReaderCache = new InterceptingCacheService(
+            _cacheService,
+            onBeforeGetLong: async key =>
+            {
+                if (
+                    string.Equals(key, genKey, StringComparison.Ordinal)
+                    && Interlocked.Increment(ref readerGenReads) == 2
+                )
+                {
+                    dbSnapshotReadDone.TrySetResult();
+                    await releaseReaderToFence.Task;
+                }
+            }
+        );
+
+        await using var readerCtx = new SqlServerIdentityDbContext(
+            options,
+            new DatabaseOptions { Provider = "SqlServer" },
+            preAuthUser
+        );
+        var racingRepo = new AdminRepository(readerCtx, preAuthUser, pausedReaderCache);
+        var inFlightLoad = racingRepo.GetWithRolesAsync(adminId);
+        await dbSnapshotReadDone.Task;
+
+        // Sync removes permId from SQLite and evicts/bumps generation via TenantPermissionManager.
+        await using (
+            var syncCtx = new SqlServerIdentityDbContext(
+                options,
+                new DatabaseOptions { Provider = "SqlServer" },
+                preAuthUser
+            )
+        )
+        {
+            var tpRepo = Substitute.For<ITenantPermissionRepository>();
+            tpRepo
+                .GetPermissionIdsForTenantAsync(tenantId, Arg.Any<CancellationToken>())
+                .Returns([permId]);
+            tpRepo
+                .HardDeletePermissionsFromTenantsAsync(
+                    Arg.Any<IEnumerable<Guid>>(),
+                    Arg.Any<IEnumerable<Guid>>(),
+                    Arg.Any<CancellationToken>()
+                )
+                .Returns(async ci =>
+                {
+                    await syncCtx
+                        .TenantPermissions.IgnoreQueryFilters()
+                        .Where(tp => tp.TenantId == tenantId && tp.PermissionId == permId)
+                        .ExecuteDeleteAsync(ci.ArgAt<CancellationToken>(2));
+                    return 1;
+                });
+            var permRepo = Substitute.For<IPermissionRepository>();
+            permRepo.GetAllModuleTaggedIdsAsync(Arg.Any<CancellationToken>()).Returns([permId]);
+            var rpRepo = Substitute.For<IRolePermissionRepository>();
+            var uow = Substitute.For<Core.Domain.Abstractions.IUnitOfWork>();
+
+            var manager = new TenantPermissionManager(
+                tpRepo,
+                permRepo,
+                rpRepo,
+                uow,
+                NullLogger<TenantPermissionManager>.Instance,
+                cacheService: _cacheService
+            );
+            await manager.SyncPermissionsForModulesAsync(
+                tenantId,
+                [],
+                new Dictionary<string, string>(),
+                Guid.NewGuid()
+            );
+        }
+
+        // Release stale reader holding old [permId] snapshot; generation mismatch must block caching.
+        releaseReaderToFence.TrySetResult();
+        _ = await inFlightLoad;
+
+        // Subsequent cold and warm loads MUST see empty TenantPermissions (never stale [permId]).
+        await using var verifyCtx = new SqlServerIdentityDbContext(
+            options,
+            new DatabaseOptions { Provider = "SqlServer" },
+            preAuthUser
+        );
+        var freshRepo = new AdminRepository(verifyCtx, preAuthUser, _cacheService);
+        var firstFresh = await freshRepo.GetWithRolesAsync(adminId);
+        var secondWarm = await freshRepo.GetWithRolesAsync(adminId);
+
+        firstFresh.Should().NotBeNull();
+        firstFresh!.Tenant!.TenantPermissions.Should().BeEmpty();
+        secondWarm!.Tenant!.TenantPermissions.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task UpdateTenantPermissionsCommandHandler_PlatformOperatorRetryAfterParentCacheFailure_EvictsDescendantSubtree()
+    {
+        var parentId = Guid.NewGuid();
+        var childId = Guid.NewGuid();
+        var grandchildId = Guid.NewGuid();
+        var unrelatedId = Guid.NewGuid();
+        var removedPermId = Guid.NewGuid();
+
+        foreach (var id in new[] { parentId, childId, grandchildId, unrelatedId })
+        {
+            await _cacheService.SetAsync(
+                AdminRepository.BuildTenantEntitlementsCacheKey(id),
+                new AdminRepository.CachedTenantPermissionList([
+                    new AdminRepository.CachedTenantPermissionItem(
+                        Guid.NewGuid(),
+                        id,
+                        removedPermId,
+                        true,
+                        false,
+                        "crm",
+                        "view",
+                        false
+                    ),
+                ])
+            );
+        }
+
+        var failParentRemovalOnce = true;
+        var transientCache = new InterceptingCacheService(
+            _cacheService,
+            onBeforeRemoveByPrefix: prefix =>
+            {
+                if (
+                    failParentRemovalOnce
+                    && prefix.StartsWith(
+                        TenantCacheScope.BuildScopedPrefix(parentId, "Permissions:"),
+                        StringComparison.Ordinal
+                    )
+                )
+                {
+                    failParentRemovalOnce = false;
+                    throw new InvalidOperationException("Simulated transient cache failure");
+                }
+
+                return Task.CompletedTask;
+            }
+        );
+
+        var tenantRepo = Substitute.For<ITenantRepository>();
+        var permRepo = Substitute.For<IPermissionRepository>();
+        var tpRepo = Substitute.For<ITenantPermissionRepository>();
+        var rpRepo = Substitute.For<IRolePermissionRepository>();
+        var ids = Substitute.For<IIdEncryptionService>();
+        var uow = Substitute.For<IIdentityUnitOfWork>();
+        var scopeSvc = Substitute.For<IDataScopeService>();
+        var currentUser = Substitute.For<ICurrentUser>();
+        var audit = Substitute.For<IAuditService>();
+        var permCache = Substitute.For<IAdminPermissionCache>();
+        var publisher = Substitute.For<IPublisher>();
+        var localizer = Substitute.For<ILocalizer>();
+        localizer[Arg.Any<string>()].Returns(ci => ci.Arg<string>());
+        localizer[Arg.Any<string>(), Arg.Any<object[]>()].Returns(ci => ci.Arg<string>());
+
+        ids.TryDecrypt("enc-parent").Returns(parentId);
+        currentUser.HasPermission("tenants.update").Returns(true);
+        currentUser.CanAccessTenant(parentId).Returns(true);
+        currentUser.TenantId.Returns((Guid?)null);
+        tenantRepo
+            .GetByIdAsync(parentId, Arg.Any<CancellationToken>())
+            .Returns(
+                new Tenant
+                {
+                    Id = parentId,
+                    Name = "Parent",
+                    Code = "PARENT",
+                }
+            );
+        tenantRepo
+            .GetDirectChildIdsAsync(
+                Arg.Is<IEnumerable<Guid>>(p => p.Contains(parentId)),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns([childId]);
+        tenantRepo
+            .GetDirectChildIdsAsync(
+                Arg.Is<IEnumerable<Guid>>(p => p.Contains(childId)),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns([grandchildId]);
+        tenantRepo
+            .GetDirectChildIdsAsync(
+                Arg.Is<IEnumerable<Guid>>(p => !p.Contains(parentId) && !p.Contains(childId)),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(Array.Empty<Guid>());
+        scopeSvc
+            .GetAccessibleTenantIdsAsync("tenants.update", Arg.Any<CancellationToken>())
+            .Returns((IReadOnlyList<Guid>?)null);
+
+        var persistedPermissions = new List<TenantPermission>
+        {
+            new()
+            {
+                Id = Guid.NewGuid(),
+                TenantId = parentId,
+                PermissionId = removedPermId,
+            },
+        };
+        tpRepo
+            .GetByTenantIdAsync(parentId, Arg.Any<CancellationToken>())
+            .Returns(_ => persistedPermissions.ToList());
+        tpRepo
+            .RemoveAllDirectAsync(parentId, Arg.Any<CancellationToken>())
+            .Returns(_ =>
+            {
+                var removed = persistedPermissions.Count;
+                persistedPermissions.Clear();
+                return removed;
+            });
+        tpRepo
+            .FilterTenantIdsHavingAnyPermissionsAsync(
+                Arg.Any<IReadOnlyList<Guid>>(),
+                Arg.Any<List<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(ci => ci.ArgAt<IReadOnlyList<Guid>>(0).ToList());
+        permRepo
+            .GetByIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(ci =>
+                ci.Arg<IEnumerable<Guid>>()
+                    .Distinct()
+                    .Select(id => new Permission
+                    {
+                        Id = id,
+                        Resource = "crm",
+                        Action = "view",
+                    })
+                    .ToList()
+            );
+        uow.ExecuteInTransactionAsync(
+                Arg.Any<Func<CancellationToken, Task>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(ci =>
+                ci.ArgAt<Func<CancellationToken, Task>>(0)(ci.ArgAt<CancellationToken>(1))
+            );
+
+        var handler = new UpdateTenantPermissionsCommandHandler(
+            tenantRepo,
+            permRepo,
+            tpRepo,
+            rpRepo,
+            ids,
+            uow,
+            scopeSvc,
+            currentUser,
+            audit,
+            permCache,
+            publisher,
+            localizer,
+            cacheService: transientCache
+        );
+
+        // Attempt 1 commits DB removal then throws inside RemoveByPrefixAsync(parentId).
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            handler.Handle(
+                new UpdateTenantPermissionsCommand("enc-parent", []),
+                CancellationToken.None
+            )
+        );
+
+        (await _cacheService.ExistsAsync(AdminRepository.BuildTenantEntitlementsCacheKey(childId)))
+            .Should()
+            .BeTrue();
+        (
+            await _cacheService.ExistsAsync(
+                AdminRepository.BuildTenantEntitlementsCacheKey(grandchildId)
+            )
+        )
+            .Should()
+            .BeTrue();
+
+        // Attempt 2 sees empty removedPermissionIds, yet must still evict parent + full subtree.
+        var retry = await handler.Handle(
+            new UpdateTenantPermissionsCommand("enc-parent", []),
+            CancellationToken.None
+        );
+        retry.IsSuccess.Should().BeTrue();
+
+        (await _cacheService.ExistsAsync(AdminRepository.BuildTenantEntitlementsCacheKey(parentId)))
+            .Should()
+            .BeFalse();
+        (await _cacheService.ExistsAsync(AdminRepository.BuildTenantEntitlementsCacheKey(childId)))
+            .Should()
+            .BeFalse();
+        (
+            await _cacheService.ExistsAsync(
+                AdminRepository.BuildTenantEntitlementsCacheKey(grandchildId)
+            )
+        )
+            .Should()
+            .BeFalse();
+        (
+            await _cacheService.ExistsAsync(
+                AdminRepository.BuildTenantEntitlementsCacheKey(unrelatedId)
+            )
+        )
+            .Should()
+            .BeTrue();
+    }
+
+    private sealed class InterceptingCacheService(
+        ICacheService inner,
+        Func<string, Task>? onBeforeGet = null,
+        Func<string, Task>? onBeforeSet = null,
+        Func<string, Task>? onBeforeGetLong = null,
+        Func<string, Task>? onBeforeRemoveByPrefix = null
+    ) : ICacheService
+    {
+        public async Task<T?> GetAsync<T>(string key, CancellationToken ct = default)
+            where T : class
+        {
+            if (onBeforeGet is not null)
+                await onBeforeGet(key);
+            return await inner.GetAsync<T>(key, ct);
+        }
+
+        public async Task SetAsync<T>(
+            string key,
+            T value,
+            TimeSpan? expiration = null,
+            CancellationToken ct = default
+        )
+            where T : class
+        {
+            if (onBeforeSet is not null)
+                await onBeforeSet(key);
+            await inner.SetAsync(key, value, expiration, ct);
+        }
+
+        public Task<bool> TryAddAsync<T>(
+            string key,
+            T value,
+            TimeSpan? expiration = null,
+            CancellationToken ct = default
+        )
+            where T : class => inner.TryAddAsync(key, value, expiration, ct);
+
+        public Task<long> SetMaxAsync(
+            string key,
+            long value,
+            TimeSpan? expiration = null,
+            CancellationToken ct = default
+        ) => inner.SetMaxAsync(key, value, expiration, ct);
+
+        public async Task<long?> GetLongAsync(string key, CancellationToken ct = default)
+        {
+            if (onBeforeGetLong is not null)
+                await onBeforeGetLong(key);
+            return await inner.GetLongAsync(key, ct);
+        }
+
+        public Task RemoveAsync(string key, CancellationToken ct = default) =>
+            inner.RemoveAsync(key, ct);
+
+        public async Task RemoveByPrefixAsync(string prefix, CancellationToken ct = default)
+        {
+            if (onBeforeRemoveByPrefix is not null)
+                await onBeforeRemoveByPrefix(prefix);
+            await inner.RemoveByPrefixAsync(prefix, ct);
+        }
+
+        public Task<bool> ExistsAsync(string key, CancellationToken ct = default) =>
+            inner.ExistsAsync(key, ct);
+
+        public Task<T> GetOrCreateAsync<T>(
+            string key,
+            Func<Task<T>> factory,
+            TimeSpan? expiration = null,
+            CancellationToken ct = default
+        )
+            where T : class => inner.GetOrCreateAsync(key, factory, expiration, ct);
     }
 }

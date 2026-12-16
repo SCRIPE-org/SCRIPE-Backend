@@ -29,17 +29,26 @@ public partial class AdminRepository
     /// <summary>
     /// Builds the tenant-scoped <see cref="ICacheService"/> key storing active entitlements for
     /// <paramref name="tenantId"/> under the <c>Permissions:</c> invalidation prefix.
+    /// Generation <c>0</c> preserves the base key format while higher generations isolate
+    /// concurrent refills from completed invalidations.
     /// </summary>
-    public static string BuildTenantEntitlementsCacheKey(Guid tenantId) =>
-        TenantCacheScope.BuildScopedPrefix(
-            tenantId,
-            $"Permissions:TenantEntitlements:{tenantId:N}"
-        );
+    public static string BuildTenantEntitlementsCacheKey(Guid tenantId, long generation = 0) =>
+        generation > 0
+            ? TenantCacheScope.BuildScopedPrefix(
+                tenantId,
+                $"Permissions:TenantEntitlements:{tenantId:N}:v{generation}"
+            )
+            : TenantCacheScope.BuildScopedPrefix(
+                tenantId,
+                $"Permissions:TenantEntitlements:{tenantId:N}"
+            );
 
     /// <summary>
-    /// Evicts cached role-graph tenant permission entitlements for <paramref name="tenantId"/>.
+    /// Advances the tenant-entitlements generation fence and evicts cached role-graph tenant
+    /// permission entitlements for <paramref name="tenantId"/> so in-flight loads cannot publish
+    /// pre-invalidation snapshots.
     /// </summary>
-    public static Task EvictTenantEntitlementsAsync(
+    public static async Task EvictTenantEntitlementsAsync(
         ICacheService? cacheService,
         Guid tenantId,
         CancellationToken ct = default
@@ -47,10 +56,27 @@ public partial class AdminRepository
     {
         if (cacheService is null || tenantId == Guid.Empty)
         {
-            return Task.CompletedTask;
+            return;
         }
 
-        return cacheService.RemoveAsync(BuildTenantEntitlementsCacheKey(tenantId), ct);
+        var generationKey = CacheGenerationFence.BuildTenantEntitlementsGenerationKey(tenantId);
+        var previous = await CacheGenerationFence.TryReadGenerationAsync(
+            cacheService,
+            generationKey,
+            ct
+        );
+        await CacheGenerationFence.BumpGenerationAsync(cacheService, generationKey, ct: ct);
+
+        await cacheService.RemoveAsync(BuildTenantEntitlementsCacheKey(tenantId), ct);
+        if (previous.Succeeded && previous.Generation > 0)
+        {
+            await cacheService.RemoveAsync(
+                BuildTenantEntitlementsCacheKey(tenantId, previous.Generation),
+                ct
+            );
+        }
+
+        await cacheService.RemoveByPrefixAsync(BuildTenantEntitlementsCacheKey(tenantId), ct);
     }
 
     private async Task<List<CachedTenantPermissionItem>> LoadTenantPermissionsAsync(
@@ -61,20 +87,63 @@ public partial class AdminRepository
     {
         if (_cacheService is not null)
         {
-            var cacheKey = BuildTenantEntitlementsCacheKey(tenantId);
-            var cached = await _cacheService.GetAsync<CachedTenantPermissionList>(cacheKey, ct);
-            if (cached?.Items is not null)
+            var generationKey = CacheGenerationFence.BuildTenantEntitlementsGenerationKey(tenantId);
+            var genBefore = await CacheGenerationFence.TryReadGenerationAsync(
+                _cacheService,
+                generationKey,
+                ct
+            );
+            var cacheReadHealthy = genBefore.Succeeded;
+            var cacheKey = BuildTenantEntitlementsCacheKey(tenantId, genBefore.Generation);
+
+            if (cacheReadHealthy)
             {
-                return cached.Items;
+                try
+                {
+                    var cached = await _cacheService.GetAsync<CachedTenantPermissionList>(
+                        cacheKey,
+                        ct
+                    );
+                    if (cached?.Items is not null)
+                    {
+                        return cached.Items;
+                    }
+                }
+                catch (Exception ex)
+                    when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+                {
+                    cacheReadHealthy = false;
+                }
             }
 
             var loaded = await QueryTenantPermissionsAsync(context, tenantId, ct);
-            await _cacheService.SetAsync(
-                cacheKey,
-                new CachedTenantPermissionList(loaded),
-                TenantEntitlementsCacheTtl,
-                ct
-            );
+
+            if (cacheReadHealthy)
+            {
+                var genAfter = await CacheGenerationFence.TryReadGenerationAsync(
+                    _cacheService,
+                    generationKey,
+                    ct
+                );
+                if (genAfter.Succeeded && genAfter.Generation == genBefore.Generation)
+                {
+                    try
+                    {
+                        await _cacheService.SetAsync(
+                            BuildTenantEntitlementsCacheKey(tenantId, genAfter.Generation),
+                            new CachedTenantPermissionList(loaded),
+                            TenantEntitlementsCacheTtl,
+                            ct
+                        );
+                    }
+                    catch (Exception ex)
+                        when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+                    {
+                        // Cache write failure must not mask the authoritative DB entitlements load.
+                    }
+                }
+            }
+
             return loaded;
         }
 
