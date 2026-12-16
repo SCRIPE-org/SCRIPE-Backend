@@ -121,7 +121,9 @@ public sealed partial class UpdateTenantSettingsCommandHandler
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
         }
 
-        var existingRowVersion = tenant.Settings?.RowVersion ?? tenant.RowVersion;
+        var existingRowVersion = tenant.Settings is not null
+            ? tenant.Settings.RowVersion
+            : tenant.RowVersion;
         if (
             request.RowVersion is { Length: > 0 }
             && existingRowVersion is { Length: > 0 }

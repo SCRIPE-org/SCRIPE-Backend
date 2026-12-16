@@ -113,11 +113,19 @@ public sealed class GetCurrentTenantBrandingQueryHandler
                     ? systemDefaults?.DefaultFaviconUrl
                     : (settings?.FaviconUrl ?? systemDefaults?.DefaultFaviconUrl),
                 PrimaryColor: isSafeMode
-                    ? systemDefaults?.DefaultPrimaryColor
-                    : (settings?.PrimaryColor ?? systemDefaults?.DefaultPrimaryColor),
+                    ? Validation.TenantSettingsColorRules.NormalizeReadableHexColor(
+                        systemDefaults?.DefaultPrimaryColor
+                    )
+                    : Validation.TenantSettingsColorRules.NormalizeReadableHexColor(
+                        settings?.PrimaryColor ?? systemDefaults?.DefaultPrimaryColor
+                    ),
                 SecondaryColor: isSafeMode
-                    ? systemDefaults?.DefaultSecondaryColor
-                    : (settings?.SecondaryColor ?? systemDefaults?.DefaultSecondaryColor),
+                    ? Validation.TenantSettingsColorRules.NormalizeReadableHexColor(
+                        systemDefaults?.DefaultSecondaryColor
+                    )
+                    : Validation.TenantSettingsColorRules.NormalizeReadableHexColor(
+                        settings?.SecondaryColor ?? systemDefaults?.DefaultSecondaryColor
+                    ),
                 LoginHeadline: isSafeMode
                     ? systemDefaults?.DefaultLoginHeadline
                     : (settings?.LoginHeadline ?? systemDefaults?.DefaultLoginHeadline),

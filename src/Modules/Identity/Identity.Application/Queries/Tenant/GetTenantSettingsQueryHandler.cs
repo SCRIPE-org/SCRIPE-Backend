@@ -7,6 +7,7 @@ using Core.Domain.RowLevelSecurity;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Tenant;
 using Identity.Application.Services;
+using Identity.Application.Validation;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Queries.Tenant;
@@ -141,9 +142,13 @@ public sealed class GetTenantSettingsQueryHandler
             AuditRetentionDays = settings?.AuditRetentionDays ?? 90,
             AuditEnabled = settings?.AuditEnabled ?? true,
             LogoUrl = settings?.LogoUrl,
-            PrimaryColor = settings?.PrimaryColor,
+            PrimaryColor = TenantSettingsColorRules.NormalizeReadableHexColor(
+                settings?.PrimaryColor
+            ),
             CompanyName = settings?.CompanyName,
-            SecondaryColor = settings?.SecondaryColor,
+            SecondaryColor = TenantSettingsColorRules.NormalizeReadableHexColor(
+                settings?.SecondaryColor
+            ),
             FaviconUrl = settings?.FaviconUrl,
             LoginHeadline = settings?.LoginHeadline,
             LoginSubtitle = settings?.LoginSubtitle,
@@ -165,7 +170,9 @@ public sealed class GetTenantSettingsQueryHandler
             AuthenticationMode = settings?.AuthenticationMode
                 ?? Identity.Domain.Enums.TenantAuthenticationMode.Hybrid,
             AllowOwnerBreakGlassLocalLogin = settings?.AllowOwnerBreakGlassLocalLogin ?? true,
-            RowVersion = tenant.Settings?.RowVersion ?? tenant.RowVersion,
+            RowVersion = tenant.Settings is not null
+                ? tenant.Settings.RowVersion
+                : tenant.RowVersion,
         };
     }
 }

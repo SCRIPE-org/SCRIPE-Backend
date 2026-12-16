@@ -107,7 +107,9 @@ internal static partial class TenantSecurityPolicyMutationHelper
         ITenantRepository? tenantRepository = null
     )
     {
-        var expectedRowVersion = tenant.Settings?.RowVersion ?? tenant.RowVersion;
+        var expectedRowVersion = tenant.Settings is not null
+            ? tenant.Settings.RowVersion
+            : tenant.RowVersion;
         if (
             expectedRowVersion is null or { Length: 0 }
             || patch.RowVersion is null or { Length: 0 }
@@ -124,6 +126,7 @@ internal static partial class TenantSecurityPolicyMutationHelper
             );
         }
 
+        var createdLocalSettings = tenant.Settings is null;
         var settings = tenant.Settings
             ?? await ResolveOrInitializeLocalSettingsAsync(
                 tenantId,
@@ -153,7 +156,13 @@ internal static partial class TenantSecurityPolicyMutationHelper
 
         var resultingAuthMode = patch.AuthenticationMode ?? settings.AuthenticationMode;
         var resultingIdpMode = patch.IdentityProviderMode ?? settings.IdentityProviderMode;
-        if (resultingAuthMode == TenantAuthenticationMode.SsoOnly)
+        var checksSsoProviders =
+            patch.AuthenticationMode == TenantAuthenticationMode.SsoOnly
+            || (
+                patch.IdentityProviderMode != null
+                && resultingAuthMode == TenantAuthenticationMode.SsoOnly
+            );
+        if (checksSsoProviders)
         {
             if (identityProviderRepository == null)
             {
@@ -244,9 +253,10 @@ internal static partial class TenantSecurityPolicyMutationHelper
                 : null
         )
         {
-            conflictError = await AccountConcurrencyHelper.SaveChangesOrConflictAsync(
+            conflictError = await SaveChangesOrUniqueConflictAsync(
                 unitOfWork,
-                "Security policy settings were modified by another operation. Please refresh and retry.",
+                createdLocalSettings,
+                localizer,
                 ct
             );
         }
