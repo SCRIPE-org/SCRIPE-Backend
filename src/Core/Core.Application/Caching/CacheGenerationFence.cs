@@ -92,4 +92,37 @@ public static class CacheGenerationFence
     /// </summary>
     public static string BuildTenantSettingsGenerationKey(Guid tenantId) =>
         TenantCacheScope.BuildScopedPrefix(tenantId, $"TenantSettingsGen:{tenantId:N}");
+
+    /// <summary>
+    /// Advances the generation fence protecting tenant-scoped <c>TenantSettings:</c> or
+    /// <c>Permissions:</c> prefix invalidations so concurrent reads cannot restore stale values.
+    /// </summary>
+    public static Task BumpGenerationForPrefixAsync(
+        ICacheService? cache,
+        Guid tenantId,
+        string prefix,
+        CancellationToken ct = default
+    )
+    {
+        if (tenantId == Guid.Empty || string.IsNullOrEmpty(prefix))
+        {
+            return Task.CompletedTask;
+        }
+
+        if (prefix.StartsWith("TenantSettings:", StringComparison.OrdinalIgnoreCase))
+        {
+            return BumpGenerationAsync(cache, BuildTenantSettingsGenerationKey(tenantId), ct: ct);
+        }
+
+        if (prefix.StartsWith("Permissions:", StringComparison.OrdinalIgnoreCase))
+        {
+            return BumpGenerationAsync(
+                cache,
+                BuildTenantEntitlementsGenerationKey(tenantId),
+                ct: ct
+            );
+        }
+
+        return Task.CompletedTask;
+    }
 }

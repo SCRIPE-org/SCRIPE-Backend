@@ -1,10 +1,13 @@
 using AstraFlow.Assertions;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
+using Core.Application.Behaviors;
 using Core.Application.Caching;
+using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Application.Settings;
 using Core.Infrastructure.Database;
+using Core.Infrastructure.Features;
 using Core.Infrastructure.Services;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands.Tenant;
@@ -15,6 +18,7 @@ using Identity.Domain.Interfaces;
 using Identity.Infrastructure.Persistence;
 using Identity.Infrastructure.Persistence.Repositories;
 using Identity.Infrastructure.Services;
+using Identity.Infrastructure.Settings;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
@@ -704,5 +708,218 @@ public sealed class CacheFenceConcurrencyAndResilienceTests : IDisposable
             CancellationToken ct = default
         )
             where T : class => inner.GetOrCreateAsync(key, factory, expiration, ct);
+    }
+
+    private sealed record SampleSelfServiceSettingsCommand : IRequest<Result>, IInvalidatesCache
+    {
+        public string[] CachePrefixesToInvalidate => ["TenantSettings:"];
+    }
+
+    [Fact]
+    public async Task SecurityPolicyService_CacheOutage_LoadsAuthoritativeDb_AndPreservesCancellationAndDbFailures()
+    {
+        var tenantId = Guid.NewGuid();
+        var tenantRepo = Substitute.For<ITenantRepository>();
+        var featureChecker = Substitute.For<IFeatureChecker>();
+        featureChecker
+            .GetLimitAsync(
+                tenantId,
+                "Identity.PasswordPolicy.MinLength",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(0);
+        featureChecker
+            .IsEnabledAsync(tenantId, "Identity.2FA.Enabled", Arg.Any<CancellationToken>())
+            .Returns(true);
+
+        var strictSettings = new TenantSettings
+        {
+            TenantId = tenantId,
+            PasswordMinLength = 16,
+            Require2FA = true,
+        };
+        var failDb = false;
+        tenantRepo
+            .GetByIdWithSettingsReadOnlyAsync(tenantId, Arg.Any<CancellationToken>())
+            .Returns(_ =>
+            {
+                if (failDb)
+                    throw new InvalidOperationException("SQL read failed");
+
+                return new Tenant
+                {
+                    Id = tenantId,
+                    Name = "Strict Tenant",
+                    Code = "STRICT",
+                    Settings = strictSettings,
+                };
+            });
+
+        SecurityPolicyService CreateSut(ICacheService cache) =>
+            new(
+                tenantRepo,
+                featureChecker,
+                MsOptions.Create(new SecurityOptions()),
+                MsOptions.Create(new JwtOptions()),
+                MsOptions.Create(new VerificationSettings()),
+                NullLogger<SecurityPolicyService>.Instance,
+                cacheService: cache
+            );
+
+        // 1. Cache read failure (generation + entry) bypasses cache and loads strict DB policy (16 / Require2FA=true).
+        var readFailingCache = new InterceptingCacheService(
+            _cacheService,
+            onBeforeGetLong: _ => throw new InvalidOperationException("Redis read outage"),
+            onBeforeGet: _ => throw new InvalidOperationException("Redis read outage")
+        );
+        var fromReadOutage = await CreateSut(readFailingCache).GetEffectivePolicyAsync(tenantId);
+        fromReadOutage.Password.MinLength.Should().Be(16);
+        fromReadOutage.Mfa.Require2FA.Should().BeTrue();
+
+        // 2. Cache write failure returns the already-loaded strict DB policy cleanly.
+        var writeFailingCache = new InterceptingCacheService(_cacheService, onBeforeSet: _ =>
+            throw new TimeoutException("Redis write timeout")
+        );
+        var fromWriteOutage = await CreateSut(writeFailingCache).GetEffectivePolicyAsync(tenantId);
+        fromWriteOutage.Password.MinLength.Should().Be(16);
+        fromWriteOutage.Mfa.Require2FA.Should().BeTrue();
+
+        // 3. Caller cancellation propagates and is NOT masked as a cache outage fallback.
+        using var cts = new CancellationTokenSource();
+        var cancelingCache = new InterceptingCacheService(_cacheService, onBeforeGetLong: _ =>
+        {
+            cts.Cancel();
+            throw new OperationCanceledException(cts.Token);
+        });
+        await Assert.ThrowsAsync<OperationCanceledException>(() =>
+            CreateSut(cancelingCache).GetEffectivePolicyAsync(tenantId, cts.Token)
+        );
+
+        // 4. Authoritative DB failures still propagate on cache miss.
+        failDb = true;
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            CreateSut(new InterceptingCacheService(_cacheService)).GetEffectivePolicyAsync(tenantId)
+        );
+    }
+
+    [Fact]
+    public async Task SecurityPolicyService_InFlightMissDuringSettingsUpdate_NeverRestoresStalePolicy_AndReflectsSelfServiceParentUpdateInChild()
+    {
+        var parentId = Guid.NewGuid();
+        var childId = Guid.NewGuid();
+        var tenantRepo = Substitute.For<ITenantRepository>();
+        var featureChecker = Substitute.For<IFeatureChecker>();
+        featureChecker
+            .GetLimitAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(0);
+        featureChecker
+            .IsEnabledAsync(Arg.Any<Guid>(), "Identity.2FA.Enabled", Arg.Any<CancellationToken>())
+            .Returns(true);
+
+        var parentMinLength = 8;
+        var parentReadEntered = new TaskCompletionSource(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
+        var releaseParentBeforeSetAsync = new TaskCompletionSource(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
+        var parentGenKey = CacheGenerationFence.BuildTenantSettingsGenerationKey(parentId);
+        var parentGenReads = 0;
+
+        tenantRepo
+            .GetByIdWithSettingsReadOnlyAsync(parentId, Arg.Any<CancellationToken>())
+            .Returns(_ => new Tenant
+            {
+                Id = parentId,
+                Name = "Parent",
+                Code = "PARENT",
+                Settings = new TenantSettings
+                {
+                    TenantId = parentId,
+                    PasswordMinLength = parentMinLength,
+                },
+            });
+        tenantRepo
+            .GetByIdWithSettingsReadOnlyAsync(childId, Arg.Any<CancellationToken>())
+            .Returns(_ => new Tenant
+            {
+                Id = childId,
+                Name = "Child",
+                Code = "CHILD",
+                ParentTenantId = parentId,
+                Settings = null,
+            });
+
+        // Pre-warm child node so child caches its own node pointing to parentId with HasSettings=false.
+        var sut = new SecurityPolicyService(
+            tenantRepo,
+            featureChecker,
+            MsOptions.Create(new SecurityOptions()),
+            MsOptions.Create(new JwtOptions()),
+            MsOptions.Create(new VerificationSettings()),
+            NullLogger<SecurityPolicyService>.Instance,
+            cacheService: _cacheService
+        );
+        (await sut.GetEffectivePolicyAsync(childId)).Password.MinLength.Should().Be(8);
+
+        // Evict only parent node so we can run a racing parent miss while child node stays cached.
+        await _cacheService.RemoveByPrefixAsync(
+            TenantCacheScope.BuildScopedPrefix(parentId, "TenantSettings:")
+        );
+
+        var pausedParentCache = new InterceptingCacheService(
+            _cacheService,
+            onBeforeGetLong: async key =>
+            {
+                if (
+                    string.Equals(key, parentGenKey, StringComparison.Ordinal)
+                    && Interlocked.Increment(ref parentGenReads) == 2
+                )
+                {
+                    parentReadEntered.TrySetResult();
+                    await releaseParentBeforeSetAsync.Task;
+                }
+            }
+        );
+        var racingSut = new SecurityPolicyService(
+            tenantRepo,
+            featureChecker,
+            MsOptions.Create(new SecurityOptions()),
+            MsOptions.Create(new JwtOptions()),
+            MsOptions.Create(new VerificationSettings()),
+            NullLogger<SecurityPolicyService>.Instance,
+            cacheService: pausedParentCache
+        );
+
+        var staleLoad = racingSut.GetEffectivePolicyAsync(parentId);
+        await parentReadEntered.Task;
+
+        // While staleLoad holds MinLength=8, parent executes self-service update (IncludeChildTenants=false -> bumps parent gen + removes parent TenantSettings).
+        var selfServiceUser = Substitute.For<ICurrentUser>();
+        selfServiceUser.EffectiveTenantId.Returns(parentId);
+        selfServiceUser.IncludeChildTenants.Returns(false);
+        var cachingBehavior = new CachingBehavior<SampleSelfServiceSettingsCommand, Result>(
+            _cacheService,
+            selfServiceUser,
+            NullLogger<CachingBehavior<SampleSelfServiceSettingsCommand, Result>>.Instance
+        );
+        var updateResult = await cachingBehavior.Handle(
+            new SampleSelfServiceSettingsCommand(),
+            () =>
+            {
+                parentMinLength = 16;
+                return Task.FromResult(Result.Success());
+            },
+            CancellationToken.None
+        );
+        updateResult.IsSuccess.Should().BeTrue();
+
+        // Release staleLoad holding MinLength=8; generation fence MUST block stale cache repopulation.
+        releaseParentBeforeSetAsync.TrySetResult();
+        _ = await staleLoad;
+
+        // Both parent and inheriting child MUST immediately reflect MinLength=16.
+        (await sut.GetEffectivePolicyAsync(parentId)).Password.MinLength.Should().Be(16);
+        (await sut.GetEffectivePolicyAsync(childId)).Password.MinLength.Should().Be(16);
     }
 }

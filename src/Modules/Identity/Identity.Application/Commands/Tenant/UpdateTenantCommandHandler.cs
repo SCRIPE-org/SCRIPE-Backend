@@ -221,6 +221,11 @@ public sealed class UpdateTenantCommandHandler : IRequestHandler<UpdateTenantCom
 
         if (_cacheService is not null)
         {
+            await CacheGenerationFence.BumpGenerationAsync(
+                _cacheService,
+                CacheGenerationFence.BuildTenantSettingsGenerationKey(tenant.Id),
+                ct: ct
+            );
             await _cacheService.RemoveByPrefixAsync(
                 TenantCacheScope.BuildScopedPrefix(tenant.Id, "Tenant:"),
                 ct
@@ -233,6 +238,11 @@ public sealed class UpdateTenantCommandHandler : IRequestHandler<UpdateTenantCom
             var descendantIds = await _tenantRepository.GetDescendantIdsAsync(tenant.Id, ct) ?? [];
             foreach (var descendantId in descendantIds.Distinct())
             {
+                await CacheGenerationFence.BumpGenerationAsync(
+                    _cacheService,
+                    CacheGenerationFence.BuildTenantSettingsGenerationKey(descendantId),
+                    ct: ct
+                );
                 await _cacheService.RemoveByPrefixAsync(
                     TenantCacheScope.BuildScopedPrefix(descendantId, "Tenant:"),
                     ct

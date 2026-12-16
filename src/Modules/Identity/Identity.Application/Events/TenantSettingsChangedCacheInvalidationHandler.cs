@@ -39,10 +39,7 @@ public sealed class TenantSettingsChangedCacheInvalidationHandler
         }
 
         var tenantId = notification.Event.TenantId;
-        await _cacheService.RemoveByPrefixAsync(
-            TenantCacheScope.BuildScopedPrefix(tenantId, "TenantSettings:"),
-            ct
-        );
+        await InvalidateTenantSettingsNodeAsync(tenantId, ct);
 
         if (_tenantHierarchy is null)
         {
@@ -52,10 +49,23 @@ public sealed class TenantSettingsChangedCacheInvalidationHandler
         var descendants = await _tenantHierarchy.GetDescendantIdsAsync(tenantId, ct);
         foreach (var childId in descendants.Distinct())
         {
-            await _cacheService.RemoveByPrefixAsync(
-                TenantCacheScope.BuildScopedPrefix(childId, "TenantSettings:"),
-                ct
-            );
+            if (childId != Guid.Empty)
+            {
+                await InvalidateTenantSettingsNodeAsync(childId, ct);
+            }
         }
+    }
+
+    private async Task InvalidateTenantSettingsNodeAsync(Guid tenantId, CancellationToken ct)
+    {
+        await CacheGenerationFence.BumpGenerationAsync(
+            _cacheService!,
+            CacheGenerationFence.BuildTenantSettingsGenerationKey(tenantId),
+            ct: ct
+        );
+        await _cacheService!.RemoveByPrefixAsync(
+            TenantCacheScope.BuildScopedPrefix(tenantId, "TenantSettings:"),
+            ct
+        );
     }
 }

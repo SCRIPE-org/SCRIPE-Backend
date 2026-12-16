@@ -46,12 +46,59 @@ public sealed partial class CachingBehavior<TRequest, TResponse>
         }
     }
 
+    private async Task InvalidateTenantScopedPrefixAsync(
+        string prefix,
+        CancellationToken cancellationToken
+    )
+    {
+        if (
+            _currentUser.IncludeChildTenants
+            && _currentUser.EffectiveTenantId is Guid effectiveTenantId
+            && effectiveTenantId != Guid.Empty
+            && !TenantCacheScope.IsGlobalCatalogPrefix(prefix)
+        )
+        {
+            await InvalidatePrefixAcrossHierarchyAsync(
+                effectiveTenantId,
+                prefix,
+                cancellationToken
+            );
+            return;
+        }
+
+        if (
+            _currentUser.EffectiveTenantId is Guid scopedTenantId
+            && scopedTenantId != Guid.Empty
+            && !TenantCacheScope.IsGlobalCatalogPrefix(prefix)
+        )
+        {
+            await CacheGenerationFence.BumpGenerationForPrefixAsync(
+                _cache,
+                scopedTenantId,
+                prefix,
+                cancellationToken
+            );
+        }
+
+        var effectivePrefix = TenantCacheScope.BuildScopedPrefix(
+            _currentUser.EffectiveTenantId,
+            prefix
+        );
+        await _cache.RemoveByPrefixAsync(effectivePrefix, cancellationToken);
+    }
+
     private async Task InvalidatePrefixAcrossHierarchyAsync(
         Guid effectiveTenantId,
         string prefix,
         CancellationToken cancellationToken
     )
     {
+        await CacheGenerationFence.BumpGenerationForPrefixAsync(
+            _cache,
+            effectiveTenantId,
+            prefix,
+            cancellationToken
+        );
         await _cache.RemoveByPrefixAsync(
             TenantCacheScope.BuildScopedPrefix(effectiveTenantId, prefix),
             cancellationToken
@@ -68,6 +115,12 @@ public sealed partial class CachingBehavior<TRequest, TResponse>
                 if (childId == Guid.Empty)
                     continue;
 
+                await CacheGenerationFence.BumpGenerationForPrefixAsync(
+                    _cache,
+                    childId,
+                    prefix,
+                    cancellationToken
+                );
                 await _cache.RemoveByPrefixAsync(
                     TenantCacheScope.BuildScopedPrefix(childId, prefix),
                     cancellationToken

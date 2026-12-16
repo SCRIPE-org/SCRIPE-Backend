@@ -238,27 +238,7 @@ public sealed partial class CachingBehavior<TRequest, TResponse>
                     continue;
                 }
 
-                if (
-                    _currentUser.IncludeChildTenants
-                    && _currentUser.EffectiveTenantId is Guid effectiveTenantId
-                    && effectiveTenantId != Guid.Empty
-                    && !TenantCacheScope.IsGlobalCatalogPrefix(prefix)
-                )
-                {
-                    await InvalidatePrefixAcrossHierarchyAsync(
-                        effectiveTenantId,
-                        prefix,
-                        cancellationToken
-                    );
-                }
-                else
-                {
-                    var effectivePrefix = TenantCacheScope.BuildScopedPrefix(
-                        _currentUser.EffectiveTenantId,
-                        prefix
-                    );
-                    await _cache.RemoveByPrefixAsync(effectivePrefix, cancellationToken);
-                }
+                await InvalidateTenantScopedPrefixAsync(prefix, cancellationToken);
 
                 if (prefix.StartsWith("Workspaces:", StringComparison.OrdinalIgnoreCase))
                     staticCatalogInvalidator?.InvalidateWorkspaces();

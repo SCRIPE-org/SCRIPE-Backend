@@ -75,10 +75,16 @@ public sealed partial class SecurityPolicyService
     /// <summary>
     /// Builds the tenant-scoped cache key for an individual tenant node's own
     /// <see cref="TenantSettings"/> snapshot and parent link under the <c>TenantSettings:</c>
-    /// invalidation prefix.
+    /// invalidation prefix. Generation <c>0</c> preserves the base key format while higher
+    /// generations fence concurrent refills against completed invalidations.
     /// </summary>
-    public static string BuildTenantSettingsNodeCacheKey(Guid tenantId) =>
-        TenantCacheScope.BuildScopedPrefix(tenantId, $"TenantSettings:Node:{tenantId:N}");
+    public static string BuildTenantSettingsNodeCacheKey(Guid tenantId, long generation = 0) =>
+        generation > 0
+            ? TenantCacheScope.BuildScopedPrefix(
+                tenantId,
+                $"TenantSettings:Node:{tenantId:N}:v{generation}"
+            )
+            : TenantCacheScope.BuildScopedPrefix(tenantId, $"TenantSettings:Node:{tenantId:N}");
 
     private async Task<CachedEffectiveSecuritySettings> LoadEffectiveSecuritySettingsSnapshotAsync(
         Guid? tenantId,
@@ -136,13 +142,52 @@ public sealed partial class SecurityPolicyService
         CancellationToken ct
     )
     {
-        var cacheKey = BuildTenantSettingsNodeCacheKey(nodeId);
+        var generationKey = CacheGenerationFence.BuildTenantSettingsGenerationKey(nodeId);
+        var genBefore = (Succeeded: false, Generation: 0L);
+        var cacheReadHealthy = _cacheService is not null;
+
         if (_cacheService is not null)
         {
-            var cached = await _cacheService.GetAsync<CachedTenantSettingsNode>(cacheKey, ct);
-            if (cached is not null)
+            try
             {
-                return cached;
+                var readValue = await _cacheService.GetLongAsync(generationKey, ct) ?? 0L;
+                genBefore = (true, readValue);
+            }
+            catch (Exception ex)
+                when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+            {
+                cacheReadHealthy = false;
+                _logger.LogWarning(
+                    ex,
+                    "TenantSettings generation read failed for tenant {TenantId}; loading authoritative database settings.",
+                    nodeId
+                );
+            }
+
+            if (cacheReadHealthy)
+            {
+                var cacheKey = BuildTenantSettingsNodeCacheKey(nodeId, genBefore.Generation);
+                try
+                {
+                    var cached = await _cacheService.GetAsync<CachedTenantSettingsNode>(
+                        cacheKey,
+                        ct
+                    );
+                    if (cached is not null)
+                    {
+                        return cached;
+                    }
+                }
+                catch (Exception ex)
+                    when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+                {
+                    cacheReadHealthy = false;
+                    _logger.LogWarning(
+                        ex,
+                        "TenantSettings cache read failed for tenant {TenantId}; loading authoritative database settings.",
+                        nodeId
+                    );
+                }
             }
         }
 
@@ -166,9 +211,30 @@ public sealed partial class SecurityPolicyService
             CachedEffectiveSecuritySettings.FromEntity(tenant.Settings)
         );
 
-        if (_cacheService is not null)
+        if (_cacheService is not null && cacheReadHealthy && genBefore.Succeeded)
         {
-            await _cacheService.SetAsync(cacheKey, node, PolicySettingsCacheTtl, ct);
+            var genAfter = await CacheGenerationFence.TryReadGenerationAsync(
+                _cacheService,
+                generationKey,
+                ct
+            );
+            if (genAfter.Succeeded && genAfter.Generation == genBefore.Generation)
+            {
+                var writeKey = BuildTenantSettingsNodeCacheKey(nodeId, genAfter.Generation);
+                try
+                {
+                    await _cacheService.SetAsync(writeKey, node, PolicySettingsCacheTtl, ct);
+                }
+                catch (Exception ex)
+                    when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+                {
+                    _logger.LogWarning(
+                        ex,
+                        "TenantSettings cache write failed for tenant {TenantId}; returning authoritative database settings.",
+                        nodeId
+                    );
+                }
+            }
         }
 
         return node;
