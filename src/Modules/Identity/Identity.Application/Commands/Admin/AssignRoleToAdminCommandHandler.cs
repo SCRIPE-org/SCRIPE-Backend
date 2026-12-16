@@ -8,6 +8,7 @@ using Identity.Application.Services;
 using Identity.Domain.Entities;
 using Identity.Domain.Events;
 using Identity.Domain.Interfaces;
+using Microsoft.Extensions.Logging;
 
 namespace Identity.Application.Commands.Admin;
 
@@ -28,6 +29,7 @@ public sealed class AssignRoleToAdminCommandHandler
     private readonly IAdminPermissionCache _permissionCache;
     private readonly ILocalizer _l;
     private readonly INavigationCacheStampService? _navCacheStampService;
+    private readonly ILogger<AssignRoleToAdminCommandHandler>? _logger;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="AssignRoleToAdminCommandHandler"/> class.
@@ -43,7 +45,8 @@ public sealed class AssignRoleToAdminCommandHandler
         IRoleAuditService auditService,
         IAdminPermissionCache permissionCache,
         ILocalizer localizer,
-        INavigationCacheStampService? navCacheStampService = null
+        INavigationCacheStampService? navCacheStampService = null,
+        ILogger<AssignRoleToAdminCommandHandler>? logger = null
     )
     {
         _adminRepository = adminRepository;
@@ -57,6 +60,7 @@ public sealed class AssignRoleToAdminCommandHandler
         _permissionCache = permissionCache;
         _l = localizer;
         _navCacheStampService = navCacheStampService;
+        _logger = logger;
     }
 
     /// <summary>
@@ -198,10 +202,11 @@ public sealed class AssignRoleToAdminCommandHandler
 
         // Invalidate the admin's permission cache and personal navigation stamp across child scopes
         _permissionCache.InvalidateAdmin(adminId.Value);
-        if (_navCacheStampService is not null)
-        {
-            await _navCacheStampService.BumpUserAsync(adminId.Value, ct);
-        }
+        await WorkspaceEntryPolicySecurityHelper.TryBumpPersonalNavigationCacheAsync(
+            _navCacheStampService,
+            adminId.Value,
+            _logger
+        );
 
         return true;
     }

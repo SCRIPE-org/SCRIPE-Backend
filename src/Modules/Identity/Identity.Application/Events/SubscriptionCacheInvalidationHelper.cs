@@ -96,7 +96,18 @@ internal static class SubscriptionCacheInvalidationHelper
             var encrypted = idEncryption?.Encrypt(roleId);
             if (!string.IsNullOrWhiteSpace(encrypted))
             {
-                tokens.Add(encrypted);
+                var canonical = encrypted.Trim().TrimEnd('=');
+                tokens.Add(canonical);
+                var padLen = (4 - (canonical.Length % 4)) % 4;
+                if (padLen > 0)
+                {
+                    tokens.Add(canonical + new string('=', padLen));
+                }
+
+                if (!string.Equals(encrypted, canonical, StringComparison.Ordinal))
+                {
+                    tokens.Add(encrypted);
+                }
             }
             else
             {

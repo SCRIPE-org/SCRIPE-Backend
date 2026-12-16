@@ -8,6 +8,7 @@ using Identity.Application.Services;
 using Identity.Domain.Entities;
 using Identity.Domain.Events;
 using Identity.Domain.Interfaces;
+using Microsoft.Extensions.Logging;
 
 namespace Identity.Application.Commands.Admin;
 
@@ -29,6 +30,7 @@ public sealed partial class SyncAdminRolesCommandHandler
     private readonly IAdminPermissionCache _permissionCache;
     private readonly ILocalizer _l;
     private readonly INavigationCacheStampService? _navCacheStampService;
+    private readonly ILogger<SyncAdminRolesCommandHandler>? _logger;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="SyncAdminRolesCommandHandler"/> class.
@@ -44,7 +46,8 @@ public sealed partial class SyncAdminRolesCommandHandler
         ITenantGuardianService guardianService,
         IAdminPermissionCache permissionCache,
         ILocalizer localizer,
-        INavigationCacheStampService? navCacheStampService = null
+        INavigationCacheStampService? navCacheStampService = null,
+        ILogger<SyncAdminRolesCommandHandler>? logger = null
     )
     {
         _adminRepository = adminRepository;
@@ -58,6 +61,7 @@ public sealed partial class SyncAdminRolesCommandHandler
         _permissionCache = permissionCache;
         _l = localizer;
         _navCacheStampService = navCacheStampService;
+        _logger = logger;
     }
 
     /// <summary>
@@ -230,10 +234,11 @@ public sealed partial class SyncAdminRolesCommandHandler
 
         // Post-commit: Invalidate the admin's permission cache — their roles and/or inheritance changed
         _permissionCache.InvalidateAdmin(adminId.Value);
-        if (_navCacheStampService is not null)
-        {
-            await _navCacheStampService.BumpUserAsync(adminId.Value, ct);
-        }
+        await WorkspaceEntryPolicySecurityHelper.TryBumpPersonalNavigationCacheAsync(
+            _navCacheStampService,
+            adminId.Value,
+            _logger
+        );
 
         return true;
     }

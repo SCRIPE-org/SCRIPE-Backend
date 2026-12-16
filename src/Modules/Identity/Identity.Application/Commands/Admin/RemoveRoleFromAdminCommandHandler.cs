@@ -7,6 +7,7 @@ using Identity.Application.Abstractions;
 using Identity.Application.Services;
 using Identity.Domain.Events;
 using Identity.Domain.Interfaces;
+using Microsoft.Extensions.Logging;
 
 namespace Identity.Application.Commands.Admin;
 
@@ -26,6 +27,7 @@ public sealed class RemoveRoleFromAdminCommandHandler
     private readonly IAdminPermissionCache _permissionCache;
     private readonly ILocalizer _l;
     private readonly INavigationCacheStampService? _navCacheStampService;
+    private readonly ILogger<RemoveRoleFromAdminCommandHandler>? _logger;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="RemoveRoleFromAdminCommandHandler"/> class.
@@ -40,7 +42,8 @@ public sealed class RemoveRoleFromAdminCommandHandler
         IRoleAuditService auditService,
         IAdminPermissionCache permissionCache,
         ILocalizer localizer,
-        INavigationCacheStampService? navCacheStampService = null
+        INavigationCacheStampService? navCacheStampService = null,
+        ILogger<RemoveRoleFromAdminCommandHandler>? logger = null
     )
     {
         _adminRepository = adminRepository;
@@ -53,6 +56,7 @@ public sealed class RemoveRoleFromAdminCommandHandler
         _permissionCache = permissionCache;
         _l = localizer;
         _navCacheStampService = navCacheStampService;
+        _logger = logger;
     }
 
     /// <summary>
@@ -178,10 +182,11 @@ public sealed class RemoveRoleFromAdminCommandHandler
 
         // Invalidate the admin's permission cache and personal navigation stamp across child scopes
         _permissionCache.InvalidateAdmin(adminId.Value);
-        if (_navCacheStampService is not null)
-        {
-            await _navCacheStampService.BumpUserAsync(adminId.Value, ct);
-        }
+        await WorkspaceEntryPolicySecurityHelper.TryBumpPersonalNavigationCacheAsync(
+            _navCacheStampService,
+            adminId.Value,
+            _logger
+        );
 
         return true;
     }
