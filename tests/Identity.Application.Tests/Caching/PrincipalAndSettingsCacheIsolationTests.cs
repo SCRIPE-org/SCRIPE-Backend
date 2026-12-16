@@ -840,12 +840,15 @@ public sealed class PrincipalAndSettingsCacheIsolationTests : IDisposable
         var cache = new InMemorySubscriptionTestCache();
         var idEnc = Substitute.For<IIdEncryptionService>();
 
-        // 59-char unpadded base64url token -> canonical padding length is 1 ('=')
-        const string unpaddedToken = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA-_";
+        // Canonical 59-char base64url encoding of 44 bytes (contains '-' and '_', 2 unused bits)
+        const string unpaddedToken = "--__AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
         const string paddedToken = unpaddedToken + "=";
         const string standardBase64PaddedToken =
-            " AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA+/= ";
-        const string otherToken = "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB";
+            "++//AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
+        const string nonzeroTrailingBitsToken =
+            "--__AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB";
+        const string malformedPaddingToken = unpaddedToken + "===";
+        const string otherToken = "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE";
 
         idEnc.Encrypt(roleA).Returns(unpaddedToken);
 
@@ -859,6 +862,15 @@ public sealed class PrincipalAndSettingsCacheIsolationTests : IDisposable
         new GetRoleByIdQuery(standardBase64PaddedToken)
             .CacheKey.Should()
             .Be($"Roles:{unpaddedToken}");
+        new GetRolePermissionsQuery(nonzeroTrailingBitsToken)
+            .CacheKey.Should()
+            .Be($"Roles:permissions:{unpaddedToken}");
+        new GetRoleByIdQuery(nonzeroTrailingBitsToken)
+            .CacheKey.Should()
+            .Be($"Roles:{unpaddedToken}");
+        new GetRoleByIdQuery(malformedPaddingToken)
+            .CacheKey.Should()
+            .Be($"Roles:{malformedPaddingToken}");
 
         await cache.SetAsync(
             $"Roles:permissions:{paddedToken}::scope:t=platform;u=p1",
