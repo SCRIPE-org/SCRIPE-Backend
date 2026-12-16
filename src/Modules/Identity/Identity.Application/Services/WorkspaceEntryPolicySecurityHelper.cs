@@ -3,6 +3,7 @@ using Core.Application.Localization;
 using Identity.Application.Queries.Menu;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
+using Microsoft.Extensions.Logging;
 
 namespace Identity.Application.Services;
 
@@ -91,6 +92,29 @@ internal static class WorkspaceEntryPolicySecurityHelper
     {
         if (navCacheStampService is not null)
             await navCacheStampService.BumpUserAsync(adminId, ct);
+    }
+
+    internal static async Task TryBumpPersonalNavigationCacheAsync(
+        INavigationCacheStampService? navCacheStampService,
+        Guid adminId,
+        ILogger? logger = null
+    )
+    {
+        if (navCacheStampService is null || adminId == Guid.Empty)
+            return;
+
+        try
+        {
+            await navCacheStampService.BumpUserAsync(adminId, CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            logger?.LogWarning(
+                ex,
+                "Transient navigation cache stamp bump failure for Admin {AdminId} after committed role update.",
+                adminId
+            );
+        }
     }
 
     internal static async Task BumpRoleNavigationCacheAsync(

@@ -2,6 +2,7 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Microsoft.Extensions.Logging;
 using OrganizationCore.Application.Abstractions;
 using OrganizationCore.Application.Queries;
 using OrganizationCore.Application.Services;
@@ -25,6 +26,8 @@ public sealed class UpsertTeamMemberCommandHandler
     private readonly IAdminReader? _adminReader;
     private readonly IDepartmentRepository? _departmentRepository;
     private readonly IOperationalScopeAccessResolver? _scopeResolver;
+    private readonly IOperationalScopeCacheStampService? _scopeCacheStamp;
+    private readonly ILogger<UpsertTeamMemberCommandHandler>? _logger;
 
     public UpsertTeamMemberCommandHandler(
         ITeamRepository teamRepository,
@@ -34,7 +37,9 @@ public sealed class UpsertTeamMemberCommandHandler
         ICurrentUser currentUser,
         IAdminReader? adminReader = null,
         IDepartmentRepository? departmentRepository = null,
-        IOperationalScopeAccessResolver? scopeResolver = null
+        IOperationalScopeAccessResolver? scopeResolver = null,
+        IOperationalScopeCacheStampService? scopeCacheStamp = null,
+        ILogger<UpsertTeamMemberCommandHandler>? logger = null
     )
     {
         _teamRepository = teamRepository;
@@ -45,6 +50,8 @@ public sealed class UpsertTeamMemberCommandHandler
         _adminReader = adminReader;
         _departmentRepository = departmentRepository;
         _scopeResolver = scopeResolver;
+        _scopeCacheStamp = scopeCacheStamp;
+        _logger = logger;
     }
 
     public async Task<Result<string>> Handle(UpsertTeamMemberCommand request, CancellationToken ct)
@@ -154,8 +161,16 @@ public sealed class UpsertTeamMemberCommandHandler
             existing.ValidToUtc = request.ValidToUtc;
             existing.RevokedAtUtc = null;
             existing.IsActive = true;
+            existing.RaiseScopeChangedEvent(isRevoked: false);
             _membershipRepository.Update(existing);
             await _unitOfWork.SaveChangesAsync(ct);
+            await TeamMembershipStampHelper.TryBumpOperationalScopeStampAsync(
+                _scopeCacheStamp,
+                adminId.Value,
+                team.TenantId.Value,
+                _logger
+            );
+
             return _idEncryption.Encrypt(existing.Id);
         }
 
@@ -171,8 +186,15 @@ public sealed class UpsertTeamMemberCommandHandler
             ValidToUtc = request.ValidToUtc,
             IsActive = true,
         };
+        membership.RaiseScopeChangedEvent(isRevoked: false);
         await _membershipRepository.AddAsync(membership, ct);
         await _unitOfWork.SaveChangesAsync(ct);
+        await TeamMembershipStampHelper.TryBumpOperationalScopeStampAsync(
+            _scopeCacheStamp,
+            adminId.Value,
+            team.TenantId.Value,
+            _logger
+        );
 
         return _idEncryption.Encrypt(membership.Id);
     }

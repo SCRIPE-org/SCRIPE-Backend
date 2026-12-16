@@ -1268,8 +1268,8 @@ public sealed class AdminLandingSecurityAndScopingTests
         tenantRepo.GetByIdAsync(parentId, Arg.Any<CancellationToken>()).Returns(parentTenant);
         tenantRepo.GetByIdAsync(child1Id, Arg.Any<CancellationToken>()).Returns(child1);
         tenantRepo
-            .GetDescendantsAsync($"/{parentId}/", Arg.Any<CancellationToken>())
-            .Returns([child1], [child1, child2]);
+            .GetDescendantIdsAsync(parentId, Arg.Any<CancellationToken>())
+            .Returns([child1Id], [child1Id, child2Id]);
 
         var svc = new TenantHierarchyService(tenantRepo, memCache, invalidator);
 
@@ -1281,18 +1281,83 @@ public sealed class AdminLandingSecurityAndScopingTests
         // Cached before invalidation
         var descCached = await svc.GetDescendantIdsAsync(parentId);
         descCached.Should().ContainSingle(id => id == child1Id);
-        await tenantRepo
-            .Received(1)
-            .GetDescendantsAsync($"/{parentId}/", Arg.Any<CancellationToken>());
+        await tenantRepo.Received(1).GetDescendantIdsAsync(parentId, Arg.Any<CancellationToken>());
 
         // Creating/updating/deleting a child tenant invalidates activity/hierarchy caches immediately
         invalidator.InvalidateTenantActivity();
 
         var desc2 = await svc.GetDescendantIdsAsync(parentId);
         desc2.Should().BeEquivalentTo([child1Id, child2Id]);
-        await tenantRepo
-            .Received(2)
-            .GetDescendantsAsync($"/{parentId}/", Arg.Any<CancellationToken>());
+        await tenantRepo.Received(2).GetDescendantIdsAsync(parentId, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task TenantHierarchyService_RootTenantWithDefaultSlashHierarchyPath_DoesNotLeakSiblingRootDescendants()
+    {
+        await using var db =
+            Identity.Application.Tests.TestSupport.IdentityTestDbContextFactory.Create(null);
+        var rootAId = Guid.NewGuid();
+        var childAId = Guid.NewGuid();
+        var rootBId = Guid.NewGuid();
+        var childBId = Guid.NewGuid();
+
+        db.Tenants.AddRange(
+            new Tenant
+            {
+                Id = rootAId,
+                Name = "Root A",
+                Code = "ROOTA",
+                HierarchyLevel = 0,
+                HierarchyPath = "/",
+                IsActive = true,
+            },
+            new Tenant
+            {
+                Id = childAId,
+                Name = "Child A",
+                Code = "CHILDA",
+                ParentTenantId = rootAId,
+                HierarchyLevel = 1,
+                HierarchyPath = $"/{rootAId}/",
+                IsActive = true,
+            },
+            new Tenant
+            {
+                Id = rootBId,
+                Name = "Root B",
+                Code = "ROOTB",
+                HierarchyLevel = 0,
+                HierarchyPath = "/",
+                IsActive = true,
+            },
+            new Tenant
+            {
+                Id = childBId,
+                Name = "Child B",
+                Code = "CHILDB",
+                ParentTenantId = rootBId,
+                HierarchyLevel = 1,
+                HierarchyPath = $"/{rootBId}/",
+                IsActive = true,
+            }
+        );
+        await db.SaveChangesAsync();
+
+        var repo = new TenantRepository(db);
+        using var memCache = new MemoryCache(new MemoryCacheOptions());
+        var distCache = new WarmDictionaryCacheStub();
+        var invalidator = new StaticNavigationCatalogInvalidator();
+
+        var memSvc = new TenantHierarchyService(repo, memCache, invalidator);
+        var distSvc = new TenantHierarchyService(repo, memCache, invalidator, distCache);
+
+        var memDescA = await memSvc.GetDescendantIdsAsync(rootAId);
+        memDescA.Should().Equal([childAId]);
+        memDescA.Should().NotContain(childBId);
+
+        var distDescA = await distSvc.GetDescendantIdsAsync(rootAId);
+        distDescA.Should().Equal([childAId]);
+        distDescA.Should().NotContain(childBId);
     }
 
     [Fact]

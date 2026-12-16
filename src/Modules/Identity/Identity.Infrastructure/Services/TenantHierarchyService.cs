@@ -155,12 +155,10 @@ public class TenantHierarchyService : ITenantHierarchyService
 
         if (_distributedCache is not null)
         {
-            var distParentPath = await GetHierarchyPathAsync(parentTenantId, ct);
-            if (string.IsNullOrEmpty(distParentPath))
+            var distDescendantIds = await LoadActiveParentDescendantIdsAsync(parentTenantId, ct);
+            if (distDescendantIds is null)
                 return Array.Empty<Guid>();
 
-            var distDescendants = await _tenantRepository.GetDescendantsAsync(distParentPath, ct);
-            var distDescendantIds = distDescendants.Select(t => t.Id).ToList();
             await TrySetDistributedAsync(
                 distKey,
                 new CachedGuidListEntry(distDescendantIds),
@@ -175,17 +173,27 @@ public class TenantHierarchyService : ITenantHierarchyService
         if (_cache.TryGetValue(cacheKey, out IReadOnlyList<Guid>? cachedIds) && cachedIds != null)
             return cachedIds;
 
-        // Get parent's hierarchy path first
-        var parentPath = await GetHierarchyPathAsync(parentTenantId, ct);
-        if (string.IsNullOrEmpty(parentPath))
+        var descendantIds = await LoadActiveParentDescendantIdsAsync(parentTenantId, ct);
+        if (descendantIds is null)
             return Array.Empty<Guid>();
 
-        // Get all tenants whose HierarchyPath starts with parent's path
-        var descendants = await _tenantRepository.GetDescendantsAsync(parentPath, ct);
-        var descendantIds = descendants.Select(t => t.Id).ToList();
-
-        _cache.Set(cacheKey, (IReadOnlyList<Guid>)descendantIds, CreateCacheOptions(CacheDuration));
+        _cache.Set(cacheKey, descendantIds, CreateCacheOptions(CacheDuration));
         return descendantIds;
+    }
+
+    private async Task<IReadOnlyList<Guid>?> LoadActiveParentDescendantIdsAsync(
+        Guid parentTenantId,
+        CancellationToken ct
+    )
+    {
+        var parentPath = await GetHierarchyPathAsync(parentTenantId, ct);
+        if (string.IsNullOrEmpty(parentPath))
+            return null;
+
+        // Use ID-rooted lookup rather than prefix matching on parentPath because root tenants
+        // created via API carry HierarchyPath="/", which would otherwise match children of all roots.
+        var ids = await _tenantRepository.GetDescendantIdsAsync(parentTenantId, ct);
+        return ids.Count == 0 ? Array.Empty<Guid>() : ids.ToList();
     }
 
     /// <inheritdoc />

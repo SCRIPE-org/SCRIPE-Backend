@@ -545,6 +545,133 @@ public sealed class GetCurrentPrincipalQueryHandlerTests : IDisposable
         await _adminRepository.Received(3).GetWithRolesAsync(adminId, Arg.Any<CancellationToken>());
     }
 
+    [Fact]
+    public async Task Handle_StandingMembershipContext_InvalidatesOnRestrictedFieldsRolesOrPermissionsChange_AndHitsOnReorderedEquivalentInputs()
+    {
+        var adminId = Guid.NewGuid();
+        var homeTenantId = Guid.NewGuid();
+        var partnerTenantId = Guid.NewGuid();
+        var admin = CreateActiveAdmin(adminId, homeTenantId, isSuperAdmin: false);
+
+        _adminRepository.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
+        _mapper
+            .Map<AdminResponse>(admin)
+            .Returns(CreateMappedResponse(adminId, homeTenantId, isSuperAdmin: false));
+        _adminSecurityService
+            .ExtractTokenData(admin)
+            .Returns(
+                new TokenGenerationModel(
+                    Roles: ["HOME_VIEWER"],
+                    Permissions: ["admins.view"],
+                    TenantId: homeTenantId,
+                    HierarchyPath: null,
+                    RestrictedFields: new Dictionary<string, List<string>>(
+                        StringComparer.OrdinalIgnoreCase
+                    ),
+                    PermissionScopes: new Dictionary<string, string>(
+                        StringComparer.OrdinalIgnoreCase
+                    ),
+                    IsSystemProtectedAdmin: false
+                )
+            );
+
+        // Keep admin, tenant, hierarchy, impersonation, and membership mode completely fixed across all calls.
+        _currentUser.Id.Returns(adminId);
+        _currentUser.ClaimTenantId.Returns(homeTenantId);
+        _currentUser.ContextTenantId.Returns(partnerTenantId);
+        _currentUser.TenantId.Returns(partnerTenantId);
+        _currentUser.EffectiveTenantId.Returns(partnerTenantId);
+        _currentUser.IncludeChildTenants.Returns(false);
+        _currentUser.IsImpersonating.Returns(false);
+        _currentUser.IsMembershipContext.Returns(true);
+        _currentUser.IsPersonalAccessToken.Returns(false);
+
+        // 1. Baseline membership inputs
+        _currentUser.Roles.Returns(["COACH"]);
+        _currentUser.Permissions.Returns(["crm.leads.view", "crm.deals.view"]);
+        _currentUser.RestrictedFields.Returns(
+            new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["crm.leads"] = ["phone"],
+            }
+        );
+        var baseline = await _handler.Handle(
+            new GetCurrentPrincipalQuery(),
+            CancellationToken.None
+        );
+        baseline.IsSuccess.Should().BeTrue();
+        baseline.Value.Roles.Select(r => r.RoleCode).Should().Equal(["COACH"]);
+        baseline.Value.Permissions.Should().Equal(["crm.leads.view", "crm.deals.view"]);
+        baseline.Value.RestrictedFields!["crm.leads"].Should().Equal(["phone"]);
+
+        // 2. Change ONLY RestrictedFields -> cache miss, updated FLS reflected
+        _currentUser.RestrictedFields.Returns(
+            new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["crm.leads"] = ["email", "phone"],
+            }
+        );
+        var flsChanged = await _handler.Handle(
+            new GetCurrentPrincipalQuery(),
+            CancellationToken.None
+        );
+        flsChanged.IsSuccess.Should().BeTrue();
+        flsChanged.Value.RestrictedFields!["crm.leads"].Should().Equal(["email", "phone"]);
+
+        // 3. Change ONLY Roles -> cache miss, updated roles reflected
+        _currentUser.Roles.Returns(["COACH", "SCOUT"]);
+        var rolesChanged = await _handler.Handle(
+            new GetCurrentPrincipalQuery(),
+            CancellationToken.None
+        );
+        rolesChanged.IsSuccess.Should().BeTrue();
+        rolesChanged.Value.Roles.Select(r => r.RoleCode).Should().Equal(["COACH", "SCOUT"]);
+
+        // 4. Change ONLY Permissions -> cache miss, updated permissions reflected
+        _currentUser.Permissions.Returns(["crm.leads.view"]);
+        var permsChanged = await _handler.Handle(
+            new GetCurrentPrincipalQuery(),
+            CancellationToken.None
+        );
+        permsChanged.IsSuccess.Should().BeTrue();
+        permsChanged.Value.Permissions.Should().Equal(["crm.leads.view"]);
+
+        // 5. Multi-entry baseline + equivalent reordered/case-varied control -> must hit cache
+        _currentUser.Roles.Returns(["BETA", "ALPHA"]);
+        _currentUser.Permissions.Returns(["crm.deals.view", "crm.leads.view"]);
+        _currentUser.RestrictedFields.Returns(
+            new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["crm.leads"] = ["ssn", "email"],
+                ["crm.deals"] = ["margin"],
+            }
+        );
+        var canonicalSeed = await _handler.Handle(
+            new GetCurrentPrincipalQuery(),
+            CancellationToken.None
+        );
+        canonicalSeed.IsSuccess.Should().BeTrue();
+
+        _currentUser.Roles.Returns(["alpha", "BETA"]);
+        _currentUser.Permissions.Returns(["CRM.LEADS.VIEW", "crm.deals.view"]);
+        _currentUser.RestrictedFields.Returns(
+            new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["CRM.DEALS"] = ["Margin"],
+                ["crm.leads"] = ["EMAIL", "ssn"],
+            }
+        );
+        var reorderedHit = await _handler.Handle(
+            new GetCurrentPrincipalQuery(),
+            CancellationToken.None
+        );
+        reorderedHit.IsSuccess.Should().BeTrue();
+        reorderedHit.Value.Should().BeEquivalentTo(canonicalSeed.Value);
+
+        // 5 unique fingerprints triggered 5 DB loads; call #6 hit cache.
+        await _adminRepository.Received(5).GetWithRolesAsync(adminId, Arg.Any<CancellationToken>());
+    }
+
     private static Identity.Domain.Entities.Admin CreateActiveAdmin(
         Guid adminId,
         Guid? tenantId,

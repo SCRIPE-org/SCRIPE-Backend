@@ -8,6 +8,7 @@ using Identity.Application.Commands.Admin;
 using Identity.Application.Services;
 using Identity.Domain.Events;
 using Identity.Domain.Interfaces;
+using Microsoft.Extensions.Logging;
 
 namespace Identity.Application.Commands.IdentityContext;
 
@@ -26,6 +27,8 @@ public sealed class RevokeScopedAccessCommandHandler
     private readonly ILocalizer _l;
     private readonly IAdminRepository? _adminRepository;
     private readonly IDataScopeService? _dataScopeService;
+    private readonly IOperationalScopeCacheStampService? _scopeCacheStamp;
+    private readonly ILogger<RevokeScopedAccessCommandHandler>? _logger;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="RevokeScopedAccessCommandHandler"/> class.
@@ -39,7 +42,9 @@ public sealed class RevokeScopedAccessCommandHandler
         IPublisher publisher,
         ILocalizer l,
         IAdminRepository? adminRepository = null,
-        IDataScopeService? dataScopeService = null
+        IDataScopeService? dataScopeService = null,
+        IOperationalScopeCacheStampService? scopeCacheStamp = null,
+        ILogger<RevokeScopedAccessCommandHandler>? logger = null
     )
     {
         _scopeGrants = scopeGrants;
@@ -51,6 +56,8 @@ public sealed class RevokeScopedAccessCommandHandler
         _l = l;
         _adminRepository = adminRepository;
         _dataScopeService = dataScopeService;
+        _scopeCacheStamp = scopeCacheStamp;
+        _logger = logger;
     }
 
     /// <summary>
@@ -117,25 +124,29 @@ public sealed class RevokeScopedAccessCommandHandler
 
         if (grant.IsRevoked)
         {
+            await ScopedAccessFollowUpHelper.ExecuteRevocationFollowUpAsync(
+                grant,
+                grant.RevokedByAdminId ?? _currentUser.Id.Value,
+                _permissionCache,
+                _scopeCacheStamp,
+                _publisher,
+                _logger
+            );
             return Error.Conflict(ErrorCodes.AlreadyExists, _l["identityContext.alreadyRevoked"]);
         }
 
-        grant.IsRevoked = true;
-        grant.RevokedAt = DateTime.UtcNow;
-        grant.RevokedByAdminId = _currentUser.Id.Value;
+        var revokedByAdminId = _currentUser.Id.Value;
+        grant.Revoke(revokedByAdminId, DateTime.UtcNow);
         _scopeGrants.Update(grant);
         await _unitOfWork.SaveChangesAsync(ct);
-        _permissionCache.InvalidateAdmin(grant.AdminId);
 
-        await _publisher.Publish(
-            new DomainEventNotification<ScopedAccessRevokedEvent>(
-                new ScopedAccessRevokedEvent(
-                    AdminId: grant.AdminId,
-                    PermissionId: grant.PermissionId,
-                    RevokedByAdminId: _currentUser.Id.Value
-                )
-            ),
-            ct
+        await ScopedAccessFollowUpHelper.ExecuteRevocationFollowUpAsync(
+            grant,
+            revokedByAdminId,
+            _permissionCache,
+            _scopeCacheStamp,
+            _publisher,
+            _logger
         );
 
         return Result.Success();

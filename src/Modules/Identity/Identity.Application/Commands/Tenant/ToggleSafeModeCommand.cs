@@ -16,5 +16,5 @@ public sealed record ToggleSafeModeCommand(string TenantId, bool Enable)
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 
     /// <summary>Gets the cache key prefixes invalidated when safe mode changes.</summary>
-    public string[] CachePrefixesToInvalidate => ["Tenant:", "TenantBranding:", "TenantSettings:"];
+    public string[] CachePrefixesToInvalidate => ["TenantBranding:", "TenantSettings:"];
 }

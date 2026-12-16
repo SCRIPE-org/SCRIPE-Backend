@@ -16,5 +16,5 @@ public sealed record RollbackTenantSettingsCommand(int TargetVersion)
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 
     /// <summary>Gets the cache key prefixes invalidated when settings are rolled back.</summary>
-    public string[] CachePrefixesToInvalidate => ["Tenant:", "TenantBranding:", "TenantSettings:"];
+    public string[] CachePrefixesToInvalidate => ["TenantBranding:", "TenantSettings:"];
 }

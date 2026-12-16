@@ -8,6 +8,7 @@ using Identity.Application.Services;
 using Identity.Domain.Entities;
 using Identity.Domain.Events;
 using Identity.Domain.Interfaces;
+using Microsoft.Extensions.Logging;
 
 namespace Identity.Application.Commands.Admin;
 
@@ -28,6 +29,8 @@ public sealed partial class SyncAdminRolesCommandHandler
     private readonly ITenantGuardianService _guardianService;
     private readonly IAdminPermissionCache _permissionCache;
     private readonly ILocalizer _l;
+    private readonly INavigationCacheStampService? _navCacheStampService;
+    private readonly ILogger<SyncAdminRolesCommandHandler>? _logger;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="SyncAdminRolesCommandHandler"/> class.
@@ -42,7 +45,9 @@ public sealed partial class SyncAdminRolesCommandHandler
         IRoleAuditService auditService,
         ITenantGuardianService guardianService,
         IAdminPermissionCache permissionCache,
-        ILocalizer localizer
+        ILocalizer localizer,
+        INavigationCacheStampService? navCacheStampService = null,
+        ILogger<SyncAdminRolesCommandHandler>? logger = null
     )
     {
         _adminRepository = adminRepository;
@@ -55,6 +60,8 @@ public sealed partial class SyncAdminRolesCommandHandler
         _guardianService = guardianService;
         _permissionCache = permissionCache;
         _l = localizer;
+        _navCacheStampService = navCacheStampService;
+        _logger = logger;
     }
 
     /// <summary>
@@ -225,8 +232,13 @@ public sealed partial class SyncAdminRolesCommandHandler
             ct
         );
 
-        // Post-commit: Invalidate the admin's permission cache — their roles have been completely replaced
+        // Post-commit: Invalidate the admin's permission cache — their roles and/or inheritance changed
         _permissionCache.InvalidateAdmin(adminId.Value);
+        await WorkspaceEntryPolicySecurityHelper.TryBumpPersonalNavigationCacheAsync(
+            _navCacheStampService,
+            adminId.Value,
+            _logger
+        );
 
         return true;
     }

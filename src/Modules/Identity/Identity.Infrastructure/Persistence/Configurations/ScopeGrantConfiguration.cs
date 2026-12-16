@@ -13,6 +13,7 @@ public class ScopeGrantConfiguration : IEntityTypeConfiguration<ScopeGrant>
     public void Configure(EntityTypeBuilder<ScopeGrant> builder)
     {
         builder.HasKey(g => g.Id);
+        builder.Ignore(g => g.DomainEvents);
 
         builder.Property(g => g.Scope).IsRequired().HasMaxLength(50);
         builder.Property(g => g.RecordScope).HasMaxLength(32);

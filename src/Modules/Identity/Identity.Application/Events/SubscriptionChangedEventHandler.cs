@@ -32,6 +32,7 @@ public sealed partial class SubscriptionChangedEventHandler
     private readonly INavigationCacheStampService? _navCacheStampService;
     private readonly IStaticNavigationCatalogInvalidator? _staticCatalogInvalidator;
     private readonly IRlsElevationScope? _rlsElevation;
+    private readonly IIdEncryptionService? _idEncryption;
 
     public SubscriptionChangedEventHandler(
         ITenantPermissionManager tenantPermissionManager,
@@ -46,7 +47,8 @@ public sealed partial class SubscriptionChangedEventHandler
         ICacheService? cacheService = null,
         INavigationCacheStampService? navCacheStampService = null,
         IStaticNavigationCatalogInvalidator? staticCatalogInvalidator = null,
-        IRlsElevationScope? rlsElevation = null
+        IRlsElevationScope? rlsElevation = null,
+        IIdEncryptionService? idEncryption = null
     )
     {
         _tenantPermissionManager = tenantPermissionManager;
@@ -62,6 +64,7 @@ public sealed partial class SubscriptionChangedEventHandler
         _navCacheStampService = navCacheStampService;
         _staticCatalogInvalidator = staticCatalogInvalidator;
         _rlsElevation = rlsElevation;
+        _idEncryption = idEncryption;
     }
 
     public async Task Handle(
@@ -150,26 +153,16 @@ public sealed partial class SubscriptionChangedEventHandler
                     revokeResult.Removed
                 );
 
-                // Also clear super admin role permissions
-                await SyncSuperAdminRolePermissionsAsync(@event.TenantId, cancellationToken);
-
-                // H-11: Invalidate admin permission cache, role/tenant caches, and navigation stamps.
-                _permissionCache.InvalidateAll();
-                await SubscriptionCacheInvalidationHelper.InvalidateTenantSubscriptionCachesAsync(
+                // Also clear super admin role permissions and evict tenant + platform role caches
+                var superAdminRoleId = await SyncSuperAdminRolePermissionsAsync(
                     @event.TenantId,
-                    descendantIds: null,
-                    _cacheService,
-                    _navCacheStampService,
-                    _staticCatalogInvalidator,
                     cancellationToken
                 );
-                if (_verifiedOriginEvaluator is not null)
-                {
-                    await _verifiedOriginEvaluator.EvictTenantDomainsAsync(
-                        @event.TenantId,
-                        cancellationToken
-                    );
-                }
+                await InvalidateSubscriptionCachesAsync(
+                    @event.TenantId,
+                    superAdminRoleId,
+                    cancellationToken
+                );
                 return;
             }
 
@@ -258,26 +251,16 @@ public sealed partial class SubscriptionChangedEventHandler
                 );
             }
 
-            // Auto-sync super admin role permissions
-            await SyncSuperAdminRolePermissionsAsync(@event.TenantId, cancellationToken);
-
-            // H-11: Invalidate admin permission cache, role/tenant caches, and navigation stamps.
-            _permissionCache.InvalidateAll();
-            await SubscriptionCacheInvalidationHelper.InvalidateTenantSubscriptionCachesAsync(
+            // Auto-sync super admin role permissions and evict tenant + platform role caches
+            var syncedSuperAdminRoleId = await SyncSuperAdminRolePermissionsAsync(
                 @event.TenantId,
-                descendantIds: null,
-                _cacheService,
-                _navCacheStampService,
-                _staticCatalogInvalidator,
                 cancellationToken
             );
-            if (_verifiedOriginEvaluator is not null)
-            {
-                await _verifiedOriginEvaluator.EvictTenantDomainsAsync(
-                    @event.TenantId,
-                    cancellationToken
-                );
-            }
+            await InvalidateSubscriptionCachesAsync(
+                @event.TenantId,
+                syncedSuperAdminRoleId,
+                cancellationToken
+            );
         }
         catch (Exception ex)
         {

@@ -15,7 +15,7 @@ namespace Identity.Application.Queries.Admin;
 /// Handler for GetCurrentPrincipalQuery.
 /// Caches the response for 30 seconds to avoid repeated heavy DB projections.
 /// </summary>
-public sealed class GetCurrentPrincipalQueryHandler
+public sealed partial class GetCurrentPrincipalQueryHandler
     : IRequestHandler<GetCurrentPrincipalQuery, Result<AdminResponse>>
 {
     private readonly IAdminRepository _adminRepository;
@@ -79,16 +79,22 @@ public sealed class GetCurrentPrincipalQueryHandler
             return Error.Unauthorized(ErrorCodes.NotAuthenticated, _l["auth.notAuthenticated"]);
         }
 
+        var effectiveTenantScope = (
+            _currentUser.EffectiveTenantId ?? _currentUser.ContextTenantId ?? _currentUser.TenantId
+        )?.ToString("N") ?? "platform";
+        var claimTenantScope = _currentUser.ClaimTenantId?.ToString("N") ?? "platform";
+        var hierarchyScope = _currentUser.IncludeChildTenants ? "h1" : "h0";
+        var impersonatorScope = _currentUser.IsImpersonating
+            ? $"imp={_currentUser.ImpersonatorAdminId?.ToString("N") ?? "1"}"
+            : "imp=0";
         var contextModeSuffix = _currentUser.IsMembershipContext ? ":membership" : string.Empty;
-        var patSuffix = _currentUser.IsPersonalAccessToken
-            ? $":pat:{string.Join(',', _currentUser.Permissions.OrderBy(p => p, StringComparer.OrdinalIgnoreCase)).GetHashCode(StringComparison.Ordinal):X8}"
-            : string.Empty;
+        var securityContextSuffix = ComputePrincipalContextFingerprint();
         var (globalVer, adminVer) = PrincipalResponseCacheHelper.GetStamp(
             _cache,
             _currentUser.Id.Value
         );
         var cacheKey =
-            $"admin:principal:{_currentUser.Id}:{_currentUser.TenantId?.ToString() ?? "platform"}{contextModeSuffix}{patSuffix}:v{globalVer}:{adminVer}";
+            $"admin:principal:{_currentUser.Id}:{effectiveTenantScope}:{claimTenantScope}:{hierarchyScope}:{impersonatorScope}{contextModeSuffix}{securityContextSuffix}:v{globalVer}:{adminVer}";
 
         if (_cache.TryGetValue(cacheKey, out AdminResponse? cached) && cached != null)
         {

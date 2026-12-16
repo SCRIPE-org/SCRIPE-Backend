@@ -16,7 +16,7 @@ public sealed record UpdateCurrentAdminSettingsCommand(string? AdminSettingsJson
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 
     /// <summary>Gets the cache key prefixes invalidated when admin settings change.</summary>
-    public string[] CachePrefixesToInvalidate => ["Admin:", "AdminSettings:"];
+    public string[] CachePrefixesToInvalidate => ["AdminSettings:"];
 
     /// <summary>Gets or sets the optimistic concurrency token for the admin record.</summary>
     public byte[]? RowVersion { get; set; }
