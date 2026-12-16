@@ -1,3 +1,4 @@
+using Core.Application.Caching;
 using Identity.Domain.Entities;
 
 namespace Identity.Infrastructure.Services;
@@ -67,8 +68,11 @@ public sealed partial class AuthOriginPolicyEvaluator
 
         var generation = await _cache.GetAsync<string>(GenerationCacheKey, ct);
         var effectiveGen = string.IsNullOrWhiteSpace(generation) ? "v0" : generation;
+        var hostGenKey = VerifiedOriginEvaluator.BuildHostGenerationKey(normalizedHost);
+        var hostGeneration = await CacheGenerationFence.ReadGenerationAsync(_cache, hostGenKey, ct);
         var cacheKey = VerifiedOriginEvaluator.BuildAuthOriginEntryKey(
             effectiveGen,
+            hostGeneration,
             normalizedHost
         );
 
@@ -83,7 +87,22 @@ public sealed partial class AuthOriginPolicyEvaluator
             ct
         );
         var snapshot = CachedDomainPolicySnapshot.FromEntity(record);
-        await _cache.SetAsync(cacheKey, snapshot, OriginCacheTtl, ct);
+
+        var postReadGen = await _cache.GetAsync<string>(GenerationCacheKey, ct);
+        var postReadEffectiveGen = string.IsNullOrWhiteSpace(postReadGen) ? "v0" : postReadGen;
+        var postReadHostGeneration = await CacheGenerationFence.ReadGenerationAsync(
+            _cache,
+            hostGenKey,
+            ct
+        );
+        if (
+            string.Equals(postReadEffectiveGen, effectiveGen, StringComparison.Ordinal)
+            && postReadHostGeneration == hostGeneration
+        )
+        {
+            await _cache.SetAsync(cacheKey, snapshot, OriginCacheTtl, ct);
+        }
+
         return snapshot;
     }
 }
