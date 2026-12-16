@@ -2,6 +2,7 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Microsoft.Extensions.Logging;
 using OrganizationCore.Application.Abstractions;
 using OrganizationCore.Application.Queries;
 using OrganizationCore.Application.Services;
@@ -23,6 +24,7 @@ public sealed class RevokeTeamMemberCommandHandler
     private readonly IDepartmentRepository? _departmentRepository;
     private readonly IOperationalScopeAccessResolver? _scopeResolver;
     private readonly IOperationalScopeCacheStampService? _scopeCacheStamp;
+    private readonly ILogger<RevokeTeamMemberCommandHandler>? _logger;
 
     public RevokeTeamMemberCommandHandler(
         ITeamRepository teamRepository,
@@ -32,7 +34,8 @@ public sealed class RevokeTeamMemberCommandHandler
         ICurrentUser currentUser,
         IDepartmentRepository? departmentRepository = null,
         IOperationalScopeAccessResolver? scopeResolver = null,
-        IOperationalScopeCacheStampService? scopeCacheStamp = null
+        IOperationalScopeCacheStampService? scopeCacheStamp = null,
+        ILogger<RevokeTeamMemberCommandHandler>? logger = null
     )
     {
         _teamRepository = teamRepository;
@@ -43,6 +46,7 @@ public sealed class RevokeTeamMemberCommandHandler
         _departmentRepository = departmentRepository;
         _scopeResolver = scopeResolver;
         _scopeCacheStamp = scopeCacheStamp;
+        _logger = logger;
     }
 
     public async Task<Result> Handle(RevokeTeamMemberCommand request, CancellationToken ct)
@@ -101,12 +105,15 @@ public sealed class RevokeTeamMemberCommandHandler
 
         existing.RevokedAtUtc = DateTime.UtcNow;
         existing.IsActive = false;
+        existing.RaiseScopeChangedEvent(isRevoked: true);
         _membershipRepository.Update(existing);
         await _unitOfWork.SaveChangesAsync(ct);
-        if (_scopeCacheStamp is not null)
-        {
-            await _scopeCacheStamp.BumpAsync(adminId.Value, team.TenantId.Value, ct);
-        }
+        await TeamMembershipStampHelper.TryBumpOperationalScopeStampAsync(
+            _scopeCacheStamp,
+            adminId.Value,
+            team.TenantId.Value,
+            _logger
+        );
 
         return Result.Success();
     }

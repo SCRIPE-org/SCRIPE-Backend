@@ -1,5 +1,6 @@
 using Core.Domain.Abstractions;
 using Core.Domain.Primitives;
+using OrganizationCore.Domain.Events;
 
 namespace OrganizationCore.Domain.Entities;
 
@@ -8,7 +9,7 @@ namespace OrganizationCore.Domain.Entities;
 /// to an organizational <see cref="Team"/>, with explicit lead designation and temporal validity.
 /// Replaces unverified caller-supplied team IDs across authorization policies (Option D Track 1).
 /// </summary>
-public class TeamMembership : AuditableEntity<Guid>, ITenantAwareEntity
+public class TeamMembership : AggregateRoot<Guid>, ITenantAwareEntity
 {
     /// <summary>Owning tenant identifier (strictly tenant-isolated).</summary>
     public Guid? TenantId { get; set; }
@@ -36,4 +37,18 @@ public class TeamMembership : AuditableEntity<Guid>, ITenantAwareEntity
 
     /// <summary>Navigation to the owning team.</summary>
     public virtual Team TeamNavigation { get; set; } = null!;
+
+    /// <summary>
+    /// Enqueues a durable outbox event recording a persisted membership scope change before SaveChangesAsync.
+    /// </summary>
+    public void RaiseScopeChangedEvent(bool isRevoked) =>
+        AddDomainEvent(
+            new TeamMembershipScopeChangedEvent(
+                MembershipId: Id,
+                TenantId: TenantId ?? Guid.Empty,
+                TeamId: TeamId,
+                AdminId: AdminId,
+                IsRevoked: isRevoked
+            )
+        );
 }
