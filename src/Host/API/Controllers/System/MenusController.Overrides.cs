@@ -165,15 +165,12 @@ public sealed partial class MenusController
             )
         );
 
-        return this.ToIdempotentOkResult(
-            result,
-            id => new
-            {
-                statusCode = 200,
-                message = "Menu override saved",
-                data = new { id = _idEncryption.Encrypt(id) },
-            }
-        );
+        return this.ToIdempotentOkResult(result, id => new
+        {
+            statusCode = 200,
+            message = "Menu override saved",
+            data = new { id = _idEncryption.Encrypt(id) },
+        });
     }
 
     /// <summary>
@@ -188,13 +185,16 @@ public sealed partial class MenusController
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    public async Task<IActionResult> DeleteOverride(
-        [ModelBinder(BinderType = typeof(API.Extensions.EncryptedGuidModelBinder))] Guid id
-    )
+    public async Task<IActionResult> DeleteOverride([FromRoute] string id)
     {
-        if (id == Guid.Empty)
+        if (string.IsNullOrWhiteSpace(id))
             return this.BadRequestError("Invalid menu override ID.", ErrorCodes.InvalidId);
-        var result = await _mediator.Send(new DeleteMenuOverrideCommand(id));
+
+        var decryptedId = _idEncryption.TryDecrypt(id);
+        if (decryptedId is null || decryptedId == Guid.Empty)
+            return this.BadRequestError("Invalid menu override ID.", ErrorCodes.InvalidId);
+
+        var result = await _mediator.Send(new DeleteMenuOverrideCommand(decryptedId.Value));
 
         return this.ToIdempotentOkResult(
             result,
