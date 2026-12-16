@@ -4,6 +4,7 @@ using API.Security;
 using Asp.Versioning;
 using AstraFlow.Mediator;
 using Core.Application.Authorization;
+using Core.Application.Common;
 using Core.Application.Settings;
 using Core.Infrastructure.Architecture;
 using global::Identity.Application.Commands.Auth;
@@ -81,8 +82,20 @@ public sealed partial class AdminAuthController : ControllerBase
     [EnableRateLimiting("token-refresh")]
     [ProducesResponseType(typeof(TokenResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status429TooManyRequests)]
     public async Task<IActionResult> RefreshToken([FromBody] RefreshTokenRequest request)
     {
+        if (
+            await RefreshTokenRateLimitHelper.TryEnforceBodyRefreshBurstLimitAsync(
+                HttpContext,
+                request.RefreshToken
+            ) is
+            { } rateLimited
+        )
+        {
+            return rateLimited;
+        }
+
         var command = new RefreshTokenCommand(
             request.RefreshToken,
             Request.Headers.UserAgent.ToString(),

@@ -1,4 +1,5 @@
 using Core.Application.Abstractions;
+using Core.Application.Caching;
 using Core.Application.RowLevelSecurity;
 using Core.Domain.RowLevelSecurity;
 using Core.Infrastructure.Features;
@@ -18,7 +19,7 @@ namespace Identity.Infrastructure.Services;
 /// inheritance (max depth 10 with cycle guard), edition entitlements via <see cref="IFeatureChecker"/>,
 /// and runtime verification/JWT/security defaults.
 /// </summary>
-public sealed class SecurityPolicyService : ISecurityPolicyService
+public sealed partial class SecurityPolicyService : ISecurityPolicyService
 {
     private const int MaxInheritanceDepth = 10;
     private const int DefaultMinLength = 8;
@@ -34,6 +35,7 @@ public sealed class SecurityPolicyService : ISecurityPolicyService
     private readonly VerificationSettings _verificationSettings;
     private readonly ILogger<SecurityPolicyService> _logger;
     private readonly IRlsElevationScope? _rlsElevation;
+    private readonly ICacheService? _cacheService;
 
     /// <summary>
     /// Initializes a new instance of <see cref="SecurityPolicyService"/>.
@@ -45,7 +47,8 @@ public sealed class SecurityPolicyService : ISecurityPolicyService
         IOptions<JwtOptions> jwtOptions,
         IOptions<VerificationSettings> verificationSettings,
         ILogger<SecurityPolicyService> logger,
-        IRlsElevationScope? rlsElevation = null
+        IRlsElevationScope? rlsElevation = null,
+        ICacheService? cacheService = null
     )
     {
         _tenantRepository = tenantRepository;
@@ -55,6 +58,7 @@ public sealed class SecurityPolicyService : ISecurityPolicyService
         _verificationSettings = verificationSettings.Value;
         _logger = logger;
         _rlsElevation = rlsElevation;
+        _cacheService = cacheService;
     }
 
     /// <inheritdoc />
@@ -63,29 +67,34 @@ public sealed class SecurityPolicyService : ISecurityPolicyService
         CancellationToken ct = default
     )
     {
-        var settings = await GetEffectiveTenantSettingsAsync(tenantId, ct);
+        var settings = await LoadEffectiveSecuritySettingsSnapshotAsync(tenantId, ct);
 
         var minLength =
-            settings?.PasswordMinLength > 0 ? settings.PasswordMinLength : DefaultMinLength;
+            settings.HasSettings && settings.PasswordMinLength > 0
+                ? settings.PasswordMinLength
+                : DefaultMinLength;
         minLength = Math.Clamp(minLength, 8, AbsoluteMaxLength);
 
-        var historyCount = settings is not null
+        var historyCount = settings.HasSettings
             ? Math.Clamp(settings.PasswordHistoryCount, 0, MaxHistoryCount)
             : DefaultHistoryCount;
 
-        int? expiryDays = settings?.PasswordExpiryDays is > 0 ? settings.PasswordExpiryDays : null;
+        int? expiryDays =
+            settings.HasSettings && settings.PasswordExpiryDays is > 0
+                ? settings.PasswordExpiryDays
+                : null;
 
         var lockoutAttempts =
-            settings?.LoginLockoutThreshold > 0
+            settings.HasSettings && settings.LoginLockoutThreshold > 0
                 ? settings.LoginLockoutThreshold
                 : Math.Max(1, _securityOptions.MaxFailedAttempts);
 
         var lockoutMinutes =
-            settings?.LoginLockoutMinutes > 0
+            settings.HasSettings && settings.LoginLockoutMinutes > 0
                 ? settings.LoginLockoutMinutes
                 : Math.Max(1, _securityOptions.LockoutMinutes);
 
-        var require2Fa = settings?.Require2FA ?? false;
+        var require2Fa = settings.HasSettings && settings.Require2FA;
 
         var sessionTimeoutMinutes = DefaultSessionTimeoutMinutes;
         int? maxConcurrentSessions = null;
@@ -163,13 +172,13 @@ public sealed class SecurityPolicyService : ISecurityPolicyService
         var passwordPolicy = new PasswordPolicyDto(
             MinLength: minLength,
             MaxLength: AbsoluteMaxLength,
-            RequireUppercase: settings?.PasswordRequireUppercase ?? true,
-            RequireLowercase: settings?.PasswordRequireLowercase ?? false,
-            RequireDigit: settings?.PasswordRequireNumber ?? true,
-            RequireSpecial: settings?.PasswordRequireSpecial ?? false,
+            RequireUppercase: !settings.HasSettings || settings.PasswordRequireUppercase,
+            RequireLowercase: settings.HasSettings && settings.PasswordRequireLowercase,
+            RequireDigit: !settings.HasSettings || settings.PasswordRequireNumber,
+            RequireSpecial: settings.HasSettings && settings.PasswordRequireSpecial,
             ExpiryDays: expiryDays,
             HistoryCount: historyCount,
-            CheckBreachedPasswords: settings?.CheckBreachedPasswords ?? true
+            CheckBreachedPasswords: !settings.HasSettings || settings.CheckBreachedPasswords
         );
 
         var lockoutPolicy = new LockoutPolicyDto(
@@ -232,11 +241,10 @@ public sealed class SecurityPolicyService : ISecurityPolicyService
         var visited = new HashSet<Guid>();
         var currentId = tenantId;
 
-        using var rlsScope =
-            _rlsElevation?.Begin(
-                RlsElevationReason.IdentityResolution,
-                "SecurityPolicyService.GetEffectiveTenantSettingsAsync"
-            )
+        using var rlsScope = _rlsElevation?.Begin(
+            RlsElevationReason.IdentityResolution,
+            "SecurityPolicyService.GetEffectiveTenantSettingsAsync"
+        )
             ?? RlsElevationScope.BeginAmbient(
                 RlsElevationReason.IdentityResolution,
                 "SecurityPolicyService.GetEffectiveTenantSettingsAsync"

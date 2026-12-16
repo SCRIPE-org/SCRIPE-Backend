@@ -26,7 +26,7 @@ public sealed record UpdateTenantCommand(
     public byte[]? RowVersion { get; set; }
 
     /// <summary>Gets the cache key prefixes invalidated when a tenant is updated.</summary>
-    public string[] CachePrefixesToInvalidate => ["Tenant:"];
+    public string[] CachePrefixesToInvalidate => ["Tenant:", "TenantSettings:"];
 
     /// <summary>Gets the webhook event type emitted by this command.</summary>
     public string WebhookEventType => "tenant.updated";

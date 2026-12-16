@@ -14,14 +14,20 @@ namespace Identity.Infrastructure.Persistence.Repositories;
 public partial class AdminRepository : Repository<Admin, Guid>, IAdminRepository
 {
     private readonly ICurrentUser _currentUser;
+    private readonly ICacheService? _cacheService;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="AdminRepository"/> class.
     /// </summary>
-    public AdminRepository(IdentityDbContext context, ICurrentUser currentUser)
+    public AdminRepository(
+        IdentityDbContext context,
+        ICurrentUser currentUser,
+        ICacheService? cacheService = null
+    )
         : base(context)
     {
         _currentUser = currentUser;
+        _cacheService = cacheService;
     }
 
     /// <summary>

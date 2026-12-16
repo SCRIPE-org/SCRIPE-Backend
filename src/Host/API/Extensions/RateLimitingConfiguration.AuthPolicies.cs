@@ -95,14 +95,11 @@ public static partial class RateLimitingConfiguration
         options.AddPolicy("token-refresh", context =>
         {
             var clientIp = ResolveClientIp(context);
-            var permitLimit = settings.TokenRefreshLimit > 0 ? settings.TokenRefreshLimit : 20;
-
-            return CreateDistributedPartition(
+            return RefreshTokenRateLimitHelper.BuildMiddlewarePartition(
+                context,
+                settings,
                 store,
-                $"token-refresh:{clientIp}",
-                permitLimit,
-                TimeSpan.FromMinutes(1),
-                slidingWindow: true
+                clientIp
             );
         });
 

@@ -87,4 +87,28 @@ public sealed class MemoryCacheStampedeSafetyTests
         result.IsSuccess.Should().BeTrue();
         await navStamp.Received(1).BumpGlobalAsync(Arg.Any<CancellationToken>());
     }
+
+    [Fact]
+    public async Task MemoryCacheService_RapidRemoveAndReinsert_NeverOrphansKeyFromPrefixInvalidation()
+    {
+        using var memoryCache = new MemoryCache(new MemoryCacheOptions());
+        var service = new MemoryCacheService(memoryCache, NullLogger<MemoryCacheService>.Instance);
+
+        const string prefix = "t=tenantA:Permissions:";
+        const string key = $"{prefix}TenantEntitlements:tenantA";
+
+        for (var iteration = 0; iteration < 100; iteration++)
+        {
+            await service.SetAsync(key, $"v1-{iteration}");
+            await service.RemoveByPrefixAsync(prefix);
+            await service.SetAsync(key, $"v2-{iteration}");
+
+            // Yield so delayed IMemoryCache PostEvictionCallbacks from the first removal
+            // drain onto ThreadPool threads before the second prefix invalidation.
+            await Task.Yield();
+            await service.RemoveByPrefixAsync(prefix);
+
+            (await service.ExistsAsync(key)).Should().BeFalse($"iteration {iteration}");
+        }
+    }
 }

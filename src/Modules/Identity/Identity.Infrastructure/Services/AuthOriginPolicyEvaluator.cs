@@ -19,6 +19,7 @@ public sealed partial class AuthOriginPolicyEvaluator : IAuthOriginPolicyEvaluat
     private readonly TenancySettings _tenancySettings;
     private readonly IAuditService? _auditService;
     private readonly IHostEnvironment? _hostEnvironment;
+    private readonly ICacheService? _cache;
 
     /// <summary>
     /// Initializes a new instance of <see cref="AuthOriginPolicyEvaluator"/>.
@@ -27,13 +28,15 @@ public sealed partial class AuthOriginPolicyEvaluator : IAuthOriginPolicyEvaluat
         ITenantDomainRepository tenantDomainRepository,
         IOptions<TenancySettings> tenancySettings,
         IAuditService? auditService = null,
-        IHostEnvironment? hostEnvironment = null
+        IHostEnvironment? hostEnvironment = null,
+        ICacheService? cache = null
     )
     {
         _tenantDomainRepository = tenantDomainRepository;
         _tenancySettings = tenancySettings.Value;
         _auditService = auditService;
         _hostEnvironment = hostEnvironment;
+        _cache = cache;
     }
 
     /// <inheritdoc />
@@ -142,20 +145,20 @@ public sealed partial class AuthOriginPolicyEvaluator : IAuthOriginPolicyEvaluat
 
         // Verified custom domain lookup evaluated BEFORE central fallback so misconfigured
         // central URLs can never override verified custom-domain tenant ownership.
-        var domainRecord = await _tenantDomainRepository.GetActiveVerifiedByDomainAsync(host, ct);
-        if (domainRecord is not null)
+        var domainSnapshot = await ResolveDomainPolicySnapshotAsync(host, ct);
+        if (domainSnapshot.Found)
         {
             if (
                 !isHttpsDefaultPort
                 || !principalTenantId.HasValue
-                || domainRecord.TenantId != principalTenantId.Value
-                || !domainRecord.IsVerified
-                || !domainRecord.IsActive
-                || domainRecord.IsDeleted
-                || domainRecord.Tenant is null
-                || !domainRecord.Tenant.IsActive
-                || domainRecord.Tenant.IsDeleted
-                || domainRecord.Tenant.IsSuspended
+                || domainSnapshot.TenantId != principalTenantId.Value
+                || !domainSnapshot.IsVerified
+                || !domainSnapshot.IsActive
+                || domainSnapshot.IsDeleted
+                || !domainSnapshot.TenantFound
+                || !domainSnapshot.TenantIsActive
+                || domainSnapshot.TenantIsDeleted
+                || domainSnapshot.TenantIsSuspended
             )
             {
                 return await RejectAndAuditAsync(

@@ -32,6 +32,7 @@ public sealed partial class UpdateTenantPermissionsCommandHandler
     private readonly ILocalizer _l;
     private readonly ITenantGuardianService? _guardianService;
     private readonly IRlsElevationScope? _rlsElevation;
+    private readonly ICacheService? _cacheService;
 
     /// <summary>
     /// Initializes a new instance of <see cref="UpdateTenantPermissionsCommandHandler"/>.
@@ -50,7 +51,8 @@ public sealed partial class UpdateTenantPermissionsCommandHandler
         IPublisher publisher,
         ILocalizer localizer,
         ITenantGuardianService? guardianService = null,
-        IRlsElevationScope? rlsElevation = null
+        IRlsElevationScope? rlsElevation = null,
+        ICacheService? cacheService = null
     )
     {
         _tenantRepository = tenantRepository;
@@ -67,6 +69,7 @@ public sealed partial class UpdateTenantPermissionsCommandHandler
         _l = localizer;
         _guardianService = guardianService;
         _rlsElevation = rlsElevation;
+        _cacheService = cacheService;
     }
 
     /// <summary>

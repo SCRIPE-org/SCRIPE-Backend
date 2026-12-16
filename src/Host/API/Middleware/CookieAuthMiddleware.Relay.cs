@@ -19,6 +19,9 @@ public partial class CookieAuthMiddleware
     /// <summary><see cref="HttpContext.Items"/> key indicating a browser session cookie was consumed on this request.</summary>
     public const string CookieConsumedContextKey = "Scripe.CookieAuth.CookieConsumed";
 
+    /// <summary><see cref="HttpContext.Items"/> key indicating this request passed signed S2S relay verification.</summary>
+    public const string RelayAuthenticatedContextKey = "Scripe.CookieAuth.RelayAuthenticated";
+
     private bool HasIncomingSessionCookie(HttpContext context) =>
         !string.IsNullOrEmpty(context.Request.Cookies[_cookieName])
         || !string.IsNullOrEmpty(context.Request.Cookies["scr_refresh_token"])
