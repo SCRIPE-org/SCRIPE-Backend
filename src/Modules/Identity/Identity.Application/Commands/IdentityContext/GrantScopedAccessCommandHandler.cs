@@ -9,6 +9,7 @@ using Identity.Application.Services;
 using Identity.Domain.Entities;
 using Identity.Domain.Events;
 using Identity.Domain.Interfaces;
+using Microsoft.Extensions.Logging;
 
 namespace Identity.Application.Commands.IdentityContext;
 
@@ -37,6 +38,7 @@ public sealed partial class GrantScopedAccessCommandHandler
     private readonly IAdminRepository? _adminRepository;
     private readonly IDataScopeService? _dataScopeService;
     private readonly IOperationalScopeCacheStampService? _scopeCacheStamp;
+    private readonly ILogger<GrantScopedAccessCommandHandler>? _logger;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="GrantScopedAccessCommandHandler"/> class.
@@ -52,7 +54,8 @@ public sealed partial class GrantScopedAccessCommandHandler
         ILocalizer l,
         IAdminRepository? adminRepository = null,
         IDataScopeService? dataScopeService = null,
-        IOperationalScopeCacheStampService? scopeCacheStamp = null
+        IOperationalScopeCacheStampService? scopeCacheStamp = null,
+        ILogger<GrantScopedAccessCommandHandler>? logger = null
     )
     {
         _scopeGrants = scopeGrants;
@@ -66,6 +69,7 @@ public sealed partial class GrantScopedAccessCommandHandler
         _adminRepository = adminRepository;
         _dataScopeService = dataScopeService;
         _scopeCacheStamp = scopeCacheStamp;
+        _logger = logger;
     }
 
     /// <summary>
@@ -234,29 +238,16 @@ public sealed partial class GrantScopedAccessCommandHandler
             GrantedByAdminId = _currentUser.Id.Value,
         };
 
+        grant.MarkGranted();
         await _scopeGrants.AddAsync(grant, ct);
         await _unitOfWork.SaveChangesAsync(ct);
-        _permissionCache.InvalidateAdmin(adminId);
-        if (
-            _scopeCacheStamp is not null
-            && targetTenantId is Guid scopeTenantId
-            && scopeTenantId != Guid.Empty
-        )
-        {
-            await _scopeCacheStamp.BumpAsync(adminId, scopeTenantId, ct);
-        }
 
-        await _publisher.Publish(
-            new DomainEventNotification<ScopedAccessGrantedEvent>(
-                new ScopedAccessGrantedEvent(
-                    AdminId: adminId,
-                    PermissionId: permission.Id,
-                    Scope: request.Scope,
-                    GrantedByAdminId: _currentUser.Id.Value,
-                    ExpiresAt: request.ExpiresAt
-                )
-            ),
-            ct
+        await ScopedAccessFollowUpHelper.ExecuteGrantFollowUpAsync(
+            grant,
+            _permissionCache,
+            _scopeCacheStamp,
+            _publisher,
+            _logger
         );
 
         return _idEncryption.Encrypt(grant.Id);

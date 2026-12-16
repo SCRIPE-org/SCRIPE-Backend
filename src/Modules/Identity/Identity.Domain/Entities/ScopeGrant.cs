@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using Core.Domain.Primitives;
+using Identity.Domain.Events;
 
 namespace Identity.Domain.Entities;
 
@@ -11,7 +12,7 @@ namespace Identity.Domain.Entities;
 /// Consulted by IDataScopeService.GetEffectiveScopeAsync as the highest-priority override,
 /// ahead of RolePermission.ScopeOverride and Permission.DefaultScope.
 /// </summary>
-public class ScopeGrant : AuditableEntity<Guid>
+public class ScopeGrant : AggregateRoot<Guid>
 {
     /// <summary>Identifier of the administrator granted the permission scope override.</summary>
     public Guid AdminId { get; set; }
@@ -67,4 +68,42 @@ public class ScopeGrant : AuditableEntity<Guid>
 
     /// <summary>Navigation property to the overridden permission.</summary>
     public virtual Permission Permission { get; set; } = null!;
+
+    /// <summary>
+    /// Enqueues the durable outbox domain event representing grant creation before persistence.
+    /// </summary>
+    public void MarkGranted()
+    {
+        AddDomainEvent(
+            new ScopedAccessGrantedEvent(
+                AdminId: AdminId,
+                PermissionId: PermissionId,
+                Scope: Scope,
+                GrantedByAdminId: GrantedByAdminId,
+                ExpiresAt: ExpiresAt,
+                TenantId: TenantId
+            )
+        );
+    }
+
+    /// <summary>
+    /// Marks the grant as revoked and enqueues the durable outbox revocation event in the same transaction.
+    /// </summary>
+    public void Revoke(Guid revokedByAdminId, DateTime revokedAtUtc)
+    {
+        if (IsRevoked)
+            return;
+
+        IsRevoked = true;
+        RevokedAt = revokedAtUtc;
+        RevokedByAdminId = revokedByAdminId;
+        AddDomainEvent(
+            new ScopedAccessRevokedEvent(
+                AdminId: AdminId,
+                PermissionId: PermissionId,
+                RevokedByAdminId: revokedByAdminId,
+                TenantId: TenantId
+            )
+        );
+    }
 }
