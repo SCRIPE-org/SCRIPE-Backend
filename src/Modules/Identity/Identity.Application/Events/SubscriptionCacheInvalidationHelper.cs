@@ -15,7 +15,9 @@ internal static class SubscriptionCacheInvalidationHelper
         ICacheService? cacheService,
         INavigationCacheStampService? navCacheStampService,
         IStaticNavigationCatalogInvalidator? staticCatalogInvalidator,
-        CancellationToken ct
+        CancellationToken ct,
+        IReadOnlyList<Guid>? affectedRoleIds = null,
+        IIdEncryptionService? idEncryption = null
     )
     {
         staticCatalogInvalidator?.InvalidateTenantActivity();
@@ -60,7 +62,49 @@ internal static class SubscriptionCacheInvalidationHelper
                 }
             }
 
+            if (affectedRoleIds is { Count: > 0 })
+            {
+                var platformRoleTokens = CollectPlatformRoleTokens(affectedRoleIds, idEncryption);
+                foreach (var roleToken in platformRoleTokens)
+                {
+                    await cacheService.RemoveByPrefixAsync(
+                        $"Roles:permissions:{roleToken}::scope:t=platform;",
+                        ct
+                    );
+                    await cacheService.RemoveByPrefixAsync(
+                        $"Roles:{roleToken}::scope:t=platform;",
+                        ct
+                    );
+                }
+            }
+
             await cacheService.RemoveByPrefixAsync("Tenant:", ct);
         }
+    }
+
+    private static HashSet<string> CollectPlatformRoleTokens(
+        IReadOnlyList<Guid> affectedRoleIds,
+        IIdEncryptionService? idEncryption
+    )
+    {
+        var tokens = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var roleId in affectedRoleIds)
+        {
+            if (roleId == Guid.Empty)
+                continue;
+
+            var encrypted = idEncryption?.Encrypt(roleId);
+            if (!string.IsNullOrWhiteSpace(encrypted))
+            {
+                tokens.Add(encrypted);
+            }
+            else
+            {
+                tokens.Add(roleId.ToString("D"));
+                tokens.Add(roleId.ToString("N"));
+            }
+        }
+
+        return tokens;
     }
 }

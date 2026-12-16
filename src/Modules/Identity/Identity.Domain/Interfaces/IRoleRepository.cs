@@ -188,4 +188,13 @@ public interface IRoleRepository : IRepository<Role, Guid>
         Guid tenantId,
         CancellationToken ct = default
     );
+
+    /// <summary>
+    /// Lists all active non-deleted role identifiers belonging to <paramref name="tenantId"/>,
+    /// bypassing ambient tenant query filters for system-level subscription synchronization.
+    /// </summary>
+    Task<IReadOnlyList<Guid>> GetIdsByTenantIgnoringFiltersAsync(
+        Guid tenantId,
+        CancellationToken ct = default
+    ) => Task.FromResult<IReadOnlyList<Guid>>(Array.Empty<Guid>());
 }
