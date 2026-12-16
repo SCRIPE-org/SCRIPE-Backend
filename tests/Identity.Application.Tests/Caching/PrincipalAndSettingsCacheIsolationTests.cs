@@ -13,6 +13,7 @@ using Identity.Application.DTOs.Admin;
 using Identity.Application.DTOs.Auth;
 using Identity.Application.Events;
 using Identity.Application.Queries.Admin;
+using Identity.Application.Queries.Role;
 using Identity.Application.Services;
 using Identity.Domain.Entities;
 using Identity.Domain.Events;
@@ -433,6 +434,7 @@ public sealed class PrincipalAndSettingsCacheIsolationTests : IDisposable
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Should().Be("enc-committed-grant");
+        await uow.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
         persistedGrant.Should().NotBeNull();
         persistedGrant!
             .DomainEvents.OfType<ScopedAccessGrantedEvent>()
@@ -827,6 +829,225 @@ public sealed class PrincipalAndSettingsCacheIsolationTests : IDisposable
         res.IsSuccess.Should().BeTrue();
         permCache.Received(1).InvalidateAdmin(adminId);
         await navStamp.Received(1).BumpUserAsync(adminId, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task SubscriptionCacheInvalidationHelper_EvictsPaddedAndNormalizedPlatformRoleTokens_WithoutTouchingUnrelatedRoles()
+    {
+        var tenantA = Guid.NewGuid();
+        var roleA = Guid.NewGuid();
+        var otherRole = Guid.NewGuid();
+        var cache = new InMemorySubscriptionTestCache();
+        var idEnc = Substitute.For<IIdEncryptionService>();
+
+        // 59-char unpadded base64url token -> canonical padding length is 1 ('=')
+        const string unpaddedToken = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
+        const string paddedToken = unpaddedToken + "=";
+        const string otherToken = "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB";
+
+        idEnc.Encrypt(roleA).Returns(unpaddedToken);
+
+        new GetRolePermissionsQuery(paddedToken)
+            .CacheKey.Should()
+            .Be($"Roles:permissions:{unpaddedToken}");
+        new GetRoleByIdQuery(paddedToken).CacheKey.Should().Be($"Roles:{unpaddedToken}");
+
+        await cache.SetAsync(
+            $"Roles:permissions:{paddedToken}::scope:t=platform;u=p1",
+            "stale-padded-perms"
+        );
+        await cache.SetAsync($"Roles:{paddedToken}::scope:t=platform;u=p1", "stale-padded-role");
+        await cache.SetAsync(
+            $"Roles:permissions:{unpaddedToken}::scope:t=platform;u=p1",
+            "stale-unpadded-perms"
+        );
+        await cache.SetAsync($"Roles:{otherToken}::scope:t=platform;u=p1", "unrelated-role");
+
+        await SubscriptionCacheInvalidationHelper.InvalidateTenantSubscriptionCachesAsync(
+            tenantA,
+            descendantIds: null,
+            cache,
+            Substitute.For<INavigationCacheStampService>(),
+            Substitute.For<IStaticNavigationCatalogInvalidator>(),
+            CancellationToken.None,
+            affectedRoleIds: [roleA],
+            idEncryption: idEnc
+        );
+
+        cache.RemovedPrefixes.Should().NotContain("Roles:");
+        cache
+            .RemovedPrefixes.Should()
+            .Contain($"Roles:permissions:{paddedToken}::scope:t=platform;");
+        cache
+            .RemovedPrefixes.Should()
+            .Contain($"Roles:permissions:{unpaddedToken}::scope:t=platform;");
+        cache.Keys.Should().NotContain(k => k.Contains(unpaddedToken));
+        cache.Keys.Should().Contain($"Roles:{otherToken}::scope:t=platform;u=p1");
+    }
+
+    [Fact]
+    public async Task AdminRoleMutations_WhenPersonalNavigationStampThrows_StillCompleteCommittedMutations()
+    {
+        var tenantId = Guid.NewGuid();
+        var adminId = Guid.NewGuid();
+        var roleId = Guid.NewGuid();
+        var callerId = Guid.NewGuid();
+
+        var adminRepo = Substitute.For<IAdminRepository>();
+        var roleRepo = Substitute.For<IRoleRepository>();
+        var tenantRepo = Substitute.For<ITenantRepository>();
+        var ids = Substitute.For<IIdEncryptionService>();
+        var currentUser = Substitute.For<ICurrentUser>();
+        var dataScope = Substitute.For<IDataScopeService>();
+        var uow = Substitute.For<IIdentityUnitOfWork>();
+        var audit = Substitute.For<IRoleAuditService>();
+        var guardian = Substitute.For<ITenantGuardianService>();
+        var permCache = Substitute.For<IAdminPermissionCache>();
+        var localizer = Substitute.For<ILocalizer>();
+        var navStamp = Substitute.For<INavigationCacheStampService>();
+
+        localizer[Arg.Any<string>()].Returns(ci => ci.Arg<string>());
+        ids.TryDecrypt("enc-admin").Returns(adminId);
+        ids.TryDecrypt("enc-tenant").Returns(tenantId);
+        ids.TryDecrypt("enc-role").Returns(roleId);
+
+        currentUser.Id.Returns(callerId);
+        currentUser.TenantId.Returns(tenantId);
+        currentUser.IsSystemProtectedAdmin.Returns(true);
+        dataScope
+            .GetAccessibleTenantIdsAsync("admins.assign_roles", Arg.Any<CancellationToken>())
+            .Returns([tenantId]);
+
+        var role = new Role
+        {
+            Id = roleId,
+            TenantId = tenantId,
+            Code = "MANAGER",
+        };
+        var admin = new Identity.Domain.Entities.Admin
+        {
+            Id = adminId,
+            TenantId = tenantId,
+            Username = "target",
+            Email = "target@test.local",
+            IsActive = true,
+            IsAccountActivated = true,
+            AdminRoles =
+            [
+                new AdminRole
+                {
+                    AdminId = adminId,
+                    RoleId = roleId,
+                    TenantId = tenantId,
+                    IsActive = true,
+                },
+            ],
+        };
+        adminRepo.GetByIdAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
+        adminRepo.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
+        adminRepo
+            .When(r => r.RemoveRolesByScopeAsync(adminId, tenantId, Arg.Any<CancellationToken>()))
+            .Do(_ => admin.AdminRoles.Clear());
+        adminRepo
+            .When(r => r.AddAdminRole(Arg.Any<AdminRole>()))
+            .Do(ci => admin.AdminRoles.Add(ci.Arg<AdminRole>()));
+        guardian
+            .ValidateAdminRoleRemoval(adminId, roleId, Arg.Any<CancellationToken>())
+            .Returns(Result.Success());
+        roleRepo.GetByIdAsync(roleId, Arg.Any<CancellationToken>()).Returns(role);
+        roleRepo
+            .GetByIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns([role]);
+        tenantRepo
+            .GetByIdAsync(tenantId, Arg.Any<CancellationToken>())
+            .Returns(
+                new Identity.Domain.Entities.Tenant
+                {
+                    Id = tenantId,
+                    Name = "T",
+                    Code = "T",
+                }
+            );
+        uow.ExecuteInTransactionAsync(
+                Arg.Any<Func<CancellationToken, Task<Result<bool>>>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(ci =>
+                ci.Arg<Func<CancellationToken, Task<Result<bool>>>>()(ci.Arg<CancellationToken>())
+            );
+
+        navStamp
+            .BumpUserAsync(adminId, Arg.Any<CancellationToken>())
+            .Returns<Task>(_ =>
+                Task.FromException(new InvalidOperationException("Redis unavailable"))
+            );
+
+        var syncHandler = new SyncAdminRolesCommandHandler(
+            adminRepo,
+            roleRepo,
+            ids,
+            currentUser,
+            dataScope,
+            uow,
+            audit,
+            guardian,
+            permCache,
+            localizer,
+            navStamp
+        );
+        var assignHandler = new AssignRoleToAdminCommandHandler(
+            adminRepo,
+            roleRepo,
+            tenantRepo,
+            ids,
+            currentUser,
+            dataScope,
+            uow,
+            audit,
+            permCache,
+            localizer,
+            navStamp
+        );
+        var removeHandler = new RemoveRoleFromAdminCommandHandler(
+            adminRepo,
+            roleRepo,
+            ids,
+            currentUser,
+            dataScope,
+            uow,
+            audit,
+            permCache,
+            localizer,
+            navStamp
+        );
+
+        (
+            await syncHandler.Handle(
+                new SyncAdminRolesCommand("enc-admin", [], "enc-tenant"),
+                CancellationToken.None
+            )
+        )
+            .IsSuccess.Should()
+            .BeTrue();
+        (
+            await assignHandler.Handle(
+                new AssignRoleToAdminCommand("enc-admin", "enc-role", "enc-tenant"),
+                CancellationToken.None
+            )
+        )
+            .IsSuccess.Should()
+            .BeTrue();
+        (
+            await removeHandler.Handle(
+                new RemoveRoleFromAdminCommand("enc-admin", "enc-role", "enc-tenant"),
+                CancellationToken.None
+            )
+        )
+            .IsSuccess.Should()
+            .BeTrue();
+
+        permCache.Received(3).InvalidateAdmin(adminId);
+        await navStamp.Received(3).BumpUserAsync(adminId, Arg.Any<CancellationToken>());
     }
 
     private sealed class InMemorySubscriptionTestCache : ICacheService
