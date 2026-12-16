@@ -1,6 +1,5 @@
 using System.Text;
 using System.Text.Json;
-using System.Text.Json.Nodes;
 using Core.Application.Localization;
 
 namespace API.Middleware;
@@ -54,57 +53,90 @@ public partial class CookieAuthMiddleware
         ).ReadToEndAsync(context.RequestAborted);
         context.Request.Body.Position = 0;
 
+        if (string.IsNullOrWhiteSpace(bodyText))
+        {
+            var emptyPayload = JsonSerializer.SerializeToUtf8Bytes(
+                new { refreshToken = cookieRefreshToken }
+            );
+            context.Request.Body = new MemoryStream(emptyPayload);
+            context.Request.ContentLength = emptyPayload.Length;
+            context.Request.ContentType = "application/json";
+            context.Items[CookieConsumedContextKey] = true;
+            return true;
+        }
+
+        var utf8Body = Encoding.UTF8.GetBytes(bodyText);
+
         try
         {
-            var jsonObj = !string.IsNullOrWhiteSpace(bodyText)
-                ? JsonNode.Parse(bodyText) as JsonObject
-                : new JsonObject();
-
-            if (jsonObj is null)
+            if (HasDuplicateJsonProperty(utf8Body))
             {
+                await WriteValidationErrorAsync(
+                    context,
+                    "Request body contains duplicate JSON properties."
+                );
+                return false;
+            }
+
+            using var doc = JsonDocument.Parse(utf8Body, new JsonDocumentOptions { MaxDepth = 64 });
+            if (doc.RootElement.ValueKind != JsonValueKind.Object)
+            {
+                context.Request.Body.Position = 0;
                 return true;
             }
 
-            var matchingKeys = jsonObj
-                .Select(kvp => kvp.Key)
-                .Where(k => string.Equals(k, "refreshToken", StringComparison.OrdinalIgnoreCase))
-                .ToList();
-
-            var trimmedCookie = cookieRefreshToken.Trim();
-            foreach (var key in matchingKeys)
+            using var output = new MemoryStream();
+            await using (var writer = new Utf8JsonWriter(output))
             {
-                var node = jsonObj[key];
-                if (node is null)
+                writer.WriteStartObject();
+                var trimmedCookie = cookieRefreshToken.Trim();
+
+                foreach (var property in doc.RootElement.EnumerateObject())
                 {
-                    continue;
+                    if (
+                        string.Equals(
+                            property.Name,
+                            "refreshToken",
+                            StringComparison.OrdinalIgnoreCase
+                        )
+                    )
+                    {
+                        if (property.Value.ValueKind == JsonValueKind.Null)
+                        {
+                            continue;
+                        }
+
+                        if (property.Value.ValueKind != JsonValueKind.String)
+                        {
+                            await WriteConflictingRefreshTokenErrorAsync(context);
+                            return false;
+                        }
+
+                        var bodyToken = property.Value.GetString();
+                        if (
+                            !string.IsNullOrWhiteSpace(bodyToken)
+                            && !string.Equals(
+                                bodyToken.Trim(),
+                                trimmedCookie,
+                                StringComparison.Ordinal
+                            )
+                        )
+                        {
+                            await WriteConflictingRefreshTokenErrorAsync(context);
+                            return false;
+                        }
+
+                        continue;
+                    }
+
+                    property.WriteTo(writer);
                 }
 
-                if (
-                    node is not JsonValue jsonValue
-                    || !jsonValue.TryGetValue<string>(out var bodyToken)
-                )
-                {
-                    await WriteConflictingRefreshTokenErrorAsync(context);
-                    return false;
-                }
-
-                if (
-                    !string.IsNullOrWhiteSpace(bodyToken)
-                    && !string.Equals(bodyToken.Trim(), trimmedCookie, StringComparison.Ordinal)
-                )
-                {
-                    await WriteConflictingRefreshTokenErrorAsync(context);
-                    return false;
-                }
+                writer.WriteString("refreshToken", cookieRefreshToken);
+                writer.WriteEndObject();
             }
 
-            foreach (var key in matchingKeys)
-            {
-                jsonObj.Remove(key);
-            }
-
-            jsonObj["refreshToken"] = cookieRefreshToken;
-            var modifiedBody = Encoding.UTF8.GetBytes(jsonObj.ToJsonString());
+            var modifiedBody = output.ToArray();
             context.Request.Body = new MemoryStream(modifiedBody);
             context.Request.ContentLength = modifiedBody.Length;
             context.Request.ContentType = "application/json";
@@ -118,7 +150,52 @@ public partial class CookieAuthMiddleware
         }
     }
 
-    private static async Task WriteConflictingRefreshTokenErrorAsync(HttpContext context)
+    private static bool HasDuplicateJsonProperty(ReadOnlySpan<byte> utf8Json)
+    {
+        var reader = new Utf8JsonReader(utf8Json, new JsonReaderOptions { MaxDepth = 64 });
+        var scopes = new Stack<HashSet<string>?>();
+
+        while (reader.Read())
+        {
+            switch (reader.TokenType)
+            {
+                case JsonTokenType.StartObject:
+                    scopes.Push(new HashSet<string>(StringComparer.Ordinal));
+                    break;
+                case JsonTokenType.StartArray:
+                    scopes.Push(null);
+                    break;
+                case JsonTokenType.EndObject:
+                case JsonTokenType.EndArray:
+                    if (scopes.Count > 0)
+                    {
+                        scopes.Pop();
+                    }
+                    break;
+                case JsonTokenType.PropertyName:
+                    var propertyName = reader.GetString() ?? string.Empty;
+                    if (
+                        scopes.Count > 0
+                        && scopes.Peek() is { } seenKeys
+                        && !seenKeys.Add(propertyName)
+                    )
+                    {
+                        return true;
+                    }
+                    break;
+            }
+        }
+
+        return false;
+    }
+
+    private static Task WriteConflictingRefreshTokenErrorAsync(HttpContext context) =>
+        WriteValidationErrorAsync(
+            context,
+            "Conflicting refresh tokens supplied in cookie and request body."
+        );
+
+    private static async Task WriteValidationErrorAsync(HttpContext context, string message)
     {
         if (context.Response.HasStarted)
         {
@@ -127,7 +204,6 @@ public partial class CookieAuthMiddleware
 
         context.Response.StatusCode = StatusCodes.Status400BadRequest;
         context.Response.ContentType = "application/json";
-        const string message = "Conflicting refresh tokens supplied in cookie and request body.";
         var payload = JsonSerializer.Serialize(
             new
             {

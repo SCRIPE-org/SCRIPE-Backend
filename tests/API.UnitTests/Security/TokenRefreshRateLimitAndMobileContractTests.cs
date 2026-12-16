@@ -516,4 +516,120 @@ public sealed class TokenRefreshRateLimitAndMobileContractTests
             await ctrlApp.DisposeAsync();
         }
     }
+
+    [Fact]
+    public async Task CookieAuthMiddleware_DuplicateJsonProperties_Returns400WithoutThrowing500()
+    {
+        var mediator = Substitute.For<ISender>();
+        var (app, client) = await StartAuthRefreshHostAsync(
+            mediator,
+            natLimit: 120,
+            perTokenLimit: 10,
+            includeCookieAuth: true
+        );
+
+        try
+        {
+            foreach (
+                var payload in new[]
+                {
+                    """{"refreshToken":"valid-cookie","refreshToken":"valid-cookie"}""",
+                    """{"meta":{"k":1,"k":2},"other":"ok"}""",
+                }
+            )
+            {
+                using var req = new HttpRequestMessage(
+                    HttpMethod.Post,
+                    "/api/v1/auth/user/refresh"
+                );
+                req.Headers.Add("X-Forwarded-For", "198.51.100.93");
+                req.Headers.Add("Cookie", "scripe_refresh_token=valid-cookie");
+                req.Content = new StringContent(
+                    payload,
+                    System.Text.Encoding.UTF8,
+                    "application/json"
+                );
+                var resp = await client.SendAsync(req);
+                resp.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+                var err = JsonDocument.Parse(await resp.Content.ReadAsStringAsync());
+                err.RootElement.GetProperty("errorCode")
+                    .GetString()
+                    .Should()
+                    .Be(ErrorCodes.ValidationFailed);
+            }
+
+            await mediator
+                .Received(0)
+                .Send(Arg.Any<RefreshTokenCommand>(), Arg.Any<CancellationToken>());
+        }
+        finally
+        {
+            client.Dispose();
+            await app.DisposeAsync();
+        }
+    }
+
+    [Fact]
+    public async Task CookieAuthMiddleware_ManyCaseVariantsAndProperties_NormalizesInSinglePass()
+    {
+        var mediator = Substitute.For<ISender>();
+        mediator
+            .Send(Arg.Any<RefreshTokenCommand>(), Arg.Any<CancellationToken>())
+            .Returns(
+                Result.Success(
+                    new TokenResponse("jwt-ok", "rt-next", DateTime.UtcNow.AddMinutes(30))
+                )
+            );
+
+        var (app, client) = await StartAuthRefreshHostAsync(
+            mediator,
+            natLimit: 120,
+            perTokenLimit: 10,
+            includeCookieAuth: true
+        );
+
+        try
+        {
+            // Generate 1,024 distinct case permutations of "refreshToken" plus 5,000 unrelated props.
+            var props = new List<string>(6024);
+            const string baseWord = "refreshtoken";
+            for (var mask = 0; mask < 1024; mask++)
+            {
+                var chars = baseWord.ToCharArray();
+                for (var bit = 0; bit < 10; bit++)
+                {
+                    if ((mask & (1 << bit)) != 0)
+                    {
+                        chars[bit] = char.ToUpperInvariant(chars[bit]);
+                    }
+                }
+                props.Add($"\"{new string(chars)}\":\"cookie-tok-ok\"");
+            }
+
+            for (var i = 0; i < 5000; i++)
+            {
+                props.Add($"\"extraProp{i}\":\"v\"");
+            }
+
+            var json = "{" + string.Join(',', props) + "}";
+            using var req = new HttpRequestMessage(HttpMethod.Post, "/api/v1/auth/user/refresh");
+            req.Headers.Add("X-Forwarded-For", "198.51.100.94");
+            req.Headers.Add("Cookie", "scripe_refresh_token=cookie-tok-ok");
+            req.Content = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
+
+            var resp = await client.SendAsync(req);
+            resp.StatusCode.Should().Be(HttpStatusCode.OK);
+            await mediator
+                .Received(1)
+                .Send(
+                    Arg.Is<RefreshTokenCommand>(cmd => cmd.RefreshToken == "cookie-tok-ok"),
+                    Arg.Any<CancellationToken>()
+                );
+        }
+        finally
+        {
+            client.Dispose();
+            await app.DisposeAsync();
+        }
+    }
 }
