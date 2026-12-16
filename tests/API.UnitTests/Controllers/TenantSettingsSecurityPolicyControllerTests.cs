@@ -6,6 +6,7 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Application.Common;
+using global::Identity.Application.Commands.Menu;
 using global::Identity.Application.Commands.Tenant;
 using global::Identity.Application.DTOs.Tenant;
 using global::Identity.Domain.Enums;
@@ -62,10 +63,9 @@ public sealed class TenantSettingsSecurityPolicyControllerTests
         );
         deleteOverrideMethod.Should().NotBeNull();
         var deleteIdParam = deleteOverrideMethod!.GetParameters().First(p => p.Name == "id");
-        deleteIdParam.ParameterType.Should().Be(typeof(Guid));
-        var deleteBinder = deleteIdParam.GetCustomAttribute<ModelBinderAttribute>();
-        deleteBinder.Should().NotBeNull();
-        deleteBinder!.BinderType.Should().Be(typeof(EncryptedGuidModelBinder));
+        deleteIdParam.ParameterType.Should().Be(typeof(string));
+        deleteIdParam.GetCustomAttribute<FromRouteAttribute>().Should().NotBeNull();
+        deleteIdParam.GetCustomAttribute<ModelBinderAttribute>().Should().BeNull();
 
         typeof(CustomizationController)
             .GetMethod(nameof(CustomizationController.GetDashboardPresets))!
@@ -171,5 +171,41 @@ public sealed class TenantSettingsSecurityPolicyControllerTests
         captured!.TenantId.Should().Be(tenantId);
         captured.RowVersion.Should().Equal(rowVersion);
         captured.StepUpToken.Should().Be("sudo-tok-409");
+    }
+
+    [Fact]
+    public async Task MenusController_DeleteOverride_Returns400OnInvalidOrEmptyId_AndDispatchesDecryptedGuid()
+    {
+        var expectedId = Guid.NewGuid();
+        DeleteMenuOverrideCommand? captured = null;
+        var mediator = Substitute.For<ISender>();
+        mediator
+            .Send(Arg.Any<DeleteMenuOverrideCommand>(), Arg.Any<CancellationToken>())
+            .Returns(ci =>
+            {
+                captured = ci.Arg<DeleteMenuOverrideCommand>();
+                return Result.Success();
+            });
+        var idEncryption = Substitute.For<IIdEncryptionService>();
+        idEncryption.TryDecrypt("enc-override-id").Returns(expectedId);
+        idEncryption.TryDecrypt("bad-token").Returns((Guid?)null);
+
+        var controller = new MenusController(mediator, idEncryption)
+        {
+            ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() },
+        };
+
+        var emptyRes = await controller.DeleteOverride("");
+        emptyRes.Should().BeOfType<BadRequestObjectResult>();
+        var invalidRes = await controller.DeleteOverride("bad-token");
+        invalidRes.Should().BeOfType<BadRequestObjectResult>();
+        await mediator
+            .DidNotReceive()
+            .Send(Arg.Any<DeleteMenuOverrideCommand>(), Arg.Any<CancellationToken>());
+
+        var okRes = await controller.DeleteOverride("enc-override-id");
+        okRes.Should().BeOfType<OkObjectResult>();
+        captured.Should().NotBeNull();
+        captured!.Id.Should().Be(expectedId);
     }
 }

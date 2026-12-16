@@ -481,12 +481,20 @@ public sealed class IdentityAuthorizationRefusalTests
         menuItems
             .GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(callInfo => new MenuItem { Id = callInfo.Arg<Guid>() });
+        var uow = Substitute.For<IIdentityUnitOfWork>();
+        uow.ExecuteInTransactionAsync(
+                Arg.Any<Func<CancellationToken, Task<Result<Guid>>>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(ci =>
+                ci.Arg<Func<CancellationToken, Task<Result<Guid>>>>()(ci.Arg<CancellationToken>())
+            );
 
         return new SaveMenuOverrideCommandHandler(
             Substitute.For<ITenantMenuOverrideRepository>(),
             menuItems,
             caller,
-            Substitute.For<IIdentityUnitOfWork>(),
+            uow,
             _l
         );
     }
@@ -494,7 +502,19 @@ public sealed class IdentityAuthorizationRefusalTests
     private DeleteMenuOverrideCommandHandler BuildDeleteMenuOverrideHandler(
         ICurrentUser caller,
         ITenantMenuOverrideRepository overrides
-    ) => new(overrides, caller, Substitute.For<IIdentityUnitOfWork>(), _l);
+    )
+    {
+        var uow = Substitute.For<IIdentityUnitOfWork>();
+        uow.ExecuteInTransactionAsync(
+                Arg.Any<Func<CancellationToken, Task<Result>>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(ci =>
+                ci.Arg<Func<CancellationToken, Task<Result>>>()(ci.Arg<CancellationToken>())
+            );
+
+        return new(overrides, caller, uow, _l);
+    }
 
     // ── Workspace enumeration ──────────────────────────────────────────────────
 

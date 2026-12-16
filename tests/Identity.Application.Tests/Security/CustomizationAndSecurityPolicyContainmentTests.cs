@@ -931,6 +931,28 @@ public sealed class CustomizationAndSecurityPolicyContainmentTests
         resolved.Value.LogoUrl.Should().Be("https://cdn.scripe.org/default-logo.png");
         resolved.Value.PrimaryColor.Should().Be("#111111");
         resolved.Value.PrivacyPolicyUrl.Should().Be("https://scripe.org/privacy");
+
+        // R6-16: With IsSafeMode disabled, both queries still strip DraftBrandingJson while serving published branding.
+        tenant.Settings.IsSafeMode = false;
+        var normalBranding = await tenantBrandingHandler.Handle(
+            new GetCurrentTenantBrandingQuery(),
+            CancellationToken.None
+        );
+        normalBranding.IsSuccess.Should().BeTrue();
+        normalBranding.Value!.IsSafeMode.Should().BeFalse();
+        normalBranding.Value.DraftBrandingJson.Should().BeNull();
+        normalBranding.Value.LogoUrl.Should().Be("https://club.example/evil-logo.png");
+        normalBranding.Value.PrimaryColor.Should().Be("#FF0000");
+
+        var normalResolved = await resolveHandler.Handle(
+            new ResolveTenantByDomainQuery(null, "c1"),
+            CancellationToken.None
+        );
+        normalResolved.IsSuccess.Should().BeTrue();
+        normalResolved.Value!.IsSafeMode.Should().BeFalse();
+        normalResolved.Value.DraftBrandingJson.Should().BeNull();
+        normalResolved.Value.LogoUrl.Should().Be("https://club.example/evil-logo.png");
+        normalResolved.Value.PrimaryColor.Should().Be("#FF0000");
     }
 
     // ── F-SEC-003 & F-SEC-016: Menu Override Isolation + Cycle Detection & Preset Slugs ──
@@ -1017,6 +1039,13 @@ public sealed class CustomizationAndSecurityPolicyContainmentTests
             .Returns(ci => Task.FromResult(ci.Arg<TenantMenuOverride>()));
 
         var uow = Substitute.For<IIdentityUnitOfWork>();
+        uow.ExecuteInTransactionAsync(
+                Arg.Any<Func<CancellationToken, Task<Result<Guid>>>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(ci =>
+                ci.Arg<Func<CancellationToken, Task<Result<Guid>>>>()(ci.Arg<CancellationToken>())
+            );
         var caller = FakeCurrentUser
             .Authenticated()
             .WithId(adminId)
@@ -1207,11 +1236,19 @@ public sealed class CustomizationAndSecurityPolicyContainmentTests
             .WithId(Guid.NewGuid())
             .ForTenant(tenantA)
             .WithPermissions("tenant_settings.update");
+        var uowA = Substitute.For<IIdentityUnitOfWork>();
+        uowA.ExecuteInTransactionAsync(
+                Arg.Any<Func<CancellationToken, Task<Result>>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(ci =>
+                ci.Arg<Func<CancellationToken, Task<Result>>>()(ci.Arg<CancellationToken>())
+            );
         var handlerA = new SaveDashboardPresetCommandHandler(
             customRepo,
             tenantRepo,
             CreatePassthroughEncryption(),
-            Substitute.For<IIdentityUnitOfWork>(),
+            uowA,
             callerA,
             CreateLocalizer(),
             features
@@ -1228,11 +1265,19 @@ public sealed class CustomizationAndSecurityPolicyContainmentTests
             .WithId(Guid.NewGuid())
             .ForTenant(tenantB)
             .WithPermissions("tenant_settings.update");
+        var uowB = Substitute.For<IIdentityUnitOfWork>();
+        uowB.ExecuteInTransactionAsync(
+                Arg.Any<Func<CancellationToken, Task<Result>>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(ci =>
+                ci.Arg<Func<CancellationToken, Task<Result>>>()(ci.Arg<CancellationToken>())
+            );
         var handlerB = new SaveDashboardPresetCommandHandler(
             customRepo,
             tenantRepo,
             CreatePassthroughEncryption(),
-            Substitute.For<IIdentityUnitOfWork>(),
+            uowB,
             callerB,
             CreateLocalizer(),
             features
@@ -1437,6 +1482,13 @@ public sealed class CustomizationAndSecurityPolicyContainmentTests
                 }
             );
         var uow = Substitute.For<IIdentityUnitOfWork>();
+        uow.ExecuteInTransactionAsync(
+                Arg.Any<Func<CancellationToken, Task<Result<Guid>>>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(ci =>
+                ci.Arg<Func<CancellationToken, Task<Result<Guid>>>>()(ci.Arg<CancellationToken>())
+            );
         var caller = FakeCurrentUser.Authenticated().WithId(adminId).ForTenant(tenantId);
         var handler = new UpdateCurrentAdminSettingsCommandHandler(
             adminRepo,
@@ -1485,11 +1537,103 @@ public sealed class CustomizationAndSecurityPolicyContainmentTests
         typeof(IRequireFeature)
             .IsAssignableFrom(typeof(GetDashboardPresetsQuery))
             .Should()
-            .BeFalse();
+            .BeTrue();
+        ((IRequireFeature)new GetDashboardPresetsQuery())
+            .RequiredFeatureName.Should()
+            .Be("Identity.DashboardBuilder.Presets.Enabled");
         typeof(IRequireFeature)
             .IsAssignableFrom(typeof(UpdateCurrentTenantSecurityPolicyCommand))
             .Should()
             .BeTrue();
+    }
+
+    [Fact]
+    public async Task GetDashboardPresets_ShouldRequirePresetsFeatureGate_WithPlatformAdminBypass()
+    {
+        var tenantId = Guid.NewGuid();
+        var customRepo = Substitute.For<ICustomizationRepository>();
+        customRepo
+            .GetDashboardPresetsAsync(Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
+            .Returns([
+                new DashboardPreset
+                {
+                    Id = Guid.NewGuid(),
+                    Name = "Sys",
+                    Slug = "sys",
+                    ThemeDataJson = """{"colorTheme":"blue"}""",
+                    IsSystem = true,
+                    IsActive = true,
+                },
+            ]);
+        var idEnc = CreatePassthroughEncryption();
+        var features = Substitute.For<IFeatureChecker>();
+        features
+            .IsEnabledAsync(
+                tenantId,
+                "Identity.DashboardBuilder.Presets.Enabled",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(false);
+
+        var tenantCaller = FakeCurrentUser
+            .Authenticated()
+            .WithId(Guid.NewGuid())
+            .ForTenant(tenantId)
+            .WithPermissions("tenant_settings.view");
+        var handler = new GetDashboardPresetsQueryHandler(
+            customRepo,
+            idEnc,
+            tenantCaller,
+            CreateLocalizer()
+        );
+        var blockedBehavior = new Core.Application.Behaviors.FeatureCheckBehavior<
+            GetDashboardPresetsQuery,
+            Result<List<DashboardPresetListResponse>>
+        >(features, tenantCaller, CreateLocalizer());
+
+        var disabledRes = await blockedBehavior.Handle(
+            new GetDashboardPresetsQuery(),
+            () => handler.Handle(new GetDashboardPresetsQuery(), CancellationToken.None),
+            CancellationToken.None
+        );
+        disabledRes.IsFailure.Should().BeTrue();
+        disabledRes.Error.Type.Should().Be(ErrorType.Forbidden);
+
+        features
+            .IsEnabledAsync(
+                tenantId,
+                "Identity.DashboardBuilder.Presets.Enabled",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
+        var enabledRes = await blockedBehavior.Handle(
+            new GetDashboardPresetsQuery(),
+            () => handler.Handle(new GetDashboardPresetsQuery(), CancellationToken.None),
+            CancellationToken.None
+        );
+        enabledRes.IsSuccess.Should().BeTrue();
+        enabledRes.Value.Should().HaveCount(1);
+
+        var platformAdmin = FakeCurrentUser
+            .SystemProtectedAdmin()
+            .WithId(Guid.NewGuid())
+            .WithPermissions("system_settings.view");
+        var platformHandler = new GetDashboardPresetsQueryHandler(
+            customRepo,
+            idEnc,
+            platformAdmin,
+            CreateLocalizer()
+        );
+        var platformBehavior = new Core.Application.Behaviors.FeatureCheckBehavior<
+            GetDashboardPresetsQuery,
+            Result<List<DashboardPresetListResponse>>
+        >(features, platformAdmin, CreateLocalizer());
+        var platformRes = await platformBehavior.Handle(
+            new GetDashboardPresetsQuery(),
+            () => platformHandler.Handle(new GetDashboardPresetsQuery(), CancellationToken.None),
+            CancellationToken.None
+        );
+        platformRes.IsSuccess.Should().BeTrue();
     }
 
     // ── Real ValidationBehavior Pipeline Precedence (#4921703521) ───────────────
@@ -1794,6 +1938,13 @@ public sealed class CustomizationAndSecurityPolicyContainmentTests
                 }
             );
         var uow = Substitute.For<IIdentityUnitOfWork>();
+        uow.ExecuteInTransactionAsync(
+                Arg.Any<Func<CancellationToken, Task<Result<Guid>>>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(ci =>
+                ci.Arg<Func<CancellationToken, Task<Result<Guid>>>>()(ci.Arg<CancellationToken>())
+            );
         var caller = FakeCurrentUser.Authenticated().WithId(adminId).ForTenant(tenantId);
         var adminSettingsHandler = new UpdateCurrentAdminSettingsCommandHandler(
             adminRepo,
@@ -2012,6 +2163,15 @@ public sealed class CustomizationAndSecurityPolicyContainmentTests
         var allowedScope = Substitute.For<IDataScopeService>();
         allowedScope
             .GetAccessibleTenantIdsAsync("tenants.update", Arg.Any<CancellationToken>())
+            .Returns([childId]);
+        allowedScope
+            .GetAccessibleTenantIdsAsync("tenants.view", Arg.Any<CancellationToken>())
+            .Returns([childId]);
+        allowedScope
+            .GetAccessibleTenantIdsAsync(
+                "tenant_security_policy.update",
+                Arg.Any<CancellationToken>()
+            )
             .Returns([childId]);
         var settingsTenant = new Tenant
         {
@@ -2239,6 +2399,57 @@ public sealed class CustomizationAndSecurityPolicyContainmentTests
         );
         var realDataScope = new DataScopeService(permScopeBypassAttempt);
         var secPolicyStub = Substitute.For<ISecurityPolicyService>();
+        secPolicyStub
+            .GetEffectivePolicyAsync(childId, Arg.Any<CancellationToken>())
+            .Returns(
+                new EffectiveSecurityPolicyDto(
+                    childId,
+                    new PasswordPolicyDto(8, 128, true, false, true, false, null, 5, false),
+                    new LockoutPolicyDto(5, 15),
+                    new MfaPolicyDto(false),
+                    new SessionPolicyDto(15, 7, 60, null),
+                    new VerificationPolicyDto(5, 15, 3, 60, 5, 15)
+                )
+            );
+
+        // Positive control: an interactive platform admin with qualifying scope reaches both read and policy write
+        var isolatedTargetRepo = Substitute.For<ITenantRepository>();
+        isolatedTargetRepo
+            .GetByIdWithSettingsAsync(childId, Arg.Any<CancellationToken>())
+            .Returns(childTenant);
+        var eligibleAdmin = FakeCurrentUser
+            .Authenticated()
+            .WithId(adminId)
+            .WithPermissions("tenants.view", "tenant_security_policy.update");
+
+        var positiveRead = await new GetTenantSettingsQueryHandler(
+            isolatedTargetRepo,
+            secPolicyStub,
+            idEnc,
+            allowedScope,
+            eligibleAdmin,
+            CreateLocalizer()
+        ).Handle(new GetTenantSettingsQuery(idEnc.Encrypt(childId)), CancellationToken.None);
+        positiveRead.IsSuccess.Should().BeTrue();
+        positiveRead.Value!.RowVersion.Should().NotBeNullOrEmpty();
+
+        var positiveWrite = await new UpdateTenantSecurityPolicyCommandHandler(
+            isolatedTargetRepo,
+            allowedScope,
+            uow,
+            eligibleAdmin,
+            CreateLocalizer()
+        ).Handle(
+            new UpdateTenantSecurityPolicyCommand(
+                childId,
+                PasswordMinLength: 14,
+                RowVersion: positiveRead.Value.RowVersion
+            ),
+            CancellationToken.None
+        );
+        positiveWrite.IsSuccess.Should().BeTrue();
+
+        isolatedTargetRepo.ClearReceivedCalls();
 
         foreach (
             var blockedCaller in new ICurrentUser[]
@@ -2256,7 +2467,7 @@ public sealed class CustomizationAndSecurityPolicyContainmentTests
                 : allowedScope;
             (
                 await new GetTenantSettingsQueryHandler(
-                    tenantRepo,
+                    isolatedTargetRepo,
                     secPolicyStub,
                     idEnc,
                     effectiveScope,
@@ -2269,7 +2480,7 @@ public sealed class CustomizationAndSecurityPolicyContainmentTests
 
             (
                 await new UpdateTenantSecurityPolicyCommandHandler(
-                    tenantRepo,
+                    isolatedTargetRepo,
                     effectiveScope,
                     uow,
                     blockedCaller,
@@ -2278,7 +2489,7 @@ public sealed class CustomizationAndSecurityPolicyContainmentTests
                     new UpdateTenantSecurityPolicyCommand(
                         childId,
                         PasswordMinLength: 14,
-                        RowVersion: childRv
+                        RowVersion: positiveRead.Value.RowVersion
                     ),
                     CancellationToken.None
                 )
@@ -2286,6 +2497,10 @@ public sealed class CustomizationAndSecurityPolicyContainmentTests
                 .Error!.Code.Should()
                 .Be(ErrorCodes.NotFound);
         }
+
+        await isolatedTargetRepo
+            .DidNotReceive()
+            .GetByIdWithSettingsAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
 
         // 5. ToggleSafeMode opens PlatformCrossTenant RLS elevation BEFORE loading target tenant
         var callSequence = new List<string>();

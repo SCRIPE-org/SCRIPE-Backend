@@ -9,6 +9,7 @@ using Core.Application.Events;
 using Core.Application.Idempotency;
 using Core.Application.Localization;
 using Core.Application.RowLevelSecurity;
+using Core.Application.Settings;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Core.Domain.Enums;
@@ -25,13 +26,18 @@ using Core.Infrastructure.RowLevelSecurity;
 using Core.Infrastructure.Services;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands.DashboardPreset;
+using Identity.Application.Commands.IdentityProvider;
 using Identity.Application.Commands.Menu;
+using Identity.Application.Commands.OAuthApplication;
 using Identity.Application.Commands.Role;
 using Identity.Application.Commands.Tenant;
 using Identity.Application.Commands.Theme;
+using Identity.Application.Commands.User;
+using Identity.Application.DTOs.Auth;
 using Identity.Application.DTOs.Tenant;
 using Identity.Application.Queries.Menu;
 using Identity.Application.Queries.Tenant;
+using Identity.Application.Services;
 using Identity.Application.Validation;
 using Identity.Domain.Entities;
 using Identity.Domain.Enums;
@@ -51,6 +57,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
+using OpenIddict.Abstractions;
 using TestCommon.Authorization;
 
 namespace Identity.Application.Tests.Security;
@@ -814,6 +821,13 @@ public sealed class CustomizationWriteFenceAndHardeningTests
         var saveAttempt = 0;
         var countChecks = 0;
 
+        uow.ExecuteInTransactionAsync(
+                Arg.Any<Func<CancellationToken, Task<Result>>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(ci =>
+                ci.Arg<Func<CancellationToken, Task<Result>>>()(ci.Arg<CancellationToken>())
+            );
         uow.SaveChangesAsync(Arg.Any<CancellationToken>())
             .Returns(async _ =>
             {
@@ -1026,11 +1040,21 @@ public sealed class CustomizationWriteFenceAndHardeningTests
             .ForTenant(tenantId)
             .WithPermissions("menus.customize_tenant", "menus.customize");
 
+        var menuUow = Substitute.For<IIdentityUnitOfWork>();
+        menuUow
+            .ExecuteInTransactionAsync(
+                Arg.Any<Func<CancellationToken, Task<Result<Guid>>>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(ci =>
+                ci.Arg<Func<CancellationToken, Task<Result<Guid>>>>()(ci.Arg<CancellationToken>())
+            );
+
         var handler = new SaveMenuOverrideCommandHandler(
             overrideRepo,
             menuRepo,
             caller,
-            Substitute.For<IIdentityUnitOfWork>(),
+            menuUow,
             CreateLocalizer()
         );
 
@@ -4621,18 +4645,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
         var secondCallbackCount = 0;
         var staleLeaseDisposed = 0;
         var secondLeaseDisposed = 0;
-        var throwingLogger = Substitute.For<ILogger>();
-        throwingLogger
-            .When(l =>
-                l.Log(
-                    Arg.Any<LogLevel>(),
-                    Arg.Any<EventId>(),
-                    Arg.Any<object>(),
-                    Arg.Any<Exception?>(),
-                    Arg.Any<Func<object, Exception?, string>>()
-                )
-            )
-            .Do(_ => throw new InvalidOperationException("Logger sink offline."));
+        var throwingLogger = new ThrowingTestLogger();
 
         var guardedOpts = new DbContextOptionsBuilder<SqlServerIdentityDbContext>()
             .UseSqlite(conn)
@@ -4746,7 +4759,81 @@ public sealed class CustomizationWriteFenceAndHardeningTests
                     committedTx.TransactionId
                 );
             await completeAct.Should().NotThrowAsync();
+            throwingLogger.LogAttempts.Should().BeGreaterThan(0);
             Volatile.Read(ref tailDisposed).Should().Be(1);
+
+            // R6-01: Stale rollback/commit completion targeting an earlier txId must never drain or
+            // dispose active callbacks/leases registered on a newer transaction.
+            await using var guardedActiveDb = new SqlServerIdentityDbContext(
+                guardedOpts,
+                new DatabaseOptions { Provider = "Sqlite" },
+                caller
+            );
+            await using var priorTx = await guardedActiveDb.Database.BeginTransactionAsync();
+            var priorTxId = priorTx.TransactionId;
+            await priorTx.CommitAsync();
+            await priorTx.DisposeAsync();
+
+            await using var activeTx = await guardedActiveDb.Database.BeginTransactionAsync();
+            var activeActionRan = 0;
+            var activeLeaseDisposed = 0;
+            TransactionCompletionRegistry
+                .TryRegisterPostCommitAction(guardedActiveDb, _ =>
+                {
+                    Interlocked.Increment(ref activeActionRan);
+                    return Task.CompletedTask;
+                })
+                .Should()
+                .BeTrue();
+            TransactionCompletionRegistry
+                .TryDeferDisposal(
+                    guardedActiveDb,
+                    new CallbackAsyncDisposable(() =>
+                    {
+                        Interlocked.Increment(ref activeLeaseDisposed);
+                        return ValueTask.CompletedTask;
+                    })
+                )
+                .Should()
+                .BeTrue();
+
+            await TransactionCompletionRegistry.CompleteRolledBackAsync(
+                guardedActiveDb,
+                transactionId: priorTxId
+            );
+            await TransactionCompletionRegistry.CompleteCommittedAsync(
+                guardedActiveDb,
+                CancellationToken.None,
+                transactionId: priorTxId
+            );
+            Volatile.Read(ref activeLeaseDisposed).Should().Be(0);
+            Volatile.Read(ref activeActionRan).Should().Be(0);
+
+            await activeTx.CommitAsync();
+            Volatile.Read(ref activeActionRan).Should().Be(1);
+            Volatile.Read(ref activeLeaseDisposed).Should().Be(1);
+        }
+    }
+
+    private sealed class ThrowingTestLogger : ILogger
+    {
+        public int LogAttempts { get; private set; }
+
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(
+            LogLevel logLevel,
+            EventId eventId,
+            TState state,
+            Exception? exception,
+            Func<TState, Exception?, string> formatter
+        )
+        {
+            LogAttempts++;
+            throw new InvalidOperationException("Logger sink offline.");
         }
     }
 
@@ -4972,13 +5059,57 @@ public sealed class CustomizationWriteFenceAndHardeningTests
                 IsActive = true,
             }
         );
-        harness.SeedContext.TenantPermissions.Add(
+        var deactivatedPolicyTenantId = Guid.NewGuid();
+        var deactivatedPolicyRoleId = Guid.NewGuid();
+        harness.SeedContext.Tenants.Add(
+            new Tenant
+            {
+                Id = deactivatedPolicyTenantId,
+                Name = "Deactivated Policy Pool Tenant",
+                Code = "DPP1",
+                IsActive = true,
+                EditionName = "sports-enterprise",
+                Kind = TenantKind.Customer,
+                Settings = new TenantSettings { TenantId = deactivatedPolicyTenantId },
+            }
+        );
+        harness.SeedContext.Roles.Add(
+            new Identity.Domain.Entities.Role
+            {
+                Id = deactivatedPolicyRoleId,
+                TenantId = deactivatedPolicyTenantId,
+                Code = "TENANT_SUPER_ADMIN",
+                NameEn = "Super",
+                NameAr = "مدير",
+                IsTenantSuperAdmin = true,
+                IsActive = true,
+            }
+        );
+        harness.SeedContext.TenantPermissions.AddRange(
             new TenantPermission
             {
                 Id = Guid.NewGuid(),
                 TenantId = inactiveTenantId,
                 PermissionId = permSettingsUpdate.Id,
                 AssignedBy = inactiveRoleId,
+                AssignedAt = DateTime.UtcNow,
+                IsActive = false,
+            },
+            new TenantPermission
+            {
+                Id = Guid.NewGuid(),
+                TenantId = deactivatedPolicyTenantId,
+                PermissionId = permSettingsUpdate.Id,
+                AssignedBy = deactivatedPolicyRoleId,
+                AssignedAt = DateTime.UtcNow,
+                IsActive = true,
+            },
+            new TenantPermission
+            {
+                Id = Guid.NewGuid(),
+                TenantId = deactivatedPolicyTenantId,
+                PermissionId = permPolicyUpdate.Id,
+                AssignedBy = deactivatedPolicyRoleId,
                 AssignedAt = DateTime.UtcNow,
                 IsActive = false,
             }
@@ -5022,6 +5153,16 @@ public sealed class CustomizationWriteFenceAndHardeningTests
             .AsNoTracking()
             .CountAsync(tp => tp.TenantId == inactiveTenantId && !tp.IsDeleted && tp.IsActive);
         inactiveTenantPolicyCount.Should().Be(0);
+
+        // Own Catch (#738 #5): Inactive tenant_security_policy.update row (IsActive = false) with
+        // active tenant_settings.update MUST NOT grant RolePermission for tenant_security_policy.update.
+        var deactivatedRolePermIds = await harness
+            .SeedContext.RolePermissions.IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(rp => rp.RoleId == deactivatedPolicyRoleId && !rp.IsDeleted)
+            .Select(rp => rp.PermissionId)
+            .ToListAsync();
+        deactivatedRolePermIds.Should().BeEquivalentTo([permSettingsUpdate.Id]);
     }
 
     [Fact]
@@ -5189,6 +5330,14 @@ public sealed class CustomizationWriteFenceAndHardeningTests
             );
         var noTxUow = Substitute.For<IIdentityUnitOfWork>();
         noTxUow.HasActiveTransaction.Returns(false);
+        noTxUow
+            .ExecuteInTransactionAsync(
+                Arg.Any<Func<CancellationToken, Task<Result>>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(ci =>
+                ci.Arg<Func<CancellationToken, Task<Result>>>()(ci.Arg<CancellationToken>())
+            );
         var customRepo = Substitute.For<ICustomizationRepository>();
         var presetWithoutTxRes = await new SaveDashboardPresetCommandHandler(
             customRepo,
@@ -5204,6 +5353,10 @@ public sealed class CustomizationWriteFenceAndHardeningTests
             distributedLock: throwingLock
         ).Handle(new SaveDashboardPresetCommand("Resilient Preset"), CancellationToken.None);
         presetWithoutTxRes.IsSuccess.Should().BeTrue();
+        await spyTenantRepo
+            .Received(1)
+            .LockTenantForQuotaAsync(tenantId, Arg.Any<CancellationToken>());
+        spyTenantRepo.ClearReceivedCalls();
 
         var activeTxUow = Substitute.For<IIdentityUnitOfWork>();
         activeTxUow.HasActiveTransaction.Returns(true);
@@ -5345,5 +5498,895 @@ public sealed class CustomizationWriteFenceAndHardeningTests
                         : string.Empty
                 );
         }
+    }
+
+    [Fact]
+    public async Task SecurityPolicyInheritance_Concurrency_ColorNormalization_AndMenuHierarchyLocks_EnforceAllInvariants()
+    {
+        var dbPath = Path.Combine(Path.GetTempPath(), $"scripe-r6-reg-{Guid.NewGuid():N}.db");
+        var connStr = $"Data Source={dbPath};Cache=Shared";
+        var opts = new DbContextOptionsBuilder<SqlServerIdentityDbContext>()
+            .UseSqlite(connStr)
+            .Options;
+        var rootId = Guid.NewGuid();
+        var childId = Guid.NewGuid();
+        var adminId = Guid.NewGuid();
+        var rootRv = Guid.NewGuid().ToByteArray();
+        var childRv = Guid.NewGuid().ToByteArray();
+
+        try
+        {
+            await using (
+                var seedDb = new SqlServerIdentityDbContext(
+                    opts,
+                    new DatabaseOptions { Provider = "Sqlite" },
+                    FakeCurrentUser.SystemProtectedAdmin().WithId(adminId)
+                )
+            )
+            {
+                await seedDb.Database.EnsureCreatedAsync();
+
+                var root = new Tenant
+                {
+                    Id = rootId,
+                    Name = "Root Org",
+                    Code = "ROOT",
+                    IsActive = true,
+                    Settings = new TenantSettings
+                    {
+                        TenantId = rootId,
+                        IsSafeMode = true,
+                        TermsOfServiceUrl = "https://root.example/tos",
+                        PrivacyPolicyUrl = "https://root.example/privacy",
+                        PrimaryColor = "primary",
+                        SecondaryColor = "secondary",
+                        AuthenticationMode = TenantAuthenticationMode.SsoOnly,
+                        DashboardThemeJson = """{"colorTheme":"blue"}""",
+                    },
+                };
+                typeof(Tenant).GetProperty(nameof(Tenant.RowVersion))!.SetValue(root, rootRv);
+                var child = new Tenant
+                {
+                    Id = childId,
+                    Name = "Child Org",
+                    Code = "CHILD",
+                    ParentTenantId = rootId,
+                    IsActive = true,
+                };
+                typeof(Tenant).GetProperty(nameof(Tenant.RowVersion))!.SetValue(child, childRv);
+                seedDb.Tenants.AddRange(root, child);
+                await seedDb.SaveChangesAsync();
+                childRv = child.RowVersion!;
+            }
+
+            var childAdmin = FakeCurrentUser
+                .Authenticated()
+                .WithId(adminId)
+                .ForTenant(childId)
+                .WithPermissions(
+                    "tenant_security_policy.update",
+                    "tenant_settings.view",
+                    "tenant_settings.update",
+                    "tenants.view",
+                    "menus.customize",
+                    "menus.customize_tenant"
+                );
+            var idEnc = CreatePassthroughEncryption();
+            var idpRepo = Substitute.For<IIdentityProviderRepository>();
+            idpRepo
+                .GetEnabledForAdminsAsync(
+                    Arg.Any<Guid>(),
+                    Arg.Any<string>(),
+                    Arg.Any<CancellationToken>()
+                )
+                .Returns([]);
+            idpRepo
+                .GetEnabledForUsersAsync(
+                    Arg.Any<Guid>(),
+                    Arg.Any<string>(),
+                    Arg.Any<CancellationToken>()
+                )
+                .Returns([]);
+
+            // R6-08 + R6-10 + R6-13: Child inheriting SafeMode + legal links + SsoOnly preserves
+            // IsSafeMode=true and Terms/Privacy URLs across first local policy write, and permits
+            // PasswordExpiryDays-only patch even with 0 active SSO providers.
+            await using (
+                var childDb = new SqlServerIdentityDbContext(
+                    opts,
+                    new DatabaseOptions { Provider = "Sqlite" },
+                    childAdmin
+                )
+            )
+            {
+                var res = await new UpdateCurrentTenantSecurityPolicyCommandHandler(
+                    new TenantRepository(childDb),
+                    childAdmin,
+                    new IdentityUnitOfWork(childDb),
+                    CreateLocalizer(),
+                    identityProviderRepository: idpRepo,
+                    rlsElevation: new RlsElevationScope()
+                ).Handle(
+                    new UpdateCurrentTenantSecurityPolicyCommand(
+                        PasswordExpiryDays: 90,
+                        RowVersion: childRv
+                    ),
+                    CancellationToken.None
+                );
+                res.IsSuccess.Should().BeTrue();
+            }
+
+            await using (
+                var verifyDb = new SqlServerIdentityDbContext(
+                    opts,
+                    new DatabaseOptions { Provider = "Sqlite" },
+                    childAdmin
+                )
+            )
+            {
+                var childRow = await verifyDb
+                    .Tenants.Include(t => t.Settings)
+                    .AsNoTracking()
+                    .SingleAsync(t => t.Id == childId);
+                childRow.Settings.Should().NotBeNull();
+                childRow.Settings!.IsSafeMode.Should().BeTrue();
+                childRow.Settings.TermsOfServiceUrl.Should().Be("https://root.example/tos");
+                childRow.Settings.PrivacyPolicyUrl.Should().Be("https://root.example/privacy");
+                childRow.Settings.PasswordExpiryDays.Should().Be(90);
+
+                // Changing IdentityProviderMode to "custom" under stored SsoOnly MUST still check providers
+                var switchCustomRes = await new UpdateCurrentTenantSecurityPolicyCommandHandler(
+                    new TenantRepository(verifyDb),
+                    childAdmin,
+                    new IdentityUnitOfWork(verifyDb),
+                    CreateLocalizer(),
+                    identityProviderRepository: idpRepo,
+                    rlsElevation: new RlsElevationScope()
+                ).Handle(
+                    new UpdateCurrentTenantSecurityPolicyCommand(
+                        IdentityProviderMode: "custom",
+                        RowVersion: childRow.Settings.RowVersion
+                    ),
+                    CancellationToken.None
+                );
+                switchCustomRes.IsFailure.Should().BeTrue();
+                switchCustomRes.Error.Code.Should().Be(ErrorCodes.ValidationFailed);
+
+                // R6-09: Existing TenantSettings with RowVersion = null + populated Tenant.RowVersion
+                // must return null RowVersion on GET and 409 Conflict when submitting Tenant.RowVersion.
+                await verifyDb
+                    .TenantSettings.IgnoreQueryFilters()
+                    .Where(s => s.TenantId == childId)
+                    .ExecuteUpdateAsync(s => s.SetProperty(x => x.RowVersion, (byte[]?)null));
+                verifyDb.ChangeTracker.Clear();
+
+                var customRepo = new CustomizationRepository(verifyDb);
+                var secPolicy = new Identity.Infrastructure.Services.SecurityPolicyService(
+                    new TenantRepository(verifyDb),
+                    Substitute.For<IFeatureChecker>(),
+                    Microsoft.Extensions.Options.Options.Create(
+                        new Identity.Application.Options.SecurityOptions()
+                    ),
+                    Microsoft.Extensions.Options.Options.Create(
+                        new Identity.Infrastructure.Services.JwtOptions()
+                    ),
+                    Microsoft.Extensions.Options.Options.Create(
+                        new Identity.Infrastructure.Settings.VerificationSettings()
+                    ),
+                    Substitute.For<Microsoft.Extensions.Logging.ILogger<Identity.Infrastructure.Services.SecurityPolicyService>>()
+                );
+                var currentGet = await new GetCurrentTenantSettingsQueryHandler(
+                    new TenantRepository(verifyDb),
+                    customRepo,
+                    secPolicy,
+                    childAdmin,
+                    CreateLocalizer()
+                ).Handle(new GetCurrentTenantSettingsQuery(), CancellationToken.None);
+                currentGet.IsSuccess.Should().BeTrue();
+                currentGet.Value!.RowVersion.Should().BeNull();
+                currentGet.Value.PrimaryColor.Should().Be("#3B82F6");
+                currentGet.Value.SecondaryColor.Should().Be("#0F172A");
+
+                var tenantGet = await new GetTenantSettingsQueryHandler(
+                    new TenantRepository(verifyDb),
+                    secPolicy,
+                    idEnc,
+                    new DataScopeService(
+                        FakeCurrentUser
+                            .SystemProtectedAdmin()
+                            .WithId(adminId)
+                            .WithPermissions("tenants.view")
+                    ),
+                    FakeCurrentUser
+                        .SystemProtectedAdmin()
+                        .WithId(adminId)
+                        .WithPermissions("tenants.view"),
+                    CreateLocalizer(),
+                    new RlsElevationScope()
+                ).Handle(
+                    new GetTenantSettingsQuery(idEnc.Encrypt(childId)),
+                    CancellationToken.None
+                );
+                tenantGet.IsSuccess.Should().BeTrue();
+                tenantGet.Value!.RowVersion.Should().BeNull();
+                tenantGet.Value.PrimaryColor.Should().Be("#3B82F6");
+                tenantGet.Value.SecondaryColor.Should().Be("#0F172A");
+
+                // R6-12: Re-submitting normalized GET colors alongside CompanyName change passes strict validator
+                new UpdateCurrentTenantSettingsCommandValidator()
+                    .Validate(
+                        new UpdateCurrentTenantSettingsCommand(
+                            CompanyName: "Child Updated",
+                            PrimaryColor: currentGet.Value.PrimaryColor,
+                            SecondaryColor: currentGet.Value.SecondaryColor
+                        )
+                    )
+                    .IsValid.Should()
+                    .BeTrue();
+                new UpdateTenantSettingsCommandValidator()
+                    .Validate(
+                        new UpdateTenantSettingsCommand(
+                            idEnc.Encrypt(childId),
+                            CompanyName: "Child Updated",
+                            PrimaryColor: tenantGet.Value.PrimaryColor,
+                            SecondaryColor: tenantGet.Value.SecondaryColor
+                        )
+                    )
+                    .IsValid.Should()
+                    .BeTrue();
+
+                // R6-09 negative proof: submitting parent Tenant.RowVersion when settings exist with null RowVersion => 409
+                var staleTokenRes = await new UpdateCurrentTenantSecurityPolicyCommandHandler(
+                    new TenantRepository(verifyDb),
+                    childAdmin,
+                    new IdentityUnitOfWork(verifyDb),
+                    CreateLocalizer(),
+                    rlsElevation: new RlsElevationScope()
+                ).Handle(
+                    new UpdateCurrentTenantSecurityPolicyCommand(
+                        PasswordMinLength: 14,
+                        RowVersion: childRv
+                    ),
+                    CancellationToken.None
+                );
+                staleTokenRes.IsFailure.Should().BeTrue();
+                staleTokenRes.Error.Code.Should().Be(ErrorCodes.ConcurrencyConflict);
+            }
+
+            // R6-11: Concurrent first settings insert hitting duplicate TenantId unique constraint maps cleanly to 409
+            var raceTenantId = Guid.NewGuid();
+            var raceTenantRv = Guid.NewGuid().ToByteArray();
+            var raceTenant = new Tenant
+            {
+                Id = raceTenantId,
+                Name = "Race Tenant",
+                Code = "RC2",
+                IsActive = true,
+            };
+            typeof(Tenant)
+                .GetProperty(nameof(Tenant.RowVersion))!
+                .SetValue(raceTenant, raceTenantRv);
+            var raceRepo = Substitute.For<ITenantRepository>();
+            raceRepo
+                .GetByIdWithSettingsAsync(raceTenantId, Arg.Any<CancellationToken>())
+                .Returns(raceTenant);
+            var raceUow = Substitute.For<IIdentityUnitOfWork>();
+            raceUow
+                .SaveChangesAsync(Arg.Any<CancellationToken>())
+                .Returns<int>(_ =>
+                    throw new DbUpdateException(
+                        "Unique index violation",
+                        new FakeUniqueConstraintInnerException(
+                            "duplicate key value violates unique constraint \"IX_tenant_settings_tenant_id\"",
+                            "23505",
+                            "IX_tenant_settings_tenant_id"
+                        )
+                    )
+                );
+            var raceRes = await new UpdateCurrentTenantSecurityPolicyCommandHandler(
+                raceRepo,
+                FakeCurrentUser
+                    .Authenticated()
+                    .WithId(adminId)
+                    .ForTenant(raceTenantId)
+                    .WithPermissions("tenant_security_policy.update"),
+                raceUow,
+                CreateLocalizer()
+            ).Handle(
+                new UpdateCurrentTenantSecurityPolicyCommand(
+                    PasswordMinLength: 12,
+                    RowVersion: raceTenantRv
+                ),
+                CancellationToken.None
+            );
+            raceRes.IsFailure.Should().BeTrue();
+            raceRes.Error.Code.Should().Be(ErrorCodes.ConcurrencyConflict);
+
+            // R6-03 + R6-04 + R6-05 + R6-07 + R6-15: Menu hierarchy locking, platform-user locking,
+            // multi-legacy unscoped retirement, duplicate tenant override determinism, & unkeyed preset lock.
+            var wsId = Guid.NewGuid();
+            var mA = Guid.NewGuid();
+            var mB = Guid.NewGuid();
+            var mC = Guid.NewGuid();
+            await using (
+                var menuSeedDb = new SqlServerIdentityDbContext(
+                    opts,
+                    new DatabaseOptions { Provider = "Sqlite" },
+                    FakeCurrentUser.SystemProtectedAdmin().WithId(adminId)
+                )
+            )
+            {
+                menuSeedDb.Workspaces.Add(
+                    new Workspace
+                    {
+                        Id = wsId,
+                        Key = "r6ws",
+                        NameEn = "R6",
+                        NameAr = "٦",
+                        IsActive = true,
+                    }
+                );
+                menuSeedDb.MenuItems.AddRange(
+                    new MenuItem
+                    {
+                        Id = mA,
+                        WorkspaceId = wsId,
+                        Slug = "m-a",
+                        NameEn = "MA",
+                        NameAr = "أ",
+                        Order = 1,
+                    },
+                    new MenuItem
+                    {
+                        Id = mB,
+                        WorkspaceId = wsId,
+                        Slug = "m-b",
+                        NameEn = "MB",
+                        NameAr = "ب",
+                        Order = 2,
+                    },
+                    new MenuItem
+                    {
+                        Id = mC,
+                        WorkspaceId = wsId,
+                        Slug = "m-c",
+                        NameEn = "MC",
+                        NameAr = "ج",
+                        Order = 3,
+                    }
+                );
+                // Two duplicate legacy unscoped personal overrides + two duplicate tenant overrides
+                var older = DateTime.UtcNow.AddMinutes(-10);
+                var newer = DateTime.UtcNow.AddMinutes(-1);
+                menuSeedDb.TenantMenuOverrides.AddRange(
+                    new TenantMenuOverride
+                    {
+                        Id = Guid.NewGuid(),
+                        MenuItemId = mA,
+                        TenantId = null,
+                        AdminId = adminId,
+                        Scope = MenuOverrideScope.User,
+                        NameEnOverride = "Legacy1",
+                        CreatedAt = older,
+                    },
+                    new TenantMenuOverride
+                    {
+                        Id = Guid.NewGuid(),
+                        MenuItemId = mA,
+                        TenantId = null,
+                        AdminId = adminId,
+                        Scope = MenuOverrideScope.User,
+                        NameEnOverride = "Legacy2",
+                        CreatedAt = newer,
+                    },
+                    new TenantMenuOverride
+                    {
+                        Id = Guid.NewGuid(),
+                        MenuItemId = mC,
+                        TenantId = childId,
+                        AdminId = null,
+                        Scope = MenuOverrideScope.Tenant,
+                        NameEnOverride = "OldTenantC",
+                        ParentMenuItemIdOverride = mB,
+                        CreatedAt = older,
+                    },
+                    new TenantMenuOverride
+                    {
+                        Id = Guid.NewGuid(),
+                        MenuItemId = mC,
+                        TenantId = childId,
+                        AdminId = null,
+                        Scope = MenuOverrideScope.Tenant,
+                        NameEnOverride = "NewTenantC",
+                        ParentMenuItemIdOverride = Guid.Empty,
+                        CreatedAt = newer,
+                    }
+                );
+                await menuSeedDb.SaveChangesAsync();
+            }
+
+            await using (
+                var menuWorkDb = new SqlServerIdentityDbContext(
+                    opts,
+                    new DatabaseOptions { Provider = "Sqlite" },
+                    childAdmin
+                )
+            )
+            {
+                var ovRepo = new TenantMenuOverrideRepository(menuWorkDb);
+                var resolved = await ovRepo.GetResolvedOverridesAsync(adminId, childId);
+                var effective = MenuOverrideResolutionHelper.ResolveEffectiveByMenuItem(resolved);
+                effective[mC].NameEnOverride.Should().Be("NewTenantC");
+
+                // SaveMenuOverride retires BOTH duplicate legacy unscoped rows and cleans duplicate tenant rows
+                var saveHandler = new SaveMenuOverrideCommandHandler(
+                    ovRepo,
+                    new MenuItemRepository(menuWorkDb),
+                    childAdmin,
+                    new IdentityUnitOfWork(menuWorkDb),
+                    CreateLocalizer(),
+                    rlsElevation: new RlsElevationScope()
+                );
+                var retireBoth = await saveHandler.Handle(
+                    new SaveMenuOverrideCommand(
+                        mA,
+                        MenuOverrideScope.User,
+                        "ScopedA",
+                        null,
+                        1,
+                        null,
+                        false
+                    ),
+                    CancellationToken.None
+                );
+                retireBoth.IsSuccess.Should().BeTrue();
+                (
+                    await menuWorkDb
+                        .TenantMenuOverrides.IgnoreQueryFilters()
+                        .CountAsync(o =>
+                            o.MenuItemId == mA
+                            && o.TenantId == null
+                            && o.AdminId == adminId
+                            && !o.IsDeleted
+                        )
+                )
+                    .Should()
+                    .Be(0, "all duplicate legacy unscoped overrides must retire atomically");
+
+                // Concurrent platform-user saves (tenantId=null) & delete serialization prevent A <-> B cycles
+                var platAdmin = FakeCurrentUser
+                    .SystemProtectedAdmin()
+                    .WithId(adminId)
+                    .WithPermissions("menus.customize", "menus.customize_tenant");
+                await using (
+                    var platWorkDb = new SqlServerIdentityDbContext(
+                        opts,
+                        new DatabaseOptions { Provider = "Sqlite" },
+                        platAdmin
+                    )
+                )
+                {
+                    var platSave = new SaveMenuOverrideCommandHandler(
+                        new TenantMenuOverrideRepository(platWorkDb),
+                        new MenuItemRepository(platWorkDb),
+                        platAdmin,
+                        new IdentityUnitOfWork(platWorkDb),
+                        CreateLocalizer(),
+                        rlsElevation: new RlsElevationScope()
+                    );
+                    (
+                        await platSave.Handle(
+                            new SaveMenuOverrideCommand(
+                                mB,
+                                MenuOverrideScope.User,
+                                null,
+                                null,
+                                null,
+                                mC,
+                                false
+                            ),
+                            CancellationToken.None
+                        )
+                    )
+                        .IsSuccess.Should()
+                        .BeTrue();
+                    var platCycle = await platSave.Handle(
+                        new SaveMenuOverrideCommand(
+                            mC,
+                            MenuOverrideScope.User,
+                            null,
+                            null,
+                            null,
+                            mB,
+                            false
+                        ),
+                        CancellationToken.None
+                    );
+                    platCycle.IsFailure.Should().BeTrue();
+                }
+
+                // Save + Delete via DeleteMenuOverrideCommandHandler acquires hierarchy lock inside transaction
+                var delId = await menuWorkDb
+                    .TenantMenuOverrides.Where(o =>
+                        o.TenantId == childId && o.MenuItemId == mA && !o.IsDeleted
+                    )
+                    .Select(o => o.Id)
+                    .SingleAsync();
+                var delRes = await new DeleteMenuOverrideCommandHandler(
+                    ovRepo,
+                    childAdmin,
+                    new IdentityUnitOfWork(menuWorkDb),
+                    CreateLocalizer(),
+                    rlsElevation: new RlsElevationScope(),
+                    menuItemRepository: new MenuItemRepository(menuWorkDb)
+                ).Handle(new DeleteMenuOverrideCommand(delId), CancellationToken.None);
+                delRes.IsSuccess.Should().BeTrue();
+
+                // PostgreSQL & SQL Server transaction locks fail closed without active DB transaction (R6-06)
+                await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                    TenantRepository.AcquirePostgresAdvisoryXactLockAsync(
+                        menuWorkDb,
+                        "menu-hierarchy:test",
+                        CancellationToken.None
+                    )
+                );
+                await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                    TenantRepository.AcquireSqlServerAppLockAsync(
+                        menuWorkDb,
+                        "menu-hierarchy:test",
+                        CancellationToken.None
+                    )
+                );
+            }
+
+            // R6-03: Two concurrent unkeyed SaveDashboardPreset commands with MaxSaved=1 allow only 1 save
+            var presetFc = Substitute.For<IFeatureChecker>();
+            presetFc
+                .IsEnabledAsync(
+                    rootId,
+                    "Identity.DashboardBuilder.Presets.Enabled",
+                    Arg.Any<CancellationToken>()
+                )
+                .Returns(true);
+            presetFc
+                .GetLimitAsync(
+                    rootId,
+                    "Identity.DashboardBuilder.Presets.MaxSaved",
+                    Arg.Any<CancellationToken>()
+                )
+                .Returns(1);
+            var rootCaller = FakeCurrentUser
+                .Authenticated()
+                .WithId(adminId)
+                .ForTenant(rootId)
+                .WithPermissions("tenant_settings.update");
+
+            await using var pDb1 = new SqlServerIdentityDbContext(
+                opts,
+                new DatabaseOptions { Provider = "Sqlite" },
+                rootCaller
+            );
+            await using var pDb2 = new SqlServerIdentityDbContext(
+                opts,
+                new DatabaseOptions { Provider = "Sqlite" },
+                rootCaller
+            );
+            var h1 = new SaveDashboardPresetCommandHandler(
+                new CustomizationRepository(pDb1),
+                new TenantRepository(pDb1),
+                idEnc,
+                new IdentityUnitOfWork(pDb1),
+                rootCaller,
+                CreateLocalizer(),
+                presetFc
+            );
+            var h2 = new SaveDashboardPresetCommandHandler(
+                new CustomizationRepository(pDb2),
+                new TenantRepository(pDb2),
+                idEnc,
+                new IdentityUnitOfWork(pDb2),
+                rootCaller,
+                CreateLocalizer(),
+                presetFc
+            );
+            var presetRace = await Task.WhenAll(
+                h1.Handle(new SaveDashboardPresetCommand("Concurrent A"), CancellationToken.None),
+                h2.Handle(new SaveDashboardPresetCommand("Concurrent B"), CancellationToken.None)
+            );
+            presetRace.Count(r => r.IsSuccess).Should().Be(1);
+            presetRace
+                .Count(r => r.IsFailure && r.Error.Code == ErrorCodes.QuotaExceeded)
+                .Should()
+                .Be(1);
+        }
+        finally
+        {
+            SqliteConnection.ClearAllPools();
+            if (File.Exists(dbPath))
+            {
+                File.Delete(dbPath);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task QuotaCheckCallers_ExecuteQuotaVerificationInsideActiveTransaction()
+    {
+        var tenantId = Guid.NewGuid();
+        var activeTxDepth = 0;
+
+        IIdentityUnitOfWork CreateTrackingUow()
+        {
+            var uow = Substitute.For<IIdentityUnitOfWork>();
+            uow.HasActiveTransaction.Returns(_ => Volatile.Read(ref activeTxDepth) > 0);
+            uow.ExecuteInTransactionAsync(
+                    Arg.Any<Func<CancellationToken, Task<Result<string>>>>(),
+                    Arg.Any<CancellationToken>()
+                )
+                .Returns(async ci =>
+                {
+                    Interlocked.Increment(ref activeTxDepth);
+                    try
+                    {
+                        return await ci.Arg<Func<CancellationToken, Task<Result<string>>>>()(
+                            ci.Arg<CancellationToken>()
+                        );
+                    }
+                    finally
+                    {
+                        Interlocked.Decrement(ref activeTxDepth);
+                    }
+                });
+            uow.ExecuteInTransactionAsync(
+                    Arg.Any<Func<CancellationToken, Task<Result<CreateOAuthApplicationResult>>>>(),
+                    Arg.Any<CancellationToken>()
+                )
+                .Returns(async ci =>
+                {
+                    Interlocked.Increment(ref activeTxDepth);
+                    try
+                    {
+                        return await ci.Arg<
+                            Func<CancellationToken, Task<Result<CreateOAuthApplicationResult>>>
+                        >()(ci.Arg<CancellationToken>());
+                    }
+                    finally
+                    {
+                        Interlocked.Decrement(ref activeTxDepth);
+                    }
+                });
+            uow.ExecuteInTransactionAsync(
+                    Arg.Any<Func<CancellationToken, Task<Result<Guid>>>>(),
+                    Arg.Any<CancellationToken>()
+                )
+                .Returns(async ci =>
+                {
+                    Interlocked.Increment(ref activeTxDepth);
+                    try
+                    {
+                        return await ci.Arg<Func<CancellationToken, Task<Result<Guid>>>>()(
+                            ci.Arg<CancellationToken>()
+                        );
+                    }
+                    finally
+                    {
+                        Interlocked.Decrement(ref activeTxDepth);
+                    }
+                });
+            uow.ExecuteInTransactionAsync(
+                    Arg.Any<Func<CancellationToken, Task<Result<TokenResponse>>>>(),
+                    Arg.Any<CancellationToken>()
+                )
+                .Returns(async ci =>
+                {
+                    Interlocked.Increment(ref activeTxDepth);
+                    try
+                    {
+                        return await ci.Arg<Func<CancellationToken, Task<Result<TokenResponse>>>>()(
+                            ci.Arg<CancellationToken>()
+                        );
+                    }
+                    finally
+                    {
+                        Interlocked.Decrement(ref activeTxDepth);
+                    }
+                });
+            return uow;
+        }
+
+        // 1. CreateIdentityProviderCommandHandler checks quota inside active tx
+        var idpDepth = -1;
+        var idpQuota = Substitute.For<ITenantQuotaService>();
+        idpQuota
+            .CanCreateIdentityProviderAsync(tenantId, Arg.Any<CancellationToken>())
+            .Returns(_ =>
+            {
+                idpDepth = Volatile.Read(ref activeTxDepth);
+                return Result.Failure(Error.Validation(ErrorCodes.QuotaExceeded, "Quota hit"));
+            });
+        var idpFeature = Substitute.For<IFeatureChecker>();
+        idpFeature
+            .IsEnabledAsync(
+                tenantId,
+                "Identity.IdentityProviders.Enabled",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
+        var idpCaller = FakeCurrentUser
+            .Authenticated()
+            .ForTenant(tenantId)
+            .WithPermissions("identity_providers.create");
+        var idpRes = await new CreateIdentityProviderCommandHandler(
+            Substitute.For<IIdentityProviderRepository>(),
+            CreateTrackingUow(),
+            CreatePassthroughEncryption(),
+            idpCaller,
+            CreateLocalizer(),
+            idpQuota,
+            idpFeature
+        ).Handle(
+            new CreateIdentityProviderCommand(
+                "Okta",
+                "okta",
+                "oidc",
+                "https://okta.example.com",
+                null,
+                null,
+                null,
+                "cid",
+                "secret",
+                "openid",
+                null,
+                null,
+                null,
+                null,
+                null,
+                true,
+                false,
+                null,
+                null,
+                null,
+                0
+            ),
+            CancellationToken.None
+        );
+        idpRes.IsFailure.Should().BeTrue();
+        idpDepth.Should().Be(1);
+
+        // 2. CreateOAuthApplicationCommandHandler checks quota inside active tx
+        var oauthDepth = -1;
+        var oauthQuota = Substitute.For<ITenantQuotaService>();
+        oauthQuota
+            .CanCreateOAuthApplicationAsync(tenantId, Arg.Any<CancellationToken>())
+            .Returns(_ =>
+            {
+                oauthDepth = Volatile.Read(ref activeTxDepth);
+                return Result.Failure(Error.Validation(ErrorCodes.QuotaExceeded, "Quota hit"));
+            });
+        var oauthCaller = FakeCurrentUser.Authenticated().ForTenant(tenantId);
+        var oauthRes = await new CreateOAuthApplicationCommandHandler(
+            Substitute.For<IOpenIddictApplicationManager>(),
+            CreatePassthroughEncryption(),
+            oauthCaller,
+            oauthQuota,
+            Substitute.For<IOAuthApplicationRepository>(),
+            CreateTrackingUow(),
+            Microsoft.Extensions.Options.Options.Create(new BrandingSettings()),
+            new ConfigurationBuilder().Build()
+        ).Handle(
+            new CreateOAuthApplicationCommand(
+                "App",
+                "oidc",
+                null,
+                null,
+                null,
+                "confidential",
+                "[\"https://app.example.com/cb\"]",
+                "[]",
+                null,
+                null,
+                true,
+                true,
+                null,
+                null,
+                null,
+                null
+            ),
+            CancellationToken.None
+        );
+        oauthRes.IsFailure.Should().BeTrue();
+        oauthDepth.Should().Be(1);
+
+        // 3. CloneRoleCommandHandler checks quota inside active tx
+        var roleDepth = -1;
+        var roleId = Guid.NewGuid();
+        var roleRepo = Substitute.For<IRoleRepository>();
+        roleRepo
+            .GetWithPermissionsAsync(roleId, Arg.Any<CancellationToken>())
+            .Returns(
+                new Role
+                {
+                    Id = roleId,
+                    TenantId = tenantId,
+                    Code = "SRC",
+                    NameEn = "Src",
+                    NameAr = "مصدر",
+                    Priority = 10,
+                    RolePermissions = [],
+                }
+            );
+        var roleQuota = Substitute.For<ITenantQuotaService>();
+        roleQuota
+            .CanCreateRoleAsync(tenantId, Arg.Any<CancellationToken>())
+            .Returns(_ =>
+            {
+                roleDepth = Volatile.Read(ref activeTxDepth);
+                return Result.Failure(Error.Validation(ErrorCodes.QuotaExceeded, "Quota hit"));
+            });
+        var roleCaller = FakeCurrentUser
+            .SystemProtectedAdmin()
+            .ForTenant(tenantId)
+            .WithPermissions("roles.create");
+        var roleRes = await new CloneRoleCommandHandler(
+            roleRepo,
+            roleCaller,
+            CreateLocalizer(),
+            quotaService: roleQuota,
+            unitOfWork: CreateTrackingUow()
+        ).Handle(new CloneRoleCommand(roleId, "Clone", "نسخة", null, null), CancellationToken.None);
+        roleRes.IsFailure.Should().BeTrue();
+        roleDepth.Should().Be(1);
+
+        // 4. RegisterUserCommandHandler checks quota inside active tx
+        var userDepth = -1;
+        var tenantRepo = Substitute.For<ITenantRepository>();
+        tenantRepo
+            .GetByCodeAsync("CLUB", Arg.Any<CancellationToken>())
+            .Returns(
+                new Tenant
+                {
+                    Id = tenantId,
+                    Name = "Club",
+                    Code = "CLUB",
+                    Kind = TenantKind.Customer,
+                    IsActive = true,
+                }
+            );
+        var userQuota = Substitute.For<ITenantQuotaService>();
+        userQuota
+            .CanCreateUserAsync(tenantId, Arg.Any<CancellationToken>())
+            .Returns(_ =>
+            {
+                userDepth = Volatile.Read(ref activeTxDepth);
+                return Result.Failure(Error.Validation(ErrorCodes.QuotaExceeded, "Quota hit"));
+            });
+        var userRes = await new RegisterUserCommandHandler(
+            Substitute.For<IUserRepository>(),
+            Substitute.For<IRefreshTokenRepository>(),
+            tenantRepo,
+            Substitute.For<IPasswordHasher>(),
+            Substitute.For<ITenantPasswordValidator>(),
+            Substitute.For<IPasswordMutationService>(),
+            Substitute.For<IJwtService>(),
+            userQuota,
+            CreateTrackingUow(),
+            Substitute.For<IAuditService>(),
+            CreateLocalizer()
+        ).Handle(
+            new RegisterUserCommand("fan1", "P@ssw0rd!2026", "fan1@example.com", null, "CLUB"),
+            CancellationToken.None
+        );
+        userRes.IsFailure.Should().BeTrue();
+        userDepth.Should().Be(1);
+    }
+
+    private sealed class FakeUniqueConstraintInnerException(
+        string message,
+        string sqlState,
+        string constraintName
+    ) : Exception(message)
+    {
+        public string SqlState { get; } = sqlState;
+        public string ConstraintName { get; } = constraintName;
     }
 }

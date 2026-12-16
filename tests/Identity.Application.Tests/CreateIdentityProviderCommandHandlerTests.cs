@@ -28,6 +28,14 @@ public sealed class CreateIdentityProviderCommandHandlerTests
     {
         _localizer[Arg.Any<string>()].Returns(ci => ci.Arg<string>());
         _currentUser.TenantId.Returns(_tenantId);
+        _unitOfWork
+            .ExecuteInTransactionAsync(
+                Arg.Any<Func<CancellationToken, Task<Result<string>>>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(ci =>
+                ci.Arg<Func<CancellationToken, Task<Result<string>>>>()(ci.Arg<CancellationToken>())
+            );
         _handler = new CreateIdentityProviderCommandHandler(
             _repository,
             _unitOfWork,

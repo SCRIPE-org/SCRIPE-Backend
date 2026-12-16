@@ -170,6 +170,13 @@ public sealed class IdentityProviderCrudAndScopeTests
 
         var repo = Substitute.For<IIdentityProviderRepository>();
         var uow = Substitute.For<IIdentityUnitOfWork>();
+        uow.ExecuteInTransactionAsync(
+                Arg.Any<Func<CancellationToken, Task<Result<string>>>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(ci =>
+                ci.Arg<Func<CancellationToken, Task<Result<string>>>>()(ci.Arg<CancellationToken>())
+            );
         var enc = Substitute.For<IIdEncryptionService>();
         var user = Substitute.For<ICurrentUser>();
         var loc = Substitute.For<ILocalizer>();
