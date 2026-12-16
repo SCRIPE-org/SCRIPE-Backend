@@ -91,7 +91,14 @@ public sealed class PublishTenantBrandingCommandHandler
             return Error.Validation(ErrorCodes.ValidationFailed, _l["tenant.noDraftToPublish"]);
 
         // Snapshot previous state for audit (before the change)
-        var previousBranding = settings.LoginBrandingJson;
+        var previousBrandingSnapshot = SettingsAuditSnapshotHelper.BuildPublishedBrandingSnapshot(
+            scope: "tenant",
+            loginBrandingJson: settings.LoginBrandingJson,
+            authPagesBrandingJson: settings.AuthPagesBrandingJson,
+            dashboardThemeJson: settings.DashboardThemeJson,
+            includeAuthPagesField: true,
+            includeDashboardThemeField: true
+        );
 
         // Validate & re-sanitize draft branding before promoting draft -> live (F-SEC-002).
         var normalizedDraftBranding = Validation.BrandingJsonSanitizer.StripEmptyLegacyCustomCss(
@@ -148,8 +155,15 @@ public sealed class PublishTenantBrandingCommandHandler
                 TenantId = tenantId.Value,
                 ChangedByAdminId = _currentUser.Id!.Value,
                 ChangeType = "publish",
-                PreviousValueJson = previousBranding,
-                NewValueJson = settings.LoginBrandingJson,
+                PreviousValueJson = previousBrandingSnapshot,
+                NewValueJson = SettingsAuditSnapshotHelper.BuildPublishedBrandingSnapshot(
+                    scope: "tenant",
+                    loginBrandingJson: settings.LoginBrandingJson,
+                    authPagesBrandingJson: settings.AuthPagesBrandingJson,
+                    dashboardThemeJson: settings.DashboardThemeJson,
+                    includeAuthPagesField: true,
+                    includeDashboardThemeField: true
+                ),
                 VersionNumber = settings.SettingsVersion,
                 ChangedAt = DateTime.UtcNow,
             },
@@ -189,7 +203,12 @@ public sealed class PublishTenantBrandingCommandHandler
             return Error.Validation(ErrorCodes.ValidationFailed, _l["tenant.noDraftToPublish"]);
 
         // Snapshot previous state for audit
-        var previousBranding = sys.LoginBrandingJson;
+        var previousBrandingSnapshot = SettingsAuditSnapshotHelper.BuildPublishedBrandingSnapshot(
+            scope: "system",
+            loginBrandingJson: sys.LoginBrandingJson,
+            dashboardThemeJson: sys.DashboardThemeJson,
+            includeDashboardThemeField: true
+        );
 
         // Publish: draft → live (re-sanitize at publish boundary)
         var normalizedSysDraft = Validation.BrandingJsonSanitizer.StripEmptyLegacyCustomCss(
@@ -230,8 +249,13 @@ public sealed class PublishTenantBrandingCommandHandler
                 TenantId = null, // System-level publish — no tenant
                 ChangedByAdminId = _currentUser.Id!.Value,
                 ChangeType = "system_publish",
-                PreviousValueJson = previousBranding,
-                NewValueJson = sys.LoginBrandingJson,
+                PreviousValueJson = previousBrandingSnapshot,
+                NewValueJson = SettingsAuditSnapshotHelper.BuildPublishedBrandingSnapshot(
+                    scope: "system",
+                    loginBrandingJson: sys.LoginBrandingJson,
+                    dashboardThemeJson: sys.DashboardThemeJson,
+                    includeDashboardThemeField: true
+                ),
                 VersionNumber = sys.SettingsVersion,
                 ChangedAt = DateTime.UtcNow,
             },

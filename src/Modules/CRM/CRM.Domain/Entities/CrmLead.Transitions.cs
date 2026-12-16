@@ -33,6 +33,7 @@ public partial class CrmLead : AggregateRoot<Guid>
             DisqualificationReason = null;
             DisqualificationReasonCode = null;
             DisqualifiedAtUtc = null;
+            SyncLifecycleStage(LeadStatus.New);
             AdvanceRowVersion();
         }
         else if (targetStatus == LeadStatus.Qualified)
@@ -43,6 +44,7 @@ public partial class CrmLead : AggregateRoot<Guid>
             DisqualificationReason = null;
             DisqualificationReasonCode = null;
             DisqualifiedAtUtc = null;
+            SyncLifecycleStage(LeadStatus.Qualified);
             AdvanceRowVersion();
         }
     }

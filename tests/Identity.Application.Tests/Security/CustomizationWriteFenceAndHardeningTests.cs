@@ -4178,6 +4178,45 @@ public sealed class CustomizationWriteFenceAndHardeningTests
         );
         nullRes.IsSuccess.Should().BeTrue();
         tenant.Settings.LoginBrandingJson.Should().BeNull();
+
+        // 4. Structured _schemaVersion:1 snapshot containing poisoned authPages/dashboardTheme rejects before mutation
+        tenant.Settings.LoginBrandingJson = originalBranding;
+        tenant.Settings.AuthPagesBrandingJson = """{"headline":"Safe Auth"}""";
+        tenant.Settings.DashboardThemeJson = """{"sidebarStyle":"navy"}""";
+        tenant.Settings.SettingsVersion = 5;
+        customRepo
+            .GetAuditLogByVersionAsync(tenantId, 4, Arg.Any<CancellationToken>())
+            .Returns(
+                new SettingsAuditLog
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = tenantId,
+                    ChangedByAdminId = adminId,
+                    ChangeType = "publish",
+                    VersionNumber = 4,
+                    PreviousValueJson = """
+                    {
+                      "_schemaVersion": 1,
+                      "scope": "tenant",
+                      "loginBrandingJson": { "primaryColor": "#112233" },
+                      "authPagesBrandingJson": { "headline": "<script>alert(1)</script>" },
+                      "dashboardThemeJson": { "sidebarStyle": "slate" }
+                    }
+                    """,
+                    NewValueJson = "{}",
+                    ChangedAt = DateTime.UtcNow,
+                }
+            );
+        var poisonedStructured = await handler.Handle(
+            new RollbackTenantSettingsCommand(4),
+            CancellationToken.None
+        );
+        poisonedStructured.IsFailure.Should().BeTrue();
+        poisonedStructured.Error.Code.Should().Be(ErrorCodes.ValidationFailed);
+        tenant.Settings.LoginBrandingJson.Should().Be(originalBranding);
+        tenant.Settings.AuthPagesBrandingJson.Should().Be("""{"headline":"Safe Auth"}""");
+        tenant.Settings.DashboardThemeJson.Should().Be("""{"sidebarStyle":"navy"}""");
+        tenant.Settings.SettingsVersion.Should().Be(5);
     }
 
     [Fact]
