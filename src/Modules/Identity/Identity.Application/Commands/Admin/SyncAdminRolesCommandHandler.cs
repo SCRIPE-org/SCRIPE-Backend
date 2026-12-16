@@ -28,6 +28,7 @@ public sealed partial class SyncAdminRolesCommandHandler
     private readonly ITenantGuardianService _guardianService;
     private readonly IAdminPermissionCache _permissionCache;
     private readonly ILocalizer _l;
+    private readonly INavigationCacheStampService? _navCacheStampService;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="SyncAdminRolesCommandHandler"/> class.
@@ -42,7 +43,8 @@ public sealed partial class SyncAdminRolesCommandHandler
         IRoleAuditService auditService,
         ITenantGuardianService guardianService,
         IAdminPermissionCache permissionCache,
-        ILocalizer localizer
+        ILocalizer localizer,
+        INavigationCacheStampService? navCacheStampService = null
     )
     {
         _adminRepository = adminRepository;
@@ -55,6 +57,7 @@ public sealed partial class SyncAdminRolesCommandHandler
         _guardianService = guardianService;
         _permissionCache = permissionCache;
         _l = localizer;
+        _navCacheStampService = navCacheStampService;
     }
 
     /// <summary>
@@ -225,8 +228,12 @@ public sealed partial class SyncAdminRolesCommandHandler
             ct
         );
 
-        // Post-commit: Invalidate the admin's permission cache — their roles have been completely replaced
+        // Post-commit: Invalidate the admin's permission cache — their roles and/or inheritance changed
         _permissionCache.InvalidateAdmin(adminId.Value);
+        if (_navCacheStampService is not null)
+        {
+            await _navCacheStampService.BumpUserAsync(adminId.Value, ct);
+        }
 
         return true;
     }

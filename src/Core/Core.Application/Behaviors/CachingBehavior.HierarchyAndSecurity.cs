@@ -89,7 +89,10 @@ public sealed partial class CachingBehavior<TRequest, TResponse>
         )
         {
             await stampService.BumpTenantAsync(effectiveTenantId, cancellationToken);
-            if (_currentUser.IncludeChildTenants)
+            if (
+                _currentUser.IncludeChildTenants
+                || ShouldBumpDescendantNavigationStamps(invalidator)
+            )
             {
                 await BumpDescendantNavigationStampsAsync(
                     stampService,
@@ -102,6 +105,23 @@ public sealed partial class CachingBehavior<TRequest, TResponse>
         }
 
         await stampService.BumpGlobalAsync(cancellationToken);
+    }
+
+    private static bool ShouldBumpDescendantNavigationStamps(IInvalidatesCache invalidator)
+    {
+        foreach (var prefix in invalidator.CachePrefixesToInvalidate)
+        {
+            if (
+                prefix.StartsWith("Roles:", StringComparison.OrdinalIgnoreCase)
+                || prefix.StartsWith("Permissions:", StringComparison.OrdinalIgnoreCase)
+                || prefix.StartsWith("Admin:", StringComparison.OrdinalIgnoreCase)
+            )
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static bool IsGlobalNavigationInvalidator(IInvalidatesCache invalidator)

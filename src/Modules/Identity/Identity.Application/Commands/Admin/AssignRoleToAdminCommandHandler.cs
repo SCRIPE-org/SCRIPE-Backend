@@ -27,6 +27,7 @@ public sealed class AssignRoleToAdminCommandHandler
     private readonly IRoleAuditService _auditService;
     private readonly IAdminPermissionCache _permissionCache;
     private readonly ILocalizer _l;
+    private readonly INavigationCacheStampService? _navCacheStampService;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="AssignRoleToAdminCommandHandler"/> class.
@@ -41,7 +42,8 @@ public sealed class AssignRoleToAdminCommandHandler
         IIdentityUnitOfWork unitOfWork,
         IRoleAuditService auditService,
         IAdminPermissionCache permissionCache,
-        ILocalizer localizer
+        ILocalizer localizer,
+        INavigationCacheStampService? navCacheStampService = null
     )
     {
         _adminRepository = adminRepository;
@@ -54,6 +56,7 @@ public sealed class AssignRoleToAdminCommandHandler
         _auditService = auditService;
         _permissionCache = permissionCache;
         _l = localizer;
+        _navCacheStampService = navCacheStampService;
     }
 
     /// <summary>
@@ -193,8 +196,12 @@ public sealed class AssignRoleToAdminCommandHandler
             ct
         );
 
-        // Invalidate the admin's permission cache — they now have new permissions from this role
+        // Invalidate the admin's permission cache and personal navigation stamp across child scopes
         _permissionCache.InvalidateAdmin(adminId.Value);
+        if (_navCacheStampService is not null)
+        {
+            await _navCacheStampService.BumpUserAsync(adminId.Value, ct);
+        }
 
         return true;
     }
