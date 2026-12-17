@@ -157,4 +157,47 @@ public sealed class QuotaStandingSyncRelationalTests
         Assert.Equal(0, finalCounter!.Used);
         Assert.Equal(0, finalCounter.Reserved);
     }
+
+    [Fact]
+    public async Task TrySynchronizeStandingQuotaAsync_WhenConfirmReservationAdvancesUsed_DetectsStaleConflictViaModifiedAt()
+    {
+        await using var harness = new QuotaCounterTestHarness();
+        var tenantId = Guid.NewGuid();
+        await harness.SeedCounterAsync(tenantId, ResourceType, used: 0, reserved: 1, max: 2);
+
+        (bool Exists, DateTime? ModifiedAtUtc) preStamp;
+        await using (var preCtx = harness.CreateContext(tenantId))
+        {
+            preStamp = await harness
+                .CreateRepository(preCtx)
+                .GetStandingVersionStampAsync(tenantId, ResourceType);
+        }
+
+        // Concurrent caller commits via ConfirmReservationAsync, bumping Used and ModifiedAt.
+        await using (var confirmCtx = harness.CreateContext(tenantId))
+        {
+            await harness
+                .CreateRepository(confirmCtx)
+                .ConfirmReservationAsync(tenantId, ResourceType);
+        }
+
+        // Stale standing-quota sync captured BEFORE ConfirmReservationAsync MUST reject with StaleConflict.
+        await using (var staleCtx = harness.CreateContext(tenantId))
+        {
+            var staleOutcome = await harness
+                .CreateRepository(staleCtx)
+                .TrySynchronizeStandingQuotaAsync(
+                    tenantId,
+                    ResourceType,
+                    authoritativeUsedCount: 0,
+                    enforceVersionStamp: preStamp.Exists,
+                    expectedModifiedAtUtc: preStamp.ModifiedAtUtc
+                );
+            Assert.Equal(QuotaStandingSyncOutcome.StaleConflict, staleOutcome);
+        }
+
+        var counter = await harness.ReadAsync(tenantId, ResourceType);
+        Assert.Equal(1, counter!.Used);
+        Assert.Equal(0, counter.Reserved);
+    }
 }

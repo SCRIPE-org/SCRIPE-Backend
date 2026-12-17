@@ -158,15 +158,21 @@ public sealed partial class CreateLeadCommandHandler
             initialLeadStage
         );
 
-        var quotaResult = await CreateLeadPartyResolutionHelper.TryReserveLeadQuotaAsync(
-            tenantId.Value,
-            _featureChecker,
+        var quotaResult = await CrmLeadQuotaSettlementHelper.TryReserveLeadSlotAsync(
             _quotaCounterService,
+            tenantId.Value,
+            $"crm:lead:create:{lead.Id:N}:{idempotencyKeyHash[..12]}",
+            _featureChecker,
             ct
         );
         if (quotaResult.IsFailure)
             return quotaResult.Error;
-        var quotaReserved = quotaResult.Value;
+        var quotaReservation = quotaResult.Value;
+        var quotaOutboxEventId = CrmLeadQuotaSettlementHelper.RecordTransitionEvent(
+            lead,
+            wasCounted: false,
+            quotaReservation
+        );
 
         await _leadRepository.AddAsync(lead, ct);
         var restrictedFields = await _restrictedFieldsResolver.GetRestrictedFieldsAsync(
@@ -208,23 +214,23 @@ public sealed partial class CreateLeadCommandHandler
         }
         catch
         {
-            if (quotaReserved && _quotaCounterService is not null)
-                await _quotaCounterService.ReleaseReservationAsync(
-                    tenantId.Value,
-                    QuotaResourceTypes.CrmLead,
-                    CancellationToken.None
-                );
+            await CrmLeadQuotaSettlementHelper.ReleaseReservationAsync(
+                _quotaCounterService,
+                tenantId.Value,
+                quotaReservation,
+                CancellationToken.None
+            );
             throw;
         }
 
         if (!savedPrimary)
         {
-            if (quotaReserved && _quotaCounterService is not null)
-                await _quotaCounterService.ReleaseReservationAsync(
-                    tenantId.Value,
-                    QuotaResourceTypes.CrmLead,
-                    ct
-                );
+            await CrmLeadQuotaSettlementHelper.ReleaseReservationAsync(
+                _quotaCounterService,
+                tenantId.Value,
+                quotaReservation,
+                CancellationToken.None
+            );
 
             if (raceError is not null)
                 return raceError;
@@ -237,12 +243,17 @@ public sealed partial class CreateLeadCommandHandler
                 );
         }
 
-        if (quotaReserved && _quotaCounterService is not null)
-            await _quotaCounterService.ConfirmReservationAsync(
-                tenantId.Value,
-                QuotaResourceTypes.CrmLead,
-                ct
-            );
+        await CrmLeadQuotaSettlementHelper.SettleAfterCommitAsync(
+            _quotaCounterService,
+            _leadRepository,
+            tenantId.Value,
+            wasCounted: false,
+            isNowCounted: true,
+            reservation: quotaReservation,
+            outboxEventId: quotaOutboxEventId,
+            throwOnFailure: false,
+            ct: ct
+        );
 
         return dto;
     }

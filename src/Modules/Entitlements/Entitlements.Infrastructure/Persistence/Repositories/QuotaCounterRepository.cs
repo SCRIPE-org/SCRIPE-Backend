@@ -248,7 +248,11 @@ public partial class QuotaCounterRepository : IQuotaCounterRepository
                 resourceType,
                 ct
             );
-            if (rootCounter != null && rootCounter.PoolMax != -1 && poolUsage >= rootCounter.PoolMax)
+            if (
+                rootCounter != null
+                && rootCounter.PoolMax != -1
+                && poolUsage >= rootCounter.PoolMax
+            )
             {
                 LogPoolQuotaFull(
                     counter.PoolRootTenantId.Value,
@@ -300,14 +304,17 @@ public partial class QuotaCounterRepository : IQuotaCounterRepository
 
         // Both columns in ONE statement: a hold becoming a confirmed reservation must never be
         // observable as half-applied. The CASE guard keeps Reserved off the floor without a second
-        // round trip, preserving the old Math.Max behaviour atomically.
+        // round trip, preserving the old Math.Max behaviour atomically, while advancing ModifiedAt
+        // so standing-quota CAS reconciliation detects concurrent updates.
+        var nextModifiedAt = NextVersionStamp(counter.ModifiedAt);
         await _db
             .QuotaCounters.IgnoreQueryFilters()
             .Where(q => q.Id == counter.Id && !q.IsDeleted)
             .ExecuteUpdateAsync(
                 s =>
                     s.SetProperty(q => q.Reserved, q => q.Reserved > 0 ? q.Reserved - 1 : 0)
-                        .SetProperty(q => q.Used, q => q.Used + 1),
+                        .SetProperty(q => q.Used, q => q.Used + 1)
+                        .SetProperty(q => q.ModifiedAt, nextModifiedAt),
                 ct
             );
 
@@ -351,10 +358,16 @@ public partial class QuotaCounterRepository : IQuotaCounterRepository
         if (counter == null)
             return;
 
+        var nextModifiedAt = NextVersionStamp(counter.ModifiedAt);
         await _db
             .QuotaCounters.IgnoreQueryFilters()
             .Where(q => q.Id == counter.Id && !q.IsDeleted)
-            .ExecuteUpdateAsync(s => s.SetProperty(q => q.Used, q => q.Used + 1), ct);
+            .ExecuteUpdateAsync(
+                s =>
+                    s.SetProperty(q => q.Used, q => q.Used + 1)
+                        .SetProperty(q => q.ModifiedAt, nextModifiedAt),
+                ct
+            );
     }
 
     public async Task DecrementUsedAsync(
@@ -367,10 +380,16 @@ public partial class QuotaCounterRepository : IQuotaCounterRepository
         if (counter == null)
             return;
 
+        var nextModifiedAt = NextVersionStamp(counter.ModifiedAt);
         await _db
             .QuotaCounters.IgnoreQueryFilters()
             .Where(q => q.Id == counter.Id && q.Used > 0 && !q.IsDeleted)
-            .ExecuteUpdateAsync(s => s.SetProperty(q => q.Used, q => q.Used - 1), ct);
+            .ExecuteUpdateAsync(
+                s =>
+                    s.SetProperty(q => q.Used, q => q.Used - 1)
+                        .SetProperty(q => q.ModifiedAt, nextModifiedAt),
+                ct
+            );
     }
 
     public async Task<int> SetMaxForTenantAsync(
@@ -789,7 +808,11 @@ public partial class QuotaCounterRepository : IQuotaCounterRepository
                 resourceType,
                 ct
             );
-            if (rootCounter is not null && rootCounter.PoolMax != -1 && poolUsage + count > rootCounter.PoolMax)
+            if (
+                rootCounter is not null
+                && rootCounter.PoolMax != -1
+                && poolUsage + count > rootCounter.PoolMax
+            )
             {
                 var remPool = Math.Max(0, rootCounter.PoolMax - poolUsage);
                 return new QuotaLeaseOutcome(
@@ -959,6 +982,7 @@ public partial class QuotaCounterRepository : IQuotaCounterRepository
             if (counter is not null)
             {
                 var reservedDelta = lease.ReservedCount;
+                var nextModifiedAt = NextVersionStamp(counter.ModifiedAt);
                 await _db
                     .QuotaCounters.IgnoreQueryFilters()
                     .Where(q => q.Id == counter.Id && q.TenantId == leaseTenantId && !q.IsDeleted)
@@ -969,7 +993,8 @@ public partial class QuotaCounterRepository : IQuotaCounterRepository
                                     q =>
                                         q.Reserved >= reservedDelta ? q.Reserved - reservedDelta : 0
                                 )
-                                .SetProperty(q => q.Used, q => q.Used + clampedConfirmed),
+                                .SetProperty(q => q.Used, q => q.Used + clampedConfirmed)
+                                .SetProperty(q => q.ModifiedAt, nextModifiedAt),
                         ct
                     );
             }

@@ -1050,4 +1050,106 @@ public sealed class CrmLeadQuotaLifecycleAndOutboxTests
         Assert.True(replayedConvert.Value.Lead.IsReplay);
         Assert.Equal(1, quota.Used);
     }
+
+    [Fact]
+    public async Task CreateLead_ConcurrentWithConversionSettlement_ConvergesWithoutDoubleCountingOrOverwrite()
+    {
+        var tenantId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
+        var user = CreateCurrentUser(tenantId, userId);
+        var dbName = $"crm-create-convert-race-{Guid.NewGuid():N}";
+        await using var setupDb = CreateDbContext(dbName, user);
+        var (leadPipe, _) = await SeedPipelinesAsync(setupDb, tenantId);
+
+        var lead1 = new CrmLead
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            Title = "Existing Active Lead",
+            Status = LeadStatus.Qualified,
+            StageKey = "lead.qualified",
+            PipelineId = leadPipe.Id,
+            VerifiedPartyId = Guid.NewGuid(),
+            RowVersion = Guid.NewGuid().ToByteArray(),
+        };
+        setupDb.Leads.Add(lead1);
+        await setupDb.SaveChangesAsync();
+
+        var quota = new StatefulStandingQuotaService(maxLimit: 2, initialUsed: 1);
+        var createCommitted = new TaskCompletionSource(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
+        var releaseCreate = new TaskCompletionSource(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
+
+        await using var createDb = CreateDbContext(dbName, user);
+        var createInnerUow = new CRMUnitOfWork(createDb);
+        var pausedCreateUow = Substitute.For<ICRMUnitOfWork>();
+        pausedCreateUow
+            .SaveChangesAsync(Arg.Any<CancellationToken>())
+            .Returns(async ci =>
+            {
+                var written = await createInnerUow.SaveChangesAsync(ci.Arg<CancellationToken>());
+                createCommitted.TrySetResult();
+                await releaseCreate.Task;
+                return written;
+            });
+
+        var createHandler = new CreateLeadCommandHandler(
+            new CrmLeadRepository(createDb),
+            pausedCreateUow,
+            Substitute.For<ICrmIdempotencyStore>(),
+            user,
+            CreateAllowAllVisibility(),
+            CreatePassthroughEncryption(),
+            CreateNoRestrictedFields(),
+            quotaCounterService: quota,
+            pipelineRepository: new CrmPipelineRepository(createDb)
+        );
+
+        // CreateLead commits Lead #2 in DB (count=2 including Lead #1), then pauses BEFORE settlement.
+        var createTask = createHandler.Handle(
+            new CreateLeadCommand("Concurrent Lead #2", IdempotencyKey: "race-create-0001"),
+            CancellationToken.None
+        );
+        await createCommitted.Task;
+
+        // Meanwhile ConvertLead commits conversion of Lead #1 (count becomes 1) and settles FIRST.
+        await using var convertDb = CreateDbContext(dbName, user);
+        var convertHandler = new ConvertLeadToOpportunityCommandHandler(
+            new CrmLeadRepository(convertDb),
+            new CrmOpportunityRepository(convertDb),
+            new CrmPipelineRepository(convertDb),
+            Substitute.For<ICrmAccountPartyRefRepository>(),
+            Substitute.For<ICrmContactPartyRefRepository>(),
+            Substitute.For<ICrmPartyOperationCorrelationRepository>(),
+            new CRMUnitOfWork(convertDb),
+            Substitute.For<ICrmIdempotencyStore>(),
+            user,
+            CreateAllowAllVisibility(),
+            CreatePassthroughEncryption(),
+            CreateNoRestrictedFields(),
+            governanceDependencies: new CrmStageGovernanceDependencies(quotaCounterService: quota)
+        );
+        var convResult = await convertHandler.Handle(
+            new ConvertLeadToOpportunityCommand(
+                lead1.Id.ToString("N"),
+                "Converted Deal #1",
+                1000m,
+                IdempotencyKey: "race-convert-0001"
+            ),
+            CancellationToken.None
+        );
+        Assert.True(convResult.IsSuccess);
+
+        // Release CreateLead so its post-commit settlement runs AFTER conversion already settled.
+        releaseCreate.TrySetResult();
+        var createResult = await createTask;
+        Assert.True(createResult.IsSuccess);
+
+        // Exactly Lead #2 remains active & un-converted: Used MUST be 1 and Reserved MUST be 0 (not 2 or 0).
+        Assert.Equal(1, quota.Used);
+        Assert.Equal(0, quota.Reserved);
+    }
 }

@@ -169,10 +169,7 @@ public partial class QuotaCounterRepository
         }
 
         var normalizedUsed = Math.Max(0, authoritativeUsedCount.Value);
-        var nextModifiedAt =
-            expectedModifiedAtUtc.HasValue && now <= expectedModifiedAtUtc.Value
-                ? expectedModifiedAtUtc.Value.AddMilliseconds(1)
-                : now;
+        var nextModifiedAt = NextVersionStamp(expectedModifiedAtUtc ?? counter.ModifiedAt);
 
         var rows = await _db
             .QuotaCounters.IgnoreQueryFilters()
@@ -261,5 +258,11 @@ public partial class QuotaCounterRepository
         }
 
         return QuotaStandingSyncOutcome.Applied;
+    }
+
+    private static DateTime NextVersionStamp(DateTime? previous)
+    {
+        var now = DateTime.UtcNow;
+        return previous.HasValue && now <= previous.Value ? previous.Value.AddMilliseconds(1) : now;
     }
 }
