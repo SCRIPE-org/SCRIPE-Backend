@@ -145,8 +145,7 @@ public sealed partial class UpdateLeadCommandHandler
             }
         }
 
-        var lead =
-            await _leadRepository.GetByIdWithTrackingAsync(decryptedId.Value, ct)
+        var lead = await _leadRepository.GetByIdWithTrackingAsync(decryptedId.Value, ct)
             ?? await _leadRepository.GetByIdAsync(decryptedId.Value, ct);
         if (lead == null || lead.IsDeleted || lead.TenantId != tenantId.Value)
         {
@@ -271,51 +270,13 @@ public sealed partial class UpdateLeadCommandHandler
             );
         }
 
-        var currentBase64 =
-            lead.RowVersion != null ? Convert.ToBase64String(lead.RowVersion) : string.Empty;
-        if (!string.Equals(currentBase64, request.ExpectedRowVersion, StringComparison.Ordinal))
-        {
-            return Error.Conflict(
-                "CRM_CONCURRENCY_CONFLICT",
-                "The lead was modified by another operation."
-            );
-        }
-
-        if (await EvaluateLeadStatusWorkflowGateAsync(lead, request, ct) is { } wfGateErr)
-        {
-            return wfGateErr;
-        }
-
-        if (
-            isRevertingConverted
-            && lead.ConvertedOpportunityId.HasValue
-            && _opportunityRepository != null
-        )
-        {
-            var revertError = await TryRollbackConvertedOpportunityAsync(
-                lead.ConvertedOpportunityId.Value,
-                ct
-            );
-            if (revertError is not null)
-            {
-                return revertError;
-            }
-        }
-
-        ApplyLeadFieldMutations(lead, request, callerUserId.Value, isRevertingConverted);
-        if (request.TargetStatus.HasValue || request.MarkWorking || isRevertingConverted)
-        {
-            await CrmLeadPipelineStageSyncHelper.TrySynchronizeFromPipelineAsync(
-                lead,
-                _pipelineRepository,
-                ct
-            );
-        }
-
-        return await PersistLeadUpdateAndBuildResponseAsync(
+        return await ValidateConcurrencyAndExecuteAsync(
             lead,
+            request,
             decryptedId.Value,
             tenantId.Value,
+            callerUserId.Value,
+            isRevertingConverted,
             keyHash,
             payloadHash,
             ct

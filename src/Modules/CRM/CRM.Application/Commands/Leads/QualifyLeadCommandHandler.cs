@@ -204,105 +204,15 @@ public sealed partial class QualifyLeadCommandHandler
             return workflowGateErr;
         }
 
-        if (lead.Status == LeadStatus.Converted)
-        {
-            var revertError = await HandleRevertConversionAsync(
-                lead,
-                request,
-                callerUserId.Value,
-                ct
-            );
-            if (revertError != null)
-            {
-                return revertError;
-            }
-        }
-        else if (
-            lead.Status == LeadStatus.Disqualified
-            && request.Decision == QualificationDecision.Disqualified
-        )
-        {
-            return Error.Conflict(
-                "CRM_LEAD_ALREADY_TERMINAL",
-                $"Cannot change state of lead in terminal state {lead.Status}."
-            );
-        }
-        else if (request.Decision == QualificationDecision.Disqualified)
-        {
-            if (string.IsNullOrWhiteSpace(request.DisqualificationReasonCode))
-            {
-                return Error.Validation(
-                    "CRM_VALIDATION_FAILED",
-                    "Disqualification reason code is required when disqualifying a lead."
-                );
-            }
-
-            lead.Disqualify(
-                request.DisqualificationReason ?? request.DisqualificationReasonCode,
-                request.DisqualificationReasonCode.Trim()
-            );
-            lead.QualificationNotes = request.QualificationNotes?.Trim() ?? lead.QualificationNotes;
-        }
-        else
-        {
-            lead.Qualify(callerUserId.Value, request.QualificationNotes?.Trim());
-        }
-
-        await CRM.Application.Common.CrmLeadPipelineStageSyncHelper.TrySynchronizeFromPipelineAsync(
+        return await ExecuteQualifyWithQuotaAsync(
             lead,
-            _pipelineRepository,
+            request,
+            leadId,
+            tenantId.Value,
+            callerUserId.Value,
+            idempotencyKeyHash,
+            payloadHash,
             ct
         );
-
-        var restrictedFields = await _restrictedFieldsResolver.GetRestrictedFieldsAsync(
-            "crm.leads",
-            ct
-        );
-        var dto = CrmLeadDtoMapper.MapToDto(lead, restrictedFields, _idEncryption, isReplay: false);
-
-        var receipt = new CrmIdempotencyReceipt
-        {
-            Id = Guid.NewGuid(),
-            TenantId = tenantId.Value,
-            OperationKey = "crm.leads.qualify",
-            IdempotencyKeyHash = idempotencyKeyHash,
-            PayloadHash = payloadHash,
-            TargetEntityId = lead.Id,
-            StatusCode = 200,
-            ResponsePayloadJson = CRM.Application.Common.CrmIdempotencyHelper.SerializeSnapshot(
-                dto
-            ),
-            ExpiresAtUtc = DateTime.UtcNow.AddDays(30),
-        };
-
-        _idempotencyStore.AddReceipt(receipt);
-
-        var (savedPrimary, winningReceipt, raceError) =
-            await CRM.Application.Common.CrmIdempotencyHelper.SaveWithRaceRecoveryAsync(
-                _unitOfWork,
-                _idempotencyStore,
-                tenantId.Value,
-                "crm.leads.qualify",
-                idempotencyKeyHash,
-                payloadHash,
-                ct
-            );
-
-        if (!savedPrimary)
-        {
-            if (raceError is not null)
-                return raceError;
-
-            if (winningReceipt is not null)
-                return await BuildReplayResponseAsync(
-                    winningReceipt,
-                    leadId,
-                    tenantId.Value,
-                    callerUserId.Value,
-                    ct
-                );
-        }
-
-        return dto;
     }
 }

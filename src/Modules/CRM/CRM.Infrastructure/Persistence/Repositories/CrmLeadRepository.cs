@@ -12,7 +12,7 @@ namespace CRM.Infrastructure.Persistence.Repositories;
 /// <summary>
 /// EF Core implementation of ICrmLeadRepository.
 /// </summary>
-public class CrmLeadRepository : Repository<CrmLead, Guid>, ICrmLeadRepository
+public partial class CrmLeadRepository : Repository<CrmLead, Guid>, ICrmLeadRepository
 {
     private readonly CRMDbContext _context;
 

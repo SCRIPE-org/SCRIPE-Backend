@@ -2401,6 +2401,13 @@ public class LeadQualificationAndConversionTests
         };
 
         var quotaCounter = Substitute.For<IQuotaCounterService>();
+        quotaCounter
+            .TryReserveSlotAsync(
+                _tenantId,
+                QuotaResourceTypes.CrmLead,
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
         _leadRepository
             .GetByIdWithTrackingAsync(leadId, Arg.Any<CancellationToken>())
             .Returns(lead);
@@ -2425,7 +2432,7 @@ public class LeadQualificationAndConversionTests
             )
         );
 
-        // Revert Converted -> todo stage (lead becomes counted again)
+        // Revert Converted -> todo stage (reserves + confirms slot; never unconditional increment)
         var revertResult = await handler.Handle(
             new MoveLeadStageCommand(
                 LeadId: "enc_" + leadId.ToString("N"),
@@ -2451,11 +2458,21 @@ public class LeadQualificationAndConversionTests
 
         await quotaCounter
             .Received(1)
-            .IncrementUsedAsync(
+            .TryReserveSlotAsync(
                 _tenantId,
                 QuotaResourceTypes.CrmLead,
                 Arg.Any<CancellationToken>()
             );
+        await quotaCounter
+            .Received(1)
+            .ConfirmReservationAsync(
+                _tenantId,
+                QuotaResourceTypes.CrmLead,
+                Arg.Any<CancellationToken>()
+            );
+        await quotaCounter
+            .DidNotReceive()
+            .IncrementUsedAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
         await quotaCounter
             .Received(1)
             .DecrementUsedAsync(

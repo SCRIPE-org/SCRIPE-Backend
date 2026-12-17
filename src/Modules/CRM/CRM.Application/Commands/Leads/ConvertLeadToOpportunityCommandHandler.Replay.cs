@@ -15,6 +15,104 @@ namespace CRM.Application.Commands.Leads;
 /// </summary>
 public sealed partial class ConvertLeadToOpportunityCommandHandler
 {
+    private Result<(Guid TenantId, Guid CallerUserId)> ValidateCallerContext()
+    {
+        var tenantId = _currentUser.EffectiveTenantId;
+        if (!tenantId.HasValue || tenantId.Value == Guid.Empty)
+        {
+            return Error.Forbidden(
+                "CRM_TENANT_CONTEXT_REQUIRED",
+                "A valid tenant context is required."
+            );
+        }
+
+        var callerUserId = _currentUser.Id;
+        if (!callerUserId.HasValue || callerUserId.Value == Guid.Empty)
+        {
+            return Error.Unauthorized(
+                "NotAuthenticated",
+                "An authenticated user context is required."
+            );
+        }
+
+        if (
+            !_currentUser.IsSystemProtectedAdmin
+            && !_currentUser.HasPermission("crm.opportunities.create")
+        )
+        {
+            return Error.Forbidden(
+                "CRM_FORBIDDEN",
+                "Missing required permission: crm.opportunities.create."
+            );
+        }
+
+        return (tenantId.Value, callerUserId.Value);
+    }
+
+    private async Task<
+        Result<(
+            Guid LeadId,
+            string IdempotencyKeyHash,
+            string PayloadHash,
+            Result<ConvertLeadResultDto>? ReplayResult
+        )>
+    > ValidateAndCheckReplayAsync(
+        ConvertLeadToOpportunityCommand request,
+        Guid tenantId,
+        Guid callerUserId,
+        CancellationToken ct
+    )
+    {
+        var decryptedLeadId = _idEncryption.TryDecrypt(request.LeadId);
+        if (!decryptedLeadId.HasValue || decryptedLeadId.Value == Guid.Empty)
+            return Error.NotFound("NotFound", "Lead was not found.");
+
+        var leadId = decryptedLeadId.Value;
+        if (string.IsNullOrWhiteSpace(request.IdempotencyKey))
+            return Error.Validation("CRM_IDEMPOTENCY_KEY_REQUIRED", "Idempotency key is required.");
+
+        var idempotencyKey = request.IdempotencyKey.Trim();
+        if (idempotencyKey.Length is < 8 or > 128)
+            return Error.Validation(
+                "CRM_IDEMPOTENCY_KEY_INVALID",
+                "Idempotency key must be between 8 and 128 characters."
+            );
+
+        var idempotencyKeyHash = ComputeSha256(idempotencyKey);
+        var payloadHash = ComputePayloadHash(request);
+
+        var existingReceipt = await _idempotencyStore.GetReceiptAsync(
+            tenantId,
+            "crm.leads.convert",
+            idempotencyKeyHash,
+            ct
+        );
+        if (existingReceipt is null)
+            return (leadId, idempotencyKeyHash, payloadHash, null);
+
+        if (
+            !CRM.Application.Common.CrmIdempotencyHelper.HashesMatch(
+                existingReceipt.PayloadHash,
+                payloadHash
+            )
+        )
+        {
+            return Error.Conflict(
+                "CRM_IDEMPOTENCY_KEY_PAYLOAD_MISMATCH",
+                "An idempotency key collision with mismatched payload was detected."
+            );
+        }
+
+        var replay = await BuildReplayResponseAsync(
+            existingReceipt,
+            leadId,
+            tenantId,
+            callerUserId,
+            ct
+        );
+        return (leadId, idempotencyKeyHash, payloadHash, replay);
+    }
+
     private async Task<Result<ConvertLeadResultDto>> BuildReplayResponseAsync(
         CrmIdempotencyReceipt existingReceipt,
         Guid leadId,

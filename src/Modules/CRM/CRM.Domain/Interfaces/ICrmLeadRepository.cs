@@ -112,4 +112,31 @@ public interface ICrmLeadRepository : IRepository<CrmLead, Guid>
         IReadOnlyCollection<Guid> ids,
         CancellationToken ct = default
     ) => Task.FromResult<IReadOnlyDictionary<Guid, CrmLead>?>(null);
+
+    /// <summary>
+    /// Counts committed non-deleted leads that currently consume <c>CRM.MaxLeads</c> quota
+    /// (<c>Status != LeadStatus.Converted</c>). Returns <see langword="null"/> on legacy test doubles.
+    /// </summary>
+    Task<int?> CountActiveNonConvertedForTenantAsync(
+        Guid tenantId,
+        CancellationToken ct = default
+    ) => Task.FromResult<int?>(null);
+
+    /// <summary>
+    /// Checks whether durable settlement for <paramref name="eventId"/> has already been recorded.
+    /// </summary>
+    Task<bool> HasQuotaSettlementCompletedAsync(
+        Guid eventId,
+        string handlerName,
+        CancellationToken ct = default
+    ) => Task.FromResult(false);
+
+    /// <summary>
+    /// Marks the Outbox/Inbox settlement record for <paramref name="eventId"/> completed once quota sync succeeds.
+    /// </summary>
+    Task MarkQuotaSettlementCompletedAsync(
+        Guid eventId,
+        string handlerName,
+        CancellationToken ct = default
+    ) => Task.CompletedTask;
 }

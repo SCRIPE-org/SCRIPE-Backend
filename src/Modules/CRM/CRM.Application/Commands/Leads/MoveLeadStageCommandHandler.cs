@@ -240,109 +240,15 @@ public sealed partial class MoveLeadStageCommandHandler
             return evalResult.Error;
         }
 
-        var workflowEvaluation = evalResult.Value;
-        var triggersDealConversion =
-            (workflowEvaluation?.TriggersDealConversion ?? false)
-            || (targetStage?.TriggerDealConversion ?? false);
-        var wasCountedBeforeConversion = lead.Status != LeadStatus.Converted;
-
-        if (
-            triggersDealConversion
-            && !lead.ConvertedOpportunityId.HasValue
-            && _opportunityRepository != null
-        )
-        {
-            if (
-                !_currentUser.IsSystemProtectedAdmin
-                && !_currentUser.HasPermission("crm.opportunities.create")
-                && !_currentUser.HasPermission("crm.leads.qualify")
-            )
-            {
-                return Error.Forbidden(
-                    "CRM_DEAL_CONVERSION_FORBIDDEN",
-                    "You do not have permission to convert leads into deals."
-                );
-            }
-
-            if (
-                await CrmWriteFlsGuard.EnsureSuppliedFieldsAllowedAsync(
-                    _restrictedFieldsResolver,
-                    _currentUser,
-                    "crm.opportunities",
-                    ct,
-                    ("estimatedAmount", request.EstimatedValue.HasValue),
-                    ("title", request.ConvertDealTitle is not null),
-                    ("currencyCode", request.Currency is not null)
-                ) is
-                { } oppFlsError
-            )
-                return oppFlsError;
-
-            var dealError = await ExecuteAtomicDealConversionAsync(
-                lead,
-                request,
-                tenantId.Value,
-                ct
-            );
-            if (dealError != null)
-            {
-                return dealError;
-            }
-        }
-
-        lead.MoveWorkflowStage(
-            stageKey: targetStage?.StageKey ?? request.TargetStageKey.Trim(),
-            statusCategory: targetStage?.StatusCategory ?? "in_progress",
-            labelEn: targetStage?.LabelEn ?? request.TargetStageKey.Trim(),
-            labelAr: targetStage?.LabelAr,
-            pipelineId: pipeline?.Id,
-            stageId: targetStage?.Id,
-            triggersDealConversion: triggersDealConversion
-        );
-
-        var postCommitActions = new List<Func<CancellationToken, Task>>();
-        await ExecuteLeadPostActionsAsync(
+        return await ExecuteStageMoveWithQuotaAsync(
             lead,
+            request,
+            tenantId.Value,
             pipeline,
             currentStageKey,
             targetStage,
-            workflowEvaluation,
-            tenantId.Value,
-            _currentUser.Id ?? Guid.Empty,
-            postCommitActions,
+            evalResult.Value,
             ct
         );
-
-        lead.ModifiedBy = _currentUser.Id;
-        lead.ModifiedAt = DateTime.UtcNow;
-
-        await _unitOfWork.SaveChangesAsync(ct);
-
-        if (_quotaCounterService is not null)
-        {
-            if (wasCountedBeforeConversion && lead.Status == LeadStatus.Converted)
-            {
-                await _quotaCounterService.DecrementUsedAsync(
-                    tenantId.Value,
-                    QuotaResourceTypes.CrmLead,
-                    ct
-                );
-            }
-            else if (!wasCountedBeforeConversion && lead.Status != LeadStatus.Converted)
-            {
-                await _quotaCounterService.IncrementUsedAsync(
-                    tenantId.Value,
-                    QuotaResourceTypes.CrmLead,
-                    ct
-                );
-            }
-        }
-
-        foreach (var postAction in postCommitActions)
-        {
-            await postAction(ct);
-        }
-
-        return await MapUpdatedLeadDtoAsync(lead, tenantId.Value, triggersDealConversion, ct);
     }
 }
