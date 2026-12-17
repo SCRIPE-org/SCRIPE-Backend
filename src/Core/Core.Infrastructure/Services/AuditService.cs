@@ -369,13 +369,13 @@ public class AuditService : IAuditService
                 }
 
                 await context.SaveChangesAsync(ct);
-            }
 
-            foreach (var log in logList)
-            {
-                if (log.EventType != AuditEventTypes.Request)
+                foreach (var log in batch)
                 {
-                    _ = BroadcastAuditEventAsync(log);
+                    if (log.EventType != AuditEventTypes.Request)
+                    {
+                        _ = BroadcastAuditEventAsync(log);
+                    }
                 }
             }
         }
