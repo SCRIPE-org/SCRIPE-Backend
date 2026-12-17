@@ -4,7 +4,6 @@ using Finance.Application.Abstractions;
 using Finance.Application.DTOs;
 using Finance.Domain.Entities;
 using Finance.Domain.Interfaces;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
 namespace Finance.Application.Commands;
@@ -56,7 +55,7 @@ public sealed partial class RefundPaymentCommandHandler
         {
             await _unitOfWork.SaveChangesAsync(ct);
         }
-        catch (DbUpdateConcurrencyException)
+        catch (Exception exception) when (_unitOfWork.IsConcurrencyConflict(exception))
         {
             _unitOfWork.DiscardTrackedChangesAfterFailedSave();
             var replay = await _refunds.GetByIdempotencyKeyAsync(idempotencyKey, ct);
@@ -74,7 +73,7 @@ public sealed partial class RefundPaymentCommandHandler
                 );
             return Error.Conflict(ErrorCodes.ConcurrencyConflict, _l["finance.refundStale"]);
         }
-        catch (DbUpdateException exception)
+        catch (Exception exception)
             when (_unitOfWork.IsUniqueConstraintViolation(
                     exception,
                     FinanceUniqueConstraint.PaymentRefundIdempotencyKey

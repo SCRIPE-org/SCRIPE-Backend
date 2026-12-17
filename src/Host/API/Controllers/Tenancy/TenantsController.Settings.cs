@@ -84,10 +84,64 @@ public sealed partial class TenantsController
             PasswordHistoryCount: request.PasswordHistoryCount,
             CheckBreachedPasswords: request.CheckBreachedPasswords,
             AuthenticationMode: request.AuthenticationMode,
-            AllowOwnerBreakGlassLocalLogin: request.AllowOwnerBreakGlassLocalLogin
-        );
+            AllowOwnerBreakGlassLocalLogin: request.AllowOwnerBreakGlassLocalLogin,
+            DraftDashboardThemeJson: request.DraftDashboardThemeJson
+        )
+        {
+            RowVersion = request.RowVersion,
+            StepUpToken = request.StepUpToken,
+        };
 
         var result = await _mediator.Send(command);
+
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
+    }
+
+    /// <summary>
+    /// Updates security policies (password, lockout, MFA, SSO/IdP mode, operational scope)
+    /// for a specific tenant. Strictly requires <c>tenant_security_policy.update</c>,
+    /// Sudo step-up elevation, and a matching <c>RowVersion</c> concurrency token.
+    /// </summary>
+    /// <param name="id">The encrypted tenant identifier.</param>
+    /// <param name="request">The tenant security policy update payload.</param>
+    /// <param name="ct">A token to cancel the asynchronous operation.</param>
+    /// <returns>No content when updated; 403 on unauthorized/missing sudo; 409 on RowVersion conflict.</returns>
+    [HttpPut("{id}/security-policy")]
+    [PermissionRequired("tenant_security_policy.update")]
+    [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting("mutation-api")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> UpdateTenantSecurityPolicy(
+        [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid id,
+        [FromBody] UpdateTenantSecurityPolicyRequest request,
+        CancellationToken ct = default
+    )
+    {
+        var command = new UpdateTenantSecurityPolicyCommand(
+            TenantId: id,
+            PasswordMinLength: request.PasswordMinLength,
+            PasswordRequireUppercase: request.PasswordRequireUppercase,
+            PasswordRequireNumber: request.PasswordRequireNumber,
+            PasswordRequireSpecial: request.PasswordRequireSpecial,
+            PasswordRequireLowercase: request.PasswordRequireLowercase,
+            PasswordHistoryCount: request.PasswordHistoryCount,
+            PasswordExpiryDays: request.PasswordExpiryDays,
+            CheckBreachedPasswords: request.CheckBreachedPasswords,
+            LoginLockoutThreshold: request.LoginLockoutThreshold,
+            LoginLockoutMinutes: request.LoginLockoutMinutes,
+            Require2FA: request.Require2FA,
+            IdentityProviderMode: request.IdentityProviderMode,
+            AuthenticationMode: request.AuthenticationMode,
+            AllowOwnerBreakGlassLocalLogin: request.AllowOwnerBreakGlassLocalLogin,
+            VenueOperatorScopeMode: request.ResolveOperationalScopeMode(),
+            RowVersion: request.RowVersion,
+            StepUpToken: request.StepUpToken
+        );
+
+        var result = await _mediator.Send(command, ct);
 
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }

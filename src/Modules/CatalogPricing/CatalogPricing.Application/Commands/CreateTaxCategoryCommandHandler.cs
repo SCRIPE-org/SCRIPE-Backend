@@ -6,7 +6,6 @@ using CatalogPricing.Domain.Interfaces;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
 namespace CatalogPricing.Application.Commands;
@@ -74,7 +73,7 @@ public sealed class CreateTaxCategoryCommandHandler(
         {
             await unitOfWork.SaveChangesAsync(ct);
         }
-        catch (DbUpdateException)
+        catch (Exception ex) when (unitOfWork.IsWriteConflict(ex))
         {
             return Error.Conflict(ErrorCodes.AlreadyExists, localizer["pricing.taxCodeExists"]);
         }

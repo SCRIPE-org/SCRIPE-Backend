@@ -50,16 +50,22 @@ public sealed class FinanceUnitOfWork : UnitOfWork, IFinanceUnitOfWork
         _context.ChangeTracker.Clear();
     }
 
-    public bool IsUniqueConstraintViolation(
-        DbUpdateException exception,
-        FinanceUniqueConstraint constraint
-    )
+    /// <inheritdoc />
+    public bool IsConcurrencyConflict(Exception exception) =>
+        exception is DbUpdateConcurrencyException;
+
+    public bool IsUniqueConstraintViolation(Exception exception, FinanceUniqueConstraint constraint)
     {
         ArgumentNullException.ThrowIfNull(exception);
+        if (exception is not DbUpdateException dbUpdateException)
+        {
+            return false;
+        }
+
         var expectedNames = GetProviderConstraintNames(constraint);
 
         for (
-            var current = exception.InnerException;
+            var current = dbUpdateException.InnerException;
             current is not null;
             current = current.InnerException
         )

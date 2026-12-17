@@ -2,6 +2,8 @@ using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Core.Domain.RowLevelSecurity;
+using Core.Infrastructure.RowLevelSecurity;
 using CustomFields.Application.Abstractions;
 using CustomFields.Application.Commands;
 using CustomFields.Application.ValueTypes;
@@ -291,7 +293,7 @@ public sealed class RepairFieldDefinitionTwinsCommandHandlerTests
         twin.IsActive.Should().BeFalse(); // D27: own column, never mapped onto Status
         version.PlaceholderEn.Should().Be("Fresh placeholder");
         version.PlaceholderAr.Should().Be("نص جديد");
-        _fieldDefinitions.Received(1).Update(twin);
+        _fieldDefinitions.Received(1).UpdateMirroredFields(twin);
         _fieldVersions.Received(1).Update(version);
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
         _scopesCreated.Should().Be(1);
@@ -323,7 +325,7 @@ public sealed class RepairFieldDefinitionTwinsCommandHandlerTests
         result.IsSuccess.Should().BeTrue();
         result.Value.TwinsRepaired.Should().Be(1); // definition-level mirror still counts as repaired
         twin.LabelEn.Should().Be("Fresh Label");
-        _fieldDefinitions.Received(1).Update(twin);
+        _fieldDefinitions.Received(1).UpdateMirroredFields(twin);
         _fieldVersions.DidNotReceiveWithAnyArgs().Update(default!);
         await _fieldOptions.DidNotReceiveWithAnyArgs().AddRangeAsync(default!, default);
         _fieldOptions.DidNotReceiveWithAnyArgs().Update(default!);
@@ -589,5 +591,50 @@ public sealed class RepairFieldDefinitionTwinsCommandHandlerTests
             .Single(p => p.Resource == "custom-fields" && p.Action == "repair-twins");
 
         permission.PlatformOnly.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Handle_ShouldOpenPlatformCrossTenantRlsElevation_AndDisposeOnExit()
+    {
+        var rlsElevation = new RlsElevationScope();
+        var services = new ServiceCollection();
+        services.AddScoped<IFieldDefinitionRepository>(_ => _fieldDefinitions);
+        services.AddScoped<IFieldVersionRepository>(_ => _fieldVersions);
+        services.AddScoped<IFieldOptionRepository>(_ => _fieldOptions);
+        services.AddScoped<ICustomFieldsUnitOfWork>(_ => _unitOfWork);
+        var provider = services.BuildServiceProvider();
+
+        var handler = new RepairFieldDefinitionTwinsCommandHandler(
+            _customFields,
+            _fieldDefinitions,
+            _fieldVersions,
+            _fieldOptions,
+            _registry,
+            _currentUser,
+            provider.GetRequiredService<IServiceScopeFactory>(),
+            NullLogger<RepairFieldDefinitionTwinsCommandHandler>.Instance,
+            _l,
+            rlsElevation
+        );
+
+        bool elevatedDuringRead = false;
+        _customFields
+            .GetAllLiveIgnoringTenantAsync(Arg.Any<CancellationToken>())
+            .Returns(_ =>
+            {
+                elevatedDuringRead =
+                    rlsElevation.IsElevated
+                    && rlsElevation.CurrentReason == RlsElevationReason.PlatformCrossTenant;
+                return new List<Entity>();
+            });
+
+        var result = await handler.Handle(
+            new RepairFieldDefinitionTwinsCommand(),
+            CancellationToken.None
+        );
+
+        result.IsSuccess.Should().BeTrue();
+        elevatedDuringRead.Should().BeTrue();
+        rlsElevation.IsElevated.Should().BeFalse();
     }
 }

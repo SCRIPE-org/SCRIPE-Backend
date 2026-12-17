@@ -26,6 +26,7 @@ public sealed class UpdateFieldVisibilityRuleCommandHandler
     private readonly ICustomFieldsUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
+    private readonly IFieldDefinitionRepository? _fieldDefinitions;
 
     public UpdateFieldVisibilityRuleCommandHandler(
         IFieldVisibilityRuleRepository rules,
@@ -35,7 +36,8 @@ public sealed class UpdateFieldVisibilityRuleCommandHandler
         IIdEncryptionService idEncryption,
         ICustomFieldsUnitOfWork unitOfWork,
         ICurrentUser currentUser,
-        ILocalizer localizer
+        ILocalizer localizer,
+        IFieldDefinitionRepository? fieldDefinitions = null
     )
     {
         _rules = rules;
@@ -46,6 +48,7 @@ public sealed class UpdateFieldVisibilityRuleCommandHandler
         _unitOfWork = unitOfWork;
         _currentUser = currentUser;
         _l = localizer;
+        _fieldDefinitions = fieldDefinitions;
     }
 
     public async Task<Result> Handle(UpdateFieldVisibilityRuleCommand request, CancellationToken ct)
@@ -134,8 +137,40 @@ public sealed class UpdateFieldVisibilityRuleCommandHandler
         rule.Priority = request.Priority;
         rule.ConcurrencyStamp = Guid.NewGuid();
 
+        if (_fieldDefinitions is not null)
+        {
+            var twin = await _fieldDefinitions.GetByIdAsync(target.Id, ct);
+            if (
+                twin is not null
+                && (
+                    (_currentUser.TenantId.HasValue && twin.TenantId == _currentUser.TenantId)
+                    || (
+                        !_currentUser.TenantId.HasValue
+                        && twin.TenantId is null
+                        && (
+                            _currentUser.IsSystemProtectedAdmin
+                            || (_currentUser.IsSuperAdmin && _currentUser.ClaimTenantId is null)
+                        )
+                    )
+                )
+            )
+            {
+                _fieldDefinitions.AdvanceConcurrencyStamp(twin);
+            }
+        }
+
         _rules.Update(rule);
-        await _unitOfWork.SaveChangesAsync(ct);
+        try
+        {
+            await _unitOfWork.SaveChangesAsync(ct);
+        }
+        catch (Exception ex) when (_unitOfWork.IsConcurrencyConflict(ex))
+        {
+            return Error.Conflict(
+                ErrorCodes.OperationConflict,
+                "The field definition was modified concurrently; retry your request."
+            );
+        }
 
         return Result.Success();
     }

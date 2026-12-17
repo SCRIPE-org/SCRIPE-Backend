@@ -47,6 +47,12 @@ public sealed record FieldValuePriorState
     /// </summary>
     public CustomFieldValueType? PriorValueType { get; init; }
 
+    /// <summary>
+    /// The field's target <c>ValueType</c> that the conversion run transitioned TO, used by
+    /// rollback to verify that a newer conversion has not already superseded this run.
+    /// </summary>
+    public CustomFieldValueType? TargetValueType { get; init; }
+
     public string? ValueText { get; init; }
     public decimal? ValueNumber { get; init; }
     public bool? ValueBoolean { get; init; }
@@ -109,12 +115,14 @@ public sealed record FieldValuePriorState
     public static FieldValuePriorState Capture(
         EntityFieldValue value,
         IReadOnlyList<Guid> selectedOptionIds,
-        CustomFieldValueType priorValueType
+        CustomFieldValueType priorValueType,
+        CustomFieldValueType? targetValueType = null
     ) =>
         new()
         {
             FieldVersionId = value.FieldVersionId,
             PriorValueType = priorValueType,
+            TargetValueType = targetValueType,
             ValueText = value.ValueText,
             ValueNumber = value.ValueNumber,
             ValueBoolean = value.ValueBoolean,

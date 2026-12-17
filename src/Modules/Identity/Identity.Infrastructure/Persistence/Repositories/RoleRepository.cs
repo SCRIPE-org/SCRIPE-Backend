@@ -191,4 +191,18 @@ public partial class RoleRepository : Repository<Role, Guid>, IRoleRepository
 
         return await query.CountAsync(ct);
     }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<Guid>> GetIdsByTenantIgnoringFiltersAsync(
+        Guid tenantId,
+        CancellationToken ct = default
+    )
+    {
+        return await DbSet
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(r => r.TenantId == tenantId && !r.IsDeleted)
+            .Select(r => r.Id)
+            .ToListAsync(ct);
+    }
 }

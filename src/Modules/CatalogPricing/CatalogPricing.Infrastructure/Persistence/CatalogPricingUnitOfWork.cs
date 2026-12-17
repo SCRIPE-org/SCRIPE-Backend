@@ -1,5 +1,6 @@
 using CatalogPricing.Application.Abstractions;
 using Core.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
 
 namespace CatalogPricing.Infrastructure.Persistence;
 
@@ -11,4 +12,11 @@ public sealed class CatalogPricingUnitOfWork : UnitOfWork, ICatalogPricingUnitOf
 {
     public CatalogPricingUnitOfWork(CatalogPricingDbContext context)
         : base(context) { }
+
+    /// <inheritdoc />
+    public bool IsConcurrencyConflict(Exception exception) =>
+        exception is DbUpdateConcurrencyException;
+
+    /// <inheritdoc />
+    public bool IsWriteConflict(Exception exception) => exception is DbUpdateException;
 }

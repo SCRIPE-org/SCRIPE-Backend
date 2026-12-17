@@ -97,6 +97,11 @@ public sealed partial class ConvertLeadToOpportunityCommandHandler
         }
 
         lead.Convert(opportunityId, lead.AccountId, lead.ConvertedContactId);
+        await CRM.Application.Common.CrmLeadPipelineStageSyncHelper.TrySynchronizeFromPipelineAsync(
+            lead,
+            _pipelineRepository,
+            ct
+        );
 
         await _opportunityRepository.AddAsync(opportunity, ct);
         _opportunityRepository.AddStageHistory(history);

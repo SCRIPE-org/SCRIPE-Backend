@@ -150,5 +150,8 @@ graph LR
     CI --> DBA[DBA reviews script]
     DBA --> BACKUP[Backup production DB]
     BACKUP --> APPLY[Apply during maintenance window]
-    APPLY --> HEALTH[Verify health checks]
+    APPLY --> SEED["Run scripe db seed -m Identity (required backfill/normalization)"]
+    SEED --> HEALTH[Verify health checks]
 ```
+
+> **Pre-Migrated Upgrades (`SeedDatabase:Enabled=false`):** Always execute the Identity core seeder (`scripe db seed -m Identity` or `dotnet API.dll --seed --seed-module=Identity` using a credential permitted to run Identity trigger/backfill/role seeding rather than a read/DML-restricted web runtime identity) after applying schema migrations and before shifting traffic so `IdentityTenantBackfillSeeder` backfills missing `TenantSettings`/`Tenant` `RowVersion` tokens and built-in `LoginTheme` JSON invariants.

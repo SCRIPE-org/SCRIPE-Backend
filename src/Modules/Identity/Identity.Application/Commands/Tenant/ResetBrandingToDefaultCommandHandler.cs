@@ -69,8 +69,16 @@ public sealed class ResetBrandingToDefaultCommandHandler
 
     private async Task<Result> HandleSystemReset(ResetType type, CancellationToken ct)
     {
-        var sys = await _customizationRepo.GetSystemSettingsAsync(ct)
+        var sys =
+            await _customizationRepo.GetSystemSettingsAsync(ct)
             ?? new Identity.Domain.Entities.SystemSettings { Id = Guid.NewGuid() };
+
+        var previousSystemDrafts = SettingsAuditSnapshotHelper.BuildDraftBrandingSnapshot(
+            scope: "system",
+            draftBrandingJson: sys.DraftBrandingJson,
+            draftDashboardThemeJson: sys.DraftDashboardThemeJson,
+            includeDashboardThemeField: true
+        );
 
         switch (type)
         {
@@ -98,6 +106,28 @@ public sealed class ResetBrandingToDefaultCommandHandler
         }
 
         await _customizationRepo.UpsertSystemSettingsAsync(sys, ct);
+        if (_currentUser.Id is { } adminId && adminId != Guid.Empty)
+        {
+            await _customizationRepo.AddAuditLogAsync(
+                new Identity.Domain.Entities.SettingsAuditLog
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = null,
+                    ChangedByAdminId = adminId,
+                    ChangeType = $"system_reset-{type.ToString().ToLowerInvariant()}",
+                    PreviousValueJson = previousSystemDrafts,
+                    NewValueJson = SettingsAuditSnapshotHelper.BuildDraftBrandingSnapshot(
+                        scope: "system",
+                        draftBrandingJson: sys.DraftBrandingJson,
+                        draftDashboardThemeJson: sys.DraftDashboardThemeJson,
+                        includeDashboardThemeField: true
+                    ),
+                    VersionNumber = sys.SettingsVersion,
+                    ChangedAt = DateTime.UtcNow,
+                },
+                ct
+            );
+        }
         await _unitOfWork.SaveChangesAsync(ct);
         return Result.Success();
     }
@@ -113,6 +143,15 @@ public sealed class ResetBrandingToDefaultCommandHandler
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
 
         var settings = tenant.Settings;
+
+        var previousTenantDrafts = SettingsAuditSnapshotHelper.BuildDraftBrandingSnapshot(
+            scope: "tenant",
+            draftBrandingJson: settings.DraftBrandingJson,
+            draftAuthPagesBrandingJson: settings.DraftAuthPagesBrandingJson,
+            draftDashboardThemeJson: settings.DraftDashboardThemeJson,
+            includeAuthPagesField: true,
+            includeDashboardThemeField: true
+        );
 
         switch (type)
         {
@@ -151,8 +190,15 @@ public sealed class ResetBrandingToDefaultCommandHandler
                 TenantId = tenantId,
                 ChangedByAdminId = _currentUser.Id!.Value,
                 ChangeType = $"reset-{type.ToString().ToLower()}",
-                PreviousValueJson = null,
-                NewValueJson = settings.DraftBrandingJson,
+                PreviousValueJson = previousTenantDrafts,
+                NewValueJson = SettingsAuditSnapshotHelper.BuildDraftBrandingSnapshot(
+                    scope: "tenant",
+                    draftBrandingJson: settings.DraftBrandingJson,
+                    draftAuthPagesBrandingJson: settings.DraftAuthPagesBrandingJson,
+                    draftDashboardThemeJson: settings.DraftDashboardThemeJson,
+                    includeAuthPagesField: true,
+                    includeDashboardThemeField: true
+                ),
                 VersionNumber = settings.SettingsVersion,
                 ChangedAt = DateTime.UtcNow,
             },

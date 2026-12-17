@@ -36,7 +36,7 @@ public partial class IdentityDevDataSeeder
             oauth_apps.update oauth_apps.view permissions.view recycle_bin.restore
             recycle_bin.view roles.clone roles.create roles.delete roles.manage_permissions
             roles.update roles.view security.manage_settings security.view sites.view
-            teams.view tenant_settings.update tenant_settings.view tenants.drill_down
+            teams.view tenant_security_policy.update tenant_settings.update tenant_settings.view tenants.drill_down
             tenants.manage_quotas tenants.manage_settings tenants.update tenants.view
             tenants.view_admins tenants.view_details tenants.view_roles
             tenants.view_subTenants user_groups.create user_groups.delete user_groups.update

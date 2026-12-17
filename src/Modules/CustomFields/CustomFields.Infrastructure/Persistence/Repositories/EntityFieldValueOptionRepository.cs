@@ -57,4 +57,26 @@ public class EntityFieldValueOptionRepository
                 g => (IReadOnlyList<Guid>)g.Select(r => r.FieldOptionId).ToList()
             );
     }
+
+    public async Task<IReadOnlyList<Entity>> GetByEntityFieldValueIdsIgnoringTenantAsync(
+        IReadOnlyCollection<Guid> entityFieldValueIds,
+        CancellationToken ct = default
+    )
+    {
+        if (entityFieldValueIds.Count == 0)
+        {
+            return Array.Empty<Entity>();
+        }
+
+        var results = new List<Entity>();
+        foreach (var parentChunk in entityFieldValueIds.Chunk(500))
+        {
+            var chunkChildren = await AsNoTrackingIgnoreFilters()
+                .Where(o => !o.IsDeleted && parentChunk.Contains(o.EntityFieldValueId))
+                .ToListAsync(ct);
+            results.AddRange(chunkChildren);
+        }
+
+        return results;
+    }
 }

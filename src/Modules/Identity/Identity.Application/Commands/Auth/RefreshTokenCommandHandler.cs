@@ -251,17 +251,11 @@ public sealed partial class RefreshTokenCommandHandler
 
         if (!rotationSucceeded)
         {
-            // Re-read the authoritative row: a failed CAS also means the token may simply have
-            // expired between the initial check and the conditional update. Only a token already
-            // replaced by a successful rotation is treated as reuse.
-            var latestToken = await _refreshTokenRepository.GetByTokenAsync(
+            return await ReconcileCasFailureErrorAsync(
                 request.RefreshToken,
+                Error.Unauthorized(ErrorCodes.SessionRevoked, _l["session.revoked"]),
                 ct
             );
-            if (latestToken?.ReplacedByToken != null)
-                await RevokeAccountSessionsAsync(latestToken, ct);
-
-            return Error.Unauthorized(ErrorCodes.SessionRevoked, _l["session.revoked"]);
         }
 
         var expiryMinutes = _jwtService.ExpiryMinutes > 0 ? _jwtService.ExpiryMinutes : 30;

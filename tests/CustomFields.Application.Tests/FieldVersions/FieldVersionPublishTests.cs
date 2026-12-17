@@ -100,6 +100,16 @@ public class FieldVersionPublishTests
         public void Dispose() { }
 
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+
+        public bool IsUniqueConstraintViolation(Exception exception) =>
+            new CustomFields.Infrastructure.Persistence.CustomFieldsUnitOfWork(
+                db
+            ).IsUniqueConstraintViolation(exception);
+
+        public bool IsConcurrencyConflict(Exception exception) =>
+            new CustomFields.Infrastructure.Persistence.CustomFieldsUnitOfWork(
+                db
+            ).IsConcurrencyConflict(exception);
     }
 
     private CreateFieldVersionDraftCommandHandler Draft()

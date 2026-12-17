@@ -148,14 +148,13 @@ public sealed partial class ResolveTenantByDomainQueryHandler
         // Fetch system defaults for inheritance — tenants without custom branding
         // inherit platform-wide defaults set by the system admin.
         var sys = await _customizationRepo.GetSystemSettingsAsync(ct);
+        var isSafeMode = settings?.IsSafeMode == true;
 
         // Resolve auth page branding with deep-merge logic
-        string? resolvedLoginBrandingJson =
-            settings?.IsSafeMode == true
-                ? null
-                : (settings?.LoginBrandingJson ?? sys?.LoginBrandingJson);
-        string? authPagesBrandingJson =
-            settings?.IsSafeMode == true ? null : settings?.AuthPagesBrandingJson;
+        string? resolvedLoginBrandingJson = isSafeMode
+            ? null
+            : (settings?.LoginBrandingJson ?? sys?.LoginBrandingJson);
+        string? authPagesBrandingJson = isSafeMode ? null : settings?.AuthPagesBrandingJson;
 
         // If a specific page is requested AND auth pages branding exists,
         // deep-merge page overrides into login branding (server-side resolution)
@@ -178,27 +177,42 @@ public sealed partial class ResolveTenantByDomainQueryHandler
         return new PublicTenantBrandingDto(
             TenantId: _idEncryption.Encrypt(tenant.Id),
             Name: tenant.Name,
-            CompanyName: settings?.CompanyName ?? sys?.DefaultCompanyName,
-            LogoUrl: settings?.LogoUrl ?? sys?.DefaultLogoUrl,
-            FaviconUrl: settings?.FaviconUrl ?? sys?.DefaultFaviconUrl,
-            PrimaryColor: settings?.PrimaryColor ?? sys?.DefaultPrimaryColor,
-            SecondaryColor: settings?.SecondaryColor ?? sys?.DefaultSecondaryColor,
-            LoginHeadline: settings?.LoginHeadline ?? sys?.DefaultLoginHeadline,
-            LoginSubtitle: settings?.LoginSubtitle ?? sys?.DefaultLoginSubtitle,
+            CompanyName: isSafeMode
+                ? sys?.DefaultCompanyName
+                : (settings?.CompanyName ?? sys?.DefaultCompanyName),
+            LogoUrl: isSafeMode ? sys?.DefaultLogoUrl : (settings?.LogoUrl ?? sys?.DefaultLogoUrl),
+            FaviconUrl: isSafeMode
+                ? sys?.DefaultFaviconUrl
+                : (settings?.FaviconUrl ?? sys?.DefaultFaviconUrl),
+            PrimaryColor: isSafeMode
+                ? sys?.DefaultPrimaryColor
+                : (settings?.PrimaryColor ?? sys?.DefaultPrimaryColor),
+            SecondaryColor: isSafeMode
+                ? sys?.DefaultSecondaryColor
+                : (settings?.SecondaryColor ?? sys?.DefaultSecondaryColor),
+            LoginHeadline: isSafeMode
+                ? sys?.DefaultLoginHeadline
+                : (settings?.LoginHeadline ?? sys?.DefaultLoginHeadline),
+            LoginSubtitle: isSafeMode
+                ? sys?.DefaultLoginSubtitle
+                : (settings?.LoginSubtitle ?? sys?.DefaultLoginSubtitle),
             IdentityProviderMode: settings?.IdentityProviderMode ?? "inherit",
             LoginBrandingJson: resolvedLoginBrandingJson,
-            LoginTextOverridesJson: settings?.IsSafeMode == true
+            LoginTextOverridesJson: isSafeMode ? null : settings?.LoginTextOverridesJson,
+            CustomFeaturesJson: isSafeMode ? null : settings?.CustomFeaturesJson,
+            SlotConfigJson: isSafeMode ? null : (settings?.SlotConfigJson ?? sys?.SlotConfigJson),
+            DashboardThemeJson: isSafeMode
                 ? null
-                : settings?.LoginTextOverridesJson,
-            CustomFeaturesJson: settings?.IsSafeMode == true ? null : settings?.CustomFeaturesJson,
-            SlotConfigJson: settings?.IsSafeMode == true
-                ? null
-                : (settings?.SlotConfigJson ?? sys?.SlotConfigJson),
-            DashboardThemeJson: settings?.DashboardThemeJson ?? sys?.DashboardThemeJson,
+                : (settings?.DashboardThemeJson ?? sys?.DashboardThemeJson),
             AuthPagesBrandingJson: authPagesBrandingJson,
-            TermsOfServiceUrl: settings?.TermsOfServiceUrl ?? sys?.DefaultTermsOfServiceUrl,
-            PrivacyPolicyUrl: settings?.PrivacyPolicyUrl ?? sys?.DefaultPrivacyPolicyUrl,
-            IsSafeMode: settings?.IsSafeMode ?? false,
+            TermsOfServiceUrl: isSafeMode
+                ? sys?.DefaultTermsOfServiceUrl
+                : (settings?.TermsOfServiceUrl ?? sys?.DefaultTermsOfServiceUrl),
+            PrivacyPolicyUrl: isSafeMode
+                ? sys?.DefaultPrivacyPolicyUrl
+                : (settings?.PrivacyPolicyUrl ?? sys?.DefaultPrivacyPolicyUrl),
+            IsSafeMode: isSafeMode,
+            DraftBrandingJson: null,
             Status: status,
             StatusReason: statusReason,
             PasswordPolicy: passwordPolicy,

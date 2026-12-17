@@ -5,7 +5,6 @@ using Core.Application.Localization;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.Commands.EditionCategories.DeleteEditionCategory;
 using Entitlements.Domain.Interfaces;
-using Microsoft.EntityFrameworkCore;
 
 namespace Entitlements.Application.Commands.EditionCategories.DeleteEditionCategory;
 
@@ -62,9 +61,7 @@ public sealed class DeleteEditionCategoryCommandHandler
             );
         }
 
-        var hasEditions = await _editionRepository
-            .AsNoTracking()
-            .AnyAsync(e => e.EditionCategoryId == id && !e.IsDeleted, ct);
+        var hasEditions = await _editionRepository.AnyByCategoryIdAsync(id, ct);
         if (hasEditions)
         {
             return Error.Validation(

@@ -91,28 +91,58 @@ public sealed class PublishTenantBrandingCommandHandler
             return Error.Validation(ErrorCodes.ValidationFailed, _l["tenant.noDraftToPublish"]);
 
         // Snapshot previous state for audit (before the change)
-        var previousBranding = settings.LoginBrandingJson;
+        var previousBrandingSnapshot = SettingsAuditSnapshotHelper.BuildPublishedBrandingSnapshot(
+            scope: "tenant",
+            loginBrandingJson: settings.LoginBrandingJson,
+            authPagesBrandingJson: settings.AuthPagesBrandingJson,
+            dashboardThemeJson: settings.DashboardThemeJson,
+            includeAuthPagesField: true,
+            includeDashboardThemeField: true
+        );
 
-        // Publish: draft → live
-        settings.LoginBrandingJson = settings.DraftBrandingJson;
+        // Validate & re-sanitize draft branding before promoting draft -> live (F-SEC-002).
+        var normalizedDraftBranding = Validation.BrandingJsonSanitizer.StripEmptyLegacyCustomCss(
+            settings.DraftBrandingJson
+        );
+        if (
+            Validation.BrandingJsonSanitizer.ValidateAndApplyObjectJson(
+                normalizedDraftBranding,
+                nameof(settings.DraftBrandingJson),
+                20000,
+                v => settings.LoginBrandingJson = v
+            ) is
+            { } draftBrandingErr
+        )
+            return draftBrandingErr;
         settings.DraftBrandingJson = null;
+
         // Multi-page branding: draft auth pages → live auth pages
         if (settings.DraftAuthPagesBrandingJson != null)
         {
-            settings.AuthPagesBrandingJson = settings.DraftAuthPagesBrandingJson;
+            if (
+                Validation.BrandingJsonSanitizer.ValidateAndApplyObjectJson(
+                    settings.DraftAuthPagesBrandingJson,
+                    nameof(settings.DraftAuthPagesBrandingJson),
+                    15000,
+                    v => settings.AuthPagesBrandingJson = v
+                ) is
+                { } draftAuthErr
+            )
+                return draftAuthErr;
             settings.DraftAuthPagesBrandingJson = null;
         }
         // Dashboard theme: draft → live (Gap #5 — draft/live separation)
         if (settings.DraftDashboardThemeJson != null)
         {
-            // Re-sanitise at the boundary rather than trusting the stored draft.
-            // The write paths now sanitise too, but drafts persisted before that
-            // fix are still in the database, and this is the only place they can
-            // become live values — so this gate is what actually contains them.
-            settings.DashboardThemeJson = DashboardThemeJsonValidator.ValidateAndSanitize(
-                settings.DraftDashboardThemeJson,
-                out _
-            );
+            if (
+                Validation.BrandingJsonSanitizer.ValidateAndApplyThemeJson(
+                    settings.DraftDashboardThemeJson,
+                    nameof(settings.DraftDashboardThemeJson),
+                    v => settings.DashboardThemeJson = v
+                ) is
+                { } draftThemeErr
+            )
+                return draftThemeErr;
             settings.DraftDashboardThemeJson = null;
         }
         settings.SettingsVersion++;
@@ -125,15 +155,21 @@ public sealed class PublishTenantBrandingCommandHandler
                 TenantId = tenantId.Value,
                 ChangedByAdminId = _currentUser.Id!.Value,
                 ChangeType = "publish",
-                PreviousValueJson = previousBranding,
-                NewValueJson = settings.LoginBrandingJson,
+                PreviousValueJson = previousBrandingSnapshot,
+                NewValueJson = SettingsAuditSnapshotHelper.BuildPublishedBrandingSnapshot(
+                    scope: "tenant",
+                    loginBrandingJson: settings.LoginBrandingJson,
+                    authPagesBrandingJson: settings.AuthPagesBrandingJson,
+                    dashboardThemeJson: settings.DashboardThemeJson,
+                    includeAuthPagesField: true,
+                    includeDashboardThemeField: true
+                ),
                 VersionNumber = settings.SettingsVersion,
                 ChangedAt = DateTime.UtcNow,
             },
             ct
         );
 
-        _tenantRepository.Update(tenant);
         await _unitOfWork.SaveChangesAsync(ct);
 
         return Result.Success();
@@ -167,19 +203,40 @@ public sealed class PublishTenantBrandingCommandHandler
             return Error.Validation(ErrorCodes.ValidationFailed, _l["tenant.noDraftToPublish"]);
 
         // Snapshot previous state for audit
-        var previousBranding = sys.LoginBrandingJson;
+        var previousBrandingSnapshot = SettingsAuditSnapshotHelper.BuildPublishedBrandingSnapshot(
+            scope: "system",
+            loginBrandingJson: sys.LoginBrandingJson,
+            dashboardThemeJson: sys.DashboardThemeJson,
+            includeDashboardThemeField: true
+        );
 
-        // Publish: draft → live
-        sys.LoginBrandingJson = sys.DraftBrandingJson;
+        // Publish: draft → live (re-sanitize at publish boundary)
+        var normalizedSysDraft = Validation.BrandingJsonSanitizer.StripEmptyLegacyCustomCss(
+            sys.DraftBrandingJson
+        );
+        if (
+            Validation.BrandingJsonSanitizer.ValidateAndApplyObjectJson(
+                normalizedSysDraft,
+                nameof(sys.DraftBrandingJson),
+                20000,
+                v => sys.LoginBrandingJson = v
+            ) is
+            { } sysBrandingErr
+        )
+            return sysBrandingErr;
         sys.DraftBrandingJson = null;
         // Dashboard theme: draft → live (Gap #5)
         if (sys.DraftDashboardThemeJson != null)
         {
-            // Re-sanitised for the same reason as the tenant branch above.
-            sys.DashboardThemeJson = DashboardThemeJsonValidator.ValidateAndSanitize(
-                sys.DraftDashboardThemeJson,
-                out _
-            );
+            if (
+                Validation.BrandingJsonSanitizer.ValidateAndApplyThemeJson(
+                    sys.DraftDashboardThemeJson,
+                    nameof(sys.DraftDashboardThemeJson),
+                    v => sys.DashboardThemeJson = v
+                ) is
+                { } sysThemeErr
+            )
+                return sysThemeErr;
             sys.DraftDashboardThemeJson = null;
         }
         sys.SettingsVersion++;
@@ -192,8 +249,13 @@ public sealed class PublishTenantBrandingCommandHandler
                 TenantId = null, // System-level publish — no tenant
                 ChangedByAdminId = _currentUser.Id!.Value,
                 ChangeType = "system_publish",
-                PreviousValueJson = previousBranding,
-                NewValueJson = sys.LoginBrandingJson,
+                PreviousValueJson = previousBrandingSnapshot,
+                NewValueJson = SettingsAuditSnapshotHelper.BuildPublishedBrandingSnapshot(
+                    scope: "system",
+                    loginBrandingJson: sys.LoginBrandingJson,
+                    dashboardThemeJson: sys.DashboardThemeJson,
+                    includeDashboardThemeField: true
+                ),
                 VersionNumber = sys.SettingsVersion,
                 ChangedAt = DateTime.UtcNow,
             },

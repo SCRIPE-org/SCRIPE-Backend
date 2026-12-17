@@ -4,7 +4,6 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Entitlements.Application.DTOs.Onboarding;
 using Entitlements.Domain.Interfaces;
-using Microsoft.EntityFrameworkCore;
 
 namespace Entitlements.Application.Queries.Onboarding.Rules.GetRecommendationRules;
 
@@ -45,33 +44,14 @@ public sealed class GetRecommendationRulesQueryHandler
             categoryId = g;
         }
 
-        var query = _rulesRepo.AsNoTracking().Where(r => !r.IsDeleted);
-
-        // Apply optional filters
-        if (categoryId.HasValue)
-            query = query.Where(r => r.EditionCategoryId == categoryId);
-
-        if (request.IsSystem.HasValue)
-            query = query.Where(r => r.IsSystem == request.IsSystem.Value);
-
-        if (!string.IsNullOrWhiteSpace(request.Search))
-        {
-            var search = $"%{request.Search}%";
-            query = query.Where(r =>
-                EF.Functions.Like(r.Name, search)
-                || EF.Functions.Like(r.ReasonEn, search)
-                || EF.Functions.Like(r.ReasonAr, search)
-            );
-        }
-
-        var totalCount = await query.CountAsync(ct);
-
-        var items = await query
-            .OrderBy(r => r.Priority)
-            .ThenBy(r => r.Name)
-            .Skip((request.Page - 1) * request.PageSize)
-            .Take(request.PageSize)
-            .ToListAsync(ct);
+        var (items, totalCount) = await _rulesRepo.GetAdminPagedAsync(
+            request.Page,
+            request.PageSize,
+            request.Search,
+            categoryId,
+            request.IsSystem,
+            ct
+        );
 
         var dtos = items
             .Select(r => new AdminRecommendationRuleListResponse(

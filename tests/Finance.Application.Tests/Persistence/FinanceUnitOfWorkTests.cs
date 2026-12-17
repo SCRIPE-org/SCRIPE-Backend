@@ -86,6 +86,30 @@ public sealed class FinanceUnitOfWorkTests
         context.ChangeTracker.Entries().Should().BeEmpty();
     }
 
+    [Fact]
+    public void IsConcurrencyConflict_And_IsUniqueConstraintViolation_HandleNonEfExceptionsSafely()
+    {
+        var options = new DbContextOptionsBuilder<TestFinanceDbContext>()
+            .UseNpgsql("Host=localhost;Database=unused;Username=unused;Password=unused")
+            .Options;
+        using var context = new TestFinanceDbContext(options);
+        var unitOfWork = new FinanceUnitOfWork(context);
+
+        unitOfWork
+            .IsConcurrencyConflict(new DbUpdateConcurrencyException("stale"))
+            .Should()
+            .BeTrue();
+        unitOfWork.IsConcurrencyConflict(new DbUpdateException("other")).Should().BeFalse();
+        unitOfWork.IsConcurrencyConflict(new InvalidOperationException("other")).Should().BeFalse();
+        unitOfWork
+            .IsUniqueConstraintViolation(
+                new InvalidOperationException("non-ef"),
+                FinanceUniqueConstraint.RecordedPaymentIdempotencyKey
+            )
+            .Should()
+            .BeFalse();
+    }
+
     private sealed class TestFinanceDbContext(DbContextOptions options)
         : FinanceDbContext(options, new DatabaseOptions());
 }

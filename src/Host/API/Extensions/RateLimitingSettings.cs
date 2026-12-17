@@ -56,6 +56,16 @@ public class RateLimitingSettings
     /// <summary>Token refresh / logout limit: max requests per minute per IP.</summary>
     public int TokenRefreshLimit { get; set; } = 20;
 
+    /// <summary>
+    /// Token refresh per-token-hash burst limit per minute per IP (applied to cookie and body refresh calls).
+    /// </summary>
+    public int TokenRefreshPerTokenLimit { get; set; } = 10;
+
+    /// <summary>
+    /// NAT-safe aggregate token refresh limit per minute per client IP (prevents false 429s under shared NAT).
+    /// </summary>
+    public int TokenRefreshNatLimit { get; set; } = 120;
+
     /// <summary>Public pre-auth discovery limit: max branding/OIDC-provider lookups per minute per IP.</summary>
     public int PublicDiscoveryLimit { get; set; } = 60;
 

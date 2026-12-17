@@ -1,4 +1,5 @@
 using Core.Application.Abstractions;
+using Core.Application.Caching;
 using Core.Application.RowLevelSecurity;
 using Core.Domain.Abstractions;
 using Core.Domain.RowLevelSecurity;
@@ -22,6 +23,7 @@ public sealed class TenantPermissionManager : ITenantPermissionManager
     private readonly ILogger<TenantPermissionManager> _logger;
     private readonly Core.Application.Abstractions.IPermissionCatalogCache? _permissionCatalog;
     private readonly IRlsElevationScope? _rlsElevation;
+    private readonly ICacheService? _cacheService;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="TenantPermissionManager"/> class.
@@ -33,7 +35,8 @@ public sealed class TenantPermissionManager : ITenantPermissionManager
         IUnitOfWork unitOfWork,
         ILogger<TenantPermissionManager> logger,
         Core.Application.Abstractions.IPermissionCatalogCache? permissionCatalog = null,
-        IRlsElevationScope? rlsElevation = null
+        IRlsElevationScope? rlsElevation = null,
+        ICacheService? cacheService = null
     )
     {
         _tenantPermRepo = tenantPermRepo;
@@ -43,6 +46,7 @@ public sealed class TenantPermissionManager : ITenantPermissionManager
         _logger = logger;
         _permissionCatalog = permissionCatalog;
         _rlsElevation = rlsElevation;
+        _cacheService = cacheService;
     }
 
     private IDisposable BeginPermissionSyncScope(string operation) =>
@@ -267,5 +271,18 @@ public sealed class TenantPermissionManager : ITenantPermissionManager
             await _tenantPermRepo.HardDeletePermissionsFromTenantsAsync([tenantId], toRemove, ct);
 
         await _unitOfWork.SaveChangesAsync(ct);
+
+        if (_cacheService is not null && (toAdd.Count > 0 || toRemove.Count > 0))
+        {
+            await Persistence.Repositories.AdminRepository.EvictTenantEntitlementsAsync(
+                _cacheService,
+                tenantId,
+                ct
+            );
+            await _cacheService.RemoveByPrefixAsync(
+                TenantCacheScope.BuildScopedPrefix(tenantId, "Permissions:"),
+                ct
+            );
+        }
     }
 }

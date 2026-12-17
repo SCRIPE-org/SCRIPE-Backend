@@ -132,8 +132,20 @@ public sealed partial class UserAuthController : ControllerBase
     [EnableRateLimiting("token-refresh")]
     [ProducesResponseType(typeof(TokenResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status429TooManyRequests)]
     public async Task<IActionResult> RefreshToken([FromBody] RefreshTokenRequest request)
     {
+        if (
+            await RefreshTokenRateLimitHelper.TryEnforceBodyRefreshBurstLimitAsync(
+                HttpContext,
+                request.RefreshToken
+            ) is
+            { } rateLimited
+        )
+        {
+            return rateLimited;
+        }
+
         var command = new RefreshTokenCommand(
             request.RefreshToken,
             Request.Headers.UserAgent.ToString(),
@@ -165,8 +177,8 @@ public sealed partial class UserAuthController : ControllerBase
 
         if (HttpContext is not null && Response is not null)
         {
-            var requestedLogoutScope =
-                request?.LogoutScope ?? Request?.Query["logoutScope"].FirstOrDefault();
+            var requestedLogoutScope = request?.LogoutScope
+                ?? Request?.Query["logoutScope"].FirstOrDefault();
             var clearOidcSession = AuthLogoutScopeHelper.ShouldClearOidcSession(
                 requestedLogoutScope,
                 _federationOptions
@@ -182,8 +194,8 @@ public sealed partial class UserAuthController : ControllerBase
                 Microsoft.Extensions.Hosting.Environments.Development,
                 StringComparison.OrdinalIgnoreCase
             );
-            var refreshCookieName =
-                _brandingOptions?.Value?.RefreshTokenCookie ?? "scr_refresh_token";
+            var refreshCookieName = _brandingOptions?.Value?.RefreshTokenCookie
+                ?? "scr_refresh_token";
             var oidcCookieName = _brandingOptions?.Value?.OidcSessionCookie ?? "scr.oidc.session";
             Core.Infrastructure.Security.AuthCookiePolicy.ClearSessionCookies(
                 Response,

@@ -20,5 +20,5 @@ public sealed record SwitchTenantContextCommand(string TargetTenantId)
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 
     /// <summary>Gets the cache key prefixes invalidated when the tenant context is switched.</summary>
-    public string[] CachePrefixesToInvalidate => ["AuthorizedNavigation:", "Admin:", "Tenant:"];
+    public string[] CachePrefixesToInvalidate => ["AuthorizedNavigation:"];
 }

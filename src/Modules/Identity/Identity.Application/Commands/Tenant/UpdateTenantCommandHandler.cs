@@ -1,5 +1,6 @@
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
+using Core.Application.Caching;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Abstractions;
@@ -23,6 +24,7 @@ public sealed class UpdateTenantCommandHandler : IRequestHandler<UpdateTenantCom
     private readonly ITenantGuardianService? _guardianService;
     private readonly IStaticNavigationCatalogInvalidator? _catalogInvalidator;
     private readonly IVerifiedOriginEvaluator? _verifiedOriginEvaluator;
+    private readonly ICacheService? _cacheService;
 
     /// <summary>
     /// Initializes a new instance of <see cref="UpdateTenantCommandHandler"/>.
@@ -37,6 +39,7 @@ public sealed class UpdateTenantCommandHandler : IRequestHandler<UpdateTenantCom
     /// <param name="guardianService">Optional guardian policy service protecting internal tenants.</param>
     /// <param name="catalogInvalidator">Optional static catalog invalidator for tenant activity/hierarchy caches.</param>
     /// <param name="verifiedOriginEvaluator">Optional custom-domain origin evaluator evicted on tenant activity changes.</param>
+    /// <param name="cacheService">Optional cache service for tenant-scoped eviction across platform-admin invocations.</param>
     public UpdateTenantCommandHandler(
         ITenantRepository tenantRepository,
         IIdEncryptionService idEncryption,
@@ -47,7 +50,8 @@ public sealed class UpdateTenantCommandHandler : IRequestHandler<UpdateTenantCom
         ILocalizer localizer,
         ITenantGuardianService? guardianService = null,
         IStaticNavigationCatalogInvalidator? catalogInvalidator = null,
-        IVerifiedOriginEvaluator? verifiedOriginEvaluator = null
+        IVerifiedOriginEvaluator? verifiedOriginEvaluator = null,
+        ICacheService? cacheService = null
     )
     {
         _tenantRepository = tenantRepository;
@@ -60,6 +64,7 @@ public sealed class UpdateTenantCommandHandler : IRequestHandler<UpdateTenantCom
         _guardianService = guardianService;
         _catalogInvalidator = catalogInvalidator;
         _verifiedOriginEvaluator = verifiedOriginEvaluator;
+        _cacheService = cacheService;
     }
 
     /// <summary>
@@ -212,6 +217,41 @@ public sealed class UpdateTenantCommandHandler : IRequestHandler<UpdateTenantCom
         if (wasActive && !request.IsActive)
         {
             _permissionCache.InvalidateAll();
+        }
+
+        if (_cacheService is not null)
+        {
+            await CacheGenerationFence.BumpGenerationAsync(
+                _cacheService,
+                CacheGenerationFence.BuildTenantSettingsGenerationKey(tenant.Id),
+                ct: ct
+            );
+            await _cacheService.RemoveByPrefixAsync(
+                TenantCacheScope.BuildScopedPrefix(tenant.Id, "Tenant:"),
+                ct
+            );
+            await _cacheService.RemoveByPrefixAsync(
+                TenantCacheScope.BuildScopedPrefix(tenant.Id, "TenantSettings:"),
+                ct
+            );
+
+            var descendantIds = await _tenantRepository.GetDescendantIdsAsync(tenant.Id, ct) ?? [];
+            foreach (var descendantId in descendantIds.Distinct())
+            {
+                await CacheGenerationFence.BumpGenerationAsync(
+                    _cacheService,
+                    CacheGenerationFence.BuildTenantSettingsGenerationKey(descendantId),
+                    ct: ct
+                );
+                await _cacheService.RemoveByPrefixAsync(
+                    TenantCacheScope.BuildScopedPrefix(descendantId, "Tenant:"),
+                    ct
+                );
+                await _cacheService.RemoveByPrefixAsync(
+                    TenantCacheScope.BuildScopedPrefix(descendantId, "TenantSettings:"),
+                    ct
+                );
+            }
         }
 
         return Result.Success();

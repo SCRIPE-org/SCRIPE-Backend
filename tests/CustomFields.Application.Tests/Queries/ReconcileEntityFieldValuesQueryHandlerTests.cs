@@ -2,8 +2,9 @@ using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Core.Domain.RowLevelSecurity;
+using Core.Infrastructure.RowLevelSecurity;
 using CustomFields.Application.Queries;
-using CustomFields.Application.Tests.Commands;
 using CustomFields.Application.ValueTypes;
 using CustomFields.Domain.Entities;
 using CustomFields.Domain.Enums;
@@ -18,10 +19,9 @@ namespace CustomFields.Application.Tests.Queries;
 /// spec §8, ruling D15). This handler has no IServiceScopeFactory / per-row DI
 /// scope machinery (unlike the backfill command handler in the same wave), so
 /// setup here is a plain four-repository substitute with no ServiceCollection
-/// plumbing. Reuses the TestAsyncEnumerable/TestAsyncQueryProvider/TestAsyncEnumerator
-/// EF-async-mock helpers already defined in
-/// BackfillEntityFieldValuesCommandHandlerTests.cs (Commands namespace) rather
-/// than duplicating them -- same technique, same assembly.
+/// plumbing. Simulates repository query filtering and ordering via focused
+/// in-memory setup helpers while dedicated SQLite repository tests verify the
+/// EF Core queries themselves.
 /// </summary>
 public sealed class ReconcileEntityFieldValuesQueryHandlerTests
 {
@@ -86,26 +86,108 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
 
         // Safe empty defaults so a test that only cares about one side of the
         // comparison doesn't have to wire up every repository explicitly.
-        _customFieldValues
-            .AsNoTrackingIgnoreFilters()
-            .Returns(new TestAsyncEnumerable<CustomFieldValue>(new List<CustomFieldValue>()));
-        _entityFieldValues
-            .AsNoTrackingIgnoreFilters()
-            .Returns(new TestAsyncEnumerable<EntityFieldValue>(new List<EntityFieldValue>()));
-        _fieldOptions
-            .AsNoTrackingIgnoreFilters()
-            .Returns(new TestAsyncEnumerable<FieldOption>(new List<FieldOption>()));
-        _entityFieldValueOptions
-            .AsNoTrackingIgnoreFilters()
-            .Returns(
-                new TestAsyncEnumerable<EntityFieldValueOption>(new List<EntityFieldValueOption>())
-            );
+        SetupSourceValues(new List<CustomFieldValue>());
+        SetupTargetValues(new List<EntityFieldValue>());
+        SetupFieldOptions(new List<FieldOption>());
+        SetupChildOptions(new List<EntityFieldValueOption>());
         _fieldVersions
             .GetByDefinitionIdsAsync(
                 Arg.Any<IReadOnlyCollection<Guid>>(),
                 Arg.Any<CancellationToken>()
             )
             .Returns(new List<FieldVersion>());
+    }
+
+    private void SetupSourceValues(IReadOnlyList<CustomFieldValue> rows)
+    {
+        _customFieldValues
+            .GetForReconciliationIgnoringTenantAsync(
+                Arg.Any<string?>(),
+                Arg.Any<Guid?>(),
+                Arg.Any<int>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(call =>
+            {
+                var entityTypeKey = call.ArgAt<string?>(0);
+                var tenantId = call.ArgAt<Guid?>(1);
+                var maxRows = call.ArgAt<int>(2);
+                IEnumerable<CustomFieldValue> query = rows.Where(v => !v.IsDeleted);
+                if (entityTypeKey is not null)
+                    query = query.Where(v => v.EntityTypeKey == entityTypeKey);
+                if (tenantId is { } tid)
+                    query = query.Where(v => v.TenantId == tid || v.TenantId == null);
+                return query.OrderBy(v => v.Id).Take(maxRows).ToList();
+            });
+    }
+
+    private void SetupTargetValues(IReadOnlyList<EntityFieldValue> rows)
+    {
+        _entityFieldValues
+            .GetForReconciliationIgnoringTenantAsync(
+                Arg.Any<string?>(),
+                Arg.Any<Guid?>(),
+                Arg.Any<int>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(call =>
+            {
+                var entityTypeKey = call.ArgAt<string?>(0);
+                var tenantId = call.ArgAt<Guid?>(1);
+                var maxRows = call.ArgAt<int>(2);
+                IEnumerable<EntityFieldValue> query = rows.Where(v => !v.IsDeleted);
+                if (entityTypeKey is not null)
+                    query = query.Where(v => v.EntityTypeKey == entityTypeKey);
+                if (tenantId is { } tid)
+                    query = query.Where(v => v.TenantId == tid || v.TenantId == null);
+                return query.OrderBy(v => v.Id).Take(maxRows).ToList();
+            });
+    }
+
+    private void SetupFieldOptions(IReadOnlyList<FieldOption> rows)
+    {
+        _fieldOptions
+            .GetByVersionIdsAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(call =>
+            {
+                var versionIds = call.ArgAt<IReadOnlyCollection<Guid>>(0);
+                return rows.Where(o => !o.IsDeleted && versionIds.Contains(o.FieldVersionId))
+                    .ToList();
+            });
+        _fieldOptions
+            .GetForReconciliationByTenantIgnoringFilterAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<int>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(call =>
+            {
+                var tenantId = call.ArgAt<Guid>(0);
+                var maxRows = call.ArgAt<int>(1);
+                return rows.Where(o =>
+                        !o.IsDeleted && (o.TenantId == tenantId || o.TenantId == null)
+                    )
+                    .OrderBy(o => o.Id)
+                    .Take(maxRows)
+                    .ToList();
+            });
+    }
+
+    private void SetupChildOptions(IReadOnlyList<EntityFieldValueOption> rows)
+    {
+        _entityFieldValueOptions
+            .GetByEntityFieldValueIdsIgnoringTenantAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(call =>
+            {
+                var ids = call.ArgAt<IReadOnlyCollection<Guid>>(0);
+                return rows.Where(o => !o.IsDeleted && ids.Contains(o.EntityFieldValueId)).ToList();
+            });
     }
 
     private static CustomFieldValue SourceValue(
@@ -243,7 +325,14 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.Forbidden);
-        _customFieldValues.DidNotReceive().AsNoTrackingIgnoreFilters();
+        await _customFieldValues
+            .DidNotReceive()
+            .GetForReconciliationIgnoringTenantAsync(
+                Arg.Any<string?>(),
+                Arg.Any<Guid?>(),
+                Arg.Any<int>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -258,12 +347,8 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
         var targets = sources
             .Select(s => TargetValue(s.Id, definitionId, versionId, valueText: s.ValueText))
             .ToList();
-        _customFieldValues
-            .AsNoTrackingIgnoreFilters()
-            .Returns(new TestAsyncEnumerable<CustomFieldValue>(sources));
-        _entityFieldValues
-            .AsNoTrackingIgnoreFilters()
-            .Returns(new TestAsyncEnumerable<EntityFieldValue>(targets));
+        SetupSourceValues(sources);
+        SetupTargetValues(targets);
         _fieldVersions
             .GetByDefinitionIdsAsync(
                 Arg.Any<IReadOnlyCollection<Guid>>(),
@@ -301,12 +386,8 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
             .Take(2)
             .Select(s => TargetValue(s.Id, definitionId, versionId, valueText: s.ValueText))
             .ToList();
-        _customFieldValues
-            .AsNoTrackingIgnoreFilters()
-            .Returns(new TestAsyncEnumerable<CustomFieldValue>(sources));
-        _entityFieldValues
-            .AsNoTrackingIgnoreFilters()
-            .Returns(new TestAsyncEnumerable<EntityFieldValue>(targets));
+        SetupSourceValues(sources);
+        SetupTargetValues(targets);
         _fieldVersions
             .GetByDefinitionIdsAsync(
                 Arg.Any<IReadOnlyCollection<Guid>>(),
@@ -378,20 +459,8 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
         // register as a parity failure for the rest of the dataset.
         var orphanSource = SourceValue(Guid.NewGuid(), orphanDefinitionId, valueText: "no-twin");
 
-        _customFieldValues
-            .AsNoTrackingIgnoreFilters()
-            .Returns(
-                new TestAsyncEnumerable<CustomFieldValue>(
-                    new[] { migratedSource1, migratedSource2, orphanSource }
-                )
-            );
-        _entityFieldValues
-            .AsNoTrackingIgnoreFilters()
-            .Returns(
-                new TestAsyncEnumerable<EntityFieldValue>(
-                    new[] { migratedTarget1, migratedTarget2 }
-                )
-            );
+        SetupSourceValues(new[] { migratedSource1, migratedSource2, orphanSource });
+        SetupTargetValues(new[] { migratedTarget1, migratedTarget2 });
         _fieldVersions
             .GetByDefinitionIdsAsync(
                 Arg.Any<IReadOnlyCollection<Guid>>(),
@@ -449,12 +518,8 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
             valueOptionId: null
         );
 
-        _customFieldValues
-            .AsNoTrackingIgnoreFilters()
-            .Returns(new TestAsyncEnumerable<CustomFieldValue>(new[] { source }));
-        _entityFieldValues
-            .AsNoTrackingIgnoreFilters()
-            .Returns(new TestAsyncEnumerable<EntityFieldValue>(new[] { target }));
+        SetupSourceValues(new[] { source });
+        SetupTargetValues(new[] { target });
         _fieldVersions
             .GetByDefinitionIdsAsync(
                 Arg.Any<IReadOnlyCollection<Guid>>(),
@@ -522,12 +587,8 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
             ),
         };
 
-        _customFieldValues
-            .AsNoTrackingIgnoreFilters()
-            .Returns(new TestAsyncEnumerable<CustomFieldValue>(sources));
-        _entityFieldValues
-            .AsNoTrackingIgnoreFilters()
-            .Returns(new TestAsyncEnumerable<EntityFieldValue>(targets));
+        SetupSourceValues(sources);
+        SetupTargetValues(targets);
         _fieldVersions
             .GetByDefinitionIdsAsync(
                 Arg.Any<IReadOnlyCollection<Guid>>(),
@@ -573,15 +634,9 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
         );
         var option = Option(optionId, versionId, labelEn: "Medium");
 
-        _customFieldValues
-            .AsNoTrackingIgnoreFilters()
-            .Returns(new TestAsyncEnumerable<CustomFieldValue>(new[] { source }));
-        _entityFieldValues
-            .AsNoTrackingIgnoreFilters()
-            .Returns(new TestAsyncEnumerable<EntityFieldValue>(new[] { target }));
-        _fieldOptions
-            .AsNoTrackingIgnoreFilters()
-            .Returns(new TestAsyncEnumerable<FieldOption>(new[] { option }));
+        SetupSourceValues(new[] { source });
+        SetupTargetValues(new[] { target });
+        SetupFieldOptions(new[] { option });
         _fieldVersions
             .GetByDefinitionIdsAsync(
                 Arg.Any<IReadOnlyCollection<Guid>>(),
@@ -637,12 +692,8 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
             TargetValue(dateId, definitionId, dateVersionId),
         };
 
-        _customFieldValues
-            .AsNoTrackingIgnoreFilters()
-            .Returns(new TestAsyncEnumerable<CustomFieldValue>(sources));
-        _entityFieldValues
-            .AsNoTrackingIgnoreFilters()
-            .Returns(new TestAsyncEnumerable<EntityFieldValue>(targets));
+        SetupSourceValues(sources);
+        SetupTargetValues(targets);
         _fieldVersions
             .GetByDefinitionIdsAsync(
                 Arg.Any<IReadOnlyCollection<Guid>>(),
@@ -696,12 +747,8 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
             valueOptionId: null
         );
 
-        _customFieldValues
-            .AsNoTrackingIgnoreFilters()
-            .Returns(new TestAsyncEnumerable<CustomFieldValue>(new[] { source }));
-        _entityFieldValues
-            .AsNoTrackingIgnoreFilters()
-            .Returns(new TestAsyncEnumerable<EntityFieldValue>(new[] { target }));
+        SetupSourceValues(new[] { source });
+        SetupTargetValues(new[] { target });
         _fieldVersions
             .GetByDefinitionIdsAsync(
                 Arg.Any<IReadOnlyCollection<Guid>>(),
@@ -787,16 +834,8 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
             entityTypeKey: "party.person"
         );
 
-        _customFieldValues
-            .AsNoTrackingIgnoreFilters()
-            .Returns(
-                new TestAsyncEnumerable<CustomFieldValue>(new[] { matchingSource, otherSource })
-            );
-        _entityFieldValues
-            .AsNoTrackingIgnoreFilters()
-            .Returns(
-                new TestAsyncEnumerable<EntityFieldValue>(new[] { matchingTarget, otherTarget })
-            );
+        SetupSourceValues(new[] { matchingSource, otherSource });
+        SetupTargetValues(new[] { matchingTarget, otherTarget });
         _fieldVersions
             .GetByDefinitionIdsAsync(
                 Arg.Any<IReadOnlyCollection<Guid>>(),
@@ -832,12 +871,8 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
         var source = SourceValue(sourceId, definitionId, valueText: "old");
         var target = TargetValue(sourceId, definitionId, versionId, valueText: "new");
 
-        _customFieldValues
-            .AsNoTrackingIgnoreFilters()
-            .Returns(new TestAsyncEnumerable<CustomFieldValue>(new[] { source }));
-        _entityFieldValues
-            .AsNoTrackingIgnoreFilters()
-            .Returns(new TestAsyncEnumerable<EntityFieldValue>(new[] { target }));
+        SetupSourceValues(new[] { source });
+        SetupTargetValues(new[] { target });
         _fieldVersions
             .GetByDefinitionIdsAsync(
                 Arg.Any<IReadOnlyCollection<Guid>>(),
@@ -890,12 +925,8 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
             valueTargetEntityId: mediaFileB
         );
 
-        _customFieldValues
-            .AsNoTrackingIgnoreFilters()
-            .Returns(new TestAsyncEnumerable<CustomFieldValue>(new[] { source }));
-        _entityFieldValues
-            .AsNoTrackingIgnoreFilters()
-            .Returns(new TestAsyncEnumerable<EntityFieldValue>(new[] { target }));
+        SetupSourceValues(new[] { source });
+        SetupTargetValues(new[] { target });
         _fieldVersions
             .GetByDefinitionIdsAsync(
                 Arg.Any<IReadOnlyCollection<Guid>>(),
@@ -939,12 +970,8 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
             valueCurrencyCode: "EGP"
         );
 
-        _customFieldValues
-            .AsNoTrackingIgnoreFilters()
-            .Returns(new TestAsyncEnumerable<CustomFieldValue>(new[] { source }));
-        _entityFieldValues
-            .AsNoTrackingIgnoreFilters()
-            .Returns(new TestAsyncEnumerable<EntityFieldValue>(new[] { target }));
+        SetupSourceValues(new[] { source });
+        SetupTargetValues(new[] { target });
         _fieldVersions
             .GetByDefinitionIdsAsync(
                 Arg.Any<IReadOnlyCollection<Guid>>(),
@@ -1013,15 +1040,9 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
         };
         var option = Option(optionId, selectVersionId, labelEn: "Medium");
 
-        _customFieldValues
-            .AsNoTrackingIgnoreFilters()
-            .Returns(new TestAsyncEnumerable<CustomFieldValue>(sources));
-        _entityFieldValues
-            .AsNoTrackingIgnoreFilters()
-            .Returns(new TestAsyncEnumerable<EntityFieldValue>(targets));
-        _fieldOptions
-            .AsNoTrackingIgnoreFilters()
-            .Returns(new TestAsyncEnumerable<FieldOption>(new[] { option }));
+        SetupSourceValues(sources);
+        SetupTargetValues(targets);
+        SetupFieldOptions(new[] { option });
         _fieldVersions
             .GetByDefinitionIdsAsync(
                 Arg.Any<IReadOnlyCollection<Guid>>(),
@@ -1063,7 +1084,14 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.InvalidFormat);
-        _customFieldValues.DidNotReceive().AsNoTrackingIgnoreFilters();
+        await _customFieldValues
+            .DidNotReceive()
+            .GetForReconciliationIgnoringTenantAsync(
+                Arg.Any<string?>(),
+                Arg.Any<Guid?>(),
+                Arg.Any<int>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -1085,12 +1113,8 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
         var target = TargetValue(valueId, definitionId, versionId, valueText: "v");
         target.TenantId = driftedTenantId;
 
-        _customFieldValues
-            .AsNoTrackingIgnoreFilters()
-            .Returns(new TestAsyncEnumerable<CustomFieldValue>(new[] { source }));
-        _entityFieldValues
-            .AsNoTrackingIgnoreFilters()
-            .Returns(new TestAsyncEnumerable<EntityFieldValue>(new[] { target }));
+        SetupSourceValues(new[] { source });
+        SetupTargetValues(new[] { target });
         _fieldVersions
             .GetByDefinitionIdsAsync(
                 Arg.Any<IReadOnlyCollection<Guid>>(),
@@ -1145,15 +1169,9 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
         );
         var option = Option(optionId, versionId, labelEn: "Medium");
 
-        _customFieldValues
-            .AsNoTrackingIgnoreFilters()
-            .Returns(new TestAsyncEnumerable<CustomFieldValue>(new[] { source }));
-        _entityFieldValues
-            .AsNoTrackingIgnoreFilters()
-            .Returns(new TestAsyncEnumerable<EntityFieldValue>(new[] { target }));
-        _fieldOptions
-            .AsNoTrackingIgnoreFilters()
-            .Returns(new TestAsyncEnumerable<FieldOption>(new[] { option }));
+        SetupSourceValues(new[] { source });
+        SetupTargetValues(new[] { target });
+        SetupFieldOptions(new[] { option });
         _fieldVersions
             .GetByDefinitionIdsAsync(
                 Arg.Any<IReadOnlyCollection<Guid>>(),
@@ -1216,20 +1234,8 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
         );
         otherTenantTarget.TenantId = otherTenantId;
 
-        _customFieldValues
-            .AsNoTrackingIgnoreFilters()
-            .Returns(
-                new TestAsyncEnumerable<CustomFieldValue>(
-                    new[] { requestedTenantSource, globalSource, otherTenantSource }
-                )
-            );
-        _entityFieldValues
-            .AsNoTrackingIgnoreFilters()
-            .Returns(
-                new TestAsyncEnumerable<EntityFieldValue>(
-                    new[] { requestedTenantTarget, globalTarget, otherTenantTarget }
-                )
-            );
+        SetupSourceValues(new[] { requestedTenantSource, globalSource, otherTenantSource });
+        SetupTargetValues(new[] { requestedTenantTarget, globalTarget, otherTenantTarget });
         _fieldVersions
             .GetByDefinitionIdsAsync(
                 Arg.Any<IReadOnlyCollection<Guid>>(),
@@ -1294,12 +1300,8 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
         target.TenantId = tenantId;
         target.OwnerEntityId = ownerEntityId;
 
-        _customFieldValues
-            .AsNoTrackingIgnoreFilters()
-            .Returns(new TestAsyncEnumerable<CustomFieldValue>(new[] { source }));
-        _entityFieldValues
-            .AsNoTrackingIgnoreFilters()
-            .Returns(new TestAsyncEnumerable<EntityFieldValue>(new[] { target }));
+        SetupSourceValues(new[] { source });
+        SetupTargetValues(new[] { target });
         _fieldVersions
             .GetByDefinitionIdsAsync(
                 Arg.Any<IReadOnlyCollection<Guid>>(),
@@ -1359,12 +1361,8 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
         target.TenantId = tenantId;
         target.OwnerEntityId = ownerEntityId;
 
-        _customFieldValues
-            .AsNoTrackingIgnoreFilters()
-            .Returns(new TestAsyncEnumerable<CustomFieldValue>(new[] { source }));
-        _entityFieldValues
-            .AsNoTrackingIgnoreFilters()
-            .Returns(new TestAsyncEnumerable<EntityFieldValue>(new[] { target }));
+        SetupSourceValues(new[] { source });
+        SetupTargetValues(new[] { target });
         _fieldVersions
             .GetByDefinitionIdsAsync(
                 Arg.Any<IReadOnlyCollection<Guid>>(),
@@ -1409,12 +1407,8 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
         var target = TargetValue(valueId, definitionId, versionId, valueText: "v");
         target.OwnerEntityId = ownerEntityId;
 
-        _customFieldValues
-            .AsNoTrackingIgnoreFilters()
-            .Returns(new TestAsyncEnumerable<CustomFieldValue>(new[] { source }));
-        _entityFieldValues
-            .AsNoTrackingIgnoreFilters()
-            .Returns(new TestAsyncEnumerable<EntityFieldValue>(new[] { target }));
+        SetupSourceValues(new[] { source });
+        SetupTargetValues(new[] { target });
         _fieldVersions
             .GetByDefinitionIdsAsync(
                 Arg.Any<IReadOnlyCollection<Guid>>(),
@@ -1550,26 +1544,10 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
         );
         joinKeyMismatchTarget.TenantId = tenantId;
 
-        _customFieldValues
-            .AsNoTrackingIgnoreFilters()
-            .Returns(
-                new TestAsyncEnumerable<CustomFieldValue>(
-                    new[]
-                    {
-                        noTargetSource,
-                        scalarMismatchSource,
-                        orphanSource,
-                        joinKeyMismatchSource,
-                    }
-                )
-            );
-        _entityFieldValues
-            .AsNoTrackingIgnoreFilters()
-            .Returns(
-                new TestAsyncEnumerable<EntityFieldValue>(
-                    new[] { scalarMismatchTarget, joinKeyMismatchTarget }
-                )
-            );
+        SetupSourceValues(
+            new[] { noTargetSource, scalarMismatchSource, orphanSource, joinKeyMismatchSource }
+        );
+        SetupTargetValues(new[] { scalarMismatchTarget, joinKeyMismatchTarget });
         _fieldVersions
             .GetByDefinitionIdsAsync(
                 Arg.Any<IReadOnlyCollection<Guid>>(),
@@ -1659,16 +1637,8 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
         );
         orphanTarget2.TenantId = tenantId;
 
-        _customFieldValues
-            .AsNoTrackingIgnoreFilters()
-            .Returns(
-                new TestAsyncEnumerable<CustomFieldValue>(new[] { missingSource1, missingSource2 })
-            );
-        _entityFieldValues
-            .AsNoTrackingIgnoreFilters()
-            .Returns(
-                new TestAsyncEnumerable<EntityFieldValue>(new[] { orphanTarget1, orphanTarget2 })
-            );
+        SetupSourceValues(new[] { missingSource1, missingSource2 });
+        SetupTargetValues(new[] { orphanTarget1, orphanTarget2 });
         _fieldVersions
             .GetByDefinitionIdsAsync(
                 Arg.Any<IReadOnlyCollection<Guid>>(),
@@ -1736,12 +1706,8 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
         );
         target.OwnerEntityId = ownerEntityId;
 
-        _customFieldValues
-            .AsNoTrackingIgnoreFilters()
-            .Returns(new TestAsyncEnumerable<CustomFieldValue>(new[] { source }));
-        _entityFieldValues
-            .AsNoTrackingIgnoreFilters()
-            .Returns(new TestAsyncEnumerable<EntityFieldValue>(new[] { target }));
+        SetupSourceValues(new[] { source });
+        SetupTargetValues(new[] { target });
         _fieldVersions
             .GetByDefinitionIdsAsync(
                 Arg.Any<IReadOnlyCollection<Guid>>(),
@@ -1824,15 +1790,9 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
         target.OwnerEntityId = ownerEntityId;
         var option = Option(optionId, versionId, labelEn: "Medium");
 
-        _customFieldValues
-            .AsNoTrackingIgnoreFilters()
-            .Returns(new TestAsyncEnumerable<CustomFieldValue>(new[] { source }));
-        _entityFieldValues
-            .AsNoTrackingIgnoreFilters()
-            .Returns(new TestAsyncEnumerable<EntityFieldValue>(new[] { target }));
-        _fieldOptions
-            .AsNoTrackingIgnoreFilters()
-            .Returns(new TestAsyncEnumerable<FieldOption>(new[] { option }));
+        SetupSourceValues(new[] { source });
+        SetupTargetValues(new[] { target });
+        SetupFieldOptions(new[] { option });
         _fieldVersions
             .GetByDefinitionIdsAsync(
                 Arg.Any<IReadOnlyCollection<Guid>>(),
@@ -1882,12 +1842,8 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
             valueDateOnly: new DateOnly(2026, 1, 2)
         );
 
-        _customFieldValues
-            .AsNoTrackingIgnoreFilters()
-            .Returns(new TestAsyncEnumerable<CustomFieldValue>(new[] { source }));
-        _entityFieldValues
-            .AsNoTrackingIgnoreFilters()
-            .Returns(new TestAsyncEnumerable<EntityFieldValue>(new[] { target }));
+        SetupSourceValues(new[] { source });
+        SetupTargetValues(new[] { target });
         _fieldVersions
             .GetByDefinitionIdsAsync(
                 Arg.Any<IReadOnlyCollection<Guid>>(),
@@ -1932,12 +1888,8 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
             valueTimeZoneId: "America/New_York"
         );
 
-        _customFieldValues
-            .AsNoTrackingIgnoreFilters()
-            .Returns(new TestAsyncEnumerable<CustomFieldValue>(new[] { source }));
-        _entityFieldValues
-            .AsNoTrackingIgnoreFilters()
-            .Returns(new TestAsyncEnumerable<EntityFieldValue>(new[] { target }));
+        SetupSourceValues(new[] { source });
+        SetupTargetValues(new[] { target });
         _fieldVersions
             .GetByDefinitionIdsAsync(
                 Arg.Any<IReadOnlyCollection<Guid>>(),
@@ -1975,12 +1927,8 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
             valueLongText: "a drifted long text"
         );
 
-        _customFieldValues
-            .AsNoTrackingIgnoreFilters()
-            .Returns(new TestAsyncEnumerable<CustomFieldValue>(new[] { source }));
-        _entityFieldValues
-            .AsNoTrackingIgnoreFilters()
-            .Returns(new TestAsyncEnumerable<EntityFieldValue>(new[] { target }));
+        SetupSourceValues(new[] { source });
+        SetupTargetValues(new[] { target });
         _fieldVersions
             .GetByDefinitionIdsAsync(
                 Arg.Any<IReadOnlyCollection<Guid>>(),
@@ -2044,12 +1992,8 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
             ),
         };
 
-        _customFieldValues
-            .AsNoTrackingIgnoreFilters()
-            .Returns(new TestAsyncEnumerable<CustomFieldValue>(sources));
-        _entityFieldValues
-            .AsNoTrackingIgnoreFilters()
-            .Returns(new TestAsyncEnumerable<EntityFieldValue>(targets));
+        SetupSourceValues(sources);
+        SetupTargetValues(targets);
         _fieldVersions
             .GetByDefinitionIdsAsync(
                 Arg.Any<IReadOnlyCollection<Guid>>(),
@@ -2098,12 +2042,8 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
             valueDateOnly: null
         );
 
-        _customFieldValues
-            .AsNoTrackingIgnoreFilters()
-            .Returns(new TestAsyncEnumerable<CustomFieldValue>(new[] { source }));
-        _entityFieldValues
-            .AsNoTrackingIgnoreFilters()
-            .Returns(new TestAsyncEnumerable<EntityFieldValue>(new[] { target }));
+        SetupSourceValues(new[] { source });
+        SetupTargetValues(new[] { target });
         _fieldVersions
             .GetByDefinitionIdsAsync(
                 Arg.Any<IReadOnlyCollection<Guid>>(),
@@ -2152,12 +2092,8 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
             valueDateOnly: new DateOnly(2026, 1, 1)
         );
 
-        _customFieldValues
-            .AsNoTrackingIgnoreFilters()
-            .Returns(new TestAsyncEnumerable<CustomFieldValue>(new[] { source }));
-        _entityFieldValues
-            .AsNoTrackingIgnoreFilters()
-            .Returns(new TestAsyncEnumerable<EntityFieldValue>(new[] { target }));
+        SetupSourceValues(new[] { source });
+        SetupTargetValues(new[] { target });
         _fieldVersions
             .GetByDefinitionIdsAsync(
                 Arg.Any<IReadOnlyCollection<Guid>>(),
@@ -2196,26 +2132,12 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
         // The dual-write lost "Blue" -- only the "Red" child row was created.
         var childRed = ChildOption(valueId, redOptionId, sortOrder: 0, tenantId: target.TenantId);
 
-        _customFieldValues
-            .AsNoTrackingIgnoreFilters()
-            .Returns(new TestAsyncEnumerable<CustomFieldValue>(new[] { source }));
-        _entityFieldValues
-            .AsNoTrackingIgnoreFilters()
-            .Returns(new TestAsyncEnumerable<EntityFieldValue>(new[] { target }));
-        _entityFieldValueOptions
-            .AsNoTrackingIgnoreFilters()
-            .Returns(new TestAsyncEnumerable<EntityFieldValueOption>(new[] { childRed }));
-        _fieldOptions
-            .AsNoTrackingIgnoreFilters()
-            .Returns(
-                new TestAsyncEnumerable<FieldOption>(
-                    new[]
-                    {
-                        Option(redOptionId, versionId, "Red"),
-                        Option(blueOptionId, versionId, "Blue"),
-                    }
-                )
-            );
+        SetupSourceValues(new[] { source });
+        SetupTargetValues(new[] { target });
+        SetupChildOptions(new[] { childRed });
+        SetupFieldOptions(
+            new[] { Option(redOptionId, versionId, "Red"), Option(blueOptionId, versionId, "Blue") }
+        );
         _fieldVersions
             .GetByDefinitionIdsAsync(
                 Arg.Any<IReadOnlyCollection<Guid>>(),
@@ -2257,28 +2179,12 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
         var childRed = ChildOption(valueId, redOptionId, sortOrder: 0, tenantId: target.TenantId);
         var childBlue = ChildOption(valueId, blueOptionId, sortOrder: 1, tenantId: target.TenantId);
 
-        _customFieldValues
-            .AsNoTrackingIgnoreFilters()
-            .Returns(new TestAsyncEnumerable<CustomFieldValue>(new[] { source }));
-        _entityFieldValues
-            .AsNoTrackingIgnoreFilters()
-            .Returns(new TestAsyncEnumerable<EntityFieldValue>(new[] { target }));
-        _entityFieldValueOptions
-            .AsNoTrackingIgnoreFilters()
-            .Returns(
-                new TestAsyncEnumerable<EntityFieldValueOption>(new[] { childRed, childBlue })
-            );
-        _fieldOptions
-            .AsNoTrackingIgnoreFilters()
-            .Returns(
-                new TestAsyncEnumerable<FieldOption>(
-                    new[]
-                    {
-                        Option(redOptionId, versionId, "Red"),
-                        Option(blueOptionId, versionId, "Blue"),
-                    }
-                )
-            );
+        SetupSourceValues(new[] { source });
+        SetupTargetValues(new[] { target });
+        SetupChildOptions(new[] { childRed, childBlue });
+        SetupFieldOptions(
+            new[] { Option(redOptionId, versionId, "Red"), Option(blueOptionId, versionId, "Blue") }
+        );
         _fieldVersions
             .GetByDefinitionIdsAsync(
                 Arg.Any<IReadOnlyCollection<Guid>>(),
@@ -2319,28 +2225,12 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
         var childBlue = ChildOption(valueId, blueOptionId, sortOrder: 0, tenantId: target.TenantId);
         var childRed = ChildOption(valueId, redOptionId, sortOrder: 1, tenantId: target.TenantId);
 
-        _customFieldValues
-            .AsNoTrackingIgnoreFilters()
-            .Returns(new TestAsyncEnumerable<CustomFieldValue>(new[] { source }));
-        _entityFieldValues
-            .AsNoTrackingIgnoreFilters()
-            .Returns(new TestAsyncEnumerable<EntityFieldValue>(new[] { target }));
-        _entityFieldValueOptions
-            .AsNoTrackingIgnoreFilters()
-            .Returns(
-                new TestAsyncEnumerable<EntityFieldValueOption>(new[] { childBlue, childRed })
-            );
-        _fieldOptions
-            .AsNoTrackingIgnoreFilters()
-            .Returns(
-                new TestAsyncEnumerable<FieldOption>(
-                    new[]
-                    {
-                        Option(redOptionId, versionId, "Red"),
-                        Option(blueOptionId, versionId, "Blue"),
-                    }
-                )
-            );
+        SetupSourceValues(new[] { source });
+        SetupTargetValues(new[] { target });
+        SetupChildOptions(new[] { childBlue, childRed });
+        SetupFieldOptions(
+            new[] { Option(redOptionId, versionId, "Red"), Option(blueOptionId, versionId, "Blue") }
+        );
         _fieldVersions
             .GetByDefinitionIdsAsync(
                 Arg.Any<IReadOnlyCollection<Guid>>(),
@@ -2386,28 +2276,12 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
         var childRed = ChildOption(valueId, redOptionId, sortOrder: 0, tenantId: driftedTenantId);
         var childBlue = ChildOption(valueId, blueOptionId, sortOrder: 1, tenantId: parentTenantId);
 
-        _customFieldValues
-            .AsNoTrackingIgnoreFilters()
-            .Returns(new TestAsyncEnumerable<CustomFieldValue>(new[] { source }));
-        _entityFieldValues
-            .AsNoTrackingIgnoreFilters()
-            .Returns(new TestAsyncEnumerable<EntityFieldValue>(new[] { target }));
-        _entityFieldValueOptions
-            .AsNoTrackingIgnoreFilters()
-            .Returns(
-                new TestAsyncEnumerable<EntityFieldValueOption>(new[] { childRed, childBlue })
-            );
-        _fieldOptions
-            .AsNoTrackingIgnoreFilters()
-            .Returns(
-                new TestAsyncEnumerable<FieldOption>(
-                    new[]
-                    {
-                        Option(redOptionId, versionId, "Red"),
-                        Option(blueOptionId, versionId, "Blue"),
-                    }
-                )
-            );
+        SetupSourceValues(new[] { source });
+        SetupTargetValues(new[] { target });
+        SetupChildOptions(new[] { childRed, childBlue });
+        SetupFieldOptions(
+            new[] { Option(redOptionId, versionId, "Red"), Option(blueOptionId, versionId, "Blue") }
+        );
         _fieldVersions
             .GetByDefinitionIdsAsync(
                 Arg.Any<IReadOnlyCollection<Guid>>(),
@@ -2473,26 +2347,12 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
         // "Blue" lost from the child table even though ValueText still carries it.
         var childRed = ChildOption(valueId, redOptionId, sortOrder: 0, tenantId: tenantId);
 
-        _customFieldValues
-            .AsNoTrackingIgnoreFilters()
-            .Returns(new TestAsyncEnumerable<CustomFieldValue>(new[] { source }));
-        _entityFieldValues
-            .AsNoTrackingIgnoreFilters()
-            .Returns(new TestAsyncEnumerable<EntityFieldValue>(new[] { target }));
-        _entityFieldValueOptions
-            .AsNoTrackingIgnoreFilters()
-            .Returns(new TestAsyncEnumerable<EntityFieldValueOption>(new[] { childRed }));
-        _fieldOptions
-            .AsNoTrackingIgnoreFilters()
-            .Returns(
-                new TestAsyncEnumerable<FieldOption>(
-                    new[]
-                    {
-                        Option(redOptionId, versionId, "Red"),
-                        Option(blueOptionId, versionId, "Blue"),
-                    }
-                )
-            );
+        SetupSourceValues(new[] { source });
+        SetupTargetValues(new[] { target });
+        SetupChildOptions(new[] { childRed });
+        SetupFieldOptions(
+            new[] { Option(redOptionId, versionId, "Red"), Option(blueOptionId, versionId, "Blue") }
+        );
         _fieldVersions
             .GetByDefinitionIdsAsync(
                 Arg.Any<IReadOnlyCollection<Guid>>(),
@@ -2560,22 +2420,10 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
         target.OwnerEntityId = ownerEntityId;
         var childRed = ChildOption(valueId, redOptionId, sortOrder: 0, tenantId: driftedTenantId);
 
-        _customFieldValues
-            .AsNoTrackingIgnoreFilters()
-            .Returns(new TestAsyncEnumerable<CustomFieldValue>(new[] { source }));
-        _entityFieldValues
-            .AsNoTrackingIgnoreFilters()
-            .Returns(new TestAsyncEnumerable<EntityFieldValue>(new[] { target }));
-        _entityFieldValueOptions
-            .AsNoTrackingIgnoreFilters()
-            .Returns(new TestAsyncEnumerable<EntityFieldValueOption>(new[] { childRed }));
-        _fieldOptions
-            .AsNoTrackingIgnoreFilters()
-            .Returns(
-                new TestAsyncEnumerable<FieldOption>(
-                    new[] { Option(redOptionId, versionId, "Red") }
-                )
-            );
+        SetupSourceValues(new[] { source });
+        SetupTargetValues(new[] { target });
+        SetupChildOptions(new[] { childRed });
+        SetupFieldOptions(new[] { Option(redOptionId, versionId, "Red") });
         _fieldVersions
             .GetByDefinitionIdsAsync(
                 Arg.Any<IReadOnlyCollection<Guid>>(),
@@ -2604,5 +2452,71 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
         result
             .Value.BlockingReasons.Should()
             .Contain(r => r.Contains("tenant", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public async Task Handle_ShouldOpenPlatformCrossTenantRlsElevation_DuringCrossTenantReads_AndDisposeOnExit()
+    {
+        var rlsElevation = new RlsElevationScope();
+        var handler = new ReconcileEntityFieldValuesQueryHandler(
+            _customFieldValues,
+            _entityFieldValues,
+            _fieldOptions,
+            _fieldVersions,
+            _entityFieldValueOptions,
+            _registry,
+            _entityTypes,
+            _currentUser,
+            _l,
+            rlsElevation
+        );
+
+        var entityTypeKey = "crm.lead";
+        _entityTypes
+            .Get(entityTypeKey)
+            .Returns(
+                new EntityTypeItem(entityTypeKey, "CRM", "Lead", "العميل المحتمل", "crm.leads")
+            );
+
+        bool elevatedDuringSourceRead = false;
+        bool elevatedDuringTargetRead = false;
+        _customFieldValues
+            .GetForReconciliationIgnoringTenantAsync(
+                Arg.Any<string?>(),
+                Arg.Any<Guid?>(),
+                Arg.Any<int>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(_ =>
+            {
+                elevatedDuringSourceRead =
+                    rlsElevation.IsElevated
+                    && rlsElevation.CurrentReason == RlsElevationReason.PlatformCrossTenant;
+                return new List<CustomFieldValue>();
+            });
+        _entityFieldValues
+            .GetForReconciliationIgnoringTenantAsync(
+                Arg.Any<string?>(),
+                Arg.Any<Guid?>(),
+                Arg.Any<int>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(_ =>
+            {
+                elevatedDuringTargetRead =
+                    rlsElevation.IsElevated
+                    && rlsElevation.CurrentReason == RlsElevationReason.PlatformCrossTenant;
+                return new List<EntityFieldValue>();
+            });
+
+        var result = await handler.Handle(
+            new ReconcileEntityFieldValuesQuery(EntityTypeKey: entityTypeKey, TenantId: null),
+            CancellationToken.None
+        );
+
+        result.IsSuccess.Should().BeTrue();
+        elevatedDuringSourceRead.Should().BeTrue();
+        elevatedDuringTargetRead.Should().BeTrue();
+        rlsElevation.IsElevated.Should().BeFalse();
     }
 }

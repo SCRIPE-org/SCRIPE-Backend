@@ -318,19 +318,22 @@ public sealed partial class AuditLogRepository : IAuditLogRepository
         // Mark records as archived by setting Metadata with tier tag.
         // In production, this would INSERT INTO archive table + DELETE from hot.
         // This implementation uses a metadata tag approach for single-table simplicity.
+        // IgnoreQueryFilters: system-wide archival job executes without an HTTP tenant context;
+        // exempt permanent SecurityPolicyRollout reconciliation markers from archival/purge.
         var records = await _context
-            .AuditLogs.Where(a =>
+            .AuditLogs.IgnoreQueryFilters()
+            .Where(a =>
                 a.Timestamp < cutoffDate
+                && a.EventType != AuditEventTypes.SecurityPolicyRollout
                 && (a.Metadata == null || !a.Metadata.Contains("\"archivalTier\""))
             )
             .Take(10000) // Process in batches
             .ToListAsync(cancellationToken);
 
+        var archivedAt = DateTime.UtcNow;
         foreach (var record in records)
         {
-            record.Metadata = System.Text.Json.JsonSerializer.Serialize(
-                new { archivalTier = targetTier, archivedAt = DateTime.UtcNow }
-            );
+            record.Metadata = MergeArchivalMetadata(record.Metadata, targetTier, archivedAt);
         }
 
         if (records.Count > 0)
@@ -339,15 +342,74 @@ public sealed partial class AuditLogRepository : IAuditLogRepository
         return records.Count;
     }
 
+    private static string MergeArchivalMetadata(
+        string? existingMetadata,
+        int targetTier,
+        DateTime archivedAtUtc
+    )
+    {
+        var writerOptions = new System.Text.Json.JsonWriterOptions
+        {
+            Encoder = System.Text.Encodings.Web.JavaScriptEncoder.Create(
+                System.Text.Unicode.UnicodeRanges.All
+            ),
+        };
+        var buffer = new System.Buffers.ArrayBufferWriter<byte>();
+        using (var writer = new System.Text.Json.Utf8JsonWriter(buffer, writerOptions))
+        {
+            writer.WriteStartObject();
+            if (!string.IsNullOrWhiteSpace(existingMetadata))
+            {
+                try
+                {
+                    using var doc = System.Text.Json.JsonDocument.Parse(existingMetadata);
+                    if (doc.RootElement.ValueKind == System.Text.Json.JsonValueKind.Object)
+                    {
+                        foreach (var prop in doc.RootElement.EnumerateObject())
+                        {
+                            if (
+                                prop.Name.Equals("archivalTier", StringComparison.Ordinal)
+                                || prop.Name.Equals("archivedAt", StringComparison.Ordinal)
+                            )
+                            {
+                                continue;
+                            }
+
+                            prop.WriteTo(writer);
+                        }
+                    }
+                    else
+                    {
+                        writer.WritePropertyName("originalMetadata");
+                        doc.RootElement.WriteTo(writer);
+                    }
+                }
+                catch (System.Text.Json.JsonException)
+                {
+                    writer.WriteString("originalMetadata", existingMetadata);
+                }
+            }
+
+            writer.WriteNumber("archivalTier", targetTier);
+            writer.WriteString("archivedAt", archivedAtUtc);
+            writer.WriteEndObject();
+        }
+
+        return System.Text.Encoding.UTF8.GetString(buffer.WrittenSpan);
+    }
+
     public async Task<int> PurgeExpiredArchivesAsync(
         DateTime cutoffDate,
         CancellationToken cancellationToken = default
     )
     {
-        // Remove records that are in cold tier AND past the final retention date
+        // Remove records that are in cold tier AND past the final retention date (never purge system rollout markers)
+        // IgnoreQueryFilters: system-wide purge executes across all tenants without an HTTP context.
         var expiredRecords = await _context
-            .AuditLogs.Where(a =>
+            .AuditLogs.IgnoreQueryFilters()
+            .Where(a =>
                 a.Timestamp < cutoffDate
+                && a.EventType != AuditEventTypes.SecurityPolicyRollout
                 && a.Metadata != null
                 && a.Metadata.Contains("\"archivalTier\":2")
             )

@@ -1,3 +1,4 @@
+using Core.Domain.Entities;
 using Identity.Domain.Entities;
 
 namespace Identity.Domain.Interfaces;
@@ -16,6 +17,12 @@ public interface ICustomizationRepository
     /// Append an audit log entry. Cannot be modified or deleted.
     /// </summary>
     Task AddAuditLogAsync(SettingsAuditLog entry, CancellationToken ct = default);
+
+    /// <summary>
+    /// Stages an immutable security audit event into the owning database context's transactional outbox
+    /// so audit delivery commits atomically with the security policy mutation.
+    /// </summary>
+    Task StageAuditOutboxAsync(AuditLog auditLog, CancellationToken ct = default);
 
     /// <summary>
     /// Get paginated audit log entries for a tenant (or system-level if null), newest first.

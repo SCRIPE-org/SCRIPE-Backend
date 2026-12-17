@@ -42,4 +42,22 @@ public class FieldOptionRepository : Repository<FieldOption, Guid>, IFieldOption
             .Select(o => o.Id)
             .ToListAsync(ct);
     }
+
+    public async Task<IReadOnlyList<FieldOption>> GetForReconciliationByTenantIgnoringFilterAsync(
+        Guid tenantId,
+        int maxRows,
+        CancellationToken ct = default
+    )
+    {
+        if (maxRows <= 0)
+        {
+            return Array.Empty<FieldOption>();
+        }
+
+        return await AsNoTrackingIgnoreFilters()
+            .Where(o => !o.IsDeleted && (o.TenantId == tenantId || o.TenantId == null))
+            .OrderBy(o => o.Id)
+            .Take(maxRows)
+            .ToListAsync(ct);
+    }
 }

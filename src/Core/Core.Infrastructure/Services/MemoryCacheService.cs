@@ -15,7 +15,8 @@ public sealed class MemoryCacheService : ICacheService
 {
     private readonly IMemoryCache _cache;
     private readonly ILogger<MemoryCacheService> _logger;
-    private readonly ConcurrentDictionary<string, byte> _keys = new();
+    private readonly ConcurrentDictionary<string, long> _keys = new();
+    private long _entryVersionSequence;
 
     // P0.5: Striped async lock pool to prevent cache stampede without eviction-dispose races
     private static readonly SemaphoreSlim[] GetOrCreateLockStripes = Enumerable
@@ -126,16 +127,33 @@ public sealed class MemoryCacheService : ICacheService
             options.SlidingExpiration = TimeSpan.FromMinutes(30);
         }
 
+        var entryVersion = Interlocked.Increment(ref _entryVersionSequence);
+
         options.RegisterPostEvictionCallback(
             (k, v, reason, state) =>
             {
-                var keyStr = k.ToString()!;
-                _keys.TryRemove(keyStr, out _);
-            }
+                if (reason == EvictionReason.Replaced)
+                {
+                    return;
+                }
+
+                if (k is string keyStr && state is long evictedVersion)
+                {
+                    // Guard against delayed thread-pool callbacks from prior/removed entries
+                    // wiping a newer entry for the same key out of _keys.
+                    _keys.TryRemove(KeyValuePair.Create(keyStr, evictedVersion));
+                }
+            },
+            entryVersion
         );
 
         _cache.Set(key, value, options);
-        _keys.TryAdd(key, 0);
+        _keys.AddOrUpdate(
+            key,
+            static (_, ver) => ver,
+            static (_, existing, ver) => Math.Max(existing, ver),
+            entryVersion
+        );
 
         // P3.8: Evict oldest tracked keys if we exceed the limit
         if (_keys.Count > MaxTrackedKeys)

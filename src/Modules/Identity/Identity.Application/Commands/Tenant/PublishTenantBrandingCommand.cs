@@ -17,5 +17,5 @@ public sealed record PublishTenantBrandingCommand(int ExpectedVersion)
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 
     /// <summary>Gets the cache key prefixes invalidated when branding is published.</summary>
-    public string[] CachePrefixesToInvalidate => ["Tenant:", "TenantBranding:", "TenantSettings:"];
+    public string[] CachePrefixesToInvalidate => ["TenantBranding:", "TenantSettings:"];
 }

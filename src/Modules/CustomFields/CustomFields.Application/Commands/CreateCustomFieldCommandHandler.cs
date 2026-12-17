@@ -6,7 +6,6 @@ using CustomFields.Application.Abstractions;
 using CustomFields.Application.Services;
 using CustomFields.Application.ValueTypes;
 using CustomFields.Domain.Interfaces;
-using Microsoft.EntityFrameworkCore;
 
 namespace CustomFields.Application.Commands;
 
@@ -119,20 +118,7 @@ public sealed class CreateCustomFieldCommandHandler
         {
             await _unitOfWork.SaveChangesAsync(ct);
         }
-        catch (DbUpdateException dbEx)
-            when (dbEx.InnerException?.Message.Contains(
-                    "UNIQUE",
-                    StringComparison.OrdinalIgnoreCase
-                ) == true
-                || dbEx.InnerException?.Message.Contains(
-                    "duplicate",
-                    StringComparison.OrdinalIgnoreCase
-                ) == true
-                || dbEx.InnerException?.Message.Contains(
-                    "unique constraint",
-                    StringComparison.OrdinalIgnoreCase
-                ) == true
-            )
+        catch (Exception dbEx) when (_unitOfWork.IsUniqueConstraintViolation(dbEx))
         {
             return Error.Conflict(ErrorCodes.AlreadyExists, _l.AlreadyExists("customField"));
         }

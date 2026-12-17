@@ -1,6 +1,8 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Core.Domain.RowLevelSecurity;
+using Core.Infrastructure.RowLevelSecurity;
 using CustomFields.Application.Abstractions;
 using CustomFields.Application.Commands;
 using CustomFields.Domain.Entities;
@@ -286,5 +288,35 @@ public sealed class BackfillFieldGroupStableKeysCommandHandlerTests
         result.Value.Assigned.Should().Be(2);
         result.Value.AlreadyHadKey.Should().Be(1);
         (result.Value.Assigned + result.Value.AlreadyHadKey).Should().Be(result.Value.Examined);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldOpenPlatformCrossTenantRlsElevation_AndDisposeOnExit()
+    {
+        var rlsElevation = new RlsElevationScope();
+        var sut = new BackfillFieldGroupStableKeysCommandHandler(
+            _groups,
+            _unitOfWork,
+            _currentUser,
+            _l,
+            rlsElevation
+        );
+
+        bool elevatedDuringRead = false;
+        _groups
+            .GetAllIgnoringTenantIncludingDeletedAsync(Arg.Any<CancellationToken>())
+            .Returns(_ =>
+            {
+                elevatedDuringRead =
+                    rlsElevation.IsElevated
+                    && rlsElevation.CurrentReason == RlsElevationReason.PlatformCrossTenant;
+                return Array.Empty<FieldGroup>();
+            });
+
+        var result = await sut.Handle(new BackfillFieldGroupStableKeysCommand(), default);
+
+        result.IsSuccess.Should().BeTrue();
+        elevatedDuringRead.Should().BeTrue();
+        rlsElevation.IsElevated.Should().BeFalse();
     }
 }

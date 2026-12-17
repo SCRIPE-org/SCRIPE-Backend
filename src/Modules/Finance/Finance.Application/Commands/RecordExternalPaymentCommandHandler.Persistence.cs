@@ -4,7 +4,6 @@ using Finance.Application.Abstractions;
 using Finance.Application.DTOs;
 using Finance.Domain.Entities;
 using Finance.Domain.Interfaces;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
 namespace Finance.Application.Commands;
@@ -56,7 +55,7 @@ public sealed partial class RecordExternalPaymentCommandHandler
         {
             await _unitOfWork.SaveChangesAsync(ct);
         }
-        catch (DbUpdateException exception)
+        catch (Exception exception)
             when (_unitOfWork.IsUniqueConstraintViolation(
                     exception,
                     FinanceUniqueConstraint.RecordedPaymentIdempotencyKey

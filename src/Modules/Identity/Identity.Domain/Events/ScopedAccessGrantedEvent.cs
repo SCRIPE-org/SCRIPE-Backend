@@ -10,10 +10,12 @@ namespace Identity.Domain.Events;
 /// <param name="Scope">The target scope expression for the grant.</param>
 /// <param name="GrantedByAdminId">The identifier of the admin who issued the grant.</param>
 /// <param name="ExpiresAt">Optional UTC expiration timestamp of the grant.</param>
+/// <param name="TenantId">Optional denormalized tenant identifier scoped to the grant.</param>
 public sealed record ScopedAccessGrantedEvent(
     Guid AdminId,
     Guid PermissionId,
     string Scope,
     Guid GrantedByAdminId,
-    DateTime? ExpiresAt
+    DateTime? ExpiresAt,
+    Guid? TenantId = null
 ) : DomainEvent;

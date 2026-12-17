@@ -1,5 +1,4 @@
 using Core.Domain.Abstractions;
-using Microsoft.EntityFrameworkCore;
 
 namespace Finance.Application.Abstractions;
 
@@ -34,11 +33,11 @@ public interface IFinanceUnitOfWork : IUnitOfWork
     /// </summary>
     void RecordConsumedEvent(Guid eventId, string consumerName);
 
+    /// <summary>Returns true when <paramref name="exception"/> represents an optimistic concurrency conflict.</summary>
+    bool IsConcurrencyConflict(Exception exception);
+
     /// <summary>Returns true only when the named Finance uniqueness boundary was violated.</summary>
-    bool IsUniqueConstraintViolation(
-        DbUpdateException exception,
-        FinanceUniqueConstraint constraint
-    );
+    bool IsUniqueConstraintViolation(Exception exception, FinanceUniqueConstraint constraint);
 
     /// <summary>
     /// Detaches pending entities after a failed save so a replay result cannot leave stale

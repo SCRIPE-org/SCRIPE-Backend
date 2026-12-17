@@ -807,13 +807,11 @@ public sealed class FinanceCommandHandlersTests
         _allocations
             .GetByIdempotencyKeyAsync("allocation-key", Arg.Any<CancellationToken>())
             .Returns((PaymentAllocation?)null, winner);
+        var concurrencyConflict = new DbUpdateConcurrencyException("Concurrent winner committed.");
+        _unitOfWork.IsConcurrencyConflict(concurrencyConflict).Returns(true);
         _unitOfWork
             .SaveChangesAsync(Arg.Any<CancellationToken>())
-            .Returns(_ =>
-                Task.FromException<int>(
-                    new DbUpdateConcurrencyException("Concurrent winner committed.")
-                )
-            );
+            .Returns(_ => Task.FromException<int>(concurrencyConflict));
 
         var result = await CreateAllocationHandler()
             .Handle(
@@ -1249,11 +1247,11 @@ public sealed class FinanceCommandHandlersTests
                 .GetByIdempotencyKeyAsync("refund-key", Arg.Any<CancellationToken>())
                 .Returns((PaymentRefund?)null);
         }
+        var concurrencyConflict = new DbUpdateConcurrencyException("Concurrent refund won.");
+        _unitOfWork.IsConcurrencyConflict(concurrencyConflict).Returns(true);
         _unitOfWork
             .SaveChangesAsync(Arg.Any<CancellationToken>())
-            .Returns(_ =>
-                Task.FromException<int>(new DbUpdateConcurrencyException("Concurrent refund won."))
-            );
+            .Returns(_ => Task.FromException<int>(concurrencyConflict));
 
         var result = await CreateRefundHandler()
             .Handle(

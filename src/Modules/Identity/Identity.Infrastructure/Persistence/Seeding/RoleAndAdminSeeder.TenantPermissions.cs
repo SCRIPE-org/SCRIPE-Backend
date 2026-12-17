@@ -77,12 +77,17 @@ public static partial class RoleAndAdminSeeder
                     )
                 );
 
-            var existingTenantPerms = await context
+            var existingTenantPermRows = await context
                 .Set<TenantPermission>()
                 .IgnoreQueryFilters()
                 .Where(tp => tp.TenantId == tenantId && !tp.IsDeleted)
-                .Select(tp => tp.PermissionId)
+                .Select(tp => new { tp.PermissionId, tp.IsActive })
                 .ToListAsync(ct);
+            var existingTenantPerms = existingTenantPermRows.Select(tp => tp.PermissionId).ToList();
+            var activeCommercialTenantPerms = existingTenantPermRows
+                .Where(tp => tp.IsActive)
+                .Select(tp => tp.PermissionId)
+                .ToList();
 
             List<Permission> targetPermissions;
             HashSet<Guid> targetPermIds;
@@ -140,7 +145,16 @@ public static partial class RoleAndAdminSeeder
             {
                 // Commercial tenants with Edition-managed TenantPermission rows MUST keep their Edition boundaries.
                 // Never overwrite TenantPermission with all nonPlatformPermissions on startup restart.
-                var existingSet = existingTenantPerms.ToHashSet();
+                var existingSet = activeCommercialTenantPerms.ToHashSet();
+                await EnsureCommercialSecurityPolicyPoolParityAsync(
+                    context,
+                    tenantId,
+                    role.Id,
+                    nonPlatformPermissions,
+                    existingSet,
+                    existingTenantPerms.ToHashSet(),
+                    ct
+                );
                 targetPermissions = nonPlatformPermissions
                     .Where(p => existingSet.Contains(p.Id))
                     .ToList();
@@ -148,28 +162,37 @@ public static partial class RoleAndAdminSeeder
             }
             else
             {
-                // Legacy fallback only when a tenant has zero seeded TenantPermission rows at all
-                targetPermissions = nonPlatformPermissions;
-                targetPermIds = nonPlatformIds;
-
-                var newTenantPerms = targetPermissions
-                    .Select(perm => new TenantPermission
-                    {
-                        Id = Guid.NewGuid(),
-                        TenantId = tenantId,
-                        PermissionId = perm.Id,
-                        AssignedBy = role.Id,
-                        AssignedAt = DateTime.UtcNow,
-                        CreatedAt = DateTime.UtcNow,
-                        IsDeleted = false,
-                    })
-                    .ToList();
-
-                if (newTenantPerms.Count > 0)
+                if (await IsCommercialPoolManagedEmptyAsync(context, tenantId, ct))
                 {
-                    await context.Set<TenantPermission>().AddRangeAsync(newTenantPerms, ct);
-                    await context.SaveChangesAsync(ct);
-                    context.ChangeTracker.Clear();
+                    // Preserves an explicitly emptied commercial TenantPermission pool across restarts.
+                    targetPermissions = [];
+                    targetPermIds = [];
+                }
+                else
+                {
+                    // Legacy fallback only when a tenant has never held TenantPermission rows or rollout state
+                    targetPermissions = nonPlatformPermissions;
+                    targetPermIds = nonPlatformIds;
+
+                    var newTenantPerms = targetPermissions
+                        .Select(perm => new TenantPermission
+                        {
+                            Id = Guid.NewGuid(),
+                            TenantId = tenantId,
+                            PermissionId = perm.Id,
+                            AssignedBy = role.Id,
+                            AssignedAt = DateTime.UtcNow,
+                            CreatedAt = DateTime.UtcNow,
+                            IsDeleted = false,
+                        })
+                        .ToList();
+
+                    if (newTenantPerms.Count > 0)
+                    {
+                        await context.Set<TenantPermission>().AddRangeAsync(newTenantPerms, ct);
+                        await context.SaveChangesAsync(ct);
+                        context.ChangeTracker.Clear();
+                    }
                 }
             }
 

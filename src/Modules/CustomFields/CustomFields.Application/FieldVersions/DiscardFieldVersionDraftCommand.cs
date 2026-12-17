@@ -4,6 +4,8 @@ using Core.Application.Caching;
 using Core.Application.Common;
 using Core.Application.Idempotency;
 using Core.Application.Localization;
+using Core.Application.RowLevelSecurity;
+using Core.Domain.RowLevelSecurity;
 using CustomFields.Application.Abstractions;
 using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
@@ -122,6 +124,7 @@ public sealed class DiscardFieldVersionDraftCommandHandler
     private readonly ICurrentUser _currentUser;
     private readonly ILogger<DiscardFieldVersionDraftCommandHandler> _logger;
     private readonly ILocalizer _l;
+    private readonly IRlsElevationScope? _rlsElevation;
 
     public DiscardFieldVersionDraftCommandHandler(
         ICustomFieldRepository fields,
@@ -133,7 +136,8 @@ public sealed class DiscardFieldVersionDraftCommandHandler
         IIdEncryptionService enc,
         ICurrentUser currentUser,
         ILogger<DiscardFieldVersionDraftCommandHandler> logger,
-        ILocalizer localizer
+        ILocalizer localizer,
+        IRlsElevationScope? rlsElevation = null
     )
     {
         _fields = fields;
@@ -146,6 +150,7 @@ public sealed class DiscardFieldVersionDraftCommandHandler
         _currentUser = currentUser;
         _logger = logger;
         _l = localizer;
+        _rlsElevation = rlsElevation;
     }
 
     public async Task<Result<DiscardFieldVersionDraftResult>> Handle(
@@ -205,6 +210,18 @@ public sealed class DiscardFieldVersionDraftCommandHandler
         // platform-owned field's draft holds rules belonging to tenants other than the caller, and a
         // tenant-filtered count here would under-report on exactly the fields where the number matters.
         var retainedOptions = await _options.GetByVersionIdsAsync([draft.Id], ct);
+        using var rlsScope =
+            field.TenantId is null
+            && !_currentUser.TenantId.HasValue
+            && (
+                _currentUser.IsSystemProtectedAdmin
+                || (_currentUser.IsSuperAdmin && _currentUser.ClaimTenantId is null)
+            )
+                ? _rlsElevation?.Begin(
+                    RlsElevationReason.PlatformCrossTenant,
+                    "CustomFields.DiscardFieldVersionDraft.CountRules"
+                )
+                : null;
         var retainedRules = await _rules.GetByVersionIdsIgnoringTenantAsync([draft.Id], ct);
 
         // Asserted rather than assumed. FieldStatusTransitions permits any forward move, so this holds
@@ -221,7 +238,18 @@ public sealed class DiscardFieldVersionDraftCommandHandler
         draft.Status = FieldVersionStatus.Archived;
         _versions.Update(draft);
 
-        await _uow.SaveChangesAsync(ct);
+        _definitions.AdvanceConcurrencyStamp(twin);
+        try
+        {
+            await _uow.SaveChangesAsync(ct);
+        }
+        catch (Exception ex) when (_uow.IsConcurrencyConflict(ex))
+        {
+            return Error.Conflict(
+                ErrorCodes.OperationConflict,
+                "The field definition was modified concurrently; retry your request."
+            );
+        }
 
         // Warning, not information, and at the same level as a publish. This abandons work that
         // carried other tenants' rules forward, and it permanently consumes a version number.

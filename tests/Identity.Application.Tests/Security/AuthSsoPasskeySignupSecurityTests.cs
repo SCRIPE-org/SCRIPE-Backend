@@ -777,13 +777,24 @@ public sealed class AuthSsoPasskeySignupSecurityTests
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.TenantId.Returns((Guid?)null);
 
+        var uow = Substitute.For<IIdentityUnitOfWork>();
+        uow.ExecuteInTransactionAsync(
+                Arg.Any<Func<CancellationToken, Task<Result<CreateOAuthApplicationResult>>>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(ci =>
+                ci.Arg<Func<CancellationToken, Task<Result<CreateOAuthApplicationResult>>>>()(
+                    ci.Arg<CancellationToken>()
+                )
+            );
+
         var handler = new CreateOAuthApplicationCommandHandler(
             Substitute.For<IOpenIddictApplicationManager>(),
             Substitute.For<IIdEncryptionService>(),
             currentUser,
             Substitute.For<ITenantQuotaService>(),
             repo,
-            Substitute.For<IIdentityUnitOfWork>(),
+            uow,
             Microsoft.Extensions.Options.Options.Create(new BrandingSettings()),
             new ConfigurationBuilder().Build()
         );

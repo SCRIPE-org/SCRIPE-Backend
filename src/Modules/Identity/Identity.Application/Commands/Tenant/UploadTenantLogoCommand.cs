@@ -19,5 +19,5 @@ public sealed record UploadTenantLogoCommand(
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 
     /// <summary>Gets the cache key prefixes invalidated when a tenant logo is uploaded.</summary>
-    public string[] CachePrefixesToInvalidate => ["Tenant:", "TenantBranding:", "TenantSettings:"];
+    public string[] CachePrefixesToInvalidate => ["TenantBranding:", "TenantSettings:"];
 }

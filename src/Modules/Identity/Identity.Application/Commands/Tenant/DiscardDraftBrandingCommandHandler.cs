@@ -67,8 +67,37 @@ public sealed class DiscardDraftBrandingCommandHandler
             var sys = await _customizationRepo.GetSystemSettingsAsync(ct);
             if (sys != null)
             {
+                var previousSystemDrafts = SettingsAuditSnapshotHelper.BuildDraftBrandingSnapshot(
+                    scope: "system",
+                    draftBrandingJson: sys.DraftBrandingJson,
+                    draftDashboardThemeJson: sys.DraftDashboardThemeJson,
+                    includeDashboardThemeField: true
+                );
                 sys.DraftBrandingJson = null;
+                sys.DraftDashboardThemeJson = null;
                 await _customizationRepo.UpsertSystemSettingsAsync(sys, ct);
+                if (_currentUser.Id is { } adminId && adminId != Guid.Empty)
+                {
+                    await _customizationRepo.AddAuditLogAsync(
+                        new SettingsAuditLog
+                        {
+                            Id = Guid.NewGuid(),
+                            TenantId = null,
+                            ChangedByAdminId = adminId,
+                            ChangeType = "system_draft-discard",
+                            PreviousValueJson = previousSystemDrafts,
+                            NewValueJson = SettingsAuditSnapshotHelper.BuildDraftBrandingSnapshot(
+                                scope: "system",
+                                draftBrandingJson: null,
+                                draftDashboardThemeJson: null,
+                                includeDashboardThemeField: true
+                            ),
+                            VersionNumber = sys.SettingsVersion,
+                            ChangedAt = DateTime.UtcNow,
+                        },
+                        ct
+                    );
+                }
                 await _unitOfWork.SaveChangesAsync(ct);
             }
             return Result.Success();
@@ -86,8 +115,22 @@ public sealed class DiscardDraftBrandingCommandHandler
                 TenantId = tenantId.Value,
                 ChangedByAdminId = _currentUser.Id!.Value,
                 ChangeType = "draft-discard",
-                PreviousValueJson = tenant.Settings.DraftBrandingJson,
-                NewValueJson = null,
+                PreviousValueJson = SettingsAuditSnapshotHelper.BuildDraftBrandingSnapshot(
+                    scope: "tenant",
+                    draftBrandingJson: tenant.Settings.DraftBrandingJson,
+                    draftAuthPagesBrandingJson: tenant.Settings.DraftAuthPagesBrandingJson,
+                    draftDashboardThemeJson: tenant.Settings.DraftDashboardThemeJson,
+                    includeAuthPagesField: true,
+                    includeDashboardThemeField: true
+                ),
+                NewValueJson = SettingsAuditSnapshotHelper.BuildDraftBrandingSnapshot(
+                    scope: "tenant",
+                    draftBrandingJson: null,
+                    draftAuthPagesBrandingJson: null,
+                    draftDashboardThemeJson: null,
+                    includeAuthPagesField: true,
+                    includeDashboardThemeField: true
+                ),
                 VersionNumber = tenant.Settings.SettingsVersion,
                 ChangedAt = DateTime.UtcNow,
             },

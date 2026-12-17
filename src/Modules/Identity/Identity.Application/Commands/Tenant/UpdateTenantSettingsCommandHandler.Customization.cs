@@ -1,49 +1,33 @@
+using Core.Application.Common;
 using Identity.Application.Validation;
 using Identity.Domain.Entities;
 
 namespace Identity.Application.Commands.Tenant;
 
+/// <summary>
+/// Branding and customization field validation partial for <see cref="UpdateTenantSettingsCommandHandler"/>.
+/// </summary>
 public sealed partial class UpdateTenantSettingsCommandHandler
 {
-    private static void ApplyCustomizationSettings(
+    private static Error? ApplyCustomizationSettings(
         UpdateTenantSettingsCommand request,
         TenantSettings settings
-    )
-    {
-        if (request.LoginBrandingJson != null)
-            settings.LoginBrandingJson = request.LoginBrandingJson;
-        if (request.DashboardThemeJson != null)
-        {
-            settings.DashboardThemeJson = DashboardThemeJsonValidator.ValidateAndSanitize(
-                request.DashboardThemeJson,
-                out _
-            );
-        }
-        if (request.AllowedLayoutsJson != null)
-            settings.AllowedLayoutsJson = request.AllowedLayoutsJson;
-        if (request.AllowAdminThemeOverride.HasValue)
-            settings.AllowAdminThemeOverride = request.AllowAdminThemeOverride.Value;
-        if (request.AllowedAdminSettingsJson != null)
-            settings.AllowedAdminSettingsJson = request.AllowedAdminSettingsJson;
-        if (request.DraftBrandingJson != null)
-            settings.DraftBrandingJson = request.DraftBrandingJson;
-        if (request.LoginTextOverridesJson != null)
-            settings.LoginTextOverridesJson = request.LoginTextOverridesJson;
-        if (request.CustomFeaturesJson != null)
-            settings.CustomFeaturesJson = request.CustomFeaturesJson;
-        if (request.SlotConfigJson != null)
-            settings.SlotConfigJson = request.SlotConfigJson;
-        if (request.TermsOfServiceUrl != null)
-            settings.TermsOfServiceUrl = request.TermsOfServiceUrl;
-        if (request.PrivacyPolicyUrl != null)
-            settings.PrivacyPolicyUrl = request.PrivacyPolicyUrl;
-        if (request.DraftDashboardThemeJson != null)
-        {
-            // Sanitised on write — the draft reaches a CSS sink once published.
-            settings.DraftDashboardThemeJson = DashboardThemeJsonValidator.ValidateAndSanitize(
-                request.DraftDashboardThemeJson,
-                out _
-            );
-        }
-    }
+    ) =>
+        BrandingJsonSanitizer.ValidateAndApplyTenantCustomizationFields(
+            settings,
+            request.LoginBrandingJson,
+            request.DashboardThemeJson,
+            request.AllowedLayoutsJson,
+            request.AllowAdminThemeOverride,
+            request.AllowedAdminSettingsJson,
+            request.DraftBrandingJson,
+            request.DraftDashboardThemeJson,
+            request.LoginTextOverridesJson,
+            request.CustomFeaturesJson,
+            request.SlotConfigJson,
+            authPagesBrandingJson: null,
+            draftAuthPagesBrandingJson: null,
+            request.TermsOfServiceUrl,
+            request.PrivacyPolicyUrl
+        );
 }

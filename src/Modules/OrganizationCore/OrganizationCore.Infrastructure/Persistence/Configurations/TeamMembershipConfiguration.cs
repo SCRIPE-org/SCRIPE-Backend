@@ -12,6 +12,7 @@ public sealed class TeamMembershipConfiguration : IEntityTypeConfiguration<TeamM
     public void Configure(EntityTypeBuilder<TeamMembership> builder)
     {
         builder.HasKey(e => e.Id);
+        builder.Ignore(e => e.DomainEvents);
 
         builder.Property(e => e.TenantId).IsRequired();
         builder.Property(e => e.TeamId).IsRequired();

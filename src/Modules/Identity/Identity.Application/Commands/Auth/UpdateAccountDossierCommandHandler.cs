@@ -34,6 +34,8 @@ public sealed partial class UpdateAccountDossierCommandHandler
     private readonly IBranchOperationsReader? _branchReader;
     private readonly IOperationalScopeAccessResolver? _scopeAccessResolver;
     private readonly ICurrentUser? _currentUser;
+    private readonly ITenantRepository? _tenantRepository;
+    private readonly IFeatureChecker? _featureChecker;
 
     /// <summary>
     /// Initializes a new instance of <see cref="UpdateAccountDossierCommandHandler"/> class.
@@ -53,7 +55,9 @@ public sealed partial class UpdateAccountDossierCommandHandler
         IIdEncryptionService? idEncryption = null,
         IBranchOperationsReader? branchReader = null,
         IOperationalScopeAccessResolver? scopeAccessResolver = null,
-        ICurrentUser? currentUser = null
+        ICurrentUser? currentUser = null,
+        ITenantRepository? tenantRepository = null,
+        IFeatureChecker? featureChecker = null
     )
     {
         _adminRepository = adminRepository;
@@ -71,6 +75,8 @@ public sealed partial class UpdateAccountDossierCommandHandler
         _branchReader = branchReader;
         _scopeAccessResolver = scopeAccessResolver;
         _currentUser = currentUser;
+        _tenantRepository = tenantRepository;
+        _featureChecker = featureChecker;
     }
 
     /// <summary>
@@ -202,8 +208,31 @@ public sealed partial class UpdateAccountDossierCommandHandler
             && request.AdminSettingsJson != admin.AdminSettingsJson
         )
         {
+            var policyTenantId = _currentUser?.EffectiveTenantId
+                ?? _currentUser?.TenantId
+                ?? admin.TenantId;
+            if (
+                await Validation.AdminSettingsOverridePolicyHelper.ValidateOverridePolicyAsync(
+                    policyTenantId,
+                    request.AdminSettingsJson,
+                    _featureChecker,
+                    _tenantRepository,
+                    ct
+                ) is
+                { } policyErr
+            )
+                return policyErr;
+            if (
+                Validation.BrandingJsonSanitizer.ValidateAndApplyThemeJson(
+                    request.AdminSettingsJson,
+                    nameof(request.AdminSettingsJson),
+                    v => admin.AdminSettingsJson = v,
+                    maxLength: 10000
+                ) is
+                { } settingsErr
+            )
+                return settingsErr;
             changes.Add("AdminSettings updated");
-            admin.AdminSettingsJson = request.AdminSettingsJson;
         }
 
         if (request.CustomFields is { Count: > 0 } && _customFieldService is not null)

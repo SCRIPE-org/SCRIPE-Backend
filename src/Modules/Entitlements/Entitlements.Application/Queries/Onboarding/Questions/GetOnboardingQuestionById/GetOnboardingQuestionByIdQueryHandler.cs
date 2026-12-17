@@ -4,7 +4,6 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Entitlements.Application.DTOs.Onboarding;
 using Entitlements.Domain.Interfaces;
-using Microsoft.EntityFrameworkCore;
 
 namespace Entitlements.Application.Queries.Onboarding.Questions.GetOnboardingQuestionById;
 
@@ -46,10 +45,7 @@ public sealed class GetOnboardingQuestionByIdQueryHandler
         var id = decryptedId.Value;
 
         // 2. Load with options (no-tracking read)
-        var entity = await _questionRepo
-            .AsNoTracking()
-            .Include(q => q.Options)
-            .FirstOrDefaultAsync(q => q.Id == id && !q.IsDeleted, ct);
+        var entity = await _questionRepo.GetWithOptionsAsync(id, ct);
 
         if (entity is null)
         {

@@ -468,7 +468,13 @@ public sealed partial class HrmsAttendanceDataExchangeProvider(
         {
             try
             {
-                await cacheService.RemoveByPrefixAsync("Attendance:", context.CancellationToken);
+                await cacheService.RemoveByPrefixAsync(
+                    Core.Application.Caching.TenantCacheScope.BuildScopedPrefix(
+                        context.TenantId,
+                        "Attendance:"
+                    ),
+                    context.CancellationToken
+                );
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {

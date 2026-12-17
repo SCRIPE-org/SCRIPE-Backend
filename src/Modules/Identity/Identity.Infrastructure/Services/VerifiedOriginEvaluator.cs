@@ -1,5 +1,6 @@
 using System.Net;
 using Core.Application.Abstractions;
+using Core.Application.Caching;
 using Core.Application.Settings;
 using Identity.Application.Options;
 using Identity.Domain.Interfaces;
@@ -15,13 +16,8 @@ namespace Identity.Infrastructure.Services;
 /// platform API/IdP self-origins, unverified or suspended domains, and insecure plain HTTP
 /// origins outside localhost development (<c>GAP-02</c>).
 /// </summary>
-public sealed class VerifiedOriginEvaluator : IVerifiedOriginEvaluator
+public sealed partial class VerifiedOriginEvaluator : IVerifiedOriginEvaluator
 {
-    private const string GenerationCacheKey = "verified-origin:gen";
-    private const string EntryPrefix = "verified-origin:host:";
-    private static readonly TimeSpan DefaultCacheTtl = TimeSpan.FromSeconds(60);
-    private static readonly TimeSpan GenerationKeyTtl = TimeSpan.FromDays(1);
-
     private readonly ITenantDomainRepository _domainRepository;
     private readonly ICacheService _cache;
     private readonly IOptions<CentralFederationOptions> _federationOptions;
@@ -63,7 +59,12 @@ public sealed class VerifiedOriginEvaluator : IVerifiedOriginEvaluator
             return false;
 
         var generation = await GetGenerationAsync(ct);
-        var cacheKey = BuildEntryKey(generation, normalizedHost);
+        var hostGeneration = await CacheGenerationFence.ReadGenerationAsync(
+            _cache,
+            BuildHostGenerationKey(normalizedHost),
+            ct
+        );
+        var cacheKey = BuildEntryKey(generation, hostGeneration, normalizedHost);
         var cached = await _cache.GetAsync<string>(cacheKey, ct);
         if (cached is "1")
             return true;
@@ -81,46 +82,20 @@ public sealed class VerifiedOriginEvaluator : IVerifiedOriginEvaluator
             && !record.Tenant.IsDeleted
             && !record.Tenant.IsSuspended;
 
-        await _cache.SetAsync(cacheKey, isTrusted ? "1" : "0", DefaultCacheTtl, ct);
-        return isTrusted;
-    }
-
-    /// <inheritdoc />
-    public async Task EvictDomainAsync(string? domain, CancellationToken ct = default)
-    {
-        if (string.IsNullOrWhiteSpace(domain))
-            return;
-
-        var normalizedHost = ExtractBareHost(domain);
-        if (string.IsNullOrEmpty(normalizedHost))
-            return;
-
-        var generation = await GetGenerationAsync(ct);
-        await _cache.RemoveAsync(BuildEntryKey(generation, normalizedHost), ct);
-    }
-
-    /// <inheritdoc />
-    public async Task EvictTenantDomainsAsync(Guid tenantId, CancellationToken ct = default)
-    {
-        if (tenantId == Guid.Empty)
-            return;
-
-        var domains = await _domainRepository.GetByTenantIdAsync(tenantId, ct);
-        var generation = await GetGenerationAsync(ct);
-
-        foreach (var domain in domains)
+        var postReadGeneration = await GetGenerationAsync(ct);
+        var postReadHostGeneration = await CacheGenerationFence.ReadGenerationAsync(
+            _cache,
+            BuildHostGenerationKey(normalizedHost),
+            ct
+        );
+        if (
+            string.Equals(postReadGeneration, generation, StringComparison.Ordinal)
+            && postReadHostGeneration == hostGeneration
+        )
         {
-            var normalized = ExtractBareHost(domain.Domain);
-            if (!string.IsNullOrEmpty(normalized))
-                await _cache.RemoveAsync(BuildEntryKey(generation, normalized), ct);
+            await _cache.SetAsync(cacheKey, isTrusted ? "1" : "0", DefaultCacheTtl, ct);
         }
-    }
-
-    /// <inheritdoc />
-    public async Task EvictAllAsync(CancellationToken ct = default)
-    {
-        var nextGeneration = Guid.NewGuid().ToString("N");
-        await _cache.SetAsync(GenerationCacheKey, nextGeneration, GenerationKeyTtl, ct);
+        return isTrusted;
     }
 
     private bool TryNormalizeAllowedHost(string? origin, out string normalizedHost)
@@ -216,26 +191,6 @@ public sealed class VerifiedOriginEvaluator : IVerifiedOriginEvaluator
         }
 
         return false;
-    }
-
-    private async Task<string> GetGenerationAsync(CancellationToken ct)
-    {
-        var generation = await _cache.GetAsync<string>(GenerationCacheKey, ct);
-        return string.IsNullOrWhiteSpace(generation) ? "v0" : generation;
-    }
-
-    private static string BuildEntryKey(string generation, string host) =>
-        $"{EntryPrefix}{generation}:{host}";
-
-    private static string ExtractBareHost(string value)
-    {
-        var trimmed = value.Trim();
-        if (
-            Uri.TryCreate(trimmed, UriKind.Absolute, out var uri) && !string.IsNullOrEmpty(uri.Host)
-        )
-            return uri.Host.Trim().TrimEnd('.').ToLowerInvariant();
-
-        return trimmed.TrimEnd('/').TrimEnd('.').ToLowerInvariant();
     }
 
     private static string? TryExtractHost(string? url)

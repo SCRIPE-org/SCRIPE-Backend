@@ -86,7 +86,7 @@ public sealed record UpdateTenantSettingsCommand(
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 
     /// <summary>Gets the cache key prefixes invalidated when tenant settings change.</summary>
-    public string[] CachePrefixesToInvalidate => ["Tenant:", "TenantSettings:", "TenantBranding:"];
+    public string[] CachePrefixesToInvalidate => ["TenantSettings:", "TenantBranding:"];
 
     /// <summary>Gets or sets the optimistic concurrency token for tenant settings updates.</summary>
     public byte[]? RowVersion { get; set; }

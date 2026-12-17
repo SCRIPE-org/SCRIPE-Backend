@@ -74,6 +74,11 @@ public partial class CookieAuthMiddleware
         }
 
         var relayAuthenticated = relayOutcome.IsAuthenticated;
+        if (relayAuthenticated)
+        {
+            context.Items[RelayAuthenticatedContextKey] = true;
+        }
+
         var remainder = isAdminChangePasswordRoute ? "/change-password" : path[prefix.Length..];
         var suffix = isAdminChangePasswordRoute ? "/change-password" : GetRouteSuffix(path, prefix);
 
@@ -90,7 +95,10 @@ public partial class CookieAuthMiddleware
 
         if (!relayAuthenticated && shouldInjectCookie)
         {
-            await InjectRefreshTokenFromCookie(context);
+            if (!await TryInjectOrValidateRefreshCookieAsync(context))
+            {
+                return;
+            }
         }
 
         if (!relayAuthenticated && shouldClearCookie && HasIncomingSessionCookie(context))
@@ -262,42 +270,5 @@ public partial class CookieAuthMiddleware
                 preserveHttpsSecureInDev: true
             )
         );
-    }
-
-    private async Task InjectRefreshTokenFromCookie(HttpContext context)
-    {
-        var cookieRefreshToken = context.Request.Cookies[_cookieName];
-        if (string.IsNullOrEmpty(cookieRefreshToken))
-            return;
-
-        context.Items[CookieConsumedContextKey] = true;
-        context.Request.EnableBuffering();
-        var bodyText = await new StreamReader(
-            context.Request.Body,
-            leaveOpen: true
-        ).ReadToEndAsync();
-        context.Request.Body.Position = 0;
-
-        try
-        {
-            Dictionary<string, object> bodyDict = !string.IsNullOrWhiteSpace(bodyText)
-                ? JsonSerializer.Deserialize<Dictionary<string, object>>(bodyText)
-                    ?? new Dictionary<string, object>()
-                : new Dictionary<string, object>();
-
-            if (!bodyDict.ContainsKey("refreshToken") && !bodyDict.ContainsKey("RefreshToken"))
-            {
-                bodyDict["refreshToken"] = cookieRefreshToken;
-            }
-
-            var modifiedBody = JsonSerializer.SerializeToUtf8Bytes(bodyDict);
-            context.Request.Body = new MemoryStream(modifiedBody);
-            context.Request.ContentLength = modifiedBody.Length;
-            context.Request.ContentType = "application/json";
-        }
-        catch (JsonException)
-        {
-            context.Request.Body.Position = 0;
-        }
     }
 }

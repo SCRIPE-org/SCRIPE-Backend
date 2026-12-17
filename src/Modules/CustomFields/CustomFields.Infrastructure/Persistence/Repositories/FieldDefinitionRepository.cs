@@ -44,4 +44,56 @@ public class FieldDefinitionRepository
             .Where(d => d.FieldGroupId == fieldGroupId)
             .ToListAsync(ct);
     }
+
+    public void UpdateMirroredFields(FieldDefinition definition)
+    {
+        var entry = Context.Entry(definition);
+        if (entry.State == EntityState.Detached)
+        {
+            var expectedStamp = definition.ConcurrencyStamp;
+            DbSet.Attach(definition);
+            entry.Property(d => d.ConcurrencyStamp).OriginalValue = expectedStamp;
+        }
+
+        definition.ConcurrencyStamp = Guid.NewGuid();
+        entry.Property(d => d.LabelEn).IsModified = true;
+        entry.Property(d => d.LabelAr).IsModified = true;
+        entry.Property(d => d.IsRequired).IsModified = true;
+        entry.Property(d => d.SortOrder).IsModified = true;
+        entry.Property(d => d.IsActive).IsModified = true;
+        entry.Property(d => d.ConcurrencyStamp).IsModified = true;
+    }
+
+    public void SoftDeleteWithConcurrencyToken(FieldDefinition definition)
+    {
+        var entry = Context.Entry(definition);
+        var expectedStamp =
+            entry.State == EntityState.Detached
+                ? definition.ConcurrencyStamp
+                : entry.Property(d => d.ConcurrencyStamp).OriginalValue;
+
+        if (entry.State == EntityState.Detached)
+        {
+            DbSet.Attach(definition);
+        }
+
+        entry.Property(d => d.ConcurrencyStamp).OriginalValue = expectedStamp;
+        definition.ConcurrencyStamp = Guid.NewGuid();
+        entry.Property(d => d.ConcurrencyStamp).IsModified = true;
+        DbSet.Remove(definition);
+    }
+
+    public void AdvanceConcurrencyStamp(FieldDefinition definition)
+    {
+        var entry = Context.Entry(definition);
+        if (entry.State == EntityState.Detached)
+        {
+            var expectedStamp = definition.ConcurrencyStamp;
+            DbSet.Attach(definition);
+            entry.Property(d => d.ConcurrencyStamp).OriginalValue = expectedStamp;
+        }
+
+        definition.ConcurrencyStamp = Guid.NewGuid();
+        entry.Property(d => d.ConcurrencyStamp).IsModified = true;
+    }
 }

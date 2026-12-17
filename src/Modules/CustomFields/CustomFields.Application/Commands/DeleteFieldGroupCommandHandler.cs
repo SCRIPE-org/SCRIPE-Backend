@@ -2,6 +2,8 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Core.Application.RowLevelSecurity;
+using Core.Domain.RowLevelSecurity;
 using CustomFields.Application.Abstractions;
 using CustomFields.Domain.Interfaces;
 
@@ -38,6 +40,7 @@ public sealed class DeleteFieldGroupCommandHandler
     private readonly ICustomFieldsUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
+    private readonly IRlsElevationScope? _rlsElevation;
 
     public DeleteFieldGroupCommandHandler(
         IFieldGroupRepository repository,
@@ -45,7 +48,8 @@ public sealed class DeleteFieldGroupCommandHandler
         IIdEncryptionService idEncryption,
         ICustomFieldsUnitOfWork unitOfWork,
         ICurrentUser currentUser,
-        ILocalizer localizer
+        ILocalizer localizer,
+        IRlsElevationScope? rlsElevation = null
     )
     {
         _repository = repository;
@@ -54,6 +58,7 @@ public sealed class DeleteFieldGroupCommandHandler
         _unitOfWork = unitOfWork;
         _currentUser = currentUser;
         _l = localizer;
+        _rlsElevation = rlsElevation;
     }
 
     public async Task<Result> Handle(DeleteFieldGroupCommand request, CancellationToken ct)
@@ -86,6 +91,19 @@ public sealed class DeleteFieldGroupCommandHandler
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("fieldGroup"));
         }
+
+        using var rlsScope =
+            entity.TenantId is null
+            && !_currentUser.TenantId.HasValue
+            && (
+                _currentUser.IsSystemProtectedAdmin
+                || (_currentUser.IsSuperAdmin && _currentUser.ClaimTenantId is null)
+            )
+                ? _rlsElevation?.Begin(
+                    RlsElevationReason.PlatformCrossTenant,
+                    "CustomFields.DeleteFieldGroup.UngroupMembers"
+                )
+                : null;
 
         var members = await _fieldDefinitions.GetByFieldGroupIdIgnoringTenantAsync(entity.Id, ct);
         foreach (var member in members)

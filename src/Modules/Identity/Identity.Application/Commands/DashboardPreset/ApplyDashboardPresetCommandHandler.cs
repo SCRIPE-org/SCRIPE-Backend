@@ -27,6 +27,7 @@ public sealed class ApplyDashboardPresetCommandHandler
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
+    private readonly IFeatureChecker? _featureChecker;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="ApplyDashboardPresetCommandHandler"/> class.
@@ -37,7 +38,8 @@ public sealed class ApplyDashboardPresetCommandHandler
         IIdEncryptionService idEncryption,
         IIdentityUnitOfWork unitOfWork,
         ICurrentUser currentUser,
-        ILocalizer localizer
+        ILocalizer localizer,
+        IFeatureChecker? featureChecker = null
     )
     {
         _customizationRepo = customizationRepo;
@@ -46,6 +48,7 @@ public sealed class ApplyDashboardPresetCommandHandler
         _unitOfWork = unitOfWork;
         _currentUser = currentUser;
         _l = localizer;
+        _featureChecker = featureChecker;
     }
 
     /// <summary>
@@ -71,10 +74,30 @@ public sealed class ApplyDashboardPresetCommandHandler
                 _l["dashboardPreset.emptyTheme"] ?? "This preset has no theme data to apply."
             );
 
-        var tenantId = _currentUser.TenantId;
+        var tenantId = _currentUser.EffectiveTenantId ?? _currentUser.TenantId;
 
         if (tenantId.HasValue)
         {
+            if (!_currentUser.HasPermission("tenant_settings.update"))
+            {
+                return Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"] ?? "Forbidden");
+            }
+
+            if (
+                _featureChecker != null
+                && !await _featureChecker.IsEnabledAsync(
+                    tenantId.Value,
+                    "Identity.DashboardBuilder.Presets.Enabled",
+                    ct
+                )
+            )
+            {
+                return Error.Forbidden(
+                    ErrorCodes.FeatureDisabled,
+                    "Dashboard presets are not enabled for your edition."
+                );
+            }
+
             // Verify the preset is visible to this tenant
             if (!preset.IsSystem && preset.TenantId != tenantId)
                 return Error.Forbidden(
@@ -87,16 +110,67 @@ public sealed class ApplyDashboardPresetCommandHandler
             if (tenant?.Settings == null)
                 return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
 
-            // Copy-on-apply: snapshot the preset's theme data into tenant settings
-            tenant.Settings.DashboardThemeJson = preset.ThemeDataJson;
-            _tenantRepository.Update(tenant);
+            var previousThemeJson = tenant.Settings.DashboardThemeJson;
+
+            // Copy-on-apply: validate & sanitize preset ThemeDataJson before applying
+            if (
+                Validation.BrandingJsonSanitizer.ValidateAndApplyThemeJson(
+                    preset.ThemeDataJson,
+                    nameof(preset.ThemeDataJson),
+                    v => tenant.Settings.DashboardThemeJson = v
+                ) is
+                { } themeErr
+            )
+            {
+                return themeErr;
+            }
+            tenant.Settings.SettingsVersion++;
+            tenant.Settings.AdvanceRowVersion();
+
+            if (_currentUser.Id is Guid actorAdminId && actorAdminId != Guid.Empty)
+            {
+                await _customizationRepo.AddAuditLogAsync(
+                    new SettingsAuditLog
+                    {
+                        Id = Guid.NewGuid(),
+                        TenantId = tenantId.Value,
+                        ChangedByAdminId = actorAdminId,
+                        ChangeType = "preset-apply",
+                        PreviousValueJson = previousThemeJson,
+                        NewValueJson = tenant.Settings.DashboardThemeJson,
+                        VersionNumber = tenant.Settings.SettingsVersion,
+                        ChangedAt = DateTime.UtcNow,
+                    },
+                    ct
+                );
+            }
         }
         else
         {
+            if (
+                _currentUser.ContextTenantId.HasValue
+                || !_currentUser.IsSystemProtectedAdmin
+                || !_currentUser.HasPermission("system_settings.update")
+            )
+            {
+                return Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"] ?? "Forbidden");
+            }
+
             // System admin — apply to system-level defaults
             var sys = await _customizationRepo.GetSystemSettingsAsync(ct)
                 ?? new SystemSettings { Id = Guid.NewGuid() };
-            sys.DashboardThemeJson = preset.ThemeDataJson;
+            if (
+                Validation.BrandingJsonSanitizer.ValidateAndApplyThemeJson(
+                    preset.ThemeDataJson,
+                    nameof(preset.ThemeDataJson),
+                    v => sys.DashboardThemeJson = v
+                ) is
+                { } themeErr
+            )
+            {
+                return themeErr;
+            }
+            sys.AdvanceRowVersion();
             await _customizationRepo.UpsertSystemSettingsAsync(sys, ct);
         }
 

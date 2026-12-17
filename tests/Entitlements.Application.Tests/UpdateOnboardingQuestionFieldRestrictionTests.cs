@@ -1,4 +1,3 @@
-using System.Linq.Expressions;
 using AstraFlow.Assertions;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
@@ -9,8 +8,6 @@ using Entitlements.Application.Abstractions;
 using Entitlements.Application.Commands.Onboarding.Questions.UpdateOnboardingQuestion;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Query;
 using NSubstitute;
 using TestCommon.Helpers;
 using Xunit;
@@ -77,8 +74,8 @@ public sealed class UpdateOnboardingQuestionFieldRestrictionTests
         };
 
         _questionRepo
-            .AsQueryable()
-            .Returns(new TestAsyncEnumerable<OnboardingQuestion>(new[] { _question }));
+            .GetWithOptionsTrackedAsync(QuestionId, Arg.Any<CancellationToken>())
+            .Returns(_question);
         _questionRepo
             .KeyExistsAsync(Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
             .Returns(false);
@@ -257,85 +254,4 @@ public sealed class UpdateOnboardingQuestionFieldRestrictionTests
         _question.HintEn.Should().Be(OriginalHintEn);
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
-}
-
-// --- EF Core Async Query Mock Helpers ---
-// UpdateOnboardingQuestionCommandHandler queries via
-// `_questionRepo.AsQueryable().Include(q => q.Options).FirstOrDefaultAsync(...)`. A plain
-// `List<T>.AsQueryable()` has no IAsyncQueryProvider, so FirstOrDefaultAsync throws; these shims
-// (same shape already used by ApiKeyCommandsAndQueriesTests/CustomFields query handler tests
-// elsewhere in this solution) give the mocked repository's AsQueryable() an async-capable
-// provider without needing a real DbContext. `.Include()` itself is a verified no-op against a
-// non-EF provider -- the in-memory entity's Options are already populated, so nothing is lost.
-
-public class TestAsyncQueryProvider<TEntity> : IAsyncQueryProvider
-{
-    private readonly IQueryProvider _inner;
-
-    public TestAsyncQueryProvider(IQueryProvider inner)
-    {
-        _inner = inner;
-    }
-
-    public IQueryable CreateQuery(Expression expression) =>
-        new TestAsyncEnumerable<TEntity>(expression);
-
-    public IQueryable<TElement> CreateQuery<TElement>(Expression expression) =>
-        new TestAsyncEnumerable<TElement>(expression);
-
-    public object? Execute(Expression expression) => _inner.Execute(expression);
-
-    public TResult Execute<TResult>(Expression expression) => _inner.Execute<TResult>(expression);
-
-    public TResult ExecuteAsync<TResult>(Expression expression, CancellationToken cancellationToken)
-    {
-        var expectedResultType = typeof(TResult).GetGenericArguments()[0];
-        var executionResult = typeof(IQueryProvider)
-            .GetMethods()
-            .First(method =>
-                method.Name == nameof(IQueryProvider.Execute) && method.IsGenericMethod
-            )
-            .MakeGenericMethod(expectedResultType)
-            .Invoke(_inner, new[] { expression });
-
-        return (TResult)
-            typeof(Task)
-                .GetMethod(nameof(Task.FromResult))!
-                .MakeGenericMethod(expectedResultType)
-                .Invoke(null, new[] { executionResult })!;
-    }
-}
-
-public class TestAsyncEnumerable<T> : EnumerableQuery<T>, IAsyncEnumerable<T>, IQueryable<T>
-{
-    public TestAsyncEnumerable(IEnumerable<T> enumerable)
-        : base(enumerable) { }
-
-    public TestAsyncEnumerable(Expression expression)
-        : base(expression) { }
-
-    public IAsyncEnumerator<T> GetAsyncEnumerator(CancellationToken cancellationToken = default) =>
-        new TestAsyncEnumerator<T>(this.AsEnumerable().GetEnumerator());
-
-    IQueryProvider IQueryable.Provider => new TestAsyncQueryProvider<T>(this);
-}
-
-public class TestAsyncEnumerator<T> : IAsyncEnumerator<T>
-{
-    private readonly IEnumerator<T> _inner;
-
-    public TestAsyncEnumerator(IEnumerator<T> inner)
-    {
-        _inner = inner;
-    }
-
-    public T Current => _inner.Current;
-
-    public ValueTask DisposeAsync()
-    {
-        _inner.Dispose();
-        return ValueTask.CompletedTask;
-    }
-
-    public ValueTask<bool> MoveNextAsync() => ValueTask.FromResult(_inner.MoveNext());
 }

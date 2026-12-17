@@ -17,10 +17,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.14" />
-  </ItemGroup>
-
-  <ItemGroup>
     <PackageReference
       Include="AstraFlow.Generators"
       OutputItemType="Analyzer"

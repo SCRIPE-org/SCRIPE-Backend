@@ -89,7 +89,7 @@ public sealed record UpdateCurrentTenantSettingsCommand(
 
     /// <summary>Gets the cache key prefixes invalidated when current tenant or system settings change.</summary>
     public string[] CachePrefixesToInvalidate =>
-        ["Tenant:", "TenantSettings:", "TenantBranding:", "SystemSettings:"];
+        ["TenantSettings:", "TenantBranding:", "SystemSettings:"];
 
     /// <summary>Gets or sets the optimistic concurrency token for settings updates.</summary>
     public byte[]? RowVersion { get; set; }

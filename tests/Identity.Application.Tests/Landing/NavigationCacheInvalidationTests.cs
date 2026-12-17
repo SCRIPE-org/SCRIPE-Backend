@@ -584,6 +584,20 @@ public sealed class NavigationCacheInvalidationTests
         var overrideRepo = Substitute.For<ITenantMenuOverrideRepository>();
         var menuRepo = Substitute.For<IMenuItemRepository>();
         var uow = Substitute.For<IIdentityUnitOfWork>();
+        uow.ExecuteInTransactionAsync(
+                Arg.Any<Func<CancellationToken, Task<Result<Guid>>>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(ci =>
+                ci.Arg<Func<CancellationToken, Task<Result<Guid>>>>()(ci.Arg<CancellationToken>())
+            );
+        uow.ExecuteInTransactionAsync(
+                Arg.Any<Func<CancellationToken, Task<Result>>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(ci =>
+                ci.Arg<Func<CancellationToken, Task<Result>>>()(ci.Arg<CancellationToken>())
+            );
         var localizer = Substitute.For<ILocalizer>();
         localizer[Arg.Any<string>()].Returns(ci => ci.Arg<string>());
 
@@ -655,6 +669,7 @@ public sealed class NavigationCacheInvalidationTests
                     MenuItemId = menuItemId,
                     Scope = MenuOverrideScope.User,
                     AdminId = adminId,
+                    TenantId = tenantId,
                 }
             );
         cache.LongBumps.Clear();

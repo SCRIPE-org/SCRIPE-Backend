@@ -127,8 +127,9 @@ public sealed partial class CachingBehavior<TRequest, TResponse>
 
         var opScopeStamp = await ResolveOperationalScopeStampService()
             .GetStampAsync(_currentUser.Id, _currentUser.EffectiveTenantId, cancellationToken);
+        var authzScope = ResolveSecurityContextScope();
 
-        return $"{scoped};opv={opScopeStamp}";
+        return $"{scoped};opv={opScopeStamp};perm={authzScope}";
     }
 
     private string ResolvePatScope()

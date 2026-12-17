@@ -173,21 +173,39 @@ public sealed partial class CachingBehavior<TRequest, TResponse>
             var tenantScope = _currentUser.EffectiveTenantId?.ToString("N") ?? "platform";
             foreach (var key in invalidator.CacheKeysToInvalidate)
             {
-                var scopedKeyPrefix =
-                    _currentUser.EffectiveTenantId.HasValue && !_currentUser.IncludeChildTenants
-                        ? TenantCacheScope.BuildScopedPrefix(_currentUser.EffectiveTenantId, key)
-                        : key;
-                var scopedPrefix =
-                    _currentUser.EffectiveTenantId.HasValue && !_currentUser.IncludeChildTenants
-                        ? $"{scopedKeyPrefix}::scope:t={tenantScope};"
-                        : $"{scopedKeyPrefix}::scope:";
-                await _cache.RemoveByPrefixAsync(scopedPrefix, cancellationToken);
+                if (
+                    _currentUser.IncludeChildTenants
+                    && _currentUser.EffectiveTenantId is Guid effectiveTenantId
+                    && effectiveTenantId != Guid.Empty
+                )
+                {
+                    await InvalidateExactKeyAcrossHierarchyAsync(
+                        effectiveTenantId,
+                        key,
+                        cancellationToken
+                    );
+                }
+                else
+                {
+                    var scopedKeyPrefix = TenantCacheScope.BuildScopedPrefix(
+                        _currentUser.EffectiveTenantId,
+                        key
+                    );
+                    var scopedPrefix =
+                        !_currentUser.EffectiveTenantId.HasValue
+                        && TenantCacheScope.IsGlobalCatalogPrefix(key)
+                            ? $"{scopedKeyPrefix}::scope:"
+                            : $"{scopedKeyPrefix}::scope:t={tenantScope};";
+                    await _cache.RemoveByPrefixAsync(scopedPrefix, cancellationToken);
+                }
+
                 var scopedKey = await BuildScopedCacheKeyAsync(key, cancellationToken);
                 await _cache.RemoveAsync(scopedKey, cancellationToken);
                 _logger.LogDebug(
-                    "Invalidated cache key prefix '{CachePrefix}*' and key '{CacheKey}'",
-                    scopedPrefix,
-                    scopedKey
+                    "Invalidated cache key '{CacheKey}' (tenantScope={TenantScope}, includeChildTenants={IncludeChildren})",
+                    scopedKey,
+                    tenantScope,
+                    _currentUser.IncludeChildTenants
                 );
             }
         }
@@ -220,48 +238,7 @@ public sealed partial class CachingBehavior<TRequest, TResponse>
                     continue;
                 }
 
-                if (
-                    _currentUser.IncludeChildTenants
-                    && !TenantCacheScope.IsGlobalCatalogPrefix(prefix)
-                )
-                {
-                    await _cache.RemoveByPrefixAsync(prefix, cancellationToken);
-                    if (
-                        _currentUser.EffectiveTenantId is Guid effectiveTenantId
-                        && effectiveTenantId != Guid.Empty
-                    )
-                    {
-                        await _cache.RemoveByPrefixAsync(
-                            TenantCacheScope.BuildScopedPrefix(effectiveTenantId, prefix),
-                            cancellationToken
-                        );
-                        if (
-                            _serviceProvider?.GetService<ITenantHierarchyService>() is
-                            { } hierarchyService
-                        )
-                        {
-                            var descendantIds = await hierarchyService.GetDescendantIdsAsync(
-                                effectiveTenantId,
-                                cancellationToken
-                            );
-                            foreach (var childId in descendantIds)
-                            {
-                                await _cache.RemoveByPrefixAsync(
-                                    TenantCacheScope.BuildScopedPrefix(childId, prefix),
-                                    cancellationToken
-                                );
-                            }
-                        }
-                    }
-                }
-                else
-                {
-                    var effectivePrefix = TenantCacheScope.BuildScopedPrefix(
-                        _currentUser.EffectiveTenantId,
-                        prefix
-                    );
-                    await _cache.RemoveByPrefixAsync(effectivePrefix, cancellationToken);
-                }
+                await InvalidateTenantScopedPrefixAsync(prefix, cancellationToken);
 
                 if (prefix.StartsWith("Workspaces:", StringComparison.OrdinalIgnoreCase))
                     staticCatalogInvalidator?.InvalidateWorkspaces();
@@ -287,47 +264,5 @@ public sealed partial class CachingBehavior<TRequest, TResponse>
                 _logger.LogDebug("Invalidated cache prefix: {Prefix}*", prefix);
             }
         }
-    }
-
-    private async Task BumpNavigationStampForInvalidatorAsync(
-        IInvalidatesCache invalidator,
-        CancellationToken cancellationToken
-    )
-    {
-        var stampService = ResolveNavStampService();
-        if (
-            _currentUser.EffectiveTenantId is Guid effectiveTenantId
-            && !_currentUser.IncludeChildTenants
-            && !IsGlobalNavigationInvalidator(invalidator)
-        )
-        {
-            await stampService.BumpTenantAsync(effectiveTenantId, cancellationToken);
-            return;
-        }
-
-        await stampService.BumpGlobalAsync(cancellationToken);
-    }
-
-    private static bool IsGlobalNavigationInvalidator(IInvalidatesCache invalidator)
-    {
-        foreach (var prefix in invalidator.CachePrefixesToInvalidate)
-        {
-            if (
-                prefix.StartsWith("Workspaces:", StringComparison.OrdinalIgnoreCase)
-                || prefix.StartsWith("MenuItems:", StringComparison.OrdinalIgnoreCase)
-                || prefix.StartsWith("Editions:", StringComparison.OrdinalIgnoreCase)
-                || prefix.StartsWith("EditionVersions:", StringComparison.OrdinalIgnoreCase)
-                || prefix.StartsWith("Features:", StringComparison.OrdinalIgnoreCase)
-                || prefix.StartsWith("Tenant:", StringComparison.OrdinalIgnoreCase)
-                || prefix.StartsWith("UserGroup:", StringComparison.OrdinalIgnoreCase)
-                || prefix.StartsWith("Admin:", StringComparison.OrdinalIgnoreCase)
-                || prefix.StartsWith("Subscriptions:", StringComparison.OrdinalIgnoreCase)
-            )
-            {
-                return true;
-            }
-        }
-
-        return false;
     }
 }

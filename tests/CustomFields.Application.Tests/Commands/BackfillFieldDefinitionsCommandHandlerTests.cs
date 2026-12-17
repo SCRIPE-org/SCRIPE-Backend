@@ -2,6 +2,8 @@ using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Core.Domain.RowLevelSecurity;
+using Core.Infrastructure.RowLevelSecurity;
 using CustomFields.Application.Abstractions;
 using CustomFields.Application.Commands;
 using CustomFields.Application.Services;
@@ -345,5 +347,48 @@ public sealed class BackfillFieldDefinitionsCommandHandlerTests
         await _fieldDefinitions
             .Received(1)
             .AddAsync(Arg.Is<FieldDefinition>(d => d.Id == sourceId), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldOpenPlatformCrossTenantRlsElevation_DuringSweepAndSave()
+    {
+        var rlsElevation = new RlsElevationScope();
+        var services = new ServiceCollection();
+        services.AddSingleton(_fieldDefinitions);
+        services.AddSingleton(_fieldVersions);
+        services.AddSingleton(_fieldOptions);
+        services.AddSingleton(_unitOfWork);
+        var provider = services.BuildServiceProvider();
+
+        var handler = new BackfillFieldDefinitionsCommandHandler(
+            _customFields,
+            _fieldDefinitions,
+            _currentUser,
+            provider.GetRequiredService<IServiceScopeFactory>(),
+            NullLogger<BackfillFieldDefinitionsCommandHandler>.Instance,
+            _l,
+            _bundleBuilder,
+            rlsElevation
+        );
+
+        bool elevatedDuringRead = false;
+        _customFields
+            .GetAllLiveIgnoringTenantAsync(Arg.Any<CancellationToken>())
+            .Returns(_ =>
+            {
+                elevatedDuringRead =
+                    rlsElevation.IsElevated
+                    && rlsElevation.CurrentReason == RlsElevationReason.PlatformCrossTenant;
+                return new List<CustomField>();
+            });
+
+        var result = await handler.Handle(
+            new BackfillFieldDefinitionsCommand(),
+            CancellationToken.None
+        );
+
+        result.IsSuccess.Should().BeTrue();
+        elevatedDuringRead.Should().BeTrue();
+        rlsElevation.IsElevated.Should().BeFalse();
     }
 }

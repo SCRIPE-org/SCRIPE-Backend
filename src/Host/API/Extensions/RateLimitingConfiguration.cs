@@ -23,9 +23,10 @@ public static partial class RateLimitingConfiguration
         IConfiguration configuration
     )
     {
-        var settings = configuration
-            .GetSection(RateLimitingSettings.SectionName)
-            .Get<RateLimitingSettings>()
+        var rateLimitingSection = configuration.GetSection(RateLimitingSettings.SectionName);
+        services.Configure<RateLimitingSettings>(rateLimitingSection);
+
+        var settings = rateLimitingSection.Get<RateLimitingSettings>()
             ?? new RateLimitingSettings();
 
         if (!settings.Enabled)
@@ -71,7 +72,8 @@ public static partial class RateLimitingConfiguration
                 (options, sp) =>
                 {
                     var store = sp.GetRequiredService<IRateLimitCounterStore>();
-                    ConfigureRateLimiterOptions(options, settings, store);
+                    var timeProvider = sp.GetService<TimeProvider>();
+                    ConfigureRateLimiterOptions(options, settings, store, timeProvider);
                 }
             );
 
@@ -81,7 +83,8 @@ public static partial class RateLimitingConfiguration
     private static void ConfigureRateLimiterOptions(
         RateLimiterOptions options,
         RateLimitingSettings settings,
-        IRateLimitCounterStore store
+        IRateLimitCounterStore store,
+        TimeProvider? timeProvider = null
     )
     {
         var globalPermitLimit = Math.Max(1, settings.GlobalLimit);
@@ -93,7 +96,8 @@ public static partial class RateLimitingConfiguration
                 $"global:{clientIp}",
                 globalPermitLimit,
                 TimeSpan.FromMinutes(1),
-                slidingWindow: false
+                slidingWindow: false,
+                timeProvider
             );
         });
 
@@ -193,30 +197,10 @@ public static partial class RateLimitingConfiguration
             );
         });
 
-        RegisterAuthRateLimitPolicies(options, settings, store);
+        RegisterAuthRateLimitPolicies(options, settings, store, timeProvider);
 
         options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-        options.OnRejected = async (context, cancellationToken) =>
-        {
-            context.HttpContext.Response.ContentType = "application/json";
-
-            if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
-            {
-                context.HttpContext.Response.Headers.RetryAfter = (
-                    (int)Math.Ceiling(retryAfter.TotalSeconds)
-                ).ToString();
-            }
-
-            var localizer =
-                context.HttpContext.RequestServices.GetService<Core.Application.Localization.ILocalizer>();
-            var errorMessage = localizer?["system.rateLimitExceeded"]
-                ?? "Too many requests. Please try again later.";
-
-            await context.HttpContext.Response.WriteAsync(
-                $$"""{"error": "{{errorMessage}}"}""",
-                cancellationToken
-            );
-        };
+        options.OnRejected = RefreshTokenRateLimitHelper.HandleRejectedAsync;
     }
 
     private static RateLimitPartition<string> CreateDistributedPartition(
@@ -224,14 +208,16 @@ public static partial class RateLimitingConfiguration
         string partitionKey,
         int permitLimit,
         TimeSpan window,
-        bool slidingWindow
+        bool slidingWindow,
+        TimeProvider? timeProvider = null
     ) =>
         new(partitionKey, key => new DistributedStoreRateLimiter(
             store,
             key,
             permitLimit,
             window,
-            slidingWindow
+            slidingWindow,
+            timeProvider
         ));
 
     /// <summary>

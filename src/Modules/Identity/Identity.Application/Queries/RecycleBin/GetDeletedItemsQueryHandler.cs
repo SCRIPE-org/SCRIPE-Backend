@@ -72,6 +72,7 @@ public sealed class GetDeletedItemsQueryHandler
         // See SCRIPE_System_Recovery_Master_Ledger.md NEW-P0-9.
         var callerTenantId = _currentUser.TenantId;
         var isProtected = AccountScopePolicyHelper.IsSystemProtectedAdmin(_currentUser);
+        IReadOnlyList<Guid?> queryTenantIds = [callerTenantId];
 
         if (!callerTenantId.HasValue && !isProtected)
         {
@@ -84,12 +85,16 @@ public sealed class GetDeletedItemsQueryHandler
                 "recycle_bin.view",
                 ct
             );
-            if (accessibleTenantIds == null || accessibleTenantIds.Count == 0)
+            var distinctTenantIds = accessibleTenantIds
+                ?.Where(id => id != Guid.Empty)
+                .Distinct()
+                .ToList();
+            if (distinctTenantIds == null || distinctTenantIds.Count == 0)
             {
                 return Error.Forbidden(ErrorCodes.Forbidden, "Access denied.");
             }
 
-            callerTenantId = accessibleTenantIds[0];
+            queryTenantIds = distinctTenantIds.Select(id => (Guid?)id).ToList();
         }
 
         // Fetch all deleted items sequentially (DbContext is not thread-safe).
@@ -105,13 +110,43 @@ public sealed class GetDeletedItemsQueryHandler
             callerTenantId.HasValue || !isProtected
                 ? []
                 : await _recycleBinRepository.GetDeletedTenantsAsync(ct);
-        var deletedAdmins = await _recycleBinRepository.GetDeletedAdminsAsync(callerTenantId, ct);
-        var deletedUsers = await _recycleBinRepository.GetDeletedUsersAsync(callerTenantId, ct);
-        var deletedRoles = await _recycleBinRepository.GetDeletedRolesAsync(callerTenantId, ct);
-        var deletedUserGroups = await _recycleBinRepository.GetDeletedUserGroupsAsync(
-            callerTenantId,
-            ct
-        );
+        var deletedAdmins = (
+            await _recycleBinRepository.GetDeletedAdminsAsync(queryTenantIds[0], ct)
+        ).ToList();
+        var deletedUsers = (
+            await _recycleBinRepository.GetDeletedUsersAsync(queryTenantIds[0], ct)
+        ).ToList();
+        var deletedRoles = (
+            await _recycleBinRepository.GetDeletedRolesAsync(queryTenantIds[0], ct)
+        ).ToList();
+        var deletedUserGroups = (
+            await _recycleBinRepository.GetDeletedUserGroupsAsync(queryTenantIds[0], ct)
+        ).ToList();
+
+        if (queryTenantIds.Count > 1)
+        {
+            for (var i = 1; i < queryTenantIds.Count; i++)
+            {
+                var scopedTenantId = queryTenantIds[i];
+                deletedAdmins.AddRange(
+                    await _recycleBinRepository.GetDeletedAdminsAsync(scopedTenantId, ct)
+                );
+                deletedUsers.AddRange(
+                    await _recycleBinRepository.GetDeletedUsersAsync(scopedTenantId, ct)
+                );
+                deletedRoles.AddRange(
+                    await _recycleBinRepository.GetDeletedRolesAsync(scopedTenantId, ct)
+                );
+                deletedUserGroups.AddRange(
+                    await _recycleBinRepository.GetDeletedUserGroupsAsync(scopedTenantId, ct)
+                );
+            }
+
+            deletedAdmins = deletedAdmins.DistinctBy(x => x.Id).ToList();
+            deletedUsers = deletedUsers.DistinctBy(x => x.Id).ToList();
+            deletedRoles = deletedRoles.DistinctBy(x => x.Id).ToList();
+            deletedUserGroups = deletedUserGroups.DistinctBy(x => x.Id).ToList();
+        }
 
         var now = DateTime.UtcNow;
 
@@ -133,7 +168,7 @@ public sealed class GetDeletedItemsQueryHandler
                 Id: _idEncryption.Encrypt(a.Id),
                 EntityType: "Admin",
                 Name: $"{a.FirstName} {a.LastName}".Trim(),
-                Email: a.Username,
+                Email: string.IsNullOrWhiteSpace(a.Email) ? a.Username : a.Email,
                 TenantName: a.Tenant?.Name,
                 DeletedAt: a.DeletedAt,
                 DeletedByName: null,

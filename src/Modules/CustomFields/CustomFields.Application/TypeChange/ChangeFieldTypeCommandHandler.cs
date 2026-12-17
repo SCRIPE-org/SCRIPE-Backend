@@ -2,6 +2,8 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Core.Application.RowLevelSecurity;
+using Core.Domain.RowLevelSecurity;
 using CustomFields.Application.Abstractions;
 using CustomFields.Domain.Entities;
 using CustomFields.Domain.Enums;
@@ -58,6 +60,7 @@ public sealed partial class ChangeFieldTypeCommandHandler
     private readonly IDateTimeProvider _clock;
     private readonly ILogger<ChangeFieldTypeCommandHandler> _logger;
     private readonly ILocalizer _l;
+    private readonly IRlsElevationScope? _rlsElevation;
 
     public ChangeFieldTypeCommandHandler(
         ICustomFieldRepository fields,
@@ -71,7 +74,8 @@ public sealed partial class ChangeFieldTypeCommandHandler
         ICurrentUser currentUser,
         IDateTimeProvider clock,
         ILogger<ChangeFieldTypeCommandHandler> logger,
-        ILocalizer localizer
+        ILocalizer localizer,
+        IRlsElevationScope? rlsElevation = null
     )
     {
         _fields = fields;
@@ -86,6 +90,7 @@ public sealed partial class ChangeFieldTypeCommandHandler
         _clock = clock;
         _logger = logger;
         _l = localizer;
+        _rlsElevation = rlsElevation;
     }
 
     public async Task<Result<ChangeFieldTypeResult>> Handle(
@@ -147,6 +152,19 @@ public sealed partial class ChangeFieldTypeCommandHandler
             );
         }
 
+        using var rlsScope =
+            field.TenantId is null
+            && !_currentUser.TenantId.HasValue
+            && (
+                _currentUser.IsSystemProtectedAdmin
+                || (_currentUser.IsSuperAdmin && _currentUser.ClaimTenantId is null)
+            )
+                ? _rlsElevation?.Begin(
+                    RlsElevationReason.PlatformCrossTenant,
+                    "CustomFields.ChangeFieldType"
+                )
+                : null;
+
         var total = await _values.CountByDefinitionIgnoringTenantAsync(field.Id, ct);
 
         // ── Phase one: dry run. Nothing is written. ──────────────────────────────────────────
@@ -176,109 +194,14 @@ public sealed partial class ChangeFieldTypeCommandHandler
             );
         }
 
-        // ── Phase two: apply. ────────────────────────────────────────────────────────────────
-        var jobRunId = Guid.NewGuid();
-        var now = _clock.UtcNow;
-        var expiresAt = now.Add(RetentionWindow);
-        var converted = 0;
-
-        for (var skip = 0; skip < total; skip += BatchSize)
-        {
-            var batch = await _values.GetPageByDefinitionIgnoringTenantAsync(
-                field.Id,
-                skip,
-                BatchSize,
-                ct
-            );
-            if (batch.Count == 0)
-            {
-                break;
-            }
-
-            var optionIds = await _valueOptions.GetOptionIdsByValueIdsIgnoringTenantAsync(
-                batch.Select(v => v.Id).ToList(),
-                ct
-            );
-
-            foreach (var value in batch)
-            {
-                var selected = optionIds.TryGetValue(value.Id, out var ids) ? ids : [];
-
-                // Snapshot BEFORE converting. Capturing afterwards would store the converted state and
-                // make the rollback a no-op that reported success -- the single worst failure available
-                // to this feature, because it looks like it worked.
-                await _snapshots.AddAsync(
-                    new FieldValueSnapshot
-                    {
-                        Id = Guid.NewGuid(),
-                        TenantId = value.TenantId,
-                        JobRunId = jobRunId,
-                        EntityFieldValueId = value.Id,
-                        FieldDefinitionId = field.Id,
-                        PriorStateJson = FieldValuePriorState
-                            .Capture(value, selected, sourceType)
-                            .Serialize(),
-                        CapturedAtUtc = now,
-                        ExpiresAtUtc = expiresAt,
-                    },
-                    ct
-                );
-
-                var outcome = ValueTypeConversion.Convert(
-                    value,
-                    sourceType,
-                    request.TargetType,
-                    selected
-                );
-
-                if (!outcome.Converted)
-                {
-                    // Unreachable: the dry run proved every row convertible. Treated as a hard failure
-                    // rather than skipped, because reaching it means the data changed under us between
-                    // the two phases and continuing would produce the mixed state both phases exist to
-                    // prevent.
-                    return Error.Conflict(
-                        ErrorCodes.ValidationFailed,
-                        $"Value {value.Id} became unconvertible after the check passed "
-                            + $"({outcome.Reason}). Nothing has been changed."
-                    );
-                }
-
-                _values.Update(value);
-                converted++;
-            }
-        }
-
-        // The declared type lives in two places -- the definition twin's version, and the CustomField
-        // the admin surface reads. Both move, or the field disagrees with itself.
-        field.ValueType = request.TargetType;
-        _fields.Update(field);
-
-        await ApplyToTwinAsync(field, request.TargetType, ct);
-
-        await _uow.SaveChangesAsync(ct);
-
-        _logger.LogWarning(
-            "Field {FieldId} type changed from {From} to {To}. {Converted} values converted. "
-                + "Rollback handle {JobRunId}, valid until {ExpiresAt:O}.",
-            field.Id,
+        // ── Phase two: apply atomically inside the execution-strategy transaction. ──────────
+        return await PersistConversionTransactionAsync(
+            field,
             sourceType,
             request.TargetType,
-            converted,
-            jobRunId,
-            expiresAt
-        );
-
-        return Result.Success(
-            new ChangeFieldTypeResult(
-                JobRunId: jobRunId,
-                Kind: kind,
-                Examined: total,
-                Converted: converted,
-                Refusals: [],
-                TotalRefusals: 0,
-                Applied: true
-            )
+            kind,
+            total,
+            ct
         );
     }
 }

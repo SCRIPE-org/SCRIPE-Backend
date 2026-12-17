@@ -26,6 +26,7 @@ public sealed class DeleteDashboardPresetCommandHandler
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
+    private readonly IFeatureChecker? _featureChecker;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="DeleteDashboardPresetCommandHandler"/> class.
@@ -35,7 +36,8 @@ public sealed class DeleteDashboardPresetCommandHandler
         IIdEncryptionService idEncryption,
         IIdentityUnitOfWork unitOfWork,
         ICurrentUser currentUser,
-        ILocalizer localizer
+        ILocalizer localizer,
+        IFeatureChecker? featureChecker = null
     )
     {
         _customizationRepo = customizationRepo;
@@ -43,6 +45,7 @@ public sealed class DeleteDashboardPresetCommandHandler
         _unitOfWork = unitOfWork;
         _currentUser = currentUser;
         _l = localizer;
+        _featureChecker = featureChecker;
     }
 
     /// <summary>
@@ -69,8 +72,42 @@ public sealed class DeleteDashboardPresetCommandHandler
                 _l["dashboardPreset.cannotDeleteSystem"] ?? "System presets cannot be deleted."
             );
 
-        // Only the owning tenant can delete
-        var tenantId = _currentUser.TenantId;
+        // Only the owning tenant (or authorized system admin for system-scoped custom presets) can delete
+        var tenantId = _currentUser.EffectiveTenantId ?? _currentUser.TenantId;
+        if (tenantId.HasValue)
+        {
+            if (!_currentUser.HasPermission("tenant_settings.update"))
+            {
+                return Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"] ?? "Forbidden");
+            }
+
+            if (
+                _featureChecker != null
+                && !await _featureChecker.IsEnabledAsync(
+                    tenantId.Value,
+                    "Identity.DashboardBuilder.Presets.Enabled",
+                    ct
+                )
+            )
+            {
+                return Error.Forbidden(
+                    ErrorCodes.FeatureDisabled,
+                    "Dashboard presets are not enabled for your edition."
+                );
+            }
+        }
+        else
+        {
+            if (
+                _currentUser.ContextTenantId.HasValue
+                || !_currentUser.IsSystemProtectedAdmin
+                || !_currentUser.HasPermission("system_settings.update")
+            )
+            {
+                return Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"] ?? "Forbidden");
+            }
+        }
+
         if (preset.TenantId != tenantId)
             return Error.Forbidden(
                 ErrorCodes.Forbidden,

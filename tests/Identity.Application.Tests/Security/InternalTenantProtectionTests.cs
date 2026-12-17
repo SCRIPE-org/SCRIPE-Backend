@@ -111,6 +111,16 @@ public sealed class InternalTenantProtectionTests
             .Returns(Result.Success());
 
         unitOfWork = Substitute.For<IIdentityUnitOfWork>();
+        unitOfWork
+            .ExecuteInTransactionAsync(
+                Arg.Any<Func<CancellationToken, Task<Result<TokenResponse>>>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(ci =>
+                ci.Arg<Func<CancellationToken, Task<Result<TokenResponse>>>>()(
+                    ci.Arg<CancellationToken>()
+                )
+            );
         var passwordValidator = Substitute.For<ITenantPasswordValidator>();
         passwordValidator
             .ValidateAsync(

@@ -2,6 +2,8 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Core.Application.RowLevelSecurity;
+using Core.Domain.RowLevelSecurity;
 using CustomFields.Application.DTOs;
 using CustomFields.Application.Helpers;
 using CustomFields.Application.Services;
@@ -46,6 +48,7 @@ public sealed class GetFieldUsageQueryHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
+    private readonly IRlsElevationScope? _rlsElevation;
 
     public GetFieldUsageQueryHandler(
         ICustomFieldRepository fields,
@@ -53,7 +56,8 @@ public sealed class GetFieldUsageQueryHandler
         IFieldVisibilityRuleLoader ruleLoader,
         IIdEncryptionService idEncryption,
         ICurrentUser currentUser,
-        ILocalizer localizer
+        ILocalizer localizer,
+        IRlsElevationScope? rlsElevation = null
     )
     {
         _fields = fields;
@@ -62,6 +66,7 @@ public sealed class GetFieldUsageQueryHandler
         _idEncryption = idEncryption;
         _currentUser = currentUser;
         _l = localizer;
+        _rlsElevation = rlsElevation;
     }
 
     public async Task<Result<FieldUsageResponse>> Handle(
@@ -89,6 +94,18 @@ public sealed class GetFieldUsageQueryHandler
         // activity. Here a tenant admin gets a real, useful, correctly-labelled answer about their
         // own data -- a count of their own rows discloses nothing about anyone else.
         var usePlatformWide = field.TenantId is null && _currentUser.IsSuperAdmin;
+        using var rlsScope =
+            usePlatformWide
+            && !_currentUser.TenantId.HasValue
+            && (
+                _currentUser.IsSystemProtectedAdmin
+                || (_currentUser.IsSuperAdmin && _currentUser.ClaimTenantId is null)
+            )
+                ? _rlsElevation?.Begin(
+                    RlsElevationReason.PlatformCrossTenant,
+                    "CustomFields.GetFieldUsage.ProbePlatformWide"
+                )
+                : null;
         var snapshot = usePlatformWide
             ? await _usage.ProbePlatformWideAsync(field, ct)
             : await _usage.ProbeCallerScopedAsync(field, ct);

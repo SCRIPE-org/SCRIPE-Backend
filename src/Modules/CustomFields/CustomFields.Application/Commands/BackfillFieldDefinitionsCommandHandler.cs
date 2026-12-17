@@ -2,8 +2,9 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Core.Application.RowLevelSecurity;
+using Core.Domain.RowLevelSecurity;
 using CustomFields.Application.Abstractions;
-using CustomFields.Application.Helpers;
 using CustomFields.Application.Services;
 using CustomFields.Domain.Entities;
 using CustomFields.Domain.Enums;
@@ -62,6 +63,7 @@ public sealed class BackfillFieldDefinitionsCommandHandler
     private readonly ILogger<BackfillFieldDefinitionsCommandHandler> _logger;
     private readonly ILocalizer _l;
     private readonly IFieldDefinitionBundleBuilder _bundleBuilder;
+    private readonly IRlsElevationScope? _rlsElevation;
 
     public BackfillFieldDefinitionsCommandHandler(
         ICustomFieldRepository customFields,
@@ -70,7 +72,8 @@ public sealed class BackfillFieldDefinitionsCommandHandler
         IServiceScopeFactory scopeFactory,
         ILogger<BackfillFieldDefinitionsCommandHandler> logger,
         ILocalizer localizer,
-        IFieldDefinitionBundleBuilder bundleBuilder
+        IFieldDefinitionBundleBuilder bundleBuilder,
+        IRlsElevationScope? rlsElevation = null
     )
     {
         _customFields = customFields;
@@ -80,6 +83,7 @@ public sealed class BackfillFieldDefinitionsCommandHandler
         _logger = logger;
         _l = localizer;
         _bundleBuilder = bundleBuilder;
+        _rlsElevation = rlsElevation;
     }
 
     public async Task<Result<BackfillFieldDefinitionsResult>> Handle(
@@ -104,6 +108,11 @@ public sealed class BackfillFieldDefinitionsCommandHandler
                 _l["customFields.backfill.forbiddenNotSuperAdmin"]
             );
         }
+
+        using var rlsScope = _rlsElevation?.Begin(
+            RlsElevationReason.PlatformCrossTenant,
+            "CustomFields.BackfillFieldDefinitions"
+        );
 
         // D6/H7: live rows only (IsDeleted excluded by the repository's own
         // AsNoTrackingIgnoreFilters(); IsActive=false is deliberately included),

@@ -45,4 +45,15 @@ public interface IFieldVersionRepository : IRepository<FieldVersion, Guid>
         Guid fieldDefinitionId,
         CancellationToken ct = default
     );
+
+    /// <summary>
+    /// Attaches <paramref name="version"/> cleanly if untracked, preserves its loaded
+    /// <see cref="FieldVersion.ConcurrencyStamp"/> as the optimistic concurrency original value,
+    /// updates <see cref="FieldVersion.ValueType"/> to <paramref name="newValueType"/>, and rotates
+    /// <see cref="FieldVersion.ConcurrencyStamp"/>.
+    /// </summary>
+    void UpdateValueTypeWithConcurrencyToken(
+        FieldVersion version,
+        Enums.CustomFieldValueType newValueType
+    );
 }

@@ -72,4 +72,23 @@ public interface IUnitOfWork : IDisposable, IAsyncDisposable
         IsolationLevel isolationLevel,
         CancellationToken ct = default
     ) => ExecuteInTransactionAsync(operation, ct);
+
+    /// <summary>
+    /// Indicates whether the backing context currently participates in an open database transaction.
+    /// </summary>
+    bool HasActiveTransaction => false;
+
+    /// <summary>
+    /// Enlists <paramref name="resource"/> to be disposed strictly after the currently active
+    /// transaction commits or rolls back. Returns <see langword="false"/> when no active transaction
+    /// tracks deferred disposal.
+    /// </summary>
+    bool TryDeferDisposalUntilTransactionEnd(IAsyncDisposable resource) => false;
+
+    /// <summary>
+    /// Registers an asynchronous callback to execute only after the currently active transaction
+    /// commits (discarded cleanly if rolled back). Returns <see langword="false"/> when no active
+    /// transaction tracks post-commit callbacks.
+    /// </summary>
+    bool TryRegisterPostCommitAction(Func<CancellationToken, Task> action) => false;
 }

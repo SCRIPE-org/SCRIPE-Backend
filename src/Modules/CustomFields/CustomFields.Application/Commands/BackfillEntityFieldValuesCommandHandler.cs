@@ -2,12 +2,13 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Core.Application.RowLevelSecurity;
+using Core.Domain.RowLevelSecurity;
 using CustomFields.Application.Abstractions;
 using CustomFields.Application.ValueTypes;
 using CustomFields.Domain.Entities;
 using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -65,6 +66,7 @@ public sealed partial class BackfillEntityFieldValuesCommandHandler
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly ILogger<BackfillEntityFieldValuesCommandHandler> _logger;
     private readonly ILocalizer _l;
+    private readonly IRlsElevationScope? _rlsElevation;
 
     public BackfillEntityFieldValuesCommandHandler(
         ICustomFieldValueRepository customFieldValues,
@@ -76,7 +78,8 @@ public sealed partial class BackfillEntityFieldValuesCommandHandler
         ICurrentUser currentUser,
         IServiceScopeFactory scopeFactory,
         ILogger<BackfillEntityFieldValuesCommandHandler> logger,
-        ILocalizer localizer
+        ILocalizer localizer,
+        IRlsElevationScope? rlsElevation = null
     )
     {
         _customFieldValues = customFieldValues;
@@ -89,6 +92,7 @@ public sealed partial class BackfillEntityFieldValuesCommandHandler
         _scopeFactory = scopeFactory;
         _logger = logger;
         _l = localizer;
+        _rlsElevation = rlsElevation;
     }
 
     public async Task<Result<BackfillEntityFieldValuesResult>> Handle(
@@ -113,19 +117,14 @@ public sealed partial class BackfillEntityFieldValuesCommandHandler
             );
         }
 
-        // Cross-tenant historical read: AsNoTrackingIgnoreFilters() (Repository.cs)
-        // is DbSet.IgnoreQueryFilters().Where(e => !e.IsDeleted).AsNoTracking() --
-        // IgnoreQueryFilters() bypasses the TENANT global filter only (needed here
-        // for the cross-tenant read), while the !IsDeleted exclusion is its own
-        // explicit LINQ .Where clause, not a global filter, so it is NOT removed by
-        // IgnoreQueryFilters(). Soft-deleted CustomFieldValue rows are therefore
-        // correctly excluded from this backfill read, same as everywhere else in the
-        // codebase. ICustomFieldValueRepository has no dedicated "live only" bulk
-        // reader the way IFieldDefinitionRepository does not either at this
-        // layer -- same base-interface-method pattern
-        // BackfillFieldDefinitionsCommandHandler used before Step 1.2 added
-        // ICustomFieldRepository.GetAllLiveIgnoringTenantAsync.
-        var sourceValues = await _customFieldValues.AsNoTrackingIgnoreFilters().ToListAsync(ct);
+        using var rlsScope = _rlsElevation?.Begin(
+            RlsElevationReason.PlatformCrossTenant,
+            "CustomFields.BackfillEntityFieldValues"
+        );
+
+        // Cross-tenant historical read: soft-deleted CustomFieldValue rows are excluded by the
+        // repository while bypassing the tenant query filter across all historical records.
+        var sourceValues = await _customFieldValues.GetAllLiveIgnoringTenantAsync(ct);
 
         var definitionIds = (await _fieldDefinitions.GetAllIdsIgnoringTenantAsync(ct)).ToHashSet();
 
