@@ -6,6 +6,7 @@ using Core.Application.RowLevelSecurity;
 using Core.Domain.RowLevelSecurity;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Tenant;
+using Identity.Application.Services;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Hosting;
 
@@ -66,6 +67,7 @@ public sealed partial class ResolveTenantByDomainQueryHandler
     )
     {
         Identity.Domain.Entities.Tenant? tenant = null;
+        string? verifiedDomain = null;
         using var rlsScope = _rlsElevation?.Begin(
             RlsElevationReason.PreAuthLookup,
             "ResolveTenantByDomainQueryHandler.ResolvePublicBranding"
@@ -93,6 +95,7 @@ public sealed partial class ResolveTenantByDomainQueryHandler
             )
             {
                 tenant = domainRecord.Tenant;
+                verifiedDomain = normalizedHost;
             }
             else if (
                 _hostEnvironment?.IsDevelopment() == true
@@ -143,82 +146,26 @@ public sealed partial class ResolveTenantByDomainQueryHandler
                     : "suspended";
         }
 
-        var settings = tenant.Settings;
+        var settings = tenant.Settings
+            ?? await _securityPolicyService.GetEffectiveTenantSettingsAsync(tenant.Id, ct);
 
         // Fetch system defaults for inheritance — tenants without custom branding
         // inherit platform-wide defaults set by the system admin.
         var sys = await _customizationRepo.GetSystemSettingsAsync(ct);
-        var isSafeMode = settings?.IsSafeMode == true;
-
-        // Resolve auth page branding with deep-merge logic
-        string? resolvedLoginBrandingJson = isSafeMode
-            ? null
-            : (settings?.LoginBrandingJson ?? sys?.LoginBrandingJson);
-        string? authPagesBrandingJson = isSafeMode ? null : settings?.AuthPagesBrandingJson;
-
-        // If a specific page is requested AND auth pages branding exists,
-        // deep-merge page overrides into login branding (server-side resolution)
-        if (
-            !string.IsNullOrWhiteSpace(request.Page)
-            && request.Page != "login"
-            && !string.IsNullOrWhiteSpace(authPagesBrandingJson)
-            && !string.IsNullOrWhiteSpace(resolvedLoginBrandingJson)
-        )
-        {
-            resolvedLoginBrandingJson = MergePageBranding(
-                resolvedLoginBrandingJson,
-                authPagesBrandingJson,
-                request.Page
-            );
-        }
-
         var passwordPolicy = await _securityPolicyService.GetPasswordPolicyAsync(tenant.Id, ct);
 
-        return new PublicTenantBrandingDto(
-            TenantId: _idEncryption.Encrypt(tenant.Id),
-            Name: tenant.Name,
-            CompanyName: isSafeMode
-                ? sys?.DefaultCompanyName
-                : (settings?.CompanyName ?? sys?.DefaultCompanyName),
-            LogoUrl: isSafeMode ? sys?.DefaultLogoUrl : (settings?.LogoUrl ?? sys?.DefaultLogoUrl),
-            FaviconUrl: isSafeMode
-                ? sys?.DefaultFaviconUrl
-                : (settings?.FaviconUrl ?? sys?.DefaultFaviconUrl),
-            PrimaryColor: isSafeMode
-                ? sys?.DefaultPrimaryColor
-                : (settings?.PrimaryColor ?? sys?.DefaultPrimaryColor),
-            SecondaryColor: isSafeMode
-                ? sys?.DefaultSecondaryColor
-                : (settings?.SecondaryColor ?? sys?.DefaultSecondaryColor),
-            LoginHeadline: isSafeMode
-                ? sys?.DefaultLoginHeadline
-                : (settings?.LoginHeadline ?? sys?.DefaultLoginHeadline),
-            LoginSubtitle: isSafeMode
-                ? sys?.DefaultLoginSubtitle
-                : (settings?.LoginSubtitle ?? sys?.DefaultLoginSubtitle),
-            IdentityProviderMode: settings?.IdentityProviderMode ?? "inherit",
-            LoginBrandingJson: resolvedLoginBrandingJson,
-            LoginTextOverridesJson: isSafeMode ? null : settings?.LoginTextOverridesJson,
-            CustomFeaturesJson: isSafeMode ? null : settings?.CustomFeaturesJson,
-            SlotConfigJson: isSafeMode ? null : (settings?.SlotConfigJson ?? sys?.SlotConfigJson),
-            DashboardThemeJson: isSafeMode
-                ? null
-                : (settings?.DashboardThemeJson ?? sys?.DashboardThemeJson),
-            AuthPagesBrandingJson: authPagesBrandingJson,
-            TermsOfServiceUrl: isSafeMode
-                ? sys?.DefaultTermsOfServiceUrl
-                : (settings?.TermsOfServiceUrl ?? sys?.DefaultTermsOfServiceUrl),
-            PrivacyPolicyUrl: isSafeMode
-                ? sys?.DefaultPrivacyPolicyUrl
-                : (settings?.PrivacyPolicyUrl ?? sys?.DefaultPrivacyPolicyUrl),
-            IsSafeMode: isSafeMode,
-            DraftBrandingJson: null,
-            Status: status,
-            StatusReason: statusReason,
-            PasswordPolicy: passwordPolicy,
-            AuthenticationMode: settings?.AuthenticationMode
-                ?? Identity.Domain.Enums.TenantAuthenticationMode.Hybrid,
-            AllowOwnerBreakGlassLocalLogin: settings?.AllowOwnerBreakGlassLocalLogin ?? true
+        return GovernedAuthBrandingProjector.BuildPublishedTenantBranding(
+            tenant,
+            settings,
+            sys,
+            _idEncryption.Encrypt(tenant.Id),
+            passwordPolicy,
+            mode: "my",
+            verifiedDomain: verifiedDomain,
+            status: status,
+            statusReason: statusReason,
+            page: request.Page,
+            includeAdminOverrideMetadata: false
         );
     }
 }

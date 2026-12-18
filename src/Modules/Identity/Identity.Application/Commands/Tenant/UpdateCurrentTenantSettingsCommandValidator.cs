@@ -1,4 +1,5 @@
 using FluentValidation;
+using Identity.Application.Validation;
 
 namespace Identity.Application.Commands.Tenant;
 
@@ -25,15 +26,27 @@ public sealed class UpdateCurrentTenantSettingsCommandValidator
                     .Matches(@"\A#[0-9a-fA-F]{6}\z")
                     .WithMessage("PrimaryColor must be a valid hex color (#RRGGBB).")
                     .When(v => !string.IsNullOrEmpty(v.PrimaryColor));
-                RuleFor(v => v.CompanyName).MaximumLength(200).When(v => v.CompanyName != null);
+                RuleFor(v => v.CompanyName)
+                    .MaximumLength(200)
+                    .Must(v => !BrandingJsonSanitizer.ContainsDangerousCssOrScript(v, out _))
+                    .WithMessage("CompanyName contains prohibited markup or script content.")
+                    .When(v => v.CompanyName != null);
                 RuleFor(v => v.SecondaryColor)
                     .MaximumLength(20)
                     .Matches(@"\A#[0-9a-fA-F]{6}\z")
                     .WithMessage("SecondaryColor must be a valid hex color (#RRGGBB).")
                     .When(v => !string.IsNullOrEmpty(v.SecondaryColor));
                 RuleFor(v => v.FaviconUrl).MaximumLength(500).When(v => v.FaviconUrl != null);
-                RuleFor(v => v.LoginHeadline).MaximumLength(200).When(v => v.LoginHeadline != null);
-                RuleFor(v => v.LoginSubtitle).MaximumLength(500).When(v => v.LoginSubtitle != null);
+                RuleFor(v => v.LoginHeadline)
+                    .MaximumLength(200)
+                    .Must(v => !BrandingJsonSanitizer.ContainsDangerousCssOrScript(v, out _))
+                    .WithMessage("LoginHeadline contains prohibited markup or script content.")
+                    .When(v => v.LoginHeadline != null);
+                RuleFor(v => v.LoginSubtitle)
+                    .MaximumLength(500)
+                    .Must(v => !BrandingJsonSanitizer.ContainsDangerousCssOrScript(v, out _))
+                    .WithMessage("LoginSubtitle contains prohibited markup or script content.")
+                    .When(v => v.LoginSubtitle != null);
                 RuleFor(v => v.LoginBrandingJson)
                     .MaximumLength(20000)
                     .When(v => v.LoginBrandingJson != null);
