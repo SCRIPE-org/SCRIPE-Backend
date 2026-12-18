@@ -64,6 +64,10 @@ public sealed class GetAccountPreferencesQueryHandler
                 pref?.StartupPreferencesJson,
                 contextKey
             );
+        var recordDisplay = RecordDisplayPreferencesHelper.GetForContext(
+            pref?.RecordDisplayPreferencesJson,
+            contextKey
+        );
 
         var isStartupTargetEnforcedByRole = false;
         string? enforcingRoleName = null;
@@ -132,7 +136,8 @@ public sealed class GetAccountPreferencesQueryHandler
             IsStartupTargetEnforcedByRole: isStartupTargetEnforcedByRole,
             EnforcingRoleName: enforcingRoleName,
             StartupTargetFallbackActive: startupTargetFallbackActive,
-            StartupTargetFallbackReason: startupTargetFallbackReason
+            StartupTargetFallbackReason: startupTargetFallbackReason,
+            RecordDisplay: recordDisplay
         );
     }
 

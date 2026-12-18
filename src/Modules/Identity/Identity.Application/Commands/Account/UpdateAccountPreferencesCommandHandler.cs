@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
@@ -6,6 +7,7 @@ using Core.Application.Localization;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Account;
 using Identity.Application.Queries.Account;
+using Identity.Application.Services;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.Account;
@@ -200,7 +202,7 @@ public sealed class UpdateAccountPreferencesCommandHandler
 
         if (p.Hotkeys is not null)
         {
-            pref.LaunchpadHotkeysJson = JsonSerializer.Serialize(
+            var serializedHotkeys = JsonSerializer.Serialize(
                 p.Hotkeys.Select(static h => new
                 {
                     actionId = h.ActionId,
@@ -208,11 +210,19 @@ public sealed class UpdateAccountPreferencesCommandHandler
                     combo = h.KeyCombo,
                 })
             );
+            if (Encoding.UTF8.GetByteCount(serializedHotkeys) > 4000)
+            {
+                return Error.Validation(
+                    ErrorCodes.ValidationFailed,
+                    "Hotkeys exceed the maximum 4000-byte storage limit."
+                );
+            }
+            pref.LaunchpadHotkeysJson = serializedHotkeys;
         }
 
         if (p.SavedPresets is not null)
         {
-            pref.SavedPresetsJson = JsonSerializer.Serialize(
+            var serializedPresets = JsonSerializer.Serialize(
                 p.SavedPresets.Select(static s => new
                 {
                     id = s.Id,
@@ -221,6 +231,33 @@ public sealed class UpdateAccountPreferencesCommandHandler
                     isDefault = s.IsDefault,
                 })
             );
+            if (Encoding.UTF8.GetByteCount(serializedPresets) > 4000)
+            {
+                return Error.Validation(
+                    ErrorCodes.ValidationFailed,
+                    "Saved presets exceed the maximum 4000-byte storage limit."
+                );
+            }
+            pref.SavedPresetsJson = serializedPresets;
+        }
+
+        if (p.RecordDisplay is not null)
+        {
+            var contextKey = StartupPreferencesHelper.ResolveContextKey(_currentUser);
+            var serializedRecordDisplay = RecordDisplayPreferencesHelper.ApplyFullContextUpdate(
+                pref.RecordDisplayPreferencesJson,
+                contextKey,
+                p.RecordDisplay,
+                out var recordDisplayTooLarge
+            );
+            if (recordDisplayTooLarge)
+            {
+                return Error.Validation(
+                    ErrorCodes.ValidationFailed,
+                    "Record display preferences exceed the maximum 4000-byte storage limit."
+                );
+            }
+            pref.RecordDisplayPreferencesJson = serializedRecordDisplay;
         }
 
         pref.SchemaVersion = 5;

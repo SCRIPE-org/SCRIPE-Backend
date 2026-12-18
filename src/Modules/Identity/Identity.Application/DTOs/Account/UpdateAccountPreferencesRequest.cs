@@ -35,7 +35,8 @@ public sealed record UpdateAccountPreferencesRequest(
     IReadOnlyList<AccountHotkeyItemDto>? Hotkeys = null,
     IReadOnlyList<AccountSavedPresetDto>? SavedPresets = null,
     [System.ComponentModel.DataAnnotations.MaxLength(128)] string? StartupTarget = null,
-    bool ClearStartupTarget = false
+    bool ClearStartupTarget = false,
+    AccountRecordDisplayPreferencesDto? RecordDisplay = null
 )
 {
     /// <summary>Gets or sets the optimistic concurrency token for the preference record.</summary>
