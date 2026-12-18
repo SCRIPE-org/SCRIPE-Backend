@@ -298,6 +298,9 @@ public sealed class SovereignAccountNotificationsAndPreferencesTests
             new SendTestAccountNotificationCommand("Security"),
             new UpdateAccountNotificationsCommand(new UpdateAccountNotificationsRequest()),
             new UpdateAccountPreferencesCommand(new UpdateAccountPreferencesRequest()),
+            new PatchAccountRecordDisplayPreferencesCommand(
+                new PatchAccountRecordDisplayPreferencesRequest(GlobalViewMode: "side_sheet")
+            ),
             new UpdateAccountSecurityCommand(new UpdateAccountSecurityRequest()),
         ];
 
