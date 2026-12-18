@@ -478,5 +478,114 @@ public sealed class GovernedAuthBrandingHardeningTests
             )
             .IsValid.Should()
             .BeFalse();
+
+        // Ordinary prose with CSS-like words must be accepted in display text fields
+        tenantValidator
+            .Validate(
+                new UpdateCurrentTenantSettingsCommand(
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    LogoUrl: null,
+                    PrimaryColor: null,
+                    CompanyName: "Sports Behavior: Academy",
+                    SecondaryColor: null,
+                    FaviconUrl: null,
+                    LoginHeadline: "Welcome to @page sign-in",
+                    LoginSubtitle: "New login behavior: use your work account.",
+                    IdentityProviderMode: null
+                )
+            )
+            .IsValid.Should()
+            .BeTrue();
+
+        sysValidator
+            .Validate(
+                new UpdateSystemSettingsCommand(
+                    DefaultCompanyName: "Sports Behavior: Platform",
+                    DefaultLoginHeadline: "Welcome to @page sign-in",
+                    DefaultLoginSubtitle: "New login behavior: use your work account."
+                )
+            )
+            .IsValid.Should()
+            .BeTrue();
+    }
+
+    [Fact]
+    public async Task GovernedThemeMode_ShouldSkipBlankOrUnsupportedCandidates_AndPreserveExplicitDashboardPrecedence()
+    {
+        var tenantId = Guid.NewGuid();
+        var tenant = new Tenant
+        {
+            Id = tenantId,
+            Name = "Theme Precedence Club",
+            Code = "themeclub",
+            IsActive = true,
+            Settings = new TenantSettings
+            {
+                TenantId = tenantId,
+                CompanyName = "Sports Behavior: Academy",
+                LoginSubtitle = "New login behavior: use your work account.",
+                DashboardThemeJson = """{"theme":""}""",
+                LoginBrandingJson = """{"themeMode":"dark"}""",
+            },
+        };
+
+        var tenantRepo = Substitute.For<ITenantRepository>();
+        tenantRepo.GetByCodeAsync("themeclub", Arg.Any<CancellationToken>()).Returns(tenant);
+        tenantRepo.GetByIdWithSettingsAsync(tenantId, Arg.Any<CancellationToken>()).Returns(tenant);
+
+        var enc = Substitute.For<IIdEncryptionService>();
+        enc.Encrypt(tenantId).Returns("enc_theme");
+
+        var handler = new ResolveTenantByDomainQueryHandler(
+            tenantRepo,
+            Substitute.For<ITenantDomainRepository>(),
+            Substitute.For<ICustomizationRepository>(),
+            Substitute.For<ISecurityPolicyService>(),
+            enc,
+            CreateLocalizer(),
+            Substitute.For<IHostEnvironment>()
+        );
+
+        // Blank dashboard theme falls back to valid login themeMode AND prose display text passes projector
+        var blankDashRes = await handler.Handle(
+            new ResolveTenantByDomainQuery(null, "themeclub"),
+            CancellationToken.None
+        );
+        blankDashRes.IsSuccess.Should().BeTrue();
+        blankDashRes.Value!.GovernedThemeMode.Should().Be("dark");
+        blankDashRes.Value.CompanyName.Should().Be("Sports Behavior: Academy");
+        blankDashRes.Value.LoginSubtitle.Should().Be("New login behavior: use your work account.");
+
+        // Blank login themeMode falls back to valid defaultThemeMode
+        tenant.Settings.DashboardThemeJson = null;
+        tenant.Settings.LoginBrandingJson = """{"themeMode":"","defaultThemeMode":"light"}""";
+        var blankLoginRes = await handler.Handle(
+            new ResolveTenantByDomainQuery(null, "themeclub"),
+            CancellationToken.None
+        );
+        blankLoginRes.IsSuccess.Should().BeTrue();
+        blankLoginRes.Value!.GovernedThemeMode.Should().Be("light");
+
+        // Explicit dashboard "system" preserves dashboard precedence over login "dark"
+        tenant.Settings.DashboardThemeJson = """{"theme":"system"}""";
+        tenant.Settings.LoginBrandingJson = """{"themeMode":"dark"}""";
+        var explicitSystemRes = await handler.Handle(
+            new ResolveTenantByDomainQuery(null, "themeclub"),
+            CancellationToken.None
+        );
+        explicitSystemRes.IsSuccess.Should().BeTrue();
+        explicitSystemRes.Value!.GovernedThemeMode.Should().Be("system");
     }
 }

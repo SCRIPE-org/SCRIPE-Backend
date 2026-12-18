@@ -27,7 +27,7 @@ internal static partial class GovernedAuthBrandingProjector
 
     private static string? SanitizeDisplayText(string? text) =>
         !string.IsNullOrWhiteSpace(text)
-        && !BrandingJsonSanitizer.ContainsDangerousCssOrScript(text, out _)
+        && !BrandingJsonSanitizer.ContainsDangerousDisplayText(text, out _)
             ? text
             : null;
 
@@ -97,16 +97,12 @@ internal static partial class GovernedAuthBrandingProjector
     private static string ExtractGovernedThemeMode(
         string? dashboardThemeJson,
         string? loginBrandingJson
-    )
-    {
-        var candidate = TryExtractStringProperty(dashboardThemeJson, "theme", "themeMode")
-            ?? TryExtractStringProperty(loginBrandingJson, "themeMode", "defaultThemeMode");
-        return !string.IsNullOrWhiteSpace(candidate) && AllowedThemeModes.Contains(candidate.Trim())
-            ? candidate.Trim().ToLowerInvariant()
-            : "system";
-    }
+    ) =>
+        TryExtractAllowedThemeMode(dashboardThemeJson, "theme", "themeMode")
+        ?? TryExtractAllowedThemeMode(loginBrandingJson, "themeMode", "defaultThemeMode")
+        ?? "system";
 
-    private static string? TryExtractStringProperty(string? json, params string[] propertyNames)
+    private static string? TryExtractAllowedThemeMode(string? json, params string[] propertyNames)
     {
         if (string.IsNullOrWhiteSpace(json))
             return null;
@@ -124,7 +120,11 @@ internal static partial class GovernedAuthBrandingProjector
                     && prop.ValueKind == JsonValueKind.String
                 )
                 {
-                    return prop.GetString();
+                    var trimmed = prop.GetString()?.Trim();
+                    if (!string.IsNullOrEmpty(trimmed) && AllowedThemeModes.Contains(trimmed))
+                    {
+                        return trimmed.ToLowerInvariant();
+                    }
                 }
             }
         }

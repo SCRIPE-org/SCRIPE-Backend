@@ -72,6 +72,49 @@ public static partial class BrandingJsonSanitizer
         return false;
     }
 
+    /// <summary>
+    /// Detects script/HTML markup injection, executable URI schemes, inline event handlers,
+    /// and null bytes in plain human-readable display text (such as company names and login copy)
+    /// without rejecting ordinary prose that happens to contain CSS-like words.
+    /// </summary>
+    internal static bool ContainsDangerousDisplayText(string? value, out string reason)
+    {
+        if (string.IsNullOrEmpty(value))
+        {
+            reason = string.Empty;
+            return false;
+        }
+
+        if (value.Contains('\0'))
+        {
+            reason = "Contains a prohibited null byte.";
+            return true;
+        }
+
+        var collapsed = WhitespaceControlRegex.Replace(value, string.Empty);
+
+        if (DangerousSchemeRegex.IsMatch(value) || DangerousSchemeRegex.IsMatch(collapsed))
+        {
+            reason = "Contains a prohibited executable URI scheme.";
+            return true;
+        }
+
+        if (DangerousMarkupRegex.IsMatch(value) || DangerousMarkupRegex.IsMatch(collapsed))
+        {
+            reason = "Contains prohibited HTML/SVG/script markup.";
+            return true;
+        }
+
+        if (InlineEventHandlerRegex.IsMatch(value))
+        {
+            reason = "Contains a prohibited inline event handler attribute.";
+            return true;
+        }
+
+        reason = string.Empty;
+        return false;
+    }
+
     private static bool ValidateElement(
         JsonElement element,
         string fieldName,

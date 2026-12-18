@@ -28,7 +28,7 @@ public sealed class UpdateSystemSettingsCommandValidator
             .When(v => v.DraftBrandingJson != null);
         RuleFor(v => v.DefaultCompanyName)
             .MaximumLength(200)
-            .Must(v => !BrandingJsonSanitizer.ContainsDangerousCssOrScript(v, out _))
+            .Must(v => !BrandingJsonSanitizer.ContainsDangerousDisplayText(v, out _))
             .WithMessage("DefaultCompanyName contains prohibited markup or script content.")
             .When(v => v.DefaultCompanyName != null);
         RuleFor(v => v.DefaultLogoUrl).MaximumLength(500).When(v => v.DefaultLogoUrl != null);
@@ -43,12 +43,12 @@ public sealed class UpdateSystemSettingsCommandValidator
             .When(v => !string.IsNullOrWhiteSpace(v.DefaultFaviconUrl));
         RuleFor(v => v.DefaultLoginHeadline)
             .MaximumLength(200)
-            .Must(v => !BrandingJsonSanitizer.ContainsDangerousCssOrScript(v, out _))
+            .Must(v => !BrandingJsonSanitizer.ContainsDangerousDisplayText(v, out _))
             .WithMessage("DefaultLoginHeadline contains prohibited markup or script content.")
             .When(v => v.DefaultLoginHeadline != null);
         RuleFor(v => v.DefaultLoginSubtitle)
             .MaximumLength(500)
-            .Must(v => !BrandingJsonSanitizer.ContainsDangerousCssOrScript(v, out _))
+            .Must(v => !BrandingJsonSanitizer.ContainsDangerousDisplayText(v, out _))
             .WithMessage("DefaultLoginSubtitle contains prohibited markup or script content.")
             .When(v => v.DefaultLoginSubtitle != null);
         RuleFor(v => v.DefaultPrimaryColor)

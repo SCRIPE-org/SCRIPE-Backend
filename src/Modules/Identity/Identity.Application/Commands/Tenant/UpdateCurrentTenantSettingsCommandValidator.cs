@@ -28,7 +28,7 @@ public sealed class UpdateCurrentTenantSettingsCommandValidator
                     .When(v => !string.IsNullOrEmpty(v.PrimaryColor));
                 RuleFor(v => v.CompanyName)
                     .MaximumLength(200)
-                    .Must(v => !BrandingJsonSanitizer.ContainsDangerousCssOrScript(v, out _))
+                    .Must(v => !BrandingJsonSanitizer.ContainsDangerousDisplayText(v, out _))
                     .WithMessage("CompanyName contains prohibited markup or script content.")
                     .When(v => v.CompanyName != null);
                 RuleFor(v => v.SecondaryColor)
@@ -39,12 +39,12 @@ public sealed class UpdateCurrentTenantSettingsCommandValidator
                 RuleFor(v => v.FaviconUrl).MaximumLength(500).When(v => v.FaviconUrl != null);
                 RuleFor(v => v.LoginHeadline)
                     .MaximumLength(200)
-                    .Must(v => !BrandingJsonSanitizer.ContainsDangerousCssOrScript(v, out _))
+                    .Must(v => !BrandingJsonSanitizer.ContainsDangerousDisplayText(v, out _))
                     .WithMessage("LoginHeadline contains prohibited markup or script content.")
                     .When(v => v.LoginHeadline != null);
                 RuleFor(v => v.LoginSubtitle)
                     .MaximumLength(500)
-                    .Must(v => !BrandingJsonSanitizer.ContainsDangerousCssOrScript(v, out _))
+                    .Must(v => !BrandingJsonSanitizer.ContainsDangerousDisplayText(v, out _))
                     .WithMessage("LoginSubtitle contains prohibited markup or script content.")
                     .When(v => v.LoginSubtitle != null);
                 RuleFor(v => v.LoginBrandingJson)
