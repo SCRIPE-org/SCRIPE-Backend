@@ -36,6 +36,7 @@ public class AdminPreferenceConfiguration : IEntityTypeConfiguration<AdminPrefer
             .HasMaxLength(4000)
             .IsUnicode(false)
             .HasDefaultValue("{}");
+        builder.Property(x => x.RecordDisplayPreferencesJson).HasMaxLength(4000).IsUnicode(false);
         builder.Property(x => x.RowVersion).HasMaxLength(16).IsConcurrencyToken();
 
         builder.HasIndex(x => x.AdminId).IsUnique();

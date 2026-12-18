@@ -1179,6 +1179,12 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("NUMBER(1)")
                         .HasColumnName("PRIVACY_BLUR_ENABLED");
 
+                    b.Property<string>("RecordDisplayPreferencesJson")
+                        .HasMaxLength(4000)
+                        .IsUnicode(false)
+                        .HasColumnType("VARCHAR2(4000)")
+                        .HasColumnName("RECORD_DISPLAY_PREFERENCES_JSON");
+
                     b.Property<bool>("ReducedMotionEnabled")
                         .HasColumnType("NUMBER(1)")
                         .HasColumnName("REDUCED_MOTION_ENABLED");
