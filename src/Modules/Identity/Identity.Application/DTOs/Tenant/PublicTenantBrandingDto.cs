@@ -66,5 +66,9 @@ public record PublicTenantBrandingDto(
     PasswordPolicyDto? PasswordPolicy = null,
     Identity.Domain.Enums.TenantAuthenticationMode AuthenticationMode =
         Identity.Domain.Enums.TenantAuthenticationMode.Hybrid,
-    bool AllowOwnerBreakGlassLocalLogin = true
+    bool AllowOwnerBreakGlassLocalLogin = true,
+    string? DisplayName = null,
+    string? DarkLogoUrl = null,
+    string? VerifiedDomain = null,
+    string GovernedThemeMode = "system"
 );
