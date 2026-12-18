@@ -83,4 +83,9 @@ public interface IAuditService
     /// Write a raw audit log entry
     /// </summary>
     Task WriteLogAsync(AuditLog log, CancellationToken ct = default);
+
+    /// <summary>
+    /// Write a batch of raw audit log entries sequentially in bounded database saves.
+    /// </summary>
+    Task WriteLogsAsync(IEnumerable<AuditLog> logs, CancellationToken ct = default);
 }

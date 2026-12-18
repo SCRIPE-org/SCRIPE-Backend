@@ -57,6 +57,7 @@ public static class DependencyInjection
 
         // Register typed Academy repository and scope guards
         services.AddScoped(typeof(IAcademyRepository<>), typeof(AcademyRepository<>));
+        services.AddScoped<IAcademyOverviewReadRepository, AcademyOverviewReadRepository>();
         services.AddScoped<IAcademyAssignmentScopeGuard, AcademyAssignmentScopeGuard>();
         services.AddScoped<ITrainingSessionStore, TrainingSessionStore>();
         services.AddScoped<ISessionAttendanceStore, SessionAttendanceStore>();

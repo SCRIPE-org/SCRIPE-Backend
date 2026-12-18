@@ -76,14 +76,14 @@ public sealed class GetAccountDossierQueryHandler
         var pref = await _sovereignRepository.GetPreferenceReadOnlyAsync(adminId, ct);
         var memberships = (await _sovereignRepository.GetClubMembershipsAsync(adminId, ct)) ?? [];
         var principalContext = _principalResolver is not null
-            ? await _principalResolver.ResolveAsync(admin, ct)
+            ? await _principalResolver.ResolveAsync(admin, memberships, ct)
             : await new AccountPrincipalContextResolver(
                 _sovereignRepository,
                 _idEncryption,
                 _currentUser,
                 _branchReader,
                 _scopeAccessResolver
-            ).ResolveAsync(admin, ct);
+            ).ResolveAsync(admin, memberships, ct);
 
         var clubDtos = memberships
             .Select(m => new AccountClubMembershipDto(

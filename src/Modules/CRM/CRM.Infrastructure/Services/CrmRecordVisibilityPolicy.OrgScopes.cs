@@ -27,13 +27,7 @@ public sealed partial class CrmRecordVisibilityPolicy
 
         if (needsTeamMembership && _teamMembershipReader is not null)
         {
-            foreach (
-                var tid in await _teamMembershipReader.GetMemberTeamIdsAsync(
-                    tenantId,
-                    callerUserId,
-                    ct
-                )
-            )
+            foreach (var tid in await GetCachedMemberTeamIdsAsync(tenantId, callerUserId, ct))
             {
                 callerTeamIds.Add(tid);
             }
@@ -51,13 +45,7 @@ public sealed partial class CrmRecordVisibilityPolicy
         {
             if (_teamMembershipReader is not null)
             {
-                foreach (
-                    var tid in await _teamMembershipReader.GetLedTeamIdsAsync(
-                        tenantId,
-                        callerUserId,
-                        ct
-                    )
-                )
+                foreach (var tid in await GetCachedLedTeamIdsAsync(tenantId, callerUserId, ct))
                 {
                     teamIds.Add(tid);
                 }
@@ -66,11 +54,11 @@ public sealed partial class CrmRecordVisibilityPolicy
             if (!isWriteAction && _staffReader is not null)
             {
                 foreach (
-                    var uid in await _staffReader.GetSubordinateUserIdsAsync(
+                    var uid in await GetCachedSubordinateUserIdsAsync(
                         tenantId,
                         callerUserId,
                         maxDepth: 1,
-                        ct: ct
+                        ct
                     )
                 )
                 {
@@ -82,11 +70,11 @@ public sealed partial class CrmRecordVisibilityPolicy
         if (resolvedScopes.Contains(RecordScopeKind.DirectReports) && _staffReader is not null)
         {
             foreach (
-                var uid in await _staffReader.GetSubordinateUserIdsAsync(
+                var uid in await GetCachedSubordinateUserIdsAsync(
                     tenantId,
                     callerUserId,
                     maxDepth: 1,
-                    ct: ct
+                    ct
                 )
             )
             {
@@ -103,11 +91,11 @@ public sealed partial class CrmRecordVisibilityPolicy
         )
         {
             foreach (
-                var uid in await _staffReader.GetSubordinateUserIdsAsync(
+                var uid in await GetCachedSubordinateUserIdsAsync(
                     tenantId,
                     callerUserId,
                     maxDepth: 10,
-                    ct: ct
+                    ct
                 )
             )
             {
@@ -123,11 +111,7 @@ public sealed partial class CrmRecordVisibilityPolicy
         )
         {
             foreach (
-                var uid in await _staffReader.GetColleagueUserIdsInSameBranchesAsync(
-                    tenantId,
-                    callerUserId,
-                    ct
-                )
+                var uid in await GetCachedBranchColleagueUserIdsAsync(tenantId, callerUserId, ct)
             )
             {
                 ownerIds.Add(uid);
@@ -137,7 +121,7 @@ public sealed partial class CrmRecordVisibilityPolicy
         if (resolvedScopes.Contains(RecordScopeKind.Department) && _staffReader is not null)
         {
             foreach (
-                var uid in await _staffReader.GetColleagueUserIdsInSameDepartmentsAsync(
+                var uid in await GetCachedDepartmentColleagueUserIdsAsync(
                     tenantId,
                     callerUserId,
                     ct

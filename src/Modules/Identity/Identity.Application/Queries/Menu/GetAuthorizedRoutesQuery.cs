@@ -1,3 +1,4 @@
+using Core.Application.Caching;
 using Core.Application.Common;
 
 namespace Identity.Application.Queries.Menu;
@@ -14,4 +15,11 @@ namespace Identity.Application.Queries.Menu;
 /// Payload is intentionally minimal: only string hrefs (~2 KB for a typical admin).
 /// Menu tree data (icons, names, children) is still lazy-loaded per workspace.
 /// </summary>
-public sealed record GetAuthorizedRoutesQuery : IQuery<Result<AuthorizedRoutesResponse>>;
+public sealed record GetAuthorizedRoutesQuery : IQuery<Result<AuthorizedRoutesResponse>>, ICacheable
+{
+    /// <inheritdoc />
+    public string CacheKey => "AuthorizedNavigation:__routes__";
+
+    /// <inheritdoc />
+    public TimeSpan? Expiration => TimeSpan.FromMinutes(2);
+}

@@ -171,7 +171,7 @@ public sealed partial class GetVenueOverviewQueryHandler
         var kpis = DeriveKpis(allocations, asOfUtc);
         var hourlyLoadList = DeriveHourlyLoad(allocations, zone);
         var atAGlanceList = DeriveAtAGlance(allocations);
-        var partyNameCache = new Dictionary<Guid, string>();
+        var partyNameCache = new Dictionary<Guid, string?>();
         var upNextList = await BuildUpNextAsync(
             allocations,
             resourceMap,

@@ -210,6 +210,50 @@ public sealed class PartyReaderTests
         crossTenantAttempt.Should().BeEmpty();
     }
 
+    [Fact]
+    public async Task GetDisplayNamesByIdsAsync_Over1000Ids_ChunksInto500ItemSqlQueriesForOracle()
+    {
+        var tenantId = Guid.NewGuid();
+        var ids = Enumerable.Range(0, 1050).Select(_ => Guid.NewGuid()).ToList();
+
+        await using var db = new PartyReaderRelationalDatabase();
+        await using (var seed = db.CreateContext(tenantId))
+        {
+            seed.Parties.AddRange(
+                new Party
+                {
+                    Id = ids[0],
+                    TenantId = tenantId,
+                    Type = PartyType.Organization,
+                    DisplayName = "First Chunk Club",
+                },
+                new Party
+                {
+                    Id = ids[1049],
+                    TenantId = tenantId,
+                    Type = PartyType.Person,
+                    DisplayName = "Third Chunk Member",
+                }
+            );
+            await seed.SaveChangesAsync();
+        }
+
+        var counter = new QueryCountInterceptor();
+        await using var readContext = db.CreateContext(tenantId, counter);
+        var reader = new PartyReader(new PartyRepository(readContext));
+
+        var resolved = await reader.GetDisplayNamesByIdsAsync(
+            tenantId,
+            ids,
+            CancellationToken.None
+        );
+
+        counter.ExecutedReaderCount.Should().Be(3);
+        resolved.Should().HaveCount(2);
+        resolved[ids[0]].Should().Be("First Chunk Club");
+        resolved[ids[1049]].Should().Be("Third Chunk Member");
+    }
+
     private sealed class QueryCountInterceptor : DbCommandInterceptor
     {
         public int ExecutedReaderCount { get; private set; }

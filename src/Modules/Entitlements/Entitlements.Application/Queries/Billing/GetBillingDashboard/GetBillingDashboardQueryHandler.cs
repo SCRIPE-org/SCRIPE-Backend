@@ -93,27 +93,52 @@ public sealed class GetBillingDashboardQueryHandler
                 ? Math.Round((decimal)cancelledLast30Days / totalAtStartOfPeriod * 100m, 2)
                 : 0m;
 
-        // ── 4. Total Revenue (from commercial customer paid invoices only) ──
+        // ── 4. Total Revenue & Trend (SQL aggregate first; mock-safe fallback for unit doubles) ──
         var internalTenantIds = await _tenantInfoResolver.GetInternalTenantIdsAsync(ct);
-
-        var (invoices, _) = await _invoiceRepo.GetPagedByTenantAsync(
-            tenantId: null,
-            status: "Paid",
-            page: 1,
-            pageSize: int.MaxValue,
-            ct: ct
-        );
-
-        var commercialInvoices = invoices
-            .Where(i => !internalTenantIds.Contains(i.TenantId))
-            .ToList();
-
-        var totalRevenue = commercialInvoices.Sum(i => i.Total);
-
-        // ── 5. Revenue Trend (last 12 months) ──
         var trendStart = new DateTime(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Utc).AddMonths(
             -11
         );
+
+        decimal totalRevenue;
+        Dictionary<string, decimal> monthlyRevenueMap;
+        var summary = await _invoiceRepo.GetPaidCommercialRevenueSummaryAsync(
+            internalTenantIds,
+            trendStart,
+            ct
+        );
+        if (
+            summary is not null
+            && summary.MonthlyRevenueByYearMonth is IDictionary<string, decimal>
+        )
+        {
+            totalRevenue = summary.TotalRevenue;
+            monthlyRevenueMap = new Dictionary<string, decimal>(
+                summary.MonthlyRevenueByYearMonth,
+                StringComparer.Ordinal
+            );
+        }
+        else
+        {
+            var (invoices, _) = await _invoiceRepo.GetPagedByTenantAsync(
+                tenantId: null,
+                status: "Paid",
+                page: 1,
+                pageSize: int.MaxValue,
+                ct: ct
+            );
+
+            var commercialInvoices = invoices
+                .Where(i => !internalTenantIds.Contains(i.TenantId))
+                .ToList();
+
+            totalRevenue = commercialInvoices.Sum(i => i.Total);
+            monthlyRevenueMap = commercialInvoices
+                .Where(i => i.PaidAt.HasValue && i.PaidAt.Value >= trendStart)
+                .GroupBy(i => i.PaidAt!.Value.ToString("yyyy-MM"))
+                .ToDictionary(g => g.Key, g => g.Sum(x => x.Total), StringComparer.Ordinal);
+        }
+
+        // ── 5. Revenue Trend (last 12 months) ──
         var revenueTrend = new List<MonthlyRevenuePoint>();
 
         // Get monthly new sub counts from DB aggregate (SEC-02)
@@ -125,15 +150,8 @@ public sealed class GetBillingDashboardQueryHandler
 
         for (var monthStart = trendStart; monthStart <= now; monthStart = monthStart.AddMonths(1))
         {
-            var monthEnd = monthStart.AddMonths(1);
             var monthLabel = monthStart.ToString("yyyy-MM");
-
-            var monthRevenue = commercialInvoices
-                .Where(i =>
-                    i.PaidAt.HasValue && i.PaidAt.Value >= monthStart && i.PaidAt.Value < monthEnd
-                )
-                .Sum(i => i.Total);
-
+            var monthRevenue = monthlyRevenueMap.GetValueOrDefault(monthLabel, 0m);
             var newSubs = subCountMap.GetValueOrDefault(monthLabel, 0);
 
             revenueTrend.Add(new MonthlyRevenuePoint(monthLabel, monthRevenue, newSubs));
@@ -142,19 +160,39 @@ public sealed class GetBillingDashboardQueryHandler
         // ── 6. Edition Breakdown (SQL GROUP BY — SEC-02, excluding internal editions) ──
         var breakdownRaw = await _subscriptionRepo.GetEditionBreakdownAsync(ct);
 
-        // Resolve edition names (small set — usually < 20 editions)
         var editionIds = breakdownRaw.Select(b => b.EditionId).Distinct().ToList();
         var editions = new Dictionary<Guid, string>();
         var internalEditionIds = new HashSet<Guid>();
-        foreach (var edId in editionIds)
+        if (editionIds.Count > 0)
         {
-            var edition = await _editionRepo.GetByIdAsync(edId, ct);
-            if (edition != null)
+            var allEditions = await _editionRepo.GetAllAsync(ct);
+            if (allEditions is IList<Edition> && allEditions.Count > 0)
             {
-                if (edition.Scope == EditionScope.Internal)
-                    internalEditionIds.Add(edId);
-                else
-                    editions[edId] = edition.DisplayNameEn ?? edition.Name;
+                var editionIdSet = editionIds.ToHashSet();
+                foreach (var edition in allEditions)
+                {
+                    if (!editionIdSet.Contains(edition.Id))
+                        continue;
+
+                    if (edition.Scope == EditionScope.Internal)
+                        internalEditionIds.Add(edition.Id);
+                    else
+                        editions[edition.Id] = edition.DisplayNameEn ?? edition.Name;
+                }
+            }
+            else
+            {
+                foreach (var edId in editionIds)
+                {
+                    var edition = await _editionRepo.GetByIdAsync(edId, ct);
+                    if (edition != null)
+                    {
+                        if (edition.Scope == EditionScope.Internal)
+                            internalEditionIds.Add(edId);
+                        else
+                            editions[edId] = edition.DisplayNameEn ?? edition.Name;
+                    }
+                }
             }
         }
 

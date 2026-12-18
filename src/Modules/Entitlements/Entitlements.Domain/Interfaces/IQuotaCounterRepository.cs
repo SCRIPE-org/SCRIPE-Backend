@@ -157,6 +157,15 @@ public interface IQuotaCounterRepository
     );
 
     /// <summary>
+    /// Reads multiple quota counter snapshots for <paramref name="tenantId"/> in a single query.
+    /// </summary>
+    Task<IReadOnlyDictionary<string, QuotaCounterSnapshot>?> GetQuotaStatusesAsync(
+        Guid tenantId,
+        IReadOnlyCollection<string>? resourceTypes = null,
+        CancellationToken ct = default
+    ) => Task.FromResult<IReadOnlyDictionary<string, QuotaCounterSnapshot>?>(null);
+
+    /// <summary>
     /// Ensures a quota counter row exists for <paramref name="tenantId"/> and <paramref name="resourceType"/>,
     /// updating <c>Max</c> to <paramref name="maxLimit"/> without erasing existing usage or active reservations,
     /// and initializing <c>Used</c> from <paramref name="currentUsed"/> when newly inserted or still zero.
@@ -168,8 +177,45 @@ public interface IQuotaCounterRepository
         int currentUsed,
         CancellationToken ct = default
     );
+
+    /// <summary>
+    /// Reads the current optimistic version stamp (<c>ModifiedAt</c>) for standing quota CAS checks.
+    /// </summary>
+    Task<(bool Exists, DateTime? ModifiedAtUtc)> GetStandingVersionStampAsync(
+        Guid tenantId,
+        string resourceType,
+        CancellationToken ct = default
+    ) => Task.FromResult((false, (DateTime?)null));
+
+    /// <summary>
+    /// Atomically settles an active reservation lease (if <paramref name="leaseId"/> is still active)
+    /// and synchronizes standing <c>Used</c> count to <paramref name="authoritativeUsedCount"/>
+    /// with optimistic CAS validation when <paramref name="enforceVersionStamp"/> is true.
+    /// </summary>
+    Task<QuotaStandingSyncOutcome> TrySynchronizeStandingQuotaAsync(
+        Guid tenantId,
+        string resourceType,
+        int? authoritativeUsedCount,
+        Guid? leaseId = null,
+        bool releaseLegacyReservation = false,
+        bool enforceVersionStamp = false,
+        DateTime? expectedModifiedAtUtc = null,
+        CancellationToken ct = default
+    ) => Task.FromResult(QuotaStandingSyncOutcome.Applied);
 }
 
+/// <summary>
+/// Repository outcome for atomic standing-quota synchronization.
+/// </summary>
+public enum QuotaStandingSyncOutcome
+{
+    Applied = 0,
+    StaleConflict = 1,
+}
+
+/// <summary>
+/// Outcome returned when attempting to lease quota capacity.
+/// </summary>
 public sealed record QuotaLeaseOutcome(
     bool Allowed,
     Guid? LeaseId,
@@ -179,6 +225,9 @@ public sealed record QuotaLeaseOutcome(
     string? DenialReason
 );
 
+/// <summary>
+/// Snapshot of a tenant's quota usage, reservations, and limits.
+/// </summary>
 public sealed record QuotaCounterSnapshot(
     bool IsEnforced,
     int Used,

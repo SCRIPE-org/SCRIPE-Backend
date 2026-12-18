@@ -27,6 +27,7 @@ public sealed class GetAcademyOverviewQueryHandler
     private readonly IOperationalScopeAccessResolver _scopeResolver;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IAcademyAssignmentScopeGuard _assignmentScopeGuard;
+    private readonly IAcademyOverviewReadRepository? _overviewReadRepository;
 
     public GetAcademyOverviewQueryHandler(
         IAcademyRepository<AcademyProgram> programRepository,
@@ -38,7 +39,8 @@ public sealed class GetAcademyOverviewQueryHandler
         IFeatureChecker featureChecker,
         IOperationalScopeAccessResolver scopeResolver,
         IIdEncryptionService idEncryption,
-        IAcademyAssignmentScopeGuard assignmentScopeGuard
+        IAcademyAssignmentScopeGuard assignmentScopeGuard,
+        IAcademyOverviewReadRepository? overviewReadRepository = null
     )
     {
         _programRepository = programRepository;
@@ -51,6 +53,7 @@ public sealed class GetAcademyOverviewQueryHandler
         _scopeResolver = scopeResolver;
         _idEncryption = idEncryption;
         _assignmentScopeGuard = assignmentScopeGuard;
+        _overviewReadRepository = overviewReadRepository;
     }
 
     public async Task<Result<AcademyOverviewResponse>> Handle(
@@ -83,77 +86,135 @@ public sealed class GetAcademyOverviewQueryHandler
             ct
         );
 
-        var tenantOfferings = await _offeringRepository.FindAsync(
-            o => o.TenantId == tenantId && !o.IsDeleted,
-            ct
-        );
+        int activeOfferingsCount;
+        int activeEnrolledAthletesCount;
+        int pendingTrialsCount;
 
-        HashSet<Guid>? accessibleBranches = null;
-        if (!_currentUser.IsSystemProtectedAdmin && _scopeResolver != null)
+        if (_overviewReadRepository != null)
         {
-            var distinctBranches = tenantOfferings.Select(o => o.BranchId).Distinct().ToList();
-            accessibleBranches =
-                distinctBranches.Count == 0
-                    ? new HashSet<Guid>()
-                    : (
-                        await _scopeResolver.GetAccessibleBranchIdsAsync(
-                            tenantId,
-                            distinctBranches,
-                            "branches.scope-override",
+            var offeringRows = await _overviewReadRepository.GetOfferingsBranchAndStatusAsync(
+                tenantId,
+                ct
+            );
+
+            HashSet<Guid>? accessibleBranches = null;
+            if (!_currentUser.IsSystemProtectedAdmin && _scopeResolver != null)
+            {
+                var distinctBranches = offeringRows.Select(o => o.BranchId).Distinct().ToList();
+                accessibleBranches =
+                    distinctBranches.Count == 0
+                        ? new HashSet<Guid>()
+                        : (
+                            await _scopeResolver.GetAccessibleBranchIdsAsync(
+                                tenantId,
+                                distinctBranches,
+                                "branches.scope-override",
+                                ct
+                            )
+                        ).ToHashSet();
+            }
+
+            var scopedOfferings =
+                accessibleBranches != null
+                    ? offeringRows.Where(o => accessibleBranches.Contains(o.BranchId)).ToList()
+                    : offeringRows.ToList();
+            var scopedOfferingIds =
+                accessibleBranches != null ? scopedOfferings.Select(o => o.Id).ToList() : null;
+
+            activeOfferingsCount = scopedOfferings.Count(o =>
+                o.Status == OfferingStatus.OpenForEnrollment
+                || o.Status == OfferingStatus.InProgress
+                || o.Status == OfferingStatus.Draft
+            );
+
+            activeEnrolledAthletesCount =
+                await _overviewReadRepository.CountActiveEnrolledAthletesAsync(
+                    tenantId,
+                    scopedOfferingIds,
+                    ct
+                );
+            pendingTrialsCount = await _overviewReadRepository.CountPendingTrialsAsync(
+                tenantId,
+                scopedOfferingIds,
+                ct
+            );
+        }
+        else
+        {
+            var tenantOfferings = await _offeringRepository.FindAsync(
+                o => o.TenantId == tenantId && !o.IsDeleted,
+                ct
+            );
+
+            HashSet<Guid>? accessibleBranches = null;
+            if (!_currentUser.IsSystemProtectedAdmin && _scopeResolver != null)
+            {
+                var distinctBranches = tenantOfferings.Select(o => o.BranchId).Distinct().ToList();
+                accessibleBranches =
+                    distinctBranches.Count == 0
+                        ? new HashSet<Guid>()
+                        : (
+                            await _scopeResolver.GetAccessibleBranchIdsAsync(
+                                tenantId,
+                                distinctBranches,
+                                "branches.scope-override",
+                                ct
+                            )
+                        ).ToHashSet();
+            }
+
+            var scopedOfferings =
+                accessibleBranches != null
+                    ? tenantOfferings.Where(o => accessibleBranches.Contains(o.BranchId)).ToList()
+                    : tenantOfferings.ToList();
+            var scopedOfferingIds = scopedOfferings.Select(o => o.Id).ToHashSet();
+
+            activeOfferingsCount = scopedOfferings.Count(o =>
+                o.Status == OfferingStatus.OpenForEnrollment
+                || o.Status == OfferingStatus.InProgress
+                || o.Status == OfferingStatus.Draft
+            );
+
+            var activeEnrollments =
+                _enrollmentRepository != null
+                    ? (
+                        await _enrollmentRepository.FindAsync(
+                            e =>
+                                e.TenantId == tenantId
+                                && !e.IsDeleted
+                                && e.Status == EnrollmentStatus.Active,
                             ct
                         )
-                    ).ToHashSet();
+                    )
+                        .Where(e =>
+                            accessibleBranches == null || scopedOfferingIds.Contains(e.OfferingId)
+                        )
+                        .ToList()
+                    : new List<AcademyEnrollment>();
+
+            activeEnrolledAthletesCount = activeEnrollments
+                .Select(e => e.AthleteId)
+                .Distinct()
+                .Count();
+
+            pendingTrialsCount =
+                _trialRepository != null
+                    ? (
+                        await _trialRepository.FindAsync(
+                            t =>
+                                t.TenantId == tenantId
+                                && !t.IsDeleted
+                                && (
+                                    t.Status == TrialStatus.Requested
+                                    || t.Status == TrialStatus.Scheduled
+                                ),
+                            ct
+                        )
+                    ).Count(t =>
+                        accessibleBranches == null || scopedOfferingIds.Contains(t.OfferingId)
+                    )
+                    : 0;
         }
-
-        var scopedOfferings =
-            accessibleBranches != null
-                ? tenantOfferings.Where(o => accessibleBranches.Contains(o.BranchId)).ToList()
-                : tenantOfferings.ToList();
-        var scopedOfferingIds = scopedOfferings.Select(o => o.Id).ToHashSet();
-
-        var activeOfferingsCount = scopedOfferings.Count(o =>
-            o.Status == OfferingStatus.OpenForEnrollment
-            || o.Status == OfferingStatus.InProgress
-            || o.Status == OfferingStatus.Draft
-        );
-
-        var activeEnrollments =
-            _enrollmentRepository != null
-                ? (
-                    await _enrollmentRepository.FindAsync(
-                        e =>
-                            e.TenantId == tenantId
-                            && !e.IsDeleted
-                            && e.Status == EnrollmentStatus.Active,
-                        ct
-                    )
-                )
-                    .Where(e =>
-                        accessibleBranches == null || scopedOfferingIds.Contains(e.OfferingId)
-                    )
-                    .ToList()
-                : new List<AcademyEnrollment>();
-
-        var activeEnrolledAthletesCount = activeEnrollments
-            .Select(e => e.AthleteId)
-            .Distinct()
-            .Count();
-
-        var pendingTrialsCount =
-            _trialRepository != null
-                ? (
-                    await _trialRepository.FindAsync(
-                        t =>
-                            t.TenantId == tenantId
-                            && !t.IsDeleted
-                            && (
-                                t.Status == TrialStatus.Requested
-                                || t.Status == TrialStatus.Scheduled
-                            ),
-                        ct
-                    )
-                ).Count(t => accessibleBranches == null || scopedOfferingIds.Contains(t.OfferingId))
-                : 0;
 
         int? maxAthletes =
             _featureChecker != null

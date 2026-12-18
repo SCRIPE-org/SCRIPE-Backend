@@ -124,51 +124,54 @@ public sealed class GetHrmsOverviewQueryHandler
 
         // ── 1. Workforce Pulse ────────────────────────────────────────────────
         var tenantId = _currentUser.TenantId;
+        var branchNames = await HrmsOverviewOrgLookupHelper.ResolveBranchNamesAsync(
+            _branchReader,
+            tenantId,
+            raw.Workforce.BranchCounts.Keys,
+            ct
+        );
+        var branchDist = raw
+            .Workforce.BranchCounts.Select(kvp => new DistributionItemDto(
+                _idEncryption.Encrypt(kvp.Key),
+                branchNames.TryGetValue(kvp.Key, out var label) ? label : "Main Branch",
+                kvp.Value
+            ))
+            .ToList();
 
-        var branchDist = new List<DistributionItemDto>();
-        foreach (var kvp in raw.Workforce.BranchCounts)
-        {
-            var label = "Main Branch";
-            if (_branchReader != null && tenantId.HasValue && tenantId.Value != Guid.Empty)
+        var deptSummaries = await HrmsOverviewOrgLookupHelper.ResolveDepartmentSummariesAsync(
+            _departmentReader,
+            tenantId,
+            raw.Workforce.DepartmentCounts.Keys,
+            ct
+        );
+        var deptDist = raw
+            .Workforce.DepartmentCounts.Select(kvp =>
             {
-                var branchRes = await _branchReader.GetByIdAsync(tenantId.Value, kvp.Key, ct);
-                if (branchRes.IsSuccess && !string.IsNullOrWhiteSpace(branchRes.Value?.Name))
+                var label = "General Department";
+                string? labelAr = null;
+                if (deptSummaries.TryGetValue(kvp.Key, out var dept))
                 {
-                    label = branchRes.Value.Name;
-                }
-            }
-            branchDist.Add(
-                new DistributionItemDto(_idEncryption.Encrypt(kvp.Key), label, kvp.Value)
-            );
-        }
-
-        var deptDist = new List<DistributionItemDto>();
-        foreach (var kvp in raw.Workforce.DepartmentCounts)
-        {
-            var label = "General Department";
-            string? labelAr = null;
-            if (_departmentReader != null && tenantId.HasValue && tenantId.Value != Guid.Empty)
-            {
-                var deptRes = await _departmentReader.GetByIdAsync(tenantId.Value, kvp.Key, ct);
-                if (deptRes.IsSuccess && deptRes.Value != null)
-                {
-                    var resolved = !string.IsNullOrWhiteSpace(deptRes.Value.NameEn)
-                        ? deptRes.Value.NameEn
-                        : deptRes.Value.Name;
+                    var resolved = !string.IsNullOrWhiteSpace(dept.NameEn)
+                        ? dept.NameEn
+                        : dept.Name;
                     if (!string.IsNullOrWhiteSpace(resolved))
                     {
                         label = resolved;
                     }
-                    if (!string.IsNullOrWhiteSpace(deptRes.Value.NameAr))
+                    if (!string.IsNullOrWhiteSpace(dept.NameAr))
                     {
-                        labelAr = deptRes.Value.NameAr;
+                        labelAr = dept.NameAr;
                     }
                 }
-            }
-            deptDist.Add(
-                new DistributionItemDto(_idEncryption.Encrypt(kvp.Key), label, kvp.Value, labelAr)
-            );
-        }
+
+                return new DistributionItemDto(
+                    _idEncryption.Encrypt(kvp.Key),
+                    label,
+                    kvp.Value,
+                    labelAr
+                );
+            })
+            .ToList();
 
         var workforce = new WorkforcePulseDto(
             raw.Workforce.TotalHeadcount,

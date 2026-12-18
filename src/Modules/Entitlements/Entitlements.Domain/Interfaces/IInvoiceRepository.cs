@@ -3,6 +3,14 @@ using Entitlements.Domain.Entities;
 namespace Entitlements.Domain.Interfaces;
 
 /// <summary>
+/// SQL-aggregated commercial paid invoice totals for platform billing dashboards.
+/// </summary>
+public sealed record PaidCommercialRevenueSummary(
+    decimal TotalRevenue,
+    IReadOnlyDictionary<string, decimal> MonthlyRevenueByYearMonth
+);
+
+/// <summary>
 /// Invoice repository interface.
 /// </summary>
 public interface IInvoiceRepository
@@ -48,4 +56,14 @@ public interface IInvoiceRepository
 
     /// <summary>Add a new invoice.</summary>
     Task AddAsync(Invoice invoice, CancellationToken ct = default);
+
+    /// <summary>
+    /// Computes total paid revenue and monthly paid sums excluding <paramref name="excludedTenantIds"/>
+    /// at the SQL layer. Returns <see langword="null"/> only on default/unconfigured test doubles.
+    /// </summary>
+    Task<PaidCommercialRevenueSummary?> GetPaidCommercialRevenueSummaryAsync(
+        IReadOnlyCollection<Guid> excludedTenantIds,
+        DateTime trendStartUtc,
+        CancellationToken ct = default
+    ) => Task.FromResult<PaidCommercialRevenueSummary?>(null);
 }

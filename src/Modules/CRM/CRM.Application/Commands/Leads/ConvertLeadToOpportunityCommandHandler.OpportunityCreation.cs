@@ -1,4 +1,9 @@
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using CRM.Application.Authorization;
+using CRM.Application.Common;
 using CRM.Application.DTOs.Leads;
+using CRM.Application.Mapping;
 using CRM.Domain.Entities;
 using CRM.Domain.Enums;
 
@@ -9,6 +14,156 @@ namespace CRM.Application.Commands.Leads;
 /// </summary>
 public sealed partial class ConvertLeadToOpportunityCommandHandler
 {
+    private async Task<Result<ConvertLeadResultDto>> FinalizeAndPersistConversionAsync(
+        ConvertLeadToOpportunityCommand request,
+        CrmLead lead,
+        CrmPipeline pipeline,
+        CrmPipelineStage stage,
+        Guid leadId,
+        Guid tenantId,
+        Guid callerUserId,
+        string idempotencyKeyHash,
+        string payloadHash,
+        bool wasCountedBeforeConversion,
+        CancellationToken ct
+    )
+    {
+        if (
+            await CrmWriteFlsGuard.EnsureSuppliedFieldsAllowedAsync(
+                _restrictedFieldsResolver,
+                _currentUser,
+                "crm.opportunities",
+                ct,
+                ("title", !string.IsNullOrWhiteSpace(request.OpportunityTitle)),
+                ("opportunityTitle", !string.IsNullOrWhiteSpace(request.OpportunityTitle)),
+                (
+                    "estimatedAmount",
+                    request.IsEstimatedAmountProvided || request.EstimatedAmount != 0m
+                ),
+                ("currencyCode", request.CurrencyCode is not null),
+                ("targetStageKey", request.TargetStageKey is not null),
+                ("targetCloseDate", request.TargetCloseDate.HasValue),
+                ("expectedCloseDate", request.TargetCloseDate.HasValue),
+                ("dealKind", request.DealKind != DealKind.NewBusiness),
+                ("directCreateRationale", request.DirectCreateRationale is not null),
+                ("rationale", request.DirectCreateRationale is not null)
+            ) is
+            { } oppFlsErr
+        )
+        {
+            return oppFlsErr;
+        }
+
+        if (lead.Status is LeadStatus.New or LeadStatus.Working)
+        {
+            lead.Qualify(callerUserId, "Qualified upon conversion to opportunity.");
+        }
+
+        await AutoProvisionPartiesForLeadAsync(lead, ct);
+
+        var effectivePartyId = lead.VerifiedPartyId
+            ?? lead.OrganizationPartyId
+            ?? lead.PersonPartyId;
+        var gateError = ValidateConversionStageGates(pipeline, stage, effectivePartyId, request);
+        if (gateError is not null)
+        {
+            return gateError;
+        }
+
+        await EnsureAccountAndContactPartyRefsAsync(lead, tenantId, callerUserId, ct);
+
+        var opportunity = await CreateAndPersistConvertedOpportunityAsync(
+            lead,
+            pipeline,
+            stage,
+            request,
+            tenantId,
+            callerUserId,
+            ct
+        );
+
+        var restrictedFields = await _restrictedFieldsResolver.GetRestrictedFieldsAsync(
+            "crm.leads",
+            ct
+        );
+        var oppRestrictedFields = await _restrictedFieldsResolver.GetRestrictedFieldsAsync(
+            "crm.opportunities",
+            ct
+        );
+
+        var resultLeadDto = CrmLeadDtoMapper.MapToDto(
+            lead,
+            restrictedFields,
+            _idEncryption,
+            isReplay: false
+        );
+        var resultOppDto = CrmOpportunityDtoMapper.MapToDto(
+            opportunity,
+            oppRestrictedFields,
+            _idEncryption,
+            isReplay: false
+        );
+        var responseDto = new ConvertLeadResultDto(resultLeadDto, resultOppDto);
+
+        var receipt = new CrmIdempotencyReceipt
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            OperationKey = "crm.leads.convert",
+            IdempotencyKeyHash = idempotencyKeyHash,
+            PayloadHash = payloadHash,
+            TargetEntityId = lead.Id,
+            StatusCode = 201,
+            ResponsePayloadJson = CrmIdempotencyHelper.SerializeSnapshot(responseDto),
+            ExpiresAtUtc = DateTime.UtcNow.AddDays(30),
+        };
+
+        _idempotencyStore.AddReceipt(receipt);
+
+        var (savedPrimary, winningReceipt, raceError) =
+            await CrmIdempotencyHelper.SaveWithRaceRecoveryAsync(
+                _unitOfWork,
+                _idempotencyStore,
+                tenantId,
+                "crm.leads.convert",
+                idempotencyKeyHash,
+                payloadHash,
+                ct
+            );
+
+        if (!savedPrimary)
+        {
+            if (raceError is not null)
+                return raceError;
+
+            if (winningReceipt is not null)
+                return await BuildReplayResponseAsync(
+                    winningReceipt,
+                    leadId,
+                    tenantId,
+                    callerUserId,
+                    ct
+                );
+        }
+
+        if (wasCountedBeforeConversion)
+        {
+            await CrmLeadQuotaSettlementHelper.SettleAfterCommitAsync(
+                _governanceDependencies?.QuotaCounterService,
+                _leadRepository,
+                tenantId,
+                wasCounted: true,
+                isNowCounted: false,
+                reservation: default,
+                outboxEventId: lead.LastQuotaTransitionEventId,
+                throwOnFailure: false,
+                ct: ct
+            );
+        }
+
+        return responseDto;
+    }
+
     private async Task<CrmOpportunity> CreateAndPersistConvertedOpportunityAsync(
         CrmLead lead,
         CrmPipeline pipeline,
@@ -97,6 +252,7 @@ public sealed partial class ConvertLeadToOpportunityCommandHandler
         }
 
         lead.Convert(opportunityId, lead.AccountId, lead.ConvertedContactId);
+        lead.RaiseQuotaTransitionEvent(wasCounted: true, isCounted: false, DateTime.UtcNow);
         await CRM.Application.Common.CrmLeadPipelineStageSyncHelper.TrySynchronizeFromPipelineAsync(
             lead,
             _pipelineRepository,

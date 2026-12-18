@@ -108,12 +108,16 @@ public sealed class GetAuthorizedWorkspacesQueryHandler
             adminWorkspaceEntryPreferenceRepository: _adminWorkspaceEntryPreferenceRepository
         );
 
-        var pins = (
-            _currentUser.Id is Guid adminId
-                ? await _pinRepository.GetByAdminIdAsync(adminId, adminTenantId, ct)
-                : null
-        ) ?? [];
-        var pinDict = pins.ToDictionary(p => p.WorkspaceId, p => p.SortOrder);
+        // Read active pins and pin history from one snapshot to keep virtual default pin
+        // projection atomic with concurrent writes without issuing writes on HTTP GET.
+        var pinDict = await DefaultPinnedWorkspaceSelector.ResolvePinsWithVirtualDefaultAsync(
+            evaluation,
+            _currentUser.Id,
+            adminTenantId,
+            _currentUser.IsImpersonating,
+            _pinRepository,
+            ct
+        );
 
         var resolver = _landingResolutionService
             ?? new AdminLandingResolutionService(

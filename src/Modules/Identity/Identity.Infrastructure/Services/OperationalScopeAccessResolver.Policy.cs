@@ -1,3 +1,4 @@
+using Core.Application.Abstractions;
 using Core.Domain.Entities;
 using Identity.Domain.Enums;
 
@@ -13,25 +14,43 @@ public sealed partial class OperationalScopeAccessResolver
         AllowAll,
         DenyAll,
         CheckGrants,
+        UseOverride,
     }
 
-    private Task<ScopePolicyDecision> EvaluateBulkScopePolicyAsync(
+    private async Task<ScopePolicyDecision> EvaluateBulkScopePolicyAsync(
         Guid tenantId,
-        int targetCount,
+        OperationalScopeTarget[] distinctTargets,
+        Func<OperationalScopeTarget, Guid> entityIdSelector,
         string operation,
         CancellationToken ct
     )
     {
-        if (targetCount == 0)
-            return Task.FromResult(ScopePolicyDecision.DenyAll);
+        if (distinctTargets.Length == 0)
+            return ScopePolicyDecision.DenyAll;
 
-        return EvaluateScopePolicyAsync(
-            tenantId,
-            "OperationalScopeTargetSet",
-            tenantId.ToString(),
-            $"{{\"tenantId\":\"{tenantId}\",\"targetCount\":{targetCount},\"operation\":\"{operation}\"}}",
-            ct
-        );
+        var decision = await EvaluateScopePolicyCoreAsync(tenantId, ct);
+        if (decision != ScopePolicyDecision.UseOverride)
+            return decision;
+
+        var utcNow = DateTime.UtcNow;
+        var logs = distinctTargets
+            .Select(target => new AuditLog
+            {
+                EventType = "VenueOperationalScopeOverrideUsed",
+                EntityType = "OperationalScopeTarget",
+                EntityId = entityIdSelector(target).ToString(),
+                Metadata =
+                    $"{{\"tenantId\":\"{tenantId}\",\"siteId\":\"{target.SiteId}\",\"facilityId\":\"{target.FacilityId}\",\"operation\":\"{operation}\"}}",
+                UserId = _currentUser.Id,
+                Username = _currentUser.Username,
+                IsAdmin = true,
+                Timestamp = utcNow,
+            })
+            .ToArray();
+
+        await _audit.WriteLogsAsync(logs, ct);
+
+        return ScopePolicyDecision.AllowAll;
     }
 
     private async Task<ScopePolicyDecision> EvaluateScopePolicyAsync(
@@ -39,6 +58,33 @@ public sealed partial class OperationalScopeAccessResolver
         string auditEntityType,
         string auditEntityId,
         string auditMetadata,
+        CancellationToken ct
+    )
+    {
+        var decision = await EvaluateScopePolicyCoreAsync(tenantId, ct);
+        if (decision != ScopePolicyDecision.UseOverride)
+            return decision;
+
+        await _audit.WriteLogAsync(
+            new AuditLog
+            {
+                EventType = "VenueOperationalScopeOverrideUsed",
+                EntityType = auditEntityType,
+                EntityId = auditEntityId,
+                Metadata = auditMetadata,
+                UserId = _currentUser.Id,
+                Username = _currentUser.Username,
+                IsAdmin = true,
+                Timestamp = DateTime.UtcNow,
+            },
+            ct
+        );
+
+        return ScopePolicyDecision.AllowAll;
+    }
+
+    private async Task<ScopePolicyDecision> EvaluateScopePolicyCoreAsync(
+        Guid tenantId,
         CancellationToken ct
     )
     {
@@ -65,25 +111,8 @@ public sealed partial class OperationalScopeAccessResolver
                 return ScopePolicyDecision.AllowAll;
         }
 
-        if (_currentUser.HasPermissionForTenant(OverridePermission, tenantId))
-        {
-            await _audit.WriteLogAsync(
-                new AuditLog
-                {
-                    EventType = "VenueOperationalScopeOverrideUsed",
-                    EntityType = auditEntityType,
-                    EntityId = auditEntityId,
-                    Metadata = auditMetadata,
-                    UserId = _currentUser.Id,
-                    Username = _currentUser.Username,
-                    IsAdmin = true,
-                    Timestamp = DateTime.UtcNow,
-                },
-                ct
-            );
-            return ScopePolicyDecision.AllowAll;
-        }
-
-        return ScopePolicyDecision.CheckGrants;
+        return _currentUser.HasPermissionForTenant(OverridePermission, tenantId)
+            ? ScopePolicyDecision.UseOverride
+            : ScopePolicyDecision.CheckGrants;
     }
 }

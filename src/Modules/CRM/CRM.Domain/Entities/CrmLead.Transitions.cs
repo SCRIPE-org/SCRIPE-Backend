@@ -141,4 +141,66 @@ public partial class CrmLead : AggregateRoot<Guid>
 
         AdvanceRowVersion();
     }
+
+    /// <summary>
+    /// Predicts whether a dynamic workflow move to <paramref name="stageKey"/> (<paramref name="statusCategory"/>)
+    /// leaves the lead in <see cref="LeadStatus.Converted"/> (uncounted in <c>CRM.MaxLeads</c>).
+    /// Mirrors <see cref="MoveWorkflowStage"/> status classification exactly.
+    /// </summary>
+    public bool WillStageMoveResultInConverted(
+        string stageKey,
+        string? statusCategory,
+        bool triggersDealConversion
+    )
+    {
+        if (triggersDealConversion)
+            return true;
+
+        var normCategory = (statusCategory ?? "in_progress").Trim().ToLowerInvariant();
+        if (normCategory == "todo" || stageKey.EndsWith(".new", StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        if (
+            normCategory == "lost"
+            || stageKey.EndsWith(".disqualified", StringComparison.OrdinalIgnoreCase)
+        )
+            return false;
+
+        return normCategory == "done" && ConvertedOpportunityId.HasValue;
+    }
+
+    /// <summary>
+    /// Unmapped outbox event identifier from the most recent quota boundary transition on this instance.
+    /// Preserved across <c>SaveChangesAsync</c> after <c>DomainEvents</c> are cleared into <c>OutboxMessages</c>.
+    /// </summary>
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+    public Guid? LastQuotaTransitionEventId { get; private set; }
+
+    /// <summary>
+    /// Enqueues an atomic transactional Outbox event when the lead crosses the counted quota boundary.
+    /// Returns the emitted domain event ID, or <c>null</c> when quota classification did not change.
+    /// </summary>
+    public Guid? RaiseQuotaTransitionEvent(
+        bool wasCounted,
+        bool isCounted,
+        DateTime transitionedAtUtc,
+        Guid? reservationLeaseId = null
+    )
+    {
+        if (wasCounted == isCounted || !TenantId.HasValue || TenantId.Value == Guid.Empty)
+            return null;
+
+        var evt = new Core.Domain.Events.CrmLeadQuotaTransitionedEvent(
+            TenantId.Value,
+            Id,
+            wasCounted,
+            isCounted,
+            RowVersion ?? Array.Empty<byte>(),
+            transitionedAtUtc,
+            reservationLeaseId
+        );
+        AddDomainEvent(evt);
+        LastQuotaTransitionEventId = evt.EventId;
+        return evt.EventId;
+    }
 }

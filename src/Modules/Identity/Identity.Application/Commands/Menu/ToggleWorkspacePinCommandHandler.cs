@@ -4,6 +4,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Menu;
+using Identity.Application.Queries.Menu;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 
@@ -13,7 +14,7 @@ namespace Identity.Application.Commands.Menu;
 /// Executes the business operations for processing the <see cref="ToggleWorkspacePinCommand"/>.
 /// Integrates with atomic database tracking changes to validate rules, update records, and persist changes.
 /// </summary>
-public sealed class ToggleWorkspacePinCommandHandler
+public sealed partial class ToggleWorkspacePinCommandHandler
     : IRequestHandler<ToggleWorkspacePinCommand, Result<TogglePinResponse>>
 {
     private readonly ICurrentUser _currentUser;
@@ -24,6 +25,7 @@ public sealed class ToggleWorkspacePinCommandHandler
     private readonly IFeatureChecker _featureChecker;
     private readonly ILocalizer? _l;
     private readonly INavigationCacheStampService? _navCacheStampService;
+    private readonly IMenuAccessEvaluationService? _menuEvaluationService;
 
     /// <summary>
     /// Initializes a new instance of <see cref="ToggleWorkspacePinCommandHandler"/>.
@@ -36,7 +38,8 @@ public sealed class ToggleWorkspacePinCommandHandler
         IIdentityUnitOfWork unitOfWork,
         IFeatureChecker featureChecker,
         ILocalizer? localizer = null,
-        INavigationCacheStampService? navCacheStampService = null
+        INavigationCacheStampService? navCacheStampService = null,
+        IMenuAccessEvaluationService? menuEvaluationService = null
     )
     {
         _currentUser = currentUser;
@@ -47,6 +50,7 @@ public sealed class ToggleWorkspacePinCommandHandler
         _featureChecker = featureChecker;
         _l = localizer;
         _navCacheStampService = navCacheStampService;
+        _menuEvaluationService = menuEvaluationService;
     }
 
     /// <summary>
@@ -181,6 +185,38 @@ public sealed class ToggleWorkspacePinCommandHandler
             return new TogglePinResponse(IsPinned: true, PinSortOrder: reactivateSortOrder);
         }
 
+        if (
+            existingPin is null
+            && !await _pinRepository.HasAnyPinsAsync(adminId, tenantContext, ct)
+        )
+        {
+            var virtualDefault = await DefaultPinnedWorkspaceSelector.ResolveVirtualDefaultAsync(
+                _menuEvaluationService,
+                adminId,
+                tenantContext,
+                _currentUser.ClaimTenantId,
+                _currentUser.IsSuperAdmin,
+                _currentUser.IsSystemProtectedAdmin,
+                _currentUser.Permissions,
+                _currentUser.IsMembershipContext,
+                _workspaceRepository,
+                _menuItemRepository,
+                _featureChecker,
+                ct
+            );
+
+            if (virtualDefault is not null)
+            {
+                return await ReconcileVirtualDefaultToggleAsync(
+                    adminId,
+                    tenantContext,
+                    workspace,
+                    virtualDefault,
+                    ct
+                );
+            }
+        }
+
         // Pin — get next sort order and create the pin (scoped to tenant context)
         var nextSortOrder = await _pinRepository.GetNextSortOrderAsync(adminId, tenantContext, ct);
         var newPin = AdminWorkspacePin.Create(adminId, tenantContext, workspace.Id, nextSortOrder);
@@ -192,7 +228,7 @@ public sealed class ToggleWorkspacePinCommandHandler
             if (_navCacheStampService is not null)
                 await _navCacheStampService.BumpUserAsync(adminId, ct);
         }
-        catch (Exception ex) when (IsDuplicateKeyException(ex))
+        catch (Exception ex) when (DefaultPinnedWorkspaceSelector.IsDuplicateKeyException(ex))
         {
             var existingAfterRace = await _pinRepository.GetAsync(
                 adminId,
@@ -207,46 +243,5 @@ public sealed class ToggleWorkspacePinCommandHandler
         }
 
         return new TogglePinResponse(IsPinned: true, PinSortOrder: nextSortOrder);
-    }
-
-    /// <summary>
-    /// Returns true if the exception (or any InnerException in its chain) indicates
-    /// a unique/primary-key constraint violation.
-    ///
-    /// EF Core wraps the provider exception inside DbUpdateException, so the
-    /// unique-key keywords live in InnerException.Message (SqlException, NpgsqlException,
-    /// OracleException) — NOT in the outer DbUpdateException.Message which always
-    /// says "An error occurred while saving the entity changes".
-    /// </summary>
-    private static bool IsDuplicateKeyException(Exception ex)
-    {
-        var current = ex;
-        while (current != null)
-        {
-            var msg = current.Message;
-            if (
-                msg.Contains("duplicate", StringComparison.OrdinalIgnoreCase)
-                || msg.Contains("unique", StringComparison.OrdinalIgnoreCase)
-                || msg.Contains("IX_AdminWorkspacePins", StringComparison.OrdinalIgnoreCase)
-                || msg.Contains("UNIQUE constraint", StringComparison.OrdinalIgnoreCase)
-                || msg.Contains("duplicate key", StringComparison.OrdinalIgnoreCase)
-            )
-                return true;
-            current = current.InnerException;
-        }
-        return false;
-    }
-
-    private string ResolveText(string key, string fallback)
-    {
-        if (_l is null)
-            return fallback;
-
-        var localized = _l[key];
-        return
-            string.IsNullOrWhiteSpace(localized)
-            || string.Equals(localized, key, StringComparison.Ordinal)
-            ? fallback
-            : localized;
     }
 }

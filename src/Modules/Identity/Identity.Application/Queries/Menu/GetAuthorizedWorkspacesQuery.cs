@@ -1,4 +1,5 @@
 using AstraFlow.Mediator;
+using Core.Application.Caching;
 using Core.Application.Common;
 using Identity.Application.DTOs.Menu;
 
@@ -14,4 +15,13 @@ namespace Identity.Application.Queries.Menu;
 /// The frontend calls this once on login, then lazily calls GET /Menus/navigation?workspace={key}
 /// only when the user actually switches to that workspace.
 /// </summary>
-public sealed record GetAuthorizedWorkspacesQuery : IQuery<Result<IReadOnlyList<WorkspaceStub>>>;
+public sealed record GetAuthorizedWorkspacesQuery
+    : IQuery<Result<IReadOnlyList<WorkspaceStub>>>,
+        ICacheable
+{
+    /// <inheritdoc />
+    public string CacheKey => "AuthorizedNavigation:__workspaces__";
+
+    /// <inheritdoc />
+    public TimeSpan? Expiration => TimeSpan.FromMinutes(2);
+}

@@ -168,6 +168,42 @@ public sealed class UserSubscriptionRepository
             );
     }
 
+    public async Task<IReadOnlyDictionary<Guid, int>?> CountActiveByPlanIdsAsync(
+        IReadOnlyCollection<Guid> planIds,
+        CancellationToken ct = default
+    )
+    {
+        if (planIds.Count == 0)
+            return new Dictionary<Guid, int>();
+
+        var distinctIds = planIds.Where(id => id != Guid.Empty).Distinct().ToList();
+        if (distinctIds.Count == 0)
+            return new Dictionary<Guid, int>();
+
+        var result = new Dictionary<Guid, int>(distinctIds.Count);
+        foreach (var batch in distinctIds.Chunk(500))
+        {
+            var grouped = await AsNoTracking()
+                .Where(s =>
+                    batch.Contains(s.TenantPlanId)
+                    && !s.IsDeleted
+                    && (
+                        s.Status == UserSubscriptionStatus.Active
+                        || s.Status == UserSubscriptionStatus.Trial
+                        || s.Status == UserSubscriptionStatus.Free
+                    )
+                )
+                .GroupBy(s => s.TenantPlanId)
+                .Select(g => new { PlanId = g.Key, Count = g.Count() })
+                .ToListAsync(ct);
+
+            foreach (var row in grouped)
+                result[row.PlanId] = row.Count;
+        }
+
+        return result;
+    }
+
     /// <inheritdoc />
     public async Task<Entity?> GetPendingForUserAsync(
         Guid userId,

@@ -1358,5 +1358,10 @@ public sealed class PartyIdentityAuthorizationHttpTests
             Core.Domain.Entities.AuditLog log,
             CancellationToken ct = default
         ) => Task.CompletedTask;
+
+        public Task WriteLogsAsync(
+            IEnumerable<Core.Domain.Entities.AuditLog> logs,
+            CancellationToken ct = default
+        ) => Task.CompletedTask;
     }
 }

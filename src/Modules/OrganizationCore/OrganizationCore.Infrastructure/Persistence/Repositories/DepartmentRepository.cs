@@ -343,16 +343,23 @@ public class DepartmentRepository : Repository<Department, Guid>, IDepartmentRep
         CancellationToken ct = default
     )
     {
-        var ids = departmentIds.Distinct().ToList();
+        var ids = departmentIds.Where(id => id != Guid.Empty).Distinct().ToList();
         if (ids.Count == 0 || tenantId == Guid.Empty)
         {
             return Array.Empty<Department>();
         }
 
-        return await Context
-            .Set<Department>()
-            .AsNoTracking()
-            .Where(d => ids.Contains(d.Id) && d.TenantId == tenantId && !d.IsDeleted)
-            .ToListAsync(ct);
+        var results = new List<Department>(ids.Count);
+        foreach (var batch in ids.Chunk(500))
+        {
+            var chunkRows = await Context
+                .Set<Department>()
+                .AsNoTracking()
+                .Where(d => batch.Contains(d.Id) && d.TenantId == tenantId && !d.IsDeleted)
+                .ToListAsync(ct);
+            results.AddRange(chunkRows);
+        }
+
+        return results;
     }
 }

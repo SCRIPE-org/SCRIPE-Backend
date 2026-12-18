@@ -79,6 +79,32 @@ public class AdminWorkspacePin : AuditableEntity<Guid>
             PinnedAt = DateTime.UtcNow,
         };
 
+    /// <summary>
+    /// Creates an explicitly soft-deleted pin marker recording that a fresh administrator
+    /// intentionally unpinned the virtual default workspace without writing during GET.
+    /// </summary>
+    public static AdminWorkspacePin CreateUnpinned(
+        Guid adminId,
+        Guid? tenantId,
+        Guid workspaceId,
+        Guid? deletedBy = null
+    )
+    {
+        var now = DateTime.UtcNow;
+        return new AdminWorkspacePin
+        {
+            Id = Guid.NewGuid(),
+            AdminId = adminId,
+            TenantId = tenantId,
+            WorkspaceId = workspaceId,
+            SortOrder = 0,
+            PinnedAt = now,
+            IsDeleted = true,
+            DeletedAt = now,
+            DeletedBy = deletedBy ?? adminId,
+        };
+    }
+
     // ── Mutators ─────────────────────────────────────────────────────────
 
     /// <summary>Updates the display sort order for this workspace pin.</summary>

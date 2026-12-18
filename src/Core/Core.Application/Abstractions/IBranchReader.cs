@@ -24,4 +24,31 @@ public interface IBranchReader
         Guid branchId,
         CancellationToken ct = default
     );
+
+    /// <summary>
+    /// Resolves multiple branches for a single tenant in one batched query.
+    /// </summary>
+    async Task<IReadOnlyDictionary<Guid, BranchSummary>> GetByIdsAsync(
+        Guid tenantId,
+        IEnumerable<Guid> branchIds,
+        CancellationToken ct = default
+    )
+    {
+        var results = new Dictionary<Guid, BranchSummary>();
+        if (branchIds is null || tenantId == Guid.Empty)
+        {
+            return results;
+        }
+
+        foreach (var branchId in branchIds.Where(id => id != Guid.Empty).Distinct())
+        {
+            var res = await GetByIdAsync(tenantId, branchId, ct);
+            if (res.IsSuccess && res.Value is not null)
+            {
+                results[branchId] = res.Value;
+            }
+        }
+
+        return results;
+    }
 }

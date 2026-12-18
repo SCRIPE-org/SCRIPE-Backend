@@ -218,4 +218,84 @@ public class InvoiceRepository : IInvoiceRepository
     {
         await _db.Invoices.AddAsync(invoice, ct);
     }
+
+    public async Task<PaidCommercialRevenueSummary?> GetPaidCommercialRevenueSummaryAsync(
+        IReadOnlyCollection<Guid> excludedTenantIds,
+        DateTime trendStartUtc,
+        CancellationToken ct = default
+    )
+    {
+        var query = InvoicesQuery()
+            .AsNoTracking()
+            .Where(i => !i.IsDeleted && i.Status == InvoiceStatus.Paid);
+
+        if (excludedTenantIds.Count is > 0 and <= 500)
+        {
+            query = query.Where(i => !excludedTenantIds.Contains(i.TenantId));
+        }
+
+        if (excludedTenantIds.Count <= 500)
+        {
+            // Single grouped SQL scan across all paid invoices: in-window rows group by month while
+            // pre-window rows roll up into (0, 0), giving snapshot consistency between total and monthly sums.
+            var groupedRows = await query
+                .GroupBy(i => new
+                {
+                    Year = i.PaidAt.HasValue && i.PaidAt.Value >= trendStartUtc
+                        ? i.PaidAt.Value.Year
+                        : 0,
+                    Month = i.PaidAt.HasValue && i.PaidAt.Value >= trendStartUtc
+                        ? i.PaidAt.Value.Month
+                        : 0,
+                })
+                .Select(g => new
+                {
+                    g.Key.Year,
+                    g.Key.Month,
+                    Revenue = g.Sum(x => x.Total),
+                })
+                .ToListAsync(ct);
+
+            var totalRevenue = 0m;
+            var monthlyMap = new Dictionary<string, decimal>();
+            foreach (var row in groupedRows)
+            {
+                totalRevenue += row.Revenue;
+                if (row.Year > 0 && row.Month > 0)
+                {
+                    var key = $"{row.Year:D4}-{row.Month:D2}";
+                    monthlyMap[key] = row.Revenue;
+                }
+            }
+
+            return new PaidCommercialRevenueSummary(totalRevenue, monthlyMap);
+        }
+
+        var excludedSet = new HashSet<Guid>(excludedTenantIds);
+        var projected = await query
+            .Select(i => new
+            {
+                i.TenantId,
+                i.Total,
+                i.PaidAt,
+            })
+            .ToListAsync(ct);
+
+        decimal fallbackTotal = 0m;
+        var fallbackMonthly = new Dictionary<string, decimal>();
+        foreach (var row in projected)
+        {
+            if (excludedSet.Contains(row.TenantId))
+                continue;
+
+            fallbackTotal += row.Total;
+            if (row.PaidAt.HasValue && row.PaidAt.Value >= trendStartUtc)
+            {
+                var key = row.PaidAt.Value.ToString("yyyy-MM");
+                fallbackMonthly[key] = fallbackMonthly.GetValueOrDefault(key) + row.Total;
+            }
+        }
+
+        return new PaidCommercialRevenueSummary(fallbackTotal, fallbackMonthly);
+    }
 }

@@ -177,4 +177,13 @@ public interface ICrmOpportunityRepository : IRepository<CrmOpportunity, Guid>
         Expression<Func<CrmOpportunity, bool>> visibilityFilter,
         CancellationToken ct = default
     ) => Task.FromResult<CrmOpportunityReportAggregate?>(null);
+
+    /// <summary>
+    /// Batch-loads non-deleted CRM opportunities by identifier with AsNoTracking and Oracle-safe IN chunking.
+    /// Returns <see langword="null"/> only on default/unconfigured test doubles.
+    /// </summary>
+    Task<IReadOnlyDictionary<Guid, CrmOpportunity>?> GetByIdsAsync(
+        IReadOnlyCollection<Guid> ids,
+        CancellationToken ct = default
+    ) => Task.FromResult<IReadOnlyDictionary<Guid, CrmOpportunity>?>(null);
 }

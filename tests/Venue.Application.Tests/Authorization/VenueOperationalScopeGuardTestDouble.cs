@@ -47,5 +47,13 @@ internal static class VenueOperationalScopeGuardTestDouble
             Task.FromResult(
                 _allow ? Result.Success() : Error.NotFound(ErrorCodes.NotFound, "Not found")
             );
+
+        public override Task<IReadOnlyList<SchedulableResource>> FilterAccessibleResourcesAsync(
+            IReadOnlyCollection<SchedulableResource> resources,
+            CancellationToken ct = default
+        ) =>
+            Task.FromResult<IReadOnlyList<SchedulableResource>>(
+                _allow ? resources.ToList() : Array.Empty<SchedulableResource>()
+            );
     }
 }

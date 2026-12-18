@@ -122,6 +122,16 @@ public interface IQuotaCounterService
     );
 
     /// <summary>
+    /// Reads multiple persisted quota counter snapshots for <paramref name="tenantId"/> in a single
+    /// batched store query. Returns <c>null</c> only for legacy test doubles that do not implement batching.
+    /// </summary>
+    Task<IReadOnlyDictionary<string, QuotaStatusSnapshot>?> GetQuotaStatusesByTenantAsync(
+        Guid tenantId,
+        IReadOnlyCollection<string>? resourceTypes = null,
+        CancellationToken ct = default
+    ) => Task.FromResult<IReadOnlyDictionary<string, QuotaStatusSnapshot>?>(null);
+
+    /// <summary>
     /// Ensures a quota counter row exists for <paramref name="tenantId"/> and <paramref name="resourceType"/>,
     /// synchronizing <c>Max</c> to <paramref name="maxLimit"/> without erasing existing usage or active
     /// reservations, and initializing <c>Used</c> from <paramref name="currentUsed"/> when created or zero.
@@ -133,6 +143,47 @@ public interface IQuotaCounterService
         int currentUsed,
         CancellationToken ct = default
     );
+
+    /// <summary>
+    /// Reads the current optimistic version stamp of a standing quota counter for CAS conflict detection.
+    /// Returns <c>null</c> on legacy test doubles.
+    /// </summary>
+    Task<StandingQuotaStamp?> GetStandingQuotaVersionStampAsync(
+        Guid tenantId,
+        string resourceType,
+        CancellationToken ct = default
+    ) => Task.FromResult<StandingQuotaStamp?>(null);
+
+    /// <summary>
+    /// Atomically settles an optional reservation lease (if <paramref name="leaseId"/> is still active)
+    /// and CAS-synchronizes the standing <c>Used</c> count to <paramref name="authoritativeUsedCount"/>
+    /// without mutating periodic <c>UsagePeriodStartUtc</c> anchors or wiping unrelated active holds.
+    /// Returns <c>null</c> on legacy test doubles so callers can fall back gracefully.
+    /// </summary>
+    Task<StandingQuotaSyncStatus?> TrySynchronizeStandingQuotaAsync(
+        Guid tenantId,
+        string resourceType,
+        int? authoritativeUsedCount,
+        Guid? leaseId = null,
+        bool releaseLegacyReservation = false,
+        StandingQuotaStamp? expectedStamp = null,
+        CancellationToken ct = default
+    ) => Task.FromResult<StandingQuotaSyncStatus?>(null);
+}
+
+/// <summary>
+/// Optimistic CAS stamp for standing quota counter synchronization.
+/// </summary>
+public sealed record StandingQuotaStamp(bool Exists, DateTime? ModifiedAtUtc);
+
+/// <summary>
+/// Outcome of an atomic standing-quota synchronization attempt.
+/// </summary>
+public enum StandingQuotaSyncStatus
+{
+    Applied = 0,
+    StaleConflict = 1,
+    Failed = 2,
 }
 
 /// <summary>
@@ -157,5 +208,6 @@ public sealed record QuotaStatusSnapshot(
     int RemainingSlots,
     Guid? PoolRootTenantId = null,
     int? PoolMax = null,
-    int? PoolUsage = null
+    int? PoolUsage = null,
+    bool IsLookupFailure = false
 );

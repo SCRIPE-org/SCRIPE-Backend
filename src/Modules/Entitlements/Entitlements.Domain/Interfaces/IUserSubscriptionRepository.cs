@@ -63,6 +63,15 @@ public interface IUserSubscriptionRepository : IRepository<UserSubscription, Gui
     Task<int> CountActiveByPlanAsync(Guid planId, CancellationToken ct = default);
 
     /// <summary>
+    /// Batch-counts active subscribers (Active, Trial, Free) grouped by plan ID with Oracle-safe IN chunking.
+    /// Returns <see langword="null"/> only on default/unconfigured test doubles.
+    /// </summary>
+    Task<IReadOnlyDictionary<Guid, int>?> CountActiveByPlanIdsAsync(
+        IReadOnlyCollection<Guid> planIds,
+        CancellationToken ct = default
+    ) => Task.FromResult<IReadOnlyDictionary<Guid, int>?>(null);
+
+    /// <summary>
     /// Get an existing PendingPayment subscription for a user within a tenant.
     /// Used to prevent duplicate self-service checkout records.
     /// </summary>

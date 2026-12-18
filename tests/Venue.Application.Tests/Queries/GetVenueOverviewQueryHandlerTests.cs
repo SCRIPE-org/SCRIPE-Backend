@@ -253,6 +253,13 @@ public sealed class GetVenueOverviewQueryHandlerTests
                     new PartySummary(customerId, Guid.NewGuid(), "Mohamed Salah")
                 )
             );
+        partyReader
+            .GetDisplayNamesByIdsAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(new Dictionary<Guid, string> { [customerId] = "Mohamed Salah" });
 
         var handlerWithParty = new GetVenueOverviewQueryHandler(
             _facilities,

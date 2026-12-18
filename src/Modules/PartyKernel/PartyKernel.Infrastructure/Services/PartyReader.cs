@@ -59,28 +59,26 @@ public sealed class PartyReader : IPartyReader
             return ReadOnlyDictionary<Guid, string>.Empty;
         }
 
-        var rows = await _repository
-            .AsNoTracking()
-            .Where(party =>
-                party.TenantId == tenantId && !party.IsDeleted && distinctIds.Contains(party.Id)
-            )
-            .Select(party => new { party.Id, party.DisplayName })
-            .ToListAsync(ct);
-
-        if (rows.Count == 0)
+        var result = new Dictionary<Guid, string>(distinctIds.Length);
+        foreach (var batch in distinctIds.Chunk(500))
         {
-            return ReadOnlyDictionary<Guid, string>.Empty;
-        }
+            var rows = await _repository
+                .AsNoTracking()
+                .Where(party =>
+                    party.TenantId == tenantId && !party.IsDeleted && batch.Contains(party.Id)
+                )
+                .Select(party => new { party.Id, party.DisplayName })
+                .ToListAsync(ct);
 
-        var result = new Dictionary<Guid, string>(rows.Count);
-        foreach (var row in rows)
-        {
-            if (!string.IsNullOrWhiteSpace(row.DisplayName))
+            foreach (var row in rows)
             {
-                result[row.Id] = row.DisplayName;
+                if (!string.IsNullOrWhiteSpace(row.DisplayName))
+                {
+                    result[row.Id] = row.DisplayName;
+                }
             }
         }
 
-        return result;
+        return result.Count == 0 ? ReadOnlyDictionary<Guid, string>.Empty : result;
     }
 }

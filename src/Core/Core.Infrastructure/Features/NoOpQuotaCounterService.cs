@@ -99,6 +99,15 @@ public class NoOpQuotaCounterService : IQuotaCounterService
             )
         );
 
+    public Task<IReadOnlyDictionary<string, QuotaStatusSnapshot>?> GetQuotaStatusesByTenantAsync(
+        Guid tenantId,
+        IReadOnlyCollection<string>? resourceTypes = null,
+        CancellationToken ct = default
+    ) =>
+        Task.FromResult<IReadOnlyDictionary<string, QuotaStatusSnapshot>?>(
+            new Dictionary<string, QuotaStatusSnapshot>(StringComparer.OrdinalIgnoreCase)
+        );
+
     public Task EnsureCounterAsync(
         Guid tenantId,
         string resourceType,

@@ -100,22 +100,30 @@ public sealed partial class GetOperationsCalendarQueryHandler
         // the same direct scope guard. Batch read avoids N+1 database queries.
         var fetchedResources = await _resources.GetByIdsAsync(resourceIds, ct);
         var resourceMap = fetchedResources.ToDictionary(r => r.Id);
-        var authorizedResources = new List<(Guid Id, SchedulableResource Resource)>();
+        var candidatePairs = new List<(Guid Id, SchedulableResource Resource)>(resourceIds.Count);
         foreach (var resourceId in resourceIds)
         {
             if (!resourceMap.TryGetValue(resourceId, out var resource))
             {
                 resource = await _resources.GetByIdAsync(resourceId, ct);
             }
-            if (
-                resource is not null
-                && !resource.IsDeleted
-                && (await _scope.EnsureCanAccessAsync(resource, ct)).IsSuccess
-            )
+            if (resource is not null && !resource.IsDeleted)
             {
-                authorizedResources.Add((resourceId, resource));
+                candidatePairs.Add((resourceId, resource));
             }
         }
+
+        var authorizedList = await _scope.FilterAccessibleResourcesAsync(
+            candidatePairs.Select(p => p.Resource).ToList(),
+            ct
+        );
+        var authorizedSet = new HashSet<SchedulableResource>(
+            authorizedList,
+            ReferenceEqualityComparer.Instance
+        );
+        var authorizedResources = candidatePairs
+            .Where(pair => authorizedSet.Contains(pair.Resource))
+            .ToList();
 
         var authorizedResourceIds = authorizedResources.Select(r => r.Id).ToList();
 

@@ -45,7 +45,7 @@ public sealed partial class MenusController
     }
 
     /// <summary>
-    /// Gets lightweight workspace metadata stubs for the primary rail switcher and ensures default pins are bootstrapped.
+    /// Gets lightweight workspace metadata stubs for the primary rail switcher without issuing GET-time writes.
     /// </summary>
     /// <returns>A list of authorized workspace metadata stubs.</returns>
     [HttpGet("navigation/workspaces")]
@@ -53,10 +53,6 @@ public sealed partial class MenusController
     [ProducesResponseType(typeof(IReadOnlyList<WorkspaceStub>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetAuthorizedWorkspaces()
     {
-        // Bootstrap: auto-pin the admin's first workspace if they have no pins yet.
-        // Idempotent — no-op after first call. Safe under concurrent requests (unique index guard).
-        await _mediator.Send(new BootstrapAdminPinsCommand());
-
         var result = await _mediator.Send(new GetAuthorizedWorkspacesQuery());
 
         if (result.IsFailure)

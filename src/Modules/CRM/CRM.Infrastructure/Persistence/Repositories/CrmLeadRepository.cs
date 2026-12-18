@@ -12,7 +12,7 @@ namespace CRM.Infrastructure.Persistence.Repositories;
 /// <summary>
 /// EF Core implementation of ICrmLeadRepository.
 /// </summary>
-public class CrmLeadRepository : Repository<CrmLead, Guid>, ICrmLeadRepository
+public partial class CrmLeadRepository : Repository<CrmLead, Guid>, ICrmLeadRepository
 {
     private readonly CRMDbContext _context;
 
@@ -217,5 +217,33 @@ public class CrmLeadRepository : Repository<CrmLead, Guid>, ICrmLeadRepository
             convertedCount,
             disqualifiedCount
         );
+    }
+
+    public async Task<IReadOnlyDictionary<Guid, CrmLead>?> GetByIdsAsync(
+        IReadOnlyCollection<Guid> ids,
+        CancellationToken ct = default
+    )
+    {
+        if (ids.Count == 0)
+            return new Dictionary<Guid, CrmLead>();
+
+        var distinctIds = ids.Where(id => id != Guid.Empty).Distinct().ToList();
+        if (distinctIds.Count == 0)
+            return new Dictionary<Guid, CrmLead>();
+
+        var result = new Dictionary<Guid, CrmLead>(distinctIds.Count);
+        foreach (var batch in distinctIds.Chunk(500))
+        {
+            var chunkRows = await _context
+                .Leads.AsNoTracking()
+                .Where(new NotDeletedSpec<CrmLead>())
+                .Where(x => batch.Contains(x.Id))
+                .ToListAsync(ct);
+
+            foreach (var row in chunkRows)
+                result.TryAdd(row.Id, row);
+        }
+
+        return result;
     }
 }

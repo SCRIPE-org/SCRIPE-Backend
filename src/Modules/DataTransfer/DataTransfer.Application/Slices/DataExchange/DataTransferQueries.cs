@@ -10,7 +10,8 @@ namespace DataTransfer.Application.Queries;
 /// <summary>
 /// Lists all registered Data Exchange entities visible to the current tenant and caller permissions.
 /// </summary>
-public sealed record ListDataExchangeEntitiesQuery
+/// <param name="IncludeQuotas">When <c>false</c>, omits quota limit and remaining-slot lookups during lightweight mount discovery.</param>
+public sealed record ListDataExchangeEntitiesQuery(bool IncludeQuotas = true)
     : IQuery<Result<IReadOnlyList<DataExchangeEntitySummaryDto>>>,
         IRequireFeature
 {
@@ -29,7 +30,10 @@ public sealed class ListDataExchangeEntitiesQueryHandler(IDataExchangeOrchestrat
     public Task<Result<IReadOnlyList<DataExchangeEntitySummaryDto>>> Handle(
         ListDataExchangeEntitiesQuery request,
         CancellationToken cancellationToken
-    ) => orchestrator.ListEntitiesAsync(cancellationToken);
+    ) =>
+        request.IncludeQuotas
+            ? orchestrator.ListEntitiesAsync(cancellationToken)
+            : orchestrator.ListEntitiesAsync(includeQuotas: false, cancellationToken);
 }
 
 /// <summary>

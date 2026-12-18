@@ -190,86 +190,44 @@ public sealed partial class GetSalesActivitiesQueryHandler
         if (extraLeadIds.Count == 0 && extraAccountIds.Count == 0 && extraOppIds.Count == 0)
             return items;
 
-        var leadAllowed = new Dictionary<Guid, bool>();
-        if (extraLeadIds.Count > 0)
-        {
-            var leadGrants = await _visibilityPolicy.ResolveActiveGrantsAsync(
-                tenantId,
-                callerUserId,
-                utcNow,
-                CrmGrantEntityType.Lead,
-                ct
-            ) ?? fallbackGrants;
-            foreach (var lid in extraLeadIds)
-            {
-                var lead = await _leadRepository.GetByIdAsync(lid, ct);
-                leadAllowed[lid] =
-                    lead != null
-                    && !lead.IsDeleted
-                    && lead.TenantId == tenantId
-                    && _visibilityPolicy.IsVisible(
-                        lead,
-                        tenantId,
-                        callerUserId,
-                        callerTeamIds,
-                        leadGrants
-                    );
-            }
-        }
+        var leadAllowed = await EvaluateCrossParentVisibilityAsync(
+            extraLeadIds,
+            tenantId,
+            callerUserId,
+            callerTeamIds,
+            utcNow,
+            CrmGrantEntityType.Lead,
+            fallbackGrants,
+            _leadRepository.GetByIdsAsync,
+            _leadRepository.GetByIdAsync,
+            ct
+        );
 
-        var accountAllowed = new Dictionary<Guid, bool>();
-        if (extraAccountIds.Count > 0)
-        {
-            var accountGrants = await _visibilityPolicy.ResolveActiveGrantsAsync(
-                tenantId,
-                callerUserId,
-                utcNow,
-                CrmGrantEntityType.Account,
-                ct
-            ) ?? fallbackGrants;
-            foreach (var aid in extraAccountIds)
-            {
-                var acc = await _accountRepository.GetByIdAsync(aid, ct);
-                accountAllowed[aid] =
-                    acc != null
-                    && !acc.IsDeleted
-                    && acc.TenantId == tenantId
-                    && _visibilityPolicy.IsVisible(
-                        acc,
-                        tenantId,
-                        callerUserId,
-                        callerTeamIds,
-                        accountGrants
-                    );
-            }
-        }
+        var accountAllowed = await EvaluateCrossParentVisibilityAsync(
+            extraAccountIds,
+            tenantId,
+            callerUserId,
+            callerTeamIds,
+            utcNow,
+            CrmGrantEntityType.Account,
+            fallbackGrants,
+            (ids, token) => _accountRepository.GetByIdsAsync(ids, token)!,
+            _accountRepository.GetByIdAsync,
+            ct
+        );
 
-        var oppAllowed = new Dictionary<Guid, bool>();
-        if (extraOppIds.Count > 0)
-        {
-            var oppGrants = await _visibilityPolicy.ResolveActiveGrantsAsync(
-                tenantId,
-                callerUserId,
-                utcNow,
-                CrmGrantEntityType.Opportunity,
-                ct
-            ) ?? fallbackGrants;
-            foreach (var oid in extraOppIds)
-            {
-                var opp = await _opportunityRepository.GetByIdAsync(oid, ct);
-                oppAllowed[oid] =
-                    opp != null
-                    && !opp.IsDeleted
-                    && opp.TenantId == tenantId
-                    && _visibilityPolicy.IsVisible(
-                        opp,
-                        tenantId,
-                        callerUserId,
-                        callerTeamIds,
-                        oppGrants
-                    );
-            }
-        }
+        var oppAllowed = await EvaluateCrossParentVisibilityAsync(
+            extraOppIds,
+            tenantId,
+            callerUserId,
+            callerTeamIds,
+            utcNow,
+            CrmGrantEntityType.Opportunity,
+            fallbackGrants,
+            _opportunityRepository.GetByIdsAsync,
+            _opportunityRepository.GetByIdAsync,
+            ct
+        );
 
         return items
             .Where(a =>

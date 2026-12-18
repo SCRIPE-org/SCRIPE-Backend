@@ -57,12 +57,25 @@ public sealed class GetTenantPlansQueryHandler
             ct
         );
 
-        // Resolve active subscriber counts sequentially — DbContext is NOT thread-safe,
-        // Task.WhenAll would fire parallel queries on the same context instance.
         var countMap = new Dictionary<Guid, int>();
-        foreach (var plan in items)
+        var planIds = items.Select(p => p.Id).Where(id => id != Guid.Empty).Distinct().ToList();
+        if (planIds.Count > 0)
         {
-            countMap[plan.Id] = await _subs.CountActiveByPlanAsync(plan.Id, ct);
+            var batchedCounts = await _subs.CountActiveByPlanIdsAsync(planIds, ct);
+            if (batchedCounts is IDictionary<Guid, int>)
+            {
+                foreach (var (planId, count) in batchedCounts)
+                {
+                    countMap[planId] = count;
+                }
+            }
+            else
+            {
+                foreach (var planId in planIds)
+                {
+                    countMap[planId] = await _subs.CountActiveByPlanAsync(planId, ct);
+                }
+            }
         }
 
         var responses = items
