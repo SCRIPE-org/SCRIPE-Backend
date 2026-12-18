@@ -273,11 +273,12 @@ public class CandidatesController : ControllerBase
     }
 
     [HttpPost("{id}/documents/upload")]
+    [Consumes("multipart/form-data")]
     [PermissionRequired("candidates.update")]
     [RequestSizeLimit(11_000_000)] // 10 MB payload + multipart headers
     public async Task<IActionResult> UploadDocument(
         string id,
-        [FromForm] IFormFile? file,
+        IFormFile? file,
         [FromForm] CandidateDocumentType documentType = CandidateDocumentType.CV,
         [FromForm] string? title = null,
         [FromForm] string? notes = null,
