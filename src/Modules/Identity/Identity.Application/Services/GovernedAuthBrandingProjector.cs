@@ -25,7 +25,7 @@ internal static partial class GovernedAuthBrandingProjector
     )
     {
         var companyName = SanitizeDisplayText(sys?.DefaultCompanyName);
-        var resolvedName = string.IsNullOrWhiteSpace(platformName) ? "SCRIPE" : platformName.Trim();
+        var resolvedName = SanitizeDisplayText(platformName)?.Trim() ?? "SCRIPE";
         var displayName = !string.IsNullOrWhiteSpace(companyName) ? companyName : resolvedName;
         var loginBrandingJson = SanitizePublishedObjectJson(
             sys?.LoginBrandingJson,
@@ -105,7 +105,8 @@ internal static partial class GovernedAuthBrandingProjector
                 ? sys?.DefaultCompanyName
                 : (settings?.CompanyName ?? sys?.DefaultCompanyName)
         );
-        var displayName = !string.IsNullOrWhiteSpace(companyName) ? companyName : tenant.Name;
+        var safeTenantName = SanitizeDisplayText(tenant.Name)?.Trim() ?? "SCRIPE";
+        var displayName = !string.IsNullOrWhiteSpace(companyName) ? companyName : safeTenantName;
 
         var loginBrandingJson = isSafeMode
             ? null
@@ -153,7 +154,7 @@ internal static partial class GovernedAuthBrandingProjector
 
         return new PublicTenantBrandingDto(
             TenantId: encryptedTenantId,
-            Name: tenant.Name,
+            Name: safeTenantName,
             CompanyName: companyName,
             LogoUrl: SanitizePublicUrl(
                 isSafeMode ? sys?.DefaultLogoUrl : (settings?.LogoUrl ?? sys?.DefaultLogoUrl)

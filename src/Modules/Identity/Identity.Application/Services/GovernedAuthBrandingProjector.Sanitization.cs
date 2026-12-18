@@ -147,8 +147,11 @@ internal static partial class GovernedAuthBrandingProjector
             using var authPagesDoc = JsonDocument.Parse(authPagesJson);
             var root = authPagesDoc.RootElement;
             if (
-                !root.TryGetProperty("pages", out var pagesEl)
+                root.ValueKind != JsonValueKind.Object
+                || !root.TryGetProperty("pages", out var pagesEl)
+                || pagesEl.ValueKind != JsonValueKind.Object
                 || !pagesEl.TryGetProperty(page, out var pageEl)
+                || pageEl.ValueKind != JsonValueKind.Object
                 || !pageEl.TryGetProperty("overrides", out var overridesEl)
                 || overridesEl.ValueKind != JsonValueKind.Object
             )
@@ -157,6 +160,8 @@ internal static partial class GovernedAuthBrandingProjector
             }
 
             using var targetDoc = JsonDocument.Parse(loginBrandingJson);
+            if (targetDoc.RootElement.ValueKind != JsonValueKind.Object)
+                return loginBrandingJson;
             var merged = new Dictionary<string, JsonElement>();
             foreach (var prop in targetDoc.RootElement.EnumerateObject())
                 merged[prop.Name] = prop.Value.Clone();

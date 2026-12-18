@@ -373,6 +373,49 @@ public sealed class GovernedAuthBrandingHardeningTests
         );
         inactiveAuthRes.IsFailure.Should().BeTrue();
         inactiveAuthRes.Error.Code.Should().Be(ErrorCodes.NotFound);
+
+        // Poisoned platform DefaultCompanyName and poisoned tenant.Name both fail closed to "SCRIPE"
+        var poisonedSysRepo = Substitute.For<ICustomizationRepository>();
+        poisonedSysRepo
+            .GetSystemSettingsAsync(Arg.Any<CancellationToken>())
+            .Returns(new SystemSettings { DefaultCompanyName = "<script>alert(1)</script>" });
+        var poisonedSysPublic = await new ResolveTenantByDomainQueryHandler(
+            tenantRepo,
+            Substitute.For<ITenantDomainRepository>(),
+            poisonedSysRepo,
+            Substitute.For<ISecurityPolicyService>(),
+            enc,
+            CreateLocalizer(),
+            Substitute.For<IHostEnvironment>()
+        ).Handle(new ResolveTenantByDomainQuery(null, null), CancellationToken.None);
+        poisonedSysPublic.IsSuccess.Should().BeTrue();
+        poisonedSysPublic.Value!.CompanyName.Should().BeNull();
+        poisonedSysPublic.Value.Name.Should().Be("SCRIPE");
+        poisonedSysPublic.Value.DisplayName.Should().Be("SCRIPE");
+
+        poisonedTenant.IsActive = true;
+        poisonedTenant.Name = "<style>body{display:none}</style>";
+        var poisonedNameRes = await publicHandler.Handle(
+            new ResolveTenantByDomainQuery(null, "poison"),
+            CancellationToken.None
+        );
+        poisonedNameRes.IsSuccess.Should().BeTrue();
+        poisonedNameRes.Value!.Name.Should().Be("SCRIPE");
+        poisonedNameRes.Value.DisplayName.Should().Be("SCRIPE");
+
+        // Null nested pages/page values in AuthPagesBrandingJson must fall back to base LoginBrandingJson without throwing
+        foreach (var nullPagesJson in new[] { """{"pages":null}""", """{"pages":{"mfa":null}}""" })
+        {
+            poisonedTenant.Name = "Safe Club";
+            poisonedTenant.Settings!.LoginBrandingJson = """{"themeMode":"dark"}""";
+            poisonedTenant.Settings.AuthPagesBrandingJson = nullPagesJson;
+            var nullPagesRes = await publicHandler.Handle(
+                new ResolveTenantByDomainQuery(null, "poison", "mfa"),
+                CancellationToken.None
+            );
+            nullPagesRes.IsSuccess.Should().BeTrue();
+            nullPagesRes.Value!.LoginBrandingJson.Should().Be("""{"themeMode":"dark"}""");
+        }
     }
 
     [Fact]
