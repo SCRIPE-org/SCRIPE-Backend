@@ -1147,6 +1147,73 @@ public sealed class DataExchangeSecurityHardeningTests
         (await blobs.ExistsAsync("data-transfer", activeJobStagingKey)).Should().BeTrue();
     }
 
+    [Fact]
+    public async Task CleanupExpiredArtifactsAsync_OrdersByExpiresAtUtcThenIdBeforeTake100_WithoutRowLimitingWarning()
+    {
+        var tenantId = Guid.NewGuid();
+        var dbName = Guid.NewGuid().ToString("N");
+        var blobs = new RecordingBlobStorage();
+        var now = DateTime.UtcNow;
+
+        var strictDb = new PostgreSqlDataTransferDbContext(
+            new DbContextOptionsBuilder<PostgreSqlDataTransferDbContext>()
+                .UseInMemoryDatabase(dbName)
+                .ConfigureWarnings(w =>
+                    w.Throw(
+                        Microsoft
+                            .EntityFrameworkCore
+                            .Diagnostics
+                            .CoreEventId
+                            .RowLimitingOperationWithoutOrderByWarning
+                    )
+                )
+                .Options,
+            new DatabaseOptions { Mode = "Single", Provider = "PostgreSql" },
+            new UnauthenticatedWorkerUser()
+        );
+
+        var (orch, _, _) = CreateOrchestrator(
+            dbName,
+            new UnauthenticatedWorkerUser(),
+            blobs,
+            [new RecordingPlayerProvider()],
+            dbOverride: strictDb
+        );
+
+        var expectedRemaining = new List<Guid>();
+        for (var i = 0; i < 102; i++)
+        {
+            var id = Guid.NewGuid();
+            var key = $"exports/{tenantId:N}/{id:N}.xlsx";
+            await blobs.UploadAsync("data-transfer", key, new MemoryStream([1, 2, 3]));
+            strictDb.Jobs.Add(
+                new DataTransferJob
+                {
+                    Id = id,
+                    TenantId = tenantId,
+                    Kind = DataTransferJobKind.Export,
+                    EntityKey = "test.player",
+                    Status = DataTransferJobStatus.Completed,
+                    ExportBlobKey = key,
+                    ExpiresAtUtc = now.AddMinutes(-200 + i),
+                }
+            );
+            if (i >= 100)
+                expectedRemaining.Add(id);
+        }
+        await strictDb.SaveChangesAsync();
+
+        var cleaned = await orch.CleanupExpiredArtifactsAsync();
+        cleaned.Should().Be(100);
+
+        var remainingWithBlobs = await strictDb
+            .Jobs.IgnoreQueryFilters()
+            .Where(j => j.ExportBlobKey != null)
+            .Select(j => j.Id)
+            .ToListAsync();
+        remainingWithBlobs.Should().BeEquivalentTo(expectedRemaining);
+    }
+
     // ─── Helpers ─────────────────────────────────────────────────────────────
 
     private static PostgreSqlDataTransferDbContext CreateDataTransferDb(
@@ -1180,10 +1247,11 @@ public sealed class DataExchangeSecurityHardeningTests
         IScopeGrantResolver? scopeGrantResolver = null,
         IPersonalAccessTokenAuthenticator? patAuthenticator = null,
         IRlsElevationScope? rlsElevation = null,
-        IConfiguration? configuration = null
+        IConfiguration? configuration = null,
+        PostgreSqlDataTransferDbContext? dbOverride = null
     )
     {
-        var db = CreateDataTransferDb(dbName, currentUser);
+        var db = dbOverride ?? CreateDataTransferDb(dbName, currentUser);
         var featureChecker = Substitute.For<IFeatureChecker>();
         featureChecker
             .IsEnabledAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
