@@ -34,6 +34,27 @@ public sealed partial class AccountController
         );
 
     /// <summary>
+    /// Atomically updates S05 global record display defaults or a single registry override without
+    /// clobbering unrelated personal preferences or Saved Views.
+    /// </summary>
+    [HttpPatch("preferences/record-display")]
+    [ProducesResponseType(typeof(AccountPreferencesDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public Task<IActionResult> PatchRecordDisplayPreferences(
+        [FromBody] PatchAccountRecordDisplayPreferencesRequest request,
+        CancellationToken ct
+    ) =>
+        SendIdempotentResult(
+            new PatchAccountRecordDisplayPreferencesCommand(request)
+            {
+                RowVersion = request.RowVersion,
+            },
+            ct
+        );
+
+    /// <summary>
     /// Retrieves notification channel rules, quiet hours settings, and recent alert items.
     /// </summary>
     [HttpGet("notifications")]
