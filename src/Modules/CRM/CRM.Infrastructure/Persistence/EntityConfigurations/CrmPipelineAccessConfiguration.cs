@@ -26,7 +26,8 @@ public class CrmPipelineAccessConfiguration : IEntityTypeConfiguration<CrmPipeli
         builder
             .Property(e => e.AccessLevel)
             .HasConversion<int>()
-            .HasDefaultValue(CrmPipelineAccessLevel.Viewer);
+            .HasDefaultValue(CrmPipelineAccessLevel.Viewer)
+            .HasSentinel(CrmPipelineAccessLevel.None);
 
         builder.Property(e => e.GrantedByUserId).IsRequired();
         builder.Property(e => e.GrantedAtUtc).IsRequired();

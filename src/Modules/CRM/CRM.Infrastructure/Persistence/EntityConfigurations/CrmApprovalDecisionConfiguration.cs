@@ -28,7 +28,8 @@ public class CrmApprovalDecisionConfiguration : IEntityTypeConfiguration<CrmAppr
         builder
             .Property(e => e.Status)
             .HasConversion<int>()
-            .HasDefaultValue(CrmApprovalDecisionStatus.Approved);
+            .HasDefaultValue(CrmApprovalDecisionStatus.Approved)
+            .HasSentinel(CrmApprovalDecisionStatus.Pending);
         builder.Property(e => e.AmountSnapshot).HasPrecision(18, 2);
         builder.Property(e => e.CurrencyCode).IsRequired().HasMaxLength(10);
         builder.Property(e => e.DecisionNotes).HasMaxLength(2000);
