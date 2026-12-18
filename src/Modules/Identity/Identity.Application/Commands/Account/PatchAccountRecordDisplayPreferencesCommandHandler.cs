@@ -68,39 +68,23 @@ public sealed class PatchAccountRecordDisplayPreferencesCommandHandler
         }
 
         var expectedRowVersion = request.Payload.RowVersion ?? request.RowVersion;
-        var existingReadOnly = await _sovereignRepository.GetPreferenceReadOnlyAsync(adminId, ct);
-
-        if (
-            existingReadOnly is not null
-            && (
-                expectedRowVersion is not { Length: > 0 }
-                || !AccountConcurrencyHelper.MatchesVersion(
-                    existingReadOnly.RowVersion,
-                    expectedRowVersion
-                )
-            )
-        )
-        {
-            return Error.Conflict(
-                ErrorCodes.ConcurrencyConflict,
-                "CONFLICT: Your workstation preferences were modified by another session or are missing a valid RowVersion. Please refresh and retry."
-            );
-        }
-
-        var pref = await _sovereignRepository.GetOrCreatePreferenceAsync(
+        var (pref, alreadyExisted) = await _sovereignRepository.GetOrCreatePreferenceTrackedAsync(
             adminId,
             _currentUser.TenantId,
             ct
         );
 
         if (
-            existingReadOnly is not null
-            && !AccountConcurrencyHelper.MatchesVersion(pref.RowVersion, expectedRowVersion)
+            alreadyExisted
+            && (
+                expectedRowVersion is not { Length: > 0 }
+                || !AccountConcurrencyHelper.MatchesVersion(pref.RowVersion, expectedRowVersion)
+            )
         )
         {
             return Error.Conflict(
                 ErrorCodes.ConcurrencyConflict,
-                "CONFLICT: Your workstation preferences were modified by another session. Please refresh and retry."
+                "CONFLICT: Your workstation preferences were modified by another session or are missing a valid RowVersion. Please refresh and retry."
             );
         }
 
@@ -132,8 +116,9 @@ public sealed class PatchAccountRecordDisplayPreferencesCommandHandler
         pref.RecordDisplayPreferencesJson = updatedJson;
         pref.AdvanceRowVersion();
 
-        var conflict = await AccountConcurrencyHelper.SaveChangesOrConflictAsync(
+        var conflict = await AccountConcurrencyHelper.SaveChangesOrConflictOnInsertRaceAsync(
             _unitOfWork,
+            allowDuplicateInsertConflict: !alreadyExisted,
             "Your workstation preferences were modified by another session. Please refresh and retry.",
             ct
         );

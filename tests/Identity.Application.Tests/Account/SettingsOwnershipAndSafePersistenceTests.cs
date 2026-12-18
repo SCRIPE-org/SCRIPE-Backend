@@ -268,9 +268,14 @@ public sealed class SettingsOwnershipAndSafePersistenceTests
             .GetPreferenceReadOnlyAsync(adminId, Arg.Any<CancellationToken>())
             .Returns(_ => storedPref);
         sovereignRepo
-            .GetOrCreatePreferenceAsync(adminId, Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
+            .GetOrCreatePreferenceTrackedAsync(
+                adminId,
+                Arg.Any<Guid?>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(_ =>
             {
+                var existed = storedPref is not null;
                 storedPref ??= new AdminPreference
                 {
                     Id = Guid.NewGuid(),
@@ -281,7 +286,7 @@ public sealed class SettingsOwnershipAndSafePersistenceTests
                     StartupPreferencesJson =
                         """{"platform":{"target":"hub","updatedAtUtc":"2026-12-18T00:00:00Z"}}""",
                 };
-                return storedPref;
+                return (storedPref, existed);
             });
 
         var uow = Substitute.For<IIdentityUnitOfWork>();
@@ -716,5 +721,234 @@ public sealed class SettingsOwnershipAndSafePersistenceTests
                 new JsonSerializerOptions(JsonSerializerDefaults.Web)
             )
         );
+
+        // Blank/whitespace registry & global modes are rejected (not silently cleared)
+        patchValidator
+            .Validate(
+                new PatchAccountRecordDisplayPreferencesCommand(
+                    new PatchAccountRecordDisplayPreferencesRequest(
+                        RegistryKey: "crm.leads",
+                        RegistryViewMode: " "
+                    )
+                )
+            )
+            .IsValid.Should()
+            .BeFalse();
+        patchValidator
+            .Validate(
+                new PatchAccountRecordDisplayPreferencesCommand(
+                    new PatchAccountRecordDisplayPreferencesRequest(
+                        RegistryKey: "crm.leads",
+                        RegistryEditMode: ""
+                    )
+                )
+            )
+            .IsValid.Should()
+            .BeFalse();
+        patchValidator
+            .Validate(
+                new PatchAccountRecordDisplayPreferencesCommand(
+                    new PatchAccountRecordDisplayPreferencesRequest(GlobalViewMode: "   ")
+                )
+            )
+            .IsValid.Should()
+            .BeFalse();
+        patchValidator
+            .Validate(
+                new PatchAccountRecordDisplayPreferencesCommand(
+                    new PatchAccountRecordDisplayPreferencesRequest(
+                        RegistryKey: "crm.leads",
+                        RegistryViewMode: "inherit"
+                    )
+                )
+            )
+            .IsValid.Should()
+            .BeTrue();
+    }
+
+    [Fact]
+    public async Task PutAccountPreferences_WithRecordDisplay_ShouldRequireRowVersionOnExistingRow_WhilePreservingLegacyOmit()
+    {
+        var adminId = Guid.NewGuid();
+        var tenantId = Guid.NewGuid();
+        var currentUser = FakeCurrentUser.Authenticated().ForTenant(tenantId).WithId(adminId);
+
+        var existingPref = new AdminPreference
+        {
+            Id = Guid.NewGuid(),
+            AdminId = adminId,
+            TenantId = tenantId,
+            ThemeMode = "dark",
+            RecordDisplayPreferencesJson =
+                $$$"""{"{{{tenantId:D}}}":{"globalViewMode":"side_sheet","globalEditMode":"dialog","registries":{"crm.leads":{"viewMode":"split_view"}},"updatedAtUtc":"2026-12-18T00:00:00Z"}}""",
+        };
+        existingPref.AdvanceRowVersion();
+        var originalJson = existingPref.RecordDisplayPreferencesJson;
+
+        var sovereignRepo = Substitute.For<ISovereignAccountRepository>();
+        sovereignRepo
+            .GetPreferenceReadOnlyAsync(adminId, Arg.Any<CancellationToken>())
+            .Returns(existingPref);
+        sovereignRepo
+            .GetOrCreatePreferenceAsync(adminId, Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
+            .Returns(existingPref);
+        sovereignRepo
+            .GetOrCreatePreferenceTrackedAsync(
+                adminId,
+                Arg.Any<Guid?>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns((existingPref, true));
+
+        var uow = Substitute.For<IIdentityUnitOfWork>();
+        var localizer = CreateLocalizer();
+        var getHandler = new GetAccountPreferencesQueryHandler(
+            currentUser,
+            sovereignRepo,
+            localizer
+        );
+        var sender = Substitute.For<ISender>();
+        sender
+            .Send(Arg.Any<GetAccountPreferencesQuery>(), Arg.Any<CancellationToken>())
+            .Returns(ci =>
+                getHandler.Handle(ci.Arg<GetAccountPreferencesQuery>(), CancellationToken.None)
+            );
+
+        var putHandler = new UpdateAccountPreferencesCommandHandler(
+            currentUser,
+            sovereignRepo,
+            uow,
+            sender,
+            localizer
+        );
+
+        var incomingDisplay = new AccountRecordDisplayPreferencesDto(
+            new RecordDisplayGlobalPreferenceDto("full_page", "full_page"),
+            new Dictionary<string, RecordDisplayRegistryOverrideDto>()
+        );
+
+        // 1. PUT with RecordDisplay and missing RowVersion -> 409 Conflict, existing row untouched
+        var missingTokenRes = await putHandler.Handle(
+            new UpdateAccountPreferencesCommand(
+                new UpdateAccountPreferencesRequest(RecordDisplay: incomingDisplay)
+            ),
+            CancellationToken.None
+        );
+        missingTokenRes.IsFailure.Should().BeTrue();
+        missingTokenRes.Error.Code.Should().Be(ErrorCodes.ConcurrencyConflict);
+        existingPref.RecordDisplayPreferencesJson.Should().Be(originalJson);
+
+        // 2. PUT with RecordDisplay and matching RowVersion -> succeeds
+        var validTokenRes = await putHandler.Handle(
+            new UpdateAccountPreferencesCommand(
+                new UpdateAccountPreferencesRequest(RecordDisplay: incomingDisplay)
+                {
+                    RowVersion = existingPref.RowVersion,
+                }
+            ),
+            CancellationToken.None
+        );
+        validTokenRes.IsSuccess.Should().BeTrue();
+        validTokenRes.Value.RecordDisplay!.Global.ViewMode.Should().Be("full_page");
+
+        // 3. Legacy PUT without RecordDisplay and without RowVersion -> still succeeds
+        var legacyRes = await putHandler.Handle(
+            new UpdateAccountPreferencesCommand(
+                new UpdateAccountPreferencesRequest(ThemeMode: "light")
+            ),
+            CancellationToken.None
+        );
+        legacyRes.IsSuccess.Should().BeTrue();
+        legacyRes.Value.ThemeMode.Should().Be("light");
+    }
+
+    [Fact]
+    public async Task PatchRecordDisplayPreferences_ShouldReturn409OnTrackedExistingRowWithoutToken_AndOnFirstInsertUniqueRace()
+    {
+        var adminId = Guid.NewGuid();
+        var tenantId = Guid.NewGuid();
+        var currentUser = FakeCurrentUser.Authenticated().ForTenant(tenantId).WithId(adminId);
+        var localizer = CreateLocalizer();
+        var sender = Substitute.For<ISender>();
+
+        // 1. Tracked lookup discovers an already-persisted row (TOCTOU closed) without RowVersion -> 409 Conflict
+        var existingRow = new AdminPreference
+        {
+            Id = Guid.NewGuid(),
+            AdminId = adminId,
+            TenantId = tenantId,
+        };
+        existingRow.AdvanceRowVersion();
+
+        var repoToctou = Substitute.For<ISovereignAccountRepository>();
+        repoToctou
+            .GetOrCreatePreferenceTrackedAsync(
+                adminId,
+                Arg.Any<Guid?>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns((existingRow, true));
+        var uowToctou = Substitute.For<IIdentityUnitOfWork>();
+
+        var toctouHandler = new PatchAccountRecordDisplayPreferencesCommandHandler(
+            currentUser,
+            repoToctou,
+            uowToctou,
+            sender,
+            localizer
+        );
+        var toctouRes = await toctouHandler.Handle(
+            new PatchAccountRecordDisplayPreferencesCommand(
+                new PatchAccountRecordDisplayPreferencesRequest(GlobalViewMode: "side_sheet")
+            ),
+            CancellationToken.None
+        );
+        toctouRes.IsFailure.Should().BeTrue();
+        toctouRes.Error.Code.Should().Be(ErrorCodes.ConcurrencyConflict);
+        existingRow.RecordDisplayPreferencesJson.Should().BeNull();
+        await uowToctou.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+
+        // 2. Concurrent first-insert unique constraint DbUpdateException -> mapped to 409 ConcurrencyConflict
+        var stagedRow = new AdminPreference
+        {
+            Id = Guid.NewGuid(),
+            AdminId = adminId,
+            TenantId = tenantId,
+        };
+        var repoRace = Substitute.For<ISovereignAccountRepository>();
+        repoRace
+            .GetOrCreatePreferenceTrackedAsync(
+                adminId,
+                Arg.Any<Guid?>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns((stagedRow, false));
+        var uowRace = Substitute.For<IIdentityUnitOfWork>();
+        uowRace
+            .SaveChangesAsync(Arg.Any<CancellationToken>())
+            .Returns<Task<int>>(_ =>
+                throw new DbUpdateException(
+                    "An error occurred while saving the entity changes.",
+                    new InvalidOperationException(
+                        "SQLite Error 19: 'UNIQUE constraint failed: AdminPreferences.AdminId'."
+                    )
+                )
+            );
+
+        var raceHandler = new PatchAccountRecordDisplayPreferencesCommandHandler(
+            currentUser,
+            repoRace,
+            uowRace,
+            sender,
+            localizer
+        );
+        var raceRes = await raceHandler.Handle(
+            new PatchAccountRecordDisplayPreferencesCommand(
+                new PatchAccountRecordDisplayPreferencesRequest(GlobalViewMode: "side_sheet")
+            ),
+            CancellationToken.None
+        );
+        raceRes.IsFailure.Should().BeTrue();
+        raceRes.Error.Code.Should().Be(ErrorCodes.ConcurrencyConflict);
     }
 }

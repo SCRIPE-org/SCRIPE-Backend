@@ -15,7 +15,7 @@ namespace Identity.Application.Commands.Account;
 /// <summary>
 /// Command handler for <see cref="UpdateAccountPreferencesCommand"/>.
 /// </summary>
-public sealed class UpdateAccountPreferencesCommandHandler
+public sealed partial class UpdateAccountPreferencesCommandHandler
     : IRequestHandler<UpdateAccountPreferencesCommand, Result<AccountPreferencesDto>>
 {
     private readonly ICurrentUser _currentUser;
@@ -72,23 +72,54 @@ public sealed class UpdateAccountPreferencesCommandHandler
                 )
             );
 
-        var pref = await _sovereignRepository.GetOrCreatePreferenceAsync(
-            adminId,
-            _currentUser.TenantId,
-            ct
-        );
         var p = request.Payload;
         var expectedRowVersion = p.RowVersion ?? request.RowVersion;
+        Identity.Domain.Entities.AdminPreference pref;
+        var allowInsertRaceConflict = false;
 
-        if (
-            expectedRowVersion is { Length: > 0 }
-            && !AccountConcurrencyHelper.MatchesVersion(pref.RowVersion, expectedRowVersion)
-        )
+        if (p.RecordDisplay is not null)
         {
-            return Error.Conflict(
-                ErrorCodes.ConcurrencyConflict,
-                "CONFLICT: Your workstation preferences were modified by another session. Please refresh and retry."
+            var (trackedPref, alreadyExisted) =
+                await _sovereignRepository.GetOrCreatePreferenceTrackedAsync(
+                    adminId,
+                    _currentUser.TenantId,
+                    ct
+                );
+            pref = trackedPref;
+            allowInsertRaceConflict = !alreadyExisted;
+
+            if (
+                alreadyExisted
+                && (
+                    expectedRowVersion is not { Length: > 0 }
+                    || !AccountConcurrencyHelper.MatchesVersion(pref.RowVersion, expectedRowVersion)
+                )
+            )
+            {
+                return Error.Conflict(
+                    ErrorCodes.ConcurrencyConflict,
+                    "CONFLICT: Your workstation preferences were modified by another session or are missing a valid RowVersion. Please refresh and retry."
+                );
+            }
+        }
+        else
+        {
+            pref = await _sovereignRepository.GetOrCreatePreferenceAsync(
+                adminId,
+                _currentUser.TenantId,
+                ct
             );
+
+            if (
+                expectedRowVersion is { Length: > 0 }
+                && !AccountConcurrencyHelper.MatchesVersion(pref.RowVersion, expectedRowVersion)
+            )
+            {
+                return Error.Conflict(
+                    ErrorCodes.ConcurrencyConflict,
+                    "CONFLICT: Your workstation preferences were modified by another session. Please refresh and retry."
+                );
+            }
         }
 
         if (p.ClearStartupTarget || p.StartupTarget is not null)
@@ -200,71 +231,15 @@ public sealed class UpdateAccountPreferencesCommandHandler
         if (!string.IsNullOrWhiteSpace(p.ToastPosition))
             pref.ToastPosition = p.ToastPosition.Trim().ToLowerInvariant();
 
-        if (p.Hotkeys is not null)
-        {
-            var serializedHotkeys = JsonSerializer.Serialize(
-                p.Hotkeys.Select(static h => new
-                {
-                    actionId = h.ActionId,
-                    label = h.Label,
-                    combo = h.KeyCombo,
-                })
-            );
-            if (Encoding.UTF8.GetByteCount(serializedHotkeys) > 4000)
-            {
-                return Error.Validation(
-                    ErrorCodes.ValidationFailed,
-                    "Hotkeys exceed the maximum 4000-byte storage limit."
-                );
-            }
-            pref.LaunchpadHotkeysJson = serializedHotkeys;
-        }
-
-        if (p.SavedPresets is not null)
-        {
-            var serializedPresets = JsonSerializer.Serialize(
-                p.SavedPresets.Select(static s => new
-                {
-                    id = s.Id,
-                    name = s.Name,
-                    module = s.Module,
-                    isDefault = s.IsDefault,
-                })
-            );
-            if (Encoding.UTF8.GetByteCount(serializedPresets) > 4000)
-            {
-                return Error.Validation(
-                    ErrorCodes.ValidationFailed,
-                    "Saved presets exceed the maximum 4000-byte storage limit."
-                );
-            }
-            pref.SavedPresetsJson = serializedPresets;
-        }
-
-        if (p.RecordDisplay is not null)
-        {
-            var contextKey = StartupPreferencesHelper.ResolveContextKey(_currentUser);
-            var serializedRecordDisplay = RecordDisplayPreferencesHelper.ApplyFullContextUpdate(
-                pref.RecordDisplayPreferencesJson,
-                contextKey,
-                p.RecordDisplay,
-                out var recordDisplayTooLarge
-            );
-            if (recordDisplayTooLarge)
-            {
-                return Error.Validation(
-                    ErrorCodes.ValidationFailed,
-                    "Record display preferences exceed the maximum 4000-byte storage limit."
-                );
-            }
-            pref.RecordDisplayPreferencesJson = serializedRecordDisplay;
-        }
+        if (ApplyCollectionsAndRecordDisplay(pref, p) is { } collectionError)
+            return collectionError;
 
         pref.SchemaVersion = 5;
         pref.AdvanceRowVersion();
 
-        var conflict = await AccountConcurrencyHelper.SaveChangesOrConflictAsync(
+        var conflict = await AccountConcurrencyHelper.SaveChangesOrConflictOnInsertRaceAsync(
             _unitOfWork,
+            allowInsertRaceConflict,
             "Your workstation preferences were modified by another session. Please refresh and retry.",
             ct
         );
