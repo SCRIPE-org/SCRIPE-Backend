@@ -2,6 +2,7 @@ using Core.Application.Abstractions;
 using Core.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
 using SportsCore.Domain.Entities;
+using SportsCore.Infrastructure.Persistence.EntityConfigurations;
 
 namespace SportsCore.Infrastructure.Persistence;
 
@@ -30,9 +31,24 @@ public abstract class SportsCoreDbContext : BaseDbContext
         Set<AthleteSportParticipation>();
     public DbSet<CoachSportProfile> CoachSportProfiles => Set<CoachSportProfile>();
 
+    /// <summary>
+    /// SportsCore initial multi-provider snapshots were generated with entity configurations applied
+    /// after <see cref="DatabaseConventions.ApplyConventions"/>; applying configurations inside
+    /// <see cref="OnModelCreating"/> preserves exact table-casing and provider column mappings
+    /// across SQL Server, PostgreSQL, and Oracle with zero migration drift.
+    /// </summary>
+    protected override void ApplyConfigurations(ModelBuilder modelBuilder) { }
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+
+        modelBuilder.ApplyConfiguration(new SportConfiguration());
+        modelBuilder.ApplyConfiguration(new DisciplineConfiguration());
+        modelBuilder.ApplyConfiguration(new AthleteProfileConfiguration());
+        modelBuilder.ApplyConfiguration(new AthleteSportParticipationConfiguration());
+        modelBuilder.ApplyConfiguration(new CoachSportProfileConfiguration());
+
         ApplyTenantFilters(modelBuilder);
     }
 }
