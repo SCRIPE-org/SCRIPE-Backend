@@ -2,6 +2,7 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Commercial;
 using Core.Application.Common;
+using Core.Application.Localization;
 using CRM.Application.DTOs.Settings;
 using CRM.Application.Queries.Settings;
 using CRM.Domain.Interfaces;
@@ -74,6 +75,14 @@ public sealed class UpdateCrmUserPreferencesCommandHandler
             return Error.Unauthorized(
                 "NotAuthenticated",
                 "An authenticated user context is required."
+            );
+        }
+
+        if (_currentUser.IsImpersonating)
+        {
+            return Error.Forbidden(
+                ErrorCodes.ImpersonationWriteForbidden,
+                "Personal CRM workspace preferences cannot be modified while impersonating another user."
             );
         }
 

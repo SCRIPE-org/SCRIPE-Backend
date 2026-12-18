@@ -56,6 +56,10 @@ public sealed class GetCurrentAdminSettingsQueryHandler
         if (admin == null)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
 
-        return new AdminSettingsResponse { AdminSettingsJson = admin.AdminSettingsJson };
+        return new AdminSettingsResponse
+        {
+            AdminSettingsJson = admin.AdminSettingsJson,
+            RowVersion = admin.RowVersion,
+        };
     }
 }

@@ -54,4 +54,7 @@ public record SystemSettingsResponse
 
     /// <summary>Gets the monotonic concurrency and audit version number of the settings.</summary>
     public int SettingsVersion { get; init; }
+
+    /// <summary>Gets the optimistic concurrency token for the system settings record.</summary>
+    public byte[]? RowVersion { get; init; }
 }
