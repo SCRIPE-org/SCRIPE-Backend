@@ -48,6 +48,18 @@ public sealed class SendTestAccountNotificationCommandHandler
         if (_currentUser.Id is not Guid adminId)
             return Error.Unauthorized(ErrorCodes.Unauthorized, _l["auth.notAuthenticated"]);
 
+        if (_currentUser.IsImpersonating)
+        {
+            var msg = _l["auth.impersonationWriteForbidden"];
+            return Error.Forbidden(
+                ErrorCodes.ImpersonationWriteForbidden,
+                string.IsNullOrWhiteSpace(msg)
+                || string.Equals(msg, "auth.impersonationWriteForbidden", StringComparison.Ordinal)
+                    ? "Test account notifications cannot be dispatched while impersonating another admin."
+                    : msg
+            );
+        }
+
         var category = Enum.TryParse<NotificationCategory>(request.Category, true, out var parsed)
             ? parsed
             : NotificationCategory.Security;

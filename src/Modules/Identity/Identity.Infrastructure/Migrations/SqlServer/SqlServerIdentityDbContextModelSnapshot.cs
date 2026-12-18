@@ -1181,6 +1181,12 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         .HasColumnType("bit")
                         .HasColumnName("PrivacyBlurEnabled");
 
+                    b.Property<string>("RecordDisplayPreferencesJson")
+                        .HasMaxLength(4000)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(4000)")
+                        .HasColumnName("RecordDisplayPreferencesJson");
+
                     b.Property<bool>("ReducedMotionEnabled")
                         .HasColumnType("bit")
                         .HasColumnName("ReducedMotionEnabled");

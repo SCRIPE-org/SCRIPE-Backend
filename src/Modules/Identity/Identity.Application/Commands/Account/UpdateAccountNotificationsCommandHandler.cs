@@ -54,6 +54,18 @@ public sealed class UpdateAccountNotificationsCommandHandler
         if (_currentUser.Id is not Guid adminId)
             return Error.Unauthorized(ErrorCodes.Unauthorized, _l["auth.notAuthenticated"]);
 
+        if (_currentUser.IsImpersonating)
+        {
+            var msg = _l["auth.impersonationWriteForbidden"];
+            return Error.Forbidden(
+                ErrorCodes.ImpersonationWriteForbidden,
+                string.IsNullOrWhiteSpace(msg)
+                || string.Equals(msg, "auth.impersonationWriteForbidden", StringComparison.Ordinal)
+                    ? "Account notification preferences cannot be modified while impersonating another admin."
+                    : msg
+            );
+        }
+
         var p = request.Payload;
         var existingPrefs = (await _prefRepository.GetByUserIdAsync(adminId, ct)) ?? [];
 

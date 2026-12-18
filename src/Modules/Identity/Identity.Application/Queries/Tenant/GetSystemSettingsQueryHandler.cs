@@ -87,6 +87,7 @@ public sealed class GetSystemSettingsQueryHandler
             DefaultPrivacyPolicyUrl = settings?.DefaultPrivacyPolicyUrl,
             DashboardThemeJson = settings?.DashboardThemeJson,
             SettingsVersion = settings?.SettingsVersion ?? 0,
+            RowVersion = settings?.RowVersion,
         };
     }
 }

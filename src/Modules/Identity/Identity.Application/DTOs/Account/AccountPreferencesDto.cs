@@ -41,5 +41,6 @@ public sealed record AccountPreferencesDto(
     bool IsStartupTargetEnforcedByRole = false,
     string? EnforcingRoleName = null,
     bool StartupTargetFallbackActive = false,
-    string? StartupTargetFallbackReason = null
+    string? StartupTargetFallbackReason = null,
+    AccountRecordDisplayPreferencesDto? RecordDisplay = null
 );

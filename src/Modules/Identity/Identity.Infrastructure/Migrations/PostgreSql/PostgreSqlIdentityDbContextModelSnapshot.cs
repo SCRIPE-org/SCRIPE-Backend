@@ -1180,6 +1180,12 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("boolean")
                         .HasColumnName("privacy_blur_enabled");
 
+                    b.Property<string>("RecordDisplayPreferencesJson")
+                        .HasMaxLength(4000)
+                        .IsUnicode(false)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("record_display_preferences_json");
+
                     b.Property<bool>("ReducedMotionEnabled")
                         .HasColumnType("boolean")
                         .HasColumnName("reduced_motion_enabled");

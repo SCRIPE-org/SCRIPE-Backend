@@ -29,7 +29,7 @@ public class AdminPreference : AuditableEntity<Guid>, IConcurrencyAwareEntity
     [MaxLength(32)]
     public string AccentHue { get; set; } = "lime";
 
-    /// <summary>UI density mode: "comfortable" or "compact".</summary>
+    /// <summary>UI density mode: "compact", "default", or "comfortable".</summary>
     [MaxLength(32)]
     public string InterfaceDensity { get; set; } = "comfortable";
 
@@ -89,6 +89,13 @@ public class AdminPreference : AuditableEntity<Guid>, IConcurrencyAwareEntity
     /// <summary>JSON dictionary mapping tenant context key (TenantId GUID "D" or "platform") to StartupPreferenceEntryDto.</summary>
     [MaxLength(4000)]
     public string? StartupPreferencesJson { get; set; }
+
+    /// <summary>
+    /// JSON dictionary mapping tenant context key (TenantId GUID "D" or "platform")
+    /// to S05 record presentation preferences (global defaults and per-registry overrides).
+    /// </summary>
+    [MaxLength(4000)]
+    public string? RecordDisplayPreferencesJson { get; set; }
 
     /// <summary>
     /// Portable optimistic concurrency token across PostgreSQL, SQL Server, and Oracle.
