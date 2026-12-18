@@ -29,6 +29,16 @@ public interface ISovereignAccountRepository
         CancellationToken ct = default
     );
 
+    /// <summary>
+    /// Retrieves an existing tracked preference record or stages a new default record for insertion,
+    /// returning whether the record already existed in storage.
+    /// </summary>
+    Task<(AdminPreference Preference, bool AlreadyExisted)> GetOrCreatePreferenceTrackedAsync(
+        Guid adminId,
+        Guid? tenantId,
+        CancellationToken ct = default
+    );
+
     /// <summary>Retrieves the administrator's preferences without change tracking.</summary>
     Task<AdminPreference?> GetPreferenceReadOnlyAsync(Guid adminId, CancellationToken ct = default);
 

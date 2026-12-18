@@ -79,4 +79,62 @@ public static class AccountConcurrencyHelper
             return Error.Conflict(ErrorCodes.ConcurrencyConflict, $"CONFLICT: {conflictMessage}");
         }
     }
+
+    /// <summary>
+    /// Saves unit-of-work changes, mapping optimistic concurrency failures and (on first-insert races)
+    /// unique-constraint <c>DbUpdateException</c> failures to HTTP 409 <see cref="ErrorCodes.ConcurrencyConflict"/>.
+    /// </summary>
+    public static async Task<Error?> SaveChangesOrConflictOnInsertRaceAsync(
+        IIdentityUnitOfWork unitOfWork,
+        bool allowDuplicateInsertConflict,
+        string conflictMessage,
+        CancellationToken ct
+    )
+    {
+        try
+        {
+            await unitOfWork.SaveChangesAsync(ct);
+            return null;
+        }
+        catch (Exception ex) when (ex.GetType().Name == "DbUpdateConcurrencyException")
+        {
+            return Error.Conflict(ErrorCodes.ConcurrencyConflict, $"CONFLICT: {conflictMessage}");
+        }
+        catch (Exception ex)
+            when (allowDuplicateInsertConflict
+                && ex.GetType().Name == "DbUpdateException"
+                && IsUniqueConstraintViolation(ex)
+            )
+        {
+            return Error.Conflict(ErrorCodes.ConcurrencyConflict, $"CONFLICT: {conflictMessage}");
+        }
+    }
+
+    private static bool IsUniqueConstraintViolation(Exception ex)
+    {
+        for (var current = ex; current is not null; current = current.InnerException)
+        {
+            var sqlState = current.GetType().GetProperty("SqlState")?.GetValue(current) as string;
+            if (string.Equals(sqlState, "23505", StringComparison.Ordinal))
+                return true;
+
+            var numberObj = current.GetType().GetProperty("Number")?.GetValue(current);
+            if (numberObj is int num && num is 2601 or 2627 or 1)
+                return true;
+
+            var msg = current.Message;
+            if (
+                msg.Contains("UNIQUE constraint failed", StringComparison.OrdinalIgnoreCase)
+                || msg.Contains("duplicate key", StringComparison.OrdinalIgnoreCase)
+                || msg.Contains("unique constraint", StringComparison.OrdinalIgnoreCase)
+                || msg.Contains("ORA-00001", StringComparison.OrdinalIgnoreCase)
+                || msg.Contains("23505", StringComparison.OrdinalIgnoreCase)
+            )
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 }

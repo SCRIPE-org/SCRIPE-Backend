@@ -39,14 +39,14 @@ public sealed class PatchAccountRecordDisplayPreferencesCommandValidator
                     .WithMessage(
                         "Invalid global view mode. Allowed values: adaptive, full_page, side_sheet, split_view, expanded_row."
                     )
-                    .When(v => !string.IsNullOrWhiteSpace(v.Payload!.GlobalViewMode));
+                    .When(v => v.Payload!.GlobalViewMode is not null);
 
                 RuleFor(v => v.Payload!.GlobalEditMode!)
                     .Must(RecordDisplayPreferencesHelper.IsValidEditMode)
                     .WithMessage(
                         "Invalid global edit mode. Allowed values: adaptive, full_page, side_sheet, dialog."
                     )
-                    .When(v => !string.IsNullOrWhiteSpace(v.Payload!.GlobalEditMode));
+                    .When(v => v.Payload!.GlobalEditMode is not null);
 
                 RuleFor(v => v.Payload!.RegistryKey!)
                     .Must(RecordDisplayPreferencesHelper.IsValidRegistryKey)
@@ -69,14 +69,14 @@ public sealed class PatchAccountRecordDisplayPreferencesCommandValidator
                     .WithMessage(
                         "Invalid registry view mode. Allowed values: adaptive, full_page, side_sheet, split_view, expanded_row, inherit."
                     )
-                    .When(v => !string.IsNullOrWhiteSpace(v.Payload!.RegistryViewMode));
+                    .When(v => v.Payload!.RegistryViewMode is not null);
 
                 RuleFor(v => v.Payload!.RegistryEditMode!)
                     .Must(RecordDisplayPreferencesHelper.IsValidRegistryEditMode)
                     .WithMessage(
                         "Invalid registry edit mode. Allowed values: adaptive, full_page, side_sheet, dialog, inherit."
                     )
-                    .When(v => !string.IsNullOrWhiteSpace(v.Payload!.RegistryEditMode));
+                    .When(v => v.Payload!.RegistryEditMode is not null);
             }
         );
     }

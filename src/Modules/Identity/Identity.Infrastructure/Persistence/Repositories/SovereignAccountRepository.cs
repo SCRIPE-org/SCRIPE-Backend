@@ -92,15 +92,25 @@ public sealed partial class SovereignAccountRepository : ISovereignAccountReposi
         Guid adminId,
         Guid? tenantId,
         CancellationToken ct = default
+    ) => (await GetOrCreatePreferenceTrackedAsync(adminId, tenantId, ct)).Preference;
+
+    /// <inheritdoc />
+    public async Task<(
+        AdminPreference Preference,
+        bool AlreadyExisted
+    )> GetOrCreatePreferenceTrackedAsync(
+        Guid adminId,
+        Guid? tenantId,
+        CancellationToken ct = default
     )
     {
-        using var _ = BeginSovereignScope(nameof(GetOrCreatePreferenceAsync));
+        using var _ = BeginSovereignScope(nameof(GetOrCreatePreferenceTrackedAsync));
         var existing = await _db
             .AdminPreferences.IgnoreQueryFilters()
             .FirstOrDefaultAsync(x => x.AdminId == adminId && !x.IsDeleted, ct);
 
         if (existing is not null)
-            return existing;
+            return (existing, true);
 
         var created = new AdminPreference
         {
@@ -129,7 +139,7 @@ public sealed partial class SovereignAccountRepository : ISovereignAccountReposi
         };
 
         _db.AdminPreferences.Add(created);
-        return created;
+        return (created, false);
     }
 
     /// <inheritdoc />
