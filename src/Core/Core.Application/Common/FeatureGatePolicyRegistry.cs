@@ -111,6 +111,7 @@ public static class FeatureGatePolicyRegistry
         "UpdateAccountPrivacyCommand",
         "ExportAccountPortabilityArchiveCommand",
         "UpdateAccountPreferencesCommand",
+        "PatchAccountRecordDisplayPreferencesCommand",
         "SetAdminWorkspaceEntryCommand",
         "ResetAdminWorkspaceEntryCommand",
         "UpdateAccountAccessibilityCommand",
