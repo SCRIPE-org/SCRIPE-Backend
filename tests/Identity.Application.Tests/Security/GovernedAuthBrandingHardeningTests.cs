@@ -588,4 +588,66 @@ public sealed class GovernedAuthBrandingHardeningTests
         explicitSystemRes.IsSuccess.Should().BeTrue();
         explicitSystemRes.Value!.GovernedThemeMode.Should().Be("system");
     }
+
+    [Fact]
+    public async Task PublishedBrandingAndTheme_ShouldStripEmptyLegacyCustomCss_AndStillRejectNonEmptyCss()
+    {
+        var tenantId = Guid.NewGuid();
+        var tenant = new Tenant
+        {
+            Id = tenantId,
+            Name = "Legacy Club",
+            Code = "legacyclub",
+            IsActive = true,
+            Settings = new TenantSettings
+            {
+                TenantId = tenantId,
+                CompanyName = "Legacy Club",
+                LoginBrandingJson = """{"headline":"Welcome","customCss":""}""",
+                DashboardThemeJson = """{"colorTheme":"blue","customCss":"   "}""",
+            },
+        };
+
+        var tenantRepo = Substitute.For<ITenantRepository>();
+        tenantRepo.GetByCodeAsync("legacyclub", Arg.Any<CancellationToken>()).Returns(tenant);
+        tenantRepo.GetByIdWithSettingsAsync(tenantId, Arg.Any<CancellationToken>()).Returns(tenant);
+
+        var enc = Substitute.For<IIdEncryptionService>();
+        enc.Encrypt(tenantId).Returns("enc_legacy");
+
+        var handler = new ResolveTenantByDomainQueryHandler(
+            tenantRepo,
+            Substitute.For<ITenantDomainRepository>(),
+            Substitute.For<ICustomizationRepository>(),
+            Substitute.For<ISecurityPolicyService>(),
+            enc,
+            CreateLocalizer(),
+            Substitute.For<IHostEnvironment>()
+        );
+
+        var validRes = await handler.Handle(
+            new ResolveTenantByDomainQuery(null, "legacyclub"),
+            CancellationToken.None
+        );
+        validRes.IsSuccess.Should().BeTrue();
+        validRes.Value!.LoginBrandingJson.Should().NotBeNull();
+        validRes.Value.LoginBrandingJson.Should().Contain("Welcome");
+        validRes.Value.LoginBrandingJson.Should().NotContain("customCss");
+        validRes.Value.DashboardThemeJson.Should().NotBeNull();
+        validRes.Value.DashboardThemeJson.Should().Contain("blue");
+        validRes.Value.DashboardThemeJson.Should().NotContain("customCss");
+
+        tenant.Settings.LoginBrandingJson =
+            """{"headline":"Welcome","customCss":"body{color:red}"}""";
+        tenant.Settings.DashboardThemeJson =
+            """{"colorTheme":"blue","customCss":"body{color:red}"}""";
+
+        var rejectedRes = await handler.Handle(
+            new ResolveTenantByDomainQuery(null, "legacyclub"),
+            CancellationToken.None
+        );
+        rejectedRes.IsSuccess.Should().BeTrue();
+        rejectedRes.Value!.LoginBrandingJson.Should().BeNull();
+        rejectedRes.Value.DashboardThemeJson.Should().BeNull();
+    }
 }

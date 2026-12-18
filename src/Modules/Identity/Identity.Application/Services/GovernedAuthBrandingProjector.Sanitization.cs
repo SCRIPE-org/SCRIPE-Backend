@@ -40,7 +40,12 @@ internal static partial class GovernedAuthBrandingProjector
         if (string.IsNullOrWhiteSpace(json))
             return null;
 
-        var res = BrandingJsonSanitizer.ValidateAndSanitizeObjectJson(json, fieldName, maxLength);
+        var normalized = BrandingJsonSanitizer.StripEmptyLegacyCustomCss(json);
+        var res = BrandingJsonSanitizer.ValidateAndSanitizeObjectJson(
+            normalized,
+            fieldName,
+            maxLength
+        );
         return res.IsValid ? res.SanitizedJson : null;
     }
 
@@ -49,7 +54,12 @@ internal static partial class GovernedAuthBrandingProjector
         if (string.IsNullOrWhiteSpace(json))
             return null;
 
-        var res = DashboardThemeJsonValidator.TryValidateStrict(json, fieldName, maxLength: 20000);
+        var normalized = BrandingJsonSanitizer.StripEmptyLegacyCustomCss(json);
+        var res = DashboardThemeJsonValidator.TryValidateStrict(
+            normalized,
+            fieldName,
+            maxLength: 20000
+        );
         return res.IsValid ? res.SanitizedJson : null;
     }
 
