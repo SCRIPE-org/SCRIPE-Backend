@@ -126,6 +126,13 @@ public sealed partial class CustomizationController : ControllerBase
             _logger,
             ct
         );
+        var darkLogoUrl = await DownloadSessionUrlResolver.ToSessionUrlAsync(
+            _downloadService,
+            branding.DarkLogoUrl,
+            BrandingSessionExpiration,
+            _logger,
+            ct
+        );
         var faviconUrl = await DownloadSessionUrlResolver.ToSessionUrlAsync(
             _downloadService,
             branding.FaviconUrl,
@@ -134,7 +141,11 @@ public sealed partial class CustomizationController : ControllerBase
             ct
         );
 
-        if (logoUrl == branding.LogoUrl && faviconUrl == branding.FaviconUrl)
+        if (
+            logoUrl == branding.LogoUrl
+            && darkLogoUrl == branding.DarkLogoUrl
+            && faviconUrl == branding.FaviconUrl
+        )
         {
             return branding;
         }
@@ -142,6 +153,7 @@ public sealed partial class CustomizationController : ControllerBase
         return branding with
         {
             LogoUrl = logoUrl,
+            DarkLogoUrl = darkLogoUrl,
             FaviconUrl = faviconUrl,
         };
     }
