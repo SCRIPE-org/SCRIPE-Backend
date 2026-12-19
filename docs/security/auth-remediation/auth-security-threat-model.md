@@ -1,5 +1,7 @@
 # SCRIPE Identity & Authentication Security Threat Model
 
+> **Frontend migration.** For the Vite client and Node host, follow the [current runtime and identity boundary](../frontend-runtime.md). The deployment topology, framework-specific instructions and results below describe the earlier federation baseline. Revalidate them against the migration candidate.
+
 **Document ID:** Deliverable D (`auth-security-threat-model.md`)  
 **Branch:** `security/identity-auth-complete-hardening`  
 **Audit Baseline Date:** 2026-11-23  

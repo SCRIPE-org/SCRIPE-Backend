@@ -1,5 +1,7 @@
 # SCRIPE Authentication & Password Lifecycle — Implemented Architecture Reference
 
+> **Frontend migration.** For the Vite client and Node host, follow the [current runtime and identity boundary](../frontend-runtime.md). The deployment topology, framework-specific instructions and results below describe the earlier federation baseline. Revalidate them against the migration candidate.
+
 **Status:** `Verified Implemented & Approved for Track 1 Closure (GO)`  
 **Document Owner:** `pm-gate` (Senior PM & Business Governance Lead)  
 **Branch:** `security/identity-auth-complete-hardening`  

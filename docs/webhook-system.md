@@ -1,7 +1,7 @@
 # Webhook System — Complete Technical Documentation
 
 > **Version**: 2.0 — February 2026
-> **Scope**: Full-stack webhook infrastructure (Backend C# + Frontend Next.js)
+> **Scope**: Full-stack webhook infrastructure (Backend C# + Frontend React 19 + TanStack Router)
 > **Author**: SCRIPE Platform Team
 
 ---

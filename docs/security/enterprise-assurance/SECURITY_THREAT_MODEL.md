@@ -1,5 +1,7 @@
 # SCRIPE Platform — Enterprise Security Threat Model
 
+> **Frontend migration.** For the Vite client and Node host, follow the [current runtime and identity boundary](../frontend-runtime.md). The deployment topology, framework-specific instructions and results below describe the earlier federation baseline. Revalidate them against the migration candidate.
+
 **Document Path:** `SCRIPE-Backend/docs/security/enterprise-assurance/SECURITY_THREAT_MODEL.md`  
 **Owner:** Security Lead (`@sec-architect`) — Security Assurance & Hardening Department  
 **Branch:** `feat/central-identity-federation`  

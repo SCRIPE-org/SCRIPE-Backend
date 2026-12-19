@@ -1,5 +1,7 @@
 # SCRIPE Central Identity Federation — Real-Provider Integration & Setup Runbook
 
+> **Frontend migration.** For the Vite client and Node host, follow the [current runtime and identity boundary](../frontend-runtime.md). The deployment topology, framework-specific instructions and results below describe the earlier federation baseline. Revalidate them against the migration candidate.
+
 **Document Status:** Code-Verified External Provider Setup & Live Readiness Runbook (Item 6 — Ready for Integration into [`CENTRAL_AUTH_DEPLOYMENT_GUIDE.md`](./CENTRAL_AUTH_DEPLOYMENT_GUIDE.md))  
 **Branch:** `feat/central-identity-federation`  
 **Owner:** `fed-architect` (Identity & Federation Architect)  

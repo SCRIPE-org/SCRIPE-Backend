@@ -1,5 +1,7 @@
 # SCRIPE Central Identity Federation & Account Security — Authentication E2E & Cross-Flow Verification Matrix
 
+> **Frontend migration.** For the Vite client and Node host, follow the [current runtime and identity boundary](../frontend-runtime.md). The deployment topology, framework-specific instructions and results below describe the earlier federation baseline. Revalidate them against the migration candidate.
+
 **Document Status:** Finalized Stage 6A Release Certification Matrix (Post-Hardening, `ASVS V10.2.2`, Live Multi-DB & Prod-Like E2E Verified)  
 **Branch:** `feat/central-identity-federation`  
 **Verified Commits:**  

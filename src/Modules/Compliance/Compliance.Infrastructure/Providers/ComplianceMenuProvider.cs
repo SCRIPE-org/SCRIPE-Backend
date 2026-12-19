@@ -15,7 +15,7 @@ namespace Compliance.Infrastructure.Providers;
 ///
 /// KEY NOTE: The slug for data inventory is "compliance-inventory" (NOT
 /// "compliance-data-inventory") to match the original seeder. The Route is
-/// /compliance/data-inventory which is the actual Next.js page path.
+/// /compliance/data-inventory which is the public application route.
 /// </summary>
 public sealed class ComplianceMenuProvider : IModuleMenuProvider
 {

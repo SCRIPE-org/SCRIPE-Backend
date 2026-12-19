@@ -1,5 +1,7 @@
 # SCRIPE Central Identity Federation — DevOps & Cloudflare Production Handoff Blueprint
 
+> **Frontend migration.** For the Vite client and Node host, follow the [current runtime and identity boundary](../frontend-runtime.md). The deployment topology, framework-specific instructions and results below describe the earlier federation baseline. Revalidate them against the migration candidate.
+
 **Document Status:** Code-Verified Production Infrastructure & Edge Configuration Blueprint  
 **Owner:** `devops-release` (Architecture & DevOps Handoff) · Partnering with `@fed-architect` & `@sec-architect`  
 **Branch:** `feat/central-identity-federation`  

@@ -14,7 +14,7 @@ The authentication pipeline validates admin credentials via `$s2$` SHA-256 Base6
 
 ```mermaid
 sequenceDiagram
-    participant Client as Next.js 16 (useAppStore)
+    participant Client as React 19 + TanStack Router (useAppStore)
     participant CookieMW as CookieAuthMiddleware
     participant JwtEvents as OnTokenValidated / Pipeline
     participant Controller as AdminAuthController

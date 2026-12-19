@@ -22,7 +22,7 @@ public sealed class CentralFederationOptions
     /// <summary>Enables dynamic CORS and CSRF verification for active verified tenant domains.</summary>
     public bool EnableDynamicVerifiedDomainCorsAndCsrf { get; init; }
 
-    /// <summary>Enables HMAC-signed Next.js custom-domain session relay headers.</summary>
+    /// <summary>Enables HMAC-signed Node host custom-domain session relay headers.</summary>
     public bool EnableCustomDomainFirstPartySessionRelay { get; init; }
 
     /// <summary>Decouples IdP interactive UI URL resolution to <c>OpenIddict:FrontendBaseUrl</c>.</summary>
@@ -35,7 +35,7 @@ public sealed class CentralFederationOptions
     public bool EnableCentralNativeAndPasskeyMigration { get; init; }
 
     /// <summary>
-    /// Dedicated HMAC-SHA256 signing secret authenticating Next.js custom-domain session relay requests.
+    /// Dedicated HMAC-SHA256 signing secret authenticating Node host custom-domain session relay requests.
     /// Must be sourced from environment variables or a secret manager in non-development environments.
     /// </summary>
     public string? SessionRelayHmacSecret { get; init; }
