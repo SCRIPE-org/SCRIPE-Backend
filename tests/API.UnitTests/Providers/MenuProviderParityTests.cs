@@ -264,6 +264,32 @@ public sealed class MenuProviderParityTests
                         $"Key '{group.Key}': ContextScope mismatch between {baseline.ModuleName} and {other.ModuleName}"
                     );
                 }
+
+                if (
+                    !string.Equals(
+                        baseline.Workspace.FeatureFlag,
+                        other.Workspace.FeatureFlag,
+                        StringComparison.OrdinalIgnoreCase
+                    )
+                )
+                {
+                    mismatches.Add(
+                        $"Key '{group.Key}': FeatureFlag mismatch between {baseline.ModuleName} ('{baseline.Workspace.FeatureFlag}') and {other.ModuleName} ('{other.Workspace.FeatureFlag}')"
+                    );
+                }
+
+                if (
+                    !string.Equals(
+                        baseline.Workspace.RequiredPermission,
+                        other.Workspace.RequiredPermission,
+                        StringComparison.OrdinalIgnoreCase
+                    )
+                )
+                {
+                    mismatches.Add(
+                        $"Key '{group.Key}': RequiredPermission mismatch between {baseline.ModuleName} ('{baseline.Workspace.RequiredPermission}') and {other.ModuleName} ('{other.Workspace.RequiredPermission}')"
+                    );
+                }
             }
         }
 
@@ -358,5 +384,258 @@ public sealed class MenuProviderParityTests
         {
             hp.Workspace.HomeRoute.Should().Be("/hrms");
         }
+    }
+
+    private static IReadOnlyList<IModuleFeatureProvider> DiscoverAllFeatureProviders()
+    {
+        var assemblies = DiscoverMonorepoAssemblies();
+        return assemblies
+            .SelectMany(a => a.GetTypes())
+            .Where(t =>
+                t is { IsClass: true, IsAbstract: false }
+                && typeof(IModuleFeatureProvider).IsAssignableFrom(t)
+                && t.GetConstructor(Type.EmptyTypes) is not null
+            )
+            .OrderBy(t => t.FullName, StringComparer.Ordinal)
+            .Select(t => (IModuleFeatureProvider)Activator.CreateInstance(t)!)
+            .ToList();
+    }
+
+    private static void ValidateContextChain(
+        string providerName,
+        WorkspaceDefinition ws,
+        IReadOnlyList<MenuItemDefinition> items,
+        bool ancestorTenant,
+        bool ancestorPlatform,
+        List<string> violations
+    )
+    {
+        foreach (var item in items)
+        {
+            var effectiveTenant =
+                ws.ContextScope == WorkspaceContextScope.TenantOnly
+                || ancestorTenant
+                || item.RequiresTenantContext;
+            var effectivePlatform =
+                ws.ContextScope == WorkspaceContextScope.PlatformOnly
+                || ancestorPlatform
+                || item.RequiresPlatformContext;
+
+            if (effectiveTenant && effectivePlatform)
+            {
+                violations.Add(
+                    $"{providerName} ({ws.Key}): MenuItem '{item.Slug}' has contradictory TenantOnly/PlatformOnly context requirements across workspace/ancestor/item chain"
+                );
+            }
+
+            if (item.Children is { Count: > 0 })
+            {
+                ValidateContextChain(
+                    providerName,
+                    ws,
+                    item.Children,
+                    effectiveTenant,
+                    effectivePlatform,
+                    violations
+                );
+            }
+        }
+    }
+
+    [Fact]
+    public void AllModuleMenuProviders_NoDuplicateNormalizedRoutesAcrossMonorepo()
+    {
+        var providers = DiscoverAllMenuProviders();
+        var seen = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var duplicates = new List<string>();
+
+        foreach (var provider in providers)
+        {
+            foreach (var item in Flatten(provider.GetMenuItems()))
+            {
+                var route = NormalizeRoute(item.Route);
+                if (route is null)
+                {
+                    continue;
+                }
+
+                if (
+                    !seen.TryAdd(
+                        route,
+                        $"{provider.ModuleName}/{item.Slug} ({provider.Workspace.Key})"
+                    )
+                )
+                {
+                    duplicates.Add(
+                        $"Route '{route}' declared by both {seen[route]} and {provider.ModuleName}/{item.Slug} ({provider.Workspace.Key})"
+                    );
+                }
+            }
+        }
+
+        if (duplicates.Count > 0)
+        {
+            Assert.Fail(string.Join(Environment.NewLine, duplicates));
+        }
+    }
+
+    [Fact]
+    public void AllModuleMenuProviders_EveryFeatureFlagResolvesAgainstFeatureCatalog()
+    {
+        var providers = DiscoverAllMenuProviders();
+        var catalog = DiscoverAllFeatureProviders()
+            .SelectMany(p => p.GetFeatures())
+            .Select(f => f.Key.Trim())
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        catalog.Count.Should().BeGreaterThan(50);
+
+        var unresolved = new List<string>();
+        foreach (var provider in providers)
+        {
+            var ws = provider.Workspace;
+            if (
+                !string.IsNullOrWhiteSpace(ws.FeatureFlag)
+                && !catalog.Contains(ws.FeatureFlag.Trim())
+            )
+            {
+                unresolved.Add(
+                    $"Workspace '{ws.Key}' ({provider.ModuleName}): FeatureFlag '{ws.FeatureFlag}' not found in any IModuleFeatureProvider"
+                );
+            }
+
+            foreach (var item in Flatten(provider.GetMenuItems()))
+            {
+                if (
+                    !string.IsNullOrWhiteSpace(item.FeatureFlag)
+                    && !catalog.Contains(item.FeatureFlag.Trim())
+                )
+                {
+                    unresolved.Add(
+                        $"MenuItem '{item.Slug}' ({provider.ModuleName}): FeatureFlag '{item.FeatureFlag}' not found in any IModuleFeatureProvider"
+                    );
+                }
+            }
+        }
+
+        if (unresolved.Count > 0)
+        {
+            Assert.Fail(string.Join(Environment.NewLine, unresolved));
+        }
+    }
+
+    [Fact]
+    public void AllModuleMenuProviders_ContextFlagsMatchWorkspaceScopeAndAncestors()
+    {
+        var providers = DiscoverAllMenuProviders();
+        var violations = new List<string>();
+
+        foreach (var provider in providers)
+        {
+            ValidateContextChain(
+                provider.ModuleName,
+                provider.Workspace,
+                provider.GetMenuItems(),
+                ancestorTenant: false,
+                ancestorPlatform: false,
+                violations
+            );
+        }
+
+        if (violations.Count > 0)
+        {
+            Assert.Fail(string.Join(Environment.NewLine, violations));
+        }
+    }
+
+    [Fact]
+    public void AllModuleMenuProviders_RoutesAndLabelsFollowCanonicalContract()
+    {
+        var retiredRoutes = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "/customization/menus",
+            "/customization/menus/customize",
+            "/customization/themes",
+            "/customization/gallery",
+            "/hrms/jobs",
+            "/hrms/staff-members",
+        };
+        var providers = DiscoverAllMenuProviders();
+        var violations = new List<string>();
+
+        foreach (var provider in providers)
+        {
+            foreach (var item in Flatten(provider.GetMenuItems()))
+            {
+                if (
+                    string.IsNullOrWhiteSpace(item.NameEn) || string.IsNullOrWhiteSpace(item.NameAr)
+                )
+                {
+                    violations.Add(
+                        $"{provider.ModuleName}/{item.Slug}: missing bilingual EN/AR label"
+                    );
+                }
+
+                if (string.IsNullOrWhiteSpace(item.Icon))
+                {
+                    violations.Add($"{provider.ModuleName}/{item.Slug}: missing Icon");
+                }
+
+                if (item.Route is null)
+                {
+                    continue;
+                }
+
+                var raw = item.Route.Trim();
+                if (raw == "#")
+                {
+                    continue;
+                }
+
+                if (!raw.StartsWith('/') || raw.Contains('?') || raw.Contains('#'))
+                {
+                    violations.Add(
+                        $"{provider.ModuleName}/{item.Slug}: route '{item.Route}' must start with '/' and omit query/hash"
+                    );
+                }
+
+                if (raw.Length > 1 && raw.EndsWith('/'))
+                {
+                    violations.Add(
+                        $"{provider.ModuleName}/{item.Slug}: route '{item.Route}' must not end with a trailing slash"
+                    );
+                }
+
+                var normalized = NormalizeRoute(raw);
+                if (normalized is not null && retiredRoutes.Contains(normalized))
+                {
+                    violations.Add(
+                        $"{provider.ModuleName}/{item.Slug}: references retired/deadlocked route '{normalized}'"
+                    );
+                }
+            }
+        }
+
+        if (violations.Count > 0)
+        {
+            Assert.Fail(string.Join(Environment.NewLine, violations));
+        }
+    }
+
+    [Fact]
+    public void WorkManagementMenuProvider_IsDecoupledFromHrmsWorkspace()
+    {
+        var providers = DiscoverAllMenuProviders();
+        var wm = providers.Single(p => p.ModuleName == "WorkManagement");
+
+        wm.Workspace.Key.Should().Be("work-management");
+        wm.Workspace.Type.Should().Be(WorkspaceType.Module);
+        wm.Workspace.ContextScope.Should().Be(WorkspaceContextScope.TenantOnly);
+        wm.Workspace.FeatureFlag.Should().Be("WorkManagement.Access");
+        wm.Workspace.HomeRoute.Should().Be("/work-items");
+
+        var hrms = providers.Where(p =>
+            string.Equals(p.Workspace.Key, "hrms", StringComparison.OrdinalIgnoreCase)
+        );
+        hrms.Select(p => p.ModuleName).Should().NotContain("WorkManagement");
     }
 }

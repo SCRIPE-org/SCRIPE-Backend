@@ -3,9 +3,9 @@ using Core.Application.Abstractions.Seeding;
 namespace Plugins.Infrastructure.Providers;
 
 /// <summary>
-/// Declares the Plugins module navigation menu items for the dedicated Plugins workspace.
+/// Declares the Plugins module navigation menu items for the dedicated "plugins" workspace.
 ///
-/// WORKSPACE: "admin" — a dedicated workspace that appears as its own icon
+/// WORKSPACE KEY: "plugins" — a dedicated workspace that appears as its own icon
 /// in the primary navigation rail alongside Admin, Marketplace, etc.
 ///
 /// CONTEXT GATING (RequiresPlatformContext / RequiresTenantContext):

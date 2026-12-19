@@ -17,9 +17,12 @@ namespace Identity.Infrastructure.Persistence.Seeding;
 /// admin-set overrides (if IsSystem = false on the MenuItem entity).
 ///
 /// OTHER MODULES SHARING THIS WORKSPACE:
-///   ComplianceMenuProvider, EntitlementsMenuProvider → same Key = "admin"
-///   The WorkspaceSeeder de-duplicates by Key; all three contribute their
-///   own groups/items to the same workspace secondary rail.
+///   Analytics, Communication, CustomFields, DataTransfer, Integrations, Media,
+///   and OrganizationCore all use Key = "admin". WorkspaceSeeder deduplicates
+///   deterministically with Identity as the primary owner; each module contributes
+///   its own groups/items to the shared "admin" secondary rail.
+///   Compliance ("compliance"), Entitlements ("billing"), Marketplace ("marketplace"),
+///   Plugins ("plugins"), and WorkManagement ("work-management") own separate workspaces.
 /// </summary>
 public sealed partial class IdentityMenuProvider : IModuleMenuProvider
 {

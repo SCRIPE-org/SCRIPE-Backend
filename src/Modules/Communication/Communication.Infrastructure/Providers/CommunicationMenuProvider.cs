@@ -5,18 +5,15 @@ namespace Communication.Infrastructure.Providers;
 /// <summary>
 /// Communication module menu provider.
 ///
-/// Declares an isolated workspace for Communication in the Nexus primary rail.
-/// Each workspace gets its own secondary-rail navigation, fully isolated from
-/// the admin workspace unless you set Workspace.Key = "admin".
+/// Contributes the "Communication" navigation group to the shared "admin"
+/// workspace (deduplicated deterministically by WorkspaceSeeder using
+/// IdentityMenuProvider as the primary owner).
 ///
-/// WORKSPACE KEY: "communication"  |  SORT ORDER: 10 (adjust as needed)
+/// WORKSPACE KEY: "admin"  |  GROUP SORT ORDER: 5
 ///
 /// MENU SMART-SYNC: The MenuItemSeeder uses Slug as the natural sync key.
 /// New items are inserted; existing items update metadata but preserve
 /// admin-set overrides (IsSystem = false on the MenuItem entity).
-///
-/// TO MERGE INTO ADMIN WORKSPACE: Change Key to "admin", NameEn to "Administration",
-/// NameAr to "الإدارة", Icon to "ShieldCheck", SortOrder to 1, ColorHue to 270.
 /// </summary>
 public sealed class CommunicationMenuProvider : IModuleMenuProvider
 {

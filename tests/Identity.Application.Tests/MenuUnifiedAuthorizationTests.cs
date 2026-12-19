@@ -496,4 +496,123 @@ public sealed class MenuUnifiedAuthorizationTests
             IsActive = true,
             Order = 1,
         };
+
+    [Fact]
+    public async Task RouteDescriptors_ShouldPropagateTenantOnlyScopeAndDecoupleWorkManagementFromHrms()
+    {
+        var tenantId = Guid.NewGuid();
+        var hrmsWs = CreateWorkspace(
+            "hrms",
+            WorkspaceType.Module,
+            WorkspaceContextScope.TenantOnly,
+            homeRoute: "/hrms",
+            featureFlag: "Hrms.Access"
+        );
+        var wmWs = CreateWorkspace(
+            "work-management",
+            WorkspaceType.Module,
+            WorkspaceContextScope.TenantOnly,
+            homeRoute: "/work-items",
+            featureFlag: "WorkManagement.Access"
+        );
+        var partyWs = CreateWorkspace(
+            "party-kernel",
+            WorkspaceType.Module,
+            WorkspaceContextScope.TenantOnly,
+            homeRoute: "/party-kernel",
+            featureFlag: "PartyKernel.Access"
+        );
+
+        var hrmsItem = CreateItem(hrmsWs.Id, "hrms-overview", "/hrms", resource: "hrms-overview");
+        var wmItem = CreateItem(wmWs.Id, "work-items", "/work-items", resource: "work-items");
+        var partyItem = CreateItem(
+            partyWs.Id,
+            "contacts-overview",
+            "/party-kernel",
+            resource: "parties"
+        );
+
+        _workspaces
+            .GetAllEnabledAsync(Arg.Any<CancellationToken>())
+            .Returns([hrmsWs, wmWs, partyWs]);
+        _menus
+            .GetAllActiveAsync(Arg.Any<CancellationToken>())
+            .Returns([hrmsItem, wmItem, partyItem]);
+
+        _currentUser.Id.Returns(Guid.NewGuid());
+        _currentUser.IsSuperAdmin.Returns(false);
+        _currentUser.IsSystemProtectedAdmin.Returns(false);
+        _currentUser.ClaimTenantId.Returns(tenantId);
+        _currentUser.ContextTenantId.Returns(tenantId);
+        _currentUser.Permissions.Returns(["hrms-overview.view", "work-items.view", "parties.view"]);
+
+        // Enable WorkManagement.Access & PartyKernel.Access while keeping Hrms.Access disabled
+        _features
+            .GetEnabledFlagsAsync(
+                tenantId,
+                Arg.Any<IReadOnlyCollection<string>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                new HashSet<string>(
+                    ["WorkManagement.Access", "PartyKernel.Access"],
+                    StringComparer.OrdinalIgnoreCase
+                )
+            );
+
+        var routesHandler = CreateRoutesHandler();
+        var tenantRes = await routesHandler.Handle(
+            new GetAuthorizedRoutesQuery(),
+            CancellationToken.None
+        );
+
+        tenantRes.IsSuccess.Should().BeTrue();
+        tenantRes
+            .Value.RouteDescriptors.Should()
+            .Contain(d =>
+                d.Route == "/work-items"
+                && d.AccessState == MenuAccessState.Authorized
+                && d.WorkspaceKey == "work-management"
+                && d.RequiresTenantContext
+            );
+        tenantRes
+            .Value.RouteDescriptors.Should()
+            .Contain(d =>
+                d.Route == "/party-kernel"
+                && d.AccessState == MenuAccessState.Authorized
+                && d.WorkspaceKey == "party-kernel"
+                && d.RequiresTenantContext
+            );
+        tenantRes
+            .Value.RouteDescriptors.Should()
+            .Contain(d =>
+                d.Route == "/hrms"
+                && d.AccessState == MenuAccessState.FeatureDisabled
+                && d.RequiredFeature == "Hrms.Access"
+            );
+
+        // Tenantless context must mark both WorkManagement and PartyKernel items TenantContextRequired
+        _currentUser.ClaimTenantId.Returns((Guid?)null);
+        _currentUser.ContextTenantId.Returns((Guid?)null);
+        var platformRes = await routesHandler.Handle(
+            new GetAuthorizedRoutesQuery(),
+            CancellationToken.None
+        );
+
+        platformRes.IsSuccess.Should().BeTrue();
+        platformRes
+            .Value.RouteDescriptors.Should()
+            .Contain(d =>
+                d.Route == "/work-items"
+                && d.AccessState == MenuAccessState.TenantContextRequired
+                && d.RequiresTenantContext
+            );
+        platformRes
+            .Value.RouteDescriptors.Should()
+            .Contain(d =>
+                d.Route == "/party-kernel"
+                && d.AccessState == MenuAccessState.TenantContextRequired
+                && d.RequiresTenantContext
+            );
+    }
 }
