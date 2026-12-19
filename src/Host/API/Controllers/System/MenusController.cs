@@ -66,15 +66,13 @@ public sealed partial class MenusController : ControllerBase
     /// <summary>
     /// Creates a new menu item (retired under UX-DEC-07-D / VETO-825-04).
     /// </summary>
-    /// <param name="request">The menu item creation payload.</param>
     /// <returns>HTTP 410 Gone because menu tree customization is retired.</returns>
     [HttpPost]
     [AdminOnly]
     [PermissionRequired("menus.create")]
     [ProducesResponseType(StatusCodes.Status410Gone)]
-    public Task<IActionResult> Create([FromBody] CreateMenuItemRequest request)
+    public Task<IActionResult> Create()
     {
-        _ = request;
         return Task.FromResult(
             CustomizationEndpointGone(
                 "Menu item creation is retired (UX-DEC-07-D). Navigation items are governed by module menu providers."
@@ -86,16 +84,14 @@ public sealed partial class MenusController : ControllerBase
     /// Updates an existing menu item (retired under UX-DEC-07-D / VETO-825-04).
     /// </summary>
     /// <param name="id">The encrypted menu item identifier.</param>
-    /// <param name="request">The menu item update payload.</param>
     /// <returns>HTTP 410 Gone because menu tree customization is retired.</returns>
     [HttpPut("{id}")]
     [AdminOnly]
     [PermissionRequired("menus.update")]
     [ProducesResponseType(StatusCodes.Status410Gone)]
-    public Task<IActionResult> Update(string id, [FromBody] UpdateMenuItemRequest request)
+    public Task<IActionResult> Update(string id)
     {
         _ = id;
-        _ = request;
         return Task.FromResult(
             CustomizationEndpointGone(
                 "Menu item editing is retired (UX-DEC-07-D). Navigation items are governed by module menu providers."

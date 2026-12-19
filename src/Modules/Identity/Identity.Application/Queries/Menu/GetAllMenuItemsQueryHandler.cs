@@ -67,32 +67,12 @@ public sealed class GetAllMenuItemsQueryHandler
                 idMap[item.Id] = _idEncryption.Encrypt(item.Id);
         }
 
-        // Fetch overrides for this admin (User + Tenant scope)
-        var adminTenantId = _currentUser.ContextTenantId ?? _currentUser.ClaimTenantId;
-        var overrides = await _overrideRepository.GetResolvedOverridesAsync(
-            _currentUser.Id,
-            adminTenantId,
-            ct
-        );
-
-        // Also add override IDs to the map
-        foreach (var ov in overrides)
-        {
-            if (!idMap.ContainsKey(ov.Id))
-                idMap[ov.Id] = _idEncryption.Encrypt(ov.Id);
-        }
-
-        // Split into per-scope dictionaries keyed by MenuItemId
+        // Deferred runtime menu overrides (VETO-825-04 / F-SEC-003): keep override maps empty
+        // so stale persisted rows cannot be surfaced or applied while mutations return 410 Gone.
+        _ = _overrideRepository;
+        _ = _currentUser;
         var userOverrides = new Dictionary<Guid, TenantMenuOverride>();
         var tenantOverrides = new Dictionary<Guid, TenantMenuOverride>();
-
-        foreach (var ov in overrides)
-        {
-            if (ov.Scope == MenuOverrideScope.User)
-                userOverrides[ov.MenuItemId] = ov;
-            else if (ov.Scope == MenuOverrideScope.Tenant)
-                tenantOverrides[ov.MenuItemId] = ov;
-        }
 
         var tree = BuildTree(allItems, null, userOverrides, tenantOverrides, idMap);
 

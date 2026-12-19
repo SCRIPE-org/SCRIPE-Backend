@@ -28,15 +28,13 @@ public sealed partial class MenusController
     /// <summary>
     /// Bulk-reorders menu items (retired under UX-DEC-07-D / VETO-825-04).
     /// </summary>
-    /// <param name="request">The reorder list request payload.</param>
     /// <returns>HTTP 410 Gone because menu tree customization is retired.</returns>
     [HttpPut("reorder")]
     [AdminOnly]
     [PermissionRequired("menus.update")]
     [ProducesResponseType(StatusCodes.Status410Gone)]
-    public Task<IActionResult> Reorder([FromBody] ReorderMenuItemsRequest request)
+    public Task<IActionResult> Reorder()
     {
-        _ = request;
         return Task.FromResult(
             CustomizationEndpointGone(
                 "Menu tree reordering is retired (UX-DEC-07-D). Navigation structure is governed by module menu providers."
@@ -92,15 +90,13 @@ public sealed partial class MenusController
     /// <summary>
     /// Saves or updates a menu override (deferred and disabled under UX-DEC-07-D / VETO-825-04).
     /// </summary>
-    /// <param name="request">The menu override configuration payload.</param>
     /// <returns>HTTP 410 Gone because runtime menu overrides are deferred.</returns>
     [HttpPost("overrides")]
     [AdminOnly]
     [PermissionRequired("menus.customize")]
     [ProducesResponseType(StatusCodes.Status410Gone)]
-    public Task<IActionResult> SaveOverride([FromBody] SaveMenuOverrideRequest request)
+    public Task<IActionResult> SaveOverride()
     {
-        _ = request;
         return Task.FromResult(
             CustomizationEndpointGone(
                 "Runtime menu overrides are deferred and disabled (F-SEC-003 / VETO-825-04). Use workspace pins and start-page policies instead."

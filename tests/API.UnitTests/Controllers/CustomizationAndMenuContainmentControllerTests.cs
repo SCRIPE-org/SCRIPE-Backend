@@ -151,53 +151,11 @@ public sealed class CustomizationAndMenuContainmentControllerTests
 
         var results = new[]
         {
-            await controller.SaveOverride(
-                new SaveMenuOverrideRequest(
-                    "enc-item",
-                    MenuOverrideScope.User,
-                    null,
-                    null,
-                    null,
-                    null,
-                    true
-                )
-            ),
+            await controller.SaveOverride(),
             await controller.DeleteOverride("enc-override"),
-            await controller.Reorder(new ReorderMenuItemsRequest([])),
-            await controller.Create(
-                new CreateMenuItemRequest(
-                    "custom-x",
-                    "Custom X",
-                    "مخصص",
-                    null,
-                    "Box",
-                    1,
-                    null,
-                    null,
-                    null,
-                    null,
-                    null,
-                    false
-                )
-            ),
-            await controller.Update(
-                "enc-item",
-                new UpdateMenuItemRequest(
-                    "custom-x",
-                    "Custom X",
-                    "مخصص",
-                    null,
-                    "Box",
-                    1,
-                    null,
-                    null,
-                    null,
-                    null,
-                    true,
-                    null,
-                    false
-                )
-            ),
+            await controller.Reorder(),
+            await controller.Create(),
+            await controller.Update("enc-item"),
             await controller.Delete("enc-item"),
         };
 
@@ -205,6 +163,27 @@ public sealed class CustomizationAndMenuContainmentControllerTests
         {
             result.Should().BeOfType<ObjectResult>();
             ((ObjectResult)result).StatusCode.Should().Be(StatusCodes.Status410Gone);
+        }
+
+        // Verify retired/deferred 410 actions declare zero [FromBody] parameters so invalid or
+        // missing JSON bodies return 410 Gone rather than 400 Bad Request from [ApiController].
+        foreach (
+            var actionName in new[]
+            {
+                nameof(MenusController.Create),
+                nameof(MenusController.Update),
+                nameof(MenusController.Reorder),
+                nameof(MenusController.SaveOverride),
+            }
+        )
+        {
+            var method = typeof(MenusController).GetMethod(actionName);
+            method.Should().NotBeNull();
+            method!
+                .GetParameters()
+                .Any(p => p.IsDefined(typeof(FromBodyAttribute), inherit: false))
+                .Should()
+                .BeFalse();
         }
 
         await mediator
