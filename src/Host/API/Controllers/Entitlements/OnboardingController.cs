@@ -11,6 +11,7 @@ using Entitlements.Application.Queries.Onboarding.GetSignupWelcomeContent;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.AspNetCore.ResponseCaching;
 
 namespace API.Controllers;
 
@@ -91,11 +92,6 @@ public class OnboardingController : ControllerBase
     /// Anonymous + cacheable.
     /// </summary>
     [HttpGet("welcome-content")]
-    [ResponseCache(
-        Duration = 300,
-        VaryByQueryKeys = new[] { "lang" },
-        VaryByHeader = "Accept-Language"
-    )]
     [ProducesResponseType(typeof(SignupWelcomeContentDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetWelcomeContent(
@@ -109,6 +105,18 @@ public class OnboardingController : ControllerBase
             : (lang.StartsWith("ar", StringComparison.OrdinalIgnoreCase) ? "ar" : "en");
 
         var result = await _mediator.Send(new GetSignupWelcomeContentQuery(resolvedLang), ct);
+
+        // Requests with credentials bypass the host's response caching middleware.
+        if (result.IsSuccess && HttpContext.Features.Get<IResponseCachingFeature>() is { } cache)
+        {
+            cache.VaryByQueryKeys = ["lang"];
+            Response.Headers.Vary = "Accept-Language";
+            Response.Headers.CacheControl = "public,max-age=300";
+        }
+        else
+        {
+            Response.Headers.CacheControl = "no-store";
+        }
 
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
