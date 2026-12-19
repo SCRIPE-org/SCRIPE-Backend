@@ -1,5 +1,7 @@
 # SCRIPE Browser Security Headers, Client XSS & Cross-Origin Messaging Policy
 
+> **Frontend migration.** For the Vite client and Node host, follow the [current runtime and identity boundary](../frontend-runtime.md). The deployment topology, framework-specific instructions and results below describe the earlier federation baseline. Revalidate them against the migration candidate.
+
 **Document Path:** `SCRIPE-Backend/docs/security/enterprise-assurance/SECURITY_HEADERS_AND_BROWSER_POLICY.md`  
 **Owner:** Browser Security Engineer (`@sec-browser`) — Security Assurance & Hardening Department  
 **Branch:** `feat/central-identity-federation`  

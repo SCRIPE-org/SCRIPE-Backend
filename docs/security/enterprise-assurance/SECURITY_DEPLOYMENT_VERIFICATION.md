@@ -1,5 +1,7 @@
 # SCRIPE Security Deployment, HTTP Framing & Edge Verification Report
 
+> **Frontend migration.** For the Vite client and Node host, follow the [current runtime and identity boundary](../frontend-runtime.md). The deployment topology, framework-specific instructions and results below describe the earlier federation baseline. Revalidate them against the migration candidate.
+
 **Authors:** `sec-infra` (Slice I1 `118982aab` + Wave 1 Redis DataProtection `8968bee3b`) · `@sec-architect` (Wave 5 Consolidation) · Partnering with `@devops-release` & `@sec-browser`  
 **Branch:** `feat/central-identity-federation`  
 **Scope:** Area I & Wave 1–4 Deployment Readiness — HTTP Request Smuggling (`CL+TE`), Proxy Chain (`Cloudflare` -> `Railway` -> `Kestrel` -> `YARP`), Security Header Layering, Multi-Replica Encrypted Redis `IDataProtectionProvider` Key-Ring (`#257`), Fail-Closed C# Defaults (`ba2e85344`/`efcacddc8`), Domain & First-Party Custom-Domain BFF Cookie Parity, TLS / Origin Lockout, and Exact Post-Deploy Operator Verification Commands.  

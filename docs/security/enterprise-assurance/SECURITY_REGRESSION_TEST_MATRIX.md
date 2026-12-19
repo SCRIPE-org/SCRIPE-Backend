@@ -1,5 +1,7 @@
 # SCRIPE Platform Security Regression Test Matrix & Domain/Identity Verification Evidence
 
+> **Frontend migration.** For the Vite client and Node host, follow the [current runtime and identity boundary](../frontend-runtime.md). The deployment topology, framework-specific instructions and results below describe the earlier federation baseline. Revalidate them against the migration candidate.
+
 **Status:** Phase S3 + Wave 4 Verified (`100% GREEN` across Layer 1 xUnit, Layer 2 Vitest, Layer 3 Live Unmocked Chromium Playwright E2E, and Layer 4 CLI/CI Permanent Gates)  
 **Branch:** `feat/central-identity-federation`  
 **Authors:** `@sec-qa` (Execution & Playwright Specs `d8ec386ad`, `2f962e2a4`) · `@sec-architect` (Wave 5 Consolidation)  

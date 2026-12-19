@@ -13,7 +13,7 @@
 /// </param>
 /// <param name="NameEn">English display name.</param>
 /// <param name="NameAr">Arabic display name.</param>
-/// <param name="Route">Next.js route path (e.g. "/crm/contacts"). Null for group headers.</param>
+/// <param name="Route">TanStack Router path (e.g. "/crm/contacts"). Null for group headers.</param>
 /// <param name="Icon">Lucide icon name (e.g. "Users", "Shield", "BarChart3").</param>
 /// <param name="SortOrder">Display order within parent or root level.</param>
 /// <param name="Resource">Permission resource key that gates this menu item's visibility.</param>

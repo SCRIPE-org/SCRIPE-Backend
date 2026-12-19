@@ -1,5 +1,7 @@
 # SCRIPE Central Identity Federation — Deployment, Migration & Rollback Runbook
 
+> **Frontend migration.** For the Vite client and Node host, follow the [current runtime and identity boundary](../frontend-runtime.md). The deployment topology, framework-specific instructions and results below describe the earlier federation baseline. Revalidate them against the migration candidate.
+
 **Document Status:** Finalized Operator & Release Engineering Index (Post-Hardening & Live Multi-DB Verified)  
 **Branch:** `feat/central-identity-federation`  
 **Companion Operator Runbooks (Single Source of Truth Index):**  
