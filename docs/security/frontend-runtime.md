@@ -5,9 +5,9 @@ The SCRIPE frontend migration targets a React 19 client with TanStack Router and
 ## Build and origin configuration
 
 1. Run `scripe build frontend`. Ship `SCRIPE-Frontend/dist/` and `SCRIPE-Frontend/build-server/` together. Run `node build-server/host.mjs` from that release directory. Static hosting alone bypasses per-request HTML handling and the session relay.
-2. Set `VITE_APP_URL`, `VITE_AUTH_URL` and `VITE_API_URL` for the target environment **before building**. Vite exposes `VITE_*` and the compatibility `NEXT_PUBLIC_*` values to browsers. Rebuild after changes. Use the same API base path as the backend, normally ending in `/api`.
+2. Set `VITE_APP_URL`, `VITE_AUTH_URL` and `VITE_API_URL` for the target environment **before building**. Vite exposes `VITE_*` and the compatibility `NEXT_PUBLIC_*` values to browsers. Supply the same public origins to the Node process at runtime for CSP, docs links and redirect validation. Rebuild after changes. Use the same API base path as the backend, normally ending in `/api`.
 3. At runtime set `SCRIPE_PUBLIC_ORIGINS` to comma-separated, explicit HTTPS origins for the app, auth site and every approved workspace or verified custom domain. Reconcile new and revoked domains with this list. A DNS wildcard alone grants no host access. With no list, the host defaults to loopback origins on `PORT` (default 3000).
-4. Set `SCRIPE_API_INTERNAL_URL` to the backend HTTPS endpoint. Keep `SCRIPE_SESSION_RELAY_HMAC_SECRET` paired with the backend relay secret and server-only. Inject secrets through the deployment secret store. Keep private values out of public build variables, artifacts and logs.
+4. Set `SCRIPE_API_INTERNAL_URL` to the HTTPS API base including `/api`. With `RequireCloudflareOriginVerification` enabled, use the Cloudflare-proxied API hostname. The edge supplies the configured verification header (default `X-Scripe-Origin-Verify`). A direct request without that header returns 403. The relay uses the configured origin and appends the canonical API route, so a path prefix cannot reroute the relay. Keep `SCRIPE_SESSION_RELAY_HMAC_SECRET` paired with the backend relay secret and server-only. Inject secrets through the deployment secret store. Keep private values out of public build variables, artifacts and logs.
 
 ## Reverse proxy
 
@@ -26,7 +26,7 @@ For the authenticated proxy mode, use one loopback proxy hop. Configure an indep
 ## Release checks
 
 - Verify direct navigation and reload for public, authenticated, tenant and custom-domain pages in English and Arabic, including RTL. Check sign-in, SSO binding, refresh and logout using approved non-production accounts.
-- Confirm each HTML response carries one nonce policy and a fresh matching script nonce. Check authenticated pages and redirects for private cache handling. Inspect `src/proxy.ts` and `server/document.ts`.
+- Confirm each HTML response carries one nonce policy and a fresh matching script nonce. Require `Cache-Control: no-store` on authenticated HTML and redirects. The `private` directive alone still permits browser storage. Inspect `src/proxy.ts` and `server/document.ts`.
 - Check preview framing exceptions, API and offline resource policies, and public `/assets/` handling against `server/headers.ts` and `src/core/config/security-headers.ts`. Confirm no secret is present in the browser bundle.
 - Verify disallowed hosts and invalid proxy credentials fail closed. Check that backend authorization, tenant resolution and cookie rotation still govern identity. Record results against the exact candidate commits.
 
