@@ -8,57 +8,39 @@ using Microsoft.AspNetCore.Mvc;
 namespace API.Controllers;
 
 /// <summary>
-/// Partial endpoints for <see cref="MenusController"/> covering menu item reordering and tenant/user overrides.
+/// Partial endpoints for <see cref="MenusController"/> covering role menu visibility and
+/// fail-closed retirement/deferral responses for menu reordering and runtime overrides.
 /// </summary>
 public sealed partial class MenusController
 {
+    private IActionResult CustomizationEndpointGone(string message) =>
+        StatusCode(
+            StatusCodes.Status410Gone,
+            new
+            {
+                statusCode = StatusCodes.Status410Gone,
+                errorCode = "Menu.CustomizationDeferred",
+                message,
+                errors = (object?)null,
+            }
+        );
+
     /// <summary>
-    /// Bulk-reorders menu items and updates parent relationships (admin only).
+    /// Bulk-reorders menu items (retired under UX-DEC-07-D / VETO-825-04).
     /// </summary>
-    /// <param name="request">The reorder list containing encrypted menu item IDs, target orders, and parent IDs.</param>
-    /// <returns>A success envelope when menu items are reordered.</returns>
+    /// <param name="request">The reorder list request payload.</param>
+    /// <returns>HTTP 410 Gone because menu tree customization is retired.</returns>
     [HttpPut("reorder")]
     [AdminOnly]
     [PermissionRequired("menus.update")]
-    [ProducesResponseType(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> Reorder([FromBody] ReorderMenuItemsRequest request)
+    [ProducesResponseType(StatusCodes.Status410Gone)]
+    public Task<IActionResult> Reorder([FromBody] ReorderMenuItemsRequest request)
     {
-        var items = new List<ReorderItem>();
-        foreach (var i in request.Items)
-        {
-            var decryptedItemId = _idEncryption.TryDecrypt(i.Id);
-            if (decryptedItemId is null || decryptedItemId == Guid.Empty)
-                return this.BadRequestError(
-                    "Invalid menu item ID in reorder list.",
-                    ErrorCodes.InvalidId
-                );
-
-            Guid? decryptedParentId = null;
-            if (i.ParentMenuItemId != null)
-            {
-                decryptedParentId = _idEncryption.TryDecrypt(i.ParentMenuItemId);
-                if (decryptedParentId is null || decryptedParentId == Guid.Empty)
-                    return this.BadRequestError(
-                        "Invalid parent menu item ID in reorder list.",
-                        ErrorCodes.InvalidId
-                    );
-            }
-
-            items.Add(new ReorderItem(decryptedItemId.Value, i.Order, decryptedParentId));
-        }
-
-        var result = await _mediator.Send(new ReorderMenuItemsCommand(items));
-
-        return this.ToIdempotentOkResult(
-            result,
-            new
-            {
-                statusCode = 200,
-                message = "Menu items reordered",
-                errors = (object?)null,
-            }
+        _ = request;
+        return Task.FromResult(
+            CustomizationEndpointGone(
+                "Menu tree reordering is retired (UX-DEC-07-D). Navigation structure is governed by module menu providers."
+            )
         );
     }
 
@@ -105,105 +87,43 @@ public sealed partial class MenusController
         );
     }
 
-    // ── Menu Overrides ──────────────────────────────────────────────────
+    // ── Menu Overrides (Deferred — fail-closed under VETO-825-04 / F-SEC-003) ──
 
     /// <summary>
-    /// Saves or updates a menu override for a specific user or tenant scope (admin only).
+    /// Saves or updates a menu override (deferred and disabled under UX-DEC-07-D / VETO-825-04).
     /// </summary>
     /// <param name="request">The menu override configuration payload.</param>
-    /// <returns>A success envelope containing the encrypted override identifier.</returns>
+    /// <returns>HTTP 410 Gone because runtime menu overrides are deferred.</returns>
     [HttpPost("overrides")]
     [AdminOnly]
     [PermissionRequired("menus.customize")]
-    [ProducesResponseType(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
-    public async Task<IActionResult> SaveOverride([FromBody] SaveMenuOverrideRequest request)
+    [ProducesResponseType(StatusCodes.Status410Gone)]
+    public Task<IActionResult> SaveOverride([FromBody] SaveMenuOverrideRequest request)
     {
-        var decryptedMenuItemIdOrNull = _idEncryption.TryDecrypt(request.MenuItemId);
-        if (decryptedMenuItemIdOrNull is null || decryptedMenuItemIdOrNull == Guid.Empty)
-            return this.BadRequestError("Invalid menu item ID.", ErrorCodes.InvalidId);
-        var decryptedMenuItemId = decryptedMenuItemIdOrNull.Value;
-
-        // Handle ParentMenuItemIdOverride:
-        // - null/absent = don't override parent (keep base)
-        // - empty string "" = move to root (no parent) -> use Guid.Empty as sentinel
-        // - valid ID = reparent to that item
-        Guid? decryptedParentId;
-        if (request.ParentMenuItemIdOverride == null)
-        {
-            decryptedParentId = null; // Don't override parent
-        }
-        else if (string.IsNullOrWhiteSpace(request.ParentMenuItemIdOverride))
-        {
-            decryptedParentId = Guid.Empty; // Sentinel: move to root
-        }
-        else
-        {
-            var decryptedOverrideParentId = _idEncryption.TryDecrypt(
-                request.ParentMenuItemIdOverride
-            );
-            if (decryptedOverrideParentId is null || decryptedOverrideParentId == Guid.Empty)
-                return this.BadRequestError(
-                    "Invalid parent menu item override ID.",
-                    ErrorCodes.InvalidId
-                );
-            decryptedParentId = decryptedOverrideParentId.Value;
-        }
-
-        var result = await _mediator.Send(
-            new SaveMenuOverrideCommand(
-                decryptedMenuItemId,
-                request.Scope,
-                request.NameEnOverride,
-                request.NameArOverride,
-                request.OrderOverride,
-                decryptedParentId,
-                request.IsHidden
+        _ = request;
+        return Task.FromResult(
+            CustomizationEndpointGone(
+                "Runtime menu overrides are deferred and disabled (F-SEC-003 / VETO-825-04). Use workspace pins and start-page policies instead."
             )
         );
-
-        return this.ToIdempotentOkResult(result, id => new
-        {
-            statusCode = 200,
-            message = "Menu override saved",
-            data = new { id = _idEncryption.Encrypt(id) },
-        });
     }
 
     /// <summary>
-    /// Deletes a menu override by encrypted identifier (admin only).
+    /// Deletes a menu override (deferred and disabled under UX-DEC-07-D / VETO-825-04).
     /// </summary>
     /// <param name="id">The encrypted menu override identifier.</param>
-    /// <returns>A success envelope when the menu override is deleted.</returns>
+    /// <returns>HTTP 410 Gone because runtime menu overrides are deferred.</returns>
     [HttpDelete("overrides/{id}")]
     [AdminOnly]
     [PermissionRequired("menus.customize")]
-    [ProducesResponseType(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    public async Task<IActionResult> DeleteOverride([FromRoute] string id)
+    [ProducesResponseType(StatusCodes.Status410Gone)]
+    public Task<IActionResult> DeleteOverride([FromRoute] string id)
     {
-        if (string.IsNullOrWhiteSpace(id))
-            return this.BadRequestError("Invalid menu override ID.", ErrorCodes.InvalidId);
-
-        var decryptedId = _idEncryption.TryDecrypt(id);
-        if (decryptedId is null || decryptedId == Guid.Empty)
-            return this.BadRequestError("Invalid menu override ID.", ErrorCodes.InvalidId);
-
-        var result = await _mediator.Send(new DeleteMenuOverrideCommand(decryptedId.Value));
-
-        return this.ToIdempotentOkResult(
-            result,
-            new
-            {
-                statusCode = 200,
-                message = "Menu override deleted",
-                errors = (object?)null,
-            }
+        _ = id;
+        return Task.FromResult(
+            CustomizationEndpointGone(
+                "Runtime menu overrides are deferred and disabled (F-SEC-003 / VETO-825-04)."
+            )
         );
     }
 }
