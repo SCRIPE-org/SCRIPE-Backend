@@ -195,60 +195,54 @@ public sealed partial class CustomizationController : ControllerBase
     }
 
     /// <summary>
-    /// Updates settings for the current user's tenant.
+    /// Updates branding and customization settings for the current user's tenant.
+    /// Rejects security-policy, authentication/IdP, operational-scope, quota, and audit fields
+    /// (SCRIPE-825 / VETO-825-01): use <c>PUT /api/v1/tenant-settings/security-policy</c>
+    /// (<c>tenant_security_policy.update</c>) for security policy mutations.
     /// </summary>
-    /// <param name="request">The tenant settings update payload.</param>
-    /// <returns>No content when settings are updated.</returns>
+    /// <param name="request">The tenant branding settings update payload.</param>
+    /// <returns>No content when branding settings are updated; 403 if restricted fields are supplied.</returns>
     [HttpPut("settings")]
     [PermissionRequired("tenant_settings.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> UpdateCurrentTenantSettings(
         [FromBody] UpdateTenantSettingsRequest request
     )
     {
+        if (HasRestrictedNonBrandingField(request))
+        {
+            return this.ErrorResult(
+                Error.Forbidden(
+                    "Identity.SecurityPolicyMutationForbidden",
+                    "Security policy, authentication, operational-scope, quota, and audit settings cannot be modified through branding/customization settings. Use the dedicated security policy or tenant administration endpoints."
+                )
+            );
+        }
+
         var command = new UpdateCurrentTenantSettingsCommand(
-            request.MaxAdmins,
-            request.MaxRoles,
-            request.MaxSubTenants,
-            request.PasswordMinLength,
-            request.PasswordRequireUppercase,
-            request.PasswordRequireNumber,
-            request.PasswordRequireSpecial,
-            request.PasswordExpiryDays,
-            request.LoginLockoutThreshold,
-            request.LoginLockoutMinutes,
-            request.Require2FA,
-            request.AuditRetentionDays,
-            request.AuditEnabled,
-            request.LogoUrl,
-            request.PrimaryColor,
-            request.CompanyName,
-            request.SecondaryColor,
-            request.FaviconUrl,
-            request.LoginHeadline,
-            request.LoginSubtitle,
-            request.IdentityProviderMode,
+            LogoUrl: request.LogoUrl,
+            PrimaryColor: request.PrimaryColor,
+            CompanyName: request.CompanyName,
+            SecondaryColor: request.SecondaryColor,
+            FaviconUrl: request.FaviconUrl,
+            LoginHeadline: request.LoginHeadline,
+            LoginSubtitle: request.LoginSubtitle,
             // Customization system
-            request.LoginBrandingJson,
-            request.DashboardThemeJson,
-            request.AllowedLayoutsJson,
-            request.AllowAdminThemeOverride,
-            request.AllowedAdminSettingsJson,
-            request.DraftBrandingJson,
-            request.LoginTextOverridesJson,
-            request.CustomFeaturesJson,
-            request.SlotConfigJson,
-            request.AuthPagesBrandingJson,
-            request.DraftAuthPagesBrandingJson,
-            request.TermsOfServiceUrl,
-            request.PrivacyPolicyUrl,
-            VenueOperatorScopeMode: request.ResolveOperationalScopeMode(),
-            PasswordRequireLowercase: request.PasswordRequireLowercase,
-            PasswordHistoryCount: request.PasswordHistoryCount,
-            CheckBreachedPasswords: request.CheckBreachedPasswords,
-            AuthenticationMode: request.AuthenticationMode,
-            AllowOwnerBreakGlassLocalLogin: request.AllowOwnerBreakGlassLocalLogin,
+            LoginBrandingJson: request.LoginBrandingJson,
+            DashboardThemeJson: request.DashboardThemeJson,
+            AllowedLayoutsJson: request.AllowedLayoutsJson,
+            AllowAdminThemeOverride: request.AllowAdminThemeOverride,
+            AllowedAdminSettingsJson: request.AllowedAdminSettingsJson,
+            DraftBrandingJson: request.DraftBrandingJson,
+            LoginTextOverridesJson: request.LoginTextOverridesJson,
+            CustomFeaturesJson: request.CustomFeaturesJson,
+            SlotConfigJson: request.SlotConfigJson,
+            AuthPagesBrandingJson: request.AuthPagesBrandingJson,
+            DraftAuthPagesBrandingJson: request.DraftAuthPagesBrandingJson,
+            TermsOfServiceUrl: request.TermsOfServiceUrl,
+            PrivacyPolicyUrl: request.PrivacyPolicyUrl,
             DraftDashboardThemeJson: request.DraftDashboardThemeJson
         )
         {
@@ -260,4 +254,27 @@ public sealed partial class CustomizationController : ControllerBase
 
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
+
+    private static bool HasRestrictedNonBrandingField(UpdateTenantSettingsRequest request) =>
+        request.MaxAdmins.HasValue
+        || request.MaxRoles.HasValue
+        || request.MaxSubTenants.HasValue
+        || request.PasswordMinLength.HasValue
+        || request.PasswordRequireUppercase.HasValue
+        || request.PasswordRequireLowercase.HasValue
+        || request.PasswordRequireNumber.HasValue
+        || request.PasswordRequireSpecial.HasValue
+        || request.PasswordHistoryCount.HasValue
+        || request.CheckBreachedPasswords.HasValue
+        || request.PasswordExpiryDays.HasValue
+        || request.LoginLockoutThreshold.HasValue
+        || request.LoginLockoutMinutes.HasValue
+        || request.Require2FA.HasValue
+        || request.AuditRetentionDays.HasValue
+        || request.AuditEnabled.HasValue
+        || request.IdentityProviderMode != null
+        || request.AuthenticationMode.HasValue
+        || request.AllowOwnerBreakGlassLocalLogin.HasValue
+        || request.VenueOperatorScopeMode.HasValue
+        || request.OperationalScopeMode.HasValue;
 }
