@@ -181,4 +181,215 @@ public sealed class MenuItemSeederTests
         migratedOverride.NameEnOverride.Should().BeNull();
         migratedOverride.IsHidden.Should().BeFalse();
     }
+
+    [Fact]
+    public async Task RetireLegacyCustomizationMenuItems_ShouldSoftRetireStaleSlugsAndClearLandingTargets_Idempotently()
+    {
+        await using var context = IdentityTestDbContextFactory.Create(
+            tenantId: null,
+            databaseName: "legacy-customization-retirement-test"
+        );
+        var adminWorkspace = new Identity.Domain.Entities.Workspace
+        {
+            Id = Guid.NewGuid(),
+            Key = "admin",
+            NameEn = "Administration",
+            NameAr = "الإدارة",
+            IsActive = true,
+        };
+        await context.Workspaces.AddAsync(adminWorkspace);
+
+        var legacyItems = new[]
+        {
+            new Identity.Domain.Entities.MenuItem
+            {
+                Id = Guid.NewGuid(),
+                Slug = "menus",
+                NameEn = "Menus",
+                NameAr = "القوائم",
+                Href = "/customization/menus",
+                WorkspaceId = adminWorkspace.Id,
+                IsSystem = true,
+                IsActive = true,
+            },
+            new Identity.Domain.Entities.MenuItem
+            {
+                Id = Guid.NewGuid(),
+                Slug = "theme-management",
+                NameEn = "Themes",
+                NameAr = "السمات",
+                Href = "/customization/themes",
+                WorkspaceId = adminWorkspace.Id,
+                IsSystem = true,
+                IsActive = true,
+            },
+            new Identity.Domain.Entities.MenuItem
+            {
+                Id = Guid.NewGuid(),
+                Slug = "theme-gallery",
+                NameEn = "Theme Gallery",
+                NameAr = "معرض السمات",
+                Href = "/customization/gallery",
+                WorkspaceId = adminWorkspace.Id,
+                IsSystem = true,
+                IsActive = true,
+            },
+            new Identity.Domain.Entities.MenuItem
+            {
+                Id = Guid.NewGuid(),
+                Slug = "custom-keep",
+                NameEn = "Custom Keep",
+                NameAr = "مخصص",
+                Href = "/custom/keep",
+                WorkspaceId = adminWorkspace.Id,
+                IsSystem = false,
+                IsActive = true,
+            },
+        };
+        await context.MenuItems.AddRangeAsync(legacyItems);
+
+        var role = new Identity.Domain.Entities.Role
+        {
+            Id = Guid.NewGuid(),
+            Code = "THEME_EDITOR",
+            NameEn = "Theme Editor",
+            NameAr = "محرر السمات",
+            DefaultLandingTarget = "menu:theme-gallery",
+            IsLandingEnforced = true,
+        };
+        await context.Roles.AddAsync(role);
+        await context.SaveChangesAsync();
+
+        await MenuItemSeeder.RetireLegacyCustomizationMenuItemsAsync(
+            context,
+            Logger,
+            CancellationToken.None
+        );
+        await MenuItemSeeder.RetireLegacyCustomizationMenuItemsAsync(
+            context,
+            Logger,
+            CancellationToken.None
+        );
+
+        var persisted = await context.MenuItems.IgnoreQueryFilters().ToListAsync();
+        foreach (var slug in new[] { "menus", "theme-management", "theme-gallery" })
+        {
+            var retired = persisted.Single(m => m.Slug == slug);
+            retired.IsDeleted.Should().BeTrue();
+            retired.IsActive.Should().BeFalse();
+        }
+
+        var kept = persisted.Single(m => m.Slug == "custom-keep");
+        kept.IsDeleted.Should().BeFalse();
+        kept.IsActive.Should().BeTrue();
+
+        var updatedRole = await context
+            .Roles.IgnoreQueryFilters()
+            .SingleAsync(r => r.Id == role.Id);
+        updatedRole.DefaultLandingTarget.Should().BeNull();
+        updatedRole.IsLandingEnforced.Should().BeFalse();
+    }
+
+    private sealed class NamedFakeMenuProvider(
+        string moduleName,
+        WorkspaceDefinition workspace,
+        IReadOnlyList<MenuItemDefinition> items
+    ) : IModuleMenuProvider
+    {
+        public string ModuleName => moduleName;
+        public WorkspaceDefinition Workspace => workspace;
+
+        public IReadOnlyList<MenuItemDefinition> GetMenuItems() => items;
+    }
+
+    [Fact]
+    public async Task Sync_ShouldReassignWorkManagementMenuItemsToDecoupledWorkspace_PreservingIdsAndOverrides()
+    {
+        await using var context = IdentityTestDbContextFactory.Create(
+            tenantId: null,
+            databaseName: "work-management-workspace-move-test"
+        );
+        var hrmsWs = new WorkspaceDefinition(
+            Key: "hrms",
+            NameEn: "Staff Management",
+            NameAr: "إدارة الموارد البشرية",
+            Type: WorkspaceType.Module,
+            ContextScope: WorkspaceContextScope.TenantOnly,
+            FeatureFlag: "Hrms.Access",
+            HomeRoute: "/hrms"
+        );
+        var wmWs = new WorkspaceDefinition(
+            Key: "work-management",
+            NameEn: "Work Management",
+            NameAr: "إدارة العمل",
+            Type: WorkspaceType.Module,
+            ContextScope: WorkspaceContextScope.TenantOnly,
+            FeatureFlag: "WorkManagement.Access",
+            HomeRoute: "/work-items"
+        );
+        var groupDef = new MenuItemDefinition(
+            Slug: "work-management-group",
+            NameEn: "Work Management",
+            NameAr: "إدارة العمل",
+            FeatureFlag: "WorkManagement.Access",
+            Children:
+            [
+                new MenuItemDefinition(
+                    Slug: "work-items",
+                    NameEn: "Work Items",
+                    NameAr: "عناصر العمل",
+                    Route: "/work-items",
+                    Resource: "work-items"
+                ),
+            ]
+        );
+
+        var initialProvider = new NamedFakeMenuProvider("WorkManagement", hrmsWs, [groupDef]);
+        await WorkspaceSeeder.SyncAsync(context, [initialProvider], Logger, CancellationToken.None);
+        await MenuItemSeeder.SyncFromProvidersAsync(
+            context,
+            [initialProvider],
+            Logger,
+            CancellationToken.None
+        );
+
+        var originalItem = await context.MenuItems.SingleAsync(m => m.Slug == "work-items");
+        var tenantId = Guid.NewGuid();
+        await context.TenantMenuOverrides.AddAsync(
+            new Identity.Domain.Entities.TenantMenuOverride
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                MenuItemId = originalItem.Id,
+                Scope = Identity.Domain.Entities.MenuOverrideScope.Tenant,
+                NameEnOverride = "Tasks",
+            }
+        );
+        await context.SaveChangesAsync();
+
+        var decoupledProvider = new NamedFakeMenuProvider("WorkManagement", wmWs, [groupDef]);
+        await WorkspaceSeeder.SyncAsync(
+            context,
+            [decoupledProvider],
+            Logger,
+            CancellationToken.None
+        );
+        await MenuItemSeeder.SyncFromProvidersAsync(
+            context,
+            [decoupledProvider],
+            Logger,
+            CancellationToken.None
+        );
+
+        var movedWs = await context.Workspaces.SingleAsync(w => w.Key == "work-management");
+        var movedItem = await context.MenuItems.SingleAsync(m => m.Slug == "work-items");
+        movedItem.Id.Should().Be(originalItem.Id);
+        movedItem.WorkspaceId.Should().Be(movedWs.Id);
+
+        var preservedOverride = await context
+            .TenantMenuOverrides.IgnoreQueryFilters()
+            .SingleAsync(o => o.TenantId == tenantId);
+        preservedOverride.MenuItemId.Should().Be(originalItem.Id);
+        preservedOverride.NameEnOverride.Should().Be("Tasks");
+    }
 }

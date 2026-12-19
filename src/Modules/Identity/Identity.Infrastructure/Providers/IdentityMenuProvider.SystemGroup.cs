@@ -19,17 +19,9 @@ public sealed partial class IdentityMenuProvider
             SortOrder: 7,
             Children: new List<MenuItemDefinition>
             {
-                /*
-                new(
-                    Slug: "menus",
-                    NameEn: "Menus",
-                    NameAr: "القوائم",
-                    Route: "/customization/menus",
-                    Icon: "Menu",
-                    SortOrder: 1,
-                    Resource: "menus"
-                ),
-                */
+                // Retired customization slugs ("menus", "theme-management", "theme-gallery") are
+                // soft-retired and cleared from role landing targets by
+                // MenuItemSeeder.RetireLegacyCustomizationMenuItemsAsync (UX-DEC-07-C / UX-DEC-09).
                 new(
                     Slug: "recycle-bin",
                     NameEn: "Recycle Bin",
@@ -71,26 +63,6 @@ public sealed partial class IdentityMenuProvider
                     FeatureFlag: "Tenancy.Settings.Enabled",
                     RequiresTenantContext: true
                 ),
-                /*
-                new(
-                    Slug: "theme-management",
-                    NameEn: "Themes",
-                    NameAr: "السمات",
-                    Route: "/customization/themes",
-                    Icon: "Palette",
-                    SortOrder: 7,
-                    Resource: "themes"
-                ),
-                new(
-                    Slug: "theme-gallery",
-                    NameEn: "Theme Gallery",
-                    NameAr: "معرض السمات",
-                    Route: "/customization/gallery",
-                    Icon: "Store",
-                    SortOrder: 8,
-                    Resource: "themes"
-                ),
-                */
             }.AsReadOnly()
         );
 }

@@ -5,15 +5,13 @@ namespace Compliance.Infrastructure.Providers;
 /// <summary>
 /// Compliance module menu provider.
 ///
-/// Contributes Compliance-specific navigation groups to the "admin" workspace
-/// (same workspace as Identity and Entitlements). The WorkspaceSeeder
-/// de-duplicates by Key, so all three providers safely share WorkspaceKey = "admin".
+/// Declares the dedicated "compliance" workspace (SortOrder 6, OKLCH hue 150)
+/// for Compliance navigation groups and pages.
 ///
-/// WORKSPACE KEY: "admin"  |  SORT ORDER: 6 (after Identity groups)
+/// WORKSPACE KEY: "compliance"  |  SORT ORDER: 6
 ///
 /// SLUG CANON: Slugs here are the stable natural keys used for smart-sync.
-/// They MUST match the slugs in MenuItemSeeder.SeedIfEmptyAsync (the fallback)
-/// so that the upsert is idempotent regardless of which path runs.
+/// They remain stable across startups so MenuItemSeeder upserts are idempotent.
 ///
 /// KEY NOTE: The slug for data inventory is "compliance-inventory" (NOT
 /// "compliance-data-inventory") to match the original seeder. The Route is

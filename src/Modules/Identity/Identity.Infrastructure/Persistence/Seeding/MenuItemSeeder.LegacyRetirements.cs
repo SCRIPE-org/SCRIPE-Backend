@@ -240,4 +240,54 @@ public static partial class MenuItemSeeder
         await MigrateRetiredLandingTargetsAsync(context, "my-subscription", null, logger, ct);
         await MigrateRetiredLandingTargetsAsync(context, "my-plan", null, logger, ct);
     }
+
+    /// <summary>
+    /// Safely retires removed legacy customization menu items (<c>menus</c>, <c>theme-management</c>,
+    /// and <c>theme-gallery</c>) and clears any persisted role landing targets referencing their slugs
+    /// (UX-DEC-07-C / UX-DEC-09).
+    /// </summary>
+    /// <param name="context">The Identity database context.</param>
+    /// <param name="logger">The logger instance.</param>
+    /// <param name="ct">A cancellation token.</param>
+    /// <returns>A task representing the asynchronous retirement operation.</returns>
+    public static async Task RetireLegacyCustomizationMenuItemsAsync(
+        IdentityDbContext context,
+        ILogger logger,
+        CancellationToken ct = default
+    )
+    {
+        var retiredSlugs = new[] { "menus", "theme-management", "theme-gallery" };
+
+        var legacyItems = await context
+            .MenuItems.IgnoreQueryFilters()
+            .Where(m =>
+                m.IsSystem
+                && !m.IsDeleted
+                && (retiredSlugs.Contains(m.Slug) || retiredSlugs.Contains(m.Slug.ToLower()))
+            )
+            .ToListAsync(ct);
+
+        if (legacyItems.Count > 0)
+        {
+            var now = DateTime.UtcNow;
+            foreach (var item in legacyItems)
+            {
+                item.IsDeleted = true;
+                item.IsActive = false;
+                item.DeletedAt = now;
+                item.ModifiedAt = now;
+            }
+
+            await context.SaveChangesAsync(ct);
+            logger.LogInformation(
+                "Customization menu reconciliation complete: retired {Count} legacy menu items.",
+                legacyItems.Count
+            );
+        }
+
+        foreach (var slug in retiredSlugs)
+        {
+            await MigrateRetiredLandingTargetsAsync(context, slug, null, logger, ct);
+        }
+    }
 }

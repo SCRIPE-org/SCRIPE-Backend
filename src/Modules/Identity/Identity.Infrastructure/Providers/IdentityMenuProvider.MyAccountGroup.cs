@@ -17,16 +17,10 @@ public sealed partial class IdentityMenuProvider
             NameAr: "حسابي",
             Icon: "Wallet",
             SortOrder: 8,
-            // No RequiresTenantContext here (deliberately, not an oversight): every
-            // admin -- tenant or platform, no tenant context or drilled-in -- has their
-            // own profile/sessions/notifications to manage. The 8 genuinely tenant-only
-            // billing self-service children below (my-stripe-account, tenant-plans, etc.)
-            // are each individually flagged RequiresTenantContext, so removing it from
-            // this group header only changes visibility for profile/my-sessions/
-            // notifications, which had no flag of their own and relied entirely on the
-            // parent's (until now, this made them wrongly invisible to a SuperAdmin
-            // with no tenant context, AND created a menu-tree-vs-route-list divergence
-            // since the flat route handler doesn't cascade a parent's flag to children).
+            // No RequiresTenantContext on the group header; each of the 8 tenant-scoped
+            // self-service billing, branding, and domain children below explicitly sets
+            // RequiresTenantContext: true so MenuAccessEvaluator cascades accurately.
+            // Personal profile/sessions/notifications live under /account/* (outside this group).
             Children: new List<MenuItemDefinition>
             {
                 new(
