@@ -5,8 +5,8 @@ namespace Marketplace.Infrastructure.Providers;
 /// <summary>
 /// Marketplace module menu provider.
 ///
-/// Declares an isolated "admin" workspace. The workspace is dedicated to
-/// marketplace-related navigation and appears as its own icon in the primary rail.
+/// Declares the dedicated "marketplace" workspace (SortOrder 10, OKLCH hue 220).
+/// Appears as its own entry in the primary navigation rail.
 ///
 /// CONTEXT GATING:
 /// The Marketplace serves both platform admins and tenant admins (vendors), so menu
