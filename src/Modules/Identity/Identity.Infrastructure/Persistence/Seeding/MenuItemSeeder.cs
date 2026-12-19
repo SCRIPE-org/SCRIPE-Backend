@@ -91,7 +91,12 @@ public static partial class MenuItemSeeder
             ct
         );
 
-        if (counter.Inserted > 0 || counter.Updated > 0 || counter.Renamed > 0 || counter.Retired > 0)
+        if (
+            counter.Inserted > 0
+            || counter.Updated > 0
+            || counter.Renamed > 0
+            || counter.Retired > 0
+        )
         {
             await context.SaveChangesAsync(ct);
             logger.LogInformation(
@@ -118,6 +123,9 @@ public static partial class MenuItemSeeder
 
         // Targeted migration: retire legacy my-subscription / my-plan items and migrate role landing targets
         await RetireLegacyMyAccountMenuItemsAsync(context, logger, ct);
+
+        // Targeted migration: retire removed legacy customization items (menus, theme-management, theme-gallery)
+        await RetireLegacyCustomizationMenuItemsAsync(context, logger, ct);
     }
 
     /// <summary>
