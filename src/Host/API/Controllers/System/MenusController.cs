@@ -64,157 +64,57 @@ public sealed partial class MenusController : ControllerBase
     }
 
     /// <summary>
-    /// Creates a new menu item (admin only).
+    /// Creates a new menu item (retired under UX-DEC-07-D / VETO-825-04).
     /// </summary>
-    /// <param name="request">The menu item creation payload.</param>
-    /// <returns>The created menu item identifier wrapped in the standard API envelope.</returns>
+    /// <returns>HTTP 410 Gone because menu tree customization is retired.</returns>
     [HttpPost]
     [AdminOnly]
     [PermissionRequired("menus.create")]
-    [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public async Task<IActionResult> Create([FromBody] CreateMenuItemRequest request)
+    [ProducesResponseType(StatusCodes.Status410Gone)]
+    public Task<IActionResult> Create()
     {
-        Guid? parentId = null;
-        if (request.ParentMenuItemId != null)
-        {
-            parentId = _idEncryption.TryDecrypt(request.ParentMenuItemId);
-            if (parentId is null || parentId == Guid.Empty)
-                return this.BadRequestError("Invalid parent menu item ID.", ErrorCodes.InvalidId);
-        }
-
-        Guid? workspaceId = null;
-        if (request.WorkspaceId != null)
-        {
-            workspaceId = _idEncryption.TryDecrypt(request.WorkspaceId);
-            if (workspaceId is null || workspaceId == Guid.Empty)
-                return this.BadRequestError("Invalid workspace ID.", ErrorCodes.InvalidId);
-        }
-
-        var command = new CreateMenuItemCommand(
-            request.Slug,
-            request.NameEn,
-            request.NameAr,
-            request.Href,
-            request.Icon,
-            request.Order,
-            parentId,
-            request.Resource,
-            request.TenantScopeJson,
-            request.FeatureFlag,
-            workspaceId,
-            request.RequiresTenantContext
-        );
-
-        var result = await _mediator.Send(command);
-
-        return this.ToIdempotentCreatedAtActionResult(
-            result,
-            nameof(GetAuthorizedNavigation),
-            id => new { id = _idEncryption.Encrypt(id) },
-            id => new
-            {
-                statusCode = 201,
-                message = "Menu item created",
-                data = new { id = _idEncryption.Encrypt(id) },
-                errors = (object?)null,
-            }
+        return Task.FromResult(
+            CustomizationEndpointGone(
+                "Menu item creation is retired (UX-DEC-07-D). Navigation items are governed by module menu providers."
+            )
         );
     }
 
     /// <summary>
-    /// Updates an existing menu item by encrypted identifier (admin only).
+    /// Updates an existing menu item (retired under UX-DEC-07-D / VETO-825-04).
     /// </summary>
     /// <param name="id">The encrypted menu item identifier.</param>
-    /// <param name="request">The menu item update payload.</param>
-    /// <returns>A success envelope when the menu item is updated.</returns>
+    /// <returns>HTTP 410 Gone because menu tree customization is retired.</returns>
     [HttpPut("{id}")]
     [AdminOnly]
     [PermissionRequired("menus.update")]
-    [ProducesResponseType(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public async Task<IActionResult> Update(string id, [FromBody] UpdateMenuItemRequest request)
+    [ProducesResponseType(StatusCodes.Status410Gone)]
+    public Task<IActionResult> Update(string id)
     {
-        var decryptedIdOrNull = _idEncryption.TryDecrypt(id);
-        if (decryptedIdOrNull is null || decryptedIdOrNull == Guid.Empty)
-            return this.BadRequestError("Invalid menu item ID.", ErrorCodes.InvalidId);
-        var decryptedId = decryptedIdOrNull.Value;
-
-        Guid? parentId = null;
-        if (request.ParentMenuItemId != null)
-        {
-            parentId = _idEncryption.TryDecrypt(request.ParentMenuItemId);
-            if (parentId is null || parentId == Guid.Empty)
-                return this.BadRequestError("Invalid parent menu item ID.", ErrorCodes.InvalidId);
-        }
-
-        Guid? workspaceId = null;
-        if (request.WorkspaceId != null)
-        {
-            workspaceId = _idEncryption.TryDecrypt(request.WorkspaceId);
-            if (workspaceId is null || workspaceId == Guid.Empty)
-                return this.BadRequestError("Invalid workspace ID.", ErrorCodes.InvalidId);
-        }
-
-        var command = new UpdateMenuItemCommand(
-            decryptedId,
-            request.Slug,
-            request.NameEn,
-            request.NameAr,
-            request.Href,
-            request.Icon,
-            request.Order,
-            parentId,
-            request.Resource,
-            request.TenantScopeJson,
-            request.FeatureFlag,
-            request.IsActive,
-            workspaceId,
-            request.RequiresTenantContext
-        );
-
-        var result = await _mediator.Send(command);
-
-        return this.ToIdempotentOkResult(
-            result,
-            new
-            {
-                statusCode = 200,
-                message = "Menu item updated",
-                errors = (object?)null,
-            }
+        _ = id;
+        return Task.FromResult(
+            CustomizationEndpointGone(
+                "Menu item editing is retired (UX-DEC-07-D). Navigation items are governed by module menu providers."
+            )
         );
     }
 
     /// <summary>
-    /// Soft-deletes a menu item by encrypted identifier (admin only).
+    /// Soft-deletes a menu item (retired under UX-DEC-07-D / VETO-825-04).
     /// </summary>
     /// <param name="id">The encrypted menu item identifier.</param>
-    /// <returns>A success envelope when the menu item is deleted.</returns>
+    /// <returns>HTTP 410 Gone because menu tree customization is retired.</returns>
     [HttpDelete("{id}")]
     [AdminOnly]
     [PermissionRequired("menus.delete")]
-    [ProducesResponseType(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> Delete(string id)
+    [ProducesResponseType(StatusCodes.Status410Gone)]
+    public Task<IActionResult> Delete(string id)
     {
-        var decryptedId = _idEncryption.TryDecrypt(id);
-        if (decryptedId is null || decryptedId == Guid.Empty)
-            return this.BadRequestError("Invalid menu item ID.", ErrorCodes.InvalidId);
-        var result = await _mediator.Send(new DeleteMenuItemCommand(decryptedId.Value));
-
-        return this.ToIdempotentOkResult(
-            result,
-            new
-            {
-                statusCode = 200,
-                message = "Menu item deleted",
-                errors = (object?)null,
-            }
+        _ = id;
+        return Task.FromResult(
+            CustomizationEndpointGone(
+                "Menu item deletion is retired (UX-DEC-07-D). Navigation items are governed by module menu providers."
+            )
         );
     }
 }

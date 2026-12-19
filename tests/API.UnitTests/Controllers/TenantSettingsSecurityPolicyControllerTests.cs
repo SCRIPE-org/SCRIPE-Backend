@@ -174,38 +174,25 @@ public sealed class TenantSettingsSecurityPolicyControllerTests
     }
 
     [Fact]
-    public async Task MenusController_DeleteOverride_Returns400OnInvalidOrEmptyId_AndDispatchesDecryptedGuid()
+    public async Task MenusController_DeleteOverride_Returns410Gone_AndDoesNotDispatch()
     {
-        var expectedId = Guid.NewGuid();
-        DeleteMenuOverrideCommand? captured = null;
         var mediator = Substitute.For<ISender>();
-        mediator
-            .Send(Arg.Any<DeleteMenuOverrideCommand>(), Arg.Any<CancellationToken>())
-            .Returns(ci =>
-            {
-                captured = ci.Arg<DeleteMenuOverrideCommand>();
-                return Result.Success();
-            });
         var idEncryption = Substitute.For<IIdEncryptionService>();
-        idEncryption.TryDecrypt("enc-override-id").Returns(expectedId);
-        idEncryption.TryDecrypt("bad-token").Returns((Guid?)null);
-
         var controller = new MenusController(mediator, idEncryption)
         {
             ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() },
         };
 
         var emptyRes = await controller.DeleteOverride("");
-        emptyRes.Should().BeOfType<BadRequestObjectResult>();
-        var invalidRes = await controller.DeleteOverride("bad-token");
-        invalidRes.Should().BeOfType<BadRequestObjectResult>();
+        emptyRes.Should().BeOfType<ObjectResult>();
+        ((ObjectResult)emptyRes).StatusCode.Should().Be(StatusCodes.Status410Gone);
+
+        var okRes = await controller.DeleteOverride("enc-override-id");
+        okRes.Should().BeOfType<ObjectResult>();
+        ((ObjectResult)okRes).StatusCode.Should().Be(StatusCodes.Status410Gone);
+
         await mediator
             .DidNotReceive()
             .Send(Arg.Any<DeleteMenuOverrideCommand>(), Arg.Any<CancellationToken>());
-
-        var okRes = await controller.DeleteOverride("enc-override-id");
-        okRes.Should().BeOfType<OkObjectResult>();
-        captured.Should().NotBeNull();
-        captured!.Id.Should().Be(expectedId);
     }
 }

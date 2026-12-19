@@ -63,24 +63,11 @@ internal static partial class MenuAccessEvaluationLoader
                 ct
             );
 
-        Dictionary<Guid, TenantMenuOverride> overridesByMenuItemId;
-        if (adminId.HasValue && overrideRepository is not null)
-        {
-            var overrides = (
-                await overrideRepository.GetResolvedOverridesAsync(
-                    adminId.Value,
-                    effectiveTenantId,
-                    ct
-                )
-            ) ?? [];
-            overridesByMenuItemId = MenuOverrideResolutionHelper.ResolveEffectiveByMenuItem(
-                overrides
-            );
-        }
-        else
-        {
-            overridesByMenuItemId = new Dictionary<Guid, TenantMenuOverride>();
-        }
+        // Deferred runtime menu overrides (VETO-825-04 / F-SEC-003): do not read or apply
+        // persisted TenantMenuOverride rows (including legacy unscoped TenantId = NULL rows)
+        // because override mutation/delete endpoints are disabled with 410 Gone.
+        _ = overrideRepository;
+        var overridesByMenuItemId = new Dictionary<Guid, TenantMenuOverride>();
 
         var context = new MenuAccessEvaluationContext(
             AdminId: adminId,
