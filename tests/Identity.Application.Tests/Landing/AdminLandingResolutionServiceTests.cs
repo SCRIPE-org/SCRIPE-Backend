@@ -1989,7 +1989,49 @@ public sealed class AdminLandingResolutionServiceTests
         );
         var eval = await evalService.EvaluateForCurrentUserAsync(CancellationToken.None);
 
-        var crmEval = eval.Workspaces.Single(w => w.Workspace.Key == "crm");
+        // Deferred TenantMenuOverride rows are ignored by runtime evaluation (VETO-825-04).
+        await _overrides
+            .DidNotReceive()
+            .GetResolvedOverridesAsync(
+                Arg.Any<Guid?>(),
+                Arg.Any<Guid?>(),
+                Arg.Any<CancellationToken>()
+            );
+        var crmRuntimeEval = eval.Workspaces.Single(w => w.Workspace.Key == "crm");
+        AdminLandingResolutionService
+            .ComputeEffectiveHomeRoute(crmRuntimeEval, hasTenantContext: true)
+            .Should()
+            .Be("/crm");
+
+        // Pure MenuAccessEvaluator seam still honors directly supplied overrides.
+        var directEval = await new MenuAccessEvaluator().EvaluateAsync(
+            new MenuAccessEvaluationContext(
+                AdminId: currentUser.Id!.Value,
+                EffectiveTenantId: tenantId,
+                ClaimTenantId: tenantId,
+                IsSuperAdmin: false,
+                IsSystemProtectedAdmin: false,
+                EnabledWorkspaces: [crmWs],
+                ActiveMenuItems: [overviewItem, dealsItem],
+                AdminPermissions: new HashSet<string>(
+                    ["crm.overview.view", "crm.deals.view"],
+                    StringComparer.OrdinalIgnoreCase
+                ),
+                PlatformOnlyPermissions: new HashSet<string>(StringComparer.OrdinalIgnoreCase),
+                ExplicitlyHiddenByRole: new HashSet<Guid>(),
+                OverridesByMenuItemId: new Dictionary<
+                    Guid,
+                    global::Identity.Domain.Entities.TenantMenuOverride
+                >
+                {
+                    [overviewItem.Id] = hideOverview,
+                },
+                FeatureChecker: _features
+            ),
+            CancellationToken.None
+        );
+
+        var crmEval = directEval.Workspaces.Single(w => w.Workspace.Key == "crm");
         var effectiveHome = AdminLandingResolutionService.ComputeEffectiveHomeRoute(
             crmEval,
             hasTenantContext: true
@@ -2424,11 +2466,21 @@ public sealed class AdminLandingResolutionServiceTests
         overviewTarget.Slug.Should().Be("overview");
         overviewTarget.WorkspaceKey.Should().Be("admin");
 
+        // Deferred TenantMenuOverride rows are ignored on live read (VETO-825-04);
+        // canonical provider labels and breadcrumbs are returned with zero override repo calls.
+        await _overrides
+            .DidNotReceive()
+            .GetResolvedOverridesAsync(
+                Arg.Any<Guid?>(),
+                Arg.Any<Guid?>(),
+                Arg.Any<CancellationToken>()
+            );
+
         var leadsTarget = result.Value.Items.Single(i => i.Route == "/crm/leads");
-        leadsTarget.NameEn.Should().Be("Prospects");
-        leadsTarget.NameAr.Should().Be("الفرص");
-        leadsTarget.BreadcrumbEn.Should().BeEquivalentTo(["Revenue Pipeline"]);
-        leadsTarget.BreadcrumbAr.Should().BeEquivalentTo(["خط الإيرادات"]);
+        leadsTarget.NameEn.Should().Be("Leads");
+        leadsTarget.NameAr.Should().Be("العملاء");
+        leadsTarget.BreadcrumbEn.Should().BeEquivalentTo(["Sales Group"]);
+        leadsTarget.BreadcrumbAr.Should().BeEquivalentTo(["مجموعة المبيعات"]);
     }
 
     [Fact]
@@ -2680,17 +2732,28 @@ public sealed class AdminLandingResolutionServiceTests
         );
         var eval = await evalService.EvaluateForCurrentUserAsync(CancellationToken.None);
 
-        var crmEval = eval.Workspaces.Single(w => w.Workspace.Key == "crm");
-        crmEval.AccessibleVisibleItemCount.Should().Be(2);
-        eval.WorkspaceRouteMap["crm"].Should().NotContain("#");
-        eval.WorkspaceRouteMap["crm"].Should().ContainInOrder("/crm/deals", "/crm/leads");
+        // Deferred TenantMenuOverride rows are ignored on live read (VETO-825-04);
+        // runtime evaluation and catalog follow canonical tree order (salesGroup=10, opsGroup=50).
+        await _overrides
+            .DidNotReceive()
+            .GetResolvedOverridesAsync(
+                Arg.Any<Guid?>(),
+                Arg.Any<Guid?>(),
+                Arg.Any<CancellationToken>()
+            );
 
-        var effectiveHome = AdminLandingResolutionService.ComputeEffectiveHomeRoute(
-            crmEval,
-            hasTenantContext: true,
-            overrides: eval.OverridesByMenuItemId
-        );
-        effectiveHome.Should().Be("/crm/deals");
+        var crmRuntimeEval = eval.Workspaces.Single(w => w.Workspace.Key == "crm");
+        crmRuntimeEval.AccessibleVisibleItemCount.Should().Be(2);
+        eval.WorkspaceRouteMap["crm"].Should().NotContain("#");
+        eval.WorkspaceRouteMap["crm"].Should().ContainInOrder("/crm/leads", "/crm/deals");
+        AdminLandingResolutionService
+            .ComputeEffectiveHomeRoute(
+                crmRuntimeEval,
+                hasTenantContext: true,
+                overrides: eval.OverridesByMenuItemId
+            )
+            .Should()
+            .Be("/crm/leads");
 
         var catalogHandler = new GetLandingTargetsQueryHandler(evalService, currentUser);
         var catalog = await catalogHandler.Handle(
@@ -2701,11 +2764,68 @@ public sealed class AdminLandingResolutionServiceTests
         catalog
             .Value.Workspaces.Single(w => w.WorkspaceKey == "crm")
             .EffectiveHomeRoute.Should()
-            .Be("/crm/deals");
+            .Be("/crm/leads");
         catalog
             .Value.Items.Select(i => i.Route)
             .Should()
-            .ContainInOrder("/crm/deals", "/crm/leads");
+            .ContainInOrder("/crm/leads", "/crm/deals");
+
+        // Pure MenuAccessEvaluator seam still follows directly supplied order/parent overrides.
+        var directOverrides = new Dictionary<
+            Guid,
+            global::Identity.Domain.Entities.TenantMenuOverride
+        >
+        {
+            [opsGroup.Id] = new global::Identity.Domain.Entities.TenantMenuOverride
+            {
+                Id = Guid.NewGuid(),
+                MenuItemId = opsGroup.Id,
+                TenantId = tenantId,
+                Scope = global::Identity.Domain.Entities.MenuOverrideScope.Tenant,
+                OrderOverride = 1,
+            },
+            [leadsLeaf.Id] = new global::Identity.Domain.Entities.TenantMenuOverride
+            {
+                Id = Guid.NewGuid(),
+                MenuItemId = leadsLeaf.Id,
+                TenantId = tenantId,
+                Scope = global::Identity.Domain.Entities.MenuOverrideScope.Tenant,
+                ParentMenuItemIdOverride = opsGroup.Id,
+                OrderOverride = 99,
+            },
+        };
+        var directEval = await new MenuAccessEvaluator().EvaluateAsync(
+            new MenuAccessEvaluationContext(
+                AdminId: currentUser.Id!.Value,
+                EffectiveTenantId: tenantId,
+                ClaimTenantId: tenantId,
+                IsSuperAdmin: false,
+                IsSystemProtectedAdmin: false,
+                EnabledWorkspaces: [crmWs],
+                ActiveMenuItems: [leadsLeaf, dealsLeaf, placeholderHashItem, salesGroup, opsGroup],
+                AdminPermissions: new HashSet<string>(
+                    ["crm.leads.view", "crm.deals.view"],
+                    StringComparer.OrdinalIgnoreCase
+                ),
+                PlatformOnlyPermissions: new HashSet<string>(StringComparer.OrdinalIgnoreCase),
+                ExplicitlyHiddenByRole: new HashSet<Guid>(),
+                OverridesByMenuItemId: directOverrides,
+                FeatureChecker: _features
+            ),
+            CancellationToken.None
+        );
+        var crmEval = directEval.Workspaces.Single(w => w.Workspace.Key == "crm");
+        crmEval.AccessibleVisibleItemCount.Should().Be(2);
+        directEval.WorkspaceRouteMap["crm"].Should().NotContain("#");
+        directEval.WorkspaceRouteMap["crm"].Should().ContainInOrder("/crm/deals", "/crm/leads");
+        AdminLandingResolutionService
+            .ComputeEffectiveHomeRoute(
+                crmEval,
+                hasTenantContext: true,
+                overrides: directEval.OverridesByMenuItemId
+            )
+            .Should()
+            .Be("/crm/deals");
     }
 
     [Fact]
