@@ -139,20 +139,9 @@ public sealed class PublishTenantBrandingCommandHandler
                 return draftAuthErr;
             settings.DraftAuthPagesBrandingJson = null;
         }
-        // Dashboard theme: draft → live (Gap #5 — draft/live separation)
-        if (settings.DraftDashboardThemeJson != null)
-        {
-            if (
-                Validation.BrandingJsonSanitizer.ValidateAndApplyThemeJson(
-                    settings.DraftDashboardThemeJson,
-                    nameof(settings.DraftDashboardThemeJson),
-                    v => settings.DashboardThemeJson = v
-                ) is
-                { } draftThemeErr
-            )
-                return draftThemeErr;
-            settings.DraftDashboardThemeJson = null;
-        }
+        // Clear stale legacy DraftDashboardThemeJson without overwriting live DashboardThemeJson
+        // (tenant display prefs still read/write DashboardThemeJson — SCRIPE-825).
+        settings.DraftDashboardThemeJson = null;
         settings.SettingsVersion++;
 
         // Write audit log entry (append-only)
@@ -233,20 +222,8 @@ public sealed class PublishTenantBrandingCommandHandler
         )
             return sysBrandingErr;
         sys.DraftBrandingJson = null;
-        // Dashboard theme: draft → live (Gap #5)
-        if (sys.DraftDashboardThemeJson != null)
-        {
-            if (
-                Validation.BrandingJsonSanitizer.ValidateAndApplyThemeJson(
-                    sys.DraftDashboardThemeJson,
-                    nameof(sys.DraftDashboardThemeJson),
-                    v => sys.DashboardThemeJson = v
-                ) is
-                { } sysThemeErr
-            )
-                return sysThemeErr;
-            sys.DraftDashboardThemeJson = null;
-        }
+        // Clear stale legacy DraftDashboardThemeJson without overwriting live system DashboardThemeJson (SCRIPE-825).
+        sys.DraftDashboardThemeJson = null;
         sys.SettingsVersion++;
 
         // Write audit log entry (system-level → TenantId is null)

@@ -26,7 +26,7 @@ public sealed partial class PermissionCatalogTenantScopingTests
         var recycleBin = items.Single(i => i.Slug == "recycle-bin");
         var idProviders = items.Single(i => i.Slug == "identity-providers");
         var oauthApps = items.Single(i => i.Slug == "oauth-apps");
-        var customizer = items.Single(i => i.Slug == "customizer-studio");
+        items.Should().NotContain(i => i.Slug == "customizer-studio");
 
         audit.Route.Should().Be("/audit");
         audit.Resource.Should().Be("audit");
@@ -47,7 +47,6 @@ public sealed partial class PermissionCatalogTenantScopingTests
         recycleBin.FeatureFlag.Should().Be("Identity.RecycleBin.Enabled");
         idProviders.FeatureFlag.Should().Be("Identity.IdentityProviders.Enabled");
         oauthApps.FeatureFlag.Should().Be("Identity.OAuthApps.Enabled");
-        customizer.FeatureFlag.Should().Be("Tenancy.Settings.Enabled");
 
         items
             .Single(i => i.Slug == "my-stripe-account")
@@ -95,7 +94,6 @@ public sealed partial class PermissionCatalogTenantScopingTests
             recycleBin,
             idProviders,
             oauthApps,
-            customizer,
         }
             .Select(def => new MenuItem
             {
@@ -156,7 +154,6 @@ public sealed partial class PermissionCatalogTenantScopingTests
             .BeEquivalentTo([
                 "/analytics",
                 "/audit",
-                "/customizer",
                 "/entitlements/payouts",
                 "/recycle-bin",
                 "/security",

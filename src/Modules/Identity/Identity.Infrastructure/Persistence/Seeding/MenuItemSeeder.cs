@@ -82,6 +82,21 @@ public static partial class MenuItemSeeder
             );
         }
 
+        if (counter.Inserted > 0 || counter.Updated > 0 || counter.Renamed > 0)
+        {
+            await context.SaveChangesAsync(ct);
+        }
+
+        // Run targeted retirement migrations BEFORE generic orphan reconciliation so retired
+        // system items cycle-safely reparent surviving custom children and preserve active
+        // custom menu items that reuse a retired slug even when pruneOrphans is enabled.
+        await MigrateLegacyDashboardMenuItemAsync(context, logger, ct);
+        await RetireLegacyPartyKernelMenuItemsAsync(context, logger, ct);
+        await RetireLegacyVenueMenuItemsAsync(context, logger, ct);
+        await RetireLegacyMyAccountMenuItemsAsync(context, logger, ct);
+        await RetireLegacyCustomizationMenuItemsAsync(context, logger, ct);
+        await RetireLegacyMediaPlaceholderMenuItemsAsync(context, logger, ct);
+
         counter.Retired += await ReconcileOrphanMenuItemsAsync(
             context,
             existingMenuItems,
@@ -91,6 +106,11 @@ public static partial class MenuItemSeeder
             ct
         );
 
+        if (counter.Retired > 0)
+        {
+            await context.SaveChangesAsync(ct);
+        }
+
         if (
             counter.Inserted > 0
             || counter.Updated > 0
@@ -98,7 +118,6 @@ public static partial class MenuItemSeeder
             || counter.Retired > 0
         )
         {
-            await context.SaveChangesAsync(ct);
             logger.LogInformation(
                 "Menu sync complete: {Inserted} inserted, {Updated} updated, {Renamed} renamed, {Retired} retired",
                 counter.Inserted,
@@ -111,24 +130,6 @@ public static partial class MenuItemSeeder
         {
             logger.LogDebug("Menu sync: all items up-to-date");
         }
-
-        // Targeted migration: safely retire legacy "dashboard" in admin workspace
-        await MigrateLegacyDashboardMenuItemAsync(context, logger, ct);
-
-        // Targeted migration: safely retire legacy raw join-table items in party-kernel workspace
-        await RetireLegacyPartyKernelMenuItemsAsync(context, logger, ct);
-
-        // Targeted migration: safely retire legacy venue menu items in venue workspace (Phase 2)
-        await RetireLegacyVenueMenuItemsAsync(context, logger, ct);
-
-        // Targeted migration: retire legacy my-subscription / my-plan items and migrate role landing targets
-        await RetireLegacyMyAccountMenuItemsAsync(context, logger, ct);
-
-        // Targeted migration: retire removed legacy customization items (menus, theme-management, theme-gallery)
-        await RetireLegacyCustomizationMenuItemsAsync(context, logger, ct);
-
-        // Targeted migration: retire deferred /media placeholder items while preserving backend media services
-        await RetireLegacyMediaPlaceholderMenuItemsAsync(context, logger, ct);
     }
 
     /// <summary>

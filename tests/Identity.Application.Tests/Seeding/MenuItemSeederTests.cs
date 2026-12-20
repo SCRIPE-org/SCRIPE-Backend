@@ -237,6 +237,17 @@ public sealed class MenuItemSeederTests
             new Identity.Domain.Entities.MenuItem
             {
                 Id = Guid.NewGuid(),
+                Slug = "customizer-studio",
+                NameEn = "Customizer Studio",
+                NameAr = "استوديو التخصيص",
+                Href = "/customizer",
+                WorkspaceId = adminWorkspace.Id,
+                IsSystem = true,
+                IsActive = true,
+            },
+            new Identity.Domain.Entities.MenuItem
+            {
+                Id = Guid.NewGuid(),
                 Slug = "custom-keep",
                 NameEn = "Custom Keep",
                 NameAr = "مخصص",
@@ -257,7 +268,16 @@ public sealed class MenuItemSeederTests
             DefaultLandingTarget = "menu:theme-gallery",
             IsLandingEnforced = true,
         };
-        await context.Roles.AddAsync(role);
+        var studioRole = new Identity.Domain.Entities.Role
+        {
+            Id = Guid.NewGuid(),
+            Code = "STUDIO_EDITOR",
+            NameEn = "Studio Editor",
+            NameAr = "محرر الاستوديو",
+            DefaultLandingTarget = "menu:customizer-studio",
+            IsLandingEnforced = true,
+        };
+        await context.Roles.AddRangeAsync(role, studioRole);
         await context.SaveChangesAsync();
 
         await MenuItemSeeder.RetireLegacyCustomizationMenuItemsAsync(
@@ -272,7 +292,9 @@ public sealed class MenuItemSeederTests
         );
 
         var persisted = await context.MenuItems.IgnoreQueryFilters().ToListAsync();
-        foreach (var slug in new[] { "menus", "theme-management", "theme-gallery" })
+        foreach (
+            var slug in new[] { "menus", "theme-management", "theme-gallery", "customizer-studio" }
+        )
         {
             var retired = persisted.Single(m => m.Slug == slug);
             retired.IsDeleted.Should().BeTrue();
@@ -288,6 +310,12 @@ public sealed class MenuItemSeederTests
             .SingleAsync(r => r.Id == role.Id);
         updatedRole.DefaultLandingTarget.Should().BeNull();
         updatedRole.IsLandingEnforced.Should().BeFalse();
+
+        var updatedStudioRole = await context
+            .Roles.IgnoreQueryFilters()
+            .SingleAsync(r => r.Id == studioRole.Id);
+        updatedStudioRole.DefaultLandingTarget.Should().BeNull();
+        updatedStudioRole.IsLandingEnforced.Should().BeFalse();
     }
 
     private sealed class NamedFakeMenuProvider(
@@ -622,5 +650,134 @@ public sealed class MenuItemSeederTests
             .SingleAsync(r => r.Id == roleOnRetiredGroup.Id);
         clearedRole.DefaultLandingTarget.Should().BeNull();
         clearedRole.IsLandingEnforced.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task SyncFromProviders_WithPruneOrphans_ShouldReparentCustomChildrenOfCustomizerStudio_AndPreserveLiveCustomSlugLandingTargets()
+    {
+        await using var context = IdentityTestDbContextFactory.Create(
+            tenantId: null,
+            databaseName: "sync-prune-customizer-studio-test"
+        );
+        var adminWorkspace = new Identity.Domain.Entities.Workspace
+        {
+            Id = Guid.NewGuid(),
+            Key = "admin",
+            NameEn = "Administration",
+            NameAr = "الإدارة",
+            IsActive = true,
+        };
+        await context.Workspaces.AddAsync(adminWorkspace);
+
+        var systemGroup = new Identity.Domain.Entities.MenuItem
+        {
+            Id = Guid.NewGuid(),
+            Slug = "system-group",
+            NameEn = "System Settings",
+            NameAr = "إعدادات النظام",
+            WorkspaceId = adminWorkspace.Id,
+            IsSystem = true,
+            IsActive = true,
+        };
+        var legacyCustomizerStudio = new Identity.Domain.Entities.MenuItem
+        {
+            Id = Guid.NewGuid(),
+            Slug = "customizer-studio",
+            NameEn = "Customizer Studio",
+            NameAr = "استوديو التخصيص",
+            Href = "/customizer",
+            ParentMenuItemId = systemGroup.Id,
+            WorkspaceId = adminWorkspace.Id,
+            Resource = "tenant_settings",
+            FeatureFlag = "Tenancy.Settings.Enabled",
+            RequiresTenantContext = true,
+            IsSystem = true,
+            IsActive = true,
+        };
+        var customChildUnderStudio = new Identity.Domain.Entities.MenuItem
+        {
+            Id = Guid.NewGuid(),
+            Slug = "club-brand-guidelines",
+            NameEn = "Brand Guidelines",
+            NameAr = "إرشادات العلامة التجارية",
+            Href = "/custom/brand-guidelines",
+            ParentMenuItemId = legacyCustomizerStudio.Id,
+            WorkspaceId = adminWorkspace.Id,
+            IsSystem = false,
+            IsActive = true,
+        };
+        var liveCustomThemeGallery = new Identity.Domain.Entities.MenuItem
+        {
+            Id = Guid.NewGuid(),
+            Slug = "theme-gallery",
+            NameEn = "Custom Theme Showcase",
+            NameAr = "معرض مخصص",
+            Href = "/custom/theme-showcase",
+            ParentMenuItemId = systemGroup.Id,
+            WorkspaceId = adminWorkspace.Id,
+            IsSystem = false,
+            IsActive = true,
+        };
+
+        var studioRole = new Identity.Domain.Entities.Role
+        {
+            Id = Guid.NewGuid(),
+            Code = "STUDIO_PRUNE_ROLE",
+            NameEn = "Studio Prune Role",
+            NameAr = "دور الاستوديو",
+            DefaultLandingTarget = "menu:customizer-studio",
+            IsLandingEnforced = true,
+        };
+        var customGalleryRole = new Identity.Domain.Entities.Role
+        {
+            Id = Guid.NewGuid(),
+            Code = "CUSTOM_GALLERY_ROLE",
+            NameEn = "Custom Gallery Role",
+            NameAr = "دور المعرض المخصص",
+            DefaultLandingTarget = "menu:theme-gallery",
+            IsLandingEnforced = true,
+        };
+
+        await context.MenuItems.AddRangeAsync(
+            systemGroup,
+            legacyCustomizerStudio,
+            customChildUnderStudio,
+            liveCustomThemeGallery
+        );
+        await context.Roles.AddRangeAsync(studioRole, customGalleryRole);
+        await context.SaveChangesAsync();
+
+        await MenuItemSeeder.SyncFromProvidersAsync(
+            context,
+            [new IdentityMenuProvider()],
+            Logger,
+            CancellationToken.None,
+            pruneOrphans: true
+        );
+
+        var persistedItems = await context.MenuItems.IgnoreQueryFilters().ToListAsync();
+        var retiredStudio = persistedItems.Single(m => m.Id == legacyCustomizerStudio.Id);
+        retiredStudio.IsDeleted.Should().BeTrue();
+        retiredStudio.IsActive.Should().BeFalse();
+
+        var reparentedChild = persistedItems.Single(m => m.Id == customChildUnderStudio.Id);
+        reparentedChild.IsDeleted.Should().BeFalse();
+        reparentedChild.IsActive.Should().BeTrue();
+        reparentedChild.ParentMenuItemId.Should().Be(systemGroup.Id);
+        reparentedChild.Resource.Should().Be("tenant_settings");
+        reparentedChild.FeatureFlag.Should().Be("Tenancy.Settings.Enabled");
+        reparentedChild.RequiresTenantContext.Should().BeTrue();
+
+        var clearedStudioRole = await context
+            .Roles.IgnoreQueryFilters()
+            .SingleAsync(r => r.Id == studioRole.Id);
+        clearedStudioRole.DefaultLandingTarget.Should().BeNull();
+        clearedStudioRole.IsLandingEnforced.Should().BeFalse();
+
+        var preservedCustomRole = await context
+            .Roles.IgnoreQueryFilters()
+            .SingleAsync(r => r.Id == customGalleryRole.Id);
+        preservedCustomRole.DefaultLandingTarget.Should().Be("menu:theme-gallery");
+        preservedCustomRole.IsLandingEnforced.Should().BeTrue();
     }
 }
