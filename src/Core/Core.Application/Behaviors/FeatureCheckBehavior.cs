@@ -71,9 +71,10 @@ public sealed class FeatureCheckBehavior<TRequest, TResponse>
 
         // Authenticated Platform Admins (no home tenant and not operating under standing membership)
         // may run platform-level identity-provider commands even while X-Tenant-Context points to a
-        // target tenant (PBAC is still enforced at the controller). For Integrations.Enabled, only
-        // tenant-less platform catalog reads/operations (TenantId == null) bypass edition gating;
-        // tenant-scoped Integrations writes/reads under X-Tenant-Context still enforce edition flags.
+        // target tenant (PBAC is still enforced at the controller). For Integrations.Enabled and
+        // Marketplace.Enabled, only tenant-less platform catalog/singleton operations (TenantId == null)
+        // bypass edition gating; tenant-scoped writes/reads under X-Tenant-Context still enforce
+        // edition flags.
         var isPlatformAdminContext =
             !_currentUser.ClaimTenantId.HasValue
             && !_currentUser.IsMembershipContext
@@ -85,9 +86,15 @@ public sealed class FeatureCheckBehavior<TRequest, TResponse>
                 IsPlatformLevelFeature(featureRequest.RequiredFeatureName)
                 || (
                     !_currentUser.TenantId.HasValue
-                    && featureRequest.RequiredFeatureName.StartsWith(
-                        "Integrations.Enabled",
-                        StringComparison.OrdinalIgnoreCase
+                    && (
+                        featureRequest.RequiredFeatureName.StartsWith(
+                            "Integrations.Enabled",
+                            StringComparison.OrdinalIgnoreCase
+                        )
+                        || featureRequest.RequiredFeatureName.StartsWith(
+                            "Marketplace.Enabled",
+                            StringComparison.OrdinalIgnoreCase
+                        )
                     )
                 )
             )

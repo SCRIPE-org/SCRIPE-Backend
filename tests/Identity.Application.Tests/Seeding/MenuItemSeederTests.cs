@@ -486,4 +486,141 @@ public sealed class MenuItemSeederTests
         updatedRole.DefaultLandingTarget.Should().BeNull();
         updatedRole.IsLandingEnforced.Should().BeFalse();
     }
+
+    [Fact]
+    public async Task RetireLegacyMediaPlaceholderMenuItems_ShouldReparentSurvivingChildren_AndPreserveActiveCustomSlugLandingTargets()
+    {
+        await using var context = IdentityTestDbContextFactory.Create(
+            tenantId: null,
+            databaseName: "legacy-media-reparent-and-custom-slug-test"
+        );
+        var adminWorkspace = new Identity.Domain.Entities.Workspace
+        {
+            Id = Guid.NewGuid(),
+            Key = "admin",
+            NameEn = "Administration",
+            NameAr = "الإدارة",
+            IsActive = true,
+        };
+        await context.Workspaces.AddAsync(adminWorkspace);
+
+        var survivingParent = new Identity.Domain.Entities.MenuItem
+        {
+            Id = Guid.NewGuid(),
+            Slug = "custom-root",
+            NameEn = "Custom Root",
+            NameAr = "جذر مخصص",
+            WorkspaceId = adminWorkspace.Id,
+            IsSystem = false,
+            IsActive = true,
+        };
+        var systemMediaGroup = new Identity.Domain.Entities.MenuItem
+        {
+            Id = Guid.NewGuid(),
+            Slug = "media-group",
+            NameEn = "Media Library",
+            NameAr = "مكتبة الوسائط",
+            WorkspaceId = adminWorkspace.Id,
+            IsSystem = true,
+            IsActive = true,
+        };
+        var systemMediaLeaf = new Identity.Domain.Entities.MenuItem
+        {
+            Id = Guid.NewGuid(),
+            Slug = "media",
+            NameEn = "Media Library",
+            NameAr = "مكتبة الوسائط",
+            Href = "/media",
+            ParentMenuItemId = systemMediaGroup.Id,
+            WorkspaceId = adminWorkspace.Id,
+            IsSystem = true,
+            IsActive = true,
+        };
+        var nestedCustomChild = new Identity.Domain.Entities.MenuItem
+        {
+            Id = Guid.NewGuid(),
+            Slug = "custom-media-child",
+            NameEn = "Custom Media Child",
+            NameAr = "عنصر وسائط مخصص",
+            Href = "/custom/media-child",
+            ParentMenuItemId = systemMediaLeaf.Id,
+            WorkspaceId = adminWorkspace.Id,
+            IsSystem = false,
+            IsActive = true,
+        };
+        var customMediaOwner = new Identity.Domain.Entities.MenuItem
+        {
+            Id = Guid.NewGuid(),
+            Slug = "media",
+            NameEn = "Custom Media Portal",
+            NameAr = "بوابة الوسائط المخصصة",
+            Href = "/custom/media-portal",
+            ParentMenuItemId = survivingParent.Id,
+            WorkspaceId = adminWorkspace.Id,
+            IsSystem = false,
+            IsActive = true,
+        };
+        var roleOnCustomMedia = new Identity.Domain.Entities.Role
+        {
+            Id = Guid.NewGuid(),
+            Code = "CUSTOM_MEDIA_ROLE",
+            NameEn = "Custom Media Role",
+            NameAr = "دور الوسائط المخصص",
+            DefaultLandingTarget = "menu:media",
+            IsLandingEnforced = true,
+        };
+        var roleOnRetiredGroup = new Identity.Domain.Entities.Role
+        {
+            Id = Guid.NewGuid(),
+            Code = "RETIRED_GROUP_ROLE",
+            NameEn = "Retired Group Role",
+            NameAr = "دور المجموعة المتقاعدة",
+            DefaultLandingTarget = "menu:media-group",
+            IsLandingEnforced = true,
+        };
+
+        await context.MenuItems.AddRangeAsync(
+            survivingParent,
+            systemMediaGroup,
+            systemMediaLeaf,
+            nestedCustomChild,
+            customMediaOwner
+        );
+        await context.Roles.AddRangeAsync(roleOnCustomMedia, roleOnRetiredGroup);
+        await context.SaveChangesAsync();
+
+        await MenuItemSeeder.RetireLegacyMediaPlaceholderMenuItemsAsync(
+            context,
+            Logger,
+            CancellationToken.None
+        );
+
+        var persistedItems = await context.MenuItems.IgnoreQueryFilters().ToListAsync();
+        persistedItems.Single(m => m.Id == systemMediaGroup.Id).IsDeleted.Should().BeTrue();
+        persistedItems.Single(m => m.Id == systemMediaLeaf.Id).IsDeleted.Should().BeTrue();
+        persistedItems.Single(m => m.Id == customMediaOwner.Id).IsDeleted.Should().BeFalse();
+
+        // Child under media -> media-group walks past both retired ancestors to root (null).
+        persistedItems
+            .Single(m => m.Id == nestedCustomChild.Id)
+            .ParentMenuItemId.Should()
+            .BeNull();
+        persistedItems
+            .Single(m => m.Id == customMediaOwner.Id)
+            .ParentMenuItemId.Should()
+            .Be(survivingParent.Id);
+
+        // Role landing target pointing to live custom "media" slug is preserved; retired "media-group" is cleared.
+        var keptRole = await context
+            .Roles.IgnoreQueryFilters()
+            .SingleAsync(r => r.Id == roleOnCustomMedia.Id);
+        keptRole.DefaultLandingTarget.Should().Be("menu:media");
+        keptRole.IsLandingEnforced.Should().BeTrue();
+
+        var clearedRole = await context
+            .Roles.IgnoreQueryFilters()
+            .SingleAsync(r => r.Id == roleOnRetiredGroup.Id);
+        clearedRole.DefaultLandingTarget.Should().BeNull();
+        clearedRole.IsLandingEnforced.Should().BeFalse();
+    }
 }
