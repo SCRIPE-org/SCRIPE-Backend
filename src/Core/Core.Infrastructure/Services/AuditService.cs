@@ -454,17 +454,18 @@ public class AuditService : IAuditService
         if (segments.Length < 2)
             return null;
 
-        // segments[0] = "api", segments[1] = controller name
-        var controller = segments.Length >= 2 ? segments[1].ToLowerInvariant() : null;
-        if (controller is null)
+        // Handle both /api/{controller} and /api/v1/{controller} routes.
+        var index = segments[1].Equals("v1", StringComparison.OrdinalIgnoreCase) ? 2 : 1;
+        if (segments.Length <= index)
             return null;
+        var controller = segments[index].ToLowerInvariant();
 
         return controller switch
         {
             // Identity module controllers
             "auth"
             or "admins"
-            or "users"
+            or "customer-accounts"
             or "roles"
             or "permissions"
             or "tenants"
@@ -503,7 +504,8 @@ public class AuditService : IAuditService
         return entityType switch
         {
             "Admin"
-            or "User"
+            or "CustomerAccount"
+            or "User" // historical audit records
             or "Role"
             or "Permission"
             or "Tenant"

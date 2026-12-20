@@ -140,7 +140,7 @@ public class ObservabilityMiddleware
             or "roles"
             or "tenants"
             or "permissions"
-            or "users"
+            or "customer-accounts"
             or "menus"
             or "notifications" => "Identity",
             "audit" or "audit-logs" => "Core",
