@@ -97,7 +97,7 @@ public sealed class CustomerAccountMultiTenantVerificationAndRecoveryTests
         await using (var seedDb = CreateDb(conn, seedUser))
         {
             await seedDb.Database.EnsureCreatedAsync();
-            await seedDb.Database.ExecuteSqlRawAsync("DROP INDEX IF EXISTS \"IX_Users_Email\";");
+            await seedDb.Database.ExecuteSqlRawAsync("DROP INDEX IF EXISTS \"IX_CustomerAccounts_Email\";");
             seedDb.Tenants.AddRange(
                 new Tenant
                 {
@@ -256,7 +256,7 @@ public sealed class CustomerAccountMultiTenantVerificationAndRecoveryTests
         await using (var seedDb = CreateDb(conn, anonUser))
         {
             await seedDb.Database.EnsureCreatedAsync();
-            await seedDb.Database.ExecuteSqlRawAsync("DROP INDEX IF EXISTS \"IX_Users_Email\";");
+            await seedDb.Database.ExecuteSqlRawAsync("DROP INDEX IF EXISTS \"IX_CustomerAccounts_Email\";");
             seedDb.Tenants.AddRange(
                 new Tenant
                 {
