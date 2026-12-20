@@ -155,7 +155,7 @@ internal static partial class AccountFeatureGateEvaluator
         "Identity",
         "Tenancy",
         "Admin Management",
-        "User Management",
+        "Customer Account Management",
         "Role Management",
         "User Group Management",
         "Tenant Management",
