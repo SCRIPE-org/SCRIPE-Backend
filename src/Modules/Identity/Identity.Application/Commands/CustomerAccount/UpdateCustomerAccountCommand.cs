@@ -32,5 +32,5 @@ public sealed record UpdateCustomerAccountCommand(
     public string[] CachePrefixesToInvalidate => ["CustomerAccount:"];
 
     /// <summary>Gets the webhook event type emitted by this command.</summary>
-    public string WebhookEventType => "user.updated";
+    public string WebhookEventType => "customer_account.updated";
 }
