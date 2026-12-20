@@ -21,7 +21,7 @@ public sealed class AuthenticateExternalSamlUserCommandHandlerTests
 
     private readonly IExternalLoginRepository _logins = Substitute.For<IExternalLoginRepository>();
     private readonly IAdminRepository _admins = Substitute.For<IAdminRepository>();
-    private readonly IUserRepository _users = Substitute.For<IUserRepository>();
+    private readonly ICustomerAccountRepository _users = Substitute.For<ICustomerAccountRepository>();
     private readonly IRefreshTokenRepository _refreshTokens =
         Substitute.For<IRefreshTokenRepository>();
     private readonly IJwtService _jwt = Substitute.For<IJwtService>();
@@ -49,7 +49,7 @@ public sealed class AuthenticateExternalSamlUserCommandHandlerTests
             Protocol = "saml",
             IsActive = true,
             EnabledForAdmins = true,
-            EnabledForUsers = true,
+            EnabledForCustomerAccounts = true,
             TrustIdpMfa = false,
         };
         _providers.GetByIdAsync(_provider.Id, Arg.Any<CancellationToken>()).Returns(_provider);
@@ -94,7 +94,7 @@ public sealed class AuthenticateExternalSamlUserCommandHandlerTests
             IsTwoFactorEnabled = twoFactor,
         };
 
-    private static User NewUser(Guid tenantId, bool twoFactor = false) =>
+    private static CustomerAccount NewUser(Guid tenantId, bool twoFactor = false) =>
         new()
         {
             Id = Guid.NewGuid(),
@@ -341,7 +341,7 @@ public sealed class AuthenticateExternalSamlUserCommandHandlerTests
             .AddAsync(
                 Arg.Is<ExternalLogin>(l =>
                     l.AdminId == admin.Id
-                    && l.UserId == null
+                    && l.CustomerAccountId == null
                     && l.ProviderName == "corp-saml"
                     && l.IdentityProviderId == _provider.Id
                     && l.ProviderKey == Subject
@@ -376,13 +376,13 @@ public sealed class AuthenticateExternalSamlUserCommandHandlerTests
                 new ExternalLogin
                 {
                     Id = Guid.NewGuid(),
-                    UserId = user.Id,
+                    CustomerAccountId = user.Id,
                     ProviderKey = Subject,
                 },
             ]);
         _users.GetByIdTrackedWithTenantAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
         _tickets
-            .IssueForUserAsync(user.Id, "saml", false, Arg.Any<CancellationToken>())
+            .IssueForCustomerAccountAsync(user.Id, "saml", false, Arg.Any<CancellationToken>())
             .Returns("user-2fa-ticket");
 
         var result = await _handler.Handle(
@@ -391,12 +391,12 @@ public sealed class AuthenticateExternalSamlUserCommandHandlerTests
         );
 
         result.IsSuccess.Should().BeTrue();
-        result.Value.Type.Should().Be("user");
+        result.Value.Type.Should().Be("customer_account");
         result.Value.Requires2FA.Should().BeTrue();
         result.Value.TwoFactorPendingToken.Should().Be("user-2fa-ticket");
         result.Value.AccessToken.Should().BeEmpty();
         result.Value.RefreshToken.Should().BeEmpty();
-        _jwt.DidNotReceiveWithAnyArgs().GenerateUserToken(default, default!);
+        _jwt.DidNotReceiveWithAnyArgs().GenerateCustomerAccountToken(default, default!);
     }
 
     [Fact]
@@ -411,7 +411,7 @@ public sealed class AuthenticateExternalSamlUserCommandHandlerTests
                 new ExternalLogin
                 {
                     Id = Guid.NewGuid(),
-                    UserId = user.Id,
+                    CustomerAccountId = user.Id,
                     ProviderKey = Subject,
                 },
             ]);
@@ -421,7 +421,7 @@ public sealed class AuthenticateExternalSamlUserCommandHandlerTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.AccountLocked);
-        _jwt.DidNotReceiveWithAnyArgs().GenerateUserToken(default, default!);
+        _jwt.DidNotReceiveWithAnyArgs().GenerateCustomerAccountToken(default, default!);
     }
 
     [Fact]
@@ -453,7 +453,7 @@ public sealed class AuthenticateExternalSamlUserCommandHandlerTests
             .AddAsync(
                 Arg.Is<ExternalLogin>(l =>
                     l.AdminId == admin.Id
-                    && l.UserId == null
+                    && l.CustomerAccountId == null
                     && l.ProviderName == "corp-saml"
                     && l.IdentityProviderId == _provider.Id
                     && l.ProviderKey == Subject

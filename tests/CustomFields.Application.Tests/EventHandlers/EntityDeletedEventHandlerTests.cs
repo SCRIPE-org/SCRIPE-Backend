@@ -91,7 +91,7 @@ public class EntityDeletedEventHandlerTests
         var act = async () =>
             await Handler()
                 .Handle(
-                    new EntityDeletedEvent("identity.user", Guid.NewGuid(), Guid.NewGuid()),
+                    new EntityDeletedEvent("identity.customer-account", Guid.NewGuid(), Guid.NewGuid()),
                     default
                 );
 
@@ -119,7 +119,7 @@ public class EntityDeletedEventHandlerTests
         var act = async () =>
             await Handler()
                 .Handle(
-                    new EntityDeletedEvent("identity.user", Guid.NewGuid(), Guid.NewGuid()),
+                    new EntityDeletedEvent("identity.customer-account", Guid.NewGuid(), Guid.NewGuid()),
                     default
                 );
 
@@ -141,7 +141,7 @@ public class EntityDeletedEventHandlerTests
             .Returns(new EntityReferenceCleanupResult(0, 0));
 
         await Handler()
-            .Handle(new EntityDeletedEvent("identity.user", Guid.NewGuid(), null), cts.Token);
+            .Handle(new EntityDeletedEvent("identity.customer-account", Guid.NewGuid(), null), cts.Token);
 
         await _cleanup
             .Received(1)

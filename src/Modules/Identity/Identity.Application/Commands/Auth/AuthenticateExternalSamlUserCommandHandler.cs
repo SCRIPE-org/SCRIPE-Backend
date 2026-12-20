@@ -33,7 +33,7 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
 
     private readonly IExternalLoginRepository _externalLoginRepository;
     private readonly IAdminRepository _adminRepository;
-    private readonly IUserRepository _userRepository;
+    private readonly ICustomerAccountRepository _customerAccountRepository;
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly IJwtService _jwtService;
     private readonly IExternalAdminSessionService _adminSessionService;
@@ -54,7 +54,7 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
     public AuthenticateExternalSamlUserCommandHandler(
         IExternalLoginRepository externalLoginRepository,
         IAdminRepository adminRepository,
-        IUserRepository userRepository,
+        ICustomerAccountRepository customerAccountRepository,
         IRefreshTokenRepository refreshTokenRepository,
         IJwtService jwtService,
         IExternalAdminSessionService adminSessionService,
@@ -72,7 +72,7 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
     {
         _externalLoginRepository = externalLoginRepository;
         _adminRepository = adminRepository;
-        _userRepository = userRepository;
+        _customerAccountRepository = customerAccountRepository;
         _refreshTokenRepository = refreshTokenRepository;
         _jwtService = jwtService;
         _adminSessionService = adminSessionService;
@@ -109,7 +109,7 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
         if (string.Equals(request.Purpose, ExternalAuthPurposes.Link, StringComparison.Ordinal))
             return await LinkAsync(provider, request, email, ct);
 
-        if (!provider.EnabledForAdmins && !provider.EnabledForUsers)
+        if (!provider.EnabledForAdmins && !provider.EnabledForCustomerAccounts)
         {
             return Result.Failure<SamlAuthResult>(
                 Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"])
@@ -129,7 +129,7 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
 
         // 1. Resolve the ExternalLogin FIRST by (IdentityProviderId, ProviderKey == NameID).
         var matchedLogin = await FindExistingLoginAsync(provider, request.Subject, ct);
-        if (matchedLogin is { AdminId: not null, UserId: not null })
+        if (matchedLogin is { AdminId: not null, CustomerAccountId: not null })
         {
             return Result.Failure<SamlAuthResult>(
                 Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["sso.invalidExternalLogin"])
@@ -137,7 +137,7 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
         }
 
         Guid? adminId = matchedLogin?.AdminId;
-        Guid? userId = matchedLogin?.UserId;
+        Guid? userId = matchedLogin?.CustomerAccountId;
         var needsLink = false;
 
         if (provider.TenantId is null)
@@ -195,11 +195,11 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
                 needsLink = existingForAdmin is null;
                 matchedLogin = existingForAdmin;
             }
-            else if (provider.EnabledForUsers)
+            else if (provider.EnabledForCustomerAccounts)
             {
                 var (existingUser, userLookupError) =
                     await ExternalProviderTenantPolicy.ResolveUserForAutoLinkAsync(
-                        _userRepository,
+                        _customerAccountRepository,
                         _tenantRepository,
                         email,
                         provider.TenantId,

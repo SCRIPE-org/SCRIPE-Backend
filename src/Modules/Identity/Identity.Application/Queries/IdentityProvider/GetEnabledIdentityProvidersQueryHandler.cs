@@ -85,7 +85,7 @@ public sealed class GetEnabledIdentityProvidersQueryHandler
 
         var providers = request.IsAdminFlow
             ? await _idpRepository.GetEnabledForAdminsAsync(request.TenantId, mode, ct)
-            : await _idpRepository.GetEnabledForUsersAsync(request.TenantId, mode, ct);
+            : await _idpRepository.GetEnabledForCustomerAccountsAsync(request.TenantId, mode, ct);
 
         var result = await Task.WhenAll(
             providers.Select(async p => new EnabledIdentityProviderDto(

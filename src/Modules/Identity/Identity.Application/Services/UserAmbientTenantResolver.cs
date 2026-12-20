@@ -1,7 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using Core.Application.Abstractions;
 using Identity.Domain.Interfaces;
-using UserEntity = Identity.Domain.Entities.User;
+using CustomerAccountEntity = Identity.Domain.Entities.CustomerAccount;
 
 namespace Identity.Application.Services;
 
@@ -66,7 +66,7 @@ internal static class UserAmbientTenantResolver
     }
 
     internal static async Task<bool> IsEligibleForVerificationAsync(
-        [NotNullWhen(true)] UserEntity? user,
+        [NotNullWhen(true)] CustomerAccountEntity? user,
         ITenantRepository? tenantRepository,
         CancellationToken ct
     )

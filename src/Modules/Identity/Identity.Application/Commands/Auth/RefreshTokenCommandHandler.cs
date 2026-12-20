@@ -22,7 +22,7 @@ public sealed partial class RefreshTokenCommandHandler
 {
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly IAdminRepository _adminRepository;
-    private readonly IUserRepository _userRepository;
+    private readonly ICustomerAccountRepository _customerAccountRepository;
     private readonly IJwtService _jwtService;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IAdminSecurityService _adminSecurityService;
@@ -45,7 +45,7 @@ public sealed partial class RefreshTokenCommandHandler
     public RefreshTokenCommandHandler(
         IRefreshTokenRepository refreshTokenRepository,
         IAdminRepository adminRepository,
-        IUserRepository userRepository,
+        ICustomerAccountRepository customerAccountRepository,
         IJwtService jwtService,
         IIdentityUnitOfWork unitOfWork,
         IAdminSecurityService adminSecurityService,
@@ -65,7 +65,7 @@ public sealed partial class RefreshTokenCommandHandler
     {
         _refreshTokenRepository = refreshTokenRepository;
         _adminRepository = adminRepository;
-        _userRepository = userRepository;
+        _customerAccountRepository = customerAccountRepository;
         _jwtService = jwtService;
         _unitOfWork = unitOfWork;
         _adminSecurityService = adminSecurityService;
@@ -96,7 +96,7 @@ public sealed partial class RefreshTokenCommandHandler
         if (token == null)
             return Error.Unauthorized(ErrorCodes.SessionInvalidToken, _l["session.invalidToken"]);
 
-        var accountId = token.AdminId ?? token.UserId;
+        var accountId = token.AdminId ?? token.CustomerAccountId;
         if (
             accountId.HasValue
             && await _accountRevocationCache.IsTokenRevokedAsync(
@@ -161,7 +161,7 @@ public sealed partial class RefreshTokenCommandHandler
         {
             Id = Guid.NewGuid(),
             AdminId = token.AdminId,
-            UserId = token.UserId,
+            CustomerAccountId = token.CustomerAccountId,
             TenantId = token.TenantId,
             // Carry impersonation flag across token rotation without extending its 8h ceiling.
             // Without this, stop-impersonation would fail after the first refresh.
@@ -202,10 +202,10 @@ public sealed partial class RefreshTokenCommandHandler
                 userProfile
             ) = adminSession.Value;
         }
-        else if (token.UserId.HasValue)
+        else if (token.CustomerAccountId.HasValue)
         {
             var userAccessToken = await BuildUserRefreshSessionAsync(
-                token.UserId.Value,
+                token.CustomerAccountId.Value,
                 request.RequestOrigin,
                 ct
             );

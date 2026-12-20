@@ -63,7 +63,7 @@ namespace CustomFields.Application.Tests.ValueTypes;
 public sealed class ReferenceTargetPinTests
 {
     private const string StaffKey = "hrms.staff-member";
-    private const string UserKey = "identity.user";
+    private const string UserKey = "identity.customer-account";
     private const string ThemeKey = "identity.theme";
     private const string FacilityKey = "facility.facility";
     private const string MediaFileKey = "media.file";
@@ -87,7 +87,7 @@ public sealed class ReferenceTargetPinTests
     public ReferenceTargetPinTests()
     {
         _entityTypes.Register(StaffKey, "Hrms", "Staff Member", "الموظف", "staff-members");
-        _entityTypes.Register(UserKey, "Identity", "User", "المستخدم", "users");
+        _entityTypes.Register(UserKey, "Identity", "Customer Account", "حساب العميل", "customer-accounts");
         _entityTypes.Register(ThemeKey, "Identity", "Theme", "السمة", "themes");
         _entityTypes.Register(
             FacilityKey,

@@ -5,9 +5,9 @@ using Identity.Application.DTOs.Auth;
 using Identity.Application.DTOs.Permission;
 using Identity.Application.DTOs.Role;
 using Identity.Application.DTOs.Tenant;
-using Identity.Application.DTOs.User;
+using Identity.Application.DTOs.CustomerAccount;
 using Identity.Domain.Entities;
-using UserEntity = Identity.Domain.Entities.User;
+using CustomerAccountEntity = Identity.Domain.Entities.CustomerAccount;
 
 namespace Identity.Application.Mapping;
 
@@ -35,8 +35,8 @@ public sealed class IdentityMappingRule : IDeclaredObjectMappingRule
         ObjectMappingPair.Create<Tenant, TenantResponse>(),
         ObjectMappingPair.Create<Tenant, TenantListResponse>(),
         ObjectMappingPair.Create<Tenant, TenantTreeNode>(),
-        ObjectMappingPair.Create<UserEntity, UserListResponse>(),
-        ObjectMappingPair.Create<UserEntity, UserResponse>(),
+        ObjectMappingPair.Create<CustomerAccountEntity, CustomerAccountListResponse>(),
+        ObjectMappingPair.Create<CustomerAccountEntity, CustomerAccountResponse>(),
     ];
 
     private readonly SecureIdMapper _ids;
@@ -97,10 +97,10 @@ public sealed class IdentityMappingRule : IDeclaredObjectMappingRule
                 _ids,
                 mapper
             ),
-            UserEntity user when destinationType == typeof(UserListResponse) => user.ToListResponse(
+            CustomerAccountEntity user when destinationType == typeof(CustomerAccountListResponse) => user.ToListResponse(
                 _ids
             ),
-            UserEntity user when destinationType == typeof(UserResponse) => user.ToResponse(_ids),
+            CustomerAccountEntity user when destinationType == typeof(CustomerAccountResponse) => user.ToResponse(_ids),
             _ => throw new InvalidOperationException(
                 $"No Identity mapping from '{source?.GetType().FullName}' to '{destinationType.FullName}'."
             ),

@@ -19,7 +19,7 @@ public class IdentityEntityTypeCatalogTests
 
         new IdentityEntityTypeCatalog().Register(registry);
 
-        var item = registry.Get("identity.user");
+        var item = registry.Get("identity.customer-account");
         Assert.NotNull(item);
         Assert.Equal("Identity", item!.OwningModule);
         Assert.False(string.IsNullOrWhiteSpace(item.PermissionResource));
@@ -101,7 +101,7 @@ public class IdentityEntityTypeCatalogTests
     {
         var checker = new IdentityEntityExistenceChecker(null!, null!, null!, null!);
         Assert.Equal(
-            ["identity.user", "identity.user-group", "identity.theme", "identity.admin"],
+            ["identity.customer-account", "identity.user-group", "identity.theme", "identity.admin"],
             checker.HandledKeys
         );
     }

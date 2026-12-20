@@ -31,7 +31,7 @@ public sealed class StaffMemberValidationTests
     private readonly IBranchReader _branchReader = Substitute.For<IBranchReader>();
     private readonly IDepartmentReader _departmentReader = Substitute.For<IDepartmentReader>();
     private readonly IAdminReader _adminReader = Substitute.For<IAdminReader>();
-    private readonly IUserReader _userReader = Substitute.For<IUserReader>();
+    private readonly ICustomerAccountReader _customerAccountReader = Substitute.For<ICustomerAccountReader>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IHrmsUnitOfWork _unitOfWork = Substitute.For<IHrmsUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
@@ -66,7 +66,7 @@ public sealed class StaffMemberValidationTests
             _idEncryption,
             _unitOfWork,
             _adminReader,
-            _userReader,
+            _customerAccountReader,
             _branchReader,
             _departmentReader,
             _jobDefRepository,
@@ -82,7 +82,7 @@ public sealed class StaffMemberValidationTests
             _idEncryption,
             _unitOfWork,
             _adminReader,
-            _userReader,
+            _customerAccountReader,
             _branchReader,
             _departmentReader,
             _jobDefRepository,

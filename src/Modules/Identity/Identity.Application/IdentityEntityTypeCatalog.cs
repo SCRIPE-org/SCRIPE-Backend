@@ -9,7 +9,7 @@ public sealed class IdentityEntityTypeCatalog : IEntityTypeCatalog
 {
     public void Register(IEntityTypeRegistry registry)
     {
-        registry.Register("identity.user", "Identity", "User", "المستخدم", "users");
+        registry.Register("identity.customer-account", "Identity", "Customer Account", "حساب العميل", "customer-accounts");
 
         // Admin: confirmed real and distinct from User -- its own DbSet/table
         // (Identity.Domain/Entities/Admin.cs), same credential surface as User
@@ -20,7 +20,7 @@ public sealed class IdentityEntityTypeCatalog : IEntityTypeCatalog
         // carries the identical infrastructure and IS registered. Reversed
         // deliberately, 2026-08-14, after confirming the structural evidence.
         // TenantId is nullable (a super admin has none); existence lookup
-        // defers to the same ambient tenant-scoping pattern as identity.user.
+        // defers to the same ambient tenant-scoping pattern as identity.customer-account.
         registry.Register("identity.admin", "Identity", "Admin", "المسؤول", "admins");
 
         // Tenant is deliberately NOT registered here, and this exclusion still

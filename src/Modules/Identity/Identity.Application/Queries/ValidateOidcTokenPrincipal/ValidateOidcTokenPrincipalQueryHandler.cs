@@ -14,7 +14,7 @@ public sealed class ValidateOidcTokenPrincipalQueryHandler
     : IRequestHandler<ValidateOidcTokenPrincipalQuery, Result>
 {
     private readonly IAdminRepository _adminRepository;
-    private readonly IUserRepository _userRepository;
+    private readonly ICustomerAccountRepository _customerAccountRepository;
     private readonly ITenantRepository _tenantRepository;
     private readonly IOAuthApplicationRepository _oauthApplicationRepository;
     private readonly ILocalizer _l;
@@ -24,14 +24,14 @@ public sealed class ValidateOidcTokenPrincipalQueryHandler
     /// </summary>
     public ValidateOidcTokenPrincipalQueryHandler(
         IAdminRepository adminRepository,
-        IUserRepository userRepository,
+        ICustomerAccountRepository customerAccountRepository,
         ITenantRepository tenantRepository,
         IOAuthApplicationRepository oauthApplicationRepository,
         ILocalizer localizer
     )
     {
         _adminRepository = adminRepository;
-        _userRepository = userRepository;
+        _customerAccountRepository = customerAccountRepository;
         _tenantRepository = tenantRepository;
         _oauthApplicationRepository = oauthApplicationRepository;
         _l = localizer;
@@ -92,7 +92,7 @@ public sealed class ValidateOidcTokenPrincipalQueryHandler
         }
         else
         {
-            var user = await _userRepository.GetByIdIgnoreFiltersAsync(request.SubjectId, ct);
+            var user = await _customerAccountRepository.GetByIdIgnoreFiltersAsync(request.SubjectId, ct);
             if (user is null || user.IsDeleted || !user.IsActive || !user.IsAccountActivated)
             {
                 return Result.Failure(

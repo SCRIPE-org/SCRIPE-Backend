@@ -35,13 +35,13 @@ public class OtpCodeRepository : Repository<OtpCode, Guid>, IOtpCodeRepository
                     .Select(a => a.TenantId)
                     .FirstOrDefaultAsync(ct);
             }
-            else if (entity.UserId.HasValue)
+            else if (entity.CustomerAccountId.HasValue)
             {
                 entity.TenantId = await Context
-                    .Set<User>()
+                    .Set<CustomerAccount>()
                     .AsNoTracking()
                     .IgnoreQueryFilters()
-                    .Where(u => u.Id == entity.UserId.Value)
+                    .Where(u => u.Id == entity.CustomerAccountId.Value)
                     .Select(u => (Guid?)u.TenantId)
                     .FirstOrDefaultAsync(ct);
             }
@@ -243,12 +243,12 @@ public class OtpCodeRepository : Repository<OtpCode, Guid>, IOtpCodeRepository
     }
 
     /// <inheritdoc />
-    public async Task InvalidateAllForUserAsync(Guid userId, CancellationToken ct = default)
+    public async Task InvalidateAllForCustomerAccountAsync(Guid userId, CancellationToken ct = default)
     {
-        using var _ = BeginPreAuth(nameof(InvalidateAllForUserAsync));
+        using var _ = BeginPreAuth(nameof(InvalidateAllForCustomerAccountAsync));
         var codes = await AsQueryable()
             .IgnoreQueryFilters()
-            .Where(new OtpUnusedByUserSpec(userId))
+            .Where(new OtpUnusedByCustomerAccountSpec(userId))
             .ToListAsync(ct);
 
         foreach (var code in codes)

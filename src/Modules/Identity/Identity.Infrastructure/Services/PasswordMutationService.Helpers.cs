@@ -14,7 +14,7 @@ public sealed partial class PasswordMutationService
 {
     /// <inheritdoc />
     public async Task<Result<PasswordMutationOutcome>> MutateUserPasswordAsync(
-        User user,
+        CustomerAccount user,
         string newPassword,
         PasswordMutationOptions options,
         CancellationToken ct = default
@@ -29,7 +29,7 @@ public sealed partial class PasswordMutationService
         var effectiveTenantId = options.ValidationContext?.TenantId ?? user.TenantId;
         var validationContext = BuildUserValidationContext(user, options.ValidationContext);
         var candidateResult = await ValidatePasswordCandidateAsync(
-            PasswordPrincipalType.User,
+            PasswordPrincipalType.CustomerAccount,
             user.Id,
             user.PasswordHash,
             newPassword,
@@ -67,12 +67,12 @@ public sealed partial class PasswordMutationService
             user.LockoutEnd = null;
         }
 
-        _userRepository.MarkPasswordCredentialsUpdated(user);
+        _customerAccountRepository.MarkPasswordCredentialsUpdated(user);
 
         if (options.RecordHistory)
         {
             await AppendPasswordHistoryAsync(
-                PasswordPrincipalType.User,
+                PasswordPrincipalType.CustomerAccount,
                 user.Id,
                 previousHash,
                 newHash,
@@ -87,7 +87,7 @@ public sealed partial class PasswordMutationService
         );
         if (options.RevokeAllSessions)
         {
-            await _refreshTokenRepository.RevokeAllForUserAsync(
+            await _refreshTokenRepository.RevokeAllForCustomerAccountAsync(
                 user.Id,
                 ResolveRevocationReason(options),
                 ct
@@ -99,7 +99,7 @@ public sealed partial class PasswordMutationService
         {
             await _unitOfWork.SaveChangesAsync(ct);
             revocationCutoff = await PublishPasswordChangedSideEffectsAsync(
-                PasswordPrincipalType.User,
+                PasswordPrincipalType.CustomerAccount,
                 user.Id,
                 recipientEmail,
                 displayName,
@@ -114,7 +114,7 @@ public sealed partial class PasswordMutationService
 
         return new PasswordMutationOutcome(
             user.Id,
-            PasswordPrincipalType.User,
+            PasswordPrincipalType.CustomerAccount,
             now,
             revocationCutoff
         );
@@ -204,7 +204,7 @@ public sealed partial class PasswordMutationService
             );
 
     private static PasswordValidationContext BuildUserValidationContext(
-        User user,
+        CustomerAccount user,
         PasswordValidationContext? overrideContext
     ) =>
         new(

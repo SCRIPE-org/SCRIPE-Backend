@@ -23,7 +23,7 @@ public sealed partial class PasswordMutationService : IPasswordMutationService
     private readonly ISecurityPolicyService _securityPolicyService;
     private readonly IPasswordHistoryRepository _passwordHistoryRepository;
     private readonly IAdminRepository _adminRepository;
-    private readonly IUserRepository _userRepository;
+    private readonly ICustomerAccountRepository _customerAccountRepository;
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IAccountRevocationCache _revocationCache;
@@ -44,7 +44,7 @@ public sealed partial class PasswordMutationService : IPasswordMutationService
         ISecurityPolicyService securityPolicyService,
         IPasswordHistoryRepository passwordHistoryRepository,
         IAdminRepository adminRepository,
-        IUserRepository userRepository,
+        ICustomerAccountRepository customerAccountRepository,
         IRefreshTokenRepository refreshTokenRepository,
         IIdentityUnitOfWork unitOfWork,
         IAccountRevocationCache revocationCache,
@@ -62,7 +62,7 @@ public sealed partial class PasswordMutationService : IPasswordMutationService
         _securityPolicyService = securityPolicyService;
         _passwordHistoryRepository = passwordHistoryRepository;
         _adminRepository = adminRepository;
-        _userRepository = userRepository;
+        _customerAccountRepository = customerAccountRepository;
         _refreshTokenRepository = refreshTokenRepository;
         _unitOfWork = unitOfWork;
         _revocationCache = revocationCache;

@@ -42,7 +42,7 @@ public interface IPasswordMutationService
     /// sessions as configured, marks the revocation cache, audits, and notifies on password change.
     /// </summary>
     Task<Result<PasswordMutationOutcome>> MutateUserPasswordAsync(
-        User user,
+        CustomerAccount user,
         string newPassword,
         PasswordMutationOptions options,
         CancellationToken ct = default

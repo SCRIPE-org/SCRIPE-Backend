@@ -12,7 +12,7 @@ using Identity.Infrastructure.Services;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using AdminEntity = Identity.Domain.Entities.Admin;
-using UserEntity = Identity.Domain.Entities.User;
+using CustomerAccountEntity = Identity.Domain.Entities.CustomerAccount;
 
 namespace Identity.Application.Tests.Auth;
 
@@ -31,7 +31,7 @@ public sealed class PasswordMutationServiceTests
     private readonly IPasswordHistoryRepository _historyRepo =
         Substitute.For<IPasswordHistoryRepository>();
     private readonly IAdminRepository _adminRepo = Substitute.For<IAdminRepository>();
-    private readonly IUserRepository _userRepo = Substitute.For<IUserRepository>();
+    private readonly ICustomerAccountRepository _userRepo = Substitute.For<ICustomerAccountRepository>();
     private readonly IRefreshTokenRepository _refreshRepo =
         Substitute.For<IRefreshTokenRepository>();
     private readonly IIdentityUnitOfWork _unitOfWork = Substitute.For<IIdentityUnitOfWork>();
@@ -266,7 +266,7 @@ public sealed class PasswordMutationServiceTests
     public async Task MutateUserPasswordAsync_ShouldDeferSideEffectsWhenCommitIsFalseAndSkipHistoryWhenZero()
     {
         var tenantId = Guid.NewGuid();
-        var user = new UserEntity
+        var user = new CustomerAccountEntity
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId,
@@ -321,7 +321,7 @@ public sealed class PasswordMutationServiceTests
 
         // Post-commit publication triggers revocation, audit, and notification without admin SignalR hub call
         var cutoff = await _sut.PublishPasswordChangedSideEffectsAsync(
-            PasswordPrincipalType.User,
+            PasswordPrincipalType.CustomerAccount,
             user.Id,
             user.Email,
             user.FirstName!,
@@ -350,7 +350,7 @@ public sealed class PasswordMutationServiceTests
 
         // RecordInitialPasswordHistoryAsync skips when HistoryCount is 0 and records when positive
         await _sut.RecordInitialPasswordHistoryAsync(
-            PasswordPrincipalType.User,
+            PasswordPrincipalType.CustomerAccount,
             user.Id,
             user.PasswordHash,
             tenantId
@@ -374,7 +374,7 @@ public sealed class PasswordMutationServiceTests
                 )
             );
         await _sut.RecordInitialPasswordHistoryAsync(
-            PasswordPrincipalType.User,
+            PasswordPrincipalType.CustomerAccount,
             user.Id,
             user.PasswordHash,
             retainedTenantId
@@ -383,7 +383,7 @@ public sealed class PasswordMutationServiceTests
             .Received(1)
             .AddAsync(
                 Arg.Is<PasswordHistory>(h =>
-                    h.PrincipalType == PasswordPrincipalType.User
+                    h.PrincipalType == PasswordPrincipalType.CustomerAccount
                     && h.PrincipalId == user.Id
                     && h.PasswordHash == user.PasswordHash
                 ),

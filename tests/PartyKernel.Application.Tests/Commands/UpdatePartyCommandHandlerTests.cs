@@ -18,7 +18,7 @@ public sealed class UpdatePartyCommandHandlerTests
     private readonly IPartyRepository _repository = Substitute.For<IPartyRepository>();
     private readonly IPartyKernelUnitOfWork _unitOfWork = Substitute.For<IPartyKernelUnitOfWork>();
     private readonly IAdminReader _adminReader = Substitute.For<IAdminReader>();
-    private readonly IUserReader _userReader = Substitute.For<IUserReader>();
+    private readonly ICustomerAccountReader _customerAccountReader = Substitute.For<ICustomerAccountReader>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly UpdatePartyCommandHandler _handler;
 
@@ -28,7 +28,7 @@ public sealed class UpdatePartyCommandHandlerTests
             _repository,
             _unitOfWork,
             _adminReader,
-            _userReader,
+            _customerAccountReader,
             _l
         );
     }
@@ -182,7 +182,7 @@ public sealed class UpdatePartyCommandHandlerTests
         };
 
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
-        _userReader
+        _customerAccountReader
             .GetByIdAsync(tenantId, foreignUserId, Arg.Any<CancellationToken>())
             .Returns(Error.NotFound(ErrorCodes.NotFound, "The referenced user was not found."));
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
@@ -201,7 +201,7 @@ public sealed class UpdatePartyCommandHandlerTests
         // Assert
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotFound);
-        existing.LinkedUserId.Should().BeNull();
+        existing.LinkedCustomerAccountId.Should().BeNull();
         await _unitOfWork.DidNotReceive().SavePartyUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -242,9 +242,9 @@ public sealed class UpdatePartyCommandHandlerTests
         result.Error.Code.Should().Be(ErrorCodes.NotFound);
         existing.DisplayName.Should().Be("Old Name");
         existing.LinkedAdminId.Should().BeNull();
-        existing.LinkedUserId.Should().BeNull();
+        existing.LinkedCustomerAccountId.Should().BeNull();
         await _adminReader.DidNotReceiveWithAnyArgs().GetByIdAsync(default, default, default);
-        await _userReader.DidNotReceiveWithAnyArgs().GetByIdAsync(default, default, default);
+        await _customerAccountReader.DidNotReceiveWithAnyArgs().GetByIdAsync(default, default, default);
         await _unitOfWork.DidNotReceive().SavePartyUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
 

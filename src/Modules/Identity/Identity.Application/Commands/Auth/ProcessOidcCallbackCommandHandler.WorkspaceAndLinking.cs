@@ -52,9 +52,9 @@ public sealed partial class ProcessOidcCallbackCommandHandler
                 if (admin is not null && admin.TenantId == userInfo.TenantId)
                     scoped.Add(row);
             }
-            else if (row.UserId is { } userId)
+            else if (row.CustomerAccountId is { } userId)
             {
-                var user = await _userRepository.GetByIdAsync(userId, ct);
+                var user = await _customerAccountRepository.GetByIdAsync(userId, ct);
                 if (user is not null && user.TenantId == userInfo.TenantId.Value)
                     scoped.Add(row);
             }
@@ -83,15 +83,15 @@ public sealed partial class ProcessOidcCallbackCommandHandler
             .Select(r => r.AdminId!.Value)
             .Distinct()
             .ToList();
-        var userRow = rows.FirstOrDefault(r => r.UserId.HasValue);
+        var userRow = rows.FirstOrDefault(r => r.CustomerAccountId.HasValue);
 
         if (adminIds.Count > 0)
         {
             if (!userInfo.EnabledForAdmins)
             {
-                if (userRow?.UserId is { } fallbackUserId && userInfo.EnabledForUsers)
+                if (userRow?.CustomerAccountId is { } fallbackUserId && userInfo.EnabledForCustomerAccounts)
                 {
-                    return await IssueUserTokensAsync(
+                    return await IssueCustomerAccountTokensAsync(
                         fallbackUserId,
                         userInfo,
                         request.StaySignedIn,
@@ -154,16 +154,16 @@ public sealed partial class ProcessOidcCallbackCommandHandler
             );
         }
 
-        if (userRow?.UserId is { } userId)
+        if (userRow?.CustomerAccountId is { } userId)
         {
-            if (!userInfo.EnabledForUsers)
+            if (!userInfo.EnabledForCustomerAccounts)
             {
                 return Result.Failure<OidcAuthResult>(
                     Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"])
                 );
             }
 
-            return await IssueUserTokensAsync(
+            return await IssueCustomerAccountTokensAsync(
                 userId,
                 userInfo,
                 request.StaySignedIn,

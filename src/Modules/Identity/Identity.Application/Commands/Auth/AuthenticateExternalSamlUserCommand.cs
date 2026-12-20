@@ -56,5 +56,5 @@ public sealed record AuthenticateExternalSamlUserCommand(
 
     /// <summary>Gets the cache key prefixes invalidated when external SAML authentication succeeds.</summary>
     public string[] CachePrefixesToInvalidate =>
-        ["Auth:", "Admin:", "User:", "AuthorizedNavigation:"];
+        ["Auth:", "Admin:", "CustomerAccount:", "AuthorizedNavigation:"];
 }

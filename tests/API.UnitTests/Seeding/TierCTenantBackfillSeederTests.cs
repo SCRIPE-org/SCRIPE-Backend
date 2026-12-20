@@ -356,8 +356,8 @@ public sealed class TierCTenantBackfillSeederTests
                 PasswordHash = "hash",
             }
         );
-        ctx.Users.Add(
-            new User
+        ctx.CustomerAccounts.Add(
+            new CustomerAccount
             {
                 Id = userId,
                 TenantId = tenantId,
@@ -426,7 +426,7 @@ public sealed class TierCTenantBackfillSeederTests
             new RefreshToken
             {
                 Id = rtUserId,
-                UserId = userId,
+                CustomerAccountId = userId,
                 TenantId = null,
                 Token = "tok2",
                 ExpiresAt = DateTime.UtcNow.AddDays(1),
@@ -453,7 +453,7 @@ public sealed class TierCTenantBackfillSeederTests
             new OtpCode
             {
                 Id = otpUserId,
-                UserId = userId,
+                CustomerAccountId = userId,
                 TenantId = null,
                 Code = "654321",
                 Email = "usr@example.test",
@@ -471,7 +471,7 @@ public sealed class TierCTenantBackfillSeederTests
             new DeviceRegistration
             {
                 Id = devUserId,
-                UserId = userId,
+                CustomerAccountId = userId,
                 TenantId = null,
                 DeviceIdentifier = "d2",
             },

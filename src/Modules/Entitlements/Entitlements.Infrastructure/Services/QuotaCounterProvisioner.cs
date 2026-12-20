@@ -32,7 +32,7 @@ public sealed class QuotaCounterProvisioner : IQuotaCounterProvisioner
     >
     {
         ["Identity.Admins.MaxPerTenant"] = QuotaResourceTypes.Admin,
-        ["Identity.Users.MaxPerTenant"] = QuotaResourceTypes.User,
+        ["Identity.CustomerAccounts.MaxPerTenant"] = QuotaResourceTypes.CustomerAccount,
         ["Identity.Roles.MaxPerTenant"] = QuotaResourceTypes.Role,
         ["Tenancy.MaxDirectChildren"] = QuotaResourceTypes.SubTenant,
         ["Identity.UserGroups.MaxPerTenant"] = QuotaResourceTypes.UserGroup,

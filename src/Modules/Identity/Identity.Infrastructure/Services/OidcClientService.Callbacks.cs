@@ -62,7 +62,7 @@ public sealed partial class OidcClientService
             TenantId = idp.TenantId,
             TrustIdpMfa = idp.TrustIdpMfa,
             EnabledForAdmins = idp.EnabledForAdmins,
-            EnabledForUsers = idp.EnabledForUsers,
+            EnabledForCustomerAccounts = idp.EnabledForCustomerAccounts,
             Purpose = ticket.Purpose,
             LinkAdminId = ticket.LinkAdminId,
             LinkTenantId = ticket.LinkTenantId,

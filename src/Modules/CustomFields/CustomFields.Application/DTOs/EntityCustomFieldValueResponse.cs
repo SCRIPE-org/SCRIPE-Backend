@@ -96,7 +96,7 @@ public sealed record EntityCustomFieldValueResponse(
     /// </para>
     ///
     /// <para>
-    /// A UserReference field reports <c>identity.user</c> even when unpinned: its allowlist has exactly
+    /// A UserReference field reports <c>identity.customer-account</c> even when unpinned: its allowlist has exactly
     /// one member, so the answer is known from code without any configuration. Reported at the SAME
     /// resolution as a pinned EntityReference so a client needs one code path, not two.
     /// </para>

@@ -7,7 +7,7 @@ using Core.Application.Settings;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands.Auth;
-using Identity.Application.Commands.User;
+using Identity.Application.Commands.CustomerAccount;
 using Identity.Application.DTOs.Auth;
 using Identity.Application.Options;
 using Identity.Application.Services;
@@ -23,7 +23,7 @@ using NSubstitute;
 using AdminEntity = Identity.Domain.Entities.Admin;
 using MsOptions = Microsoft.Extensions.Options.Options;
 using TenantEntity = Identity.Domain.Entities.Tenant;
-using UserEntity = Identity.Domain.Entities.User;
+using CustomerAccountEntity = Identity.Domain.Entities.CustomerAccount;
 
 namespace Identity.Application.Tests.Security;
 
@@ -742,7 +742,7 @@ public sealed class CentralAuthOriginCompatibilityTests
                 new RefreshToken
                 {
                     Id = Guid.NewGuid(),
-                    UserId = UserAId,
+                    CustomerAccountId = UserAId,
                     TenantId = TenantA,
                     Token = "rt-user",
                     CreatedAt = DateTime.UtcNow.AddMinutes(-5),
@@ -767,7 +767,7 @@ public sealed class CentralAuthOriginCompatibilityTests
         var refreshHandler = new RefreshTokenCommandHandler(
             refreshRepo,
             adminRepo,
-            Substitute.For<IUserRepository>(),
+            Substitute.For<ICustomerAccountRepository>(),
             jwt,
             unitOfWork,
             adminSec,

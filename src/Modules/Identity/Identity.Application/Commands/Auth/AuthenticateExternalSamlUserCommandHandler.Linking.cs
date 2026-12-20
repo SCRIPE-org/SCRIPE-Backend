@@ -176,9 +176,9 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
                 if (admin is not null && admin.TenantId == provider.TenantId)
                     return row;
             }
-            else if (row.UserId is { } userId)
+            else if (row.CustomerAccountId is { } userId)
             {
-                var user = await _userRepository.GetByIdAsync(userId, ct);
+                var user = await _customerAccountRepository.GetByIdAsync(userId, ct);
                 if (user is not null && user.TenantId == provider.TenantId.Value)
                     return row;
             }
@@ -245,7 +245,7 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
         CancellationToken ct
     )
     {
-        var login = await _externalLoginRepository.GetByUserAndIdentityProviderAsync(
+        var login = await _externalLoginRepository.GetByCustomerAccountAndIdentityProviderAsync(
             userId,
             provider.Id,
             provider.Slug,
@@ -253,7 +253,7 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
         );
         if (login is null && !string.Equals(provider.Name, provider.Slug, StringComparison.Ordinal))
         {
-            login = await _externalLoginRepository.GetByUserAndIdentityProviderAsync(
+            login = await _externalLoginRepository.GetByCustomerAccountAndIdentityProviderAsync(
                 userId,
                 provider.Id,
                 provider.Name,

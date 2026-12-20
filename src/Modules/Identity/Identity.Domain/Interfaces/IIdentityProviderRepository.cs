@@ -45,7 +45,7 @@ public interface IIdentityProviderRepository : IRepository<IdentityProvider, Gui
     /// Mode "custom": Returns ONLY tenant-specific providers.
     /// Used to populate the user login page.
     /// </summary>
-    Task<IReadOnlyList<IdentityProvider>> GetEnabledForUsersAsync(
+    Task<IReadOnlyList<IdentityProvider>> GetEnabledForCustomerAccountsAsync(
         Guid? tenantId,
         string mode = "inherit",
         CancellationToken ct = default

@@ -368,7 +368,7 @@ public sealed class ExternalAuthHandoffAndSamlGuardTests
         var handler = new AuthenticateExternalSamlUserCommandHandler(
             logins,
             admins,
-            Substitute.For<IUserRepository>(),
+            Substitute.For<ICustomerAccountRepository>(),
             Substitute.For<IRefreshTokenRepository>(),
             Substitute.For<IJwtService>(),
             sessions,

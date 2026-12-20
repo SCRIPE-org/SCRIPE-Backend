@@ -125,7 +125,7 @@ public sealed class TransactionalDocumentBillingTests
         services.AddScoped(_ => Substitute.For<INotificationRepository>());
         services.AddScoped(_ => Substitute.For<INotificationPreferenceRepository>());
         services.AddScoped(_ => Substitute.For<ITenantHierarchyService>());
-        services.AddScoped(_ => Substitute.For<IUserReader>());
+        services.AddScoped(_ => Substitute.For<ICustomerAccountReader>());
         services.AddScoped(_ => Substitute.For<IWebhookRepository>());
         services.AddScoped(_ => Substitute.For<IWebhookService>());
         services.AddScoped(_ => Substitute.For<IMessageTemplateRepository>());

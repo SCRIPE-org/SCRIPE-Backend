@@ -11,12 +11,12 @@ namespace Identity.Infrastructure.Services;
 public sealed partial class SessionIssuerService
 {
     /// <inheritdoc />
-    public async Task<Result<SessionIssueResult>> IssueUserSessionAsync(
-        UserSessionIssueRequest request,
+    public async Task<Result<SessionIssueResult>> IssueCustomerAccountSessionAsync(
+        CustomerAccountSessionIssueRequest request,
         CancellationToken ct = default
     )
     {
-        var user = request.User;
+        var user = request.CustomerAccount;
 
         if (
             request.EnforceMfaChallenge
@@ -24,7 +24,7 @@ public sealed partial class SessionIssuerService
             && !(request.TrustIdpMfa || request.MfaSatisfied)
         )
         {
-            var pendingToken = await _twoFactorTickets.IssueForUserAsync(
+            var pendingToken = await _twoFactorTickets.IssueForCustomerAccountAsync(
                 user.Id,
                 request.TwoFactorSource,
                 request.StaySignedIn,
@@ -38,7 +38,7 @@ public sealed partial class SessionIssuerService
             );
         }
 
-        using var rlsScope = BeginPreAuthScope("SessionIssuerService.IssueUserSessionAsync");
+        using var rlsScope = BeginPreAuthScope("SessionIssuerService.IssueCustomerAccountSessionAsync");
         var policyTenantId = user.TenantId != Guid.Empty ? user.TenantId : (Guid?)null;
         var policy = await _securityPolicyService.GetEffectivePolicyAsync(policyTenantId, ct);
         var issuedAtOffset = request.IssuedAtUtc ?? DateTimeOffset.UtcNow;
@@ -82,7 +82,7 @@ public sealed partial class SessionIssuerService
             !mustChangePassword && !user.IsTwoFactorEnabled && policy.Mfa.Require2FA;
 
         var accessMinutes = ResolveAccessTokenMinutes(policy.Session);
-        var accessToken = _jwtService.GenerateUserToken(
+        var accessToken = _jwtService.GenerateCustomerAccountToken(
             user.Id,
             user.Username,
             user.TenantId,
@@ -97,7 +97,7 @@ public sealed partial class SessionIssuerService
         var newRefreshToken = new RefreshToken
         {
             Id = Guid.NewGuid(),
-            UserId = user.Id,
+            CustomerAccountId = user.Id,
             TenantId = user.TenantId,
             Token = refreshTokenValue,
             CreatedAt = now,
@@ -115,7 +115,7 @@ public sealed partial class SessionIssuerService
             syncTrackedPrincipalState: (request.RecordLoginActivity || passwordNewlyExpired)
                 ? async txCt =>
                 {
-                    await _userRepository.RecordSuccessfulSessionAsync(
+                    await _customerAccountRepository.RecordSuccessfulSessionAsync(
                         user.Id,
                         now,
                         request.RecordLoginActivity,
@@ -125,7 +125,7 @@ public sealed partial class SessionIssuerService
                 }
                 : null,
             pruneConcurrentAsync: txCt =>
-                PruneConcurrentUserSessionsAsync(
+                PruneConcurrentCustomerAccountSessionsAsync(
                     user.Id,
                     policy.Session,
                     request.ReplaceRefreshToken is not null,

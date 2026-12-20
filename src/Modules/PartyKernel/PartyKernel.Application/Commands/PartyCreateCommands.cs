@@ -14,7 +14,7 @@ public sealed record CreateOrganizationCommand(
     string? DisplayName,
     string? IdempotencyKey = null,
     Guid? LinkedAdminId = null,
-    Guid? LinkedUserId = null,
+    Guid? LinkedCustomerAccountId = null,
     string? TaxId = null
 ) : ICommand<Guid>, IInvalidatesCache, IRequireFeature, IBlanketRestrictedWrite, IIdempotentCommand
 {
@@ -39,7 +39,7 @@ public sealed record CreateOrganizationCommand(
                     LegalName,
                     DisplayName,
                     LinkedAdminId,
-                    LinkedUserId,
+                    LinkedCustomerAccountId,
                     TaxId = string.IsNullOrWhiteSpace(TaxId) ? null : TaxId.Trim(),
                 }
             )

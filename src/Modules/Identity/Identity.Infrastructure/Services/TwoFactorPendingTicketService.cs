@@ -43,7 +43,7 @@ public sealed class TwoFactorPendingTicketService : ITwoFactorPendingTicketServi
     }
 
     /// <inheritdoc />
-    public async Task<string> IssueForUserAsync(
+    public async Task<string> IssueForCustomerAccountAsync(
         Guid userId,
         string source,
         bool staySignedIn = false,

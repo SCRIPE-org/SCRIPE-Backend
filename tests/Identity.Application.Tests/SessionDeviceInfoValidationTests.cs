@@ -2,7 +2,7 @@ using AstraFlow.Assertions;
 using Identity.Application.Commands.Auth;
 using Identity.Application.Commands.QrLogin;
 using Identity.Application.Commands.Signup;
-using Identity.Application.Commands.User;
+using Identity.Application.Commands.CustomerAccount;
 using Identity.Domain.Entities;
 using Xunit;
 
@@ -23,8 +23,8 @@ public sealed class SessionDeviceInfoValidationTests
             .Validate(new AdminLoginCommand("admin", "Password!123", null, deviceInfo, null))
             .IsValid.Should()
             .BeTrue();
-        new UserLoginCommandValidator()
-            .Validate(new UserLoginCommand("user", "Password!123", deviceInfo, null))
+        new CustomerAccountLoginCommandValidator()
+            .Validate(new CustomerAccountLoginCommand("user", "Password!123", deviceInfo, null))
             .IsValid.Should()
             .BeTrue();
         new RefreshTokenCommandValidator()

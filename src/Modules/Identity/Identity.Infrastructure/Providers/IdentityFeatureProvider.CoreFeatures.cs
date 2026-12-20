@@ -69,7 +69,7 @@ public sealed partial class IdentityFeatureProvider : IModuleFeatureProvider
             ),
             // ── User Management ──
             new(
-                "Identity.Users.Enabled",
+                "Identity.CustomerAccounts.Enabled",
                 "User Management",
                 "إدارة المستخدمين",
                 "Enable user management sub-module",
@@ -80,7 +80,7 @@ public sealed partial class IdentityFeatureProvider : IModuleFeatureProvider
                 110
             ),
             new(
-                "Identity.Users.MaxPerTenant",
+                "Identity.CustomerAccounts.MaxPerTenant",
                 "Max Users Per Tenant",
                 "الحد الأقصى للمستخدمين",
                 "Maximum users per tenant (-1 = unlimited, 0 = none)",
@@ -91,7 +91,7 @@ public sealed partial class IdentityFeatureProvider : IModuleFeatureProvider
                 111
             ),
             new(
-                "Identity.Users.Unlock.Enabled",
+                "Identity.CustomerAccounts.Unlock.Enabled",
                 "User Unlock",
                 "فتح حساب المستخدم",
                 "Allow unlocking locked user accounts",

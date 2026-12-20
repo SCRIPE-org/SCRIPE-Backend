@@ -22,7 +22,7 @@ public sealed class RequestPasswordResetCommandHandler
 
     private readonly IOtpService _otpService;
     private readonly IEmailSender _emailSender;
-    private readonly IUserRepository _userRepository;
+    private readonly ICustomerAccountRepository _customerAccountRepository;
     private readonly ISecurityPolicyService _securityPolicyService;
     private readonly ILogger<RequestPasswordResetCommandHandler> _logger;
     private readonly ICurrentUser? _currentUser;
@@ -35,7 +35,7 @@ public sealed class RequestPasswordResetCommandHandler
     public RequestPasswordResetCommandHandler(
         IOtpService otpService,
         IEmailSender emailSender,
-        IUserRepository userRepository,
+        ICustomerAccountRepository customerAccountRepository,
         ISecurityPolicyService securityPolicyService,
         ILogger<RequestPasswordResetCommandHandler> logger,
         ICurrentUser? currentUser = null,
@@ -45,7 +45,7 @@ public sealed class RequestPasswordResetCommandHandler
     {
         _otpService = otpService;
         _emailSender = emailSender;
-        _userRepository = userRepository;
+        _customerAccountRepository = customerAccountRepository;
         _securityPolicyService = securityPolicyService;
         _logger = logger;
         _currentUser = currentUser;
@@ -75,7 +75,7 @@ public sealed class RequestPasswordResetCommandHandler
         }
 
         var normalizedEmail = PasswordRecoveryHelpers.NormalizeEmail(request.Email);
-        var user = await _userRepository.GetByEmailForPasswordResetAsync(
+        var user = await _customerAccountRepository.GetByEmailForPasswordResetAsync(
             normalizedEmail,
             activeTenantId,
             ct

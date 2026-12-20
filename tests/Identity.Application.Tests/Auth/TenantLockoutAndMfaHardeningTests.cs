@@ -7,7 +7,7 @@ using Core.Application.Localization;
 using Core.Domain.Enums;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands.Auth;
-using Identity.Application.Commands.User;
+using Identity.Application.Commands.CustomerAccount;
 using Identity.Application.DTOs.Auth;
 using Identity.Application.Options;
 using Identity.Domain.Entities;
@@ -25,7 +25,7 @@ namespace Identity.Application.Tests.Auth;
 /// <summary>
 /// Security unit tests verifying <see cref="SudoService"/> backup-code consumption, TOTP replay defense,
 /// and recursive ancestor <c>Require2FA</c>; <see cref="Verify2FACommandHandler"/> tenant/activation and
-/// lockout hardening (<c>MED-04</c>/<c>HIGH-03</c>); and <see cref="UserLoginCommandHandler"/> 2FA ticket,
+/// lockout hardening (<c>MED-04</c>/<c>HIGH-03</c>); and <see cref="CustomerAccountLoginCommandHandler"/> 2FA ticket,
 /// login audit, and password-expiry parity (<c>HIGH-14</c>/<c>MED-01</c>).
 /// </summary>
 public sealed class TenantLockoutAndMfaHardeningTests
@@ -34,7 +34,7 @@ public sealed class TenantLockoutAndMfaHardeningTests
         Microsoft.Extensions.Options.Options.Create(new MemoryDistributedCacheOptions())
     );
     private readonly IAdminRepository _adminRepo = Substitute.For<IAdminRepository>();
-    private readonly IUserRepository _userRepo = Substitute.For<IUserRepository>();
+    private readonly ICustomerAccountRepository _userRepo = Substitute.For<ICustomerAccountRepository>();
     private readonly IRefreshTokenRepository _refreshRepo =
         Substitute.For<IRefreshTokenRepository>();
     private readonly IAdminPasskeyRepository _passkeyRepo =
@@ -294,7 +294,7 @@ public sealed class TenantLockoutAndMfaHardeningTests
         _l[Arg.Any<string>(), Arg.Any<object[]>()].Returns(c => (string)c[0]);
         _l[Arg.Any<string>()].Returns(c => (string)c[0]);
         var tenantId = Guid.NewGuid();
-        var user = new User
+        var user = new CustomerAccount
         {
             Id = Guid.NewGuid(),
             Username = "member1",
@@ -326,10 +326,10 @@ public sealed class TenantLockoutAndMfaHardeningTests
 
         var tickets = Substitute.For<ITwoFactorPendingTicketService>();
         tickets
-            .IssueForUserAsync(user.Id, "user:login", true, Arg.Any<CancellationToken>())
+            .IssueForCustomerAccountAsync(user.Id, "user:login", true, Arg.Any<CancellationToken>())
             .Returns("user-2fa-ticket");
 
-        var handler = new UserLoginCommandHandler(
+        var handler = new CustomerAccountLoginCommandHandler(
             _userRepo,
             _refreshRepo,
             _hasher,
@@ -344,7 +344,7 @@ public sealed class TenantLockoutAndMfaHardeningTests
         );
 
         var challenge = await handler.Handle(
-            new UserLoginCommand("member1", "good", "iOS", "1.2.3.4", StaySignedIn: true),
+            new CustomerAccountLoginCommand("member1", "good", "iOS", "1.2.3.4", StaySignedIn: true),
             CancellationToken.None
         );
         challenge.IsSuccess.Should().BeTrue();
@@ -353,11 +353,11 @@ public sealed class TenantLockoutAndMfaHardeningTests
         challenge.Value.StaySignedIn.Should().BeTrue();
 
         var fail1 = await handler.Handle(
-            new UserLoginCommand("member1", "bad", "iOS", "1.2.3.4"),
+            new CustomerAccountLoginCommand("member1", "bad", "iOS", "1.2.3.4"),
             CancellationToken.None
         );
         var fail2 = await handler.Handle(
-            new UserLoginCommand("member1", "bad", "iOS", "1.2.3.4"),
+            new CustomerAccountLoginCommand("member1", "bad", "iOS", "1.2.3.4"),
             CancellationToken.None
         );
         fail1.IsFailure.Should().BeTrue();

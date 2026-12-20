@@ -34,7 +34,7 @@ public sealed class CustomFieldsDsrTenantIsolationTests
             {
                 Id = fieldA,
                 TenantId = tenantA,
-                EntityTypeKey = "identity.user",
+                EntityTypeKey = "identity.customer-account",
                 Key = "note_a",
                 LabelEn = "Tenant A Note",
                 LabelAr = "ملاحظة أ",
@@ -44,7 +44,7 @@ public sealed class CustomFieldsDsrTenantIsolationTests
             {
                 Id = fieldB,
                 TenantId = tenantB,
-                EntityTypeKey = "identity.user",
+                EntityTypeKey = "identity.customer-account",
                 Key = "note_b",
                 LabelEn = "Tenant B Secret",
                 LabelAr = "سر ب",
@@ -57,7 +57,7 @@ public sealed class CustomFieldsDsrTenantIsolationTests
             {
                 Id = Guid.NewGuid(),
                 TenantId = tenantA,
-                EntityTypeKey = "identity.user",
+                EntityTypeKey = "identity.customer-account",
                 OwnerEntityId = subjectId,
                 FieldDefinitionId = fieldA,
                 FieldVersionId = versionId,
@@ -67,7 +67,7 @@ public sealed class CustomFieldsDsrTenantIsolationTests
             {
                 Id = Guid.NewGuid(),
                 TenantId = tenantB,
-                EntityTypeKey = "identity.user",
+                EntityTypeKey = "identity.customer-account",
                 OwnerEntityId = subjectId,
                 FieldDefinitionId = fieldB,
                 FieldVersionId = versionId,
@@ -80,7 +80,7 @@ public sealed class CustomFieldsDsrTenantIsolationTests
             {
                 Id = Guid.NewGuid(),
                 TenantId = tenantA,
-                EntityTypeKey = "identity.user",
+                EntityTypeKey = "identity.customer-account",
                 OwnerEntityId = subjectId,
                 CustomFieldId = fieldA,
                 ValueText = "legacy-a",
@@ -89,7 +89,7 @@ public sealed class CustomFieldsDsrTenantIsolationTests
             {
                 Id = Guid.NewGuid(),
                 TenantId = tenantB,
-                EntityTypeKey = "identity.user",
+                EntityTypeKey = "identity.customer-account",
                 OwnerEntityId = subjectId,
                 CustomFieldId = fieldB,
                 ValueText = "legacy-b-secret",

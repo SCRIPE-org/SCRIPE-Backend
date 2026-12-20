@@ -8,7 +8,7 @@ namespace Identity.Application.Tests.Services;
 
 public sealed class IdentityEntityExistenceCheckerTests
 {
-    private readonly IUserRepository _users = Substitute.For<IUserRepository>();
+    private readonly ICustomerAccountRepository _users = Substitute.For<ICustomerAccountRepository>();
     private readonly IUserGroupRepository _userGroups = Substitute.For<IUserGroupRepository>();
     private readonly ILoginThemeRepository _themes = Substitute.For<ILoginThemeRepository>();
     private readonly IAdminRepository _admins = Substitute.For<IAdminRepository>();

@@ -89,7 +89,7 @@ public sealed class ExternalProviderCallbackAndLinkingTests
             IsActive = true,
             IsAccountActivated = true,
         };
-        var falconUser = new User
+        var falconUser = new CustomerAccount
         {
             Id = Guid.NewGuid(),
             TenantId = falcon.Id,
@@ -104,7 +104,7 @@ public sealed class ExternalProviderCallbackAndLinkingTests
         var oidcClient = Substitute.For<IOidcClientService>();
         var extRepo = Substitute.For<IExternalLoginRepository>();
         var adminRepo = Substitute.For<IAdminRepository>();
-        var userRepo = Substitute.For<IUserRepository>();
+        var userRepo = Substitute.For<ICustomerAccountRepository>();
         var domainRepo = Substitute.For<ITenantDomainRepository>();
 
         extRepo
@@ -205,7 +205,7 @@ public sealed class ExternalProviderCallbackAndLinkingTests
                     ProviderName = "google",
                     TenantId = null,
                     EnabledForAdmins = true,
-                    EnabledForUsers = true,
+                    EnabledForCustomerAccounts = true,
                 }
             );
 
@@ -238,7 +238,7 @@ public sealed class ExternalProviderCallbackAndLinkingTests
                     ProviderName = "google",
                     TargetTenantId = falcon.Id,
                     TenantId = null,
-                    EnabledForUsers = true,
+                    EnabledForCustomerAccounts = true,
                 }
             );
         var blockedUser = await handler.Handle(
@@ -418,7 +418,7 @@ public sealed class ExternalProviderCallbackAndLinkingTests
         var samlHandler = new AuthenticateExternalSamlUserCommandHandler(
             extRepo,
             adminRepo,
-            Substitute.For<IUserRepository>(),
+            Substitute.For<ICustomerAccountRepository>(),
             Substitute.For<IRefreshTokenRepository>(),
             Substitute.For<IJwtService>(),
             sessionSvc,
@@ -494,7 +494,7 @@ public sealed class ExternalProviderCallbackAndLinkingTests
             oidcClient,
             linkExtRepo,
             adminRepo,
-            Substitute.For<IUserRepository>(),
+            Substitute.For<ICustomerAccountRepository>(),
             Substitute.For<IRefreshTokenRepository>(),
             Substitute.For<IJwtService>(),
             sessionSvc,

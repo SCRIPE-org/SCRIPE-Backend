@@ -20,7 +20,7 @@ public sealed class ResetPasswordWithOtpCommandHandler
     : IRequestHandler<ResetPasswordWithOtpCommand, Result>
 {
     private readonly IOtpService _otpService;
-    private readonly IUserRepository _userRepository;
+    private readonly ICustomerAccountRepository _customerAccountRepository;
     private readonly IPasswordMutationService _passwordMutationService;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
@@ -34,7 +34,7 @@ public sealed class ResetPasswordWithOtpCommandHandler
     /// </summary>
     public ResetPasswordWithOtpCommandHandler(
         IOtpService otpService,
-        IUserRepository userRepository,
+        ICustomerAccountRepository customerAccountRepository,
         IPasswordMutationService passwordMutationService,
         IIdentityUnitOfWork unitOfWork,
         ILocalizer localizer,
@@ -45,7 +45,7 @@ public sealed class ResetPasswordWithOtpCommandHandler
     )
     {
         _otpService = otpService;
-        _userRepository = userRepository;
+        _customerAccountRepository = customerAccountRepository;
         _passwordMutationService = passwordMutationService;
         _unitOfWork = unitOfWork;
         _l = localizer;
@@ -87,7 +87,7 @@ public sealed class ResetPasswordWithOtpCommandHandler
             return Error.Validation(ErrorCodes.OtpInvalidOrExpired, _l["otp.invalidOrExpired"]);
         }
 
-        var user = await _userRepository.GetByEmailForPasswordResetAsync(
+        var user = await _customerAccountRepository.GetByEmailForPasswordResetAsync(
             normalizedEmail,
             activeTenantId,
             ct
@@ -132,7 +132,7 @@ public sealed class ResetPasswordWithOtpCommandHandler
         );
 
         var candidateCheck = await _passwordMutationService.ValidatePasswordCandidateAsync(
-            PasswordPrincipalType.User,
+            PasswordPrincipalType.CustomerAccount,
             user.Id,
             user.PasswordHash,
             request.NewPassword,
@@ -210,7 +210,7 @@ public sealed class ResetPasswordWithOtpCommandHandler
         }
 
         await _passwordMutationService.PublishPasswordChangedSideEffectsAsync(
-            PasswordPrincipalType.User,
+            PasswordPrincipalType.CustomerAccount,
             user.Id,
             normalizedEmail,
             displayName,

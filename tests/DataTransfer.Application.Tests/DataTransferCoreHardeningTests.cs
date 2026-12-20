@@ -305,11 +305,11 @@ public sealed class DataTransferCoreHardeningTests
         await using var dtDb = CreateDataTransferDb(tenantId, user);
 
         var identityLikeProvider = new StubEntityProvider(
-            entityKey: "identity.user",
+            entityKey: "identity.customer-account",
             displayNameEn: "Users",
             requiredFeatureKey: "Identity.Enabled",
             moduleImportFeatureKey: "Identity.Import",
-            requiredImportPerm: "users.import",
+            requiredImportPerm: "customer-accounts.import",
             supportsOnboarding: true,
             columns:
             [
@@ -335,7 +335,7 @@ public sealed class DataTransferCoreHardeningTests
 
         using var csv = new MemoryStream(Encoding.UTF8.GetBytes("Email\nplayer1@club.eg\n"));
         var staged = await orchestrator.InspectUploadAsync(
-            "identity.user",
+            "identity.customer-account",
             csv,
             "users.csv",
             multiSheet: false
@@ -348,7 +348,7 @@ public sealed class DataTransferCoreHardeningTests
                 UploadId: staged.Value.UploadId,
                 Format: "csv",
                 OriginalFileName: "users.csv",
-                EntityKey: "identity.user",
+                EntityKey: "identity.customer-account",
                 IsMultiSheet: false,
                 Mode: DataExchangeImportMode.Insert,
                 OnboardingMode: DataExchangeIdentityOnboardingMode.OneTimeAutoPassword,
@@ -368,7 +368,7 @@ public sealed class DataTransferCoreHardeningTests
             new DataExchangeDryRunRequestDto(
                 UploadId: staged.Value.UploadId,
                 Format: "csv",
-                EntityKey: "identity.user",
+                EntityKey: "identity.customer-account",
                 IsMultiSheet: false,
                 Mode: DataExchangeImportMode.Insert,
                 OnboardingMode: DataExchangeIdentityOnboardingMode.StagedPendingInvite,
@@ -389,7 +389,7 @@ public sealed class DataTransferCoreHardeningTests
                 UploadId: staged.Value.UploadId,
                 Format: "csv",
                 OriginalFileName: "users.csv",
-                EntityKey: "identity.user",
+                EntityKey: "identity.customer-account",
                 IsMultiSheet: false,
                 Mode: DataExchangeImportMode.Insert,
                 OnboardingMode: DataExchangeIdentityOnboardingMode.StagedPendingInvite,

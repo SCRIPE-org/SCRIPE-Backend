@@ -130,7 +130,7 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
         CancellationToken ct
     )
     {
-        var user = await _userRepository.GetByIdTrackedWithTenantAsync(userId, ct);
+        var user = await _customerAccountRepository.GetByIdTrackedWithTenantAsync(userId, ct);
         if (user is null || user.IsDeleted || !user.IsActive || !user.IsAccountActivated)
         {
             return Result.Failure<SamlAuthResult>(
@@ -204,9 +204,9 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
 
         if (_sessionIssuerService is not null)
         {
-            var issued = await _sessionIssuerService.IssueUserSessionAsync(
-                new UserSessionIssueRequest(
-                    User: user,
+            var issued = await _sessionIssuerService.IssueCustomerAccountSessionAsync(
+                new CustomerAccountSessionIssueRequest(
+                    CustomerAccount: user,
                     StaySignedIn: request.StaySignedIn,
                     IpAddress: request.IpAddress,
                     EnforceMfaChallenge: true,
@@ -240,7 +240,7 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
                 return new SamlAuthResult(
                     AccessToken: string.Empty,
                     RefreshToken: string.Empty,
-                    Type: "user",
+                    Type: "customer_account",
                     SubscriptionStatus: null,
                     GracePhase: null,
                     EditionName: null,
@@ -267,7 +267,7 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
             return new SamlAuthResult(
                 AccessToken: tokens.AccessToken ?? string.Empty,
                 RefreshToken: tokens.RefreshToken ?? string.Empty,
-                Type: "user",
+                Type: "customer_account",
                 SubscriptionStatus: null,
                 GracePhase: null,
                 EditionName: null,

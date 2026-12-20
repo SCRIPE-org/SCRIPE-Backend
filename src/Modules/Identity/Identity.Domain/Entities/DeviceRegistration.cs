@@ -12,13 +12,13 @@ namespace Identity.Domain.Entities;
 /// </summary>
 public class DeviceRegistration : AuditableEntity<Guid>
 {
-    /// <summary>Owning admin (system/staff side). Mutually exclusive with UserId.</summary>
+    /// <summary>Owning admin (system/staff side). Mutually exclusive with CustomerAccountId.</summary>
     public Guid? AdminId { get; set; }
 
     /// <summary>Owning user (client side). Mutually exclusive with AdminId.</summary>
-    public Guid? UserId { get; set; }
+    public Guid? CustomerAccountId { get; set; }
 
-    /// <summary>Denormalized tenant identifier (mirrors owning Admin/User TenantId; null for platform-level admins) for direct Row-Level Security enforcement.</summary>
+    /// <summary>Denormalized tenant identifier (mirrors owning Admin/CustomerAccount TenantId; null for platform-level admins) for direct Row-Level Security enforcement.</summary>
     public Guid? TenantId { get; set; }
 
     /// <summary>Unique hardware or installation device identifier.</summary>
@@ -58,5 +58,5 @@ public class DeviceRegistration : AuditableEntity<Guid>
     public virtual Admin? Admin { get; set; }
 
     /// <summary>Navigation property to the owning end user, if user-owned.</summary>
-    public virtual User? User { get; set; }
+    public virtual CustomerAccount? CustomerAccount { get; set; }
 }

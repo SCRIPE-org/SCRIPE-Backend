@@ -16,7 +16,7 @@ using Microsoft.Extensions.Caching.Memory;
 using NSubstitute;
 using AdminEntity = Identity.Domain.Entities.Admin;
 using MsOptions = Microsoft.Extensions.Options.Options;
-using UserEntity = Identity.Domain.Entities.User;
+using CustomerAccountEntity = Identity.Domain.Entities.CustomerAccount;
 
 namespace Identity.Application.Tests.Auth;
 
@@ -768,7 +768,7 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
         var pendingTickets = new TwoFactorPendingTicketService(cache);
 
         var (clubA, domainA) = CreateActiveTenantWithDomain("cluba", "portal.cluba.com");
-        var user = new UserEntity
+        var user = new CustomerAccountEntity
         {
             Id = Guid.NewGuid(),
             Username = "member-cluba",
@@ -782,7 +782,7 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
             IsTwoFactorEnabled = true,
             TwoFactorSecret = "JBSWY3DPEHPK3PXP",
         };
-        var pendingToken = await pendingTickets.IssueForUserAsync(
+        var pendingToken = await pendingTickets.IssueForCustomerAccountAsync(
             user.Id,
             "oidc",
             staySignedIn: false
@@ -795,7 +795,7 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
             ExternalAuthTokenHash.HashBase64Url(bindingNonce)
         );
 
-        var userRepo = Substitute.For<IUserRepository>();
+        var userRepo = Substitute.For<ICustomerAccountRepository>();
         userRepo.GetByIdTrackedWithTenantAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
         userRepo.GetByIdIgnoreFiltersAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
 
@@ -809,7 +809,7 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
 
         var sessionIssuer = Substitute.For<ISessionIssuerService>();
         sessionIssuer
-            .IssueUserSessionAsync(Arg.Any<UserSessionIssueRequest>(), Arg.Any<CancellationToken>())
+            .IssueCustomerAccountSessionAsync(Arg.Any<CustomerAccountSessionIssueRequest>(), Arg.Any<CancellationToken>())
             .Returns(
                 Result.Success(
                     new SessionIssueResult(
@@ -835,7 +835,7 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
             .GetActiveVerifiedByDomainAsync("portal.cluba.com", Arg.Any<CancellationToken>())
             .Returns(domainA);
 
-        var verifyUserHandler = new VerifyUser2FACommandHandler(
+        var verifyUserHandler = new VerifyCustomerAccount2FACommandHandler(
             userRepo,
             Substitute.For<IRefreshTokenRepository>(),
             Substitute.For<IPasswordHasher>(),
@@ -856,7 +856,7 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
         );
 
         var result = await verifyUserHandler.Handle(
-            new VerifyUser2FACommand(
+            new VerifyCustomerAccount2FACommand(
                 Username: string.Empty,
                 Password: null,
                 Code: "654321",
@@ -895,7 +895,7 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
             CancellationToken.None
         );
         redeemed.IsSuccess.Should().BeTrue();
-        redeemed.Value.Type.Should().Be("user");
+        redeemed.Value.Type.Should().Be("customer_account");
         redeemed.Value.AccessToken.Should().Be("user-access-cluba");
         redeemed.Value.RefreshToken.Should().Be("user-refresh-cluba");
         redeemed.Value.ReturnPath.Should().Be("/");

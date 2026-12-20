@@ -4,19 +4,19 @@ using Identity.Domain.Interfaces;
 namespace Identity.Infrastructure.Services;
 
 /// <summary>
-/// Implementation of IUserInfoResolver that uses Identity's IUserRepository
+/// Implementation of IUserInfoResolver that uses Identity's ICustomerAccountRepository
 /// to resolve basic user information for cross-module consumers.
 ///
 /// Uses AsNoTracking + Select projection for optimal read-only performance.
 /// </summary>
 public sealed class UserInfoResolver : IUserInfoResolver
 {
-    private readonly IUserRepository _userRepo;
+    private readonly ICustomerAccountRepository _userRepo;
 
     /// <summary>
     /// Initializes a new instance of <see cref="UserInfoResolver"/>.
     /// </summary>
-    public UserInfoResolver(IUserRepository userRepo)
+    public UserInfoResolver(ICustomerAccountRepository userRepo)
     {
         _userRepo = userRepo;
     }

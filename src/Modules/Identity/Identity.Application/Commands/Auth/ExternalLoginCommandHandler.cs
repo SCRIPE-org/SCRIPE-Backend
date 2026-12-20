@@ -24,7 +24,7 @@ public sealed partial class ExternalLoginCommandHandler
 {
     private readonly IExternalAuthService _externalAuthService;
     private readonly IExternalLoginRepository _externalLoginRepository;
-    private readonly IUserRepository _userRepository;
+    private readonly ICustomerAccountRepository _customerAccountRepository;
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly IJwtService _jwtService;
     private readonly ITwoFactorPendingTicketService _pendingTickets;
@@ -39,7 +39,7 @@ public sealed partial class ExternalLoginCommandHandler
     public ExternalLoginCommandHandler(
         IExternalAuthService externalAuthService,
         IExternalLoginRepository externalLoginRepository,
-        IUserRepository userRepository,
+        ICustomerAccountRepository customerAccountRepository,
         IRefreshTokenRepository refreshTokenRepository,
         IJwtService jwtService,
         ITwoFactorPendingTicketService pendingTickets,
@@ -51,7 +51,7 @@ public sealed partial class ExternalLoginCommandHandler
     {
         _externalAuthService = externalAuthService;
         _externalLoginRepository = externalLoginRepository;
-        _userRepository = userRepository;
+        _customerAccountRepository = customerAccountRepository;
         _refreshTokenRepository = refreshTokenRepository;
         _jwtService = jwtService;
         _pendingTickets = pendingTickets;
@@ -87,7 +87,7 @@ public sealed partial class ExternalLoginCommandHandler
         }
 
         // 2. Resolve by (ProviderName, ProviderKey) FIRST — never trust email before stable subject binding
-        Identity.Domain.Entities.User? user;
+        Identity.Domain.Entities.CustomerAccount? user;
         var shouldCreateLink = false;
 
         var existingLogin = await _externalLoginRepository.GetByProviderAsync(
@@ -99,14 +99,14 @@ public sealed partial class ExternalLoginCommandHandler
         if (existingLogin is not null)
         {
             // An ExternalLogin bound to an Admin must never authenticate a User
-            if (existingLogin.UserId is not { } linkedUserId)
+            if (existingLogin.CustomerAccountId is not { } linkedUserId)
             {
                 return Result.Failure<TokenResponse>(
                     Error.Unauthorized("NO_LINKED_ACCOUNT", _l["sso.noLinkedAccount"])
                 );
             }
 
-            user = await _userRepository.GetByIdTrackedWithTenantAsync(linkedUserId, ct);
+            user = await _customerAccountRepository.GetByIdTrackedWithTenantAsync(linkedUserId, ct);
             if (user is null || user.IsDeleted)
             {
                 return Result.Failure<TokenResponse>(
@@ -124,7 +124,7 @@ public sealed partial class ExternalLoginCommandHandler
                 );
             }
 
-            var matchingUsers = await _userRepository.FindByEmailAcrossTenantsAsync(
+            var matchingUsers = await _customerAccountRepository.FindByEmailAcrossTenantsAsync(
                 externalUser.Email,
                 ct
             );
@@ -147,7 +147,7 @@ public sealed partial class ExternalLoginCommandHandler
             user = matchingUsers[0];
 
             // Subject-swap guard: never silently re-bind a user already linked to this provider with a different subject
-            var existingProviderLink = await _externalLoginRepository.GetByUserAndProviderAsync(
+            var existingProviderLink = await _externalLoginRepository.GetByCustomerAccountAndProviderAsync(
                 user.Id,
                 providerName,
                 ct

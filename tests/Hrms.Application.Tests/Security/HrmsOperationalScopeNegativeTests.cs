@@ -507,7 +507,7 @@ public sealed class HrmsOperationalScopeNegativeTests
         var branchReader = Substitute.For<IBranchReader>();
         var deptReader = Substitute.For<IDepartmentReader>();
         var adminReader = Substitute.For<IAdminReader>();
-        var userReader = Substitute.For<IUserReader>();
+        var customerAccountReader = Substitute.For<ICustomerAccountReader>();
         var jobDefRepo = Substitute.For<IJobDefinitionRepository>();
         var jobGradeRepo = Substitute.For<IJobGradeRepository>();
         var assignRepo = Substitute.For<IStaffAssignmentRepository>();
@@ -541,10 +541,10 @@ public sealed class HrmsOperationalScopeNegativeTests
         branchReader
             .GetByIdAsync(_tenantId, _branchB, Arg.Any<CancellationToken>())
             .Returns(new BranchSummary(_branchB, _tenantId, "Branch B", "BB", true));
-        userReader
+        customerAccountReader
             .GetByIdAsync(_tenantId, nextIdentityId, Arg.Any<CancellationToken>())
             .Returns(
-                new UserSummary(nextIdentityId, _tenantId, "linked.user", "linked@scripe.test")
+                new CustomerAccountSummary(nextIdentityId, _tenantId, "linked.user", "linked@scripe.test")
             );
         adminReader
             .GetByIdAsync(_tenantId, Arg.Any<Guid>(), Arg.Any<CancellationToken>())
@@ -558,7 +558,7 @@ public sealed class HrmsOperationalScopeNegativeTests
             _idEncryption,
             uow,
             adminReader,
-            userReader,
+            customerAccountReader,
             branchReader,
             deptReader,
             jobDefRepo,

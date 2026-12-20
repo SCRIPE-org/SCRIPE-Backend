@@ -333,7 +333,7 @@ public sealed class SessionRelayAuthenticatorAndCookieMiddlewareTests
 
         var relayRefresh = CreateSignedRequest(
             "POST",
-            "/api/v1/auth/user/refresh",
+            "/api/v1/auth/customer-account/refresh",
             """{"refreshToken":"rt-from-relay-json"}""",
             clock.Current,
             nonce: "nonce-refresh-json-1234"

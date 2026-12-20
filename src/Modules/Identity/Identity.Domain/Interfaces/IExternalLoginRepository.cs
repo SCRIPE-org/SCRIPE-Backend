@@ -29,7 +29,7 @@ public partial interface IExternalLoginRepository : IRepository<ExternalLogin, G
     /// <summary>
     /// Get all external logins for a specific user.
     /// </summary>
-    Task<IReadOnlyList<ExternalLogin>> GetByUserIdAsync(
+    Task<IReadOnlyList<ExternalLogin>> GetByCustomerAccountIdAsync(
         Guid userId,
         CancellationToken ct = default
     );
@@ -48,7 +48,7 @@ public partial interface IExternalLoginRepository : IRepository<ExternalLogin, G
     /// Find external login for a user by provider name.
     /// Used to check if a user already has a link for a specific provider.
     /// </summary>
-    Task<ExternalLogin?> GetByUserAndProviderAsync(
+    Task<ExternalLogin?> GetByCustomerAccountAndProviderAsync(
         Guid userId,
         string providerName,
         CancellationToken ct = default
@@ -64,5 +64,5 @@ public partial interface IExternalLoginRepository : IRepository<ExternalLogin, G
     /// Count external logins for a specific user.
     /// Used to prevent unlinking the last identity.
     /// </summary>
-    Task<int> CountByUserIdAsync(Guid userId, CancellationToken ct = default);
+    Task<int> CountByCustomerAccountIdAsync(Guid userId, CancellationToken ct = default);
 }

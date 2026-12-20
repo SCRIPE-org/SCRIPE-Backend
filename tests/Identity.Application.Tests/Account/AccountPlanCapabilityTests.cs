@@ -29,7 +29,7 @@ public sealed class AccountPlanCapabilityTests
             .GetLimitAsync(tenantId, "Identity.Admins.MaxPerTenant", Arg.Any<CancellationToken>())
             .Returns(0);
         _featureChecker
-            .GetLimitAsync(tenantId, "Identity.Users.MaxPerTenant", Arg.Any<CancellationToken>())
+            .GetLimitAsync(tenantId, "Identity.CustomerAccounts.MaxPerTenant", Arg.Any<CancellationToken>())
             .Returns(250);
         _featureChecker
             .GetLimitAsync(tenantId, "Identity.Roles.MaxPerTenant", Arg.Any<CancellationToken>())
@@ -42,7 +42,7 @@ public sealed class AccountPlanCapabilityTests
             )
             .Returns(-1);
         _quotaCounter
-            .GetQuotaStatusAsync(tenantId, QuotaResourceTypes.User, Arg.Any<CancellationToken>())
+            .GetQuotaStatusAsync(tenantId, QuotaResourceTypes.CustomerAccount, Arg.Any<CancellationToken>())
             .Returns(
                 new QuotaStatusSnapshot(
                     IsEnforced: true,
@@ -72,7 +72,7 @@ public sealed class AccountPlanCapabilityTests
         Assert.False(adminsQuota.IsUnlimited);
         Assert.Equal("edition", adminsQuota.Source);
 
-        var usersQuota = Assert.Single(quotas, q => q.QuotaCode == "Identity.Users.MaxPerTenant");
+        var usersQuota = Assert.Single(quotas, q => q.QuotaCode == "Identity.CustomerAccounts.MaxPerTenant");
         Assert.Equal(250, usersQuota.Limit);
         Assert.Equal(43, usersQuota.CurrentUsage);
 

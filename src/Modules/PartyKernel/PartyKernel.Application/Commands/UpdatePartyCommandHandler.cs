@@ -17,21 +17,21 @@ public sealed class UpdatePartyCommandHandler : IRequestHandler<UpdatePartyComma
     private readonly IPartyRepository _repository;
     private readonly IPartyKernelUnitOfWork _unitOfWork;
     private readonly IAdminReader _adminReader;
-    private readonly IUserReader _userReader;
+    private readonly ICustomerAccountReader _customerAccountReader;
     private readonly ILocalizer _l;
 
     public UpdatePartyCommandHandler(
         IPartyRepository repository,
         IPartyKernelUnitOfWork unitOfWork,
         IAdminReader adminReader,
-        IUserReader userReader,
+        ICustomerAccountReader customerAccountReader,
         ILocalizer localizer
     )
     {
         _repository = repository;
         _unitOfWork = unitOfWork;
         _adminReader = adminReader;
-        _userReader = userReader;
+        _customerAccountReader = customerAccountReader;
         _l = localizer;
     }
 
@@ -63,7 +63,7 @@ public sealed class UpdatePartyCommandHandler : IRequestHandler<UpdatePartyComma
         var tenantId = entity.TenantId.Value;
 
         // Cross-module references: Admin/User live in Identity, which PartyKernel cannot
-        // reference directly (rule 9). Validated via the read-only IAdminReader/IUserReader
+        // reference directly (rule 9). Validated via the read-only IAdminReader/ICustomerAccountReader
         // adapters against the party's own tenant — see F-18b. A party with no tenant
         // cannot be safely updated through this tenant-facing command.
         if (request.LinkedAdminId.HasValue)
@@ -79,16 +79,16 @@ public sealed class UpdatePartyCommandHandler : IRequestHandler<UpdatePartyComma
             }
         }
 
-        if (request.LinkedUserId.HasValue)
+        if (request.LinkedCustomerAccountId.HasValue)
         {
-            var userResult = await _userReader.GetByIdAsync(
+            var userResult = await _customerAccountReader.GetByIdAsync(
                 tenantId,
-                request.LinkedUserId.Value,
+                request.LinkedCustomerAccountId.Value,
                 ct
             );
             if (userResult.IsFailure)
             {
-                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user"));
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("customerAccount"));
             }
         }
 
@@ -110,7 +110,7 @@ public sealed class UpdatePartyCommandHandler : IRequestHandler<UpdatePartyComma
 
         entity.DisplayName = request.DisplayName;
         entity.LinkedAdminId = request.LinkedAdminId;
-        entity.LinkedUserId = request.LinkedUserId;
+        entity.LinkedCustomerAccountId = request.LinkedCustomerAccountId;
         entity.AdvanceRowVersion();
 
         var outcome = await _unitOfWork.SavePartyUpdateChangesAsync(ct);

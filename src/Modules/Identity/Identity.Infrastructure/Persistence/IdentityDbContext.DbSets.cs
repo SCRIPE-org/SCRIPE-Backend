@@ -15,7 +15,7 @@ public abstract partial class IdentityDbContext
     public DbSet<Admin> Admins => Set<Admin>();
 
     /// <summary>Gets the end-users set.</summary>
-    public DbSet<User> Users => Set<User>();
+    public DbSet<CustomerAccount> CustomerAccounts => Set<CustomerAccount>();
 
     /// <summary>Gets the roles set.</summary>
     public DbSet<Role> Roles => Set<Role>();

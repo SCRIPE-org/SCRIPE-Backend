@@ -20,7 +20,7 @@ public sealed class ExternalLoginCommandHandlerTests
         Substitute.For<IExternalAuthService>();
     private readonly IExternalLoginRepository _externalLoginRepo =
         Substitute.For<IExternalLoginRepository>();
-    private readonly IUserRepository _userRepo = Substitute.For<IUserRepository>();
+    private readonly ICustomerAccountRepository _userRepo = Substitute.For<ICustomerAccountRepository>();
     private readonly IRefreshTokenRepository _refreshTokenRepo =
         Substitute.For<IRefreshTokenRepository>();
     private readonly IJwtService _jwtService = Substitute.For<IJwtService>();
@@ -33,7 +33,7 @@ public sealed class ExternalLoginCommandHandlerTests
     {
         _localizer[Arg.Any<string>()].Returns(ci => ci.Arg<string>());
         _jwtService
-            .GenerateUserToken(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<Guid?>())
+            .GenerateCustomerAccountToken(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<Guid?>())
             .Returns("user-access-jwt");
         _jwtService.GenerateRefreshToken().Returns("user-refresh-token");
     }
@@ -46,7 +46,7 @@ public sealed class ExternalLoginCommandHandlerTests
         var linked = new ExternalLogin
         {
             Id = Guid.NewGuid(),
-            UserId = user.Id,
+            CustomerAccountId = user.Id,
             ProviderName = "facebook",
             ProviderKey = "fb-sub-1",
         };
@@ -167,12 +167,12 @@ public sealed class ExternalLoginCommandHandlerTests
             .FindByEmailAcrossTenantsAsync("player@club.com", Arg.Any<CancellationToken>())
             .Returns([user]);
         _externalLoginRepo
-            .GetByUserAndProviderAsync(user.Id, "google", Arg.Any<CancellationToken>())
+            .GetByCustomerAccountAndProviderAsync(user.Id, "google", Arg.Any<CancellationToken>())
             .Returns(
                 new ExternalLogin
                 {
                     Id = Guid.NewGuid(),
-                    UserId = user.Id,
+                    CustomerAccountId = user.Id,
                     ProviderName = "google",
                     ProviderKey = "legit-original-sub",
                 }
@@ -214,7 +214,7 @@ public sealed class ExternalLoginCommandHandlerTests
             .Returns(
                 new ExternalLogin
                 {
-                    UserId = lockedUser.Id,
+                    CustomerAccountId = lockedUser.Id,
                     ProviderName = "google",
                     ProviderKey = "g-sub",
                 }
@@ -264,10 +264,10 @@ public sealed class ExternalLoginCommandHandlerTests
             .FindByEmailAcrossTenantsAsync("mfa@club.com", Arg.Any<CancellationToken>())
             .Returns([user]);
         _externalLoginRepo
-            .GetByUserAndProviderAsync(user.Id, "google", Arg.Any<CancellationToken>())
+            .GetByCustomerAccountAndProviderAsync(user.Id, "google", Arg.Any<CancellationToken>())
             .Returns((ExternalLogin?)null);
         _pendingTickets
-            .IssueForUserAsync(user.Id, "user:external:google", false, Arg.Any<CancellationToken>())
+            .IssueForCustomerAccountAsync(user.Id, "user:external:google", false, Arg.Any<CancellationToken>())
             .Returns("pending-ticket-xyz");
 
         var result = await CreateSut()
@@ -283,7 +283,7 @@ public sealed class ExternalLoginCommandHandlerTests
             .Received(1)
             .AddAsync(
                 Arg.Is<ExternalLogin>(e =>
-                    e.UserId == user.Id
+                    e.CustomerAccountId == user.Id
                     && e.ProviderName == "google"
                     && e.ProviderKey == "g-mfa-sub"
                 ),
@@ -315,7 +315,7 @@ public sealed class ExternalLoginCommandHandlerTests
             _localizer
         );
 
-    private static User CreateActiveUser(Guid tenantId, string email = "athlete@club.com") =>
+    private static CustomerAccount CreateActiveUser(Guid tenantId, string email = "athlete@club.com") =>
         new()
         {
             Id = Guid.NewGuid(),

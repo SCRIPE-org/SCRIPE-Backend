@@ -20,7 +20,7 @@ public sealed class UpdatePartyRequest
 
     /// <summary>Opaque encrypted identifier of the linked User, when assigned.</summary>
     [MaxLength(128)]
-    public string? LinkedUserId { get; set; }
+    public string? LinkedCustomerAccountId { get; set; }
 
     /// <summary>
     /// Concurrency token for optimistic concurrency control.

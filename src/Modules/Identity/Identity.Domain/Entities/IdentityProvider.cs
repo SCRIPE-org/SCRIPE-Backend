@@ -6,7 +6,7 @@ namespace Identity.Domain.Entities;
 /// <summary>
 /// Tenant-scoped configuration for external identity providers (OIDC, OAuth2, SAML).
 /// Each tenant can configure their own IdPs. Null TenantId means system-wide (built-in social providers).
-/// Admin and User authentication are completely isolated via EnabledForAdmins/EnabledForUsers flags.
+/// Admin and User authentication are completely isolated via EnabledForAdmins/EnabledForCustomerAccounts flags.
 /// </summary>
 public class IdentityProvider : AuditableEntity<Guid>, ITenantAwareEntity, IConcurrencyAwareEntity
 {
@@ -132,7 +132,7 @@ public class IdentityProvider : AuditableEntity<Guid>, ITenantAwareEntity, IConc
     /// <summary>
     /// Whether this provider appears on the User login page.
     /// </summary>
-    public bool EnabledForUsers { get; set; }
+    public bool EnabledForCustomerAccounts { get; set; }
 
     /// <summary>
     /// Hybrid IdP MFA trust. When true, a successful sign-in through this provider is accepted

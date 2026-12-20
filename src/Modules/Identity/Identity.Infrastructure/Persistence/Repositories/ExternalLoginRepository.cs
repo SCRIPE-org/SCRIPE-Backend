@@ -36,7 +36,7 @@ public partial class ExternalLoginRepository
         using var _ = BeginPreAuth(nameof(GetByProviderAsync));
         return await AsNoTracking()
             .Include(e => e.Admin)
-            .Include(e => e.User)
+            .Include(e => e.CustomerAccount)
             .Where(new ExternalLoginByProviderSpec(providerName, providerKey))
             .FirstOrDefaultAsync(ct);
     }
@@ -55,14 +55,14 @@ public partial class ExternalLoginRepository
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<ExternalLogin>> GetByUserIdAsync(
+    public async Task<IReadOnlyList<ExternalLogin>> GetByCustomerAccountIdAsync(
         Guid userId,
         CancellationToken ct = default
     )
     {
         return await AsNoTracking()
             .Include(e => e.IdentityProvider)
-            .Where(new ExternalLoginByUserSpec(userId))
+            .Where(new ExternalLoginByCustomerAccountSpec(userId))
             .OrderByDescending(e => e.LinkedAt)
             .ToListAsync(ct);
     }
@@ -80,7 +80,7 @@ public partial class ExternalLoginRepository
     }
 
     /// <inheritdoc />
-    public async Task<ExternalLogin?> GetByUserAndProviderAsync(
+    public async Task<ExternalLogin?> GetByCustomerAccountAndProviderAsync(
         Guid userId,
         string providerName,
         CancellationToken ct = default
@@ -88,7 +88,7 @@ public partial class ExternalLoginRepository
     {
         // No dedicated spec for user+provider combo (rare query) — inline is acceptable
         return await AsNoTracking()
-            .FirstOrDefaultAsync(e => e.UserId == userId && e.ProviderName == providerName, ct);
+            .FirstOrDefaultAsync(e => e.CustomerAccountId == userId && e.ProviderName == providerName, ct);
     }
 
     /// <inheritdoc />
@@ -98,9 +98,9 @@ public partial class ExternalLoginRepository
     }
 
     /// <inheritdoc />
-    public async Task<int> CountByUserIdAsync(Guid userId, CancellationToken ct = default)
+    public async Task<int> CountByCustomerAccountIdAsync(Guid userId, CancellationToken ct = default)
     {
-        return await AsNoTracking().Where(new ExternalLoginByUserSpec(userId)).CountAsync(ct);
+        return await AsNoTracking().Where(new ExternalLoginByCustomerAccountSpec(userId)).CountAsync(ct);
     }
 
     private static IDisposable BeginPreAuth(string operation) =>

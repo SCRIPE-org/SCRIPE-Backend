@@ -112,8 +112,8 @@ public sealed class BulkRestoreDeletedItemsCommandHandler
                 "admin" => await RestoreAsync(() =>
                     _recycleBinRepository.RestoreAdminAsync(id, callerTenantId, ct)
                 ),
-                "user" => await RestoreAsync(() =>
-                    _recycleBinRepository.RestoreUserAsync(id, callerTenantId, ct)
+                "customeraccount" => await RestoreAsync(() =>
+                    _recycleBinRepository.RestoreCustomerAccountAsync(id, callerTenantId, ct)
                 ),
                 "role" => await RestoreAsync(() =>
                     _recycleBinRepository.RestoreRoleAsync(id, callerTenantId, ct)

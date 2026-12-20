@@ -24,14 +24,14 @@ public class RefreshTokenConfiguration : IEntityTypeConfiguration<RefreshToken>
 
         builder.HasIndex(rt => rt.Token);
         builder.HasIndex(rt => rt.TenantId).HasDatabaseName("IX_refresh_tokens_tenant_id");
-        builder.HasIndex(rt => rt.UserId);
+        builder.HasIndex(rt => rt.CustomerAccountId);
         builder.HasIndex(rt => rt.AdminId);
         builder.HasIndex(rt => rt.ExpiresAt);
 
         builder
-            .HasOne(rt => rt.User)
+            .HasOne(rt => rt.CustomerAccount)
             .WithMany()
-            .HasForeignKey(rt => rt.UserId)
+            .HasForeignKey(rt => rt.CustomerAccountId)
             .OnDelete(DeleteBehavior.Cascade);
 
         builder

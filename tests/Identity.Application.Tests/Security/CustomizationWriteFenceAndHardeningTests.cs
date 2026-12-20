@@ -32,7 +32,7 @@ using Identity.Application.Commands.OAuthApplication;
 using Identity.Application.Commands.Role;
 using Identity.Application.Commands.Tenant;
 using Identity.Application.Commands.Theme;
-using Identity.Application.Commands.User;
+using Identity.Application.Commands.CustomerAccount;
 using Identity.Application.DTOs.Auth;
 using Identity.Application.DTOs.Tenant;
 using Identity.Application.Queries.Menu;
@@ -1174,7 +1174,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
             .GetEnabledForAdminsAsync(tenantId, Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns([]);
         idpRepo
-            .GetEnabledForUsersAsync(tenantId, Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .GetEnabledForCustomerAccountsAsync(tenantId, Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         // #4907313979: Existing SsoOnly + switching IdentityProviderMode to "custom" fails when no active tenant SSO provider exists
@@ -5620,7 +5620,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
                 )
                 .Returns([]);
             idpRepo
-                .GetEnabledForUsersAsync(
+                .GetEnabledForCustomerAccountsAsync(
                     Arg.Any<Guid>(),
                     Arg.Any<string>(),
                     Arg.Any<CancellationToken>()
@@ -6376,7 +6376,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
         roleRes.IsFailure.Should().BeTrue();
         roleDepth.Should().Be(1);
 
-        // 4. RegisterUserCommandHandler checks quota inside active tx
+        // 4. RegisterCustomerAccountCommandHandler checks quota inside active tx
         var userDepth = -1;
         var tenantRepo = Substitute.For<ITenantRepository>();
         tenantRepo
@@ -6393,14 +6393,14 @@ public sealed class CustomizationWriteFenceAndHardeningTests
             );
         var userQuota = Substitute.For<ITenantQuotaService>();
         userQuota
-            .CanCreateUserAsync(tenantId, Arg.Any<CancellationToken>())
+            .CanCreateCustomerAccountAsync(tenantId, Arg.Any<CancellationToken>())
             .Returns(_ =>
             {
                 userDepth = Volatile.Read(ref activeTxDepth);
                 return Result.Failure(Error.Validation(ErrorCodes.QuotaExceeded, "Quota hit"));
             });
-        var userRes = await new RegisterUserCommandHandler(
-            Substitute.For<IUserRepository>(),
+        var userRes = await new RegisterCustomerAccountCommandHandler(
+            Substitute.For<ICustomerAccountRepository>(),
             Substitute.For<IRefreshTokenRepository>(),
             tenantRepo,
             Substitute.For<IPasswordHasher>(),
@@ -6412,7 +6412,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
             Substitute.For<IAuditService>(),
             CreateLocalizer()
         ).Handle(
-            new RegisterUserCommand("fan1", "P@ssw0rd!2026", "fan1@example.com", null, "CLUB"),
+            new RegisterCustomerAccountCommand("fan1", "P@ssw0rd!2026", "fan1@example.com", null, "CLUB"),
             CancellationToken.None
         );
         userRes.IsFailure.Should().BeTrue();

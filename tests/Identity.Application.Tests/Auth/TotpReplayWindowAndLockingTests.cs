@@ -276,7 +276,7 @@ public sealed class TotpReplayWindowAndLockingTests
     {
         var userId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
-        var user = new User
+        var user = new CustomerAccount
         {
             Id = userId,
             TenantId = tenantId,
@@ -286,7 +286,7 @@ public sealed class TotpReplayWindowAndLockingTests
             TwoFactorSecret = "USERSEC",
             IsTwoFactorEnabled = false,
         };
-        var userRepo = Substitute.For<IUserRepository>();
+        var userRepo = Substitute.For<ICustomerAccountRepository>();
         userRepo.GetByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
         var features = Substitute.For<IFeatureChecker>();
         features
@@ -297,7 +297,7 @@ public sealed class TotpReplayWindowAndLockingTests
         tfa.HashCode("654321").Returns("HASH-U1");
         var audit = Substitute.For<IAuditService>();
 
-        var handler = new ConfirmUser2FACommandHandler(
+        var handler = new ConfirmCustomerAccount2FACommandHandler(
             userRepo,
             tfa,
             Substitute.For<IIdentityUnitOfWork>(),
@@ -306,7 +306,7 @@ public sealed class TotpReplayWindowAndLockingTests
             auditService: audit
         );
         var disabled = await handler.Handle(
-            new ConfirmUser2FACommand(userId, "654321"),
+            new ConfirmCustomerAccount2FACommand(userId, "654321"),
             CancellationToken.None
         );
         disabled.IsFailure.Should().BeTrue();
@@ -315,7 +315,7 @@ public sealed class TotpReplayWindowAndLockingTests
         features
             .IsEnabledAsync(tenantId, "Identity.2FA.Enabled", Arg.Any<CancellationToken>())
             .Returns(true);
-        (await handler.Handle(new ConfirmUser2FACommand(userId, "654321"), CancellationToken.None))
+        (await handler.Handle(new ConfirmCustomerAccount2FACommand(userId, "654321"), CancellationToken.None))
             .IsSuccess.Should()
             .BeTrue();
         await audit
@@ -327,7 +327,7 @@ public sealed class TotpReplayWindowAndLockingTests
             );
 
         var secondConfirm = await handler.Handle(
-            new ConfirmUser2FACommand(userId, "654321"),
+            new ConfirmCustomerAccount2FACommand(userId, "654321"),
             CancellationToken.None
         );
         secondConfirm.IsFailure.Should().BeTrue();
@@ -439,7 +439,7 @@ public sealed class TotpReplayWindowAndLockingTests
         admin.VerifyAndConsumeBackupCode(compactLower, tfa.HashBackupCode).Should().BeFalse(); // single-use
         admin.VerifyAndConsumeBackupCode("LEGACY88", tfa.HashBackupCode).Should().BeTrue();
 
-        var user = new User
+        var user = new CustomerAccount
         {
             IsTwoFactorEnabled = true,
             BackupCodesJson = JsonSerializer.Serialize(
@@ -484,7 +484,7 @@ public sealed class TotpReplayWindowAndLockingTests
 
         var userId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
-        var user = new User
+        var user = new CustomerAccount
         {
             Id = userId,
             TenantId = tenantId,
@@ -492,7 +492,7 @@ public sealed class TotpReplayWindowAndLockingTests
             Email = "u@scripe.test",
             IsActive = true,
         };
-        var userRepo = Substitute.For<IUserRepository>();
+        var userRepo = Substitute.For<ICustomerAccountRepository>();
         userRepo.GetByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
         var current = Substitute.For<ICurrentUser>();
         current.Id.Returns(userId);
@@ -502,7 +502,7 @@ public sealed class TotpReplayWindowAndLockingTests
             .IsEnabledAsync(tenantId, "Identity.2FA.Enabled", Arg.Any<CancellationToken>())
             .Returns(true);
 
-        var enableUser = new EnableUser2FACommandHandler(
+        var enableUser = new EnableCustomerAccount2FACommandHandler(
             userRepo,
             tfa,
             Substitute.For<IIdentityUnitOfWork>(),
@@ -512,7 +512,7 @@ public sealed class TotpReplayWindowAndLockingTests
             CreateLocalizer()
         );
         var userRes = await enableUser.Handle(
-            new EnableUser2FACommand(userId),
+            new EnableCustomerAccount2FACommand(userId),
             CancellationToken.None
         );
         userRes.IsSuccess.Should().BeTrue();

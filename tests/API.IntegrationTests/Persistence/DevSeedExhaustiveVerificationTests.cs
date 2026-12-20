@@ -158,7 +158,7 @@ public class DevSeedExhaustiveVerificationTests
         foreach (var tenantId in DevSeedConstants.AllTenantIds)
         {
             var userCount = await identityCtx
-                .Users.IgnoreQueryFilters()
+                .CustomerAccounts.IgnoreQueryFilters()
                 .CountAsync(u => u.TenantId == tenantId);
             userCount.Should().BeGreaterThanOrEqualTo(300);
         }

@@ -21,7 +21,7 @@ public partial class TenantQuotaService : ITenantQuotaService
     private readonly IUserGroupRepository _userGroupRepository;
     private readonly IIdentityProviderRepository _identityProviderRepository;
     private readonly IOAuthApplicationRepository _oauthAppRepository;
-    private readonly IUserRepository _userRepository;
+    private readonly ICustomerAccountRepository _customerAccountRepository;
     private readonly IFeatureChecker _featureChecker;
     private readonly IQuotaCounterService _quotaCounterService;
     private readonly IMemoryCache _cache;
@@ -41,7 +41,7 @@ public partial class TenantQuotaService : ITenantQuotaService
         IUserGroupRepository userGroupRepository,
         IIdentityProviderRepository identityProviderRepository,
         IOAuthApplicationRepository oauthAppRepository,
-        IUserRepository userRepository,
+        ICustomerAccountRepository customerAccountRepository,
         IFeatureChecker featureChecker,
         IQuotaCounterService quotaCounterService,
         IMemoryCache cache,
@@ -56,7 +56,7 @@ public partial class TenantQuotaService : ITenantQuotaService
         _userGroupRepository = userGroupRepository;
         _identityProviderRepository = identityProviderRepository;
         _oauthAppRepository = oauthAppRepository;
-        _userRepository = userRepository;
+        _customerAccountRepository = customerAccountRepository;
         _featureChecker = featureChecker;
         _quotaCounterService = quotaCounterService;
         _cache = cache;
@@ -77,13 +77,13 @@ public partial class TenantQuotaService : ITenantQuotaService
         );
 
     /// <inheritdoc />
-    public Task<Result> CanCreateUserAsync(Guid tenantId, CancellationToken ct = default) =>
+    public Task<Result> CanCreateCustomerAccountAsync(Guid tenantId, CancellationToken ct = default) =>
         CheckQuotaAsync(
             tenantId,
-            "Identity.Users.MaxPerTenant",
+            "Identity.CustomerAccounts.MaxPerTenant",
             _ => -1,
-            token => _userRepository.CountAsync(u => u.TenantId == tenantId && !u.IsDeleted, token),
-            _l.Entity("user"),
+            token => _customerAccountRepository.CountAsync(u => u.TenantId == tenantId && !u.IsDeleted, token),
+            _l.Entity("customerAccount"),
             ct
         );
 

@@ -21,7 +21,7 @@ public sealed class SendPhoneVerificationCommandHandler
 {
     private readonly IOtpService _otpService;
     private readonly ISmsSender _smsSender;
-    private readonly IUserRepository _userRepository;
+    private readonly ICustomerAccountRepository _customerAccountRepository;
     private readonly ISecurityPolicyService _securityPolicyService;
     private readonly ILogger<SendPhoneVerificationCommandHandler>? _logger;
     private readonly ICurrentUser? _currentUser;
@@ -34,7 +34,7 @@ public sealed class SendPhoneVerificationCommandHandler
     public SendPhoneVerificationCommandHandler(
         IOtpService otpService,
         ISmsSender smsSender,
-        IUserRepository userRepository,
+        ICustomerAccountRepository customerAccountRepository,
         ILocalizer localizer,
         ISecurityPolicyService securityPolicyService,
         ILogger<SendPhoneVerificationCommandHandler>? logger = null,
@@ -45,7 +45,7 @@ public sealed class SendPhoneVerificationCommandHandler
     {
         _otpService = otpService;
         _smsSender = smsSender;
-        _userRepository = userRepository;
+        _customerAccountRepository = customerAccountRepository;
         _ = localizer;
         _securityPolicyService = securityPolicyService;
         _logger = logger;
@@ -76,11 +76,11 @@ public sealed class SendPhoneVerificationCommandHandler
         }
 
         var phoneNumber = request.PhoneNumber.Trim();
-        var user = await _userRepository.GetByPhoneForVerificationAsync(
+        var user = await _customerAccountRepository.GetByPhoneForVerificationAsync(
             phoneNumber,
             activeTenantId,
             ct
-        ) ?? await _userRepository.GetByPhoneNumberAsync(phoneNumber, ct);
+        ) ?? await _customerAccountRepository.GetByPhoneNumberAsync(phoneNumber, ct);
 
         if (activeTenantId.HasValue && user is not null && user.TenantId != activeTenantId.Value)
         {

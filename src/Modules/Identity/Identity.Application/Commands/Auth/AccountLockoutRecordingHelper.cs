@@ -4,7 +4,7 @@ using Core.Domain.Entities;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
 using AdminEntity = Identity.Domain.Entities.Admin;
-using UserEntity = Identity.Domain.Entities.User;
+using CustomerAccountEntity = Identity.Domain.Entities.CustomerAccount;
 
 namespace Identity.Application.Commands.Auth;
 
@@ -88,8 +88,8 @@ internal static class AccountLockoutRecordingHelper
         }
     }
 
-    public static async Task RecordUserFailureAsync(
-        UserEntity user,
+    public static async Task RecordCustomerAccountFailureAsync(
+        CustomerAccountEntity user,
         string reason,
         ISecurityPolicyService? securityPolicyService,
         IIdentityUnitOfWork unitOfWork,

@@ -72,7 +72,7 @@ public sealed partial class ProcessOidcCallbackCommandHandler
 
         var (existingUser, failure) =
             await ExternalProviderTenantPolicy.ResolveUserForAutoLinkAsync(
-                _userRepository,
+                _customerAccountRepository,
                 _tenantRepository,
                 email,
                 userInfo.TenantId,
@@ -87,7 +87,7 @@ public sealed partial class ProcessOidcCallbackCommandHandler
         if (existingUser is null)
             return default;
 
-        var existing = await _externalLoginRepository.GetByUserAndIdentityProviderAsync(
+        var existing = await _externalLoginRepository.GetByCustomerAccountAndIdentityProviderAsync(
             existingUser.Id,
             userInfo.IdentityProviderId,
             userInfo.ProviderName,
@@ -105,7 +105,7 @@ public sealed partial class ProcessOidcCallbackCommandHandler
 
         var link = new ExternalLogin
         {
-            UserId = existingUser.Id,
+            CustomerAccountId = existingUser.Id,
             ProviderName = userInfo.ProviderName,
             IdentityProviderId = userInfo.IdentityProviderId,
             ProviderKey = userInfo.Subject,

@@ -112,7 +112,7 @@ public sealed class CompleteSamlLoginCommandHandlerTests
         result.IsSuccess.Should().BeTrue();
         result.Value.AccessToken.Should().Be("at-secret");
         result.Value.RefreshToken.Should().Be("rt-secret");
-        result.Value.Type.Should().Be("user");
+        result.Value.Type.Should().Be("customer_account");
         result.Value.SubscriptionStatus.Should().Be("active");
         result.Value.EditionName.Should().Be("pro");
         result.Value.Requires2FA.Should().BeFalse();

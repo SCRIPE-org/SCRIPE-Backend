@@ -38,7 +38,7 @@ public sealed class CreatePartyCommandHandlerTests
                     command.FullName == "ليان"
                     && command.DisplayName == "ليان"
                     && command.LinkedAdminId == adminId
-                    && command.LinkedUserId == userId
+                    && command.LinkedCustomerAccountId == userId
                     && command.IdempotencyKey == "stable-key"
                 ),
                 Arg.Any<CancellationToken>()

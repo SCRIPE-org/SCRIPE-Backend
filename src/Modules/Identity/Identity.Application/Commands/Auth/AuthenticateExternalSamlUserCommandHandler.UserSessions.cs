@@ -6,7 +6,7 @@ using Identity.Application.DTOs.Auth;
 using Identity.Application.Services;
 using Identity.Domain.Entities;
 using IdentityProviderEntity = Identity.Domain.Entities.IdentityProvider;
-using UserEntity = Identity.Domain.Entities.User;
+using CustomerAccountEntity = Identity.Domain.Entities.CustomerAccount;
 
 namespace Identity.Application.Commands.Auth;
 
@@ -95,7 +95,7 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
 
         if (userId.HasValue)
         {
-            if (!provider.EnabledForUsers)
+            if (!provider.EnabledForCustomerAccounts)
             {
                 return Result.Failure<SamlAuthResult>(
                     Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"])
@@ -153,7 +153,7 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
     private async Task<SamlAuthResult> CompleteLegacySamlUserSessionAsync(
         IdentityProviderEntity provider,
         AuthenticateExternalSamlUserCommand request,
-        UserEntity user,
+        CustomerAccountEntity user,
         ExternalLogin? matchedLogin,
         bool needsLink,
         DateTime now,
@@ -167,7 +167,7 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
             else if (matchedLogin is not null)
                 await _externalLoginRepository.MarkUsedAsync(matchedLogin.Id, provider.Id, now, ct);
 
-            var pendingToken = await _twoFactorTickets.IssueForUserAsync(
+            var pendingToken = await _twoFactorTickets.IssueForCustomerAccountAsync(
                 user.Id,
                 TwoFactorSource,
                 staySignedIn: request.StaySignedIn,
@@ -176,7 +176,7 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
             return new SamlAuthResult(
                 AccessToken: string.Empty,
                 RefreshToken: string.Empty,
-                Type: "user",
+                Type: "customer_account",
                 SubscriptionStatus: null,
                 GracePhase: null,
                 EditionName: null,
@@ -187,14 +187,14 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
             );
         }
 
-        var accessToken = _jwtService.GenerateUserToken(user.Id, user.Username, user.TenantId);
+        var accessToken = _jwtService.GenerateCustomerAccountToken(user.Id, user.Username, user.TenantId);
         var refreshTokenValue = _jwtService.GenerateRefreshToken();
 
         await _refreshTokenRepository.AddAsync(
             new RefreshToken
             {
                 Id = Guid.NewGuid(),
-                UserId = user.Id,
+                CustomerAccountId = user.Id,
                 TenantId = user.TenantId,
                 Token = refreshTokenValue,
                 CreatedAt = now,
@@ -216,7 +216,7 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
         return new SamlAuthResult(
             AccessToken: accessToken,
             RefreshToken: refreshTokenValue,
-            Type: "user",
+            Type: "customer_account",
             SubscriptionStatus: null,
             GracePhase: null,
             EditionName: null,
@@ -260,7 +260,7 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
             Email = email,
             DisplayName = string.IsNullOrWhiteSpace(request.Name) ? null : request.Name,
             AdminId = adminId,
-            UserId = userId,
+            CustomerAccountId = userId,
             LinkedAt = now,
             LastUsedAt = now,
         };

@@ -18,11 +18,11 @@ public partial class IdentityDevDataSeeder
     )
     {
         var existingUsernames = (
-            await context.Users.IgnoreQueryFilters().Select(u => u.Username).ToListAsync(ct)
+            await context.CustomerAccounts.IgnoreQueryFilters().Select(u => u.Username).ToListAsync(ct)
         ).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         var existingUserIds = (
-            await context.Users.IgnoreQueryFilters().Select(u => u.Id).ToListAsync(ct)
+            await context.CustomerAccounts.IgnoreQueryFilters().Select(u => u.Id).ToListAsync(ct)
         ).ToHashSet();
 
         // 1. Well-known shared cross-tenant users
@@ -118,8 +118,8 @@ public partial class IdentityDevDataSeeder
         {
             if (!existingUserIds.Contains(u.Id) && !existingUsernames.Contains(u.Username))
             {
-                await context.Users.AddAsync(
-                    new User
+                await context.CustomerAccounts.AddAsync(
+                    new CustomerAccount
                     {
                         Id = u.Id,
                         Username = u.Username,
@@ -154,7 +154,7 @@ public partial class IdentityDevDataSeeder
             (DevSeedConstants.ArabContractorsTenantId, "ACFC", "+2011", "arabcontractors.example"),
         };
 
-        var newUsers = new List<User>();
+        var newUsers = new List<CustomerAccount>();
         foreach (var (tenantId, code, phonePrefix, emailDomain) in tenantData)
         {
             for (int i = 1; i <= 300; i++)
@@ -176,7 +176,7 @@ public partial class IdentityDevDataSeeder
                     : DateTime.UtcNow.AddYears(-20 - (i % 35)).Date;
 
                 newUsers.Add(
-                    new User
+                    new CustomerAccount
                     {
                         Id = userId,
                         Username = username,
@@ -200,7 +200,7 @@ public partial class IdentityDevDataSeeder
 
         if (newUsers.Count > 0)
         {
-            await context.Users.AddRangeAsync(newUsers, ct);
+            await context.CustomerAccounts.AddRangeAsync(newUsers, ct);
             await context.SaveChangesAsync(ct);
             logger.LogInformation(
                 "Seeded {Count} expanded multi-tenant portal users aligned with PartyKernel ✅",

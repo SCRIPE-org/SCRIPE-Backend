@@ -97,11 +97,11 @@ public sealed class CrmOwnershipTransferGovernanceTests
                 Arg.Any<CancellationToken>()
             )
             .Returns(true);
-        var userReader = Substitute.For<ICrmTenantUserLookupReader>();
-        userReader
+        var customerAccountReader = Substitute.For<ICrmTenantUserLookupReader>();
+        customerAccountReader
             .IsActiveUserInTenantAsync(tenantId, newOwnerId, Arg.Any<CancellationToken>())
             .Returns(true);
-        userReader
+        customerAccountReader
             .GetUserDisplayNamesAsync(
                 tenantId,
                 Arg.Any<IReadOnlyCollection<Guid>>(),
@@ -121,7 +121,7 @@ public sealed class CrmOwnershipTransferGovernanceTests
             vis,
             enc,
             fls,
-            userReader,
+            customerAccountReader,
             null,
             activityRepo,
             notifier

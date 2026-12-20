@@ -10,7 +10,7 @@ namespace Identity.Application.Commands.Auth;
 public sealed partial class ExternalLoginCommandHandler
 {
     private async Task<Result<TokenResponse>> IssueExternalSessionAsync(
-        Identity.Domain.Entities.User user,
+        Identity.Domain.Entities.CustomerAccount user,
         ExternalUserInfo externalUser,
         string providerName,
         bool shouldCreateLink,
@@ -27,7 +27,7 @@ public sealed partial class ExternalLoginCommandHandler
                 new ExternalLogin
                 {
                     Id = Guid.NewGuid(),
-                    UserId = user.Id,
+                    CustomerAccountId = user.Id,
                     ProviderName = providerName,
                     ProviderKey = externalUser.ProviderId,
                     Email = externalUser.Email,
@@ -61,9 +61,9 @@ public sealed partial class ExternalLoginCommandHandler
                 await _unitOfWork.SaveChangesAsync(ct);
             }
 
-            var issued = await _sessionIssuerService.IssueUserSessionAsync(
-                new UserSessionIssueRequest(
-                    User: user,
+            var issued = await _sessionIssuerService.IssueCustomerAccountSessionAsync(
+                new CustomerAccountSessionIssueRequest(
+                    CustomerAccount: user,
                     StaySignedIn: false,
                     DeviceInfo: request.DeviceInfo,
                     IpAddress: request.IpAddress,
@@ -95,7 +95,7 @@ public sealed partial class ExternalLoginCommandHandler
                 await _unitOfWork.SaveChangesAsync(ct);
             }
 
-            var pendingToken = await _pendingTickets.IssueForUserAsync(
+            var pendingToken = await _pendingTickets.IssueForCustomerAccountAsync(
                 user.Id,
                 $"user:external:{providerName}",
                 staySignedIn: false,
@@ -105,7 +105,7 @@ public sealed partial class ExternalLoginCommandHandler
         }
 
         user.LastLoginAt = now;
-        var accessToken = _jwtService.GenerateUserToken(user.Id, user.Username, user.TenantId);
+        var accessToken = _jwtService.GenerateCustomerAccountToken(user.Id, user.Username, user.TenantId);
         var refreshTokenValue = _jwtService.GenerateRefreshToken();
 
         await _refreshTokenRepository.AddAsync(
@@ -113,7 +113,7 @@ public sealed partial class ExternalLoginCommandHandler
             {
                 Id = Guid.NewGuid(),
                 Token = refreshTokenValue,
-                UserId = user.Id,
+                CustomerAccountId = user.Id,
                 TenantId = user.TenantId,
                 ExpiresAt = now.AddDays(7),
                 AbsoluteExpiresAt = now.AddDays(7),
@@ -133,7 +133,7 @@ public sealed partial class ExternalLoginCommandHandler
         );
     }
 
-    private Error? ValidateAccountEligibility(Identity.Domain.Entities.User user)
+    private Error? ValidateAccountEligibility(Identity.Domain.Entities.CustomerAccount user)
     {
         if (user.Tenant is not null && user.Tenant.IsSuspended)
         {

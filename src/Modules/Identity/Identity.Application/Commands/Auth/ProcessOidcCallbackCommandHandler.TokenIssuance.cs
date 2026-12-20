@@ -76,7 +76,7 @@ public sealed partial class ProcessOidcCallbackCommandHandler
         };
     }
 
-    private async Task<Result<OidcAuthResult>> IssueUserTokensAsync(
+    private async Task<Result<OidcAuthResult>> IssueCustomerAccountTokensAsync(
         Guid userId,
         OidcUserInfo userInfo,
         bool staySignedIn,
@@ -84,7 +84,7 @@ public sealed partial class ProcessOidcCallbackCommandHandler
         CancellationToken ct
     )
     {
-        var user = await _userRepository.GetByIdTrackedWithTenantAsync(userId, ct);
+        var user = await _customerAccountRepository.GetByIdTrackedWithTenantAsync(userId, ct);
         if (user is null || user.IsDeleted || !user.IsActive || !user.IsAccountActivated)
         {
             return Result.Failure<OidcAuthResult>(
@@ -150,9 +150,9 @@ public sealed partial class ProcessOidcCallbackCommandHandler
 
         if (_sessionIssuerService is not null)
         {
-            var issued = await _sessionIssuerService.IssueUserSessionAsync(
-                new UserSessionIssueRequest(
-                    User: user,
+            var issued = await _sessionIssuerService.IssueCustomerAccountSessionAsync(
+                new CustomerAccountSessionIssueRequest(
+                    CustomerAccount: user,
                     StaySignedIn: staySignedIn,
                     IpAddress: ipAddress,
                     EnforceMfaChallenge: true,
@@ -174,7 +174,7 @@ public sealed partial class ProcessOidcCallbackCommandHandler
             {
                 return new OidcAuthResult(
                     RequiresWorkspaceSelection: false,
-                    Type: "user",
+                    Type: "customer_account",
                     ProviderName: userInfo.ProviderName,
                     Email: userInfo.Email,
                     Requires2FA: true,
@@ -193,7 +193,7 @@ public sealed partial class ProcessOidcCallbackCommandHandler
 
             return new OidcAuthResult(
                 RequiresWorkspaceSelection: false,
-                Type: "user",
+                Type: "customer_account",
                 AccessToken: tokens.AccessToken,
                 RefreshToken: tokens.RefreshToken,
                 ExpiresAt: tokens.ExpiresAt,
@@ -216,7 +216,7 @@ public sealed partial class ProcessOidcCallbackCommandHandler
                 );
             }
 
-            var pendingToken = await _twoFactorTickets.IssueForUserAsync(
+            var pendingToken = await _twoFactorTickets.IssueForCustomerAccountAsync(
                 user.Id,
                 "oidc",
                 staySignedIn,
@@ -224,7 +224,7 @@ public sealed partial class ProcessOidcCallbackCommandHandler
             );
             return new OidcAuthResult(
                 RequiresWorkspaceSelection: false,
-                Type: "user",
+                Type: "customer_account",
                 ProviderName: userInfo.ProviderName,
                 Email: userInfo.Email,
                 Requires2FA: true,
@@ -236,14 +236,14 @@ public sealed partial class ProcessOidcCallbackCommandHandler
         }
 
         var now = DateTime.UtcNow;
-        var accessToken = _jwtService.GenerateUserToken(user.Id, user.Username, user.TenantId);
+        var accessToken = _jwtService.GenerateCustomerAccountToken(user.Id, user.Username, user.TenantId);
         var refreshTokenValue = _jwtService.GenerateRefreshToken();
         var refreshExpiry = now.AddDays(staySignedIn ? 30 : 7);
 
         var refreshToken = new RefreshToken
         {
             Id = Guid.NewGuid(),
-            UserId = user.Id,
+            CustomerAccountId = user.Id,
             TenantId = user.TenantId,
             Token = refreshTokenValue,
             CreatedAt = now,
@@ -260,7 +260,7 @@ public sealed partial class ProcessOidcCallbackCommandHandler
 
         return new OidcAuthResult(
             RequiresWorkspaceSelection: false,
-            Type: "user",
+            Type: "customer_account",
             AccessToken: accessToken,
             RefreshToken: refreshTokenValue,
             ExpiresAt: JwtExpiryHelper.ComputeAccessExpiresAtUtc(_jwtService, now),

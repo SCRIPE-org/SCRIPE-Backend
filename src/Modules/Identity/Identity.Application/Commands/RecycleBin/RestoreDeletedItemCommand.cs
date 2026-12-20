@@ -24,7 +24,7 @@ public sealed record RestoreDeletedItemCommand(
             "RecycleBin:",
             "Tenant:",
             "Admin:",
-            "User:",
+            "CustomerAccount:",
             "Roles:",
             "UserGroup:",
             "MenuItems:",

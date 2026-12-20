@@ -578,7 +578,7 @@ public sealed class EnterpriseSecurityAndQuotaTests
                 new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
                 {
                     ["Identity.Admins.MaxPerTenant"] = QuotaResourceTypes.Admin,
-                    ["Identity.Users.MaxPerTenant"] = QuotaResourceTypes.User,
+                    ["Identity.CustomerAccounts.MaxPerTenant"] = QuotaResourceTypes.CustomerAccount,
                     ["Identity.Roles.MaxPerTenant"] = QuotaResourceTypes.Role,
                     ["Tenancy.MaxDirectChildren"] = QuotaResourceTypes.SubTenant,
                     ["Identity.UserGroups.MaxPerTenant"] = QuotaResourceTypes.UserGroup,
@@ -597,12 +597,12 @@ public sealed class EnterpriseSecurityAndQuotaTests
         await using var crmDb = CreateCrmDb(tenantId, currentUser);
         await using var partyDb = CreatePartyDb(tenantId, currentUser);
 
-        var userProvider = new UserDataExchangeProvider(
+        var userProvider = new CustomerAccountDataExchangeProvider(
             identityDb,
             Substitute.For<IPasswordHasher>(),
             Substitute.For<IEmailSender>(),
             Substitute.For<ITenantUrlResolver>(),
-            NullLogger<UserDataExchangeProvider>.Instance
+            NullLogger<CustomerAccountDataExchangeProvider>.Instance
         );
         var emptyFls = CreateEmptyFls();
         var visibilityPolicy = new CrmRecordVisibilityPolicy(crmDb);
@@ -630,7 +630,7 @@ public sealed class EnterpriseSecurityAndQuotaTests
         var personDesc = await personProvider.GetDescriptorAsync(tenantId);
         var orgDesc = await orgProvider.GetDescriptorAsync(tenantId);
 
-        userDesc.QuotaResourceType.Should().Be(QuotaResourceTypes.User);
+        userDesc.QuotaResourceType.Should().Be(QuotaResourceTypes.CustomerAccount);
         leadDesc.QuotaResourceType.Should().Be(QuotaResourceTypes.CrmLead);
         oppDesc.QuotaResourceType.Should().Be(QuotaResourceTypes.CrmOpportunity);
         personDesc.QuotaResourceType.Should().Be(QuotaResourceTypes.Party);
@@ -728,14 +728,14 @@ public sealed class EnterpriseSecurityAndQuotaTests
         );
         await realRepo.EnsureCounterAsync(
             tenantId,
-            QuotaResourceTypes.User,
+            QuotaResourceTypes.CustomerAccount,
             maxLimit: 25,
             currentUsed: 7
         );
         // When Reserved == 0, EnsureCounterAsync reconciles Used to live currentUsed (99)
         await realRepo.EnsureCounterAsync(
             tenantId,
-            QuotaResourceTypes.User,
+            QuotaResourceTypes.CustomerAccount,
             maxLimit: 25,
             currentUsed: 99
         );
@@ -743,7 +743,7 @@ public sealed class EnterpriseSecurityAndQuotaTests
         var efCounter = await entitlementsDb
             .QuotaCounters.AsNoTracking()
             .IgnoreQueryFilters()
-            .SingleAsync(c => c.TenantId == tenantId && c.ResourceType == QuotaResourceTypes.User);
+            .SingleAsync(c => c.TenantId == tenantId && c.ResourceType == QuotaResourceTypes.CustomerAccount);
         efCounter.Max.Should().Be(25);
         efCounter.Used.Should().Be(99);
         efCounter.Reserved.Should().Be(0);

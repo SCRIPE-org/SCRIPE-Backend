@@ -11,7 +11,7 @@ using Core.Application.Common;
 using Core.Application.Settings;
 using Identity.Application.Commands.Admin;
 using Identity.Application.Commands.Auth;
-using Identity.Application.Commands.User;
+using Identity.Application.Commands.CustomerAccount;
 using Identity.Application.DTOs.Admin;
 using Identity.Application.DTOs.Auth;
 using Microsoft.AspNetCore.Authorization;
@@ -30,7 +30,7 @@ namespace API.UnitTests.Security;
 /// Regression tests verifying controller + cookie/middleware parity for Pair B:
 /// <see cref="AdminsController.ChangePassword"/> rotated <see cref="TokenResponse"/> (<c>HIGH-07</c>),
 /// <see cref="CookieAuthMiddleware"/> interception across admin/user password-rotation routes,
-/// <see cref="UserAuthController"/> parity endpoints, and <c>Confirm2FA</c> <c>refreshRequired</c> signaling.
+/// <see cref="CustomerAccountAuthController"/> parity endpoints, and <c>Confirm2FA</c> <c>refreshRequired</c> signaling.
 /// </summary>
 public sealed class PasswordRotationAndCookieParityTests
 {
@@ -85,8 +85,8 @@ public sealed class PasswordRotationAndCookieParityTests
 
     [Theory]
     [InlineData("/api/v1/admins/enc-123/change-password")]
-    [InlineData("/api/v1/auth/user/change-password")]
-    [InlineData("/api/v1/auth/user/force-change-password")]
+    [InlineData("/api/v1/auth/customer-account/change-password")]
+    [InlineData("/api/v1/auth/customer-account/force-change-password")]
     public async Task CookieAuthMiddleware_ShouldInjectCookieAndRotateHttpOnlyCookie_OnPasswordRotationRoutes(
         string routePath
     )
@@ -143,9 +143,9 @@ public sealed class PasswordRotationAndCookieParityTests
     }
 
     [Fact]
-    public async Task UserAuthController_And_AdminAuthController_ShouldExposeLogoutChangeAndConfirmRefreshParity()
+    public async Task CustomerAccountAuthController_And_AdminAuthController_ShouldExposeLogoutChangeAndConfirmRefreshParity()
     {
-        var logoutMethod = typeof(UserAuthController).GetMethod(nameof(UserAuthController.Logout))!;
+        var logoutMethod = typeof(CustomerAccountAuthController).GetMethod(nameof(CustomerAccountAuthController.Logout))!;
         logoutMethod.GetCustomAttribute<AllowAnonymousAttribute>().Should().NotBeNull();
         logoutMethod
             .GetCustomAttribute<EnableRateLimitingAttribute>()
@@ -155,13 +155,13 @@ public sealed class PasswordRotationAndCookieParityTests
         var userId = Guid.NewGuid();
         var mediator = Substitute.For<ISender>();
         mediator
-            .Send(Arg.Any<ConfirmUser2FACommand>(), Arg.Any<CancellationToken>())
+            .Send(Arg.Any<ConfirmCustomerAccount2FACommand>(), Arg.Any<CancellationToken>())
             .Returns(Result.Success(true));
         mediator
             .Send(Arg.Any<Confirm2FACommand>(), Arg.Any<CancellationToken>())
             .Returns(Result.Success(true));
         mediator
-            .Send(Arg.Any<ForceUserChangePasswordCommand>(), Arg.Any<CancellationToken>())
+            .Send(Arg.Any<ForceCustomerAccountChangePasswordCommand>(), Arg.Any<CancellationToken>())
             .Returns(
                 Result.Success(
                     new TokenResponse(
@@ -176,7 +176,7 @@ public sealed class PasswordRotationAndCookieParityTests
         var claims = new ClaimsPrincipal(
             new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, userId.ToString())], "Test")
         );
-        var userCtrl = new UserAuthController(mediator)
+        var userCtrl = new CustomerAccountAuthController(mediator)
         {
             ControllerContext = new ControllerContext
             {
@@ -210,8 +210,8 @@ public sealed class PasswordRotationAndCookieParityTests
     }
 
     [Theory]
-    [InlineData("/api/v1/auth/user/change-password")]
-    [InlineData("/api/v1/auth/user/force-change-password")]
+    [InlineData("/api/v1/auth/customer-account/change-password")]
+    [InlineData("/api/v1/auth/customer-account/force-change-password")]
     [InlineData("/api/v1/admins/enc-1/change-password")]
     public async Task MustChangePasswordMiddleware_ShouldPermitUserAndAdminPasswordRotationPaths(
         string path
@@ -235,18 +235,18 @@ public sealed class PasswordRotationAndCookieParityTests
     }
 
     [Fact]
-    public async Task UserAuthController_And_AdminsController_ShouldUseConfiguredBrandingCookieNames()
+    public async Task CustomerAccountAuthController_And_AdminsController_ShouldUseConfiguredBrandingCookieNames()
     {
         var sender = Substitute.For<ISender>();
         RevokeRefreshTokenCommand? revoked = null;
-        ChangeUserPasswordCommand? userChange = null;
+        ChangeCustomerAccountPasswordCommand? userChange = null;
         ChangeAdminPasswordCommand? adminChange = null;
         sender
             .Send(Arg.Do<RevokeRefreshTokenCommand>(c => revoked = c), Arg.Any<CancellationToken>())
             .Returns(Result.Success(true));
         sender
             .Send(
-                Arg.Do<ChangeUserPasswordCommand>(c => userChange = c),
+                Arg.Do<ChangeCustomerAccountPasswordCommand>(c => userChange = c),
                 Arg.Any<CancellationToken>()
             )
             .Returns(
@@ -264,7 +264,7 @@ public sealed class PasswordRotationAndCookieParityTests
         var branding = Microsoft.Extensions.Options.Options.Create(
             new BrandingSettings { CookiePrefix = "scripe" }
         );
-        var userCtrl = new UserAuthController(sender, branding)
+        var userCtrl = new CustomerAccountAuthController(sender, branding)
         {
             ControllerContext = new ControllerContext
             {
@@ -282,7 +282,7 @@ public sealed class PasswordRotationAndCookieParityTests
         cleared.Should().Contain("scripe_refresh_token=;");
         cleared.Should().Contain("scripe.oidc.session=;");
 
-        await userCtrl.ChangePassword(new UserChangePasswordRequest("Old!1", "New!2", "New!2"));
+        await userCtrl.ChangePassword(new CustomerAccountChangePasswordRequest("Old!1", "New!2", "New!2"));
         userChange!.RefreshToken.Should().Be("custom-user-rt");
 
         var adminsCtrl = new AdminsController(
@@ -324,7 +324,7 @@ public sealed class PasswordRotationAndCookieParityTests
         {
             Request = { Headers = { Cookie = "scripe_refresh_token=rt-app" } },
         };
-        var userCtrl = new UserAuthController(sender, branding, fedOpts)
+        var userCtrl = new CustomerAccountAuthController(sender, branding, fedOpts)
         {
             ControllerContext = new ControllerContext { HttpContext = appLogoutCtx },
         };

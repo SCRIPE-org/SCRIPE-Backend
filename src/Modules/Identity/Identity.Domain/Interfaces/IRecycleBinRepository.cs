@@ -31,7 +31,7 @@ public interface IRecycleBinRepository
     /// Get soft-deleted users with their tenant info. tenantId null means unrestricted
     /// (platform-admin) scope; non-null restricts to that tenant only.
     /// </summary>
-    Task<IReadOnlyList<User>> GetDeletedUsersAsync(
+    Task<IReadOnlyList<CustomerAccount>> GetDeletedCustomerAccountsAsync(
         Guid? tenantId = null,
         CancellationToken ct = default
     );
@@ -69,7 +69,7 @@ public interface IRecycleBinRepository
     /// Restore a soft-deleted user by ID. When tenantId is non-null, only restores if the
     /// user belongs to that tenant (returns null otherwise, same as not-found).
     /// </summary>
-    Task<User?> RestoreUserAsync(Guid id, Guid? tenantId = null, CancellationToken ct = default);
+    Task<CustomerAccount?> RestoreCustomerAccountAsync(Guid id, Guid? tenantId = null, CancellationToken ct = default);
 
     /// <summary>
     /// Restore a soft-deleted role by ID. When tenantId is non-null, only restores if the

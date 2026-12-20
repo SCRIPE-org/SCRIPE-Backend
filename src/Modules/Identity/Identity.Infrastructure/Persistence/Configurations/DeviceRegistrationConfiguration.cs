@@ -28,7 +28,7 @@ public class DeviceRegistrationConfiguration : IEntityTypeConfiguration<DeviceRe
         // & PostgreSQL; Oracle relies on IX_dev_regs_tenant_device plus application uniqueness checks).
         builder.HasIndex(d => d.TenantId).HasDatabaseName("IX_dev_regs_tenant_id");
         builder.HasIndex(d => d.AdminId);
-        builder.HasIndex(d => d.UserId);
+        builder.HasIndex(d => d.CustomerAccountId);
         builder.HasIndex(d => d.IsDeleted);
 
         builder
@@ -39,9 +39,9 @@ public class DeviceRegistrationConfiguration : IEntityTypeConfiguration<DeviceRe
             .OnDelete(DeleteBehavior.Cascade);
 
         builder
-            .HasOne(d => d.User)
+            .HasOne(d => d.CustomerAccount)
             .WithMany()
-            .HasForeignKey(d => d.UserId)
+            .HasForeignKey(d => d.CustomerAccountId)
             .IsRequired(false)
             .OnDelete(DeleteBehavior.Cascade);
 

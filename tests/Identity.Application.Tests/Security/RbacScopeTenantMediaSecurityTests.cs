@@ -17,7 +17,7 @@ using Identity.Application.Commands.RecycleBin;
 using Identity.Application.Commands.Role;
 using Identity.Application.Commands.Tenant;
 using Identity.Application.Commands.TenantDomain;
-using Identity.Application.Commands.User;
+using Identity.Application.Commands.CustomerAccount;
 using Identity.Application.Commands.UserGroup;
 using Identity.Application.DTOs.Admin;
 using Identity.Application.DTOs.Role;
@@ -650,7 +650,7 @@ public sealed class RbacScopeTenantMediaSecurityTests
             .Authenticated()
             .ForTenant(tenantId)
             .WithId(callerId)
-            .WithPermissions("user_groups.update", "users.delete");
+            .WithPermissions("user_groups.update", "customer-accounts.delete");
 
         var removeMemberHandler = new RemoveMemberFromGroupCommandHandler(
             groupRepo,
@@ -669,7 +669,7 @@ public sealed class RbacScopeTenantMediaSecurityTests
         selfRemoval.Error.Type.Should().Be(ErrorType.Forbidden);
 
         // BulkDeleteUsers rejects empty non-null Id list cleanly without deleting users
-        var userRepo = Substitute.For<IUserRepository>();
+        var userRepo = Substitute.For<ICustomerAccountRepository>();
         var featureChecker = Substitute.For<IFeatureChecker>();
         featureChecker
             .IsEnabledAsync(
@@ -678,7 +678,7 @@ public sealed class RbacScopeTenantMediaSecurityTests
                 Arg.Any<CancellationToken>()
             )
             .Returns(true);
-        var bulkDeleteHandler = new BulkDeleteUsersCommandHandler(
+        var bulkDeleteHandler = new BulkDeleteCustomerAccountsCommandHandler(
             userRepo,
             Substitute.For<IAdminRepository>(),
             Substitute.For<ITenantRepository>(),
@@ -689,7 +689,7 @@ public sealed class RbacScopeTenantMediaSecurityTests
         );
 
         var emptyResult = await bulkDeleteHandler.Handle(
-            new BulkDeleteUsersCommand(Array.Empty<Guid>()),
+            new BulkDeleteCustomerAccountsCommand(Array.Empty<Guid>()),
             CancellationToken.None
         );
         emptyResult.IsSuccess.Should().BeTrue();
@@ -849,7 +849,7 @@ public sealed class RbacScopeTenantMediaSecurityTests
             IsDeleted = true,
             IsActive = true,
         };
-        var deletedUser = new User
+        var deletedUser = new CustomerAccount
         {
             Id = Guid.NewGuid(),
             Username = "deleted-user",
@@ -860,11 +860,11 @@ public sealed class RbacScopeTenantMediaSecurityTests
             IsActive = true,
         };
         db.Admins.Add(deletedAdmin);
-        db.Users.Add(deletedUser);
+        db.CustomerAccounts.Add(deletedUser);
         await db.SaveChangesAsync();
 
         var adminRepo = new AdminRepository(db, FakeCurrentUser.SystemProtectedAdmin());
-        var userRepo = new UserRepository(db);
+        var userRepo = new CustomerAccountRepository(db);
 
         (await adminRepo.GetWithRolesAsync(deletedAdmin.Id)).Should().BeNull();
         (await userRepo.GetByIdIgnoreFiltersAsync(deletedUser.Id)).Should().BeNull();

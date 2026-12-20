@@ -211,7 +211,7 @@ public class EntityReferenceCleanupServiceTests
         var sharedId = Guid.NewGuid();
         await using var context = CustomFieldsTestDbContextFactory.Create(TenantId);
         var doomed = CurrentReference(sharedId, TenantId, TargetKey);
-        var otherType = CurrentReference(sharedId, TenantId, "identity.user");
+        var otherType = CurrentReference(sharedId, TenantId, "identity.customer-account");
         context.EntityFieldValues.AddRange(doomed, otherType);
         await context.SaveChangesAsync();
 
@@ -220,7 +220,7 @@ public class EntityReferenceCleanupServiceTests
         result.Total.Should().Be(1);
         doomed.ValueTargetEntityId.Should().BeNull();
         otherType.ValueTargetEntityId.Should().Be(sharedId);
-        otherType.ValueTargetEntityTypeKey.Should().Be("identity.user");
+        otherType.ValueTargetEntityTypeKey.Should().Be("identity.customer-account");
     }
 
     [Fact]

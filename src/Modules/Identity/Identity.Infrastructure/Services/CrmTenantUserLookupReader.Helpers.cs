@@ -90,7 +90,7 @@ public sealed partial class CrmTenantUserLookupReader
     )
     {
         var userQuery = _dbContext
-            .Users.AsNoTracking()
+            .CustomerAccounts.AsNoTracking()
             .Where(u => u.TenantId == tenantId && !u.IsDeleted && u.IsActive);
 
         foreach (var tok in searchTokens)

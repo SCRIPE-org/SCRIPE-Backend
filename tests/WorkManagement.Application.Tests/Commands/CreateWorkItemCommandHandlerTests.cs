@@ -23,7 +23,7 @@ public sealed class CreateWorkItemCommandHandlerTests
     private readonly IEntityExistenceRegistry _entityExistence =
         Substitute.For<IEntityExistenceRegistry>();
     private readonly IAdminReader _adminReader = Substitute.For<IAdminReader>();
-    private readonly IUserReader _userReader = Substitute.For<IUserReader>();
+    private readonly ICustomerAccountReader _customerAccountReader = Substitute.For<ICustomerAccountReader>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly IFeatureChecker _featureChecker = Substitute.For<IFeatureChecker>();
@@ -45,7 +45,7 @@ public sealed class CreateWorkItemCommandHandlerTests
             _entityTypes,
             _entityExistence,
             _adminReader,
-            _userReader,
+            _customerAccountReader,
             _currentUser,
             _l,
             _featureChecker
@@ -198,7 +198,7 @@ public sealed class CreateWorkItemCommandHandlerTests
         result.IsSuccess.Should().BeTrue();
         captured.Should().NotBeNull();
         captured!.AssignedToId.Should().Be(adminId);
-        await _userReader
+        await _customerAccountReader
             .DidNotReceive()
             .GetByIdAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }
@@ -213,9 +213,9 @@ public sealed class CreateWorkItemCommandHandlerTests
         _adminReader
             .GetByIdAsync(tenantId, userId, Arg.Any<CancellationToken>())
             .Returns(Error.NotFound(ErrorCodes.NotFound, "The referenced admin was not found."));
-        _userReader
+        _customerAccountReader
             .GetByIdAsync(tenantId, userId, Arg.Any<CancellationToken>())
-            .Returns(new UserSummary(userId, tenantId, "user1", "user1@example.com"));
+            .Returns(new CustomerAccountSummary(userId, tenantId, "user1", "user1@example.com"));
 
         Entity? captured = null;
         await _repository.AddAsync(Arg.Do<Entity>(e => captured = e), Arg.Any<CancellationToken>());
@@ -239,7 +239,7 @@ public sealed class CreateWorkItemCommandHandlerTests
         _adminReader
             .GetByIdAsync(tenantId, foreignId, Arg.Any<CancellationToken>())
             .Returns(Error.NotFound(ErrorCodes.NotFound, "The referenced admin was not found."));
-        _userReader
+        _customerAccountReader
             .GetByIdAsync(tenantId, foreignId, Arg.Any<CancellationToken>())
             .Returns(Error.NotFound(ErrorCodes.NotFound, "The referenced user was not found."));
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
@@ -277,7 +277,7 @@ public sealed class CreateWorkItemCommandHandlerTests
         await _adminReader
             .DidNotReceive()
             .GetByIdAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>());
-        await _userReader
+        await _customerAccountReader
             .DidNotReceive()
             .GetByIdAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>());
         await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());

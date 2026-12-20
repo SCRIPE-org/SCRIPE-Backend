@@ -51,7 +51,7 @@ public sealed class GetRegisteredDevicesQueryHandler
 
         var items = _currentUser.IsAdmin
             ? await _devices.GetActiveForAdminAsync(_currentUser.Id.Value, ct)
-            : await _devices.GetActiveForUserAsync(_currentUser.Id.Value, ct);
+            : await _devices.GetActiveForCustomerAccountAsync(_currentUser.Id.Value, ct);
 
         return items
             .Select(d => new DeviceRegistrationResponse(

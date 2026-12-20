@@ -75,7 +75,7 @@ public sealed class PartyKernelMalformedIdTests
             Substitute.For<IPartyRepository>(),
             unitOfWork,
             Substitute.For<IAdminReader>(),
-            Substitute.For<IUserReader>(),
+            Substitute.For<ICustomerAccountReader>(),
             Localizer()
         );
         var command = new UpdatePartyCommand(Guid.Empty, PartyType.Person, "Name", null, null);

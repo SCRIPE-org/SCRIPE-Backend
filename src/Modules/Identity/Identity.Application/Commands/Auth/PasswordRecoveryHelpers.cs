@@ -3,7 +3,7 @@ using System.Text;
 using System.Text.Json;
 using Identity.Application.Abstractions;
 using AdminEntity = Identity.Domain.Entities.Admin;
-using UserEntity = Identity.Domain.Entities.User;
+using CustomerAccountEntity = Identity.Domain.Entities.CustomerAccount;
 
 namespace Identity.Application.Commands.Auth;
 
@@ -35,7 +35,7 @@ internal static class PasswordRecoveryHelpers
             || (admin.Tenant.IsActive && !admin.Tenant.IsSuspended && !admin.Tenant.IsDeleted)
         );
 
-    internal static bool IsEligibleUser(UserEntity user) =>
+    internal static bool IsEligibleUser(CustomerAccountEntity user) =>
         !user.IsDeleted
         && user.IsActive
         && user.IsAccountActivated

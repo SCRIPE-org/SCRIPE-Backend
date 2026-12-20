@@ -42,7 +42,7 @@ public sealed class RefreshTokenZeroGraceAndReplayTests
     private readonly IRefreshTokenRepository _refreshRepo =
         Substitute.For<IRefreshTokenRepository>();
     private readonly IAdminRepository _adminRepo = Substitute.For<IAdminRepository>();
-    private readonly IUserRepository _userRepo = Substitute.For<IUserRepository>();
+    private readonly ICustomerAccountRepository _userRepo = Substitute.For<ICustomerAccountRepository>();
     private readonly IJwtService _jwtService = Substitute.For<IJwtService>();
     private readonly IIdentityUnitOfWork _uow = Substitute.For<IIdentityUnitOfWork>();
     private readonly IAdminSecurityService _adminSec = Substitute.For<IAdminSecurityService>();
@@ -271,6 +271,35 @@ public sealed class RefreshTokenZeroGraceAndReplayTests
         await _revCache.DidNotReceiveWithAnyArgs().MarkRevokedAsync(default, default);
     }
 
+    [Theory]
+    [InlineData("user", false)]
+    [InlineData("admin", false)]
+    [InlineData("customer_account", true)]
+    public async Task CustomerRefresh_RejectsWrongPortalOrAmbiguousOwner(
+        string expectedType,
+        bool dualOwner
+    )
+    {
+        var token = new RefreshToken
+        {
+            Id = Guid.NewGuid(),
+            CustomerAccountId = Guid.NewGuid(),
+            AdminId = dualOwner ? Guid.NewGuid() : null,
+            Token = "customer-portal",
+            CreatedAt = DateTime.UtcNow.AddMinutes(-1),
+            ExpiresAt = DateTime.UtcNow.AddHours(1),
+        };
+        _refreshRepo.GetByTokenAsync(token.Token, Arg.Any<CancellationToken>()).Returns(token);
+
+        var result = await CreateSut().Handle(
+            new RefreshTokenCommand(token.Token, "UA", "192.0.2.1", ExpectedPrincipalType: expectedType),
+            CancellationToken.None
+        );
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be("CROSS_PORTAL_PRINCIPAL_MISMATCH");
+    }
+
     [Fact]
     public async Task UserRefresh_NativeMobileNullOrigin_SucceedsAndEmitsTerminalErrorCodes()
     {
@@ -282,7 +311,7 @@ public sealed class RefreshTokenZeroGraceAndReplayTests
             Microsoft.Extensions.Options.Options.Create(new TenancySettings())
         );
 
-        var user = new User
+        var user = new CustomerAccount
         {
             Id = userId,
             TenantId = tenantId,
@@ -301,7 +330,7 @@ public sealed class RefreshTokenZeroGraceAndReplayTests
         var userToken = new RefreshToken
         {
             Id = Guid.NewGuid(),
-            UserId = userId,
+            CustomerAccountId = userId,
             TenantId = tenantId,
             Token = "mobile-rt-1",
             CreatedAt = DateTime.UtcNow.AddMinutes(-10),
@@ -313,7 +342,7 @@ public sealed class RefreshTokenZeroGraceAndReplayTests
             .Returns(userToken);
         _userRepo.GetByIdIgnoreFiltersAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
         _sessionIssuer
-            .IssueUserSessionAsync(Arg.Any<UserSessionIssueRequest>(), Arg.Any<CancellationToken>())
+            .IssueCustomerAccountSessionAsync(Arg.Any<CustomerAccountSessionIssueRequest>(), Arg.Any<CancellationToken>())
             .Returns(
                 Result.Success(
                     new SessionIssueResult(
@@ -337,7 +366,7 @@ public sealed class RefreshTokenZeroGraceAndReplayTests
                 "Dart/3.6 (dart:io)",
                 "203.0.113.50",
                 RequestOrigin: null,
-                ExpectedPrincipalType: "user"
+                ExpectedPrincipalType: "customer_account"
             ),
             CancellationToken.None
         );
@@ -356,7 +385,7 @@ public sealed class RefreshTokenZeroGraceAndReplayTests
                 "Dart/3.6",
                 "203.0.113.50",
                 RequestOrigin: null,
-                ExpectedPrincipalType: "user"
+                ExpectedPrincipalType: "customer_account"
             ),
             CancellationToken.None
         );
@@ -529,7 +558,7 @@ public sealed class RefreshTokenZeroGraceAndReplayTests
                 );
                 var issuer = new SessionIssuerService(
                     adminRepo,
-                    Substitute.For<IUserRepository>(),
+                    Substitute.For<ICustomerAccountRepository>(),
                     barrierRefreshRepo,
                     Substitute.For<IAdminPasskeyRepository>(),
                     jwtService,
@@ -547,7 +576,7 @@ public sealed class RefreshTokenZeroGraceAndReplayTests
                 var sut = new RefreshTokenCommandHandler(
                     barrierRefreshRepo,
                     adminRepo,
-                    Substitute.For<IUserRepository>(),
+                    Substitute.For<ICustomerAccountRepository>(),
                     jwtService,
                     uow,
                     new AdminSecurityService(),

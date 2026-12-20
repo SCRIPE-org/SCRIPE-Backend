@@ -3,6 +3,7 @@ using Core.Domain.RowLevelSecurity;
 using Core.Infrastructure.RowLevelSecurity;
 using Core.Infrastructure.Security;
 using Identity.Infrastructure.Persistence;
+using Identity.Infrastructure.Security;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -18,7 +19,7 @@ public static partial class DependencyInjection
     /// <summary>
     /// Validates live account and tenant status for authenticated bearer tokens on each request.
     /// Plugin-scoped tokens (<c>plugin_token=true</c> / <c>scope=plugin-api</c>) authenticate a
-    /// plugin installation rather than an entry in <c>Users</c> or <c>Admins</c>, so they are
+    /// plugin installation rather than an entry in <c>CustomerAccounts</c> or <c>Admins</c>, so they are
     /// verified against the active, unsuspended target <c>Tenant</c>.
     /// </summary>
     /// <param name="context">The JWT bearer token validation context.</param>
@@ -51,7 +52,11 @@ public static partial class DependencyInjection
                 return;
             }
 
-            var isAdmin = context.Principal?.FindFirst("admin")?.Value == "true";
+            if (!AccountPrincipalClaims.TryRead(context.Principal, out var isAdmin))
+            {
+                context.Fail("Invalid or missing account principal type");
+                return;
+            }
 
             if (isAdmin)
             {
@@ -85,8 +90,8 @@ public static partial class DependencyInjection
                 return;
             }
 
-            var userActive = await dbContext
-                .Users.IgnoreQueryFilters()
+            var customerAccountActive = await dbContext
+                .CustomerAccounts.IgnoreQueryFilters()
                 .AsNoTracking()
                 .Where(u => u.Id == id && !u.IsDeleted)
                 .Select(u =>
@@ -100,10 +105,10 @@ public static partial class DependencyInjection
                 )
                 .FirstOrDefaultAsync(ct);
 
-            if (userActive != true)
+            if (customerAccountActive != true)
             {
                 context.Fail(
-                    "User no longer exists, is inactive, or belongs to an inactive tenant"
+                    "Customer account no longer exists, is inactive, or belongs to an inactive tenant"
                 );
             }
         }

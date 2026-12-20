@@ -138,15 +138,15 @@ public sealed class RlsIgnoreQueryFiltersBypassProofTests
                         Code = $"tb-{suffix}",
                     }
                 );
-                idMig.Users.AddRange(
-                    new User
+                idMig.CustomerAccounts.AddRange(
+                    new CustomerAccount
                     {
                         Id = userAId,
                         TenantId = tenantA,
                         Username = $"user-a-{suffix}",
                         PasswordHash = "hash-a",
                     },
-                    new User
+                    new CustomerAccount
                     {
                         Id = userBId,
                         TenantId = tenantB,
@@ -409,7 +409,7 @@ public sealed class RlsIgnoreQueryFiltersBypassProofTests
             )
             {
                 var users = await idApp
-                    .Users.IgnoreQueryFilters()
+                    .CustomerAccounts.IgnoreQueryFilters()
                     .Where(u => u.Id == userAId || u.Id == userBId)
                     .Select(u => u.Id)
                     .ToListAsync();
@@ -613,7 +613,7 @@ public sealed class RlsIgnoreQueryFiltersBypassProofTests
         {
             ("crm", "crm_leads"),
             ("entitlements", "invoices"),
-            ("identity", "users"),
+            ("identity", "customer_accounts"),
             ("identity", "admins"),
             ("customfields", "custom_fields"),
             ("integrations", "api_keys"),

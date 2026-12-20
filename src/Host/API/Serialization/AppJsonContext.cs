@@ -7,7 +7,7 @@ using global::Identity.Application.DTOs.Menu;
 using global::Identity.Application.DTOs.Permission;
 using global::Identity.Application.DTOs.Role;
 using global::Identity.Application.DTOs.Tenant;
-using global::Identity.Application.DTOs.User;
+using global::Identity.Application.DTOs.CustomerAccount;
 using global::Identity.Application.Queries.Menu;
 
 namespace API.Serialization;
@@ -75,6 +75,6 @@ namespace API.Serialization;
 [JsonSerializable(typeof(TenantStatsResponse))]
 [JsonSerializable(typeof(List<TenantListResponse>))]
 // User
-[JsonSerializable(typeof(UserResponse))]
-[JsonSerializable(typeof(UserListResponse))]
+[JsonSerializable(typeof(CustomerAccountResponse))]
+[JsonSerializable(typeof(CustomerAccountListResponse))]
 public partial class AppJsonContext : JsonSerializerContext;

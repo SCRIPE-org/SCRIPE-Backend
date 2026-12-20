@@ -101,9 +101,9 @@ public sealed partial class RefreshTokenCommandHandler
             return response;
         }
 
-        if (token.UserId.HasValue)
+        if (token.CustomerAccountId.HasValue)
         {
-            var userResult = await LoadEligibleUserAsync(token.UserId.Value, ct);
+            var userResult = await LoadEligibleUserAsync(token.CustomerAccountId.Value, ct);
             if (userResult.IsFailure)
                 return userResult.Error;
 
@@ -120,9 +120,9 @@ public sealed partial class RefreshTokenCommandHandler
                     return originError;
             }
 
-            var session = await _sessionIssuerService!.IssueUserSessionAsync(
-                new UserSessionIssueRequest(
-                    User: userResult.Value,
+            var session = await _sessionIssuerService!.IssueCustomerAccountSessionAsync(
+                new CustomerAccountSessionIssueRequest(
+                    CustomerAccount: userResult.Value,
                     StaySignedIn: token.StaySignedIn,
                     DeviceInfo: request.DeviceInfo,
                     IpAddress: request.IpAddress,
@@ -198,15 +198,15 @@ public sealed partial class RefreshTokenCommandHandler
         return fallbackError;
     }
 
-    private async Task<Result<Identity.Domain.Entities.User>> LoadEligibleUserAsync(
+    private async Task<Result<Identity.Domain.Entities.CustomerAccount>> LoadEligibleUserAsync(
         Guid userId,
         CancellationToken ct
     )
     {
-        var user = await _userRepository.GetByIdIgnoreFiltersAsync(userId, ct)
-            ?? await _userRepository.GetByIdAsync(userId, ct);
+        var user = await _customerAccountRepository.GetByIdIgnoreFiltersAsync(userId, ct)
+            ?? await _customerAccountRepository.GetByIdAsync(userId, ct);
         if (user == null)
-            return Error.Unauthorized(ErrorCodes.NotFound, _l.NotFound("user"));
+            return Error.Unauthorized(ErrorCodes.NotFound, _l.NotFound("customerAccount"));
 
         if (!user.IsActive || user.IsDeleted || !user.IsAccountActivated)
             return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.accountDeactivated"]);

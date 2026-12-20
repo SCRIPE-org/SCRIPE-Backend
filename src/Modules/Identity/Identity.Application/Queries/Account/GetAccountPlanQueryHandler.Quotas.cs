@@ -31,7 +31,7 @@ public sealed partial class GetAccountPlanQueryHandler
                 batchTid,
                 [
                     QuotaResourceTypes.Admin,
-                    QuotaResourceTypes.User,
+                    QuotaResourceTypes.CustomerAccount,
                     QuotaResourceTypes.Role,
                     QuotaResourceTypes.ApiKey,
                     QuotaResourceTypes.Reservation,
@@ -91,8 +91,8 @@ public sealed partial class GetAccountPlanQueryHandler
             QuotaResourceTypes.Admin
         );
         var (maxUsers, usersCounter) = await ResolveAsync(
-            "Identity.Users.MaxPerTenant",
-            QuotaResourceTypes.User
+            "Identity.CustomerAccounts.MaxPerTenant",
+            QuotaResourceTypes.CustomerAccount
         );
         var (maxRoles, rolesCounter) = await ResolveAsync(
             "Identity.Roles.MaxPerTenant",
@@ -110,7 +110,7 @@ public sealed partial class GetAccountPlanQueryHandler
                 "Seats"
             ),
             CreateQuotaDto(
-                "Identity.Users.MaxPerTenant",
+                "Identity.CustomerAccounts.MaxPerTenant",
                 "End-User Member Seats",
                 usersCounter,
                 maxUsers,

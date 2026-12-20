@@ -15,7 +15,7 @@ namespace Entitlements.Application.Tests;
 /// F-28: CreateUserSubscriptionCommandHandler assigned UserId from a decrypted
 /// client value with no existence/tenant-membership check -- a foreign tenant's
 /// real user (or a nonexistent id) could be linked into this tenant's
-/// subscription data. Fixed by validating via the existing IUserReader
+/// subscription data. Fixed by validating via the existing ICustomerAccountReader
 /// cross-module adapter (same one CreatePartyCommandHandler already uses, F-18b).
 /// This handler had zero prior test coverage.
 /// </summary>
@@ -23,7 +23,7 @@ public sealed class CreateUserSubscriptionCommandHandlerTests
 {
     private readonly IUserSubscriptionRepository _subs;
     private readonly ITenantPlanRepository _plans;
-    private readonly IUserReader _userReader;
+    private readonly ICustomerAccountReader _customerAccountReader;
     private readonly IIdEncryptionService _enc;
     private readonly IEntitlementsUnitOfWork _uow;
     private readonly ILocalizer _l;
@@ -38,7 +38,7 @@ public sealed class CreateUserSubscriptionCommandHandlerTests
     {
         _subs = Substitute.For<IUserSubscriptionRepository>();
         _plans = Substitute.For<ITenantPlanRepository>();
-        _userReader = Substitute.For<IUserReader>();
+        _customerAccountReader = Substitute.For<ICustomerAccountReader>();
         _enc = Substitute.For<IIdEncryptionService>();
         _uow = Substitute.For<IEntitlementsUnitOfWork>();
         _l = Substitute.For<ILocalizer>();
@@ -73,7 +73,7 @@ public sealed class CreateUserSubscriptionCommandHandlerTests
         _handler = new CreateUserSubscriptionCommandHandler(
             _subs,
             _plans,
-            _userReader,
+            _customerAccountReader,
             _enc,
             _uow,
             _l,
@@ -95,9 +95,9 @@ public sealed class CreateUserSubscriptionCommandHandlerTests
     [Fact]
     public async Task Handle_UserOwnedBySameTenant_SubscriptionCreated()
     {
-        _userReader
+        _customerAccountReader
             .GetByIdAsync(TenantId, UserId, Arg.Any<CancellationToken>())
-            .Returns(new UserSummary(UserId, TenantId, "user1", "user1@test.com"));
+            .Returns(new CustomerAccountSummary(UserId, TenantId, "user1", "user1@test.com"));
 
         UserSubscription? added = null;
         await _subs.AddAsync(
@@ -116,10 +116,10 @@ public sealed class CreateUserSubscriptionCommandHandlerTests
     [Fact]
     public async Task Handle_UserReaderRejectsReference_ReturnsNotFound_SubscriptionNotCreated()
     {
-        // IUserReader is enumeration-safe by design: a foreign-tenant user and a
+        // ICustomerAccountReader is enumeration-safe by design: a foreign-tenant user and a
         // nonexistent one both surface as the identical failure -- so a single
         // rejection case covers both scenarios from this handler's perspective.
-        _userReader
+        _customerAccountReader
             .GetByIdAsync(TenantId, UserId, Arg.Any<CancellationToken>())
             .Returns(Error.NotFound(ErrorCodes.NotFound, "The referenced user was not found."));
 

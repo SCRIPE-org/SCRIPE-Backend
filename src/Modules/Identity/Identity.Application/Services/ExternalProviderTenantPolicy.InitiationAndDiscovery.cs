@@ -3,7 +3,7 @@ using Core.Application.Localization;
 using Identity.Domain.Interfaces;
 using IdentityProviderEntity = Identity.Domain.Entities.IdentityProvider;
 using TenantEntity = Identity.Domain.Entities.Tenant;
-using UserEntity = Identity.Domain.Entities.User;
+using CustomerAccountEntity = Identity.Domain.Entities.CustomerAccount;
 
 namespace Identity.Application.Services;
 
@@ -17,8 +17,8 @@ public static partial class ExternalProviderTenantPolicy
     /// Resolves an end user for verified-email auto-linking within explicit tenant scope or safely
     /// across <c>"inherit"</c>-mode tenants when the identity provider is global.
     /// </summary>
-    public static async Task<(UserEntity? User, Error? Failure)> ResolveUserForAutoLinkAsync(
-        IUserRepository userRepository,
+    public static async Task<(CustomerAccountEntity? User, Error? Failure)> ResolveUserForAutoLinkAsync(
+        ICustomerAccountRepository customerAccountRepository,
         ITenantRepository? tenantRepository,
         string email,
         Guid? providerTenantId,
@@ -37,15 +37,15 @@ public static partial class ExternalProviderTenantPolicy
             return (null, null);
 
         var scopedTenantId = providerTenantId ?? targetTenantId;
-        UserEntity? candidate;
+        CustomerAccountEntity? candidate;
         if (scopedTenantId.HasValue)
         {
-            candidate = await userRepository.GetByEmailAsync(email, scopedTenantId, ct);
+            candidate = await customerAccountRepository.GetByEmailAsync(email, scopedTenantId, ct);
         }
         else
         {
-            var crossTenant = await userRepository.FindByEmailAcrossTenantsAsync(email, ct);
-            var allowed = new List<UserEntity>();
+            var crossTenant = await customerAccountRepository.FindByEmailAcrossTenantsAsync(email, ct);
+            var allowed = new List<CustomerAccountEntity>();
             foreach (var user in crossTenant)
             {
                 if (
@@ -76,7 +76,7 @@ public static partial class ExternalProviderTenantPolicy
             else if (crossTenant.Count > 0)
                 return (null, Error.Forbidden(ErrorCodes.Forbidden, forbiddenMessage));
             else
-                candidate = await userRepository.GetByEmailAsync(email, null, ct);
+                candidate = await customerAccountRepository.GetByEmailAsync(email, null, ct);
         }
 
         if (candidate is null)

@@ -11,7 +11,7 @@ using Core.Domain.Enums;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands.Admin;
 using Identity.Application.Commands.Auth;
-using Identity.Application.Commands.User;
+using Identity.Application.Commands.CustomerAccount;
 using Identity.Application.DTOs.Auth;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
@@ -25,7 +25,7 @@ using NSubstitute;
 using Xunit;
 using AdminEntity = Identity.Domain.Entities.Admin;
 using TenantEntity = Identity.Domain.Entities.Tenant;
-using UserEntity = Identity.Domain.Entities.User;
+using CustomerAccountEntity = Identity.Domain.Entities.CustomerAccount;
 
 namespace Identity.Application.Tests.Security;
 
@@ -303,7 +303,7 @@ public sealed class MfaRecoveryAndOriginPolicyTests
 
         var issuer = new SessionIssuerService(
             adminRepo,
-            Substitute.For<IUserRepository>(),
+            Substitute.For<ICustomerAccountRepository>(),
             Substitute.For<IRefreshTokenRepository>(),
             passkeyRepo,
             jwt,
@@ -357,7 +357,7 @@ public sealed class MfaRecoveryAndOriginPolicyTests
         var tenantId = Guid.NewGuid();
         var actorId = Guid.NewGuid();
         var l = CreateLocalizer();
-        var user = new UserEntity
+        var user = new CustomerAccountEntity
         {
             Id = userId,
             TenantId = tenantId,
@@ -366,13 +366,13 @@ public sealed class MfaRecoveryAndOriginPolicyTests
             FailedLoginAttempts = 5,
             LockoutEnd = DateTime.UtcNow.AddMinutes(30),
         };
-        var userRepo = Substitute.For<IUserRepository>();
+        var userRepo = Substitute.For<ICustomerAccountRepository>();
         userRepo.GetByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
         var enc = Substitute.For<IIdEncryptionService>();
         enc.TryDecrypt("enc-user").Returns(userId);
         var scope = Substitute.For<IDataScopeService>();
         scope
-            .GetAccessibleTenantIdsAsync("users.unlock", Arg.Any<CancellationToken>())
+            .GetAccessibleTenantIdsAsync("customer-accounts.unlock", Arg.Any<CancellationToken>())
             .Returns([tenantId]);
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.Id.Returns(actorId);
@@ -382,7 +382,7 @@ public sealed class MfaRecoveryAndOriginPolicyTests
         var emailSender = Substitute.For<IEmailSender>();
         emailSender.ForRole(Arg.Any<EmailSenderRole>()).Returns(emailSender);
 
-        var handler = new UnlockUserCommandHandler(
+        var handler = new UnlockCustomerAccountCommandHandler(
             userRepo,
             enc,
             Substitute.For<IIdentityUnitOfWork>(),
@@ -395,7 +395,7 @@ public sealed class MfaRecoveryAndOriginPolicyTests
         );
 
         var res = await handler.Handle(
-            new UnlockUserCommand("enc-user", "Identity verified via call"),
+            new UnlockCustomerAccountCommand("enc-user", "Identity verified via call"),
             CancellationToken.None
         );
 

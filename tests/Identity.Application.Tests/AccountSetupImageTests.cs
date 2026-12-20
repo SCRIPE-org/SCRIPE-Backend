@@ -83,7 +83,7 @@ public sealed class AccountSetupImageTests
             policyService,
             Substitute.For<IPasswordHistoryRepository>(),
             _adminRepository,
-            Substitute.For<IUserRepository>(),
+            Substitute.For<ICustomerAccountRepository>(),
             Substitute.For<IRefreshTokenRepository>(),
             _unitOfWork,
             Substitute.For<IAccountRevocationCache>(),

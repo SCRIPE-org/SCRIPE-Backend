@@ -38,7 +38,7 @@ public sealed class GetEntityCustomFieldValues_ReferenceTargetTests
 {
     private const string OwnerTypeKey = "party.person";
     private const string StaffKey = "hrms.staff-member";
-    private const string UserKey = "identity.user";
+    private const string UserKey = "identity.customer-account";
 
     private readonly ICustomFieldRepository _definitions = Substitute.For<ICustomFieldRepository>();
     private readonly ICustomFieldValueRepository _values =
@@ -65,7 +65,7 @@ public sealed class GetEntityCustomFieldValues_ReferenceTargetTests
     {
         _entityTypes.Register(OwnerTypeKey, "PartyKernel", "Party Person", "الشخص", "party-people");
         _entityTypes.Register(StaffKey, "Hrms", "Staff Member", "الموظف", "staff-members");
-        _entityTypes.Register(UserKey, "Identity", "User", "المستخدم", "users");
+        _entityTypes.Register(UserKey, "Identity", "Customer Account", "حساب العميل", "customer-accounts");
 
         _currentUser.HasPermission("party-people.view").Returns(true);
         _featureProvider.GetFeatures().Returns(new List<FeatureDefinition>());

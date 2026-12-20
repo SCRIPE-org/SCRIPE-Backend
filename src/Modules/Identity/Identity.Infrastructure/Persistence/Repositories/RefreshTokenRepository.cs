@@ -65,7 +65,7 @@ public class RefreshTokenRepository : Repository<RefreshToken, Guid>, IRefreshTo
     }
 
     /// <inheritdoc />
-    public async Task RevokeAllForUserAsync(
+    public async Task RevokeAllForCustomerAccountAsync(
         Guid userId,
         string? reason = null,
         CancellationToken ct = default
@@ -73,7 +73,7 @@ public class RefreshTokenRepository : Repository<RefreshToken, Guid>, IRefreshTo
     {
         var tokens = await AsQueryable()
             .IgnoreQueryFilters()
-            .Where(new RefreshTokenNonRevokedByUserSpec(userId))
+            .Where(new RefreshTokenNonRevokedByCustomerAccountSpec(userId))
             .ToListAsync(ct);
 
         foreach (var token in tokens)
@@ -152,20 +152,20 @@ public class RefreshTokenRepository : Repository<RefreshToken, Guid>, IRefreshTo
     {
         return await AsNoTracking()
             .IgnoreQueryFilters()
-            .Where(new RefreshTokenActiveByUserSpec(userId))
+            .Where(new RefreshTokenActiveByCustomerAccountSpec(userId))
             .OrderByDescending(rt => rt.CreatedAt)
             .ToListAsync(ct);
     }
 
     /// <inheritdoc />
-    public async Task<List<RefreshToken>> GetActiveTrackedByUserIdAsync(
+    public async Task<List<RefreshToken>> GetActiveTrackedByCustomerAccountIdAsync(
         Guid userId,
         CancellationToken ct = default
     )
     {
         return await AsQueryable()
             .IgnoreQueryFilters()
-            .Where(new RefreshTokenActiveByUserSpec(userId))
+            .Where(new RefreshTokenActiveByCustomerAccountSpec(userId))
             .OrderBy(rt => rt.CreatedAt)
             .ToListAsync(ct);
     }
@@ -192,7 +192,7 @@ public class RefreshTokenRepository : Repository<RefreshToken, Guid>, IRefreshTo
     }
 
     /// <inheritdoc />
-    public async Task RevokeAllExceptForUserAsync(
+    public async Task RevokeAllExceptForCustomerAccountAsync(
         Guid userId,
         string exceptToken,
         string reason,
@@ -202,7 +202,7 @@ public class RefreshTokenRepository : Repository<RefreshToken, Guid>, IRefreshTo
         var hashedToken = HashToken(exceptToken);
         var tokens = await AsQueryable()
             .IgnoreQueryFilters()
-            .Where(new RefreshTokenNonRevokedByUserSpec(userId))
+            .Where(new RefreshTokenNonRevokedByCustomerAccountSpec(userId))
             .Where(rt => rt.Token != hashedToken)
             .ToListAsync(ct);
 

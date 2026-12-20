@@ -86,7 +86,7 @@ public sealed partial class OtpService : IOtpService
         var otp = new OtpCode
         {
             Id = Guid.NewGuid(),
-            UserId = userId,
+            CustomerAccountId = userId,
             AdminId = adminId,
             Email = email,
             Code = string.Empty,

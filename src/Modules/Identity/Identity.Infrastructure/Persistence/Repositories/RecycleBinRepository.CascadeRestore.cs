@@ -40,7 +40,7 @@ public partial class RecycleBinRepository
             );
 
         totalRestored += await _context
-            .Users.IgnoreQueryFilters()
+            .CustomerAccounts.IgnoreQueryFilters()
             .Where(u => u.IsDeleted && u.TenantId == tenantId)
             .ExecuteUpdateAsync(
                 setters =>

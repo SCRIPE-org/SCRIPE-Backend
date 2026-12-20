@@ -157,6 +157,9 @@ public sealed partial class RedeemExternalAuthHandoffCommandHandler
         CancellationToken ct
     )
     {
+        if (ticket.PrincipalType is not (null or "admin" or "customer_account"))
+            return Error.Unauthorized(ErrorCodes.SessionRevoked, _l["session.revoked"]);
+
         var principalId = ticket.PrincipalId ?? TryExtractSubjectGuid(ticket.AccessToken);
         if (!principalId.HasValue || principalId.Value == Guid.Empty)
         {
@@ -177,12 +180,12 @@ public sealed partial class RedeemExternalAuthHandoffCommandHandler
             return Error.Unauthorized(ErrorCodes.SessionRevoked, _l["session.revoked"]);
         }
 
-        var isUser = string.Equals(
+        var isCustomerAccount = string.Equals(
             ticket.PrincipalType,
-            "user",
+            "customer_account",
             StringComparison.OrdinalIgnoreCase
         );
-        if (!isUser && _adminRepository is not null)
+        if (!isCustomerAccount && _adminRepository is not null)
         {
             var admin = await _adminRepository.GetWithRolesAsync(principalId.Value, ct)
                 ?? await _adminRepository.GetByIdIgnoreFiltersAsync(principalId.Value, ct);
@@ -199,11 +202,11 @@ public sealed partial class RedeemExternalAuthHandoffCommandHandler
                 );
             }
         }
-        else if (isUser && _userRepository is not null)
+        else if (isCustomerAccount && _customerAccountRepository is not null)
         {
-            var user = await _userRepository.GetByIdTrackedWithTenantAsync(principalId.Value, ct)
-                ?? await _userRepository.GetByIdIgnoreFiltersAsync(principalId.Value, ct)
-                ?? await _userRepository.GetByIdAsync(principalId.Value, ct);
+            var user = await _customerAccountRepository.GetByIdTrackedWithTenantAsync(principalId.Value, ct)
+                ?? await _customerAccountRepository.GetByIdIgnoreFiltersAsync(principalId.Value, ct)
+                ?? await _customerAccountRepository.GetByIdAsync(principalId.Value, ct);
             if (user is not null)
             {
                 if (!user.IsActive || user.IsDeleted || !user.IsAccountActivated)

@@ -24,7 +24,7 @@ public sealed partial class ProcessOidcCallbackCommandHandler
     private readonly IOidcClientService _oidcClientService;
     private readonly IExternalLoginRepository _externalLoginRepository;
     private readonly IAdminRepository _adminRepository;
-    private readonly IUserRepository _userRepository;
+    private readonly ICustomerAccountRepository _customerAccountRepository;
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly IJwtService _jwtService;
     private readonly IExternalAdminSessionService _adminSessionService;
@@ -46,7 +46,7 @@ public sealed partial class ProcessOidcCallbackCommandHandler
         IOidcClientService oidcClientService,
         IExternalLoginRepository externalLoginRepository,
         IAdminRepository adminRepository,
-        IUserRepository userRepository,
+        ICustomerAccountRepository customerAccountRepository,
         IRefreshTokenRepository refreshTokenRepository,
         IJwtService jwtService,
         IExternalAdminSessionService adminSessionService,
@@ -65,7 +65,7 @@ public sealed partial class ProcessOidcCallbackCommandHandler
         _oidcClientService = oidcClientService;
         _externalLoginRepository = externalLoginRepository;
         _adminRepository = adminRepository;
-        _userRepository = userRepository;
+        _customerAccountRepository = customerAccountRepository;
         _refreshTokenRepository = refreshTokenRepository;
         _jwtService = jwtService;
         _adminSessionService = adminSessionService;
@@ -148,7 +148,7 @@ public sealed partial class ProcessOidcCallbackCommandHandler
                 return AttachTicketMetadata(result, userInfo, effectiveProviderId);
             }
 
-            if (!userInfo.EnabledForAdmins && !userInfo.EnabledForUsers)
+            if (!userInfo.EnabledForAdmins && !userInfo.EnabledForCustomerAccounts)
             {
                 return Result.Failure<OidcAuthResult>(
                     Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"])
@@ -218,15 +218,15 @@ public sealed partial class ProcessOidcCallbackCommandHandler
                 return await FinalizeCallbackResultAsync(result, userInfo, effectiveProviderId, ct);
             }
 
-            if (!userInfo.EnabledForUsers)
+            if (!userInfo.EnabledForCustomerAccounts)
                 return AttachTicketMetadata(noLinkedAccount, userInfo, effectiveProviderId);
 
             var autoLink = await FindOrAutoLinkUserAsync(userInfo, ct);
             if (autoLink.Failure is not null)
                 return Result.Failure<OidcAuthResult>(autoLink.Failure);
-            if (autoLink.Login?.UserId is { } userId)
+            if (autoLink.Login?.CustomerAccountId is { } userId)
             {
-                result = await IssueUserTokensAsync(
+                result = await IssueCustomerAccountTokensAsync(
                     userId,
                     userInfo,
                     effectiveRequest.StaySignedIn,

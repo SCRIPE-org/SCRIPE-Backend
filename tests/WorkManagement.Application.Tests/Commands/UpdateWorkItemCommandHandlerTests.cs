@@ -19,7 +19,7 @@ public sealed class UpdateWorkItemCommandHandlerTests
     private readonly IWorkManagementUnitOfWork _unitOfWork =
         Substitute.For<IWorkManagementUnitOfWork>();
     private readonly IAdminReader _adminReader = Substitute.For<IAdminReader>();
-    private readonly IUserReader _userReader = Substitute.For<IUserReader>();
+    private readonly ICustomerAccountReader _customerAccountReader = Substitute.For<ICustomerAccountReader>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly UpdateWorkItemCommandHandler _handler;
@@ -31,7 +31,7 @@ public sealed class UpdateWorkItemCommandHandlerTests
             _idEncryption,
             _unitOfWork,
             _adminReader,
-            _userReader,
+            _customerAccountReader,
             _currentUser,
             _l
         );
@@ -234,7 +234,7 @@ public sealed class UpdateWorkItemCommandHandlerTests
         _adminReader
             .GetByIdAsync(tenantId, foreignId, Arg.Any<CancellationToken>())
             .Returns(Error.NotFound(ErrorCodes.NotFound, "The referenced admin was not found."));
-        _userReader
+        _customerAccountReader
             .GetByIdAsync(tenantId, foreignId, Arg.Any<CancellationToken>())
             .Returns(Error.NotFound(ErrorCodes.NotFound, "The referenced user was not found."));
         _l.NotFound(Arg.Any<string>()).Returns("Not found");

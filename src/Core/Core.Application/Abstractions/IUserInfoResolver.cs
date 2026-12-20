@@ -8,7 +8,7 @@ namespace Core.Application.Abstractions;
 /// in subscription list/detail views while respecting module boundaries
 /// (UserSubscription stores only a plain Guid UserId with no FK to Identity.User).
 ///
-/// Implementation lives in Identity.Infrastructure where IUserRepository is available.
+/// Implementation lives in Identity.Infrastructure where ICustomerAccountRepository is available.
 /// </summary>
 public interface IUserInfoResolver
 {

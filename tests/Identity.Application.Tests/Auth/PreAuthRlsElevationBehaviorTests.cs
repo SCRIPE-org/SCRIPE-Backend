@@ -103,7 +103,7 @@ public sealed class PreAuthRlsElevationBehaviorTests
         typeof(IPreAuthRlsRequest).IsAssignableFrom(typeof(AdminLoginCommand)).Should().BeTrue();
         typeof(IPreAuthRlsRequest).IsAssignableFrom(typeof(RefreshTokenCommand)).Should().BeTrue();
         typeof(IPreAuthRlsRequest).IsAssignableFrom(typeof(Verify2FACommand)).Should().BeTrue();
-        typeof(IPreAuthRlsRequest).IsAssignableFrom(typeof(VerifyUser2FACommand)).Should().BeTrue();
+        typeof(IPreAuthRlsRequest).IsAssignableFrom(typeof(VerifyCustomerAccount2FACommand)).Should().BeTrue();
         typeof(IPreAuthRlsRequest)
             .IsAssignableFrom(typeof(ActivateAccountCommand))
             .Should()

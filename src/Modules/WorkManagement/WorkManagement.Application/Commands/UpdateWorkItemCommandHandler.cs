@@ -21,7 +21,7 @@ public sealed class UpdateWorkItemCommandHandler : IRequestHandler<UpdateWorkIte
     private readonly IIdEncryptionService _idEncryption;
     private readonly IWorkManagementUnitOfWork _unitOfWork;
     private readonly IAdminReader _adminReader;
-    private readonly IUserReader _userReader;
+    private readonly ICustomerAccountReader _customerAccountReader;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
     private readonly IEntityReadAuthorizer? _ownerAuthorizer;
@@ -31,7 +31,7 @@ public sealed class UpdateWorkItemCommandHandler : IRequestHandler<UpdateWorkIte
         IIdEncryptionService idEncryption,
         IWorkManagementUnitOfWork unitOfWork,
         IAdminReader adminReader,
-        IUserReader userReader,
+        ICustomerAccountReader customerAccountReader,
         ICurrentUser currentUser,
         ILocalizer localizer,
         IEntityReadAuthorizer? ownerAuthorizer = null
@@ -41,7 +41,7 @@ public sealed class UpdateWorkItemCommandHandler : IRequestHandler<UpdateWorkIte
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _adminReader = adminReader;
-        _userReader = userReader;
+        _customerAccountReader = customerAccountReader;
         _currentUser = currentUser;
         _l = localizer;
         _ownerAuthorizer = ownerAuthorizer;
@@ -104,7 +104,7 @@ public sealed class UpdateWorkItemCommandHandler : IRequestHandler<UpdateWorkIte
             );
             if (adminResult.IsFailure)
             {
-                var userResult = await _userReader.GetByIdAsync(
+                var userResult = await _customerAccountReader.GetByIdAsync(
                     entity.TenantId.Value,
                     request.AssignedToId.Value,
                     ct

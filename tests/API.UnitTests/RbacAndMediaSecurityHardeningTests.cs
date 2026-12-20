@@ -34,8 +34,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using NSubstitute;
-using BulkDeleteUsersCommandDto = global::Identity.Application.Commands.User.BulkDeleteUsersCommand;
-using BulkUpdateUsersStatusCommandDto = global::Identity.Application.Commands.User.BulkUpdateUsersStatusCommand;
+using BulkDeleteUsersCommandDto = global::Identity.Application.Commands.CustomerAccount.BulkDeleteCustomerAccountsCommand;
+using BulkUpdateUsersStatusCommandDto = global::Identity.Application.Commands.CustomerAccount.BulkUpdateCustomerAccountsStatusCommand;
 using UpdateRoleCommandDto = global::Identity.Application.Commands.Role.UpdateRoleCommand;
 using UpdateRoleRequestDto = global::Identity.Application.DTOs.Role.UpdateRoleRequest;
 
@@ -96,7 +96,7 @@ public sealed class RbacAndMediaSecurityHardeningTests
         var idEncryption = Substitute.For<IIdEncryptionService>();
         idEncryption.TryDecrypt(Arg.Any<string>()).Returns((Guid?)null);
 
-        var controller = new UsersController(sender, idEncryption);
+        var controller = new CustomerAccountsController(sender, idEncryption);
         var invalidIds = new BulkIdsRequest { "not-valid-1", "not-valid-2" };
 
         var activateResult = await controller.BulkActivate(invalidIds);
