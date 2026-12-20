@@ -53,7 +53,8 @@ public sealed class WorkManagementMenuProvider : IModuleMenuProvider
                         Route: "/work-items",
                         Icon: "List",
                         SortOrder: 1,
-                        Resource: "work-items"
+                        Resource: "work-items",
+                        FeatureFlag: "WorkManagement.Enabled"
                     ),
                 }.AsReadOnly()
             ),

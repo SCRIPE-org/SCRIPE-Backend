@@ -49,6 +49,7 @@ public sealed class HrmsMenuProvider : IModuleMenuProvider
                 NameAr: "إدارة الموارد البشرية",
                 Icon: "Users",
                 SortOrder: 1,
+                FeatureFlag: "Hrms.Enabled",
                 Children: new List<MenuItemDefinition>
                 {
                     new(
