@@ -1666,6 +1666,233 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                     b.ToTable("admin_workspace_pins", "identity");
                 });
 
+            modelBuilder.Entity("Identity.Domain.Entities.CustomerAccount", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime?>("AccountSetupTokenExpiry")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("account_setup_token_expiry");
+
+                    b.Property<int>("AccountSetupTokenFailedAttempts")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("account_setup_token_failed_attempts");
+
+                    b.Property<string>("AccountSetupTokenHash")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("account_setup_token_hash");
+
+                    b.Property<string>("BackupCodesJson")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("backup_codes_json");
+
+                    b.Property<DateTime?>("BirthDate")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("birth_date");
+
+                    b.Property<string>("City")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("city");
+
+                    b.Property<string>("Country")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("country");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by");
+
+                    b.Property<string>("Email")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("email");
+
+                    b.Property<int>("FailedLoginAttempts")
+                        .HasColumnType("integer")
+                        .HasColumnName("failed_login_attempts");
+
+                    b.Property<string>("FirstName")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("first_name");
+
+                    b.Property<int?>("Gender")
+                        .HasColumnType("integer")
+                        .HasColumnName("gender");
+
+                    b.Property<string>("Government")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("government");
+
+                    b.Property<string>("ImagePath")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("image_path");
+
+                    b.Property<bool>("IsAccountActivated")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("is_account_activated");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
+
+                    b.Property<bool>("IsEmailVerified")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_email_verified");
+
+                    b.Property<bool>("IsPhoneVerified")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_phone_verified");
+
+                    b.Property<bool>("IsProcessingRestricted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_processing_restricted");
+
+                    b.Property<bool>("IsTwoFactorEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_two_factor_enabled");
+
+                    b.Property<DateTime?>("LastLoginAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_login_at");
+
+                    b.Property<string>("LastName")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("last_name");
+
+                    b.Property<string>("LastTwoFactorCodeUsed")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("last_two_factor_code_used");
+
+                    b.Property<DateTime?>("LastTwoFactorCodeUsedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_two_factor_code_used_at");
+
+                    b.Property<DateTime?>("LockoutEnd")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("lockout_end");
+
+                    b.Property<string>("MiddleName")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("middle_name");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("modified_at");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("modified_by");
+
+                    b.Property<bool>("MustChangePassword")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("must_change_password");
+
+                    b.Property<string>("NationalId")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("national_id");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("notes");
+
+                    b.Property<string>("PasswordHash")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("password_hash");
+
+                    b.Property<DateTime?>("PasswordLastChanged")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("password_last_changed");
+
+                    b.Property<string>("PhoneNumber")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("phone_number");
+
+                    b.Property<int>("Providers")
+                        .HasColumnType("integer")
+                        .HasColumnName("providers");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasMaxLength(16)
+                        .HasColumnType("bytea")
+                        .HasColumnName("row_version");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("TwoFactorSecret")
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)")
+                        .HasColumnName("two_factor_secret");
+
+                    b.Property<string>("Username")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("username");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Email")
+                        .IsUnique();
+
+                    b.HasIndex("IsDeleted");
+
+                    b.HasIndex("PhoneNumber");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("Username")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId", "IsActive", "IsDeleted");
+
+                    b.ToTable("customer_accounts", "identity");
+                });
+
             modelBuilder.Entity("Identity.Domain.Entities.DashboardPreset", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1811,6 +2038,10 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("uuid")
                         .HasColumnName("created_by");
 
+                    b.Property<Guid?>("CustomerAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("customer_account_id");
+
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("deleted_at");
@@ -1881,13 +2112,11 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("uuid")
                         .HasColumnName("tenant_id");
 
-                    b.Property<Guid?>("UserId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("user_id");
-
                     b.HasKey("Id");
 
                     b.HasIndex("AdminId");
+
+                    b.HasIndex("CustomerAccountId");
 
                     b.HasIndex("DeviceIdentifier")
                         .IsUnique()
@@ -1898,8 +2127,6 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("TenantId")
                         .HasDatabaseName("IX_dev_regs_tenant_id");
-
-                    b.HasIndex("UserId");
 
                     b.HasIndex("TenantId", "DeviceIdentifier")
                         .IsUnique()
@@ -1926,6 +2153,10 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                     b.Property<Guid?>("CreatedBy")
                         .HasColumnType("uuid")
                         .HasColumnName("created_by");
+
+                    b.Property<Guid?>("CustomerAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("customer_account_id");
 
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("timestamp with time zone")
@@ -1990,17 +2221,13 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("character varying(50)")
                         .HasColumnName("provider_name");
 
-                    b.Property<Guid?>("UserId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("user_id");
-
                     b.HasKey("Id");
 
                     b.HasIndex("AdminId");
 
-                    b.HasIndex("IdentityProviderId");
+                    b.HasIndex("CustomerAccountId");
 
-                    b.HasIndex("UserId");
+                    b.HasIndex("IdentityProviderId");
 
                     b.HasIndex("ProviderName", "ProviderKey");
 
@@ -2073,9 +2300,9 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("boolean")
                         .HasColumnName("enabled_for_admins");
 
-                    b.Property<bool>("EnabledForUsers")
+                    b.Property<bool>("EnabledForCustomerAccounts")
                         .HasColumnType("boolean")
-                        .HasColumnName("enabled_for_users");
+                        .HasColumnName("enabled_for_customer_accounts");
 
                     b.Property<string>("IconUrl")
                         .HasMaxLength(500)
@@ -2173,7 +2400,7 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("EnabledForAdmins");
 
-                    b.HasIndex("EnabledForUsers");
+                    b.HasIndex("EnabledForCustomerAccounts");
 
                     b.HasIndex("TenantId");
 
@@ -2952,6 +3179,10 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("uuid")
                         .HasColumnName("created_by");
 
+                    b.Property<Guid?>("CustomerAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("customer_account_id");
+
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("deleted_at");
@@ -3007,20 +3238,16 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("uuid")
                         .HasColumnName("tenant_id");
 
-                    b.Property<Guid?>("UserId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("user_id");
-
                     b.HasKey("Id");
 
                     b.HasIndex("AdminId");
+
+                    b.HasIndex("CustomerAccountId");
 
                     b.HasIndex("ExpiresAt");
 
                     b.HasIndex("TenantId")
                         .HasDatabaseName("IX_otp_codes_tenant_id");
-
-                    b.HasIndex("UserId");
 
                     b.HasIndex("Email", "Purpose", "ExpiresAt");
 
@@ -3599,6 +3826,10 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("uuid")
                         .HasColumnName("created_by");
 
+                    b.Property<Guid?>("CustomerAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("customer_account_id");
+
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("deleted_at");
@@ -3674,13 +3905,11 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("character varying(500)")
                         .HasColumnName("token");
 
-                    b.Property<Guid?>("UserId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("user_id");
-
                     b.HasKey("Id");
 
                     b.HasIndex("AdminId");
+
+                    b.HasIndex("CustomerAccountId");
 
                     b.HasIndex("ExpiresAt");
 
@@ -3689,8 +3918,6 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("Token")
                         .IsUnique();
-
-                    b.HasIndex("UserId");
 
                     b.ToTable("refresh_tokens", "identity");
                 });
@@ -5498,233 +5725,6 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                     b.ToTable("theme_apply_logs", "identity");
                 });
 
-            modelBuilder.Entity("Identity.Domain.Entities.User", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid")
-                        .HasColumnName("id");
-
-                    b.Property<DateTime?>("AccountSetupTokenExpiry")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("account_setup_token_expiry");
-
-                    b.Property<int>("AccountSetupTokenFailedAttempts")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer")
-                        .HasDefaultValue(0)
-                        .HasColumnName("account_setup_token_failed_attempts");
-
-                    b.Property<string>("AccountSetupTokenHash")
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)")
-                        .HasColumnName("account_setup_token_hash");
-
-                    b.Property<string>("BackupCodesJson")
-                        .HasMaxLength(2000)
-                        .HasColumnType("character varying(2000)")
-                        .HasColumnName("backup_codes_json");
-
-                    b.Property<DateTime?>("BirthDate")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("birth_date");
-
-                    b.Property<string>("City")
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)")
-                        .HasColumnName("city");
-
-                    b.Property<string>("Country")
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)")
-                        .HasColumnName("country");
-
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("created_at");
-
-                    b.Property<Guid?>("CreatedBy")
-                        .HasColumnType("uuid")
-                        .HasColumnName("created_by");
-
-                    b.Property<DateTime?>("DeletedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("deleted_at");
-
-                    b.Property<Guid?>("DeletedBy")
-                        .HasColumnType("uuid")
-                        .HasColumnName("deleted_by");
-
-                    b.Property<string>("Email")
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)")
-                        .HasColumnName("email");
-
-                    b.Property<int>("FailedLoginAttempts")
-                        .HasColumnType("integer")
-                        .HasColumnName("failed_login_attempts");
-
-                    b.Property<string>("FirstName")
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)")
-                        .HasColumnName("first_name");
-
-                    b.Property<int?>("Gender")
-                        .HasColumnType("integer")
-                        .HasColumnName("gender");
-
-                    b.Property<string>("Government")
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)")
-                        .HasColumnName("government");
-
-                    b.Property<string>("ImagePath")
-                        .HasMaxLength(500)
-                        .HasColumnType("character varying(500)")
-                        .HasColumnName("image_path");
-
-                    b.Property<bool>("IsAccountActivated")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("boolean")
-                        .HasDefaultValue(true)
-                        .HasColumnName("is_account_activated");
-
-                    b.Property<bool>("IsActive")
-                        .HasColumnType("boolean")
-                        .HasColumnName("is_active");
-
-                    b.Property<bool>("IsDeleted")
-                        .HasColumnType("boolean")
-                        .HasColumnName("is_deleted");
-
-                    b.Property<bool>("IsEmailVerified")
-                        .HasColumnType("boolean")
-                        .HasColumnName("is_email_verified");
-
-                    b.Property<bool>("IsPhoneVerified")
-                        .HasColumnType("boolean")
-                        .HasColumnName("is_phone_verified");
-
-                    b.Property<bool>("IsProcessingRestricted")
-                        .HasColumnType("boolean")
-                        .HasColumnName("is_processing_restricted");
-
-                    b.Property<bool>("IsTwoFactorEnabled")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("boolean")
-                        .HasDefaultValue(false)
-                        .HasColumnName("is_two_factor_enabled");
-
-                    b.Property<DateTime?>("LastLoginAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("last_login_at");
-
-                    b.Property<string>("LastName")
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)")
-                        .HasColumnName("last_name");
-
-                    b.Property<string>("LastTwoFactorCodeUsed")
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)")
-                        .HasColumnName("last_two_factor_code_used");
-
-                    b.Property<DateTime?>("LastTwoFactorCodeUsedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("last_two_factor_code_used_at");
-
-                    b.Property<DateTime?>("LockoutEnd")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("lockout_end");
-
-                    b.Property<string>("MiddleName")
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)")
-                        .HasColumnName("middle_name");
-
-                    b.Property<DateTime?>("ModifiedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("modified_at");
-
-                    b.Property<Guid?>("ModifiedBy")
-                        .HasColumnType("uuid")
-                        .HasColumnName("modified_by");
-
-                    b.Property<bool>("MustChangePassword")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("boolean")
-                        .HasDefaultValue(false)
-                        .HasColumnName("must_change_password");
-
-                    b.Property<string>("NationalId")
-                        .HasMaxLength(50)
-                        .HasColumnType("character varying(50)")
-                        .HasColumnName("national_id");
-
-                    b.Property<string>("Notes")
-                        .HasMaxLength(500)
-                        .HasColumnType("character varying(500)")
-                        .HasColumnName("notes");
-
-                    b.Property<string>("PasswordHash")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)")
-                        .HasColumnName("password_hash");
-
-                    b.Property<DateTime?>("PasswordLastChanged")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("password_last_changed");
-
-                    b.Property<string>("PhoneNumber")
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)")
-                        .HasColumnName("phone_number");
-
-                    b.Property<int>("Providers")
-                        .HasColumnType("integer")
-                        .HasColumnName("providers");
-
-                    b.Property<byte[]>("RowVersion")
-                        .IsConcurrencyToken()
-                        .HasMaxLength(16)
-                        .HasColumnType("bytea")
-                        .HasColumnName("row_version");
-
-                    b.Property<Guid>("TenantId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("tenant_id");
-
-                    b.Property<string>("TwoFactorSecret")
-                        .HasMaxLength(512)
-                        .HasColumnType("character varying(512)")
-                        .HasColumnName("two_factor_secret");
-
-                    b.Property<string>("Username")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)")
-                        .HasColumnName("username");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("Email")
-                        .IsUnique();
-
-                    b.HasIndex("IsDeleted");
-
-                    b.HasIndex("PhoneNumber");
-
-                    b.HasIndex("TenantId");
-
-                    b.HasIndex("Username")
-                        .IsUnique();
-
-                    b.HasIndex("TenantId", "IsActive", "IsDeleted");
-
-                    b.ToTable("users", "identity");
-                });
-
             modelBuilder.Entity("Identity.Domain.Entities.UserGroup", b =>
                 {
                     b.Property<Guid>("Id")
@@ -6556,6 +6556,17 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                     b.Navigation("Workspace");
                 });
 
+            modelBuilder.Entity("Identity.Domain.Entities.CustomerAccount", b =>
+                {
+                    b.HasOne("Identity.Domain.Entities.Tenant", "Tenant")
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Tenant");
+                });
+
             modelBuilder.Entity("Identity.Domain.Entities.DashboardPreset", b =>
                 {
                     b.HasOne("Identity.Domain.Entities.Tenant", "Tenant")
@@ -6573,14 +6584,14 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasForeignKey("AdminId")
                         .OnDelete(DeleteBehavior.Cascade);
 
-                    b.HasOne("Identity.Domain.Entities.User", "User")
+                    b.HasOne("Identity.Domain.Entities.CustomerAccount", "CustomerAccount")
                         .WithMany()
-                        .HasForeignKey("UserId")
+                        .HasForeignKey("CustomerAccountId")
                         .OnDelete(DeleteBehavior.Cascade);
 
                     b.Navigation("Admin");
 
-                    b.Navigation("User");
+                    b.Navigation("CustomerAccount");
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.ExternalLogin", b =>
@@ -6590,21 +6601,21 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasForeignKey("AdminId")
                         .OnDelete(DeleteBehavior.Cascade);
 
+                    b.HasOne("Identity.Domain.Entities.CustomerAccount", "CustomerAccount")
+                        .WithMany()
+                        .HasForeignKey("CustomerAccountId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
                     b.HasOne("Identity.Domain.Entities.IdentityProvider", "IdentityProvider")
                         .WithMany("ExternalLogins")
                         .HasForeignKey("IdentityProviderId")
                         .OnDelete(DeleteBehavior.SetNull);
 
-                    b.HasOne("Identity.Domain.Entities.User", "User")
-                        .WithMany()
-                        .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Cascade);
-
                     b.Navigation("Admin");
 
-                    b.Navigation("IdentityProvider");
+                    b.Navigation("CustomerAccount");
 
-                    b.Navigation("User");
+                    b.Navigation("IdentityProvider");
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.IdentityProvider", b =>
@@ -6681,14 +6692,14 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasForeignKey("AdminId")
                         .OnDelete(DeleteBehavior.Cascade);
 
-                    b.HasOne("Identity.Domain.Entities.User", "User")
+                    b.HasOne("Identity.Domain.Entities.CustomerAccount", "CustomerAccount")
                         .WithMany()
-                        .HasForeignKey("UserId")
+                        .HasForeignKey("CustomerAccountId")
                         .OnDelete(DeleteBehavior.Cascade);
 
                     b.Navigation("Admin");
 
-                    b.Navigation("User");
+                    b.Navigation("CustomerAccount");
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.PersonalAccessToken", b =>
@@ -6719,14 +6730,14 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasForeignKey("AdminId")
                         .OnDelete(DeleteBehavior.Cascade);
 
-                    b.HasOne("Identity.Domain.Entities.User", "User")
+                    b.HasOne("Identity.Domain.Entities.CustomerAccount", "CustomerAccount")
                         .WithMany()
-                        .HasForeignKey("UserId")
+                        .HasForeignKey("CustomerAccountId")
                         .OnDelete(DeleteBehavior.Cascade);
 
                     b.Navigation("Admin");
 
-                    b.Navigation("User");
+                    b.Navigation("CustomerAccount");
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.Role", b =>
@@ -6972,17 +6983,6 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                     b.Navigation("Admin");
 
                     b.Navigation("LoginTheme");
-
-                    b.Navigation("Tenant");
-                });
-
-            modelBuilder.Entity("Identity.Domain.Entities.User", b =>
-                {
-                    b.HasOne("Identity.Domain.Entities.Tenant", "Tenant")
-                        .WithMany()
-                        .HasForeignKey("TenantId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
 
                     b.Navigation("Tenant");
                 });
