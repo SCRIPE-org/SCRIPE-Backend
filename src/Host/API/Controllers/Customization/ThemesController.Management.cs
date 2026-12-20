@@ -1,204 +1,105 @@
-using API.Extensions;
 using Core.Application.Authorization;
-using global::Identity.Application.Commands.Theme;
-using global::Identity.Application.DTOs.Tenant;
 using Microsoft.AspNetCore.Mvc;
 
 namespace API.Controllers;
 
 /// <summary>
-/// Partial endpoints for <see cref="ThemesController"/> covering theme creation, updates, deletion, and purchase recording.
+/// Partial endpoints for <see cref="ThemesController"/> returning deterministic HTTP 410 Gone
+/// responses for retired theme marketplace management endpoints (SCRIPE-832 / UX-DEC-07-D).
 /// </summary>
 public sealed partial class ThemesController
 {
-    // ═══════════════════════════════════════════════════════════════
-    //  THEME MANAGEMENT (system admin only)
-    // ═══════════════════════════════════════════════════════════════
-
     /// <summary>
-    /// Creates a new theme in the marketplace (system admin only).
+    /// Creates a theme in the marketplace (retired under UX-DEC-07-D / SCRIPE-832).
     /// </summary>
-    /// <param name="request">The theme creation payload.</param>
-    /// <returns>The created theme detail payload.</returns>
+    /// <returns>HTTP 410 Gone because the theme marketplace is retired.</returns>
     [HttpPost]
     [PermissionRequired("themes.create")]
-    [ProducesResponseType(typeof(ThemeDetailDto), StatusCodes.Status201Created)]
-    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
-    [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public async Task<IActionResult> CreateTheme([FromBody] UpsertThemeRequest request)
-    {
-        var command = new CreateThemeCommand(
-            request.Name,
-            request.Slug,
-            request.Description,
-            request.LongDescription,
-            request.AuthorName,
-            request.Version,
-            request.Category,
-            request.TargetIndustry,
-            request.Tags,
-            request.PreviewImageUrl,
-            request.PreviewDarkImageUrl,
-            request.ThumbnailImageUrl,
-            request.Screenshots,
-            request.AccentColor,
-            request.ThemeDataJson,
-            request.ThemeSchemaVersion,
-            request.IsFree,
-            request.PricingType,
-            request.MinTierLevel,
-            request.IsAlsoBuyable,
-            request.Price,
-            request.PriceCurrency,
-            request.DisplayOrder,
-            request.IsFeatured,
-            request.FeaturedUntil,
-            request.IsNew,
-            request.CompatibleLayouts,
-            request.HasDarkMode,
-            request.HasAccessibilityPreset,
-            request.HasContentBlocks,
-            request.IsSystem
+    [ProducesResponseType(StatusCodes.Status410Gone)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public Task<IActionResult> CreateTheme() =>
+        Task.FromResult(
+            ThemeMarketplaceGone("Theme marketplace creation is retired (UX-DEC-07-D).")
         );
 
-        var result = await _mediator.Send(command);
-
-        return this.ToIdempotentCreatedAtActionResult(result, nameof(GetThemeBySlug), value => new
-        {
-            slug = value.Slug,
-        });
-    }
-
     /// <summary>
-    /// Updates an existing theme by slug (partial update; system admin only).
+    /// Updates a theme in the marketplace (retired under UX-DEC-07-D / SCRIPE-832).
     /// </summary>
     /// <param name="slug">The unique theme slug.</param>
-    /// <param name="request">The partial theme update payload.</param>
-    /// <returns>No content when the theme is updated.</returns>
+    /// <returns>HTTP 410 Gone because the theme marketplace is retired.</returns>
     [HttpPut("{slug}")]
     [PermissionRequired("themes.update")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
-    public async Task<IActionResult> UpdateTheme(string slug, [FromBody] UpsertThemeRequest request)
+    [ProducesResponseType(StatusCodes.Status410Gone)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public Task<IActionResult> UpdateTheme(string slug)
     {
-        var command = new UpdateThemeCommand(
-            slug,
-            request.Name,
-            request.Description,
-            request.LongDescription,
-            request.AuthorName,
-            request.Version,
-            request.Category,
-            request.TargetIndustry,
-            request.Tags,
-            request.PreviewImageUrl,
-            request.PreviewDarkImageUrl,
-            request.ThumbnailImageUrl,
-            request.Screenshots,
-            request.AccentColor,
-            request.ThemeDataJson,
-            request.ThemeSchemaVersion,
-            request.IsFree,
-            request.PricingType,
-            request.MinTierLevel,
-            request.IsAlsoBuyable,
-            request.Price,
-            request.PriceCurrency,
-            request.DisplayOrder,
-            request.IsFeatured,
-            request.FeaturedUntil,
-            request.IsNew,
-            request.CompatibleLayouts,
-            request.HasDarkMode,
-            request.HasAccessibilityPreset,
-            request.HasContentBlocks,
-            request.IsSystem
+        _ = slug;
+        return Task.FromResult(
+            ThemeMarketplaceGone("Theme marketplace updates are retired (UX-DEC-07-D).")
         );
-
-        var result = await _mediator.Send(command);
-        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     /// <summary>
-    /// Soft-deletes a non-system theme by setting IsActive to false (system admin only).
+    /// Deletes a theme from the marketplace (retired under UX-DEC-07-D / SCRIPE-832).
     /// </summary>
     /// <param name="slug">The unique theme slug.</param>
-    /// <returns>No content when the theme is deleted.</returns>
+    /// <returns>HTTP 410 Gone because the theme marketplace is retired.</returns>
     [HttpDelete("{slug}")]
     [PermissionRequired("themes.delete")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status410Gone)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    public async Task<IActionResult> DeleteTheme(string slug)
+    public Task<IActionResult> DeleteTheme(string slug)
     {
-        var result = await _mediator.Send(new DeleteThemeCommand(slug));
-
-        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
+        _ = slug;
+        return Task.FromResult(
+            ThemeMarketplaceGone("Theme marketplace deletion is retired (UX-DEC-07-D).")
+        );
     }
 
     /// <summary>
-    /// Marks a theme as deprecated with a notice and optional replacement slug (system admin only).
+    /// Deprecates a theme in the marketplace (retired under UX-DEC-07-D / SCRIPE-832).
     /// </summary>
     /// <param name="slug">The unique theme slug.</param>
-    /// <param name="request">The deprecation notice and replacement details.</param>
-    /// <returns>No content when deprecation succeeds.</returns>
+    /// <returns>HTTP 410 Gone because the theme marketplace is retired.</returns>
     [HttpPost("{slug}/deprecate")]
     [PermissionRequired("themes.update")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
-    public async Task<IActionResult> DeprecateTheme(
-        string slug,
-        [FromBody] DeprecateThemeRequest request
-    )
+    [ProducesResponseType(StatusCodes.Status410Gone)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public Task<IActionResult> DeprecateTheme(string slug)
     {
-        var command = new DeprecateThemeCommand(
-            slug,
-            request.DeprecationNotice,
-            request.ReplacedBySlug
+        _ = slug;
+        return Task.FromResult(
+            ThemeMarketplaceGone("Theme marketplace deprecation is retired (UX-DEC-07-D).")
         );
-        var result = await _mediator.Send(command);
-        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     /// <summary>
-    /// Duplicates an existing theme under a new slug and display name (system admin only).
+    /// Duplicates a theme in the marketplace (retired under UX-DEC-07-D / SCRIPE-832).
     /// </summary>
     /// <param name="slug">The source theme slug.</param>
-    /// <param name="request">The target slug and display name payload.</param>
-    /// <returns>The duplicated theme detail payload.</returns>
+    /// <returns>HTTP 410 Gone because the theme marketplace is retired.</returns>
     [HttpPost("{slug}/duplicate")]
     [PermissionRequired("themes.create")]
-    [ProducesResponseType(typeof(ThemeDetailDto), StatusCodes.Status201Created)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public async Task<IActionResult> DuplicateTheme(
-        string slug,
-        [FromBody] DuplicateThemeRequest request
-    )
+    [ProducesResponseType(StatusCodes.Status410Gone)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public Task<IActionResult> DuplicateTheme(string slug)
     {
-        var command = new DuplicateThemeCommand(slug, request.NewSlug, request.NewName);
-        var result = await _mediator.Send(command);
-
-        return this.ToIdempotentCreatedAtActionResult(result, nameof(GetThemeBySlug), value => new
-        {
-            slug = value.Slug,
-        });
+        _ = slug;
+        return Task.FromResult(
+            ThemeMarketplaceGone("Theme marketplace duplication is retired (UX-DEC-07-D).")
+        );
     }
 
     /// <summary>
-    /// Bulk-updates theme display ordering in the marketplace gallery (system admin only).
+    /// Reorders themes in the marketplace (retired under UX-DEC-07-D / SCRIPE-832).
     /// </summary>
-    /// <param name="request">The mapping of theme slugs to display order positions.</param>
-    /// <returns>No content when reordering succeeds.</returns>
+    /// <returns>HTTP 410 Gone because the theme marketplace is retired.</returns>
     [HttpPut("reorder")]
     [PermissionRequired("themes.update")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    public async Task<IActionResult> ReorderThemes([FromBody] ReorderThemesRequest request)
-    {
-        var command = new ReorderThemesCommand(request.SlugToDisplayOrder);
-        var result = await _mediator.Send(command);
-        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
-    }
+    [ProducesResponseType(StatusCodes.Status410Gone)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public Task<IActionResult> ReorderThemes() =>
+        Task.FromResult(
+            ThemeMarketplaceGone("Theme marketplace reordering is retired (UX-DEC-07-D).")
+        );
 }
