@@ -31,6 +31,16 @@ public sealed partial class UpdateAccountPreferencesCommandValidator
         "default",
         "comfortable",
     };
+    private static readonly HashSet<string> AllowedFontSizeScales = new(
+        StringComparer.OrdinalIgnoreCase
+    )
+    {
+        "xs",
+        "small",
+        "medium",
+        "large",
+        "xl",
+    };
     private static readonly HashSet<string> AllowedAccentHues = new(
         StringComparer.OrdinalIgnoreCase
     )
@@ -120,6 +130,11 @@ public sealed partial class UpdateAccountPreferencesCommandValidator
                 "Invalid interface density. Allowed values: compact, default, comfortable."
             )
             .When(v => !string.IsNullOrWhiteSpace(v.Payload!.InterfaceDensity));
+        RuleFor(v => v.Payload!.FontSizeScale!)
+            .MaximumLength(16)
+            .Must(f => !string.IsNullOrWhiteSpace(f) && AllowedFontSizeScales.Contains(f.Trim()))
+            .WithMessage("Invalid font size scale. Allowed values: xs, small, medium, large, xl.")
+            .When(v => v.Payload!.FontSizeScale is not null);
         RuleFor(v => v.Payload!.AccentHue!)
             .MaximumLength(32)
             .Must(a => AllowedAccentHues.Contains(a.Trim()))
@@ -136,8 +151,8 @@ public sealed partial class UpdateAccountPreferencesCommandValidator
             .When(v => !string.IsNullOrWhiteSpace(v.Payload!.LanguageCode));
         RuleFor(v => v.Payload!.OperatingTimezone!)
             .MaximumLength(64)
-            .Must(tz => TimezonePattern().IsMatch(tz.Trim()))
-            .WithMessage("Invalid operating timezone identifier.")
+            .Must(IsValidIanaTimezone)
+            .WithMessage("Invalid IANA operating timezone identifier.")
             .When(v => !string.IsNullOrWhiteSpace(v.Payload!.OperatingTimezone));
         RuleFor(v => v.Payload!.NumeralSystem!)
             .MaximumLength(32)
@@ -244,6 +259,19 @@ public sealed partial class UpdateAccountPreferencesCommandValidator
                 return false;
         }
         return true;
+    }
+
+    private static bool IsValidIanaTimezone(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            return false;
+
+        var trimmed = value.Trim();
+        if (!TimezonePattern().IsMatch(trimmed))
+            return false;
+
+        return string.Equals(trimmed, "UTC", StringComparison.OrdinalIgnoreCase)
+            || TimeZoneInfo.TryConvertIanaIdToWindowsId(trimmed, out _);
     }
 
     private static bool IsSafeText(string? value) =>

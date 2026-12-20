@@ -37,6 +37,13 @@ public class AdminPreferenceConfiguration : IEntityTypeConfiguration<AdminPrefer
             .IsUnicode(false)
             .HasDefaultValue("{}");
         builder.Property(x => x.RecordDisplayPreferencesJson).HasMaxLength(4000).IsUnicode(false);
+        builder.Property(x => x.HighContrastEnabled).IsRequired().HasDefaultValue(false);
+        builder
+            .Property(x => x.FontSizeScale)
+            .HasMaxLength(16)
+            .IsUnicode(false)
+            .IsRequired()
+            .HasDefaultValue("medium");
         builder.Property(x => x.RowVersion).HasMaxLength(16).IsConcurrencyToken();
 
         builder.HasIndex(x => x.AdminId).IsUnique();
