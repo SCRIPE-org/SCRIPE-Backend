@@ -110,7 +110,8 @@ public static partial class IdentityCustomerAccountMaps
             dto.City,
             dto.IsActive,
             dto.LastLoginAt,
-            dto.CreatedAt
+            dto.CreatedAt,
+            ids.Encrypt(entity.TenantId)
         );
     }
 

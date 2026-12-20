@@ -9,7 +9,7 @@ using Identity.Domain.Interfaces;
 namespace Identity.Application.Queries.CustomerAccount;
 
 /// <summary>
-/// Handler for GetCurrentCustomerAccountQuery - for authenticated users getting their own profile
+/// Handler for GetCurrentCustomerAccountQuery - for authenticated customer accounts getting their own profile
 /// </summary>
 public sealed class GetCurrentCustomerAccountQueryHandler
     : IRequestHandler<GetCurrentCustomerAccountQuery, Result<CustomerAccountResponse>>
@@ -22,7 +22,7 @@ public sealed class GetCurrentCustomerAccountQueryHandler
     /// <summary>
     /// Initializes a new instance of <see cref="GetCurrentCustomerAccountQueryHandler"/>.
     /// </summary>
-    /// <param name="customerAccountRepository">Repository for querying user entities.</param>
+    /// <param name="customerAccountRepository">Repository for querying customer accounts.</param>
     /// <param name="currentUser">Accessor for the currently authenticated principal.</param>
     /// <param name="mapper">Compiled object mapper for projecting domain entities to DTOs.</param>
     /// <param name="localizer">Service for resolving localized messages and error descriptions.</param>
@@ -50,13 +50,22 @@ public sealed class GetCurrentCustomerAccountQueryHandler
         CancellationToken ct
     )
     {
-        if (_currentUser.Id == null)
+        if (
+            !_currentUser.IsAuthenticated
+            || _currentUser.IsAdmin
+            || _currentUser.GetClaim("principal_type") != "customer_account"
+            || _currentUser.Id is not Guid accountId
+            || accountId == Guid.Empty
+            || _currentUser.ClaimTenantId is not Guid tenantId
+            || tenantId == Guid.Empty
+            || _currentUser.TenantId != tenantId
+        )
         {
             return Error.Unauthorized(ErrorCodes.NotAuthenticated, _l["auth.notAuthenticated"]);
         }
 
-        var user = await _customerAccountRepository.GetByIdAsync(_currentUser.Id.Value, ct);
-        if (user == null || user.IsDeleted)
+        var user = await _customerAccountRepository.GetByIdAsync(accountId, ct);
+        if (user == null || user.IsDeleted || !user.IsActive || user.TenantId != tenantId)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user"));
         }

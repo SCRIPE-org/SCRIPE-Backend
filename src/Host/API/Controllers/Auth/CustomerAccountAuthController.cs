@@ -214,7 +214,7 @@ public sealed partial class CustomerAccountAuthController : ControllerBase
     /// Change authenticated end-user password and rotate active session tokens in-place.
     /// </summary>
     [HttpPost("change-password")]
-    [Microsoft.AspNetCore.Authorization.Authorize]
+    [Core.Application.Authorization.CustomerAccountOnly]
     [EnableRateLimiting("mutation-api")]
     [ProducesResponseType(typeof(TokenResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status401Unauthorized)]
@@ -248,7 +248,7 @@ public sealed partial class CustomerAccountAuthController : ControllerBase
     /// (<c>mcp=true</c>), rotating session tokens in-place.
     /// </summary>
     [HttpPost("force-change-password")]
-    [Microsoft.AspNetCore.Authorization.Authorize]
+    [Core.Application.Authorization.CustomerAccountOnly]
     [EnableRateLimiting("per-user")]
     [ProducesResponseType(typeof(TokenResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status401Unauthorized)]

@@ -38,13 +38,15 @@ public sealed class CustomerAccountsController : ControllerBase
     }
 
     /// <summary>
-    /// Get current user's profile
+    /// Get the authenticated customer's own profile
     /// </summary>
     [HttpGet("current")]
+    [CustomerAccountOnly]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(CustomerAccountResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> GetCurrentUser()
+    public async Task<IActionResult> GetCurrentCustomerAccount()
     {
         var query = new GetCurrentCustomerAccountQuery();
         var result = await _mediator.Send(query);

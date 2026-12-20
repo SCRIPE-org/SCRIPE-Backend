@@ -25,7 +25,7 @@ public sealed partial class CustomerAccountAuthController
     /// Enable 2FA — returns QR code and backup codes.
     /// </summary>
     [HttpPost("2fa/enable")]
-    [Authorize]
+    [Core.Application.Authorization.CustomerAccountOnly]
     [EnableRateLimiting("Login")]
     [ProducesResponseType(typeof(Enable2FAResult), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status401Unauthorized)]
@@ -48,7 +48,7 @@ public sealed partial class CustomerAccountAuthController
     /// Confirm 2FA setup by verifying code from authenticator app.
     /// </summary>
     [HttpPost("2fa/confirm")]
-    [Authorize]
+    [Core.Application.Authorization.CustomerAccountOnly]
     [EnableRateLimiting("Login")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status401Unauthorized)]
@@ -105,7 +105,7 @@ public sealed partial class CustomerAccountAuthController
     /// Disable 2FA for account.
     /// </summary>
     [HttpPost("2fa/disable")]
-    [Authorize]
+    [Core.Application.Authorization.CustomerAccountOnly]
     [EnableRateLimiting("Login")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status401Unauthorized)]
@@ -135,7 +135,7 @@ public sealed partial class CustomerAccountAuthController
     /// List all external accounts linked to the current user.
     /// </summary>
     [HttpGet("external-logins")]
-    [Authorize]
+    [Core.Application.Authorization.CustomerAccountOnly]
     [EnableRateLimiting("read-api")]
     [ProducesResponseType(typeof(IReadOnlyList<ExternalLoginItemDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetExternalLogins(CancellationToken ct = default)
@@ -154,7 +154,7 @@ public sealed partial class CustomerAccountAuthController
     /// federated sign-in callback.
     /// </summary>
     [HttpPost("external-logins/link")]
-    [Authorize]
+    [Core.Application.Authorization.CustomerAccountOnly]
     [ApiExplorerSettings(IgnoreApi = true)]
     [ProducesResponseType(StatusCodes.Status410Gone)]
     public IActionResult LinkExternalAccountRemoved() =>
@@ -171,7 +171,7 @@ public sealed partial class CustomerAccountAuthController
     /// Unlink an external identity provider from the current user account.
     /// </summary>
     [HttpDelete("external-logins/{externalLoginId}")]
-    [Authorize]
+    [Core.Application.Authorization.CustomerAccountOnly]
     [EnableRateLimiting("mutation-api")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
