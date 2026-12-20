@@ -50,8 +50,8 @@ public sealed class LinkCustomerAccountExternalAccountCommandHandler(
 
         if (userRepo is not null)
         {
-            var user = await userRepo.GetByIdTrackedWithTenantAsync(request.UserId, ct)
-                ?? await userRepo.GetByIdAsync(request.UserId, ct);
+            var user = await userRepo.GetByIdTrackedWithTenantAsync(request.CustomerAccountId, ct)
+                ?? await userRepo.GetByIdAsync(request.CustomerAccountId, ct);
             if (idp.TenantId.HasValue)
             {
                 if (user is null)
@@ -107,7 +107,7 @@ public sealed class LinkCustomerAccountExternalAccountCommandHandler(
         }
         if (existing is not null)
         {
-            if (existing.CustomerAccountId == request.UserId)
+            if (existing.CustomerAccountId == request.CustomerAccountId)
             {
                 if (
                     !string.IsNullOrWhiteSpace(request.IdempotencyKey)
@@ -135,7 +135,7 @@ public sealed class LinkCustomerAccountExternalAccountCommandHandler(
             ProviderKey = request.ProviderKey,
             Email = request.Email,
             DisplayName = request.DisplayName,
-            CustomerAccountId = request.UserId,
+            CustomerAccountId = request.CustomerAccountId,
             IdentityProviderId = request.IdentityProviderId,
             LinkedAt = DateTime.UtcNow,
         };

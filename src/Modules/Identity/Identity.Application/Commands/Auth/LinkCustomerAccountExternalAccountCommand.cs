@@ -8,7 +8,7 @@ namespace Identity.Application.Commands.Auth;
 /// Command to link an external identity provider to a user account.
 /// </summary>
 public sealed record LinkCustomerAccountExternalAccountCommand(
-    Guid UserId,
+    Guid CustomerAccountId,
     Guid IdentityProviderId,
     string ProviderName,
     string ProviderKey,

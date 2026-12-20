@@ -35,7 +35,7 @@ internal static class PasswordRecoveryHelpers
             || (admin.Tenant.IsActive && !admin.Tenant.IsSuspended && !admin.Tenant.IsDeleted)
         );
 
-    internal static bool IsEligibleUser(CustomerAccountEntity user) =>
+    internal static bool IsEligibleCustomerAccount(CustomerAccountEntity user) =>
         !user.IsDeleted
         && user.IsActive
         && user.IsAccountActivated

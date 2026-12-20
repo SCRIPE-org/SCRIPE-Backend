@@ -20,16 +20,16 @@ public sealed class UnlinkCustomerAccountExternalAccountCommandHandler(
     public async Task<Result> Handle(UnlinkCustomerAccountExternalAccountCommand request, CancellationToken ct)
     {
         var login = await externalLoginRepo.GetByIdAsync(request.ExternalLoginId, ct);
-        if (login is null || login.CustomerAccountId != request.UserId)
+        if (login is null || login.CustomerAccountId != request.CustomerAccountId)
             return Error.NotFound("External login not found or does not belong to you");
 
-        var user = await customerAccountRepository.GetByIdAsync(request.UserId, ct);
+        var user = await customerAccountRepository.GetByIdAsync(request.CustomerAccountId, ct);
         if (user is null)
             return Error.NotFound("User not found");
 
         var hasPassword = !string.IsNullOrWhiteSpace(user.PasswordHash);
         var hasPhoneOtp = user.IsPhoneVerified && !string.IsNullOrWhiteSpace(user.PhoneNumber);
-        var linkCount = await externalLoginRepo.CountByCustomerAccountIdAsync(request.UserId, ct);
+        var linkCount = await externalLoginRepo.CountByCustomerAccountIdAsync(request.CustomerAccountId, ct);
         if (!hasPassword && !hasPhoneOtp && linkCount <= 1)
         {
             return Error.Validation(

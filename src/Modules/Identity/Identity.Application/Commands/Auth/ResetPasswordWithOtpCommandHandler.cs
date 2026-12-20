@@ -94,7 +94,7 @@ public sealed class ResetPasswordWithOtpCommandHandler
         );
         if (
             user is null
-            || !PasswordRecoveryHelpers.IsEligibleUser(user)
+            || !PasswordRecoveryHelpers.IsEligibleCustomerAccount(user)
             || !await CustomerAccountAmbientTenantResolver.IsEligibleForVerificationAsync(
                 user,
                 _tenantRepository,

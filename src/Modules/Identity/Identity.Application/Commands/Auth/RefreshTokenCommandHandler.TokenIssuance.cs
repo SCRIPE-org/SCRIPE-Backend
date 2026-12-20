@@ -196,7 +196,7 @@ public sealed partial class RefreshTokenCommandHandler
     /// <summary>
     /// Validates an end user's active status and issues a fresh access token.
     /// </summary>
-    private async Task<Result<string>> BuildUserRefreshSessionAsync(
+    private async Task<Result<string>> BuildCustomerAccountRefreshSessionAsync(
         Guid userId,
         string? requestOrigin,
         CancellationToken ct

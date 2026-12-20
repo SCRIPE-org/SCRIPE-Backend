@@ -18,7 +18,7 @@ namespace Identity.Application.Commands.CustomerAccount;
 /// </summary>
 internal static class CustomerAccountPasswordRotationHelper
 {
-    public static Error? ValidateUserAccountHealth(CustomerAccountEntity user, ILocalizer l)
+    public static Error? ValidateCustomerAccountHealth(CustomerAccountEntity user, ILocalizer l)
     {
         if (user.Tenant is { IsSuspended: true })
         {

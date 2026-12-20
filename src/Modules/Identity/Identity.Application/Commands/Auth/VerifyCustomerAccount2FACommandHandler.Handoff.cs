@@ -34,7 +34,7 @@ public sealed partial class VerifyCustomerAccount2FACommandHandler
             _tenancySettings?.Value
         );
 
-    private async Task<TokenResponse> FinalizeUser2FAResultAsync(
+    private async Task<TokenResponse> FinalizeCustomerAccount2FAResultAsync(
         TokenResponse directResult,
         CustomerAccountEntity user,
         TwoFactorPendingTicket? ticket,
@@ -76,7 +76,7 @@ public sealed partial class VerifyCustomerAccount2FACommandHandler
         };
     }
 
-    private Error? ValidateUserEligibility(CustomerAccountEntity user)
+    private Error? ValidateCustomerAccountEligibility(CustomerAccountEntity user)
     {
         if (user.Tenant is not null && user.Tenant.IsSuspended)
         {
@@ -104,7 +104,7 @@ public sealed partial class VerifyCustomerAccount2FACommandHandler
         return null;
     }
 
-    private static void SyncFreshUserState(CustomerAccountEntity user, CustomerAccountEntity? freshUser)
+    private static void SyncFreshCustomerAccountState(CustomerAccountEntity user, CustomerAccountEntity? freshUser)
     {
         if (freshUser is null || ReferenceEquals(freshUser, user))
             return;

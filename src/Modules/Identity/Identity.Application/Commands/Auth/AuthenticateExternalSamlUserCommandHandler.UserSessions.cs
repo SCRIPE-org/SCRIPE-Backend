@@ -211,7 +211,7 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
         if (!needsLink && matchedLogin is not null)
             await _externalLoginRepository.MarkUsedAsync(matchedLogin.Id, provider.Id, now, ct);
 
-        await TryLogSamlUserAttemptAsync(user.Username, true, $"SAML ({provider.Name})");
+        await TryLogSamlCustomerAccountAttemptAsync(user.Username, true, $"SAML ({provider.Name})");
 
         return new SamlAuthResult(
             AccessToken: accessToken,
@@ -225,7 +225,7 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
         );
     }
 
-    private async Task TryLogSamlUserAttemptAsync(string identifier, bool success, string reason)
+    private async Task TryLogSamlCustomerAccountAttemptAsync(string identifier, bool success, string reason)
     {
         if (_auditService is null)
             return;

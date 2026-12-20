@@ -23,7 +23,7 @@ public sealed class GetCustomerAccountExternalLoginsQueryHandler(IExternalLoginR
         CancellationToken ct
     )
     {
-        var logins = await externalLoginRepo.GetByCustomerAccountIdAsync(request.UserId, ct);
+        var logins = await externalLoginRepo.GetByCustomerAccountIdAsync(request.CustomerAccountId, ct);
         IReadOnlyList<ExternalLoginItemDto> items = logins
             .Select(el => new ExternalLoginItemDto(
                 el.Id,

@@ -79,7 +79,7 @@ public sealed partial class CrmTenantUserLookupReader
         }
     }
 
-    private async Task AppendUserCandidatesAsync(
+    private async Task AppendCustomerAccountCandidatesAsync(
         Guid tenantId,
         string[] searchTokens,
         bool includeEmailInSearch,

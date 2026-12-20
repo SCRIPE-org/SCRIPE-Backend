@@ -183,9 +183,9 @@ public sealed partial class VerifyCustomerAccount2FACommandHandler
             ct
         );
         user = await _customerAccountRepository.GetByIdTrackedWithTenantAsync(user.Id, ct) ?? user;
-        SyncFreshUserState(user, await _customerAccountRepository.GetByIdIgnoreFiltersAsync(user.Id, ct));
+        SyncFreshCustomerAccountState(user, await _customerAccountRepository.GetByIdIgnoreFiltersAsync(user.Id, ct));
 
-        var eligibilityError = ValidateUserEligibility(user);
+        var eligibilityError = ValidateCustomerAccountEligibility(user);
         if (eligibilityError is not null)
             return Result.Failure<TokenResponse>(eligibilityError);
 
@@ -209,7 +209,7 @@ public sealed partial class VerifyCustomerAccount2FACommandHandler
             )
         )
         {
-            await RecordUser2FAFailureAsync(user, "Invalid password during 2FA", ct);
+            await RecordCustomerAccount2FAFailureAsync(user, "Invalid password during 2FA", ct);
             return Result.Failure<TokenResponse>(
                 Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.invalidCredentials"])
             );
@@ -232,7 +232,7 @@ public sealed partial class VerifyCustomerAccount2FACommandHandler
         );
         if (totpStatus == TotpVerificationStatus.Replayed)
         {
-            await LogUserLoginAttemptAsync(user.Username, false, "2FA TOTP replay rejected", ct);
+            await LogCustomerAccountLoginAttemptAsync(user.Username, false, "2FA TOTP replay rejected", ct);
             return Result.Failure<TokenResponse>(
                 Error.Validation(
                     ErrorCodes.TwoFactorCodeAlreadyUsed,
@@ -246,7 +246,7 @@ public sealed partial class VerifyCustomerAccount2FACommandHandler
             && !user.VerifyAndConsumeBackupCode(request.Code, _tfaService.HashBackupCode)
         )
         {
-            await RecordUser2FAFailureAsync(user, "Invalid 2FA code", ct);
+            await RecordCustomerAccount2FAFailureAsync(user, "Invalid 2FA code", ct);
             if (isPendingPath)
             {
                 await _pendingTickets.RecordFailureAsync(pendingToken!, ct);
@@ -268,7 +268,7 @@ public sealed partial class VerifyCustomerAccount2FACommandHandler
         var staySignedIn = isPendingPath ? ticket!.StaySignedIn : request.StaySignedIn;
         var isExternalSsoFlow =
             isPendingPath && Services.PostMfaHandoffHelper.IsFederatedSsoSource(ticket?.Source);
-        return await CompleteVerifiedUser2FASessionAsync(
+        return await CompleteVerifiedCustomerAccount2FASessionAsync(
             user,
             staySignedIn,
             isExternalSsoFlow,

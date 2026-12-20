@@ -139,7 +139,7 @@ public sealed partial class ProcessOidcCallbackCommandHandler
 
         if (user.LockoutEnd.HasValue && user.LockoutEnd > DateTime.UtcNow)
         {
-            await TryLogOidcUserAttemptAsync(user.Username, false, "User locked out");
+            await TryLogOidcCustomerAccountAttemptAsync(user.Username, false, "User locked out");
             return Result.Failure<OidcAuthResult>(
                 Error.Unauthorized(
                     ErrorCodes.AccountLocked,
@@ -185,7 +185,7 @@ public sealed partial class ProcessOidcCallbackCommandHandler
                 );
             }
 
-            await TryLogOidcUserAttemptAsync(
+            await TryLogOidcCustomerAccountAttemptAsync(
                 user.Username,
                 true,
                 $"OIDC ({userInfo.ProviderName})"
@@ -256,7 +256,7 @@ public sealed partial class ProcessOidcCallbackCommandHandler
 
         user.LastLoginAt = now;
         await _unitOfWork.SaveChangesAsync(ct);
-        await TryLogOidcUserAttemptAsync(user.Username, true, $"OIDC ({userInfo.ProviderName})");
+        await TryLogOidcCustomerAccountAttemptAsync(user.Username, true, $"OIDC ({userInfo.ProviderName})");
 
         return new OidcAuthResult(
             RequiresWorkspaceSelection: false,
@@ -272,7 +272,7 @@ public sealed partial class ProcessOidcCallbackCommandHandler
         );
     }
 
-    private async Task TryLogOidcUserAttemptAsync(string identifier, bool success, string reason)
+    private async Task TryLogOidcCustomerAccountAttemptAsync(string identifier, bool success, string reason)
     {
         if (_auditService is null)
         {

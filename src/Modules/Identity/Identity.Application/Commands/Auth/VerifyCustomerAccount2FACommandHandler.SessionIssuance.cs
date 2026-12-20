@@ -11,7 +11,7 @@ namespace Identity.Application.Commands.Auth;
 /// </summary>
 public sealed partial class VerifyCustomerAccount2FACommandHandler
 {
-    private async Task<Result<TokenResponse>> CompleteVerifiedUser2FASessionAsync(
+    private async Task<Result<TokenResponse>> CompleteVerifiedCustomerAccount2FASessionAsync(
         CustomerAccountEntity user,
         bool staySignedIn,
         bool isExternalSsoFlow,
@@ -41,13 +41,13 @@ public sealed partial class VerifyCustomerAccount2FACommandHandler
             if (session.IsFailure)
                 return session.Error;
 
-            await LogUserLoginAttemptAsync(user.Username, true, null, ct);
+            await LogCustomerAccountLoginAttemptAsync(user.Username, true, null, ct);
             var issuedTokens = session.Value.Tokens with { IsExternalSsoFlow = isExternalSsoFlow };
-            return await FinalizeUser2FAResultAsync(issuedTokens, user, ticket, handoffOrigin, ct);
+            return await FinalizeCustomerAccount2FAResultAsync(issuedTokens, user, ticket, handoffOrigin, ct);
         }
 
-        var fallback = await IssueUser2FAFallbackTokensAsync(user, staySignedIn, ct);
-        return await FinalizeUser2FAResultAsync(
+        var fallback = await IssueCustomerAccount2FAFallbackTokensAsync(user, staySignedIn, ct);
+        return await FinalizeCustomerAccount2FAResultAsync(
             fallback with
             {
                 IsExternalSsoFlow = isExternalSsoFlow,

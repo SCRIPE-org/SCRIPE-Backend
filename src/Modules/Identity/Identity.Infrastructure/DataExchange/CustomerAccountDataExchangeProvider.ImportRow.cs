@@ -11,7 +11,7 @@ public sealed partial class CustomerAccountDataExchangeProvider
     private async Task<DataExchangeRowOutcome> ProcessImportRowAsync(
         DataExchangeRowPayload row,
         DataExchangeExecutionContext context,
-        ICollection<CollidingUserProjection> collidingUsers,
+        ICollection<CollidingCustomerAccountProjection> collidingCustomerAccounts,
         IReadOnlyDictionary<Guid, CustomerAccount> byId,
         IDictionary<string, CustomerAccount> byUsername,
         IDictionary<string, CustomerAccount> byEmail,
@@ -184,7 +184,7 @@ public sealed partial class CustomerAccountDataExchangeProvider
 
         if (existing is null)
         {
-            return await CreateUserFromRowAsync(
+            return await CreateCustomerAccountFromRowAsync(
                 row,
                 context,
                 username,
@@ -193,7 +193,7 @@ public sealed partial class CustomerAccountDataExchangeProvider
                 birthDate,
                 parsedGender,
                 parsedActive,
-                collidingUsers,
+                collidingCustomerAccounts,
                 byUsername,
                 byEmail,
                 credentials,
@@ -201,7 +201,7 @@ public sealed partial class CustomerAccountDataExchangeProvider
             );
         }
 
-        return UpdateUserFromRow(
+        return UpdateCustomerAccountFromRow(
             existing,
             row,
             context,

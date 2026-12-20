@@ -10,7 +10,7 @@ namespace Identity.Application.Commands.Auth;
 /// </summary>
 public sealed partial class VerifyCustomerAccount2FACommandHandler
 {
-    private async Task<TokenResponse> IssueUser2FAFallbackTokensAsync(
+    private async Task<TokenResponse> IssueCustomerAccount2FAFallbackTokensAsync(
         Identity.Domain.Entities.CustomerAccount user,
         bool staySignedIn,
         CancellationToken ct
@@ -39,7 +39,7 @@ public sealed partial class VerifyCustomerAccount2FACommandHandler
         user.LastLoginAt = now;
         user.ResetFailedAttempts();
         await _unitOfWork.SaveChangesAsync(ct);
-        await LogUserLoginAttemptAsync(user.Username, true, null, ct);
+        await LogCustomerAccountLoginAttemptAsync(user.Username, true, null, ct);
 
         var expiresAt = _jwtService.GetAccessTokenExpiresAtUtc(
             new DateTimeOffset(now, TimeSpan.Zero)
@@ -59,7 +59,7 @@ public sealed partial class VerifyCustomerAccount2FACommandHandler
         );
     }
 
-    private async Task RecordUser2FAFailureAsync(
+    private async Task RecordCustomerAccount2FAFailureAsync(
         Identity.Domain.Entities.CustomerAccount user,
         string reason,
         CancellationToken ct
@@ -102,7 +102,7 @@ public sealed partial class VerifyCustomerAccount2FACommandHandler
         }
     }
 
-    private Task LogUserLoginAttemptAsync(
+    private Task LogCustomerAccountLoginAttemptAsync(
         string identifier,
         bool succeeded,
         string? reason,

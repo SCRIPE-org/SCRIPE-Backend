@@ -10,7 +10,7 @@ namespace Identity.Infrastructure.Persistence.Seeding;
 /// </summary>
 public partial class IdentityDevDataSeeder
 {
-    private static async Task SeedEndUsersAsync(
+    private static async Task SeedCustomerAccountsAsync(
         IdentityDbContext context,
         string hashedPassword,
         ILogger logger,

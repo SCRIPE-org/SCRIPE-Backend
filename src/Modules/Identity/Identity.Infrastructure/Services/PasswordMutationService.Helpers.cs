@@ -27,7 +27,7 @@ public sealed partial class PasswordMutationService
         }
 
         var effectiveTenantId = options.ValidationContext?.TenantId ?? user.TenantId;
-        var validationContext = BuildUserValidationContext(user, options.ValidationContext);
+        var validationContext = BuildCustomerAccountValidationContext(user, options.ValidationContext);
         var candidateResult = await ValidatePasswordCandidateAsync(
             PasswordPrincipalType.CustomerAccount,
             user.Id,
@@ -203,7 +203,7 @@ public sealed partial class PasswordMutationService
                 operation
             );
 
-    private static PasswordValidationContext BuildUserValidationContext(
+    private static PasswordValidationContext BuildCustomerAccountValidationContext(
         CustomerAccount user,
         PasswordValidationContext? overrideContext
     ) =>

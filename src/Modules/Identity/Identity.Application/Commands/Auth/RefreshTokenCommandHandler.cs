@@ -204,7 +204,7 @@ public sealed partial class RefreshTokenCommandHandler
         }
         else if (token.CustomerAccountId.HasValue)
         {
-            var userAccessToken = await BuildUserRefreshSessionAsync(
+            var userAccessToken = await BuildCustomerAccountRefreshSessionAsync(
                 token.CustomerAccountId.Value,
                 request.RequestOrigin,
                 ct
