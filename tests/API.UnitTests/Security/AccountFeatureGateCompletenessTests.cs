@@ -15,6 +15,23 @@ namespace API.UnitTests.Security;
 /// </summary>
 public sealed class AccountFeatureGateCompletenessTests
 {
+    [Theory]
+    [InlineData("customer-accounts.view", true)]
+    [InlineData("customer-accounts.assign_group", true)]
+    [InlineData("admins.view", true)]
+    [InlineData("users.view", false)]
+    [InlineData("customer-accounts-extra.view", false)]
+    public void ScopeWithoutModuleKey_RequiresTheExactActiveResource(string scope, bool active)
+    {
+        var result = AccountFeatureGateEvaluator.ResolveScopeGate(scope, moduleKey: null);
+        Assert.Equal(
+            active
+                ? AccountFeatureGateEvaluator.ScopeGateKind.IdentityCore
+                : AccountFeatureGateEvaluator.ScopeGateKind.Unmapped,
+            result.Kind
+        );
+    }
+
     private static IReadOnlyList<IModulePermissionProvider> LoadAllPermissionProviders()
     {
         var apiAssembly = typeof(API.Extensions.MiddlewarePipeline).Assembly;

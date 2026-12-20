@@ -177,7 +177,7 @@ internal static partial class AccountFeatureGateEvaluator
     private static readonly string[] IdentityCorePrefixes =
     [
         "admins.",
-        "users.",
+        "customer-accounts.",
         "roles.",
         "user_groups.",
         "user-groups.",
