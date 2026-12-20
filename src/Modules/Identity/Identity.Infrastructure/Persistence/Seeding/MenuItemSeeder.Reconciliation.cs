@@ -5,6 +5,9 @@ using Microsoft.Extensions.Logging;
 
 namespace Identity.Infrastructure.Persistence.Seeding;
 
+/// <summary>
+/// Provider tree synchronization, slug rename migration, and orphan reconciliation helpers for <see cref="MenuItemSeeder"/>.
+/// </summary>
 public static partial class MenuItemSeeder
 {
     private static bool TryFindOldMenuItem(
@@ -211,13 +214,48 @@ public static partial class MenuItemSeeder
         }
 
         var now = DateTime.UtcNow;
+        var orphanById = orphans.ToDictionary(m => m.Id);
+        var orphanIds = orphanById.Keys.ToList();
+
+        var survivingChildren = await context
+            .MenuItems.IgnoreQueryFilters()
+            .Where(m =>
+                !m.IsDeleted
+                && m.ParentMenuItemId.HasValue
+                && orphanIds.Contains(m.ParentMenuItemId.Value)
+                && !orphanIds.Contains(m.Id)
+            )
+            .ToListAsync(ct);
+
+        foreach (var child in survivingChildren)
+        {
+            child.ParentMenuItemId = ResolveSurvivingParentId(child.ParentMenuItemId, orphanById);
+            child.ModifiedAt = now;
+        }
+
+        var orphanSlugs = orphans.Select(o => o.Slug.ToLowerInvariant()).Distinct().ToArray();
+        var liveCustomSlugs = await context
+            .MenuItems.IgnoreQueryFilters()
+            .Where(m =>
+                !m.IsSystem && !m.IsDeleted && m.IsActive && orphanSlugs.Contains(m.Slug.ToLower())
+            )
+            .Select(m => m.Slug)
+            .ToListAsync(ct);
+        var liveCustomSlugSet = new HashSet<string>(
+            liveCustomSlugs,
+            StringComparer.OrdinalIgnoreCase
+        );
+
         foreach (var orphan in orphans)
         {
             orphan.IsActive = false;
             orphan.IsDeleted = true;
             orphan.DeletedAt = now;
             orphan.ModifiedAt = now;
-            await MigrateRetiredLandingTargetsAsync(context, orphan.Slug, null, logger, ct);
+            if (!liveCustomSlugSet.Contains(orphan.Slug))
+            {
+                await MigrateRetiredLandingTargetsAsync(context, orphan.Slug, null, logger, ct);
+            }
         }
 
         return orphans.Count;
