@@ -24,10 +24,7 @@ public sealed class ConfirmErasureCommandHandler(
         // Elevate ONLY for verified platform administrators; tenant-scoped callers execute
         // under standard fail-closed RLS in addition to ComplianceTenantScopeHelper.CanAccessDsr.
         using var rlsScope = ComplianceTenantScopeHelper.IsPlatformCaller(currentUser)
-            ? rlsElevation?.Begin(
-                RlsElevationReason.ComplianceDsr,
-                "ConfirmErasure.PlatformCaller"
-            )
+            ? rlsElevation?.Begin(RlsElevationReason.ComplianceDsr, "ConfirmErasure.PlatformCaller")
             : null;
         var dsr = await dsrRepo.GetWithHistoryForUpdateAsync(request.DsrId, ct);
         if (dsr is null || !ComplianceTenantScopeHelper.CanAccessDsr(currentUser, dsr.TenantId))

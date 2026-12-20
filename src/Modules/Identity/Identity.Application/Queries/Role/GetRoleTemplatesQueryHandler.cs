@@ -85,7 +85,10 @@ public sealed class GetRoleTemplatesQueryHandler
         {
             if (
                 !string.IsNullOrWhiteSpace(request.Category)
-                && !template.Category.Equals(request.Category.Trim(), StringComparison.OrdinalIgnoreCase)
+                && !template.Category.Equals(
+                    request.Category.Trim(),
+                    StringComparison.OrdinalIgnoreCase
+                )
             )
             {
                 continue;
@@ -110,7 +113,9 @@ public sealed class GetRoleTemplatesQueryHandler
                 }
             }
 
-            var matchedCount = availablePermissions.Count(p => template.ResolvePermission(p).Included);
+            var matchedCount = availablePermissions.Count(p =>
+                template.ResolvePermission(p).Included
+            );
             if (isTenantScoped && matchedCount == 0)
                 continue;
 

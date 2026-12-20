@@ -55,8 +55,7 @@ public static class MigratorDbContextFactory
 
         var moduleName = runtimeContext.ResolvedModuleName;
         var rootOptions = ResolveDatabaseOptions(serviceProvider, runtimeContext, moduleName);
-        var runtimeConnStr =
-            runtimeContext.Database.GetConnectionString()
+        var runtimeConnStr = runtimeContext.Database.GetConnectionString()
             ?? rootOptions.GetConnectionString(moduleName);
         var configuredMigrationConnStr = rootOptions.GetMigrationConnectionString(moduleName);
 
@@ -76,8 +75,8 @@ public static class MigratorDbContextFactory
         var concreteType = runtimeContext.GetType();
         var existingOptions = runtimeContext.GetService<IDbContextOptions>();
         var relationalExt = RelationalOptionsExtension.Extract(existingOptions);
-        var migrationsAssembly =
-            relationalExt?.MigrationsAssembly ?? concreteType.Assembly.GetName().Name;
+        var migrationsAssembly = relationalExt?.MigrationsAssembly
+            ?? concreteType.Assembly.GetName().Name;
 
         var migrationDbOptions = new DatabaseOptions
         {

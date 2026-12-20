@@ -47,11 +47,10 @@ public class PendingSignupReaperJob(
     /// <inheritdoc />
     public async Task ExecuteAsync(CancellationToken ct = default)
     {
-        using var rlsScope =
-            rlsElevation?.Begin(
-                RlsElevationReason.BackgroundJob,
-                "PendingSignupReaperJob.Execute"
-            )
+        using var rlsScope = rlsElevation?.Begin(
+            RlsElevationReason.BackgroundJob,
+            "PendingSignupReaperJob.Execute"
+        )
             ?? RlsElevationScope.BeginAmbient(
                 RlsElevationReason.BackgroundJob,
                 "PendingSignupReaperJob.Execute"

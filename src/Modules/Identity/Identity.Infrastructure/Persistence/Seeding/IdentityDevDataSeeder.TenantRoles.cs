@@ -47,7 +47,9 @@ public partial class IdentityDevDataSeeder
             .RolePermissions.IgnoreQueryFilters()
             .Where(rp => rp.RoleId == superRole.Id)
             .ToListAsync(ct);
-        var existingSuperRolePermSet = existingSuperRolePerms.Select(rp => rp.PermissionId).ToHashSet();
+        var existingSuperRolePermSet = existingSuperRolePerms
+            .Select(rp => rp.PermissionId)
+            .ToHashSet();
 
         var backfilledSuperScope = false;
         foreach (var rp in existingSuperRolePerms)

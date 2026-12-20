@@ -1,8 +1,8 @@
-using Identity.Application.Abstractions;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using Core.Application.Common;
 using Core.Application.Idempotency;
+using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Account;
 
 namespace Identity.Application.Commands.Account;
@@ -17,7 +17,7 @@ public sealed record SendTestAccountNotificationCommand(string? Category = "Secu
         IIdempotentCommand,
         IRequireFeature,
         IInvalidatesCache,
-    ISovereignSelfAccountRequest
+        ISovereignSelfAccountRequest
 {
     /// <summary>Gets the idempotency key for this request.</summary>
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();

@@ -58,7 +58,12 @@ public sealed class QuotaPoolAndFeatureCheckerRlsTests
                 {
                     Id = Guid.NewGuid(),
                     TenantId = tenantId,
-                    Edition = new Edition { Id = Guid.NewGuid(), Name = "Pro", TierLevel = 3 },
+                    Edition = new Edition
+                    {
+                        Id = Guid.NewGuid(),
+                        Name = "Pro",
+                        TierLevel = 3,
+                    },
                 },
             ]);
 
@@ -101,7 +106,10 @@ public sealed class QuotaPoolAndFeatureCheckerRlsTests
                 },
             ]);
         var editionRepo = Substitute.For<IEditionRepository>();
-        var cache = new FeatureCache(new MemoryCache(new MemoryCacheOptions()), NullLogger<FeatureCache>.Instance);
+        var cache = new FeatureCache(
+            new MemoryCache(new MemoryCacheOptions()),
+            NullLogger<FeatureCache>.Instance
+        );
         var elevation = Substitute.For<IRlsElevationScope>();
         var handle = Substitute.For<IDisposable>();
         elevation.Begin(Arg.Any<RlsElevationReason>(), Arg.Any<string>()).Returns(handle);
@@ -156,7 +164,11 @@ public sealed class QuotaPoolAndFeatureCheckerRlsTests
         elevation.Begin(Arg.Any<RlsElevationReason>(), Arg.Any<string>()).Returns(handle);
 
         await using var db = harness.CreateContext(childA);
-        var repo = new QuotaCounterRepository(db, NullLogger<QuotaCounterRepository>.Instance, elevation);
+        var repo = new QuotaCounterRepository(
+            db,
+            NullLogger<QuotaCounterRepository>.Instance,
+            elevation
+        );
 
         // Pool total = 2 + 2 + 1 = 5 >= PoolMax (5), so childA must be denied even though childA.Used (2) < Max (10).
         var allowed = await repo.TryReserveSlotAsync(childA, "admin");
@@ -187,7 +199,9 @@ public sealed class QuotaPoolAndFeatureCheckerRlsTests
         var childTenantId = Guid.NewGuid();
         var repo = Substitute.For<IQuotaCounterRepository>();
         repo.GetAsync(childTenantId, "admin", Arg.Any<CancellationToken>())
-            .Returns(new QuotaCounter { TenantId = childTenantId, PoolRootTenantId = rootTenantId });
+            .Returns(
+                new QuotaCounter { TenantId = childTenantId, PoolRootTenantId = rootTenantId }
+            );
         repo.GetAsync(rootTenantId, "admin", Arg.Any<CancellationToken>())
             .Returns(new QuotaCounter { TenantId = rootTenantId, PoolMax = 25 });
         repo.GetPoolUsageAsync(rootTenantId, "admin", Arg.Any<CancellationToken>()).Returns(12);

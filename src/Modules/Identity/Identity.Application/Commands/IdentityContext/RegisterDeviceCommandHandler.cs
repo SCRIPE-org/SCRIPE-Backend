@@ -45,8 +45,7 @@ public sealed class RegisterDeviceCommandHandler
             return Error.Unauthorized();
         }
 
-        var callerTenantId =
-            _currentUser.ClaimTenantId
+        var callerTenantId = _currentUser.ClaimTenantId
             ?? (_currentUser.ContextTenantId.HasValue ? null : _currentUser.TenantId);
 
         var existing = await _devices.GetByDeviceIdentifierAsync(

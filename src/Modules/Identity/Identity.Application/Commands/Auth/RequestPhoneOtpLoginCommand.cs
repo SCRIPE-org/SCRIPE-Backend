@@ -1,7 +1,7 @@
-using Identity.Application.Abstractions;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using Core.Application.Idempotency;
+using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
 
 namespace Identity.Application.Commands.Auth;
@@ -17,7 +17,7 @@ public sealed record RequestPhoneOtpLoginCommand(string Identifier, string? Tena
     : ICommand<PhoneOtpRequestResponse>,
         IInvalidatesCache,
         IIdempotentCommand,
-    IPreAuthRlsRequest
+        IPreAuthRlsRequest
 {
     /// <summary>Gets the idempotency key for this request.</summary>
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();

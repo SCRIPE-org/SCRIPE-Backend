@@ -3,8 +3,8 @@ using Core.Application.Abstractions;
 using Core.Application.Caching;
 using Core.Application.Common;
 using Core.Application.Idempotency;
-using Entitlements.Application.Commands.Connect.UpdateTenantCommissionRate;
 using Entitlements.Application.Abstractions;
+using Entitlements.Application.Commands.Connect.UpdateTenantCommissionRate;
 
 namespace Entitlements.Application.Commands.Connect.UpdateTenantCommissionRate;
 

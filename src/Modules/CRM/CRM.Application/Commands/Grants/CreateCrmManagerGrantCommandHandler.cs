@@ -46,24 +46,57 @@ public sealed class CreateCrmManagerGrantCommandHandler
         var tenantId = _currentUser.EffectiveTenantId;
         var callerUserId = _currentUser.Id;
         if (!tenantId.HasValue || tenantId.Value == Guid.Empty)
-            return Error.Forbidden("CRM_TENANT_CONTEXT_REQUIRED", "A valid tenant context is required.");
+            return Error.Forbidden(
+                "CRM_TENANT_CONTEXT_REQUIRED",
+                "A valid tenant context is required."
+            );
         if (!callerUserId.HasValue || callerUserId.Value == Guid.Empty)
-            return Error.Unauthorized("NotAuthenticated", "An authenticated user context is required.");
-        if (!_currentUser.IsSystemProtectedAdmin && !_currentUser.HasPermission("crm.grants.manage"))
-            return Error.Forbidden("CRM_FORBIDDEN", "Missing required permission: crm.grants.manage.");
+            return Error.Unauthorized(
+                "NotAuthenticated",
+                "An authenticated user context is required."
+            );
+        if (
+            !_currentUser.IsSystemProtectedAdmin && !_currentUser.HasPermission("crm.grants.manage")
+        )
+            return Error.Forbidden(
+                "CRM_FORBIDDEN",
+                "Missing required permission: crm.grants.manage."
+            );
 
-        if (!CrmViewNarrowingComposer.TryResolveWireGuid(request.ManagerUserId, _idEncryption, out var managerUserId))
+        if (
+            !CrmViewNarrowingComposer.TryResolveWireGuid(
+                request.ManagerUserId,
+                _idEncryption,
+                out var managerUserId
+            )
+        )
             return Error.Validation("CRM_INVALID_MANAGER_USER_ID", "Invalid ManagerUserId.");
 
         if (_userLookupReader is not null)
         {
-            var isValid = await _userLookupReader.IsActiveUserInTenantAsync(tenantId.Value, managerUserId, ct);
+            var isValid = await _userLookupReader.IsActiveUserInTenantAsync(
+                tenantId.Value,
+                managerUserId,
+                ct
+            );
             if (!isValid)
-                return Error.Validation("CRM_INVALID_MANAGER_USER_ID", "Manager user is not active in this tenant.");
+                return Error.Validation(
+                    "CRM_INVALID_MANAGER_USER_ID",
+                    "Manager user is not active in this tenant."
+                );
         }
 
-        if (!Enum.TryParse<ManagerGrantScopeKind>(request.ScopeKind?.Trim(), ignoreCase: true, out var scopeKind))
-            return Error.Validation("CRM_INVALID_GRANT_SCOPE", "ScopeKind must be Team, OwnerUser, or Record.");
+        if (
+            !Enum.TryParse<ManagerGrantScopeKind>(
+                request.ScopeKind?.Trim(),
+                ignoreCase: true,
+                out var scopeKind
+            )
+        )
+            return Error.Validation(
+                "CRM_INVALID_GRANT_SCOPE",
+                "ScopeKind must be Team, OwnerUser, or Record."
+            );
 
         Guid? targetTeamId = null;
         Guid? targetOwnerUserId = null;
@@ -72,7 +105,13 @@ public sealed class CreateCrmManagerGrantCommandHandler
 
         if (!string.IsNullOrWhiteSpace(request.TargetEntityType))
         {
-            if (!Enum.TryParse<CrmGrantEntityType>(request.TargetEntityType.Trim(), ignoreCase: true, out var parsedType))
+            if (
+                !Enum.TryParse<CrmGrantEntityType>(
+                    request.TargetEntityType.Trim(),
+                    ignoreCase: true,
+                    out var parsedType
+                )
+            )
                 return Error.Validation("CRM_INVALID_ENTITY_TYPE", "Invalid TargetEntityType.");
             targetEntityType = parsedType;
         }
@@ -82,28 +121,56 @@ public sealed class CreateCrmManagerGrantCommandHandler
             case ManagerGrantScopeKind.Team:
                 if (
                     string.IsNullOrWhiteSpace(request.TargetTeamId)
-                    || !CrmViewNarrowingComposer.TryResolveWireGuid(request.TargetTeamId, _idEncryption, out var resolvedTeamId)
+                    || !CrmViewNarrowingComposer.TryResolveWireGuid(
+                        request.TargetTeamId,
+                        _idEncryption,
+                        out var resolvedTeamId
+                    )
                 )
-                    return Error.Validation("CRM_TARGET_TEAM_REQUIRED", "TargetTeamId is required for Team grants.");
+                    return Error.Validation(
+                        "CRM_TARGET_TEAM_REQUIRED",
+                        "TargetTeamId is required for Team grants."
+                    );
                 if (
                     _teamLookupReader is not null
-                    && !await _teamLookupReader.IsActiveTeamInTenantAsync(tenantId.Value, resolvedTeamId, ct)
+                    && !await _teamLookupReader.IsActiveTeamInTenantAsync(
+                        tenantId.Value,
+                        resolvedTeamId,
+                        ct
+                    )
                 )
-                    return Error.Validation("CRM_INVALID_TEAM", "Target team is not active in this tenant.");
+                    return Error.Validation(
+                        "CRM_INVALID_TEAM",
+                        "Target team is not active in this tenant."
+                    );
                 targetTeamId = resolvedTeamId;
                 break;
 
             case ManagerGrantScopeKind.OwnerUser:
                 if (
                     string.IsNullOrWhiteSpace(request.TargetOwnerUserId)
-                    || !CrmViewNarrowingComposer.TryResolveWireGuid(request.TargetOwnerUserId, _idEncryption, out var resolvedOwnerId)
+                    || !CrmViewNarrowingComposer.TryResolveWireGuid(
+                        request.TargetOwnerUserId,
+                        _idEncryption,
+                        out var resolvedOwnerId
+                    )
                 )
-                    return Error.Validation("CRM_TARGET_OWNER_REQUIRED", "TargetOwnerUserId is required for OwnerUser grants.");
+                    return Error.Validation(
+                        "CRM_TARGET_OWNER_REQUIRED",
+                        "TargetOwnerUserId is required for OwnerUser grants."
+                    );
                 if (
                     _userLookupReader is not null
-                    && !await _userLookupReader.IsActiveUserInTenantAsync(tenantId.Value, resolvedOwnerId, ct)
+                    && !await _userLookupReader.IsActiveUserInTenantAsync(
+                        tenantId.Value,
+                        resolvedOwnerId,
+                        ct
+                    )
                 )
-                    return Error.Validation("CRM_INVALID_OWNER_USER", "Target owner user is not active in this tenant.");
+                    return Error.Validation(
+                        "CRM_INVALID_OWNER_USER",
+                        "Target owner user is not active in this tenant."
+                    );
                 targetOwnerUserId = resolvedOwnerId;
                 break;
 
@@ -111,9 +178,16 @@ public sealed class CreateCrmManagerGrantCommandHandler
                 if (
                     !targetEntityType.HasValue
                     || string.IsNullOrWhiteSpace(request.TargetEntityId)
-                    || !CrmViewNarrowingComposer.TryResolveWireGuid(request.TargetEntityId, _idEncryption, out var resolvedEntityId)
+                    || !CrmViewNarrowingComposer.TryResolveWireGuid(
+                        request.TargetEntityId,
+                        _idEncryption,
+                        out var resolvedEntityId
+                    )
                 )
-                    return Error.Validation("CRM_TARGET_RECORD_REQUIRED", "TargetEntityType and TargetEntityId are required for Record grants.");
+                    return Error.Validation(
+                        "CRM_TARGET_RECORD_REQUIRED",
+                        "TargetEntityType and TargetEntityId are required for Record grants."
+                    );
                 targetEntityId = resolvedEntityId;
                 break;
         }
@@ -143,10 +217,16 @@ public sealed class CreateCrmManagerGrantCommandHandler
                 ManagerUserId: _idEncryption.Encrypt(grant.ManagerUserId),
                 ManagerDisplayName: null,
                 ScopeKind: grant.ScopeKind.ToString(),
-                TargetTeamId: grant.TargetTeamId.HasValue ? _idEncryption.Encrypt(grant.TargetTeamId.Value) : null,
-                TargetOwnerUserId: grant.TargetOwnerUserId.HasValue ? _idEncryption.Encrypt(grant.TargetOwnerUserId.Value) : null,
+                TargetTeamId: grant.TargetTeamId.HasValue
+                    ? _idEncryption.Encrypt(grant.TargetTeamId.Value)
+                    : null,
+                TargetOwnerUserId: grant.TargetOwnerUserId.HasValue
+                    ? _idEncryption.Encrypt(grant.TargetOwnerUserId.Value)
+                    : null,
                 TargetEntityType: grant.TargetEntityType?.ToString(),
-                TargetEntityId: grant.TargetEntityId.HasValue ? _idEncryption.Encrypt(grant.TargetEntityId.Value) : null,
+                TargetEntityId: grant.TargetEntityId.HasValue
+                    ? _idEncryption.Encrypt(grant.TargetEntityId.Value)
+                    : null,
                 GrantedByUserId: _idEncryption.Encrypt(grant.GrantedByUserId),
                 GrantedAtUtc: grant.GrantedAtUtc,
                 ExpiresAtUtc: grant.ExpiresAtUtc,

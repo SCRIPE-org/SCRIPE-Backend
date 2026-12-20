@@ -44,11 +44,10 @@ public class IntegrationEventConsumer<TEvent> : IConsumer<TEvent>
             message.EventId
         );
 
-        using var rlsScope =
-            _rlsElevation?.Begin(
-                RlsElevationReason.BackgroundJob,
-                $"IntegrationEventConsumer.{message.EventType}"
-            )
+        using var rlsScope = _rlsElevation?.Begin(
+            RlsElevationReason.BackgroundJob,
+            $"IntegrationEventConsumer.{message.EventType}"
+        )
             ?? RlsElevationScope.BeginAmbient(
                 RlsElevationReason.BackgroundJob,
                 $"IntegrationEventConsumer.{message.EventType}"

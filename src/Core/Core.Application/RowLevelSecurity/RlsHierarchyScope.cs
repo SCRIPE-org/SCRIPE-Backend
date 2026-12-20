@@ -40,7 +40,10 @@ public static class RlsHierarchyScope
         return new ScopeDisposable(prior);
     }
 
-    private sealed record HierarchyFrame(IReadOnlyList<Guid> AllowedTenantIds, HierarchyFrame? Parent);
+    private sealed record HierarchyFrame(
+        IReadOnlyList<Guid> AllowedTenantIds,
+        HierarchyFrame? Parent
+    );
 
     private sealed class ScopeDisposable(HierarchyFrame? prior) : IDisposable
     {

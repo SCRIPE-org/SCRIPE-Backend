@@ -2,6 +2,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using AstraFlow.Assertions;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Marketplace.Application.Abstractions;
 using Marketplace.Application.Commands.UpdateMarketplaceCommissionRate;
@@ -90,5 +91,18 @@ public sealed class UpdateMarketplaceCommissionRateCommandHandlerTests
 
         result.IsSuccess.Should().BeFalse();
         await _settingsRepo.DidNotReceive().GetAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public void Command_ShouldRequireMarketplaceEnabledFeature()
+    {
+        var command = new UpdateMarketplaceCommissionRateCommand(0.15m);
+
+        command.Should().BeAssignableTo<IRequireFeature>();
+        ((IRequireFeature)command).RequiredFeatureName.Should().Be("Marketplace.Enabled");
+        FeatureGatePolicyRegistry
+            .IsExcluded(typeof(UpdateMarketplaceCommissionRateCommand))
+            .Should()
+            .BeFalse();
     }
 }

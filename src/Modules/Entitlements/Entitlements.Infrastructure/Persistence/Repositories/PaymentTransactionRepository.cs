@@ -34,8 +34,7 @@ public class PaymentTransactionRepository : IPaymentTransactionRepository
 
     public async Task<PaymentTransaction?> GetByIdAsync(Guid id, CancellationToken ct = default)
     {
-        return await TransactionsQuery()
-            .FirstOrDefaultAsync(t => t.Id == id && !t.IsDeleted, ct);
+        return await TransactionsQuery().FirstOrDefaultAsync(t => t.Id == id && !t.IsDeleted, ct);
     }
 
     public async Task<IReadOnlyList<PaymentTransaction>> GetByInvoiceAsync(

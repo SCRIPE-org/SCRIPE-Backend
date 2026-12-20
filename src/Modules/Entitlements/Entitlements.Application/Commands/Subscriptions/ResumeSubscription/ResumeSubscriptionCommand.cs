@@ -4,9 +4,9 @@ using Core.Application.Caching;
 using Core.Application.Common;
 using Core.Application.Idempotency;
 using Core.Domain.Enums;
+using Entitlements.Application.Abstractions;
 using Entitlements.Application.Commands.Subscriptions.ResumeSubscription;
 using Entitlements.Domain.Entities;
-using Entitlements.Application.Abstractions;
 
 namespace Entitlements.Application.Commands.Subscriptions.ResumeSubscription;
 
@@ -17,7 +17,11 @@ namespace Entitlements.Application.Commands.Subscriptions.ResumeSubscription;
 public sealed record ResumeSubscriptionCommand(
     string TenantId,
     SubscriptionType? OverrideType = null
-) : ICommand, IInvalidatesCache, IWebhookEmitter, IIdempotentCommand,
+)
+    : ICommand,
+        IInvalidatesCache,
+        IWebhookEmitter,
+        IIdempotentCommand,
         IPlatformEntitlementsRlsRequest
 {
     string IPlatformEntitlementsRlsRequest.RequiredPlatformPermission => "subscriptions.assign";

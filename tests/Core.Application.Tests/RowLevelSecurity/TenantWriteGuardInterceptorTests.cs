@@ -32,12 +32,19 @@ public sealed class TenantWriteGuardInterceptorTests
             RlsEnforcementMode.Enforce
         );
 
-        var entity = new StrictTenantRecord { Id = Guid.NewGuid(), TenantId = Guid.Empty, Name = "auto-stamped" };
+        var entity = new StrictTenantRecord
+        {
+            Id = Guid.NewGuid(),
+            TenantId = Guid.Empty,
+            Name = "auto-stamped",
+        };
         harness.Context.StrictRecords.Add(entity);
         await harness.Context.SaveChangesAsync();
 
         Assert.Equal(TenantA, entity.TenantId);
-        var persisted = await harness.Context.StrictRecords.AsNoTracking().SingleAsync(r => r.Id == entity.Id);
+        var persisted = await harness
+            .Context.StrictRecords.AsNoTracking()
+            .SingleAsync(r => r.Id == entity.Id);
         Assert.Equal(TenantA, persisted.TenantId);
     }
 
@@ -50,7 +57,12 @@ public sealed class TenantWriteGuardInterceptorTests
         );
 
         harness.Context.StrictRecords.Add(
-            new StrictTenantRecord { Id = Guid.NewGuid(), TenantId = TenantB, Name = "forged-insert" }
+            new StrictTenantRecord
+            {
+                Id = Guid.NewGuid(),
+                TenantId = TenantB,
+                Name = "forged-insert",
+            }
         );
 
         var ex = await Assert.ThrowsAsync<TenantIsolationViolationException>(() =>
@@ -308,7 +320,12 @@ public sealed class TenantWriteGuardInterceptorTests
         using (SeedingScope.Begin())
         {
             context.StrictRecords.Add(
-                new StrictTenantRecord { Id = Guid.NewGuid(), TenantId = TenantB, Name = "seeded-b" }
+                new StrictTenantRecord
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = TenantB,
+                    Name = "seeded-b",
+                }
             );
             await context.SaveChangesAsync();
         }
@@ -316,21 +333,43 @@ public sealed class TenantWriteGuardInterceptorTests
         // 2. PlatformCrossTenant elevation allows cross-tenant re-parenting
         var elevation = new RlsElevationScope(NullLogger<RlsElevationScope>.Instance);
         var record = await context.StrictRecords.FirstAsync(r => r.Name == "seeded-b");
-        using (elevation.Begin(RlsElevationReason.PlatformCrossTenant, "Verified cross-tenant admin transfer"))
+        using (
+            elevation.Begin(
+                RlsElevationReason.PlatformCrossTenant,
+                "Verified cross-tenant admin transfer"
+            )
+        )
         {
             record.TenantId = TenantA;
             await context.SaveChangesAsync();
         }
 
-        Assert.Equal(TenantA, (await context.StrictRecords.AsNoTracking().SingleAsync(r => r.Id == record.Id)).TenantId);
+        Assert.Equal(
+            TenantA,
+            (
+                await context.StrictRecords.AsNoTracking().SingleAsync(r => r.Id == record.Id)
+            ).TenantId
+        );
 
         // 3. HierarchyRead is strictly read-only and MUST NOT bypass TenantWriteGuardInterceptor
-        using (elevation.Begin(RlsElevationReason.HierarchyRead, "Hierarchy read must remain read-only"))
+        using (
+            elevation.Begin(
+                RlsElevationReason.HierarchyRead,
+                "Hierarchy read must remain read-only"
+            )
+        )
         {
             context.StrictRecords.Add(
-                new StrictTenantRecord { Id = Guid.NewGuid(), TenantId = TenantB, Name = "blocked-under-hierarchy" }
+                new StrictTenantRecord
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = TenantB,
+                    Name = "blocked-under-hierarchy",
+                }
             );
-            await Assert.ThrowsAsync<TenantIsolationViolationException>(() => context.SaveChangesAsync());
+            await Assert.ThrowsAsync<TenantIsolationViolationException>(() =>
+                context.SaveChangesAsync()
+            );
         }
     }
 
@@ -349,7 +388,12 @@ public sealed class TenantWriteGuardInterceptorTests
         );
 
         harness.Context.StrictRecords.Add(
-            new StrictTenantRecord { Id = Guid.NewGuid(), TenantId = TenantB, Name = $"mode-{mode}" }
+            new StrictTenantRecord
+            {
+                Id = Guid.NewGuid(),
+                TenantId = TenantB,
+                Name = $"mode-{mode}",
+            }
         );
 
         if (shouldSucceed)
@@ -386,7 +430,12 @@ public sealed class TenantWriteGuardInterceptorTests
         );
         await seedContext.Database.EnsureCreatedAsync();
         seedContext.StrictRecords.Add(
-            new StrictTenantRecord { Id = id, TenantId = tenantId, Name = name }
+            new StrictTenantRecord
+            {
+                Id = id,
+                TenantId = tenantId,
+                Name = name,
+            }
         );
         await seedContext.SaveChangesAsync();
     }
@@ -411,7 +460,9 @@ public sealed class TenantWriteGuardInterceptorTests
         var accessor = new RlsSessionContextAccessor(user, new RlsElevationScope());
         var interceptor = new TenantWriteGuardInterceptor(
             accessor,
-            Microsoft.Extensions.Options.Options.Create(new RowLevelSecurityOptions { Enabled = true, EnforcementMode = mode }),
+            Microsoft.Extensions.Options.Options.Create(
+                new RowLevelSecurityOptions { Enabled = true, EnforcementMode = mode }
+            ),
             NullLogger<TenantWriteGuardInterceptor>.Instance
         );
 
@@ -470,7 +521,8 @@ public sealed class TenantWriteGuardInterceptorTests
         public DbSet<HybridOptionalTenantRecord> HybridRecords => Set<HybridOptionalTenantRecord>();
         public DbSet<ScopedTenantRecord> ScopedRecords => Set<ScopedTenantRecord>();
         public DbSet<MemberTenantRecord> MemberRecords => Set<MemberTenantRecord>();
-        public DbSet<ModuleIdempotencyReceipt> IdempotencyReceipts => Set<ModuleIdempotencyReceipt>();
+        public DbSet<ModuleIdempotencyReceipt> IdempotencyReceipts =>
+            Set<ModuleIdempotencyReceipt>();
         public DbSet<CoreSequenceCounter> SequenceCounters => Set<CoreSequenceCounter>();
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)

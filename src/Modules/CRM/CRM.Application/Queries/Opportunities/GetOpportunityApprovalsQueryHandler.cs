@@ -41,18 +41,36 @@ public sealed class GetOpportunityApprovalsQueryHandler
         var tenantId = _currentUser.EffectiveTenantId;
         var callerUserId = _currentUser.Id;
         if (!tenantId.HasValue || tenantId.Value == Guid.Empty)
-            return Error.Forbidden("CRM_TENANT_CONTEXT_REQUIRED", "A valid tenant context is required.");
+            return Error.Forbidden(
+                "CRM_TENANT_CONTEXT_REQUIRED",
+                "A valid tenant context is required."
+            );
         if (!callerUserId.HasValue || callerUserId.Value == Guid.Empty)
-            return Error.Unauthorized("NotAuthenticated", "An authenticated user context is required.");
+            return Error.Unauthorized(
+                "NotAuthenticated",
+                "An authenticated user context is required."
+            );
         if (
             !_currentUser.IsSystemProtectedAdmin
             && !_currentUser.HasPermission("crm.opportunities.read")
             && !_currentUser.HasPermission("crm.approvals.decide")
         )
-            return Error.Forbidden("CRM_FORBIDDEN", "You do not have permission to read opportunity approvals.");
+            return Error.Forbidden(
+                "CRM_FORBIDDEN",
+                "You do not have permission to read opportunity approvals."
+            );
 
-        if (!CrmViewNarrowingComposer.TryResolveWireGuid(request.OpportunityId, _idEncryption, out var oppId))
-            return Error.Validation("CRM_INVALID_OPPORTUNITY_ID", "Invalid opportunity identifier.");
+        if (
+            !CrmViewNarrowingComposer.TryResolveWireGuid(
+                request.OpportunityId,
+                _idEncryption,
+                out var oppId
+            )
+        )
+            return Error.Validation(
+                "CRM_INVALID_OPPORTUNITY_ID",
+                "Invalid opportunity identifier."
+            );
 
         var opp = await _opportunityRepository.GetByIdAsync(oppId, ct);
         if (opp is null || opp.IsDeleted || opp.TenantId != tenantId.Value)
@@ -75,8 +93,12 @@ public sealed class GetOpportunityApprovalsQueryHandler
             .Select(d => new CrmApprovalDecisionDto(
                 Id: _idEncryption.Encrypt(d.Id),
                 OpportunityId: _idEncryption.Encrypt(d.OpportunityId),
-                PipelineId: d.PipelineId.HasValue ? _idEncryption.Encrypt(d.PipelineId.Value) : null,
-                TransitionId: d.TransitionId.HasValue ? _idEncryption.Encrypt(d.TransitionId.Value) : null,
+                PipelineId: d.PipelineId.HasValue
+                    ? _idEncryption.Encrypt(d.PipelineId.Value)
+                    : null,
+                TransitionId: d.TransitionId.HasValue
+                    ? _idEncryption.Encrypt(d.TransitionId.Value)
+                    : null,
                 FromStageKey: d.FromStageKey,
                 ToStageKey: d.ToStageKey,
                 RoleKey: d.RoleKey,

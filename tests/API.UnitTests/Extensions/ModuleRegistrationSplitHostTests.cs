@@ -11,6 +11,7 @@ using Core.Application.Abstractions.Sports;
 using Core.Application.Common;
 using Core.Application.Events;
 using Core.Domain.Events;
+using Core.Infrastructure.Architecture;
 using Finance.Application.Authorization;
 using Finance.Application.Commands;
 using Microsoft.AspNetCore.Builder;
@@ -56,6 +57,39 @@ public sealed class ModuleRegistrationSplitHostTests : IDisposable
                 .Should()
                 .BeFalse();
         }
+    }
+
+    [Theory]
+    [InlineData("Academy", "SportsCore")]
+    [InlineData("Finance", "OrganizationCore")]
+    [InlineData("CatalogPricing", "PartyKernel")]
+    public void UnconfiguredCompositeRole_LoadsFoundationAndReportsServerRole(
+        string role,
+        string foundation
+    )
+    {
+        var builder = CreateConfiguredBuilder(role, []);
+        var modules = new DynamicModuleName(role, builder.Configuration);
+        modules.Equals(foundation, StringComparison.OrdinalIgnoreCase).Should().BeTrue();
+        modules.Equals("Venue", StringComparison.OrdinalIgnoreCase).Should().BeFalse();
+        var options = new ArchitectureOptions { Mode = "Microservice" };
+        options.GetEffectiveMode(builder.Configuration).Should().Be(ArchitectureMode.ServerRole);
+        builder.RegisterModules();
+    }
+
+    [Theory]
+    [InlineData("CRM", "PartyKernel")]
+    [InlineData("Hrms", "OrganizationCore")]
+    public void UnconfiguredRole_MissingRequiredFoundation_StillRejectsStartup(
+        string role,
+        string missing
+    )
+    {
+        var builder = CreateConfiguredBuilder(role, []);
+        var modules = new DynamicModuleName(role, builder.Configuration);
+        modules.Equals(missing, StringComparison.OrdinalIgnoreCase).Should().BeFalse();
+        var register = () => builder.RegisterModules();
+        register.Should().Throw<InvalidOperationException>().WithMessage($"*{missing}*");
     }
 
     [Fact]

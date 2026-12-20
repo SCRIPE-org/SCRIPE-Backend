@@ -255,8 +255,7 @@ public sealed partial class SamlClientController : ControllerBase
                 );
             if (ownershipError is not null)
             {
-                var safeFallbackOrigin =
-                    _tenancySettings?.Value.GetEffectiveAuthBaseUrl()
+                var safeFallbackOrigin = _tenancySettings?.Value.GetEffectiveAuthBaseUrl()
                     ?? _urlResolver.GetPlatformUrl(string.Empty).TrimEnd('/');
                 return FailureRedirect(safeFallbackOrigin, isLink, "cross_tenant_origin_forbidden");
             }

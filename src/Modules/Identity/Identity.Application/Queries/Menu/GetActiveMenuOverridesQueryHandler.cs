@@ -40,38 +40,18 @@ public sealed class GetActiveMenuOverridesQueryHandler
     /// <param name="request">The query request parameters.</param>
     /// <param name="ct">A token to cancel the asynchronous operation.</param>
     /// <returns>A <see cref="Result{T}"/> containing the query execution result.</returns>
-    public async Task<Result<IReadOnlyList<MenuOverrideDto>>> Handle(
+    public Task<Result<IReadOnlyList<MenuOverrideDto>>> Handle(
         GetActiveMenuOverridesQuery request,
         CancellationToken ct
     )
     {
-        var adminTenantId = _currentUser.ContextTenantId ?? _currentUser.ClaimTenantId;
-
-        // Simple 2-level query: personal (User) + organization (Tenant)
-        var overrides = await _overrideRepository.GetResolvedOverridesAsync(
-            _currentUser.Id,
-            adminTenantId,
-            ct
-        );
-
-        var dtos = overrides
-            .Select(o => new MenuOverrideDto(
-                _idEncryption.Encrypt(o.Id),
-                _idEncryption.Encrypt(o.MenuItemId),
-                o.TenantId.HasValue ? _idEncryption.Encrypt(o.TenantId.Value) : null,
-                o.AdminId.HasValue ? _idEncryption.Encrypt(o.AdminId.Value) : null,
-                o.Scope.ToString(),
-                o.NameEnOverride,
-                o.NameArOverride,
-                o.OrderOverride,
-                o.ParentMenuItemIdOverride.HasValue
-                    ? _idEncryption.Encrypt(o.ParentMenuItemIdOverride.Value)
-                    : null,
-                o.IsHidden,
-                o.CreatedAt
-            ))
-            .ToList();
-
-        return dtos;
+        // Deferred runtime menu overrides (VETO-825-04 / F-SEC-003): return empty so stale
+        // persisted rows (including legacy unscoped TenantId = NULL rows) are not surfaced.
+        _ = request;
+        _ = ct;
+        _ = _overrideRepository;
+        _ = _currentUser;
+        _ = _idEncryption;
+        return Task.FromResult(Result.Success<IReadOnlyList<MenuOverrideDto>>([]));
     }
 }

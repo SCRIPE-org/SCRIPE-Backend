@@ -30,6 +30,7 @@ public sealed record CreateRoleFromTemplateCommand(
     public string? StepUpToken { get; init; }
     public bool EnforceStrictStepUp => true;
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
-    public string[] CachePrefixesToInvalidate => ["Roles:", "Permissions:", "AuthorizedNavigation:"];
+    public string[] CachePrefixesToInvalidate =>
+        ["Roles:", "Permissions:", "AuthorizedNavigation:"];
     public string RequiredFeatureName => "Identity.Roles.Enabled";
 }

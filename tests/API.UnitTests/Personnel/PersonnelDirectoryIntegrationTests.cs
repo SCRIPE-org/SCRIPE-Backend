@@ -265,10 +265,16 @@ public sealed class PersonnelDirectoryIntegrationTests
             .ContainSingle(p => p.PersonnelId == personAId);
 
         // Fail closed when branch is inactive, foreign, Guid.Empty, or IBranchReader is null
-        (await withBranchReader.SearchActiveAsync(tenantA, null, inactiveBranchId)).Should().BeEmpty();
-        (await withBranchReader.SearchActiveAsync(tenantA, null, foreignBranchId)).Should().BeEmpty();
+        (await withBranchReader.SearchActiveAsync(tenantA, null, inactiveBranchId))
+            .Should()
+            .BeEmpty();
+        (await withBranchReader.SearchActiveAsync(tenantA, null, foreignBranchId))
+            .Should()
+            .BeEmpty();
         (await withBranchReader.SearchActiveAsync(tenantA, null, Guid.Empty)).Should().BeEmpty();
-        (await withoutBranchReader.SearchActiveAsync(tenantA, null, validBranchId)).Should().BeEmpty();
+        (await withoutBranchReader.SearchActiveAsync(tenantA, null, validBranchId))
+            .Should()
+            .BeEmpty();
     }
 
     [Theory]
@@ -289,7 +295,11 @@ public sealed class PersonnelDirectoryIntegrationTests
         var personnelId = Guid.NewGuid();
         var partyId = Guid.NewGuid();
 
-        var hrmsUser = CreateTenantUser(tenantId, userId, ["academy-groups.update", "academy-groups.view"]);
+        var hrmsUser = CreateTenantUser(
+            tenantId,
+            userId,
+            ["academy-groups.update", "academy-groups.view"]
+        );
         hrmsUser.IsAdmin.Returns(true);
         hrmsUser.HasRole("TenantAdmin").Returns(true);
 
@@ -447,7 +457,12 @@ public sealed class PersonnelDirectoryIntegrationTests
 
         var scopeResolver = Substitute.For<IOperationalScopeAccessResolver>();
         scopeResolver
-            .CanAccessBranchAsync(tenantId, branchId, Arg.Any<string?>(), Arg.Any<CancellationToken>())
+            .CanAccessBranchAsync(
+                tenantId,
+                branchId,
+                Arg.Any<string?>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(true);
 
         var assignHandler = new AssignGroupCoachCommandHandler(

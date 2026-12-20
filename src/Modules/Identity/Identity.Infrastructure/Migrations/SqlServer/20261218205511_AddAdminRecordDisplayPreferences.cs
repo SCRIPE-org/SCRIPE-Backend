@@ -17,7 +17,8 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                 type: "varchar(4000)",
                 unicode: false,
                 maxLength: 4000,
-                nullable: true);
+                nullable: true
+            );
         }
 
         /// <inheritdoc />
@@ -26,7 +27,8 @@ namespace Identity.Infrastructure.Migrations.SqlServer
             migrationBuilder.DropColumn(
                 name: "RecordDisplayPreferencesJson",
                 schema: "identity",
-                table: "AdminPreferences");
+                table: "AdminPreferences"
+            );
         }
     }
 }

@@ -14,60 +14,69 @@ namespace Identity.Infrastructure.Migrations.SqlServer
             migrationBuilder.DropIndex(
                 name: "IX_DeviceRegistrations_DeviceIdentifier",
                 schema: "identity",
-                table: "DeviceRegistrations");
+                table: "DeviceRegistrations"
+            );
 
             migrationBuilder.AddColumn<Guid>(
                 name: "TenantId",
                 schema: "identity",
                 table: "ScopeGrants",
                 type: "uniqueidentifier",
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<Guid>(
                 name: "TenantId",
                 schema: "identity",
                 table: "RefreshTokens",
                 type: "uniqueidentifier",
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<Guid>(
                 name: "TenantId",
                 schema: "identity",
                 table: "OtpCodes",
                 type: "uniqueidentifier",
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<Guid>(
                 name: "TenantId",
                 schema: "identity",
                 table: "DeviceRegistrations",
                 type: "uniqueidentifier",
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<Guid>(
                 name: "TenantId",
                 schema: "identity",
                 table: "AdminPasskeys",
                 type: "uniqueidentifier",
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_scope_grants_tenant_id",
                 schema: "identity",
                 table: "ScopeGrants",
-                column: "TenantId");
+                column: "TenantId"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_refresh_tokens_tenant_id",
                 schema: "identity",
                 table: "RefreshTokens",
-                column: "TenantId");
+                column: "TenantId"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_otp_codes_tenant_id",
                 schema: "identity",
                 table: "OtpCodes",
-                column: "TenantId");
+                column: "TenantId"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_dev_regs_platform_device",
@@ -75,7 +84,8 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                 table: "DeviceRegistrations",
                 column: "DeviceIdentifier",
                 unique: true,
-                filter: "[TenantId] IS NULL");
+                filter: "[TenantId] IS NULL"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_dev_regs_tenant_device",
@@ -83,19 +93,22 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                 table: "DeviceRegistrations",
                 columns: new[] { "TenantId", "DeviceIdentifier" },
                 unique: true,
-                filter: "[TenantId] IS NOT NULL");
+                filter: "[TenantId] IS NOT NULL"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_dev_regs_tenant_id",
                 schema: "identity",
                 table: "DeviceRegistrations",
-                column: "TenantId");
+                column: "TenantId"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_admin_passkeys_tenant_id",
                 schema: "identity",
                 table: "AdminPasskeys",
-                column: "TenantId");
+                column: "TenantId"
+            );
         }
 
         /// <inheritdoc />
@@ -104,69 +117,74 @@ namespace Identity.Infrastructure.Migrations.SqlServer
             migrationBuilder.DropIndex(
                 name: "IX_scope_grants_tenant_id",
                 schema: "identity",
-                table: "ScopeGrants");
+                table: "ScopeGrants"
+            );
 
             migrationBuilder.DropIndex(
                 name: "IX_refresh_tokens_tenant_id",
                 schema: "identity",
-                table: "RefreshTokens");
+                table: "RefreshTokens"
+            );
 
             migrationBuilder.DropIndex(
                 name: "IX_otp_codes_tenant_id",
                 schema: "identity",
-                table: "OtpCodes");
+                table: "OtpCodes"
+            );
 
             migrationBuilder.DropIndex(
                 name: "IX_dev_regs_platform_device",
                 schema: "identity",
-                table: "DeviceRegistrations");
+                table: "DeviceRegistrations"
+            );
 
             migrationBuilder.DropIndex(
                 name: "IX_dev_regs_tenant_device",
                 schema: "identity",
-                table: "DeviceRegistrations");
+                table: "DeviceRegistrations"
+            );
 
             migrationBuilder.DropIndex(
                 name: "IX_dev_regs_tenant_id",
                 schema: "identity",
-                table: "DeviceRegistrations");
+                table: "DeviceRegistrations"
+            );
 
             migrationBuilder.DropIndex(
                 name: "IX_admin_passkeys_tenant_id",
                 schema: "identity",
-                table: "AdminPasskeys");
+                table: "AdminPasskeys"
+            );
+
+            migrationBuilder.DropColumn(name: "TenantId", schema: "identity", table: "ScopeGrants");
 
             migrationBuilder.DropColumn(
                 name: "TenantId",
                 schema: "identity",
-                table: "ScopeGrants");
+                table: "RefreshTokens"
+            );
+
+            migrationBuilder.DropColumn(name: "TenantId", schema: "identity", table: "OtpCodes");
 
             migrationBuilder.DropColumn(
                 name: "TenantId",
                 schema: "identity",
-                table: "RefreshTokens");
+                table: "DeviceRegistrations"
+            );
 
             migrationBuilder.DropColumn(
                 name: "TenantId",
                 schema: "identity",
-                table: "OtpCodes");
-
-            migrationBuilder.DropColumn(
-                name: "TenantId",
-                schema: "identity",
-                table: "DeviceRegistrations");
-
-            migrationBuilder.DropColumn(
-                name: "TenantId",
-                schema: "identity",
-                table: "AdminPasskeys");
+                table: "AdminPasskeys"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_DeviceRegistrations_DeviceIdentifier",
                 schema: "identity",
                 table: "DeviceRegistrations",
                 column: "DeviceIdentifier",
-                unique: true);
+                unique: true
+            );
         }
     }
 }

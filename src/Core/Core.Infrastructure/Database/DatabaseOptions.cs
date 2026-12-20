@@ -173,8 +173,7 @@ public class DatabaseOptions
         }
 
         if (
-            !string.IsNullOrEmpty(moduleName)
-            && Modules.TryGetValue(moduleName, out var moduleOpts)
+            !string.IsNullOrEmpty(moduleName) && Modules.TryGetValue(moduleName, out var moduleOpts)
         )
         {
             if (!string.IsNullOrWhiteSpace(moduleOpts.MigrationConnectionString))

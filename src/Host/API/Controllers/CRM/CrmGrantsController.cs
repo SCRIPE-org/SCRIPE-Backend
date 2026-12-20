@@ -82,6 +82,8 @@ public class CrmGrantsController : ControllerBase
     )
     {
         var result = await _mediator.Send(new RevokeCrmManagerGrantCommand(id), ct);
-        return result.IsSuccess ? Ok(new { revoked = result.Value }) : this.ErrorResult(result.Error);
+        return result.IsSuccess
+            ? Ok(new { revoked = result.Value })
+            : this.ErrorResult(result.Error);
     }
 }

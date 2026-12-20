@@ -390,8 +390,11 @@ public sealed class MenuUnifiedAuthorizationTests
         var wsResult = await CreateWorkspacesHandler()
             .Handle(new GetAuthorizedWorkspacesQuery(), CancellationToken.None);
 
-        navResult.Value.MenuItems.Should().ContainSingle(m => m.Slug == "overview");
-        navResult.Value.MenuItems.Should().NotContain(m => m.Slug == "reports");
+        // Deferred TenantMenuOverride rows are ignored by runtime handlers (VETO-825-04 / F-SEC-003)
+        // so stale hidden overrides (including legacy unscoped TenantId=NULL rows) cannot permanently
+        // suppress authorized navigation while override mutations return 410 Gone.
+        navResult.Value.MenuItems.Should().Contain(m => m.Slug == "overview");
+        navResult.Value.MenuItems.Should().Contain(m => m.Slug == "reports");
         navResult.Value.MenuItems.Should().NotContain(m => m.Slug == "standalone");
 
         routesResult.Value.Routes.Should().Contain("/reports");
@@ -400,9 +403,103 @@ public sealed class MenuUnifiedAuthorizationTests
             .Value.Should()
             .ContainSingle(w =>
                 w.WorkspaceKey == "admin"
-                && w.AccessibleItemCount == 1
+                && w.AccessibleItemCount == 2
                 && w.PlatformHomeRoute == null
             );
+
+        // Evaluator seam remains intact when overrides are passed directly.
+        var directEval = await new MenuAccessEvaluator().EvaluateAsync(
+            new MenuAccessEvaluationContext(
+                AdminId: adminId,
+                EffectiveTenantId: tenantId,
+                ClaimTenantId: tenantId,
+                IsSuperAdmin: true,
+                IsSystemProtectedAdmin: false,
+                EnabledWorkspaces: [adminWs, crmWs],
+                ActiveMenuItems: [visibleItem, hiddenByOverrideItem, orphanNoWorkspaceItem],
+                AdminPermissions: new HashSet<string>(StringComparer.OrdinalIgnoreCase),
+                PlatformOnlyPermissions: new HashSet<string>(StringComparer.OrdinalIgnoreCase),
+                ExplicitlyHiddenByRole: new HashSet<Guid>(),
+                OverridesByMenuItemId: new Dictionary<Guid, TenantMenuOverride>
+                {
+                    [hiddenByOverrideItem.Id] = new TenantMenuOverride
+                    {
+                        Id = Guid.NewGuid(),
+                        MenuItemId = hiddenByOverrideItem.Id,
+                        TenantId = tenantId,
+                        Scope = MenuOverrideScope.Tenant,
+                        IsHidden = true,
+                    },
+                },
+                FeatureChecker: _features
+            ),
+            CancellationToken.None
+        );
+        directEval
+            .Workspaces.Single(w => w.Workspace.Key == "admin")
+            .SidebarVisibleItems.Should()
+            .ContainSingle(i => i.Item.Slug == "overview");
+
+        // Deferred override read handlers also return empty without querying the repository.
+        var activeOverridesHandler = new GetActiveMenuOverridesQueryHandler(
+            _overrides,
+            _currentUser,
+            _ids
+        );
+        var activeRes = await activeOverridesHandler.Handle(
+            new GetActiveMenuOverridesQuery(),
+            CancellationToken.None
+        );
+        activeRes.IsSuccess.Should().BeTrue();
+        activeRes.Value.Should().BeEmpty();
+
+        _menus
+            .GetAllIncludingInactiveAsync(Arg.Any<CancellationToken>())
+            .Returns([visibleItem, hiddenByOverrideItem]);
+        var allItemsHandler = new GetAllMenuItemsQueryHandler(
+            _menus,
+            _overrides,
+            _currentUser,
+            _ids
+        );
+        var allRes = await allItemsHandler.Handle(
+            new GetAllMenuItemsQuery(),
+            CancellationToken.None
+        );
+        allRes.IsSuccess.Should().BeTrue();
+        allRes.Value.Should().NotBeEmpty();
+        foreach (var item in allRes.Value)
+        {
+            item.UserOverride.Should().BeNull();
+            item.TenantOverride.Should().BeNull();
+        }
+        await _overrides
+            .DidNotReceive()
+            .GetResolvedOverridesAsync(
+                Arg.Any<Guid?>(),
+                Arg.Any<Guid?>(),
+                Arg.Any<CancellationToken>()
+            );
+
+        // Legacy unscoped platform-user override (TenantId=null, IsHidden=true) also ignored.
+        _currentUser.ContextTenantId.Returns((Guid?)null);
+        _currentUser.ClaimTenantId.Returns((Guid?)null);
+        _overrides
+            .GetResolvedOverridesAsync(adminId, null, Arg.Any<CancellationToken>())
+            .Returns([
+                new TenantMenuOverride
+                {
+                    Id = Guid.NewGuid(),
+                    MenuItemId = hiddenByOverrideItem.Id,
+                    AdminId = adminId,
+                    TenantId = null,
+                    Scope = MenuOverrideScope.User,
+                    IsHidden = true,
+                },
+            ]);
+        var platformNavRes = await CreateNavHandler()
+            .Handle(new GetAuthorizedNavigationQuery(), CancellationToken.None);
+        platformNavRes.Value.MenuItems.Should().Contain(m => m.Slug == "reports");
     }
 
     private GetAuthorizedNavigationQueryHandler CreateNavHandler() =>
@@ -613,6 +710,117 @@ public sealed class MenuUnifiedAuthorizationTests
                 d.Route == "/party-kernel"
                 && d.AccessState == MenuAccessState.TenantContextRequired
                 && d.RequiresTenantContext
+            );
+    }
+
+    [Fact]
+    public async Task WorkManagementAndHrms_CascadedEnabledFlags_MatchFeatureCheckBehavior()
+    {
+        var tenantId = Guid.NewGuid();
+        var wmWs = CreateWorkspace(
+            "work-management",
+            WorkspaceType.Module,
+            WorkspaceContextScope.TenantOnly,
+            homeRoute: "/work-items",
+            featureFlag: "WorkManagement.Access"
+        );
+        var hrmsWs = CreateWorkspace(
+            "hrms",
+            WorkspaceType.Module,
+            WorkspaceContextScope.TenantOnly,
+            homeRoute: "/hrms",
+            featureFlag: "Hrms.Access"
+        );
+        var wmItem = CreateItem(
+            wmWs.Id,
+            "work-items",
+            "/work-items",
+            resource: "work-items",
+            featureFlag: "WorkManagement.Enabled"
+        );
+        var hrmsGroup = CreateItem(hrmsWs.Id, "hrms-group", null, featureFlag: "Hrms.Enabled");
+        var hrmsItem = CreateItem(hrmsWs.Id, "hrms-overview", "/hrms", resource: "hrms-overview");
+        hrmsItem.ParentMenuItemId = hrmsGroup.Id;
+
+        _workspaces.GetAllEnabledAsync(Arg.Any<CancellationToken>()).Returns([wmWs, hrmsWs]);
+        _menus
+            .GetAllActiveAsync(Arg.Any<CancellationToken>())
+            .Returns([wmItem, hrmsGroup, hrmsItem]);
+
+        _currentUser.Id.Returns(Guid.NewGuid());
+        _currentUser.IsSuperAdmin.Returns(false);
+        _currentUser.IsSystemProtectedAdmin.Returns(false);
+        _currentUser.ClaimTenantId.Returns(tenantId);
+        _currentUser.ContextTenantId.Returns(tenantId);
+        _currentUser.Permissions.Returns(["work-items.view", "hrms-overview.view"]);
+
+        // Access flags enabled without *.Enabled flags must yield FeatureDisabled on the exact *.Enabled key
+        _features
+            .GetEnabledFlagsAsync(
+                tenantId,
+                Arg.Any<IReadOnlyCollection<string>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                new HashSet<string>(
+                    ["WorkManagement.Access", "Hrms.Access"],
+                    StringComparer.OrdinalIgnoreCase
+                )
+            );
+
+        var routesHandler = CreateRoutesHandler();
+        var missingEnabledRes = await routesHandler.Handle(
+            new GetAuthorizedRoutesQuery(),
+            CancellationToken.None
+        );
+        missingEnabledRes.IsSuccess.Should().BeTrue();
+        missingEnabledRes
+            .Value.RouteDescriptors.Should()
+            .Contain(d =>
+                d.Route == "/work-items"
+                && d.AccessState == MenuAccessState.FeatureDisabled
+                && d.RequiredFeature == "WorkManagement.Enabled"
+            );
+        missingEnabledRes
+            .Value.RouteDescriptors.Should()
+            .Contain(d =>
+                d.Route == "/hrms"
+                && d.AccessState == MenuAccessState.FeatureDisabled
+                && d.RequiredFeature == "Hrms.Enabled"
+            );
+
+        // Enabling WorkManagement.Enabled alone authorizes /work-items independently of HRMS
+        _features
+            .GetEnabledFlagsAsync(
+                tenantId,
+                Arg.Any<IReadOnlyCollection<string>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                new HashSet<string>(
+                    ["WorkManagement.Access", "WorkManagement.Enabled"],
+                    StringComparer.OrdinalIgnoreCase
+                )
+            );
+
+        var wmOnlyRes = await routesHandler.Handle(
+            new GetAuthorizedRoutesQuery(),
+            CancellationToken.None
+        );
+        wmOnlyRes.IsSuccess.Should().BeTrue();
+        wmOnlyRes
+            .Value.RouteDescriptors.Should()
+            .Contain(d =>
+                d.Route == "/work-items"
+                && d.AccessState == MenuAccessState.Authorized
+                && d.RequiresTenantContext
+            );
+        wmOnlyRes
+            .Value.RouteDescriptors.Should()
+            .Contain(d =>
+                d.Route == "/hrms"
+                && d.AccessState == MenuAccessState.FeatureDisabled
+                && d.RequiredFeature == "Hrms.Access"
             );
     }
 }

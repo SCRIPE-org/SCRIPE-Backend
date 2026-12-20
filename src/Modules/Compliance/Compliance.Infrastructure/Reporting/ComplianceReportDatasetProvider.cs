@@ -64,7 +64,10 @@ public sealed class ComplianceReportDatasetProvider(
             );
         }
 
-        if (!currentUser.IsSystemProtectedAdmin && !currentUser.HasPermission("compliance_reports.view"))
+        if (
+            !currentUser.IsSystemProtectedAdmin
+            && !currentUser.HasPermission("compliance_reports.view")
+        )
         {
             return Result.Failure<ReportDocumentModel>(
                 Error.Forbidden(
@@ -80,9 +83,10 @@ public sealed class ComplianceReportDatasetProvider(
             && !currentUser.IsMembershipContext
             && (currentUser.IsSystemProtectedAdmin || currentUser.IsSuperAdmin);
 
-        Guid? callerScopedTenantId = context.TenantId != Guid.Empty
-            ? context.TenantId
-            : (isPlatformCaller ? (Guid?)null : Guid.Empty);
+        Guid? callerScopedTenantId =
+            context.TenantId != Guid.Empty
+                ? context.TenantId
+                : (isPlatformCaller ? (Guid?)null : Guid.Empty);
 
         ComplianceReport report;
         if (TryResolveFilterReportId(context.Filters, out var requestedReportId))
@@ -215,7 +219,11 @@ public sealed class ComplianceReportDatasetProvider(
             return false;
         }
 
-        if (idEncryption is not null && idEncryption.TryDecrypt(raw) is { } decrypted && decrypted != Guid.Empty)
+        if (
+            idEncryption is not null
+            && idEncryption.TryDecrypt(raw) is { } decrypted
+            && decrypted != Guid.Empty
+        )
         {
             reportId = decrypted;
             return true;
@@ -224,10 +232,7 @@ public sealed class ComplianceReportDatasetProvider(
         return Guid.TryParse(raw, out reportId) && reportId != Guid.Empty;
     }
 
-    private static string? TryGetFilter(
-        IReadOnlyDictionary<string, string>? filters,
-        string key
-    )
+    private static string? TryGetFilter(IReadOnlyDictionary<string, string>? filters, string key)
     {
         if (filters is null)
         {

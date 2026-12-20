@@ -9,7 +9,8 @@ namespace CRM.Application.Queries.Opportunities;
 /// Lists recorded commercial approval decisions for an opportunity visible to the caller.
 /// </summary>
 public sealed record GetOpportunityApprovalsQuery(string OpportunityId)
-    : IQuery<Result<IReadOnlyList<CrmApprovalDecisionDto>>>, IRequireFeature
+    : IQuery<Result<IReadOnlyList<CrmApprovalDecisionDto>>>,
+        IRequireFeature
 {
     public string RequiredFeatureName => "CRM.Enabled";
 }

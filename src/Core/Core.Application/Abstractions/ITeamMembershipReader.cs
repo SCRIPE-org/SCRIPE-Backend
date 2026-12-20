@@ -35,9 +35,5 @@ public interface ITeamMembershipReader
     );
 
     /// <summary>Returns the active lead admin ID for <paramref name="teamId"/> in <paramref name="tenantId"/>, if one exists.</summary>
-    Task<Guid?> GetTeamLeadAdminIdAsync(
-        Guid tenantId,
-        Guid teamId,
-        CancellationToken ct = default
-    );
+    Task<Guid?> GetTeamLeadAdminIdAsync(Guid tenantId, Guid teamId, CancellationToken ct = default);
 }

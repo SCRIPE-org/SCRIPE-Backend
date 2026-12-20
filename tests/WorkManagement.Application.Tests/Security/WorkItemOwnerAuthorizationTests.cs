@@ -122,7 +122,10 @@ public sealed class WorkItemOwnerAuthorizationTests
         var result = await handler.Handle(new GetWorkItemsQuery(1, 20), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
-        result.Value.Items.Select(i => i.Title).Should().BeEquivalentTo(["Allowed 1", "Allowed 2", "Team Hygiene"]);
+        result
+            .Value.Items.Select(i => i.Title)
+            .Should()
+            .BeEquivalentTo(["Allowed 1", "Allowed 2", "Team Hygiene"]);
         result.Value.TotalCount.Should().Be(3);
         await _authorizer
             .Received(1)
@@ -194,10 +197,24 @@ public sealed class WorkItemOwnerAuthorizationTests
         sp.GetService(typeof(IEntityReadAuthorizer)).Returns(_authorizer);
         var checker = new WorkManagementEntityExistenceChecker(_repository, _currentUser, sp);
 
-        (await checker.ExistsAsync("workmanagement.work-item", deniedItem.Id, _tenantId, CancellationToken.None))
+        (
+            await checker.ExistsAsync(
+                "workmanagement.work-item",
+                deniedItem.Id,
+                _tenantId,
+                CancellationToken.None
+            )
+        )
             .Should()
             .BeFalse();
-        (await checker.ExistsAsync("workmanagement.work-item", allowedItem.Id, _tenantId, CancellationToken.None))
+        (
+            await checker.ExistsAsync(
+                "workmanagement.work-item",
+                allowedItem.Id,
+                _tenantId,
+                CancellationToken.None
+            )
+        )
             .Should()
             .BeTrue();
 

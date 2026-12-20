@@ -17,13 +17,15 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                 table: "invoice_line_items",
                 type: "uuid",
                 nullable: false,
-                defaultValue: new Guid("00000000-0000-0000-0000-000000000000"));
+                defaultValue: new Guid("00000000-0000-0000-0000-000000000000")
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_inv_line_items_tenant_id",
                 schema: "entitlements",
                 table: "invoice_line_items",
-                column: "tenant_id");
+                column: "tenant_id"
+            );
         }
 
         /// <inheritdoc />
@@ -32,12 +34,14 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
             migrationBuilder.DropIndex(
                 name: "IX_inv_line_items_tenant_id",
                 schema: "entitlements",
-                table: "invoice_line_items");
+                table: "invoice_line_items"
+            );
 
             migrationBuilder.DropColumn(
                 name: "tenant_id",
                 schema: "entitlements",
-                table: "invoice_line_items");
+                table: "invoice_line_items"
+            );
         }
     }
 }

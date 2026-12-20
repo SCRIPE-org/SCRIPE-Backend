@@ -146,27 +146,9 @@ public sealed partial class IdentityMenuProvider
                     ),
                 }.AsReadOnly()
             ),
-            // ═══════════════════════════════════════════════════
-            //  GROUP 10: Media Library
-            // ═══════════════════════════════════════════════════
-            new(
-                Slug: "media-group",
-                NameEn: "Media Library",
-                NameAr: "مكتبة الوسائط",
-                Icon: "FolderTree",
-                SortOrder: 10,
-                Children: new List<MenuItemDefinition>
-                {
-                    new(
-                        Slug: "media",
-                        NameEn: "Media Library",
-                        NameAr: "مكتبة الوسائط",
-                        Route: "/media",
-                        Icon: "FolderTree",
-                        SortOrder: 1,
-                        Resource: "medias.view"
-                    ),
-                }.AsReadOnly()
-            ),
+            // Media Library browse UI (/media) is deferred until library browsing ships;
+            // backend MediasController/UploadsController/DownloadsController remain active
+            // under Media.Enabled. Legacy rows are soft-retired by
+            // MenuItemSeeder.RetireLegacyMediaPlaceholderMenuItemsAsync (SCRIPE-832).
         ];
 }

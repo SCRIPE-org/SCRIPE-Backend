@@ -18,11 +18,10 @@ public sealed class MediaStorageUsageReader(
 {
     public async Task<long> GetUsedStorageBytesAsync(Guid tenantId, CancellationToken ct = default)
     {
-        using var rlsScope =
-            rlsElevation?.Begin(
-                RlsElevationReason.IdentityResolution,
-                "MediaStorageUsageReader.GetUsedStorageBytes"
-            )
+        using var rlsScope = rlsElevation?.Begin(
+            RlsElevationReason.IdentityResolution,
+            "MediaStorageUsageReader.GetUsedStorageBytes"
+        )
             ?? RlsElevationScope.BeginAmbient(
                 RlsElevationReason.IdentityResolution,
                 "MediaStorageUsageReader.GetUsedStorageBytes"

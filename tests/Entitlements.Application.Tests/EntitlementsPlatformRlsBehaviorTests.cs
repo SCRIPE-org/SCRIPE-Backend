@@ -77,7 +77,9 @@ public sealed class EntitlementsPlatformRlsBehaviorTests
             .Received(1)
             .Begin(
                 RlsElevationReason.PlatformCrossTenant,
-                Arg.Is<string>(s => s.Contains("GetAllSubscriptionsQuery") && s.Contains("subscriptions.view"))
+                Arg.Is<string>(s =>
+                    s.Contains("GetAllSubscriptionsQuery") && s.Contains("subscriptions.view")
+                )
             );
         handle.Received(1).Dispose();
     }
@@ -94,10 +96,10 @@ public sealed class EntitlementsPlatformRlsBehaviorTests
         currentUser.HasPermission("subscriptions.assign").Returns(true);
 
         var elevation = Substitute.For<IRlsElevationScope>();
-        var behavior = new PlatformEntitlementsRlsElevationBehavior<AssignEditionCommand, Result<string>>(
-            currentUser,
-            elevation
-        );
+        var behavior = new PlatformEntitlementsRlsElevationBehavior<
+            AssignEditionCommand,
+            Result<string>
+        >(currentUser, elevation);
 
         await behavior.Handle(
             new AssignEditionCommand("t", "e", null, null),
@@ -226,8 +228,13 @@ public sealed class EntitlementsPlatformRlsBehaviorTests
         );
 
         // Invalid signature -> no elevation.
-        connectService.VerifyAndParseWebhook(Arg.Any<string>(), Arg.Any<string>()).Returns((ConnectWebhookEvent?)null);
-        var failed = await handler.Handle(new ProcessConnectWebhookCommand("{}", "bad"), CancellationToken.None);
+        connectService
+            .VerifyAndParseWebhook(Arg.Any<string>(), Arg.Any<string>())
+            .Returns((ConnectWebhookEvent?)null);
+        var failed = await handler.Handle(
+            new ProcessConnectWebhookCommand("{}", "bad"),
+            CancellationToken.None
+        );
         failed.IsFailure.Should().BeTrue();
         elevation.DidNotReceiveWithAnyArgs().Begin(default, default!);
 
@@ -235,7 +242,10 @@ public sealed class EntitlementsPlatformRlsBehaviorTests
         connectService
             .VerifyAndParseWebhook(Arg.Any<string>(), Arg.Any<string>())
             .Returns(new ConnectWebhookEvent("evt_1", "unknown.event", null, null, null, null));
-        var ok = await handler.Handle(new ProcessConnectWebhookCommand("{}", "good"), CancellationToken.None);
+        var ok = await handler.Handle(
+            new ProcessConnectWebhookCommand("{}", "good"),
+            CancellationToken.None
+        );
         ok.IsSuccess.Should().BeTrue();
         elevation.Received(1).Begin(RlsElevationReason.WebhookIngress, Arg.Any<string>());
         handle.Received(1).Dispose();
@@ -249,10 +259,12 @@ public sealed class EntitlementsPlatformRlsBehaviorTests
         elevation.Begin(Arg.Any<RlsElevationReason>(), Arg.Any<string>()).Returns(handle);
 
         var tenantInfo = Substitute.For<ITenantInfoResolver>();
-        tenantInfo.GetByCodeAsync("acme", Arg.Any<CancellationToken>())
+        tenantInfo
+            .GetByCodeAsync("acme", Arg.Any<CancellationToken>())
             .Returns(new TenantBasicInfo(TenantA, "Acme", "acme"));
         var planRepo = Substitute.For<ITenantPlanRepository>();
-        planRepo.GetPublicActivePlansAsync(TenantA, Arg.Any<CancellationToken>())
+        planRepo
+            .GetPublicActivePlansAsync(TenantA, Arg.Any<CancellationToken>())
             .Returns(Array.Empty<TenantPlan>());
 
         var plansHandler = new GetPublicTenantPlansQueryHandler(
@@ -261,19 +273,25 @@ public sealed class EntitlementsPlatformRlsBehaviorTests
             Substitute.For<IIdEncryptionService>(),
             elevation
         );
-        var plansResult = await plansHandler.Handle(new GetPublicTenantPlansQuery("acme", "en"), CancellationToken.None);
+        var plansResult = await plansHandler.Handle(
+            new GetPublicTenantPlansQuery("acme", "en"),
+            CancellationToken.None
+        );
         plansResult.IsSuccess.Should().BeTrue();
 
         var promoRepo = Substitute.For<ITenantPlanPromotionRepository>();
-        promoRepo.GetByCodeAsync(TenantA, "SAVE20", Arg.Any<CancellationToken>())
-            .Returns(new TenantPlanPromotion
-            {
-                Id = Guid.NewGuid(),
-                TenantId = TenantA,
-                Code = "SAVE20",
-                IsActive = true,
-                StartsAt = DateTime.UtcNow.AddDays(-1),
-            });
+        promoRepo
+            .GetByCodeAsync(TenantA, "SAVE20", Arg.Any<CancellationToken>())
+            .Returns(
+                new TenantPlanPromotion
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = TenantA,
+                    Code = "SAVE20",
+                    IsActive = true,
+                    StartsAt = DateTime.UtcNow.AddDays(-1),
+                }
+            );
         var enc = Substitute.For<IIdEncryptionService>();
         enc.Encrypt(Arg.Any<Guid>()).Returns("enc");
         var anonUser = Substitute.For<ICurrentUser>();
@@ -294,8 +312,15 @@ public sealed class EntitlementsPlatformRlsBehaviorTests
         promoResult.IsSuccess.Should().BeTrue();
 
         var checkoutRepo = Substitute.For<IPendingSignupSessionRepository>();
-        var statusHandler = new GetSignupCheckoutStatusQueryHandler(checkoutRepo, anonUser, elevation);
-        await statusHandler.Handle(new GetSignupCheckoutStatusQuery("cs_test_123"), CancellationToken.None);
+        var statusHandler = new GetSignupCheckoutStatusQueryHandler(
+            checkoutRepo,
+            anonUser,
+            elevation
+        );
+        await statusHandler.Handle(
+            new GetSignupCheckoutStatusQuery("cs_test_123"),
+            CancellationToken.None
+        );
 
         var answerHandler = new SubmitOnboardingAnswerCommandHandler(
             Substitute.For<ISignupSessionAnswerRepository>(),

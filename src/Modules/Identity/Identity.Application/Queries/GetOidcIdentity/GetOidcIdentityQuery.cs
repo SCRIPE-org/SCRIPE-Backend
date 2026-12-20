@@ -1,5 +1,5 @@
-using Identity.Application.Abstractions;
 using Core.Application.Common;
+using Identity.Application.Abstractions;
 
 namespace Identity.Application.Queries.GetOidcIdentity;
 
@@ -7,5 +7,6 @@ namespace Identity.Application.Queries.GetOidcIdentity;
 /// Query criteria record used to fetch records for get oidc identity query.
 /// Contains fields such as RefreshToken, Id.
 /// </summary>
-public sealed record GetOidcIdentityQuery(string RefreshToken) : IQuery<Result<OidcIdentityDto>>,
-    IPreAuthRlsRequest;
+public sealed record GetOidcIdentityQuery(string RefreshToken)
+    : IQuery<Result<OidcIdentityDto>>,
+        IPreAuthRlsRequest;

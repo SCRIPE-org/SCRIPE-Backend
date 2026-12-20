@@ -57,7 +57,10 @@ public partial class LeadsController
         CancellationToken ct = default
     )
     {
-        var result = await _mediator.Send(new ClaimUnassignedLeadCommand(id, expectedRowVersion), ct);
+        var result = await _mediator.Send(
+            new ClaimUnassignedLeadCommand(id, expectedRowVersion),
+            ct
+        );
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 }

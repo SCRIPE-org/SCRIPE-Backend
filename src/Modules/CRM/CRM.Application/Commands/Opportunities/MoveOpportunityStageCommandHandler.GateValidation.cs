@@ -20,14 +20,31 @@ public sealed partial class MoveOpportunityStageCommandHandler
         CancellationToken ct
     )
     {
-        var dealContactRoles = await _opportunityRepository.GetContactRolesAsync(opportunity.Id, ct);
-        var tenantSettings = _settingsRepository != null
-            ? await _settingsRepository.GetOrCreateTenantSettingsAsync(tenantId, ct)
-            : null;
-        var isAdvisory = string.Equals(tenantSettings?.StageGateStrictness, "advisory", StringComparison.OrdinalIgnoreCase);
-        var canBypass = isAdvisory && (_currentUser.IsSystemProtectedAdmin || _currentUser.HasPermission("crm.opportunities.stage.override"));
+        var dealContactRoles = await _opportunityRepository.GetContactRolesAsync(
+            opportunity.Id,
+            ct
+        );
+        var tenantSettings =
+            _settingsRepository != null
+                ? await _settingsRepository.GetOrCreateTenantSettingsAsync(tenantId, ct)
+                : null;
+        var isAdvisory = string.Equals(
+            tenantSettings?.StageGateStrictness,
+            "advisory",
+            StringComparison.OrdinalIgnoreCase
+        );
+        var canBypass =
+            isAdvisory
+            && (
+                _currentUser.IsSystemProtectedAdmin
+                || _currentUser.HasPermission("crm.opportunities.stage.override")
+            );
         return ValidateStageExitGates(
-            opportunity, stages, currentStage, targetStage, hasConfiguredTransitions,
+            opportunity,
+            stages,
+            currentStage,
+            targetStage,
+            hasConfiguredTransitions,
             hasDealContactRole: dealContactRoles.Count > 0,
             requireVerifiedPartyOnProposal: tenantSettings?.RequireVerifiedPartyOnProposal ?? true,
             allowAdvisoryGateBypass: canBypass
@@ -36,10 +53,14 @@ public sealed partial class MoveOpportunityStageCommandHandler
 
     private static string? ResolveUserProvidedReason(MoveOpportunityStageCommand request) =>
         !string.IsNullOrWhiteSpace(request.Reason) ? request.Reason.Trim()
-        : !string.IsNullOrWhiteSpace(request.StageTransitionNote) ? request.StageTransitionNote.Trim()
+        : !string.IsNullOrWhiteSpace(request.StageTransitionNote)
+            ? request.StageTransitionNote.Trim()
         : !string.IsNullOrWhiteSpace(request.CloseNotes) ? request.CloseNotes.Trim()
         : !string.IsNullOrWhiteSpace(request.LossReasonCode) ? request.LossReasonCode.Trim()
         : null;
+
+    private static bool MatchesExitField(string? field, string expected) =>
+        string.Equals(field, expected, StringComparison.OrdinalIgnoreCase);
 
     private static Error? ValidateStageExitGates(
         CrmOpportunity opportunity,
@@ -136,10 +157,7 @@ public sealed partial class MoveOpportunityStageCommandHandler
                     {
                         foreach (var field in exitFields)
                         {
-                            if (
-                                string.Equals(field, "partyId", StringComparison.OrdinalIgnoreCase)
-                                && !opportunity.PartyId.HasValue
-                            )
+                            if (MatchesExitField(field, "partyId") && !opportunity.PartyId.HasValue)
                             {
                                 return Error.Validation(
                                     "CRM_OPPORTUNITY_PARTY_REQUIRED",
@@ -148,11 +166,7 @@ public sealed partial class MoveOpportunityStageCommandHandler
                             }
 
                             if (
-                                string.Equals(
-                                    field,
-                                    "estimatedAmount",
-                                    StringComparison.OrdinalIgnoreCase
-                                )
+                                MatchesExitField(field, "estimatedAmount")
                                 && opportunity.EstimatedAmount <= 0m
                             )
                             {
@@ -164,16 +178,8 @@ public sealed partial class MoveOpportunityStageCommandHandler
 
                             if (
                                 (
-                                    string.Equals(
-                                        field,
-                                        "targetCloseDate",
-                                        StringComparison.OrdinalIgnoreCase
-                                    )
-                                    || string.Equals(
-                                        field,
-                                        "expectedCloseDate",
-                                        StringComparison.OrdinalIgnoreCase
-                                    )
+                                    MatchesExitField(field, "targetCloseDate")
+                                    || MatchesExitField(field, "expectedCloseDate")
                                 ) && !opportunity.TargetCloseDate.HasValue
                             )
                             {
@@ -184,11 +190,8 @@ public sealed partial class MoveOpportunityStageCommandHandler
                             }
 
                             if (
-                                string.Equals(
-                                    field,
-                                    "accountId",
-                                    StringComparison.OrdinalIgnoreCase
-                                ) && !opportunity.AccountId.HasValue
+                                MatchesExitField(field, "accountId")
+                                && !opportunity.AccountId.HasValue
                             )
                             {
                                 return Error.Validation(
@@ -198,11 +201,7 @@ public sealed partial class MoveOpportunityStageCommandHandler
                             }
 
                             if (
-                                string.Equals(
-                                    field,
-                                    "contactId",
-                                    StringComparison.OrdinalIgnoreCase
-                                )
+                                MatchesExitField(field, "contactId")
                                 && !IsCustomExitFieldPopulated(
                                     opportunity.ExitChecklistJson,
                                     "contactId"
@@ -217,11 +216,7 @@ public sealed partial class MoveOpportunityStageCommandHandler
                             }
 
                             if (
-                                string.Equals(
-                                    field,
-                                    "ownerUserId",
-                                    StringComparison.OrdinalIgnoreCase
-                                )
+                                MatchesExitField(field, "ownerUserId")
                                 && (
                                     !opportunity.OwnerUserId.HasValue
                                     || opportunity.OwnerUserId.Value == Guid.Empty
@@ -235,11 +230,7 @@ public sealed partial class MoveOpportunityStageCommandHandler
                             }
 
                             if (
-                                string.Equals(
-                                    field,
-                                    "discountPercent",
-                                    StringComparison.OrdinalIgnoreCase
-                                )
+                                MatchesExitField(field, "discountPercent")
                                 && !IsCustomExitFieldPopulated(
                                     opportunity.ExitChecklistJson,
                                     "discountPercent"
@@ -253,11 +244,7 @@ public sealed partial class MoveOpportunityStageCommandHandler
                             }
 
                             if (
-                                string.Equals(
-                                    field,
-                                    "nextStepSummary",
-                                    StringComparison.OrdinalIgnoreCase
-                                )
+                                MatchesExitField(field, "nextStepSummary")
                                 && !IsCustomExitFieldPopulated(
                                     opportunity.ExitChecklistJson,
                                     "nextStepSummary"
@@ -271,11 +258,8 @@ public sealed partial class MoveOpportunityStageCommandHandler
                             }
 
                             if (
-                                string.Equals(
-                                    field,
-                                    "lossReason",
-                                    StringComparison.OrdinalIgnoreCase
-                                ) && string.IsNullOrWhiteSpace(opportunity.LossReasonCode)
+                                MatchesExitField(field, "lossReason")
+                                && string.IsNullOrWhiteSpace(opportunity.LossReasonCode)
                             )
                             {
                                 return Error.Validation(
@@ -285,11 +269,8 @@ public sealed partial class MoveOpportunityStageCommandHandler
                             }
 
                             if (
-                                string.Equals(
-                                    field,
-                                    "primaryContactRole",
-                                    StringComparison.OrdinalIgnoreCase
-                                ) && string.IsNullOrWhiteSpace(opportunity.PrimaryContactRole)
+                                MatchesExitField(field, "primaryContactRole")
+                                && string.IsNullOrWhiteSpace(opportunity.PrimaryContactRole)
                             )
                             {
                                 return Error.Validation(
@@ -299,11 +280,8 @@ public sealed partial class MoveOpportunityStageCommandHandler
                             }
 
                             if (
-                                string.Equals(
-                                    field,
-                                    "solutionFitConfirmed",
-                                    StringComparison.OrdinalIgnoreCase
-                                ) && !opportunity.SolutionFitConfirmed
+                                MatchesExitField(field, "solutionFitConfirmed")
+                                && !opportunity.SolutionFitConfirmed
                             )
                             {
                                 return Error.Validation(

@@ -72,12 +72,13 @@ public sealed class CreateSignupCheckoutSessionCommandHandler
     {
         // PendingSignupSession is PlatformOnly under DB-RLS; elevate strictly for anonymous
         // direct-signup checkout session creation.
-        using var rlsScope = _currentUser?.IsAuthenticated == true
-            ? null
-            : _rlsElevation?.Begin(
-                RlsElevationReason.PreAuthLookup,
-                "CreateSignupCheckoutSessionCommandHandler.Handle"
-            );
+        using var rlsScope =
+            _currentUser?.IsAuthenticated == true
+                ? null
+                : _rlsElevation?.Begin(
+                    RlsElevationReason.PreAuthLookup,
+                    "CreateSignupCheckoutSessionCommandHandler.Handle"
+                );
         var editionId = _idEncryption.TryDecrypt(request.EditionId);
         if (editionId is null)
             return Error.Validation(

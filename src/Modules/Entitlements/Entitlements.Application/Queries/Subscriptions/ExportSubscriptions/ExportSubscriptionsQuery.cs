@@ -1,8 +1,8 @@
 using AstraFlow.Mediator;
 using Core.Application.Common;
 using Core.Application.DTOs;
-using Entitlements.Application.Queries.Subscriptions.ExportSubscriptions;
 using Entitlements.Application.Abstractions;
+using Entitlements.Application.Queries.Subscriptions.ExportSubscriptions;
 
 namespace Entitlements.Application.Queries.Subscriptions.ExportSubscriptions;
 
@@ -21,8 +21,7 @@ public sealed record ExportSubscriptionsQuery(
     int? ExpiringInDays = null,
     // ── Edition filter ─────────────────────────────
     string? EditionFilter = null
-) : IQuery<Result<ExportResult>>,
-        IPlatformEntitlementsRlsRequest
+) : IQuery<Result<ExportResult>>, IPlatformEntitlementsRlsRequest
 {
     string IPlatformEntitlementsRlsRequest.RequiredPlatformPermission => "subscriptions.view";
 }

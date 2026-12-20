@@ -58,10 +58,35 @@ public sealed class RlsPrincipalAndModeMatrixTests
             await using (var idMig = _fixture.CreateMigratorContext<PostgreSqlIdentityDbContext>())
             {
                 idMig.Tenants.AddRange(
-                    new Tenant { Id = parentTenant, Name = $"Parent-{suffix}", Code = $"par-{suffix}", HierarchyLevel = 0 },
-                    new Tenant { Id = childTenant, Name = $"Child-{suffix}", Code = $"chd-{suffix}", ParentTenantId = parentTenant, HierarchyLevel = 1 },
-                    new Tenant { Id = siblingTenant, Name = $"Sibling-{suffix}", Code = $"sib-{suffix}", HierarchyLevel = 0 },
-                    new Tenant { Id = memberTargetTenant, Name = $"MemberTarget-{suffix}", Code = $"mem-{suffix}", HierarchyLevel = 0 }
+                    new Tenant
+                    {
+                        Id = parentTenant,
+                        Name = $"Parent-{suffix}",
+                        Code = $"par-{suffix}",
+                        HierarchyLevel = 0,
+                    },
+                    new Tenant
+                    {
+                        Id = childTenant,
+                        Name = $"Child-{suffix}",
+                        Code = $"chd-{suffix}",
+                        ParentTenantId = parentTenant,
+                        HierarchyLevel = 1,
+                    },
+                    new Tenant
+                    {
+                        Id = siblingTenant,
+                        Name = $"Sibling-{suffix}",
+                        Code = $"sib-{suffix}",
+                        HierarchyLevel = 0,
+                    },
+                    new Tenant
+                    {
+                        Id = memberTargetTenant,
+                        Name = $"MemberTarget-{suffix}",
+                        Code = $"mem-{suffix}",
+                        HierarchyLevel = 0,
+                    }
                 );
                 idMig.Admins.AddRange(
                     new Admin
@@ -107,10 +132,34 @@ public sealed class RlsPrincipalAndModeMatrixTests
             await using (var crmMig = _fixture.CreateMigratorContext<PostgreSqlCRMDbContext>())
             {
                 crmMig.Leads.AddRange(
-                    new CrmLead { Id = leadParentId, TenantId = parentTenant, Title = $"Parent-{suffix}", Currency = "SAR" },
-                    new CrmLead { Id = leadChildId, TenantId = childTenant, Title = $"Child-{suffix}", Currency = "SAR" },
-                    new CrmLead { Id = leadSiblingId, TenantId = siblingTenant, Title = $"Sibling-{suffix}", Currency = "SAR" },
-                    new CrmLead { Id = leadMemberTargetId, TenantId = memberTargetTenant, Title = $"MemberTarget-{suffix}", Currency = "SAR" }
+                    new CrmLead
+                    {
+                        Id = leadParentId,
+                        TenantId = parentTenant,
+                        Title = $"Parent-{suffix}",
+                        Currency = "SAR",
+                    },
+                    new CrmLead
+                    {
+                        Id = leadChildId,
+                        TenantId = childTenant,
+                        Title = $"Child-{suffix}",
+                        Currency = "SAR",
+                    },
+                    new CrmLead
+                    {
+                        Id = leadSiblingId,
+                        TenantId = siblingTenant,
+                        Title = $"Sibling-{suffix}",
+                        Currency = "SAR",
+                    },
+                    new CrmLead
+                    {
+                        Id = leadMemberTargetId,
+                        TenantId = memberTargetTenant,
+                        Title = $"MemberTarget-{suffix}",
+                        Currency = "SAR",
+                    }
                 );
                 await crmMig.SaveChangesAsync();
             }
@@ -123,7 +172,9 @@ public sealed class RlsPrincipalAndModeMatrixTests
                     .WithUsername("mode1-tenant-admin")
                     .ForTenant(parentTenant);
 
-                await using var crmApp = _fixture.CreateAppContext<PostgreSqlCRMDbContext>(tenantAdmin);
+                await using var crmApp = _fixture.CreateAppContext<PostgreSqlCRMDbContext>(
+                    tenantAdmin
+                );
                 var visibleLeads = await crmApp
                     .Leads.IgnoreQueryFilters()
                     .Where(l => allLeadIds.Contains(l.Id))
@@ -131,7 +182,9 @@ public sealed class RlsPrincipalAndModeMatrixTests
                     .ToListAsync();
                 visibleLeads.Should().Equal(leadParentId);
 
-                await using var idApp = _fixture.CreateAppContext<PostgreSqlIdentityDbContext>(tenantAdmin);
+                await using var idApp = _fixture.CreateAppContext<PostgreSqlIdentityDbContext>(
+                    tenantAdmin
+                );
                 var visibleAdmins = await idApp
                     .Admins.IgnoreQueryFilters()
                     .Where(a => allAdminIds.Contains(a.Id))
@@ -149,7 +202,9 @@ public sealed class RlsPrincipalAndModeMatrixTests
                     .ForTenant(null);
 
                 // On HybridStrict Identity.Admins: sees ONLY platform (TenantId IS NULL) row without elevation.
-                await using var idApp = _fixture.CreateAppContext<PostgreSqlIdentityDbContext>(platformAdmin);
+                await using var idApp = _fixture.CreateAppContext<PostgreSqlIdentityDbContext>(
+                    platformAdmin
+                );
                 var visibleAdmins = await idApp
                     .Admins.IgnoreQueryFilters()
                     .Where(a => allAdminIds.Contains(a.Id))
@@ -158,7 +213,9 @@ public sealed class RlsPrincipalAndModeMatrixTests
                 visibleAdmins.Should().Equal(adminPlatformId);
 
                 // On StrictTenant CRM.Leads: sees 0 rows without explicit drill-down or PlatformCrossTenant elevation.
-                await using var crmApp = _fixture.CreateAppContext<PostgreSqlCRMDbContext>(platformAdmin);
+                await using var crmApp = _fixture.CreateAppContext<PostgreSqlCRMDbContext>(
+                    platformAdmin
+                );
                 var withoutElevation = await crmApp
                     .Leads.IgnoreQueryFilters()
                     .Where(l => allLeadIds.Contains(l.Id))
@@ -166,7 +223,12 @@ public sealed class RlsPrincipalAndModeMatrixTests
                 withoutElevation.Should().Be(0);
 
                 // With explicit PlatformCrossTenant elevation: sees all 4 leads, then reverts cleanly after Dispose.
-                using (RlsElevationScope.BeginAmbient(RlsElevationReason.PlatformCrossTenant, "Platform cross-tenant verification"))
+                using (
+                    RlsElevationScope.BeginAmbient(
+                        RlsElevationReason.PlatformCrossTenant,
+                        "Platform cross-tenant verification"
+                    )
+                )
                 {
                     var elevatedCount = await crmApp
                         .Leads.IgnoreQueryFilters()
@@ -190,14 +252,18 @@ public sealed class RlsPrincipalAndModeMatrixTests
                     .AsClientUser()
                     .ForTenant(null);
 
-                await using var crmApp = _fixture.CreateAppContext<PostgreSqlCRMDbContext>(tenantlessNonAdmin);
+                await using var crmApp = _fixture.CreateAppContext<PostgreSqlCRMDbContext>(
+                    tenantlessNonAdmin
+                );
                 var visibleLeads = await crmApp
                     .Leads.IgnoreQueryFilters()
                     .Where(l => allLeadIds.Contains(l.Id))
                     .CountAsync();
                 visibleLeads.Should().Be(0);
 
-                await using var idApp = _fixture.CreateAppContext<PostgreSqlIdentityDbContext>(tenantlessNonAdmin);
+                await using var idApp = _fixture.CreateAppContext<PostgreSqlIdentityDbContext>(
+                    tenantlessNonAdmin
+                );
                 var visibleAdmins = await idApp
                     .Admins.IgnoreQueryFilters()
                     .Where(a => allAdminIds.Contains(a.Id))
@@ -213,7 +279,9 @@ public sealed class RlsPrincipalAndModeMatrixTests
                     .WithUsername("mode4-hierarchy-admin")
                     .ForTenant(parentTenant);
 
-                await using var crmApp = _fixture.CreateAppContext<PostgreSqlCRMDbContext>(hierarchyAdmin);
+                await using var crmApp = _fixture.CreateAppContext<PostgreSqlCRMDbContext>(
+                    hierarchyAdmin
+                );
                 using (RlsHierarchyScope.Begin([parentTenant, childTenant]))
                 {
                     var visibleLeads = await crmApp
@@ -248,7 +316,9 @@ public sealed class RlsPrincipalAndModeMatrixTests
                     .WithPermissions(FakeCurrentUser.DrillDownPermission)
                     .WithTenantContext(memberTargetTenant);
 
-                await using var crmApp = _fixture.CreateAppContext<PostgreSqlCRMDbContext>(memberSwitchedAdmin);
+                await using var crmApp = _fixture.CreateAppContext<PostgreSqlCRMDbContext>(
+                    memberSwitchedAdmin
+                );
                 var visibleLeads = await crmApp
                     .Leads.IgnoreQueryFilters()
                     .Where(l => allLeadIds.Contains(l.Id))
@@ -256,7 +326,9 @@ public sealed class RlsPrincipalAndModeMatrixTests
                     .ToListAsync();
                 visibleLeads.Should().Equal(leadMemberTargetId);
 
-                await using var idApp = _fixture.CreateAppContext<PostgreSqlIdentityDbContext>(memberSwitchedAdmin);
+                await using var idApp = _fixture.CreateAppContext<PostgreSqlIdentityDbContext>(
+                    memberSwitchedAdmin
+                );
                 var visibleMemberships = await idApp
                     .TenantMemberships.IgnoreQueryFilters()
                     .Where(m => m.Id == membershipId)
@@ -268,7 +340,9 @@ public sealed class RlsPrincipalAndModeMatrixTests
             // ── Mode 6: Anonymous Pre-Auth (PreAuthLookup / WebhookIngress -> reverts to fail-closed) ──
             {
                 var anonymous = FakeCurrentUser.Anonymous();
-                await using var idApp = _fixture.CreateAppContext<PostgreSqlIdentityDbContext>(anonymous);
+                await using var idApp = _fixture.CreateAppContext<PostgreSqlIdentityDbContext>(
+                    anonymous
+                );
 
                 Assert.Equal(
                     0,
@@ -278,7 +352,12 @@ public sealed class RlsPrincipalAndModeMatrixTests
                         .CountAsync()
                 );
 
-                using (RlsElevationScope.BeginAmbient(RlsElevationReason.PreAuthLookup, "Pre-auth credential lookup verification"))
+                using (
+                    RlsElevationScope.BeginAmbient(
+                        RlsElevationReason.PreAuthLookup,
+                        "Pre-auth credential lookup verification"
+                    )
+                )
                 {
                     var found = await idApp
                         .Admins.IgnoreQueryFilters()
@@ -296,8 +375,15 @@ public sealed class RlsPrincipalAndModeMatrixTests
                         .CountAsync()
                 );
 
-                await using var crmApp = _fixture.CreateAppContext<PostgreSqlCRMDbContext>(anonymous);
-                using (RlsElevationScope.BeginAmbient(RlsElevationReason.WebhookIngress, "Webhook signature tenant lookup verification"))
+                await using var crmApp = _fixture.CreateAppContext<PostgreSqlCRMDbContext>(
+                    anonymous
+                );
+                using (
+                    RlsElevationScope.BeginAmbient(
+                        RlsElevationReason.WebhookIngress,
+                        "Webhook signature tenant lookup verification"
+                    )
+                )
                 {
                     var webhookVisible = await crmApp
                         .Leads.IgnoreQueryFilters()
@@ -318,7 +404,9 @@ public sealed class RlsPrincipalAndModeMatrixTests
             // ── Mode 7: Background Jobs & Seeders (SystemSeeder / BackgroundJob / ComplianceDsr) ──
             {
                 var workerCaller = FakeCurrentUser.Anonymous();
-                await using var crmApp = _fixture.CreateAppContext<PostgreSqlCRMDbContext>(workerCaller);
+                await using var crmApp = _fixture.CreateAppContext<PostgreSqlCRMDbContext>(
+                    workerCaller
+                );
 
                 foreach (
                     var reason in new[]
@@ -329,7 +417,12 @@ public sealed class RlsPrincipalAndModeMatrixTests
                     }
                 )
                 {
-                    using (RlsElevationScope.BeginAmbient(reason, $"Background worker verification for {reason}"))
+                    using (
+                        RlsElevationScope.BeginAmbient(
+                            reason,
+                            $"Background worker verification for {reason}"
+                        )
+                    )
                     {
                         var visibleCount = await crmApp
                             .Leads.IgnoreQueryFilters()

@@ -197,7 +197,9 @@ public static class PostBuildInitialization
             return;
         }
 
-        var dbOptions = sp.GetService<IOptions<Core.Infrastructure.Database.DatabaseOptions>>()?.Value;
+        var dbOptions = sp.GetService<
+            IOptions<Core.Infrastructure.Database.DatabaseOptions>
+        >()?.Value;
         var hasDedicatedMigrationConn =
             dbOptions is not null
             && !string.IsNullOrWhiteSpace(dbOptions.MigrationConnectionString)
@@ -234,7 +236,8 @@ public static class PostBuildInitialization
                     );
                 }
             }
-            catch (Exception ex) when (Core.Infrastructure.Database.BaseDbContext.IsLeastPrivilegeDdlDenied(ex))
+            catch (Exception ex)
+                when (Core.Infrastructure.Database.BaseDbContext.IsLeastPrivilegeDdlDenied(ex))
             {
                 startupLogger.LogInformation(
                     "Skipping startup schema DDL for {ContextType}: runtime connects with least-privilege RLS role without Database:MigrationConnectionString.",
@@ -261,7 +264,8 @@ public static class PostBuildInitialization
                     "Ensured outbox and inbox tables exist across all module schemas."
                 );
             }
-            catch (Exception ex) when (Core.Infrastructure.Database.BaseDbContext.IsLeastPrivilegeDdlDenied(ex))
+            catch (Exception ex)
+                when (Core.Infrastructure.Database.BaseDbContext.IsLeastPrivilegeDdlDenied(ex))
             {
                 startupLogger.LogInformation(
                     "Skipping startup outbox table DDL: runtime connects with least-privilege RLS role without Database:MigrationConnectionString."

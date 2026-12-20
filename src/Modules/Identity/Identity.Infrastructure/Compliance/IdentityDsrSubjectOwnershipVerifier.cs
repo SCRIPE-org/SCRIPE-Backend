@@ -32,11 +32,10 @@ public sealed class IdentityDsrSubjectOwnershipVerifier(
             );
         }
 
-        using var rlsScope =
-            rlsElevation?.Begin(
-                RlsElevationReason.ComplianceDsr,
-                "IdentityDsrSubjectOwnershipVerifier.VerifySubject"
-            )
+        using var rlsScope = rlsElevation?.Begin(
+            RlsElevationReason.ComplianceDsr,
+            "IdentityDsrSubjectOwnershipVerifier.VerifySubject"
+        )
             ?? RlsElevationScope.BeginAmbient(
                 RlsElevationReason.ComplianceDsr,
                 "IdentityDsrSubjectOwnershipVerifier.VerifySubject"

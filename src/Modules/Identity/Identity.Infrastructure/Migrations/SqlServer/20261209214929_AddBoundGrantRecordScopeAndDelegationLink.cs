@@ -16,7 +16,8 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                 schema: "identity",
                 table: "ScopeGrants",
                 type: "uniqueidentifier",
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<string>(
                 name: "RecordScope",
@@ -24,7 +25,8 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                 table: "ScopeGrants",
                 type: "nvarchar(32)",
                 maxLength: 32,
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<string>(
                 name: "RecordScope",
@@ -32,13 +34,15 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                 table: "RolePermissions",
                 type: "nvarchar(32)",
                 maxLength: 32,
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_ScopeGrants_DelegationId",
                 schema: "identity",
                 table: "ScopeGrants",
-                column: "DelegationId");
+                column: "DelegationId"
+            );
         }
 
         /// <inheritdoc />
@@ -47,22 +51,26 @@ namespace Identity.Infrastructure.Migrations.SqlServer
             migrationBuilder.DropIndex(
                 name: "IX_ScopeGrants_DelegationId",
                 schema: "identity",
-                table: "ScopeGrants");
+                table: "ScopeGrants"
+            );
 
             migrationBuilder.DropColumn(
                 name: "DelegationId",
                 schema: "identity",
-                table: "ScopeGrants");
+                table: "ScopeGrants"
+            );
 
             migrationBuilder.DropColumn(
                 name: "RecordScope",
                 schema: "identity",
-                table: "ScopeGrants");
+                table: "ScopeGrants"
+            );
 
             migrationBuilder.DropColumn(
                 name: "RecordScope",
                 schema: "identity",
-                table: "RolePermissions");
+                table: "RolePermissions"
+            );
         }
     }
 }

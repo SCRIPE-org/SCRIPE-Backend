@@ -16,14 +16,16 @@ namespace Academy.Infrastructure.Migrations.SqlServer
                 schema: "academy",
                 table: "Enrollments",
                 type: "datetime2",
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<Guid>(
                 name: "ExternalSettlementConfirmedByActorId",
                 schema: "academy",
                 table: "Enrollments",
                 type: "uniqueidentifier",
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<string>(
                 name: "ExternalSettlementReference",
@@ -31,7 +33,8 @@ namespace Academy.Infrastructure.Migrations.SqlServer
                 table: "Enrollments",
                 type: "nvarchar(200)",
                 maxLength: 200,
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<int>(
                 name: "ExternalSettlementStatus",
@@ -39,7 +42,8 @@ namespace Academy.Infrastructure.Migrations.SqlServer
                 table: "Enrollments",
                 type: "int",
                 nullable: false,
-                defaultValue: 0);
+                defaultValue: 0
+            );
 
             migrationBuilder.AddColumn<int>(
                 name: "SettlementMode",
@@ -47,7 +51,8 @@ namespace Academy.Infrastructure.Migrations.SqlServer
                 table: "Enrollments",
                 type: "int",
                 nullable: false,
-                defaultValue: 0);
+                defaultValue: 0
+            );
         }
 
         /// <inheritdoc />
@@ -56,27 +61,32 @@ namespace Academy.Infrastructure.Migrations.SqlServer
             migrationBuilder.DropColumn(
                 name: "ExternalSettlementConfirmedAtUtc",
                 schema: "academy",
-                table: "Enrollments");
+                table: "Enrollments"
+            );
 
             migrationBuilder.DropColumn(
                 name: "ExternalSettlementConfirmedByActorId",
                 schema: "academy",
-                table: "Enrollments");
+                table: "Enrollments"
+            );
 
             migrationBuilder.DropColumn(
                 name: "ExternalSettlementReference",
                 schema: "academy",
-                table: "Enrollments");
+                table: "Enrollments"
+            );
 
             migrationBuilder.DropColumn(
                 name: "ExternalSettlementStatus",
                 schema: "academy",
-                table: "Enrollments");
+                table: "Enrollments"
+            );
 
             migrationBuilder.DropColumn(
                 name: "SettlementMode",
                 schema: "academy",
-                table: "Enrollments");
+                table: "Enrollments"
+            );
         }
     }
 }

@@ -82,12 +82,13 @@ public sealed class CancelPendingSignupCheckoutCommandHandler
             var subId = _idEncryption.TryDecrypt(request.SubscriptionId);
             if (subId.HasValue)
             {
-                using var rlsScope = _currentUser?.IsAuthenticated == true
-                    ? null
-                    : _rlsElevation?.Begin(
-                        RlsElevationReason.PreAuthLookup,
-                        "CancelPendingSignupCheckoutCommandHandler.Handle"
-                    );
+                using var rlsScope =
+                    _currentUser?.IsAuthenticated == true
+                        ? null
+                        : _rlsElevation?.Begin(
+                            RlsElevationReason.PreAuthLookup,
+                            "CancelPendingSignupCheckoutCommandHandler.Handle"
+                        );
                 var sub = await _subscriptionRepo.GetByIdAsync(subId.Value, ct);
                 if (
                     sub != null

@@ -61,13 +61,16 @@ public class DeploymentModeValidator : IHostedService
         }
 
         // Validate Microservice Event Bus Configuration
-        if (mode == ArchitectureMode.Microservice)
+        if (
+            mode == ArchitectureMode.Microservice
+            || (mode == ArchitectureMode.ServerRole && _archOptions.Value.IsMicroservice)
+        )
         {
             var eventBusProvider = _configuration["EventBus:Provider"];
             if (string.Equals(eventBusProvider, "InProcess", StringComparison.OrdinalIgnoreCase))
             {
                 _logger.LogWarning(
-                    "WARNING: Running in MICROSERVICE mode but using 'InProcess' EventBus. "
+                    "WARNING: Running a split host in Microservice configuration but using 'InProcess' EventBus. "
                         + "Cross-service integration events will not be delivered across processes. "
                         + "Ensure this is intentional for local development only!"
                 );

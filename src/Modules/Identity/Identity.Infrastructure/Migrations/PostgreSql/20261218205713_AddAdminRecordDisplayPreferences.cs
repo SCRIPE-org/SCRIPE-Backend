@@ -17,7 +17,8 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                 type: "character varying(4000)",
                 unicode: false,
                 maxLength: 4000,
-                nullable: true);
+                nullable: true
+            );
         }
 
         /// <inheritdoc />
@@ -26,7 +27,8 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
             migrationBuilder.DropColumn(
                 name: "record_display_preferences_json",
                 schema: "identity",
-                table: "admin_preferences");
+                table: "admin_preferences"
+            );
         }
     }
 }

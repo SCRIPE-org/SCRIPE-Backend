@@ -537,7 +537,10 @@ public sealed partial class SequenceGenerator : ISequenceGenerator
             if (rlsSnapshot is not null)
             {
                 var fingerprint = rlsSnapshot.ComputeFingerprint();
-                if (activeTx is null || rlsTracker?.IsTransactionStamped(activeTx, fingerprint) != true)
+                if (
+                    activeTx is null
+                    || rlsTracker?.IsTransactionStamped(activeTx, fingerprint) != true
+                )
                 {
                     await RlsProviderSqlAdapter.ApplyContextAsync(
                         connection,
@@ -634,7 +637,10 @@ public sealed partial class SequenceGenerator : ISequenceGenerator
             if (rlsSnapshot is not null)
             {
                 var fingerprint = rlsSnapshot.ComputeFingerprint();
-                if (activeTx is null || rlsTracker?.IsTransactionStamped(activeTx, fingerprint) != true)
+                if (
+                    activeTx is null
+                    || rlsTracker?.IsTransactionStamped(activeTx, fingerprint) != true
+                )
                 {
                     await RlsProviderSqlAdapter.ApplyContextAsync(
                         connection,

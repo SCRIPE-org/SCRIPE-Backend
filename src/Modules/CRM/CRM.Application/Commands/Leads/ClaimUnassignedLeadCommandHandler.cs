@@ -45,9 +45,15 @@ public sealed class ClaimUnassignedLeadCommandHandler
         var tenantId = _currentUser.EffectiveTenantId;
         var callerUserId = _currentUser.Id;
         if (!tenantId.HasValue || tenantId.Value == Guid.Empty)
-            return Error.Forbidden("CRM_TENANT_CONTEXT_REQUIRED", "A valid tenant context is required.");
+            return Error.Forbidden(
+                "CRM_TENANT_CONTEXT_REQUIRED",
+                "A valid tenant context is required."
+            );
         if (!callerUserId.HasValue || callerUserId.Value == Guid.Empty)
-            return Error.Unauthorized("NotAuthenticated", "An authenticated user context is required.");
+            return Error.Unauthorized(
+                "NotAuthenticated",
+                "An authenticated user context is required."
+            );
         if (
             !_currentUser.IsSystemProtectedAdmin
             && !_currentUser.HasPermission("crm.leads.triage_unassigned")
@@ -60,7 +66,13 @@ public sealed class ClaimUnassignedLeadCommandHandler
             );
         }
 
-        if (!CrmViewNarrowingComposer.TryResolveWireGuid(request.LeadId, _idEncryption, out var leadGuid))
+        if (
+            !CrmViewNarrowingComposer.TryResolveWireGuid(
+                request.LeadId,
+                _idEncryption,
+                out var leadGuid
+            )
+        )
             return Error.Validation("CRM_INVALID_LEAD_ID", "Invalid lead identifier.");
 
         var lead = await _leadRepository.GetByIdAsync(leadGuid, ct);
@@ -93,7 +105,13 @@ public sealed class ClaimUnassignedLeadCommandHandler
         )
         {
             var currentRv = Convert.ToBase64String(lead.RowVersion);
-            if (!string.Equals(currentRv, request.ExpectedRowVersion.Trim(), StringComparison.Ordinal))
+            if (
+                !string.Equals(
+                    currentRv,
+                    request.ExpectedRowVersion.Trim(),
+                    StringComparison.Ordinal
+                )
+            )
             {
                 return Error.Conflict(
                     "CRM_CONCURRENCY_CONFLICT",
@@ -106,7 +124,10 @@ public sealed class ClaimUnassignedLeadCommandHandler
         lead.AdvanceRowVersion();
         await _unitOfWork.SaveChangesAsync(ct);
 
-        var restrictedFields = await _restrictedFieldsResolver.GetRestrictedFieldsAsync("crm.leads", ct);
+        var restrictedFields = await _restrictedFieldsResolver.GetRestrictedFieldsAsync(
+            "crm.leads",
+            ct
+        );
         var dto = CrmLeadDtoMapper.MapToDto(lead, restrictedFields, _idEncryption, isReplay: false);
         return Result.Success(dto);
     }

@@ -50,9 +50,10 @@ public sealed class IdempotencyRlsHardeningTests
             });
 
         var dbOptions = new DatabaseOptions { Provider = "Sqlite" };
-        var efOptions = new DbContextOptionsBuilder<IdempotencyConditionsTests.TestModuleDbContext>()
-            .UseSqlite(connection)
-            .Options;
+        var efOptions =
+            new DbContextOptionsBuilder<IdempotencyConditionsTests.TestModuleDbContext>()
+                .UseSqlite(connection)
+                .Options;
         await using var dbContext = new IdempotencyConditionsTests.TestModuleDbContext(
             efOptions,
             dbOptions,
@@ -132,10 +133,11 @@ public sealed class IdempotencyRlsHardeningTests
         );
 
         var dbOptions = new DatabaseOptions { Provider = "Sqlite" };
-        var efOptions = new DbContextOptionsBuilder<IdempotencyConditionsTests.TestModuleDbContext>()
-            .UseSqlite(connection)
-            .AddInterceptors(throwingInterceptor)
-            .Options;
+        var efOptions =
+            new DbContextOptionsBuilder<IdempotencyConditionsTests.TestModuleDbContext>()
+                .UseSqlite(connection)
+                .AddInterceptors(throwingInterceptor)
+                .Options;
         await using var dbContext = new IdempotencyConditionsTests.TestModuleDbContext(
             efOptions,
             dbOptions,
@@ -204,10 +206,11 @@ public sealed class IdempotencyRlsHardeningTests
         );
 
         var dbOptions = new DatabaseOptions { Provider = "Sqlite" };
-        var efOptions = new DbContextOptionsBuilder<IdempotencyConditionsTests.TestModuleDbContext>()
-            .UseSqlite(connection)
-            .AddInterceptors(throwingInterceptor)
-            .Options;
+        var efOptions =
+            new DbContextOptionsBuilder<IdempotencyConditionsTests.TestModuleDbContext>()
+                .UseSqlite(connection)
+                .AddInterceptors(throwingInterceptor)
+                .Options;
         await using var dbContext = new IdempotencyConditionsTests.TestModuleDbContext(
             efOptions,
             dbOptions,

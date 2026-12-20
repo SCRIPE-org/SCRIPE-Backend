@@ -28,6 +28,7 @@ public class ComplianceReportRepository(ComplianceDbContext context)
             .Include(r => r.RegulationProfile)
             .Where(r => !r.IsDeleted)
             .FirstOrDefaultAsync(r => r.Id == id, ct);
+
     /// <summary>
     /// Retrieves ready compliance reports generated prior to a given expiration threshold.
     /// Used by scheduled maintenance jobs to purge expired audit documents.

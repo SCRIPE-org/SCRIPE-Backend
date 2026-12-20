@@ -124,7 +124,11 @@ public static partial class PermissionSeeder
         foreach (var oldKey in oldKeys)
         {
             if (
-                string.Equals(oldKey, $"{target.Resource}.{target.Action}", StringComparison.OrdinalIgnoreCase)
+                string.Equals(
+                    oldKey,
+                    $"{target.Resource}.{target.Action}",
+                    StringComparison.OrdinalIgnoreCase
+                )
                 || !existingByKey.TryGetValue(oldKey, out var oldPerm)
                 || !oldPerm.IsSystem
                 || oldPerm.Id == target.Id
@@ -151,20 +155,22 @@ public static partial class PermissionSeeder
             {
                 if (!targetRoleIds.Contains(grant.RoleId))
                 {
-                    await context.Set<RolePermission>().AddAsync(
-                        new RolePermission
-                        {
-                            Id = Guid.NewGuid(),
-                            RoleId = grant.RoleId,
-                            PermissionId = target.Id,
-                            ScopeOverride = grant.ScopeOverride,
-                            RecordScope = grant.RecordScope,
-                            RestrictedFieldsJson = grant.RestrictedFieldsJson,
-                            IsActive = grant.IsActive,
-                            CreatedAt = now,
-                        },
-                        ct
-                    );
+                    await context
+                        .Set<RolePermission>()
+                        .AddAsync(
+                            new RolePermission
+                            {
+                                Id = Guid.NewGuid(),
+                                RoleId = grant.RoleId,
+                                PermissionId = target.Id,
+                                ScopeOverride = grant.ScopeOverride,
+                                RecordScope = grant.RecordScope,
+                                RestrictedFieldsJson = grant.RestrictedFieldsJson,
+                                IsActive = grant.IsActive,
+                                CreatedAt = now,
+                            },
+                            ct
+                        );
                     targetRoleIds.Add(grant.RoleId);
                 }
             }
@@ -187,19 +193,21 @@ public static partial class PermissionSeeder
             {
                 if (!targetTenantIds.Contains(tp.TenantId))
                 {
-                    await context.Set<TenantPermission>().AddAsync(
-                        new TenantPermission
-                        {
-                            Id = Guid.NewGuid(),
-                            TenantId = tp.TenantId,
-                            PermissionId = target.Id,
-                            AssignedBy = tp.AssignedBy,
-                            AssignedAt = tp.AssignedAt,
-                            IsActive = tp.IsActive,
-                            CreatedAt = now,
-                        },
-                        ct
-                    );
+                    await context
+                        .Set<TenantPermission>()
+                        .AddAsync(
+                            new TenantPermission
+                            {
+                                Id = Guid.NewGuid(),
+                                TenantId = tp.TenantId,
+                                PermissionId = target.Id,
+                                AssignedBy = tp.AssignedBy,
+                                AssignedAt = tp.AssignedAt,
+                                IsActive = tp.IsActive,
+                                CreatedAt = now,
+                            },
+                            ct
+                        );
                     targetTenantIds.Add(tp.TenantId);
                 }
             }

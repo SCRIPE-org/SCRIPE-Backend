@@ -202,44 +202,11 @@ public static partial class MenuItemSeeder
     /// <param name="logger">The logger instance.</param>
     /// <param name="ct">A cancellation token.</param>
     /// <returns>A task representing the asynchronous retirement operation.</returns>
-    public static async Task RetireLegacyMyAccountMenuItemsAsync(
+    public static Task RetireLegacyMyAccountMenuItemsAsync(
         IdentityDbContext context,
         ILogger logger,
         CancellationToken ct = default
-    )
-    {
-        var retiredSlugs = new[] { "my-subscription", "my-plan" };
-
-        var legacyItems = await context
-            .MenuItems.IgnoreQueryFilters()
-            .Where(m =>
-                m.IsSystem
-                && !m.IsDeleted
-                && (retiredSlugs.Contains(m.Slug) || retiredSlugs.Contains(m.Slug.ToLower()))
-            )
-            .ToListAsync(ct);
-
-        if (legacyItems.Count > 0)
-        {
-            var now = DateTime.UtcNow;
-            foreach (var item in legacyItems)
-            {
-                item.IsDeleted = true;
-                item.IsActive = false;
-                item.DeletedAt = now;
-                item.ModifiedAt = now;
-            }
-
-            await context.SaveChangesAsync(ct);
-            logger.LogInformation(
-                "MyAccount menu reconciliation complete: retired {Count} legacy menu items.",
-                legacyItems.Count
-            );
-        }
-
-        await MigrateRetiredLandingTargetsAsync(context, "my-subscription", null, logger, ct);
-        await MigrateRetiredLandingTargetsAsync(context, "my-plan", null, logger, ct);
-    }
+    ) => RetireSystemSlugsAsync(context, ["my-subscription", "my-plan"], "MyAccount", logger, ct);
 
     /// <summary>
     /// Safely retires removed legacy customization menu items (<c>menus</c>, <c>theme-management</c>,
@@ -250,14 +217,43 @@ public static partial class MenuItemSeeder
     /// <param name="logger">The logger instance.</param>
     /// <param name="ct">A cancellation token.</param>
     /// <returns>A task representing the asynchronous retirement operation.</returns>
-    public static async Task RetireLegacyCustomizationMenuItemsAsync(
+    public static Task RetireLegacyCustomizationMenuItemsAsync(
         IdentityDbContext context,
         ILogger logger,
         CancellationToken ct = default
+    ) =>
+        RetireSystemSlugsAsync(
+            context,
+            ["menus", "theme-management", "theme-gallery"],
+            "Customization",
+            logger,
+            ct
+        );
+
+    /// <summary>
+    /// Safely retires the deferred Media Library placeholder menu items (<c>media</c> and
+    /// <c>media-group</c>) and clears any persisted role landing targets referencing their slugs
+    /// while preserving backend media upload/download services under <c>Media.Enabled</c>
+    /// (SCRIPE-832 / UX-DEC-09).
+    /// </summary>
+    /// <param name="context">The Identity database context.</param>
+    /// <param name="logger">The logger instance.</param>
+    /// <param name="ct">A cancellation token.</param>
+    /// <returns>A task representing the asynchronous retirement operation.</returns>
+    public static Task RetireLegacyMediaPlaceholderMenuItemsAsync(
+        IdentityDbContext context,
+        ILogger logger,
+        CancellationToken ct = default
+    ) => RetireSystemSlugsAsync(context, ["media", "media-group"], "Media placeholder", logger, ct);
+
+    private static async Task RetireSystemSlugsAsync(
+        IdentityDbContext context,
+        string[] retiredSlugs,
+        string label,
+        ILogger logger,
+        CancellationToken ct
     )
     {
-        var retiredSlugs = new[] { "menus", "theme-management", "theme-gallery" };
-
         var legacyItems = await context
             .MenuItems.IgnoreQueryFilters()
             .Where(m =>
@@ -280,7 +276,8 @@ public static partial class MenuItemSeeder
 
             await context.SaveChangesAsync(ct);
             logger.LogInformation(
-                "Customization menu reconciliation complete: retired {Count} legacy menu items.",
+                "{Label} menu reconciliation complete: retired {Count} legacy menu items.",
+                label,
                 legacyItems.Count
             );
         }

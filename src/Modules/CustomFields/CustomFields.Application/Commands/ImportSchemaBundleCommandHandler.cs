@@ -98,8 +98,8 @@ public sealed class ImportSchemaBundleCommandHandler
 
         foreach (var group in bundle.Groups)
         {
-            var canonicalEntityTypeKey =
-                _entityTypes.Get(group.EntityTypeKey)?.Key ?? group.EntityTypeKey;
+            var canonicalEntityTypeKey = _entityTypes.Get(group.EntityTypeKey)?.Key
+                ?? group.EntityTypeKey;
 
             if (
                 await _groups.StableKeyExistsAsync(
