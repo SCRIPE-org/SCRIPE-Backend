@@ -19,13 +19,13 @@ public sealed class GetUserSubscriptionByIdQueryHandler
     private readonly IUserSubscriptionRepository _subs;
     private readonly IIdEncryptionService _enc;
     private readonly ILocalizer _l;
-    private readonly IUserInfoResolver _userInfo;
+    private readonly ICustomerAccountInfoResolver _userInfo;
 
     public GetUserSubscriptionByIdQueryHandler(
         IUserSubscriptionRepository subs,
         IIdEncryptionService enc,
         ILocalizer localizer,
-        IUserInfoResolver userInfo
+        ICustomerAccountInfoResolver userInfo
     )
     {
         _subs = subs;
@@ -61,7 +61,7 @@ public sealed class GetUserSubscriptionByIdQueryHandler
         return MapToResponse(sub, userBasicInfo);
     }
 
-    private UserSubscriptionResponse MapToResponse(UserSubscription sub, UserBasicInfo? userInfo) =>
+    private UserSubscriptionResponse MapToResponse(UserSubscription sub, CustomerAccountBasicInfo? userInfo) =>
         new(
             Id: _enc.Encrypt(sub.Id),
             UserId: _enc.Encrypt(sub.UserId),

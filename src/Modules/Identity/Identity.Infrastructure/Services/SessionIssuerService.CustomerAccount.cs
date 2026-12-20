@@ -154,7 +154,7 @@ public sealed partial class SessionIssuerService
         {
             await _auditService.LogSecurityEventAsync(
                 AuditEventTypes.PasswordExpired,
-                $"Password expired for user '{user.Username}' — forcing change",
+                $"Password expired for customer account '{user.Username}' — forcing change",
                 ct
             );
         }
@@ -165,7 +165,7 @@ public sealed partial class SessionIssuerService
         );
 
         _logger.LogDebug(
-            "Issued user session for {UserId} (Mcp={Mcp}, MfaEnroll={MfaEnroll}, StaySignedIn={Stay})",
+            "Issued customer account session for {CustomerAccountId} (Mcp={Mcp}, MfaEnroll={MfaEnroll}, StaySignedIn={Stay})",
             user.Id,
             mustChangePassword,
             requireMfaEnrollment,

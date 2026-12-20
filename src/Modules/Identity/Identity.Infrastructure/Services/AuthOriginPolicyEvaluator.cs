@@ -56,7 +56,7 @@ public sealed partial class AuthOriginPolicyEvaluator : IAuthOriginPolicyEvaluat
         );
 
     /// <inheritdoc />
-    public Task<Error?> ValidateUserLoginOriginAsync(
+    public Task<Error?> ValidateCustomerAccountLoginOriginAsync(
         string? requestOrigin,
         Guid? principalTenantId,
         string? principalTenantCode,

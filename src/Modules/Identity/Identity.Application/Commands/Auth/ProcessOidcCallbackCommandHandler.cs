@@ -221,7 +221,7 @@ public sealed partial class ProcessOidcCallbackCommandHandler
             if (!userInfo.EnabledForCustomerAccounts)
                 return AttachTicketMetadata(noLinkedAccount, userInfo, effectiveProviderId);
 
-            var autoLink = await FindOrAutoLinkUserAsync(userInfo, ct);
+            var autoLink = await FindOrAutoLinkCustomerAccountAsync(userInfo, ct);
             if (autoLink.Failure is not null)
                 return Result.Failure<OidcAuthResult>(autoLink.Failure);
             if (autoLink.Login?.CustomerAccountId is { } userId)

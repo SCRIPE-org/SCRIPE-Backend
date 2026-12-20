@@ -45,6 +45,15 @@ public class PlatformAdminOnlyAttribute : AuthorizeAttribute
     }
 }
 
+/// <summary>Requires a signed customer session for customer self-service.</summary>
+public sealed class CustomerAccountOnlyAttribute : AuthorizeAttribute
+{
+    public CustomerAccountOnlyAttribute()
+    {
+        Policy = "CustomerAccountOnly";
+    }
+}
+
 /// <summary>
 /// Require user (client) authentication only
 /// </summary>

@@ -10,7 +10,7 @@ public interface IOtpService
     /// <summary>
     /// Generate and store a new OTP code for a user.
     /// </summary>
-    /// <param name="userId">User ID (null for admin).</param>
+    /// <param name="customerAccountId">Customer account ID (null for admin).</param>
     /// <param name="adminId">Admin ID (null for user).</param>
     /// <param name="email">Email address associated with OTP.</param>
     /// <param name="phoneNumber">Phone number (optional).</param>
@@ -18,7 +18,7 @@ public interface IOtpService
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>Generated OTP code.</returns>
     Task<string> GenerateOtpAsync(
-        Guid? userId,
+        Guid? customerAccountId,
         Guid? adminId,
         string email,
         string? phoneNumber,
@@ -30,7 +30,7 @@ public interface IOtpService
     /// Generates and persists a new OTP code, returning both the raw code and persisted record ID.
     /// </summary>
     Task<OtpIssueResult> GenerateOtpWithMetadataAsync(
-        Guid? userId,
+        Guid? customerAccountId,
         Guid? adminId,
         string email,
         string? phoneNumber,

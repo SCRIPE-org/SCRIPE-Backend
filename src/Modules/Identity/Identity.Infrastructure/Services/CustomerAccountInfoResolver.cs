@@ -4,51 +4,51 @@ using Identity.Domain.Interfaces;
 namespace Identity.Infrastructure.Services;
 
 /// <summary>
-/// Implementation of IUserInfoResolver that uses Identity's ICustomerAccountRepository
-/// to resolve basic user information for cross-module consumers.
+/// Implementation of ICustomerAccountInfoResolver that uses Identity's ICustomerAccountRepository
+/// to resolve basic customer account information for cross-module consumers.
 ///
-/// Uses AsNoTracking + Select projection for optimal read-only performance.
+/// Keeps Identity entities inside the module.
 /// </summary>
-public sealed class UserInfoResolver : IUserInfoResolver
+public sealed class CustomerAccountInfoResolver : ICustomerAccountInfoResolver
 {
-    private readonly ICustomerAccountRepository _userRepo;
+    private readonly ICustomerAccountRepository _accountRepo;
 
     /// <summary>
-    /// Initializes a new instance of <see cref="UserInfoResolver"/>.
+    /// Initializes a new instance of <see cref="CustomerAccountInfoResolver"/>.
     /// </summary>
-    public UserInfoResolver(ICustomerAccountRepository userRepo)
+    public CustomerAccountInfoResolver(ICustomerAccountRepository accountRepo)
     {
-        _userRepo = userRepo;
+        _accountRepo = accountRepo;
     }
 
     /// <inheritdoc />
-    public async Task<UserBasicInfo?> GetByIdAsync(Guid userId, CancellationToken ct = default)
+    public async Task<CustomerAccountBasicInfo?> GetByIdAsync(Guid customerAccountId, CancellationToken ct = default)
     {
-        var user = await _userRepo.GetByIdAsync(userId, ct);
+        var user = await _accountRepo.GetByIdAsync(customerAccountId, ct);
         if (user == null)
             return null;
 
-        return new UserBasicInfo(
+        return new CustomerAccountBasicInfo(
             Name: BuildDisplayName(user.FirstName, user.LastName, user.Username),
             Email: user.Email ?? string.Empty
         );
     }
 
     /// <inheritdoc />
-    public async Task<Dictionary<Guid, UserBasicInfo>> GetByIdsAsync(
-        IEnumerable<Guid> userIds,
+    public async Task<Dictionary<Guid, CustomerAccountBasicInfo>> GetByIdsAsync(
+        IEnumerable<Guid> customerAccountIds,
         CancellationToken ct = default
     )
     {
-        var ids = userIds.Distinct().ToList();
+        var ids = customerAccountIds.Distinct().ToList();
         if (ids.Count == 0)
-            return new Dictionary<Guid, UserBasicInfo>();
+            return new Dictionary<Guid, CustomerAccountBasicInfo>();
 
-        var users = await _userRepo.FindAsync(u => ids.Contains(u.Id), ct);
+        var users = await _accountRepo.FindAsync(u => ids.Contains(u.Id), ct);
 
         return users.ToDictionary(
             u => u.Id,
-            u => new UserBasicInfo(
+            u => new CustomerAccountBasicInfo(
                 Name: BuildDisplayName(u.FirstName, u.LastName, u.Username),
                 Email: u.Email ?? string.Empty
             )

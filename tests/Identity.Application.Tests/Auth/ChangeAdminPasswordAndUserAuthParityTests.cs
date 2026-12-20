@@ -323,7 +323,7 @@ public sealed class ChangeAdminPasswordAndUserAuthParityTests
             )
             .Returns(Result.Success());
         _mutationSvc
-            .MutateUserPasswordAsync(
+            .MutateCustomerAccountPasswordAsync(
                 user,
                 "NewUsr!9",
                 Arg.Any<PasswordMutationOptions>(),

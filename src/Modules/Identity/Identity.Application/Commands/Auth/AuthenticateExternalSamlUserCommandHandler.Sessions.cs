@@ -120,7 +120,7 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
         );
     }
 
-    private async Task<Result<SamlAuthResult>> AuthenticateUserAsync(
+    private async Task<Result<SamlAuthResult>> AuthenticateCustomerAccountAsync(
         IdentityProviderEntity provider,
         AuthenticateExternalSamlUserCommand request,
         string? email,
@@ -286,7 +286,7 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
             );
         }
 
-        return await CompleteLegacySamlUserSessionAsync(
+        return await CompleteLegacySamlCustomerAccountSessionAsync(
             provider,
             request,
             user,

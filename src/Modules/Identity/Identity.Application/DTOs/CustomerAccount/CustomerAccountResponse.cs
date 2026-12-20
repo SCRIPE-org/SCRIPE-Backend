@@ -31,5 +31,6 @@ public sealed record CustomerAccountResponse(
     string? City,
     bool IsActive,
     DateTime? LastLoginAt,
-    DateTime CreatedAt
+    DateTime CreatedAt,
+    string TenantId
 );
