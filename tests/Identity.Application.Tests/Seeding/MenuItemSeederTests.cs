@@ -237,6 +237,17 @@ public sealed class MenuItemSeederTests
             new Identity.Domain.Entities.MenuItem
             {
                 Id = Guid.NewGuid(),
+                Slug = "customizer-studio",
+                NameEn = "Customizer Studio",
+                NameAr = "استوديو التخصيص",
+                Href = "/customizer",
+                WorkspaceId = adminWorkspace.Id,
+                IsSystem = true,
+                IsActive = true,
+            },
+            new Identity.Domain.Entities.MenuItem
+            {
+                Id = Guid.NewGuid(),
                 Slug = "custom-keep",
                 NameEn = "Custom Keep",
                 NameAr = "مخصص",
@@ -257,7 +268,16 @@ public sealed class MenuItemSeederTests
             DefaultLandingTarget = "menu:theme-gallery",
             IsLandingEnforced = true,
         };
-        await context.Roles.AddAsync(role);
+        var studioRole = new Identity.Domain.Entities.Role
+        {
+            Id = Guid.NewGuid(),
+            Code = "STUDIO_EDITOR",
+            NameEn = "Studio Editor",
+            NameAr = "محرر الاستوديو",
+            DefaultLandingTarget = "menu:customizer-studio",
+            IsLandingEnforced = true,
+        };
+        await context.Roles.AddRangeAsync(role, studioRole);
         await context.SaveChangesAsync();
 
         await MenuItemSeeder.RetireLegacyCustomizationMenuItemsAsync(
@@ -272,7 +292,9 @@ public sealed class MenuItemSeederTests
         );
 
         var persisted = await context.MenuItems.IgnoreQueryFilters().ToListAsync();
-        foreach (var slug in new[] { "menus", "theme-management", "theme-gallery" })
+        foreach (
+            var slug in new[] { "menus", "theme-management", "theme-gallery", "customizer-studio" }
+        )
         {
             var retired = persisted.Single(m => m.Slug == slug);
             retired.IsDeleted.Should().BeTrue();
@@ -288,6 +310,12 @@ public sealed class MenuItemSeederTests
             .SingleAsync(r => r.Id == role.Id);
         updatedRole.DefaultLandingTarget.Should().BeNull();
         updatedRole.IsLandingEnforced.Should().BeFalse();
+
+        var updatedStudioRole = await context
+            .Roles.IgnoreQueryFilters()
+            .SingleAsync(r => r.Id == studioRole.Id);
+        updatedStudioRole.DefaultLandingTarget.Should().BeNull();
+        updatedStudioRole.IsLandingEnforced.Should().BeFalse();
     }
 
     private sealed class NamedFakeMenuProvider(
