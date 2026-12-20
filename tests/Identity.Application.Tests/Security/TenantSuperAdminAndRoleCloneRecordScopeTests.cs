@@ -204,7 +204,10 @@ public sealed class TenantSuperAdminAndRoleCloneRecordScopeTests
             AssignedByAdminId: Guid.NewGuid()
         );
 
-        await handler.Handle(new DomainEventNotification<SubscriptionChangedEvent>(evt), CancellationToken.None);
+        await handler.Handle(
+            new DomainEventNotification<SubscriptionChangedEvent>(evt),
+            CancellationToken.None
+        );
 
         persistedGrants.Should().HaveCount(2);
         persistedGrants.Should().OnlyContain(rp => rp.RecordScope == RecordScopeNames.TenantAll);
@@ -262,8 +265,12 @@ public sealed class TenantSuperAdminAndRoleCloneRecordScopeTests
         };
 
         var roleRepo = Substitute.For<IRoleRepository>();
-        roleRepo.GetWithPermissionsAsync(sourceRoleId, Arg.Any<CancellationToken>()).Returns(sourceRole);
-        roleRepo.CodeExistsAsync(Arg.Any<string>(), tenantId, null, Arg.Any<CancellationToken>()).Returns(false);
+        roleRepo
+            .GetWithPermissionsAsync(sourceRoleId, Arg.Any<CancellationToken>())
+            .Returns(sourceRole);
+        roleRepo
+            .CodeExistsAsync(Arg.Any<string>(), tenantId, null, Arg.Any<CancellationToken>())
+            .Returns(false);
 
         Role? createdRole = null;
         var persistedPermissions = new List<RolePermission>();
@@ -282,7 +289,9 @@ public sealed class TenantSuperAdminAndRoleCloneRecordScopeTests
         currentUser.EffectiveTenantId.Returns(tenantId);
         currentUser.IsSystemProtectedAdmin.Returns(false);
         currentUser.IsSuperAdmin.Returns(false);
-        currentUser.Permissions.Returns(new[] { "roles.create", "crm.opportunities.read", "crm.leads.read" });
+        currentUser.Permissions.Returns(
+            new[] { "roles.create", "crm.opportunities.read", "crm.leads.read" }
+        );
         currentUser.HasPermissionForTenant("roles.create", tenantId).Returns(true);
         currentUser.HasPermission("crm.opportunities.read").Returns(true);
         currentUser.HasPermission("crm.leads.read").Returns(true);
@@ -301,7 +310,13 @@ public sealed class TenantSuperAdminAndRoleCloneRecordScopeTests
         var handler = new CloneRoleCommandHandler(roleRepo, currentUser, localizer);
 
         var result = await handler.Handle(
-            new CloneRoleCommand(sourceRoleId, "Cloned Manager", "مدير منسوخ", "Cloned desc", "وصف"),
+            new CloneRoleCommand(
+                sourceRoleId,
+                "Cloned Manager",
+                "مدير منسوخ",
+                "Cloned desc",
+                "وصف"
+            ),
             CancellationToken.None
         );
 

@@ -28,8 +28,10 @@ public class DsrExportCleanupJob(
 
     public async Task ExecuteAsync(CancellationToken ct = default)
     {
-        using var rlsScope =
-            rlsElevation?.Begin(RlsElevationReason.ComplianceDsr, "DsrExportCleanupJob.Execute")
+        using var rlsScope = rlsElevation?.Begin(
+            RlsElevationReason.ComplianceDsr,
+            "DsrExportCleanupJob.Execute"
+        )
             ?? RlsElevationScope.BeginAmbient(
                 RlsElevationReason.ComplianceDsr,
                 "DsrExportCleanupJob.Execute"

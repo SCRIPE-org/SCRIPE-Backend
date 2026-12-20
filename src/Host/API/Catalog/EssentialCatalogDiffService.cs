@@ -50,10 +50,16 @@ public sealed partial class EssentialCatalogDiffService
 
         var permDiff = await DiffPermissionsAsync(snapshot.Permissions, ct);
         var featureDiff = await DiffFeaturesAsync(snapshot.Features, ct);
-        var (editionDiff, editionFeatureDiff) = await DiffEditionsAndValuesAsync(snapshot.Editions, ct);
+        var (editionDiff, editionFeatureDiff) = await DiffEditionsAndValuesAsync(
+            snapshot.Editions,
+            ct
+        );
         var workspaceDiff = await DiffWorkspacesAsync(snapshot.Workspaces, ct);
         var menuDiff = await DiffMenuItemsAsync(snapshot.MenuItems, ct);
-        var (roleDiff, scripeHealth) = await DiffSystemRolesAndInternalAsync(snapshot.Permissions, ct);
+        var (roleDiff, scripeHealth) = await DiffSystemRolesAndInternalAsync(
+            snapshot.Permissions,
+            ct
+        );
 
         var domains = new List<CatalogDomainDiff>
         {
@@ -82,7 +88,10 @@ public sealed partial class EssentialCatalogDiffService
         CancellationToken ct
     )
     {
-        var dbPerms = await _identityDb.Permissions.IgnoreQueryFilters().AsNoTracking().ToListAsync(ct);
+        var dbPerms = await _identityDb
+            .Permissions.IgnoreQueryFilters()
+            .AsNoTracking()
+            .ToListAsync(ct);
         var dbByKey = new Dictionary<string, Permission>(StringComparer.OrdinalIgnoreCase);
         foreach (var p in dbPerms)
         {
@@ -100,7 +109,9 @@ public sealed partial class EssentialCatalogDiffService
                 var changes = DescribePermissionDiff(existing, item);
                 if (changes.Count > 0)
                 {
-                    modified.Add(new CatalogDriftEntry(item.Code, "modified", string.Join(", ", changes)));
+                    modified.Add(
+                        new CatalogDriftEntry(item.Code, "modified", string.Join(", ", changes))
+                    );
                 }
                 continue;
             }
@@ -143,13 +154,11 @@ public sealed partial class EssentialCatalogDiffService
                 && !activeCodes.Contains($"{p.Resource}.{p.Action}")
                 && !renameSources.Contains($"{p.Resource}.{p.Action}")
             )
-            .Select(p =>
-                new CatalogDriftEntry(
-                    $"{p.Resource}.{p.Action}",
-                    "orphaned",
-                    $"System permission absent from providers (Module={p.RequiredModule ?? "unknown"})"
-                )
-            )
+            .Select(p => new CatalogDriftEntry(
+                $"{p.Resource}.{p.Action}",
+                "orphaned",
+                $"System permission absent from providers (Module={p.RequiredModule ?? "unknown"})"
+            ))
             .ToList();
 
         return new CatalogDomainDiff(
@@ -172,8 +181,13 @@ public sealed partial class EssentialCatalogDiffService
         CancellationToken ct
     )
     {
-        var dbFeatures = await _entitlementsDb.Features.IgnoreQueryFilters().AsNoTracking().ToListAsync(ct);
-        var dbByKey = new Dictionary<string, Entitlements.Domain.Entities.Feature>(StringComparer.OrdinalIgnoreCase);
+        var dbFeatures = await _entitlementsDb
+            .Features.IgnoreQueryFilters()
+            .AsNoTracking()
+            .ToListAsync(ct);
+        var dbByKey = new Dictionary<string, Entitlements.Domain.Entities.Feature>(
+            StringComparer.OrdinalIgnoreCase
+        );
         foreach (var f in dbFeatures)
         {
             dbByKey.TryAdd(f.Name, f);
@@ -199,7 +213,9 @@ public sealed partial class EssentialCatalogDiffService
                 if (existing.DisplayNameEn != item.NameEn || existing.DisplayNameAr != item.NameAr)
                     diffs.Add("DisplayName");
                 if (diffs.Count > 0)
-                    modified.Add(new CatalogDriftEntry(item.Key, "modified", string.Join(", ", diffs)));
+                    modified.Add(
+                        new CatalogDriftEntry(item.Key, "modified", string.Join(", ", diffs))
+                    );
                 continue;
             }
 
@@ -207,16 +223,42 @@ public sealed partial class EssentialCatalogDiffService
                 dbByKey.TryGetValue(oldKey, out var oldF) && oldF.IsSystem
             );
             if (oldMatch is not null)
-                renamed.Add(new CatalogDriftEntry(item.Key, "renamed", $"Migrates '{oldMatch}' -> '{item.Key}'", oldMatch));
+                renamed.Add(
+                    new CatalogDriftEntry(
+                        item.Key,
+                        "renamed",
+                        $"Migrates '{oldMatch}' -> '{item.Key}'",
+                        oldMatch
+                    )
+                );
             else
-                missing.Add(new CatalogDriftEntry(item.Key, "missing", $"Type={item.ValueType}, Default={item.DefaultValue}"));
+                missing.Add(
+                    new CatalogDriftEntry(
+                        item.Key,
+                        "missing",
+                        $"Type={item.ValueType}, Default={item.DefaultValue}"
+                    )
+                );
         }
 
-        var activeKeys = codeFeatures.Select(f => f.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var renameSources = codeFeatures.SelectMany(f => f.RenamedFrom).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var activeKeys = codeFeatures
+            .Select(f => f.Key)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var renameSources = codeFeatures
+            .SelectMany(f => f.RenamedFrom)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
         var orphaned = dbFeatures
-            .Where(f => f.IsSystem && !f.IsDeleted && !activeKeys.Contains(f.Name) && !renameSources.Contains(f.Name))
-            .Select(f => new CatalogDriftEntry(f.Name, "orphaned", $"System feature absent from providers (Module={f.Module})"))
+            .Where(f =>
+                f.IsSystem
+                && !f.IsDeleted
+                && !activeKeys.Contains(f.Name)
+                && !renameSources.Contains(f.Name)
+            )
+            .Select(f => new CatalogDriftEntry(
+                f.Name,
+                "orphaned",
+                $"System feature absent from providers (Module={f.Module})"
+            ))
             .ToList();
 
         return new CatalogDomainDiff(
@@ -234,13 +276,16 @@ public sealed partial class EssentialCatalogDiffService
         );
     }
 
-    private async Task<(CatalogDomainDiff Editions, CatalogDomainDiff EditionFeatures)> DiffEditionsAndValuesAsync(
+    private async Task<(
+        CatalogDomainDiff Editions,
+        CatalogDomainDiff EditionFeatures
+    )> DiffEditionsAndValuesAsync(
         IReadOnlyList<CatalogEditionItem> codeEditions,
         CancellationToken ct
     )
     {
-        var dbEditions = await _entitlementsDb.Editions
-            .IgnoreQueryFilters()
+        var dbEditions = await _entitlementsDb
+            .Editions.IgnoreQueryFilters()
             .Include(e => e.Features)
                 .ThenInclude(ef => ef.Feature)
             .AsNoTracking()
@@ -260,32 +305,71 @@ public sealed partial class EssentialCatalogDiffService
         {
             if (!dbByName.TryGetValue(ed.Name, out var dbEd))
             {
-                edMissing.Add(new CatalogDriftEntry(ed.Name, "missing", $"System edition ({ed.Scope}, Tier={ed.TierLevel})"));
+                edMissing.Add(
+                    new CatalogDriftEntry(
+                        ed.Name,
+                        "missing",
+                        $"System edition ({ed.Scope}, Tier={ed.TierLevel})"
+                    )
+                );
                 foreach (var kv in ed.FeatureValues)
                 {
-                    efMissing.Add(new CatalogDriftEntry($"{ed.Name}:{kv.Key}", "missing", $"Expected={kv.Value}"));
+                    efMissing.Add(
+                        new CatalogDriftEntry(
+                            $"{ed.Name}:{kv.Key}",
+                            "missing",
+                            $"Expected={kv.Value}"
+                        )
+                    );
                 }
                 continue;
             }
 
-            if (dbEd.DisplayNameEn != ed.DisplayNameEn || dbEd.DisplayNameAr != ed.DisplayNameAr || dbEd.TierLevel != ed.TierLevel)
+            if (
+                dbEd.DisplayNameEn != ed.DisplayNameEn
+                || dbEd.DisplayNameAr != ed.DisplayNameAr
+                || dbEd.TierLevel != ed.TierLevel
+            )
             {
-                edModified.Add(new CatalogDriftEntry(ed.Name, "modified", "Edition display name or tier differs"));
+                edModified.Add(
+                    new CatalogDriftEntry(
+                        ed.Name,
+                        "modified",
+                        "Edition display name or tier differs"
+                    )
+                );
             }
 
-            var activeDbFeatures = dbEd.Features.Where(ef => !ef.IsDeleted && ef.Feature != null).ToList();
+            var activeDbFeatures = dbEd
+                .Features.Where(ef => !ef.IsDeleted && ef.Feature != null)
+                .ToList();
             totalActiveDbMatrix += activeDbFeatures.Count;
-            var efByKey = activeDbFeatures.ToDictionary(ef => ef.Feature.Name, StringComparer.OrdinalIgnoreCase);
+            var efByKey = activeDbFeatures.ToDictionary(
+                ef => ef.Feature.Name,
+                StringComparer.OrdinalIgnoreCase
+            );
 
             foreach (var (featKey, expectedVal) in ed.FeatureValues)
             {
                 if (!efByKey.TryGetValue(featKey, out var actualEf))
                 {
-                    efMissing.Add(new CatalogDriftEntry($"{ed.Name}:{featKey}", "missing", $"Expected={expectedVal}"));
+                    efMissing.Add(
+                        new CatalogDriftEntry(
+                            $"{ed.Name}:{featKey}",
+                            "missing",
+                            $"Expected={expectedVal}"
+                        )
+                    );
                 }
                 else if (!string.Equals(actualEf.Value, expectedVal, StringComparison.Ordinal))
                 {
-                    efModified.Add(new CatalogDriftEntry($"{ed.Name}:{featKey}", "modified", $"DB='{actualEf.Value}' -> Code='{expectedVal}'"));
+                    efModified.Add(
+                        new CatalogDriftEntry(
+                            $"{ed.Name}:{featKey}",
+                            "modified",
+                            $"DB='{actualEf.Value}' -> Code='{expectedVal}'"
+                        )
+                    );
                 }
             }
 
@@ -293,13 +377,43 @@ public sealed partial class EssentialCatalogDiffService
             {
                 if (!ed.FeatureValues.ContainsKey(actualEf.Feature.Name))
                 {
-                    efOrphaned.Add(new CatalogDriftEntry($"{ed.Name}:{actualEf.Feature.Name}", "orphaned", $"Orphaned value '{actualEf.Value}'"));
+                    efOrphaned.Add(
+                        new CatalogDriftEntry(
+                            $"{ed.Name}:{actualEf.Feature.Name}",
+                            "orphaned",
+                            $"Orphaned value '{actualEf.Value}'"
+                        )
+                    );
                 }
             }
         }
 
-        var edDiff = new CatalogDomainDiff("editions", codeEditions.Count, dbEditions.Count, edMissing.Count, edModified.Count, 0, 0, edMissing, edModified, [], []);
-        var efDiff = new CatalogDomainDiff("edition_features", totalExpectedMatrix, totalActiveDbMatrix, efMissing.Count, efModified.Count, 0, efOrphaned.Count, efMissing, efModified, [], efOrphaned);
+        var edDiff = new CatalogDomainDiff(
+            "editions",
+            codeEditions.Count,
+            dbEditions.Count,
+            edMissing.Count,
+            edModified.Count,
+            0,
+            0,
+            edMissing,
+            edModified,
+            [],
+            []
+        );
+        var efDiff = new CatalogDomainDiff(
+            "edition_features",
+            totalExpectedMatrix,
+            totalActiveDbMatrix,
+            efMissing.Count,
+            efModified.Count,
+            0,
+            efOrphaned.Count,
+            efMissing,
+            efModified,
+            [],
+            efOrphaned
+        );
         return (edDiff, efDiff);
     }
 }

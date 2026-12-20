@@ -83,14 +83,15 @@ public sealed class RequestLoggingMiddlewareAuditScopeTests
 
         await middleware.InvokeAsync(httpContext, requestScopedAudit);
 
-        var completedTask = await Task.WhenAny(capturedLogTcs.Task, Task.Delay(TimeSpan.FromSeconds(5)));
+        var completedTask = await Task.WhenAny(
+            capturedLogTcs.Task,
+            Task.Delay(TimeSpan.FromSeconds(5))
+        );
         completedTask.Should().Be(capturedLogTcs.Task);
 
         var persisted = await capturedLogTcs.Task;
         persisted.TenantId.Should().Be(switchedTenantId);
         persisted.UserId.Should().Be(actorId);
-        await requestScopedAudit
-            .DidNotReceiveWithAnyArgs()
-            .WriteLogAsync(default!, default);
+        await requestScopedAudit.DidNotReceiveWithAnyArgs().WriteLogAsync(default!, default);
     }
 }

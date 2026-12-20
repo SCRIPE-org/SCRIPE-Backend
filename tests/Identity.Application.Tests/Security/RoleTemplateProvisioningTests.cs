@@ -22,17 +22,84 @@ public sealed class RoleTemplateProvisioningTests
 {
     private static List<Permission> BuildSampleCrmCatalog() =>
         [
-            new Permission { Id = Guid.NewGuid(), Resource = "workspaces.crm.access", Action = "view", Category = "CRM" },
-            new Permission { Id = Guid.NewGuid(), Resource = "crm.leads", Action = "read", Category = "CRM" },
-            new Permission { Id = Guid.NewGuid(), Resource = "crm.leads", Action = "update", Category = "CRM" },
-            new Permission { Id = Guid.NewGuid(), Resource = "crm.opportunities", Action = "read", Category = "CRM" },
-            new Permission { Id = Guid.NewGuid(), Resource = "crm.opportunities", Action = "update", Category = "CRM" },
-            new Permission { Id = Guid.NewGuid(), Resource = "crm.accounts", Action = "read", Category = "CRM" },
-            new Permission { Id = Guid.NewGuid(), Resource = "crm.records", Action = "assign", Category = "CRM" },
-            new Permission { Id = Guid.NewGuid(), Resource = "crm.approvals", Action = "decide", Category = "CRM" },
-            new Permission { Id = Guid.NewGuid(), Resource = "crm.settings", Action = "manage", Category = "CRM" },
-            new Permission { Id = Guid.NewGuid(), Resource = "crm.pipelines", Action = "restricted.override", Category = "CRM" },
-            new Permission { Id = Guid.NewGuid(), Resource = "crm.internal", Action = "platform_debug", Category = "CRM", PlatformOnly = true },
+            new Permission
+            {
+                Id = Guid.NewGuid(),
+                Resource = "workspaces.crm.access",
+                Action = "view",
+                Category = "CRM",
+            },
+            new Permission
+            {
+                Id = Guid.NewGuid(),
+                Resource = "crm.leads",
+                Action = "read",
+                Category = "CRM",
+            },
+            new Permission
+            {
+                Id = Guid.NewGuid(),
+                Resource = "crm.leads",
+                Action = "update",
+                Category = "CRM",
+            },
+            new Permission
+            {
+                Id = Guid.NewGuid(),
+                Resource = "crm.opportunities",
+                Action = "read",
+                Category = "CRM",
+            },
+            new Permission
+            {
+                Id = Guid.NewGuid(),
+                Resource = "crm.opportunities",
+                Action = "update",
+                Category = "CRM",
+            },
+            new Permission
+            {
+                Id = Guid.NewGuid(),
+                Resource = "crm.accounts",
+                Action = "read",
+                Category = "CRM",
+            },
+            new Permission
+            {
+                Id = Guid.NewGuid(),
+                Resource = "crm.records",
+                Action = "assign",
+                Category = "CRM",
+            },
+            new Permission
+            {
+                Id = Guid.NewGuid(),
+                Resource = "crm.approvals",
+                Action = "decide",
+                Category = "CRM",
+            },
+            new Permission
+            {
+                Id = Guid.NewGuid(),
+                Resource = "crm.settings",
+                Action = "manage",
+                Category = "CRM",
+            },
+            new Permission
+            {
+                Id = Guid.NewGuid(),
+                Resource = "crm.pipelines",
+                Action = "restricted.override",
+                Category = "CRM",
+            },
+            new Permission
+            {
+                Id = Guid.NewGuid(),
+                Resource = "crm.internal",
+                Action = "platform_debug",
+                Category = "CRM",
+                PlatformOnly = true,
+            },
         ];
 
     private static IIdEncryptionService BuildEncryptor()
@@ -43,7 +110,10 @@ public sealed class RoleTemplateProvisioningTests
             .Returns(ci =>
             {
                 var raw = ci.Arg<string>();
-                if (raw.StartsWith("enc_", StringComparison.Ordinal) && Guid.TryParse(raw[4..], out var g))
+                if (
+                    raw.StartsWith("enc_", StringComparison.Ordinal)
+                    && Guid.TryParse(raw[4..], out var g)
+                )
                     return g;
                 return null;
             });
@@ -82,7 +152,10 @@ public sealed class RoleTemplateProvisioningTests
             currentUser,
             featureChecker
         );
-        var disabledRes = await handler.Handle(new GetRoleTemplatesQuery("CRM"), CancellationToken.None);
+        var disabledRes = await handler.Handle(
+            new GetRoleTemplatesQuery("CRM"),
+            CancellationToken.None
+        );
         disabledRes.IsSuccess.Should().BeTrue();
         disabledRes.Value.Should().BeEmpty();
 
@@ -91,7 +164,10 @@ public sealed class RoleTemplateProvisioningTests
             .IsEnabledAsync(tenantId, "CRM.Enabled", Arg.Any<CancellationToken>())
             .Returns(true);
 
-        var enabledRes = await handler.Handle(new GetRoleTemplatesQuery("CRM"), CancellationToken.None);
+        var enabledRes = await handler.Handle(
+            new GetRoleTemplatesQuery("CRM"),
+            CancellationToken.None
+        );
         enabledRes.IsSuccess.Should().BeTrue();
         enabledRes.Value.Should().HaveCount(5);
         enabledRes.Value.Select(t => t.Key).Should().Contain("crm_sales_rep_private");
@@ -181,8 +257,8 @@ public sealed class RoleTemplateProvisioningTests
         var oppReadEncId = enc.Encrypt(
             catalog.Single(p => p.Resource == "crm.opportunities" && p.Action == "read").Id
         );
-        capturedCreate.Permissions!
-            .Single(a => a.PermissionId == oppReadEncId)
+        capturedCreate
+            .Permissions!.Single(a => a.PermissionId == oppReadEncId)
             .RecordScope.Should()
             .Be(RecordScopeNames.Team);
 
@@ -190,8 +266,8 @@ public sealed class RoleTemplateProvisioningTests
         var leadsReadEncId = enc.Encrypt(
             catalog.Single(p => p.Resource == "crm.leads" && p.Action == "read").Id
         );
-        capturedCreate.Permissions!
-            .Single(a => a.PermissionId == leadsReadEncId)
+        capturedCreate
+            .Permissions!.Single(a => a.PermissionId == leadsReadEncId)
             .RecordScope.Should()
             .Be(RecordScopeNames.TenantAll);
     }

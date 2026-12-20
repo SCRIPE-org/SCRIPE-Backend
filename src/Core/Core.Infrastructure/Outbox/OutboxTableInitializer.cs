@@ -151,8 +151,8 @@ public class OutboxTableInitializer : IHostedService
         var moduleName = db.ResolvedModuleName;
         var effectiveOptions = _databaseOptions ?? db.ResolvedDatabaseOptions;
         var migrationConnStr = effectiveOptions.GetMigrationConnectionString(moduleName);
-        var runtimeConnStr =
-            db.Database.GetConnectionString() ?? effectiveOptions.GetConnectionString(moduleName);
+        var runtimeConnStr = db.Database.GetConnectionString()
+            ?? effectiveOptions.GetConnectionString(moduleName);
 
         if (
             !string.IsNullOrWhiteSpace(migrationConnStr)

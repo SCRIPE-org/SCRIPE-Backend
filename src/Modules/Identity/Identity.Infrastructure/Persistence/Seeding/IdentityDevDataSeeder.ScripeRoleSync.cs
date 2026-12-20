@@ -106,7 +106,11 @@ public partial class IdentityDevDataSeeder
         foreach (var spec in specs)
         {
             var role = rolesByCode[spec.Code];
-            var desiredByPermId = BuildDesiredPermissionsById(spec.Code, spec.Permissions, permByCode);
+            var desiredByPermId = BuildDesiredPermissionsById(
+                spec.Code,
+                spec.Permissions,
+                permByCode
+            );
 
             syncedPermCount += await SyncSingleScripeRolePermissionsAsync(
                 context,
@@ -208,7 +212,10 @@ public partial class IdentityDevDataSeeder
         return changed;
     }
 
-    private static Dictionary<Guid, (string Scope, string FlsJson, string? RecordScope)> BuildDesiredPermissionsById(
+    private static Dictionary<
+        Guid,
+        (string Scope, string FlsJson, string? RecordScope)
+    > BuildDesiredPermissionsById(
         string roleCode,
         IReadOnlyDictionary<string, (string Scope, string FlsJson)> specPermissions,
         IReadOnlyDictionary<string, Guid> permByCode
@@ -237,7 +244,9 @@ public partial class IdentityDevDataSeeder
             return null;
         }
 
-        if (permissionCode.Equals("crm.leads.triage_unassigned", StringComparison.OrdinalIgnoreCase))
+        if (
+            permissionCode.Equals("crm.leads.triage_unassigned", StringComparison.OrdinalIgnoreCase)
+        )
         {
             return roleCode.Equals("T_SCRIPE_CRM_MANAGER", StringComparison.OrdinalIgnoreCase)
                 ? "tenant_all"
@@ -250,17 +259,20 @@ public partial class IdentityDevDataSeeder
             "T_SCRIPE_EXEC_LEAD" => "tenant_all",
             "T_SCRIPE_AUDITOR" => "tenant_all",
             "T_SCRIPE_FIN_CTRL" => "tenant_all",
-            "T_SCRIPE_CRM_SALES_REP" =>
-                permissionCode.StartsWith("crm.accounts.", StringComparison.OrdinalIgnoreCase)
-                || permissionCode.StartsWith("crm.contacts.", StringComparison.OrdinalIgnoreCase)
-                || permissionCode.StartsWith("crm.activities.", StringComparison.OrdinalIgnoreCase)
-                    ? "team"
-                    : "own",
-            "T_SCRIPE_CRM_SDR" =>
-                permissionCode.StartsWith("crm.accounts.", StringComparison.OrdinalIgnoreCase)
-                || permissionCode.StartsWith("crm.contacts.", StringComparison.OrdinalIgnoreCase)
-                    ? "team"
-                    : "own",
+            "T_SCRIPE_CRM_SALES_REP" => permissionCode.StartsWith(
+                "crm.accounts.",
+                StringComparison.OrdinalIgnoreCase
+            )
+            || permissionCode.StartsWith("crm.contacts.", StringComparison.OrdinalIgnoreCase)
+            || permissionCode.StartsWith("crm.activities.", StringComparison.OrdinalIgnoreCase)
+                ? "team"
+                : "own",
+            "T_SCRIPE_CRM_SDR" => permissionCode.StartsWith(
+                "crm.accounts.",
+                StringComparison.OrdinalIgnoreCase
+            ) || permissionCode.StartsWith("crm.contacts.", StringComparison.OrdinalIgnoreCase)
+                ? "team"
+                : "own",
             _ => string.Equals(scopeOverride, "own", StringComparison.OrdinalIgnoreCase)
                 ? "own"
                 : "tenant_all",

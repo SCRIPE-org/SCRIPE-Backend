@@ -288,7 +288,10 @@ public sealed record OrgConstraintSet(
         return intersection;
     }
 
-    internal static bool IsDimensionSuperset(IReadOnlySet<Guid>? wider, IReadOnlySet<Guid>? narrower)
+    internal static bool IsDimensionSuperset(
+        IReadOnlySet<Guid>? wider,
+        IReadOnlySet<Guid>? narrower
+    )
     {
         if (wider is null)
             return true;

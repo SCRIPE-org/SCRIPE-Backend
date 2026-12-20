@@ -1,7 +1,7 @@
-using Identity.Application.Abstractions;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using Core.Application.Idempotency;
+using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
 
 namespace Identity.Application.Commands.Auth;
@@ -23,8 +23,12 @@ public sealed record VerifyMagicLinkLoginCommand(
     string? IpAddress = null,
     bool StaySignedIn = false,
     bool IsPlatformAdmin = false
-) : ICommand<TokenResponse>, IInvalidatesCache, IIdempotentCommand, IContainsSecretsInResponse,
-    IPreAuthRlsRequest
+)
+    : ICommand<TokenResponse>,
+        IInvalidatesCache,
+        IIdempotentCommand,
+        IContainsSecretsInResponse,
+        IPreAuthRlsRequest
 {
     /// <summary>Gets the idempotency key for this request.</summary>
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();

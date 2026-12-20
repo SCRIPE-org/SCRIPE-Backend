@@ -38,19 +38,13 @@ public interface IFacilityRepository : IRepository<Facility, Guid>
     Task<int> CountForTenantAsync(CancellationToken ct = default);
 
     /// <summary>Used to block deletion while the facility still owns non-deleted schedulable resources.</summary>
-    Task<bool> HasActiveSchedulableResourcesAsync(
-        Guid facilityId,
-        CancellationToken ct = default
-    );
+    Task<bool> HasActiveSchedulableResourcesAsync(Guid facilityId, CancellationToken ct = default);
 
     /// <summary>
     /// Marks the facility's now-orphaned resource profiles deleted in the caller's unit of work.
     /// Historical soft-deleted resources and reservations remain intact.
     /// </summary>
-    Task ArchiveOrphanedResourceProfilesAsync(
-        Guid facilityId,
-        CancellationToken ct = default
-    );
+    Task ArchiveOrphanedResourceProfilesAsync(Guid facilityId, CancellationToken ct = default);
 
     /// <summary>Returns site and facility scope target tuples for authorization indexing within a tenant.</summary>
     Task<IReadOnlyList<(Guid SiteId, Guid FacilityId, Guid ResourceId)>> GetAllTargetsAsync(

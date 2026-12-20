@@ -250,7 +250,12 @@ public class ConsentSnapshotRepository(ComplianceDbContext context)
             .Set<ConsentPurpose>()
             .AsNoTracking()
             .Where(p => purposeIds.Contains(p.Id))
-            .Select(p => new { p.Id, p.Key, p.Name })
+            .Select(p => new
+            {
+                p.Id,
+                p.Key,
+                p.Name,
+            })
             .ToDictionaryAsync(p => p.Id, ct);
 
         return buckets

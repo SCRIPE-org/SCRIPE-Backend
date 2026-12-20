@@ -26,8 +26,7 @@ public sealed class WaiveCommissionInvoiceRlsAuthorizationTests
         Substitute.For<ICommissionLedgerRepository>();
     private readonly IEntitlementsUnitOfWork _unitOfWork =
         Substitute.For<IEntitlementsUnitOfWork>();
-    private readonly IIdEncryptionService _idEncryption =
-        Substitute.For<IIdEncryptionService>();
+    private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
 
     [Fact]
     public async Task Handle_ShouldReturnForbiddenWithoutElevation_WhenCallerLacksPermission()
@@ -121,9 +120,7 @@ public sealed class WaiveCommissionInvoiceRlsAuthorizationTests
 
         var elevation = Substitute.For<IRlsElevationScope>();
         var handle = Substitute.For<IDisposable>();
-        elevation
-            .Begin(RlsElevationReason.PlatformCrossTenant, Arg.Any<string>())
-            .Returns(handle);
+        elevation.Begin(RlsElevationReason.PlatformCrossTenant, Arg.Any<string>()).Returns(handle);
 
         var handler = new WaiveCommissionInvoiceCommandHandler(
             _invoiceRepo,
@@ -142,7 +139,10 @@ public sealed class WaiveCommissionInvoiceRlsAuthorizationTests
         result.IsSuccess.Should().BeTrue();
         elevation
             .Received(1)
-            .Begin(RlsElevationReason.PlatformCrossTenant, "WaiveCommissionInvoiceCommandHandler.Handle");
+            .Begin(
+                RlsElevationReason.PlatformCrossTenant,
+                "WaiveCommissionInvoiceCommandHandler.Handle"
+            );
         handle.Received(1).Dispose();
     }
 }

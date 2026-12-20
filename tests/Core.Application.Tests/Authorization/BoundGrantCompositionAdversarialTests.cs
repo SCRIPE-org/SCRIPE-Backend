@@ -730,7 +730,12 @@ public sealed class BoundGrantCompositionAdversarialTests
         _evaluator
             .MatchesRecord(
                 effective,
-                new RecordEvaluationContext(_tenantA, _callerId, BranchId: branchA, DepartmentId: deptX)
+                new RecordEvaluationContext(
+                    _tenantA,
+                    _callerId,
+                    BranchId: branchA,
+                    DepartmentId: deptX
+                )
             )
             .Should()
             .BeTrue();
@@ -738,7 +743,12 @@ public sealed class BoundGrantCompositionAdversarialTests
         _evaluator
             .MatchesRecord(
                 effective,
-                new RecordEvaluationContext(_tenantA, _callerId, BranchId: branchA, DepartmentId: deptY)
+                new RecordEvaluationContext(
+                    _tenantA,
+                    _callerId,
+                    BranchId: branchA,
+                    DepartmentId: deptY
+                )
             )
             .Should()
             .BeFalse();
@@ -746,7 +756,12 @@ public sealed class BoundGrantCompositionAdversarialTests
         _evaluator
             .MatchesRecord(
                 effective,
-                new RecordEvaluationContext(_tenantA, _callerId, BranchId: branchB, DepartmentId: deptX)
+                new RecordEvaluationContext(
+                    _tenantA,
+                    _callerId,
+                    BranchId: branchB,
+                    DepartmentId: deptX
+                )
             )
             .Should()
             .BeFalse();
@@ -771,7 +786,10 @@ public sealed class BoundGrantCompositionAdversarialTests
         var effective = _evaluator.Evaluate(grants, "crm.leads.read", _tenantA, utcNow: _utcNow);
 
         _evaluator
-            .MatchesRecord(effective, new RecordEvaluationContext(_tenantA, _callerId, OwnerUserId: null))
+            .MatchesRecord(
+                effective,
+                new RecordEvaluationContext(_tenantA, _callerId, OwnerUserId: null)
+            )
             .Should()
             .BeTrue();
 
@@ -800,7 +818,12 @@ public sealed class BoundGrantCompositionAdversarialTests
             ),
         };
 
-        var effective = _evaluator.Evaluate(noneGrants, "crm.leads.read", _tenantA, utcNow: _utcNow);
+        var effective = _evaluator.Evaluate(
+            noneGrants,
+            "crm.leads.read",
+            _tenantA,
+            utcNow: _utcNow
+        );
         effective.HasAnyGrant.Should().BeFalse();
 
         _evaluator

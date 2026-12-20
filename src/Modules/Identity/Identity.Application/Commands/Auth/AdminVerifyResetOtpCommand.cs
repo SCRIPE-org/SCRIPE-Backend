@@ -1,8 +1,8 @@
-using Identity.Application.Abstractions;
 using AstraFlow.Mediator;
 using Core.Application.Caching;
 using Core.Application.Common;
 using Core.Application.Idempotency;
+using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
 
 namespace Identity.Application.Commands.Auth;
@@ -15,7 +15,7 @@ public sealed record AdminVerifyResetOtpCommand(string Email, string Code, strin
         IInvalidatesCache,
         IIdempotentCommand,
         IContainsSecretsInResponse,
-    IPreAuthRlsRequest
+        IPreAuthRlsRequest
 {
     /// <summary>Gets the idempotency key for this request.</summary>
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();

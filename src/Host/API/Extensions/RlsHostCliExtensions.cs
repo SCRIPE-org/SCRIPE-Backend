@@ -56,7 +56,8 @@ public static class RlsHostCliExtensions
             || IsProductionEnvironment(app.Environment.EnvironmentName)
             || IsProductionEnvironment(environmentName);
         var effectiveEnvironmentName =
-            app.Environment.IsProduction() || IsProductionEnvironment(app.Environment.EnvironmentName)
+            app.Environment.IsProduction()
+            || IsProductionEnvironment(app.Environment.EnvironmentName)
                 ? app.Environment.EnvironmentName
                 : environmentName;
 
@@ -115,7 +116,10 @@ public static class RlsHostCliExtensions
                 }
 
                 var dbOpts = app.Services.GetRequiredService<IOptions<DatabaseOptions>>().Value;
-                var effectiveMode = ParseModeOrDefault(modeArg, dbOpts.RowLevelSecurity.EnforcementMode);
+                var effectiveMode = ParseModeOrDefault(
+                    modeArg,
+                    dbOpts.RowLevelSecurity.EnforcementMode
+                );
 
                 var provisioner = app.Services.GetRequiredService<IRlsPolicyProvisioner>();
                 var result = await provisioner.ApplyAsync(
@@ -170,11 +174,9 @@ public static class RlsHostCliExtensions
 
                 var appRole = GetArgValue(args, "--app-role") ?? "scripe_app";
                 var migratorRole = GetArgValue(args, "--migrator-role") ?? "scripe_migrator";
-                var appPwd =
-                    GetArgValue(args, "--app-password")
+                var appPwd = GetArgValue(args, "--app-password")
                     ?? Environment.GetEnvironmentVariable("SCRIPE_DEV_APP_DB_PASSWORD");
-                var migratorPwd =
-                    GetArgValue(args, "--migrator-password")
+                var migratorPwd = GetArgValue(args, "--migrator-password")
                     ?? Environment.GetEnvironmentVariable("SCRIPE_DEV_MIGRATOR_DB_PASSWORD");
 
                 var provisioner = app.Services.GetRequiredService<IRlsPolicyProvisioner>();
@@ -208,13 +210,10 @@ public static class RlsHostCliExtensions
                 var errorPayload = new
                 {
                     ok = false,
-                    command = isVerify
-                        ? "db rls verify"
-                        : isStatus
-                            ? "db rls status"
-                            : isApply
-                                ? "db rls apply"
-                                : "db rls setup-dev-role",
+                    command = isVerify ? "db rls verify"
+                    : isStatus ? "db rls status"
+                    : isApply ? "db rls apply"
+                    : "db rls setup-dev-role",
                     environment = effectiveEnvironmentName,
                     errors = new[] { ex.Message },
                 };
@@ -298,7 +297,7 @@ public static class RlsHostCliExtensions
         foreach (var mod in report.Modules)
         {
             Console.WriteLine(
-                $"  [{mod.Status.ToUpperInvariant(),-11}] {mod.Module,-20} schema={mod.Schema,-18} protected={mod.ProtectedTables}/{mod.TotalTables} forced={mod.ForcedTables}"
+                $"  [{mod.Status.ToUpperInvariant(), -11}] {mod.Module, -20} schema={mod.Schema, -18} protected={mod.ProtectedTables}/{mod.TotalTables} forced={mod.ForcedTables}"
             );
             foreach (var missing in mod.MissingPolicies)
             {
@@ -325,7 +324,7 @@ public static class RlsHostCliExtensions
         foreach (var mod in result.Modules)
         {
             Console.WriteLine(
-                $"  [{(mod.Succeeded ? "OK" : "FAIL"),-4}] {mod.ModuleName,-20} schema={mod.Schema,-18} protected={mod.ProtectedTables}/{mod.TotalTables} statements={mod.StatementCount}"
+                $"  [{(mod.Succeeded ? "OK" : "FAIL"), -4}] {mod.ModuleName, -20} schema={mod.Schema, -18} protected={mod.ProtectedTables}/{mod.TotalTables} statements={mod.StatementCount}"
             );
             if (!string.IsNullOrWhiteSpace(mod.Error))
             {
@@ -348,7 +347,9 @@ public static class RlsHostCliExtensions
                 Console.WriteLine($"-- ═══ MODULE: {mod.ModuleName} ({mod.Schema}) ═══");
                 foreach (var stmt in mod.Statements)
                 {
-                    Console.WriteLine($"-- [{stmt.Category}] {stmt.TargetObject}: {stmt.Description}");
+                    Console.WriteLine(
+                        $"-- [{stmt.Category}] {stmt.TargetObject}: {stmt.Description}"
+                    );
                     Console.WriteLine(stmt.Sql);
                 }
             }

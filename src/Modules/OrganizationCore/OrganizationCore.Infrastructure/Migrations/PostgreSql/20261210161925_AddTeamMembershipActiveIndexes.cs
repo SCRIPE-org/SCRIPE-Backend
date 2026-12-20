@@ -14,13 +14,15 @@ namespace OrganizationCore.Infrastructure.Migrations.PostgreSql
                 name: "IX_ORG_TM_TEN_ADM_ACT",
                 schema: "organizationcore",
                 table: "team_memberships",
-                columns: new[] { "tenant_id", "admin_id", "is_active" });
+                columns: new[] { "tenant_id", "admin_id", "is_active" }
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_ORG_TM_TEN_TM_ACT",
                 schema: "organizationcore",
                 table: "team_memberships",
-                columns: new[] { "tenant_id", "team_id", "is_active" });
+                columns: new[] { "tenant_id", "team_id", "is_active" }
+            );
         }
 
         /// <inheritdoc />
@@ -29,12 +31,14 @@ namespace OrganizationCore.Infrastructure.Migrations.PostgreSql
             migrationBuilder.DropIndex(
                 name: "IX_ORG_TM_TEN_ADM_ACT",
                 schema: "organizationcore",
-                table: "team_memberships");
+                table: "team_memberships"
+            );
 
             migrationBuilder.DropIndex(
                 name: "IX_ORG_TM_TEN_TM_ACT",
                 schema: "organizationcore",
-                table: "team_memberships");
+                table: "team_memberships"
+            );
         }
     }
 }

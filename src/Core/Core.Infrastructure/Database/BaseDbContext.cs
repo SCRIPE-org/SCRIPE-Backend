@@ -486,7 +486,10 @@ public abstract class BaseDbContext : DbContext
             Database.IsRelational()
             && !string.IsNullOrWhiteSpace(migrationConnStr)
             && !string.Equals(migrationConnStr, runtimeConnStr, StringComparison.Ordinal)
-            && !(Database.ProviderName?.Contains("Sqlite", StringComparison.OrdinalIgnoreCase) == true)
+            && !(
+                Database.ProviderName?.Contains("Sqlite", StringComparison.OrdinalIgnoreCase)
+                == true
+            )
         )
         {
             await using var conn =
@@ -516,8 +519,14 @@ public abstract class BaseDbContext : DbContext
                 msg.Contains("42501", StringComparison.OrdinalIgnoreCase)
                 || msg.Contains("permission denied", StringComparison.OrdinalIgnoreCase)
                 || msg.Contains("ORA-01031", StringComparison.OrdinalIgnoreCase)
-                || msg.Contains("CREATE SCHEMA permission denied", StringComparison.OrdinalIgnoreCase)
-                || msg.Contains("CREATE TABLE permission denied", StringComparison.OrdinalIgnoreCase)
+                || msg.Contains(
+                    "CREATE SCHEMA permission denied",
+                    StringComparison.OrdinalIgnoreCase
+                )
+                || msg.Contains(
+                    "CREATE TABLE permission denied",
+                    StringComparison.OrdinalIgnoreCase
+                )
             )
             {
                 return true;

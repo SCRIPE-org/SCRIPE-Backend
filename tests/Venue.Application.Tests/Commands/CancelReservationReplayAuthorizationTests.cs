@@ -80,7 +80,8 @@ public sealed class CancelReservationReplayAuthorizationTests
             Substitute.For<IBookingHoldRepository>(),
             Substitute.For<IQuotaCounterService>(),
             ids,
-            Substitute.For<IVenueUnitOfWork>()
+            Substitute
+                .For<IVenueUnitOfWork>()
                 .ConfigureExecuteInTransaction<Result<ReservationLifecycleActionResult>>(),
             localizer,
             currentUser,
@@ -190,7 +191,8 @@ public sealed class CancelReservationReplayAuthorizationTests
             Substitute.For<IBookingHoldRepository>(),
             Substitute.For<IQuotaCounterService>(),
             ids,
-            Substitute.For<IVenueUnitOfWork>()
+            Substitute
+                .For<IVenueUnitOfWork>()
                 .ConfigureExecuteInTransaction<Result<ReservationLifecycleActionResult>>(),
             localizer,
             currentUser,

@@ -24,8 +24,8 @@ public sealed partial class IssueCustomerInvoiceCommandHandler
     )
     {
         var normalizedKey = FinanceHandlerSupport.NormalizeOptional(request.IdempotencyKey, 120);
-        var effectiveSourceReference =
-            normalizedKey ?? FinanceHandlerSupport.NormalizeOptional(request.SourceReference, 200);
+        var effectiveSourceReference = normalizedKey
+            ?? FinanceHandlerSupport.NormalizeOptional(request.SourceReference, 200);
 
         if (normalizedKey is not null)
         {

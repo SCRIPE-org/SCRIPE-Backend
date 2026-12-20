@@ -54,16 +54,15 @@ public sealed class BoundGrantEvaluator : IBoundGrantEvaluator
                 continue;
             }
 
-            if (!string.Equals(raw.ActionCode, normalizedAction, StringComparison.OrdinalIgnoreCase))
+            if (
+                !string.Equals(raw.ActionCode, normalizedAction, StringComparison.OrdinalIgnoreCase)
+            )
             {
                 continue;
             }
 
             // Expiry enforcement (fail closed on expired grants or delegations).
-            if (
-                raw.Provenance.ExpiresAtUtc is DateTime expiresAt
-                && expiresAt <= now
-            )
+            if (raw.Provenance.ExpiresAtUtc is DateTime expiresAt && expiresAt <= now)
             {
                 continue;
             }
@@ -175,10 +174,7 @@ public sealed class BoundGrantEvaluator : IBoundGrantEvaluator
         // The caller must hold either explicit resource membership OR an audited restricted-override grant.
         if (record.IsRestrictedResource && !record.HasExplicitResourceAccess)
         {
-            if (
-                !record.HasAuditedRestrictedOverride
-                || !grantSet.HasRestrictedResourceOverride
-            )
+            if (!record.HasAuditedRestrictedOverride || !grantSet.HasRestrictedResourceOverride)
             {
                 return false;
             }
@@ -369,10 +365,7 @@ public sealed class BoundGrantEvaluator : IBoundGrantEvaluator
     /// When <paramref name="ceiling"/> is incomparable with <paramref name="scope"/> (e.g., Team vs Branch),
     /// fails closed to <see cref="RecordScopeKind.Own"/> unless <paramref name="ceiling"/> is <see cref="RecordScopeKind.None"/>.
     /// </summary>
-    private static RecordScopeKind ClampRecordScope(
-        RecordScopeKind scope,
-        RecordScopeKind ceiling
-    )
+    private static RecordScopeKind ClampRecordScope(RecordScopeKind scope, RecordScopeKind ceiling)
     {
         if (ceiling == RecordScopeKind.None || scope == RecordScopeKind.None)
         {
@@ -467,8 +460,5 @@ public sealed class BoundGrantEvaluator : IBoundGrantEvaluator
         ScopeDominates(wider.RecordScope, narrower.RecordScope)
         && wider.OrgConstraints.IsSupersetOf(narrower.OrgConstraints)
         && wider.ResourceConstraints.IsSupersetOf(narrower.ResourceConstraints)
-        && (
-            wider.AllowsRestrictedResourceOverride
-            || !narrower.AllowsRestrictedResourceOverride
-        );
+        && (wider.AllowsRestrictedResourceOverride || !narrower.AllowsRestrictedResourceOverride);
 }

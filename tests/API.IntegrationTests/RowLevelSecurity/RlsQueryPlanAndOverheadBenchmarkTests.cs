@@ -141,22 +141,25 @@ public sealed class RlsQueryPlanAndOverheadBenchmarkTests
             var rlsExecMs = efRoot.GetProperty("Execution Time").GetDouble();
             var planningMs = efRoot.GetProperty("Planning Time").GetDouble();
             var efPlan = efRoot.GetProperty("Plan");
-            var actualRows = Convert.ToInt64(Math.Round(efPlan.GetProperty("Actual Rows").GetDouble()));
+            var actualRows = Convert.ToInt64(
+                Math.Round(efPlan.GetProperty("Actual Rows").GetDouble())
+            );
 
             var nodeTypes = new List<string>();
             var relationScans = new List<(string NodeType, string Relation)>();
             var subplanNames = new List<string>();
             CollectPlanNodes(efPlan, nodeTypes, relationScans, subplanNames);
 
-            var usesIndexAccess = relationScans.Any(s =>
-                s.Relation == "crm_leads"
-                && (
-                    s.NodeType == "Index Scan"
-                    || s.NodeType == "Index Only Scan"
-                    || s.NodeType == "Bitmap Index Scan"
-                    || s.NodeType == "Bitmap Heap Scan"
+            var usesIndexAccess =
+                relationScans.Any(s =>
+                    s.Relation == "crm_leads"
+                    && (
+                        s.NodeType == "Index Scan"
+                        || s.NodeType == "Index Only Scan"
+                        || s.NodeType == "Bitmap Index Scan"
+                        || s.NodeType == "Bitmap Heap Scan"
+                    )
                 )
-            )
                 || nodeTypes.Any(n =>
                     n is "Index Scan" or "Index Only Scan" or "Bitmap Index Scan"
                 );
@@ -177,7 +180,9 @@ public sealed class RlsQueryPlanAndOverheadBenchmarkTests
             var rawRoot = rawDoc.RootElement[0];
             var rawRlsExecMs = rawRoot.GetProperty("Execution Time").GetDouble();
             var rawPlan = rawRoot.GetProperty("Plan");
-            var rawActualRows = Convert.ToInt64(Math.Round(rawPlan.GetProperty("Actual Rows").GetDouble()));
+            var rawActualRows = Convert.ToInt64(
+                Math.Round(rawPlan.GetProperty("Actual Rows").GetDouble())
+            );
             var rawNodeTypes = new List<string>();
             var rawRelationScans = new List<(string NodeType, string Relation)>();
             var rawSubplanNames = new List<string>();
@@ -205,7 +210,10 @@ public sealed class RlsQueryPlanAndOverheadBenchmarkTests
             );
             Assert.Empty(perRowSubPlans);
             Assert.Empty(rawPerRowSubPlans);
-            Assert.True(initPlans.Count > 0, "Expected scalar-subselect InitPlans for core.rls_*() helpers.");
+            Assert.True(
+                initPlans.Count > 0,
+                "Expected scalar-subselect InitPlans for core.rls_*() helpers."
+            );
         }
         finally
         {
@@ -244,7 +252,10 @@ public sealed class RlsQueryPlanAndOverheadBenchmarkTests
             }
         }
 
-        if (node.TryGetProperty("Plans", out var children) && children.ValueKind == JsonValueKind.Array)
+        if (
+            node.TryGetProperty("Plans", out var children)
+            && children.ValueKind == JsonValueKind.Array
+        )
         {
             foreach (var child in children.EnumerateArray())
             {

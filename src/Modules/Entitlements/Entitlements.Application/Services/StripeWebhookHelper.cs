@@ -428,7 +428,9 @@ public sealed class StripeWebhookHelper : IStripeWebhookHelper
         CancellationToken ct
     )
     {
-        using var rlsScope = BeginWebhookScope("StripeWebhookHelper.MarkPendingSignupSessionRecoveryPending");
+        using var rlsScope = BeginWebhookScope(
+            "StripeWebhookHelper.MarkPendingSignupSessionRecoveryPending"
+        );
         pendingSession.Status = "RecoveryPending";
         pendingSession.Notes = SanitizeFailure(reason);
         _pendingSignupSessionRepo.Update(pendingSession);

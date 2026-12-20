@@ -44,7 +44,8 @@ public static class CatalogCliExtensions
         try
         {
             using var scope = app.Services.CreateScope();
-            var discovery = scope.ServiceProvider.GetRequiredService<EssentialCatalogDiscoveryService>();
+            var discovery =
+                scope.ServiceProvider.GetRequiredService<EssentialCatalogDiscoveryService>();
             var snapshot = discovery.Discover();
             await EmitResultAsync(snapshot, args, () => PrintDiscoverySummary(snapshot));
             Environment.ExitCode = 0;
@@ -79,8 +80,7 @@ public static class CatalogCliExtensions
                 var diff = scope.ServiceProvider.GetRequiredService<EssentialCatalogDiffService>();
                 var report = await diff.ComputeDiffAsync(CancellationToken.None);
                 await EmitResultAsync(report, args, () => PrintDiffSummary(report));
-                Environment.ExitCode =
-                    HasFlag(args, "--fail-on-drift") && report.HasDrift ? 1 : 0;
+                Environment.ExitCode = HasFlag(args, "--fail-on-drift") && report.HasDrift ? 1 : 0;
             }
             else
             {
@@ -114,7 +114,10 @@ public static class CatalogCliExtensions
                 return args[i][(prefix.Length + 1)..].Trim();
             }
 
-            if (string.Equals(args[i], prefix, StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length)
+            if (
+                string.Equals(args[i], prefix, StringComparison.OrdinalIgnoreCase)
+                && i + 1 < args.Length
+            )
             {
                 return args[i + 1].Trim();
             }
@@ -165,7 +168,7 @@ public static class CatalogCliExtensions
         foreach (var d in r.Domains)
         {
             Console.WriteLine(
-                $"  {d.Domain,-18} Code={d.CodeCount,-4} DB={d.DbActiveCount,-4} +Missing={d.MissingCount,-3} ~Mod={d.ModifiedCount,-3} >Ren={d.RenamedCount,-3} -Orph={d.OrphanedCount}"
+                $"  {d.Domain, -18} Code={d.CodeCount, -4} DB={d.DbActiveCount, -4} +Missing={d.MissingCount, -3} ~Mod={d.ModifiedCount, -3} >Ren={d.RenamedCount, -3} -Orph={d.OrphanedCount}"
             );
         }
     }

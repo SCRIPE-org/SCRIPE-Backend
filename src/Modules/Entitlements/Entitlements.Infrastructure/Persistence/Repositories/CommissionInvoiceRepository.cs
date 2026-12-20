@@ -30,7 +30,9 @@ public sealed class CommissionInvoiceRepository : ICommissionInvoiceRepository
                 or RlsElevationReason.BackgroundJob;
 
     private IQueryable<CommissionInvoice> InvoicesQuery() =>
-        IsElevatedForCrossTenant ? _db.CommissionInvoices.IgnoreQueryFilters() : _db.CommissionInvoices;
+        IsElevatedForCrossTenant
+            ? _db.CommissionInvoices.IgnoreQueryFilters()
+            : _db.CommissionInvoices;
 
     private IQueryable<CommissionLedgerEntry> LedgerEntriesQuery() =>
         IsElevatedForCrossTenant

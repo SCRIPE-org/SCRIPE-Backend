@@ -17,13 +17,15 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                 table: "INVOICE_LINE_ITEMS",
                 type: "RAW(16)",
                 nullable: false,
-                defaultValue: new Guid("00000000-0000-0000-0000-000000000000"));
+                defaultValue: new Guid("00000000-0000-0000-0000-000000000000")
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_inv_line_items_tenant_id",
                 schema: "ENTITLEMENTS",
                 table: "INVOICE_LINE_ITEMS",
-                column: "TENANT_ID");
+                column: "TENANT_ID"
+            );
         }
 
         /// <inheritdoc />
@@ -32,12 +34,14 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
             migrationBuilder.DropIndex(
                 name: "IX_inv_line_items_tenant_id",
                 schema: "ENTITLEMENTS",
-                table: "INVOICE_LINE_ITEMS");
+                table: "INVOICE_LINE_ITEMS"
+            );
 
             migrationBuilder.DropColumn(
                 name: "TENANT_ID",
                 schema: "ENTITLEMENTS",
-                table: "INVOICE_LINE_ITEMS");
+                table: "INVOICE_LINE_ITEMS"
+            );
         }
     }
 }

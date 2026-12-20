@@ -1,8 +1,8 @@
-using Identity.Application.Abstractions;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using Core.Application.Common;
 using Core.Application.Idempotency;
+using Identity.Application.Abstractions;
 using Identity.Application.Behaviors;
 using Identity.Application.DTOs.Account;
 
@@ -18,7 +18,7 @@ public sealed record CreateAccountPlanActionCommand(CreateAccountPlanActionReque
         IIdempotentCommand,
         IInvalidatesCache,
         ISovereignSudoProtectedCommand,
-    ISovereignSelfAccountRequest
+        ISovereignSelfAccountRequest
 {
     /// <inheritdoc />
     public string? StepUpToken { get; init; }

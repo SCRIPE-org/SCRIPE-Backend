@@ -90,7 +90,9 @@ public sealed class RlsChildTableDirectIsolationTests
         try
         {
             // ── 1. Seed Integrations (WebhookDeliveryLog + ApiKeyUsageLog) ──
-            await using (var intMig = _fixture.CreateMigratorContext<PostgreSqlIntegrationsDbContext>())
+            await using (
+                var intMig = _fixture.CreateMigratorContext<PostgreSqlIntegrationsDbContext>()
+            )
             {
                 intMig.WebhookSubscriptions.AddRange(
                     new WebhookSubscription
@@ -188,7 +190,9 @@ public sealed class RlsChildTableDirectIsolationTests
             }
 
             // ── 2. Seed Entitlements (InvoiceLineItem) ──
-            await using (var entMig = _fixture.CreateMigratorContext<PostgreSqlEntitlementsDbContext>())
+            await using (
+                var entMig = _fixture.CreateMigratorContext<PostgreSqlEntitlementsDbContext>()
+            )
             {
                 entMig.Invoices.AddRange(
                     new Invoice
@@ -236,7 +240,9 @@ public sealed class RlsChildTableDirectIsolationTests
             }
 
             // ── 3. Seed Compliance (DsrModuleExecution) ──
-            await using (var compMig = _fixture.CreateMigratorContext<PostgreSqlComplianceDbContext>())
+            await using (
+                var compMig = _fixture.CreateMigratorContext<PostgreSqlComplianceDbContext>()
+            )
             {
                 compMig.RegulationProfiles.Add(
                     new RegulationProfile
@@ -295,8 +301,18 @@ public sealed class RlsChildTableDirectIsolationTests
             await using (var idMig = _fixture.CreateMigratorContext<PostgreSqlIdentityDbContext>())
             {
                 idMig.Tenants.AddRange(
-                    new Tenant { Id = tenantA, Name = $"ChildTA-{suffix}", Code = $"cta-{suffix}" },
-                    new Tenant { Id = tenantB, Name = $"ChildTB-{suffix}", Code = $"ctb-{suffix}" }
+                    new Tenant
+                    {
+                        Id = tenantA,
+                        Name = $"ChildTA-{suffix}",
+                        Code = $"cta-{suffix}",
+                    },
+                    new Tenant
+                    {
+                        Id = tenantB,
+                        Name = $"ChildTB-{suffix}",
+                        Code = $"ctb-{suffix}",
+                    }
                 );
                 idMig.Admins.AddRange(
                     new Admin
@@ -441,12 +457,32 @@ public sealed class RlsChildTableDirectIsolationTests
                     }
                 );
                 idMig.RolePermissions.AddRange(
-                    new RolePermission { Id = rolePermAId, RoleId = roleAId, PermissionId = permId },
-                    new RolePermission { Id = rolePermBId, RoleId = roleBId, PermissionId = permId }
+                    new RolePermission
+                    {
+                        Id = rolePermAId,
+                        RoleId = roleAId,
+                        PermissionId = permId,
+                    },
+                    new RolePermission
+                    {
+                        Id = rolePermBId,
+                        RoleId = roleBId,
+                        PermissionId = permId,
+                    }
                 );
                 idMig.AdminUserGroups.AddRange(
-                    new AdminUserGroup { Id = adminGroupAId, AdminId = adminAId, UserGroupId = groupAId },
-                    new AdminUserGroup { Id = adminGroupBId, AdminId = adminBId, UserGroupId = groupBId }
+                    new AdminUserGroup
+                    {
+                        Id = adminGroupAId,
+                        AdminId = adminAId,
+                        UserGroupId = groupAId,
+                    },
+                    new AdminUserGroup
+                    {
+                        Id = adminGroupBId,
+                        AdminId = adminBId,
+                        UserGroupId = groupBId,
+                    }
                 );
                 await idMig.SaveChangesAsync();
             }
@@ -457,67 +493,125 @@ public sealed class RlsChildTableDirectIsolationTests
                 .WithUsername($"child-attacker-{suffix}")
                 .ForTenant(tenantA);
 
-            await using (var intApp = _fixture.CreateAppContext<PostgreSqlIntegrationsDbContext>(tenantAUser))
+            await using (
+                var intApp = _fixture.CreateAppContext<PostgreSqlIntegrationsDbContext>(tenantAUser)
+            )
             {
-                (await intApp.WebhookDeliveryLogs.IgnoreQueryFilters()
-                    .Where(x => x.Id == whLogAId || x.Id == whLogBId)
-                    .Select(x => x.Id)
-                    .ToListAsync()).Should().Equal(whLogAId);
+                (
+                    await intApp
+                        .WebhookDeliveryLogs.IgnoreQueryFilters()
+                        .Where(x => x.Id == whLogAId || x.Id == whLogBId)
+                        .Select(x => x.Id)
+                        .ToListAsync()
+                )
+                    .Should()
+                    .Equal(whLogAId);
 
-                (await intApp.ApiKeyUsageLogs.IgnoreQueryFilters()
-                    .Where(x => x.Id == usageAId || x.Id == usageBId)
-                    .Select(x => x.Id)
-                    .ToListAsync()).Should().Equal(usageAId);
+                (
+                    await intApp
+                        .ApiKeyUsageLogs.IgnoreQueryFilters()
+                        .Where(x => x.Id == usageAId || x.Id == usageBId)
+                        .Select(x => x.Id)
+                        .ToListAsync()
+                )
+                    .Should()
+                    .Equal(usageAId);
             }
 
-            await using (var entApp = _fixture.CreateAppContext<PostgreSqlEntitlementsDbContext>(tenantAUser))
+            await using (
+                var entApp = _fixture.CreateAppContext<PostgreSqlEntitlementsDbContext>(tenantAUser)
+            )
             {
-                (await entApp.InvoiceLineItems.IgnoreQueryFilters()
-                    .Where(x => x.Id == lineAId || x.Id == lineBId)
-                    .Select(x => x.Id)
-                    .ToListAsync()).Should().Equal(lineAId);
+                (
+                    await entApp
+                        .InvoiceLineItems.IgnoreQueryFilters()
+                        .Where(x => x.Id == lineAId || x.Id == lineBId)
+                        .Select(x => x.Id)
+                        .ToListAsync()
+                )
+                    .Should()
+                    .Equal(lineAId);
             }
 
-            await using (var compApp = _fixture.CreateAppContext<PostgreSqlComplianceDbContext>(tenantAUser))
+            await using (
+                var compApp = _fixture.CreateAppContext<PostgreSqlComplianceDbContext>(tenantAUser)
+            )
             {
-                (await compApp.DsrModuleExecutions.IgnoreQueryFilters()
-                    .Where(x => x.Id == dsrExecAId || x.Id == dsrExecBId)
-                    .Select(x => x.Id)
-                    .ToListAsync()).Should().Equal(dsrExecAId);
+                (
+                    await compApp
+                        .DsrModuleExecutions.IgnoreQueryFilters()
+                        .Where(x => x.Id == dsrExecAId || x.Id == dsrExecBId)
+                        .Select(x => x.Id)
+                        .ToListAsync()
+                )
+                    .Should()
+                    .Equal(dsrExecAId);
             }
 
-            await using (var idApp = _fixture.CreateAppContext<PostgreSqlIdentityDbContext>(tenantAUser))
+            await using (
+                var idApp = _fixture.CreateAppContext<PostgreSqlIdentityDbContext>(tenantAUser)
+            )
             {
-                (await idApp.DeviceRegistrations.IgnoreQueryFilters()
-                    .Where(x => x.Id == devAId || x.Id == devBId)
-                    .Select(x => x.Id)
-                    .ToListAsync()).Should().Equal(devAId);
+                (
+                    await idApp
+                        .DeviceRegistrations.IgnoreQueryFilters()
+                        .Where(x => x.Id == devAId || x.Id == devBId)
+                        .Select(x => x.Id)
+                        .ToListAsync()
+                )
+                    .Should()
+                    .Equal(devAId);
 
-                (await idApp.RefreshTokens.IgnoreQueryFilters()
-                    .Where(x => x.Id == rtAId || x.Id == rtBId)
-                    .Select(x => x.Id)
-                    .ToListAsync()).Should().Equal(rtAId);
+                (
+                    await idApp
+                        .RefreshTokens.IgnoreQueryFilters()
+                        .Where(x => x.Id == rtAId || x.Id == rtBId)
+                        .Select(x => x.Id)
+                        .ToListAsync()
+                )
+                    .Should()
+                    .Equal(rtAId);
 
-                (await idApp.AdminPasskeys.IgnoreQueryFilters()
-                    .Where(x => x.Id == passkeyAId || x.Id == passkeyBId)
-                    .Select(x => x.Id)
-                    .ToListAsync()).Should().Equal(passkeyAId);
+                (
+                    await idApp
+                        .AdminPasskeys.IgnoreQueryFilters()
+                        .Where(x => x.Id == passkeyAId || x.Id == passkeyBId)
+                        .Select(x => x.Id)
+                        .ToListAsync()
+                )
+                    .Should()
+                    .Equal(passkeyAId);
 
-                (await idApp.ScopeGrants.IgnoreQueryFilters()
-                    .Where(x => x.Id == grantAId || x.Id == grantBId)
-                    .Select(x => x.Id)
-                    .ToListAsync()).Should().Equal(grantAId);
+                (
+                    await idApp
+                        .ScopeGrants.IgnoreQueryFilters()
+                        .Where(x => x.Id == grantAId || x.Id == grantBId)
+                        .Select(x => x.Id)
+                        .ToListAsync()
+                )
+                    .Should()
+                    .Equal(grantAId);
 
                 // Parent-FK EXISTS join tables
-                (await idApp.RolePermissions.IgnoreQueryFilters()
-                    .Where(x => x.Id == rolePermAId || x.Id == rolePermBId)
-                    .Select(x => x.Id)
-                    .ToListAsync()).Should().Equal(rolePermAId);
+                (
+                    await idApp
+                        .RolePermissions.IgnoreQueryFilters()
+                        .Where(x => x.Id == rolePermAId || x.Id == rolePermBId)
+                        .Select(x => x.Id)
+                        .ToListAsync()
+                )
+                    .Should()
+                    .Equal(rolePermAId);
 
-                (await idApp.AdminUserGroups.IgnoreQueryFilters()
-                    .Where(x => x.Id == adminGroupAId || x.Id == adminGroupBId)
-                    .Select(x => x.Id)
-                    .ToListAsync()).Should().Equal(adminGroupAId);
+                (
+                    await idApp
+                        .AdminUserGroups.IgnoreQueryFilters()
+                        .Where(x => x.Id == adminGroupAId || x.Id == adminGroupBId)
+                        .Select(x => x.Id)
+                        .ToListAsync()
+                )
+                    .Should()
+                    .Equal(adminGroupAId);
             }
 
             // ── 6. Raw SQL cross-tenant write attacks against parent-FK EXISTS join tables -> 42501 & 0-row delete ──
@@ -529,7 +623,13 @@ public sealed class RlsChildTableDirectIsolationTests
                 await RlsPostgreSqlFixture.StampSessionAsync(
                     rawApp,
                     tx,
-                    new RlsSessionContextSnapshot(tenantA, tenantA, [], false, RlsElevationReason.None)
+                    new RlsSessionContextSnapshot(
+                        tenantA,
+                        tenantA,
+                        [],
+                        false,
+                        RlsElevationReason.None
+                    )
                 );
 
                 await using var insRp = rawApp.CreateCommand();
@@ -542,7 +642,9 @@ public sealed class RlsChildTableDirectIsolationTests
                 insRp.Parameters.AddWithValue("roleB", roleBId);
                 insRp.Parameters.AddWithValue("perm", permId);
 
-                var ex = await Assert.ThrowsAsync<PostgresException>(() => insRp.ExecuteNonQueryAsync());
+                var ex = await Assert.ThrowsAsync<PostgresException>(() =>
+                    insRp.ExecuteNonQueryAsync()
+                );
                 ex.SqlState.Should().Be("42501");
                 await tx.RollbackAsync();
             }
@@ -553,7 +655,13 @@ public sealed class RlsChildTableDirectIsolationTests
                 await RlsPostgreSqlFixture.StampSessionAsync(
                     rawApp,
                     tx,
-                    new RlsSessionContextSnapshot(tenantA, tenantA, [], false, RlsElevationReason.None)
+                    new RlsSessionContextSnapshot(
+                        tenantA,
+                        tenantA,
+                        [],
+                        false,
+                        RlsElevationReason.None
+                    )
                 );
 
                 await using var insAug = rawApp.CreateCommand();
@@ -566,7 +674,9 @@ public sealed class RlsChildTableDirectIsolationTests
                 insAug.Parameters.AddWithValue("adminB", adminBId);
                 insAug.Parameters.AddWithValue("groupB", groupBId);
 
-                var ex = await Assert.ThrowsAsync<PostgresException>(() => insAug.ExecuteNonQueryAsync());
+                var ex = await Assert.ThrowsAsync<PostgresException>(() =>
+                    insAug.ExecuteNonQueryAsync()
+                );
                 ex.SqlState.Should().Be("42501");
                 await tx.RollbackAsync();
             }
@@ -577,7 +687,13 @@ public sealed class RlsChildTableDirectIsolationTests
                 await RlsPostgreSqlFixture.StampSessionAsync(
                     rawApp,
                     tx,
-                    new RlsSessionContextSnapshot(tenantA, tenantA, [], false, RlsElevationReason.None)
+                    new RlsSessionContextSnapshot(
+                        tenantA,
+                        tenantA,
+                        [],
+                        false,
+                        RlsElevationReason.None
+                    )
                 );
 
                 var deleteChecks = new (string Table, Guid ForeignId)[]

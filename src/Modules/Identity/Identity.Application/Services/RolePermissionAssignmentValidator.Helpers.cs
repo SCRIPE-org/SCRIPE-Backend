@@ -98,7 +98,10 @@ internal static partial class RolePermissionAssignmentValidator
     }
 
     internal static List<Guid> FindModifiedPermissionIds(
-        IReadOnlyDictionary<Guid, (string? Scope, string? RestrictionsJson, string? RecordScope)> previousSnapshot,
+        IReadOnlyDictionary<
+            Guid,
+            (string? Scope, string? RestrictionsJson, string? RecordScope)
+        > previousSnapshot,
         IReadOnlyList<RolePermission> newRolePermissions
     ) =>
         newRolePermissions
@@ -114,9 +117,7 @@ internal static partial class RolePermissionAssignmentValidator
                     )
                     || !string.Equals(
                         prev.RecordScope,
-                        string.IsNullOrWhiteSpace(rp.RecordScope)
-                            ? null
-                            : rp.RecordScope.Trim(),
+                        string.IsNullOrWhiteSpace(rp.RecordScope) ? null : rp.RecordScope.Trim(),
                         StringComparison.OrdinalIgnoreCase
                     )
                     || !string.Equals(

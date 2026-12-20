@@ -37,7 +37,13 @@ public sealed class RlsSessionContextInterceptorTests
 
         var accessor = new MutableRlsContextAccessor(snapshot);
         var tracker = new RlsSessionStateTracker();
-        var options = Microsoft.Extensions.Options.Options.Create(new RowLevelSecurityOptions { Enabled = true, EnforcementMode = RlsEnforcementMode.Enforce });
+        var options = Microsoft.Extensions.Options.Options.Create(
+            new RowLevelSecurityOptions
+            {
+                Enabled = true,
+                EnforcementMode = RlsEnforcementMode.Enforce,
+            }
+        );
 
         var txInterceptor = new RlsDbTransactionInterceptor(accessor, tracker, options);
         var cmdInterceptor = new RlsDbCommandInterceptor(
@@ -51,7 +57,11 @@ public sealed class RlsSessionContextInterceptorTests
         conn.Open();
         using var tx = conn.BeginTransaction();
 
-        await txInterceptor.TransactionStartedAsync(conn, CreateTransactionEndEventData(conn, tx), tx);
+        await txInterceptor.TransactionStartedAsync(
+            conn,
+            CreateTransactionEndEventData(conn, tx),
+            tx
+        );
 
         // Two commands within the same transaction with unchanged fingerprint pay 0 additional round-trips
         using var cmd1 = conn.CreateCommand();
@@ -99,7 +109,13 @@ public sealed class RlsSessionContextInterceptorTests
 
         var accessor = new MutableRlsContextAccessor(snapshot);
         var tracker = new RlsSessionStateTracker();
-        var options = Microsoft.Extensions.Options.Options.Create(new RowLevelSecurityOptions { Enabled = true, EnforcementMode = RlsEnforcementMode.Enforce });
+        var options = Microsoft.Extensions.Options.Options.Create(
+            new RowLevelSecurityOptions
+            {
+                Enabled = true,
+                EnforcementMode = RlsEnforcementMode.Enforce,
+            }
+        );
         var cmdInterceptor = new RlsDbCommandInterceptor(
             accessor,
             tracker,
@@ -121,10 +137,18 @@ public sealed class RlsSessionContextInterceptorTests
         Assert.Equal(originalQuery, readerCmd.CommandText);
         var ambientTx = Assert.IsType<RecordingDbTransaction>(readerCmd.Transaction);
         Assert.Single(conn.ExecutedCommands);
-        Assert.Contains("pg_catalog.set_config('app.current_tenant_id', @tid, true)", conn.ExecutedCommands[0].CommandText, StringComparison.Ordinal);
+        Assert.Contains(
+            "pg_catalog.set_config('app.current_tenant_id', @tid, true)",
+            conn.ExecutedCommands[0].CommandText,
+            StringComparison.Ordinal
+        );
 
         var fakeReader = new RecordingDbDataReader();
-        cmdInterceptor.DataReaderDisposing(readerCmd, CreateDataReaderDisposingEventData(fakeReader), default);
+        cmdInterceptor.DataReaderDisposing(
+            readerCmd,
+            CreateDataReaderDisposingEventData(fakeReader),
+            default
+        );
 
         Assert.True(fakeReader.IsClosed);
         Assert.True(ambientTx.Committed);
@@ -170,7 +194,11 @@ public sealed class RlsSessionContextInterceptorTests
         var accessor = new MutableRlsContextAccessor(snapshot);
         var tracker = new RlsSessionStateTracker();
         var options = Microsoft.Extensions.Options.Options.Create(
-            new RowLevelSecurityOptions { Enabled = true, EnforcementMode = RlsEnforcementMode.Enforce }
+            new RowLevelSecurityOptions
+            {
+                Enabled = true,
+                EnforcementMode = RlsEnforcementMode.Enforce,
+            }
         );
         var cmdInterceptor = new RlsDbCommandInterceptor(
             accessor,
@@ -198,14 +226,22 @@ public sealed class RlsSessionContextInterceptorTests
 
         // Disposing child reader first MUST NOT commit the shared transaction while parent still holds a lease
         var childReader = new RecordingDbDataReader();
-        cmdInterceptor.DataReaderDisposing(childCmd, CreateDataReaderDisposingEventData(childReader), default);
+        cmdInterceptor.DataReaderDisposing(
+            childCmd,
+            CreateDataReaderDisposingEventData(childReader),
+            default
+        );
         Assert.False(parentTx.Committed);
         Assert.False(parentTx.Disposed);
         Assert.Null(childCmd.Transaction);
 
         // Disposing parent reader releases the final ref and commits/disposes cleanly
         var parentReader = new RecordingDbDataReader();
-        cmdInterceptor.DataReaderDisposing(parentCmd, CreateDataReaderDisposingEventData(parentReader), default);
+        cmdInterceptor.DataReaderDisposing(
+            parentCmd,
+            CreateDataReaderDisposingEventData(parentReader),
+            default
+        );
         Assert.True(parentTx.Committed);
         Assert.True(parentTx.Disposed);
         Assert.Null(parentCmd.Transaction);
@@ -224,7 +260,13 @@ public sealed class RlsSessionContextInterceptorTests
 
         var accessor = new MutableRlsContextAccessor(snapshotA);
         var tracker = new RlsSessionStateTracker();
-        var options = Microsoft.Extensions.Options.Options.Create(new RowLevelSecurityOptions { Enabled = true, EnforcementMode = RlsEnforcementMode.Enforce });
+        var options = Microsoft.Extensions.Options.Options.Create(
+            new RowLevelSecurityOptions
+            {
+                Enabled = true,
+                EnforcementMode = RlsEnforcementMode.Enforce,
+            }
+        );
 
         var connInterceptor = new RlsDbConnectionInterceptor(
             accessor,
@@ -261,10 +303,18 @@ public sealed class RlsSessionContextInterceptorTests
         Assert.Equal(TenantB.ToString("D"), conn.ExecutedCommands[1].Parameters["@tid"]);
 
         // ConnectionClosing clears all 5 SESSION_CONTEXT keys to NULL
-        await connInterceptor.ConnectionClosingAsync(conn, CreateConnectionEventData(conn), default);
+        await connInterceptor.ConnectionClosingAsync(
+            conn,
+            CreateConnectionEventData(conn),
+            default
+        );
         Assert.Equal(3, conn.ExecutedCommands.Count);
         Assert.Equal(RlsProviderSqlAdapter.SqlServerClearSql, conn.ExecutedCommands[2].CommandText);
-        Assert.Contains("@value = NULL", conn.ExecutedCommands[2].CommandText, StringComparison.Ordinal);
+        Assert.Contains(
+            "@value = NULL",
+            conn.ExecutedCommands[2].CommandText,
+            StringComparison.Ordinal
+        );
     }
 
     [Fact]
@@ -280,7 +330,13 @@ public sealed class RlsSessionContextInterceptorTests
 
         var accessor = new MutableRlsContextAccessor(snapshot);
         var tracker = new RlsSessionStateTracker();
-        var options = Microsoft.Extensions.Options.Options.Create(new RowLevelSecurityOptions { Enabled = true, EnforcementMode = RlsEnforcementMode.Enforce });
+        var options = Microsoft.Extensions.Options.Options.Create(
+            new RowLevelSecurityOptions
+            {
+                Enabled = true,
+                EnforcementMode = RlsEnforcementMode.Enforce,
+            }
+        );
 
         var connInterceptor = new RlsDbConnectionInterceptor(
             accessor,
@@ -304,7 +360,11 @@ public sealed class RlsSessionContextInterceptorTests
         Assert.Equal("false", apply.Parameters["bypass"]);
         Assert.True(apply.BindByName);
 
-        await connInterceptor.ConnectionClosingAsync(conn, CreateConnectionEventData(conn), default);
+        await connInterceptor.ConnectionClosingAsync(
+            conn,
+            CreateConnectionEventData(conn),
+            default
+        );
         Assert.Equal(2, conn.ExecutedCommands.Count);
         Assert.Equal(RlsProviderSqlAdapter.OracleClearSql, conn.ExecutedCommands[1].CommandText);
     }
@@ -378,10 +438,16 @@ public sealed class RlsSessionContextInterceptorTests
 
     [Theory]
     [InlineData("-- VACUUM\nSELECT 'CONCURRENTLY' AS label FROM crm.crm_leads;", true)]
-    [InlineData("/* CREATE DATABASE note */ SELECT * FROM crm.crm_leads WHERE body = 'ALTER SYSTEM';", true)]
+    [InlineData(
+        "/* CREATE DATABASE note */ SELECT * FROM crm.crm_leads WHERE body = 'ALTER SYSTEM';",
+        true
+    )]
     [InlineData("SELECT vacuum_flag, drop_database_note FROM crm.crm_leads;", true)]
     [InlineData("  -- maintenance\nVACUUM ANALYZE crm.crm_leads;", false)]
-    [InlineData("/* maintenance */ CREATE UNIQUE INDEX CONCURRENTLY idx_leads ON crm.crm_leads (tenant_id);", false)]
+    [InlineData(
+        "/* maintenance */ CREATE UNIQUE INDEX CONCURRENTLY idx_leads ON crm.crm_leads (tenant_id);",
+        false
+    )]
     [InlineData("DROP INDEX CONCURRENTLY idx_leads;", false)]
     [InlineData("ALTER SYSTEM SET work_mem = '64MB';", false)]
     [InlineData("REFRESH MATERIALIZED VIEW CONCURRENTLY analytics.mv_summary;", false)]
@@ -402,7 +468,11 @@ public sealed class RlsSessionContextInterceptorTests
         var accessor = new MutableRlsContextAccessor(snapshot);
         var tracker = new RlsSessionStateTracker();
         var options = Microsoft.Extensions.Options.Options.Create(
-            new RowLevelSecurityOptions { Enabled = true, EnforcementMode = RlsEnforcementMode.Enforce }
+            new RowLevelSecurityOptions
+            {
+                Enabled = true,
+                EnforcementMode = RlsEnforcementMode.Enforce,
+            }
         );
         var cmdInterceptor = new RlsDbCommandInterceptor(
             accessor,
@@ -422,7 +492,10 @@ public sealed class RlsSessionContextInterceptorTests
         {
             var tx = Assert.IsType<RecordingDbTransaction>(cmd.Transaction);
             Assert.Single(conn.ExecutedCommands);
-            Assert.Equal(RlsProviderSqlAdapter.PostgreSqlApplySql, conn.ExecutedCommands[0].CommandText);
+            Assert.Equal(
+                RlsProviderSqlAdapter.PostgreSqlApplySql,
+                conn.ExecutedCommands[0].CommandText
+            );
             cmdInterceptor.DataReaderDisposing(
                 cmd,
                 CreateDataReaderDisposingEventData(new RecordingDbDataReader()),
@@ -493,7 +566,9 @@ public sealed class RlsSessionContextInterceptorTests
             commandSource: CommandSource.LinqQuery
         );
 
-    private static DataReaderDisposingEventData CreateDataReaderDisposingEventData(DbDataReader reader) =>
+    private static DataReaderDisposingEventData CreateDataReaderDisposingEventData(
+        DbDataReader reader
+    ) =>
         new(
             eventDefinition: null!,
             messageGenerator: (_, _) => string.Empty,
@@ -508,9 +583,11 @@ public sealed class RlsSessionContextInterceptorTests
             duration: TimeSpan.Zero
         );
 
-    private sealed class MutableRlsContextAccessor(RlsSessionContextSnapshot initial) : IRlsContextAccessor
+    private sealed class MutableRlsContextAccessor(RlsSessionContextSnapshot initial)
+        : IRlsContextAccessor
     {
         public RlsSessionContextSnapshot Current { get; set; } = initial;
+
         public RlsSessionContextSnapshot Capture() => Current;
     }
 
@@ -528,14 +605,17 @@ public sealed class RlsSessionContextInterceptorTests
         public List<RecordedCommand> ExecutedCommands { get; } = [];
 
         [AllowNull]
-        public override string ConnectionString { get; set; } = "Server=localhost;Database=recording;";
+        public override string ConnectionString { get; set; } =
+            "Server=localhost;Database=recording;";
         public override string Database => "recording";
         public override string DataSource => "localhost";
         public override string ServerVersion => "1.0";
         public override ConnectionState State => _state;
 
         public override void Open() => _state = ConnectionState.Open;
+
         public override void Close() => _state = ConnectionState.Closed;
+
         public override void ChangeDatabase(string databaseName) { }
 
         protected override DbTransaction BeginDbTransaction(IsolationLevel isolationLevel) =>
@@ -546,11 +626,15 @@ public sealed class RlsSessionContextInterceptorTests
 
     // Type names intentionally match RlsProviderSqlAdapter.ResolveProvider's provider classification
     private sealed class RecordingNpgsqlConnection : RecordingDbConnectionBase { }
+
     private sealed class RecordingSqlConnection : RecordingDbConnectionBase { }
+
     private sealed class RecordingOracleConnection : RecordingDbConnectionBase { }
 
-    private sealed class RecordingDbTransaction(RecordingDbConnectionBase connection, IsolationLevel isolationLevel)
-        : DbTransaction
+    private sealed class RecordingDbTransaction(
+        RecordingDbConnectionBase connection,
+        IsolationLevel isolationLevel
+    ) : DbTransaction
     {
         public bool Committed { get; private set; }
         public bool RolledBack { get; private set; }
@@ -560,6 +644,7 @@ public sealed class RlsSessionContextInterceptorTests
         protected override DbConnection DbConnection => connection;
 
         public override void Commit() => Committed = true;
+
         public override void Rollback() => RolledBack = true;
 
         protected override void Dispose(bool disposing)
@@ -586,6 +671,7 @@ public sealed class RlsSessionContextInterceptorTests
         protected override DbTransaction? DbTransaction { get; set; }
 
         public override void Cancel() { }
+
         public override void Prepare() { }
 
         public override int ExecuteNonQuery()
@@ -627,13 +713,16 @@ public sealed class RlsSessionContextInterceptorTests
         public override DbType DbType { get; set; }
         public override ParameterDirection Direction { get; set; } = ParameterDirection.Input;
         public override bool IsNullable { get; set; } = true;
+
         [AllowNull]
         public override string ParameterName { get; set; } = string.Empty;
         public override int Size { get; set; }
+
         [AllowNull]
         public override string SourceColumn { get; set; } = string.Empty;
         public override bool SourceColumnNullMapping { get; set; }
         public override object? Value { get; set; }
+
         public override void ResetDbType() { }
     }
 
@@ -643,70 +732,132 @@ public sealed class RlsSessionContextInterceptorTests
 
         public override int Count => _items.Count;
         public override object SyncRoot => _items;
+
         public override int Add(object value)
         {
             _items.Add((DbParameter)value);
             return _items.Count - 1;
         }
+
         public override void AddRange(Array values)
         {
-            foreach (DbParameter p in values) _items.Add(p);
+            foreach (DbParameter p in values)
+                _items.Add(p);
         }
+
         public override void Clear() => _items.Clear();
+
         public override bool Contains(object value) => _items.Contains((DbParameter)value);
+
         public override bool Contains(string value) => IndexOf(value) >= 0;
-        public override void CopyTo(Array array, int index) => ((ICollection)_items).CopyTo(array, index);
+
+        public override void CopyTo(Array array, int index) =>
+            ((ICollection)_items).CopyTo(array, index);
+
         public override IEnumerator GetEnumerator() => _items.GetEnumerator();
+
         public override int IndexOf(object value) => _items.IndexOf((DbParameter)value);
-        public override int IndexOf(string parameterName) => _items.FindIndex(p => p.ParameterName == parameterName);
-        public override void Insert(int index, object value) => _items.Insert(index, (DbParameter)value);
+
+        public override int IndexOf(string parameterName) =>
+            _items.FindIndex(p => p.ParameterName == parameterName);
+
+        public override void Insert(int index, object value) =>
+            _items.Insert(index, (DbParameter)value);
+
         public override void Remove(object value) => _items.Remove((DbParameter)value);
+
         public override void RemoveAt(int index) => _items.RemoveAt(index);
+
         public override void RemoveAt(string parameterName)
         {
             var idx = IndexOf(parameterName);
-            if (idx >= 0) _items.RemoveAt(idx);
+            if (idx >= 0)
+                _items.RemoveAt(idx);
         }
+
         protected override DbParameter GetParameter(int index) => _items[index];
-        protected override DbParameter GetParameter(string parameterName) => _items[IndexOf(parameterName)];
+
+        protected override DbParameter GetParameter(string parameterName) =>
+            _items[IndexOf(parameterName)];
+
         protected override void SetParameter(int index, DbParameter value) => _items[index] = value;
-        protected override void SetParameter(string parameterName, DbParameter value) => _items[IndexOf(parameterName)] = value;
+
+        protected override void SetParameter(string parameterName, DbParameter value) =>
+            _items[IndexOf(parameterName)] = value;
     }
 
     private sealed class RecordingDbDataReader : DbDataReader
     {
         private bool _closed;
         public override bool IsClosed => _closed;
+
         public override void Close() => _closed = true;
+
         public override int Depth => 0;
         public override int FieldCount => 0;
         public override bool HasRows => false;
         public override int RecordsAffected => 0;
         public override object this[int ordinal] => throw new NotSupportedException();
         public override object this[string name] => throw new NotSupportedException();
+
         public override bool GetBoolean(int ordinal) => throw new NotSupportedException();
+
         public override byte GetByte(int ordinal) => throw new NotSupportedException();
-        public override long GetBytes(int ordinal, long dataOffset, byte[]? buffer, int bufferOffset, int length) => throw new NotSupportedException();
+
+        public override long GetBytes(
+            int ordinal,
+            long dataOffset,
+            byte[]? buffer,
+            int bufferOffset,
+            int length
+        ) => throw new NotSupportedException();
+
         public override char GetChar(int ordinal) => throw new NotSupportedException();
-        public override long GetChars(int ordinal, long dataOffset, char[]? buffer, int bufferOffset, int length) => throw new NotSupportedException();
+
+        public override long GetChars(
+            int ordinal,
+            long dataOffset,
+            char[]? buffer,
+            int bufferOffset,
+            int length
+        ) => throw new NotSupportedException();
+
         public override string GetDataTypeName(int ordinal) => throw new NotSupportedException();
+
         public override DateTime GetDateTime(int ordinal) => throw new NotSupportedException();
+
         public override decimal GetDecimal(int ordinal) => throw new NotSupportedException();
+
         public override double GetDouble(int ordinal) => throw new NotSupportedException();
+
         public override IEnumerator GetEnumerator() => Array.Empty<object>().GetEnumerator();
+
         public override Type GetFieldType(int ordinal) => throw new NotSupportedException();
+
         public override float GetFloat(int ordinal) => throw new NotSupportedException();
+
         public override Guid GetGuid(int ordinal) => throw new NotSupportedException();
+
         public override short GetInt16(int ordinal) => throw new NotSupportedException();
+
         public override int GetInt32(int ordinal) => throw new NotSupportedException();
+
         public override long GetInt64(int ordinal) => throw new NotSupportedException();
+
         public override string GetName(int ordinal) => throw new NotSupportedException();
+
         public override int GetOrdinal(string name) => throw new NotSupportedException();
+
         public override string GetString(int ordinal) => throw new NotSupportedException();
+
         public override object GetValue(int ordinal) => throw new NotSupportedException();
+
         public override int GetValues(object[] values) => 0;
+
         public override bool IsDBNull(int ordinal) => true;
+
         public override bool NextResult() => false;
+
         public override bool Read() => false;
     }
 }

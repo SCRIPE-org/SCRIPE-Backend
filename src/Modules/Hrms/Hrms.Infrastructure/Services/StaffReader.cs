@@ -222,11 +222,7 @@ public sealed class StaffReader : IStaffReader
         // Single tenant-scoped projection for cycle-safe BFS traversal (bounded by tenant staff count).
         var tenantStaff = await _repository
             .AsNoTracking()
-            .Where(staff =>
-                staff.TenantId == tenantId
-                && staff.IsActive
-                && !staff.IsDeleted
-            )
+            .Where(staff => staff.TenantId == tenantId && staff.IsActive && !staff.IsDeleted)
             .Select(staff => new
             {
                 staff.Id,
@@ -480,10 +476,7 @@ public sealed class StaffReader : IStaffReader
                 continue;
             }
 
-            if (
-                s.PrimaryDepartmentId.HasValue
-                && callerDepts.Contains(s.PrimaryDepartmentId.Value)
-            )
+            if (s.PrimaryDepartmentId.HasValue && callerDepts.Contains(s.PrimaryDepartmentId.Value))
             {
                 colleagueUserIds.Add(s.IdentityUserId.Value);
                 continue;

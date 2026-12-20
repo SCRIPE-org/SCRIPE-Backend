@@ -172,10 +172,9 @@ public sealed partial class CompletePasskeyRegistrationHandler
                 );
             }
 
-            var passkeyTenantId =
-                owningAdmin is not null
-                    ? owningAdmin.TenantId
-                    : (_currentUser.ClaimTenantId ?? _currentUser.TenantId);
+            var passkeyTenantId = owningAdmin is not null
+                ? owningAdmin.TenantId
+                : (_currentUser.ClaimTenantId ?? _currentUser.TenantId);
 
             var passkey = new AdminPasskey
             {

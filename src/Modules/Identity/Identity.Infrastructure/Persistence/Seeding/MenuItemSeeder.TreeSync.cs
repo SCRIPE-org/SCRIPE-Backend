@@ -50,7 +50,10 @@ public static partial class MenuItemSeeder
 
             if (existingBySlug.TryGetValue(def.Slug, out var existing))
             {
-                if (existing.IsSystem && ReconcileExistingMenuItem(existing, def, parentId, workspaceId, now))
+                if (
+                    existing.IsSystem
+                    && ReconcileExistingMenuItem(existing, def, parentId, workspaceId, now)
+                )
                 {
                     counter.Updated++;
                 }

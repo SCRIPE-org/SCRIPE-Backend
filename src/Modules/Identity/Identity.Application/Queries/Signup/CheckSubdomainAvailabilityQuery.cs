@@ -1,5 +1,5 @@
-using Identity.Application.Abstractions;
 using Core.Application.Abstractions;
+using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
 
 namespace Identity.Application.Queries.Signup;
@@ -10,4 +10,4 @@ namespace Identity.Application.Queries.Signup;
 /// </summary>
 public sealed record CheckSubdomainAvailabilityQuery(string Subdomain)
     : IQuery<SubdomainCheckResult>,
-    IPreAuthRlsRequest;
+        IPreAuthRlsRequest;

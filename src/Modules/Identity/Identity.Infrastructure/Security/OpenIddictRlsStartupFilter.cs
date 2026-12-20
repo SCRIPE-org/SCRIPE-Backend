@@ -34,8 +34,7 @@ public sealed class OpenIddictRlsStartupFilter : IStartupFilter
                         return;
                     }
 
-                    var rlsElevation =
-                        context.RequestServices.GetService<IRlsElevationScope>();
+                    var rlsElevation = context.RequestServices.GetService<IRlsElevationScope>();
                     using var rlsScope = rlsElevation?.Begin(
                         RlsElevationReason.PreAuthLookup,
                         "OpenIddictServerEndpoint"

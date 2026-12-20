@@ -20,14 +20,31 @@ public sealed partial class MoveOpportunityStageCommandHandler
         CancellationToken ct
     )
     {
-        var dealContactRoles = await _opportunityRepository.GetContactRolesAsync(opportunity.Id, ct);
-        var tenantSettings = _settingsRepository != null
-            ? await _settingsRepository.GetOrCreateTenantSettingsAsync(tenantId, ct)
-            : null;
-        var isAdvisory = string.Equals(tenantSettings?.StageGateStrictness, "advisory", StringComparison.OrdinalIgnoreCase);
-        var canBypass = isAdvisory && (_currentUser.IsSystemProtectedAdmin || _currentUser.HasPermission("crm.opportunities.stage.override"));
+        var dealContactRoles = await _opportunityRepository.GetContactRolesAsync(
+            opportunity.Id,
+            ct
+        );
+        var tenantSettings =
+            _settingsRepository != null
+                ? await _settingsRepository.GetOrCreateTenantSettingsAsync(tenantId, ct)
+                : null;
+        var isAdvisory = string.Equals(
+            tenantSettings?.StageGateStrictness,
+            "advisory",
+            StringComparison.OrdinalIgnoreCase
+        );
+        var canBypass =
+            isAdvisory
+            && (
+                _currentUser.IsSystemProtectedAdmin
+                || _currentUser.HasPermission("crm.opportunities.stage.override")
+            );
         return ValidateStageExitGates(
-            opportunity, stages, currentStage, targetStage, hasConfiguredTransitions,
+            opportunity,
+            stages,
+            currentStage,
+            targetStage,
+            hasConfiguredTransitions,
             hasDealContactRole: dealContactRoles.Count > 0,
             requireVerifiedPartyOnProposal: tenantSettings?.RequireVerifiedPartyOnProposal ?? true,
             allowAdvisoryGateBypass: canBypass
@@ -36,7 +53,8 @@ public sealed partial class MoveOpportunityStageCommandHandler
 
     private static string? ResolveUserProvidedReason(MoveOpportunityStageCommand request) =>
         !string.IsNullOrWhiteSpace(request.Reason) ? request.Reason.Trim()
-        : !string.IsNullOrWhiteSpace(request.StageTransitionNote) ? request.StageTransitionNote.Trim()
+        : !string.IsNullOrWhiteSpace(request.StageTransitionNote)
+            ? request.StageTransitionNote.Trim()
         : !string.IsNullOrWhiteSpace(request.CloseNotes) ? request.CloseNotes.Trim()
         : !string.IsNullOrWhiteSpace(request.LossReasonCode) ? request.LossReasonCode.Trim()
         : null;

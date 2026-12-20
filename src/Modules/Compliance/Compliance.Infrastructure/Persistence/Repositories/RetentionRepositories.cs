@@ -64,7 +64,9 @@ public class RetentionPolicyRepository(ComplianceDbContext context)
     {
         var boundedTake = Math.Clamp(maxRows, 1, 5_000);
         return await AsNoTracking()
-            .Where(p => !p.IsDeleted && (!tenantId.HasValue || p.TenantId == null || p.TenantId == tenantId))
+            .Where(p =>
+                !p.IsDeleted && (!tenantId.HasValue || p.TenantId == null || p.TenantId == tenantId)
+            )
             .OrderBy(p => p.Category)
             .Take(boundedTake)
             .ToListAsync(ct);
@@ -130,9 +132,6 @@ public class RetentionExecutionRepository(ComplianceDbContext context)
         if (periodEnd.HasValue)
             query = query.Where(e => e.StartedAt <= periodEnd.Value);
 
-        return await query
-            .OrderByDescending(e => e.StartedAt)
-            .Take(boundedTake)
-            .ToListAsync(ct);
+        return await query.OrderByDescending(e => e.StartedAt).Take(boundedTake).ToListAsync(ct);
     }
 }

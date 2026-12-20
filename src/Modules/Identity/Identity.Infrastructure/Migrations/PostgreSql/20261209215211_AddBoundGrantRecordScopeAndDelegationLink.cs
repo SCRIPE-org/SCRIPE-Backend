@@ -16,7 +16,8 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                 schema: "identity",
                 table: "scope_grants",
                 type: "uuid",
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<string>(
                 name: "record_scope",
@@ -24,7 +25,8 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                 table: "scope_grants",
                 type: "character varying(32)",
                 maxLength: 32,
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<string>(
                 name: "record_scope",
@@ -32,13 +34,15 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                 table: "role_permissions",
                 type: "character varying(32)",
                 maxLength: 32,
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_scope_grants_delegation_id",
                 schema: "identity",
                 table: "scope_grants",
-                column: "delegation_id");
+                column: "delegation_id"
+            );
         }
 
         /// <inheritdoc />
@@ -47,22 +51,26 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
             migrationBuilder.DropIndex(
                 name: "IX_scope_grants_delegation_id",
                 schema: "identity",
-                table: "scope_grants");
+                table: "scope_grants"
+            );
 
             migrationBuilder.DropColumn(
                 name: "delegation_id",
                 schema: "identity",
-                table: "scope_grants");
+                table: "scope_grants"
+            );
 
             migrationBuilder.DropColumn(
                 name: "record_scope",
                 schema: "identity",
-                table: "scope_grants");
+                table: "scope_grants"
+            );
 
             migrationBuilder.DropColumn(
                 name: "record_scope",
                 schema: "identity",
-                table: "role_permissions");
+                table: "role_permissions"
+            );
         }
     }
 }

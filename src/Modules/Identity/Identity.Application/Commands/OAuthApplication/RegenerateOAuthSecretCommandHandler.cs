@@ -98,7 +98,10 @@ public sealed class RegenerateOAuthSecretCommandHandler
 
             if (descriptor.ClientType != "confidential")
                 return Result.Failure<RegenerateOAuthSecretResult>(
-                    Error.Validation("InvalidOperation", _l["oauthApplication.publicClientNoSecret"])
+                    Error.Validation(
+                        "InvalidOperation",
+                        _l["oauthApplication.publicClientNoSecret"]
+                    )
                 );
 
             newSecret = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));

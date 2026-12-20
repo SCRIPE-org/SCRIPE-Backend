@@ -52,7 +52,11 @@ public sealed class ComplianceReportDatasetBuilder(
             : (isAr ? "تقرير الامتثال" : "Compliance Report");
         var safeSubtitle =
             projected.ReportTypeRedacted || string.IsNullOrWhiteSpace(projected.ReportType)
-                ? (isAr ? "تقرير امتثال خاضع لسياسات أمان الحقول" : "Field-Level Security Enforced Report")
+                ? (
+                    isAr
+                        ? "تقرير امتثال خاضع لسياسات أمان الحقول"
+                        : "Field-Level Security Enforced Report"
+                )
                 : projected.ReportType!;
 
         var effectiveReport = report;
@@ -63,7 +67,10 @@ public sealed class ComplianceReportDatasetBuilder(
             && regulationRepo is not null
         )
         {
-            var resolvedReg = await regulationRepo.GetByIdAsync(report.RegulationProfileId.Value, ct);
+            var resolvedReg = await regulationRepo.GetByIdAsync(
+                report.RegulationProfileId.Value,
+                ct
+            );
             if (resolvedReg is not null)
             {
                 effectiveReport = new ComplianceReport
@@ -93,10 +100,11 @@ public sealed class ComplianceReportDatasetBuilder(
         var metadataSection = BuildMetadataSection(projected, isAr, redacted);
         var kpis = BuildKpis(projected, domainSections, isAr, redacted);
 
-        IReadOnlyList<ReportTableSection> sections =
-            requestedFormat is DocumentFormat.Csv or DocumentFormat.Tsv
-                ? [BuildUnifiedCsvSection(projected, domainSections, isAr, redacted)]
-                : [metadataSection, .. domainSections.Sections];
+        IReadOnlyList<ReportTableSection> sections = requestedFormat
+            is DocumentFormat.Csv
+                or DocumentFormat.Tsv
+            ? [BuildUnifiedCsvSection(projected, domainSections, isAr, redacted)]
+            : [metadataSection, .. domainSections.Sections];
 
         var filters = new List<KeyValuePair<string, string>>();
         if (projected.ReportType is not null)
@@ -235,7 +243,8 @@ public sealed class ComplianceReportDatasetBuilder(
 
         // If Regulation was redacted via FLS, do NOT include RegulationProfileId filter or regulation labels
         // that could leak the restricted regulation code through row contents.
-        var regulationRedacted = projected.Regulation is null && report.RegulationProfile is not null;
+        var regulationRedacted =
+            projected.Regulation is null && report.RegulationProfile is not null;
 
         if (
             dsrRepo is not null
@@ -266,27 +275,79 @@ public sealed class ComplianceReportDatasetBuilder(
                             ["regulation"] = regulationRedacted
                                 ? ComplianceReportExportRedactionHelper.RedactedPlaceholder
                                 : d.RegulationCode,
-                            ["deadlineUtc"] = d.Deadline.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-                            ["createdUtc"] = d.CreatedAt.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                            ["deadlineUtc"] = d.Deadline.ToString(
+                                "yyyy-MM-dd",
+                                CultureInfo.InvariantCulture
+                            ),
+                            ["createdUtc"] = d.CreatedAt.ToString(
+                                "yyyy-MM-dd",
+                                CultureInfo.InvariantCulture
+                            ),
                         }
                 )
                 .ToList();
 
             sections.Add(
                 new ReportTableSection(
-                    Title: isAr ? "سجل طلبات أصحاب البيانات (DSR)" : "Data Subject Request Activity",
+                    Title: isAr
+                        ? "سجل طلبات أصحاب البيانات (DSR)"
+                        : "Data Subject Request Activity",
                     Columns:
                     [
-                        new("dsrId", "DSR ID", "معرف الطلب", ReportColumnKind.Text, RelativeWidth: 1.2f),
-                        new("subjectEmail", "Subject Email", "البريد الإلكتروني", ReportColumnKind.Text, RelativeWidth: 1.7f),
-                        new("requestType", "Request Type", "نوع الطلب", ReportColumnKind.StatusBadge, RelativeWidth: 0.9f),
-                        new("status", "Status", "الحالة", ReportColumnKind.StatusBadge, RelativeWidth: 0.9f),
-                        new("regulation", "Regulation", "اللائحة", ReportColumnKind.Text, RelativeWidth: 0.9f),
-                        new("deadlineUtc", "Deadline (UTC)", "الموعد النهائي", ReportColumnKind.Date, RelativeWidth: 1.0f),
-                        new("createdUtc", "Created (UTC)", "تاريخ الإنشاء", ReportColumnKind.Date, RelativeWidth: 1.0f),
+                        new(
+                            "dsrId",
+                            "DSR ID",
+                            "معرف الطلب",
+                            ReportColumnKind.Text,
+                            RelativeWidth: 1.2f
+                        ),
+                        new(
+                            "subjectEmail",
+                            "Subject Email",
+                            "البريد الإلكتروني",
+                            ReportColumnKind.Text,
+                            RelativeWidth: 1.7f
+                        ),
+                        new(
+                            "requestType",
+                            "Request Type",
+                            "نوع الطلب",
+                            ReportColumnKind.StatusBadge,
+                            RelativeWidth: 0.9f
+                        ),
+                        new(
+                            "status",
+                            "Status",
+                            "الحالة",
+                            ReportColumnKind.StatusBadge,
+                            RelativeWidth: 0.9f
+                        ),
+                        new(
+                            "regulation",
+                            "Regulation",
+                            "اللائحة",
+                            ReportColumnKind.Text,
+                            RelativeWidth: 0.9f
+                        ),
+                        new(
+                            "deadlineUtc",
+                            "Deadline (UTC)",
+                            "الموعد النهائي",
+                            ReportColumnKind.Date,
+                            RelativeWidth: 1.0f
+                        ),
+                        new(
+                            "createdUtc",
+                            "Created (UTC)",
+                            "تاريخ الإنشاء",
+                            ReportColumnKind.Date,
+                            RelativeWidth: 1.0f
+                        ),
                     ],
                     Rows: tableRows,
-                    EmptyMessage: isAr ? "لا توجد طلبات DSR في هذه الفترة." : "No DSR records in period."
+                    EmptyMessage: isAr
+                        ? "لا توجد طلبات DSR في هذه الفترة."
+                        : "No DSR records in period."
                 )
             );
 
@@ -298,14 +359,15 @@ public sealed class ComplianceReportDatasetBuilder(
                         ReportChartKind.HorizontalBar,
                         dsrRows
                             .GroupBy(d => d.Status.ToString())
-                            .Select((g, idx) =>
-                                new ReportChartPoint(
-                                    g.Key,
-                                    g.Count(),
-                                    ColorHex: NexusDocumentPalette.CvdChartPalette[
-                                        idx % NexusDocumentPalette.CvdChartPalette.Count
-                                    ]
-                                )
+                            .Select(
+                                (g, idx) =>
+                                    new ReportChartPoint(
+                                        g.Key,
+                                        g.Count(),
+                                        ColorHex: NexusDocumentPalette.CvdChartPalette[
+                                            idx % NexusDocumentPalette.CvdChartPalette.Count
+                                        ]
+                                    )
                             )
                             .ToList(),
                         isAr ? "عدد الطلبات حسب الحالة" : "Request count by workflow status",
@@ -332,11 +394,44 @@ public sealed class ComplianceReportDatasetBuilder(
                     Title: isAr ? "تدقيق سجلات الموافقة" : "Consent Audit Summary",
                     Columns:
                     [
-                        new("purposeKey", "Purpose Key", "مفتاح الغرض", ReportColumnKind.Text, RelativeWidth: 1.3f),
-                        new("purposeName", "Purpose Name", "اسم الغرض", ReportColumnKind.Text, RelativeWidth: 1.7f),
-                        new("granted", "Granted", "ممنوحة", ReportColumnKind.Number, RelativeWidth: 0.9f, AlignRight: true),
-                        new("withdrawn", "Withdrawn", "مسحوبة", ReportColumnKind.Number, RelativeWidth: 0.9f, AlignRight: true),
-                        new("reConsent", "Requires Re-Consent", "إعادة موافقة", ReportColumnKind.Number, RelativeWidth: 1.0f, AlignRight: true),
+                        new(
+                            "purposeKey",
+                            "Purpose Key",
+                            "مفتاح الغرض",
+                            ReportColumnKind.Text,
+                            RelativeWidth: 1.3f
+                        ),
+                        new(
+                            "purposeName",
+                            "Purpose Name",
+                            "اسم الغرض",
+                            ReportColumnKind.Text,
+                            RelativeWidth: 1.7f
+                        ),
+                        new(
+                            "granted",
+                            "Granted",
+                            "ممنوحة",
+                            ReportColumnKind.Number,
+                            RelativeWidth: 0.9f,
+                            AlignRight: true
+                        ),
+                        new(
+                            "withdrawn",
+                            "Withdrawn",
+                            "مسحوبة",
+                            ReportColumnKind.Number,
+                            RelativeWidth: 0.9f,
+                            AlignRight: true
+                        ),
+                        new(
+                            "reConsent",
+                            "Requires Re-Consent",
+                            "إعادة موافقة",
+                            ReportColumnKind.Number,
+                            RelativeWidth: 1.0f,
+                            AlignRight: true
+                        ),
                     ],
                     Rows: purposeSummaries
                         .Select(p =>
@@ -345,9 +440,15 @@ public sealed class ComplianceReportDatasetBuilder(
                                 {
                                     ["purposeKey"] = p.PurposeKey,
                                     ["purposeName"] = p.PurposeName,
-                                    ["granted"] = p.GrantedCount.ToString(CultureInfo.InvariantCulture),
-                                    ["withdrawn"] = p.WithdrawnCount.ToString(CultureInfo.InvariantCulture),
-                                    ["reConsent"] = p.RequiresReConsentCount.ToString(CultureInfo.InvariantCulture),
+                                    ["granted"] = p.GrantedCount.ToString(
+                                        CultureInfo.InvariantCulture
+                                    ),
+                                    ["withdrawn"] = p.WithdrawnCount.ToString(
+                                        CultureInfo.InvariantCulture
+                                    ),
+                                    ["reConsent"] = p.RequiresReConsentCount.ToString(
+                                        CultureInfo.InvariantCulture
+                                    ),
                                 }
                         )
                         .ToList(),
@@ -361,7 +462,11 @@ public sealed class ComplianceReportDatasetBuilder(
             && (includeAll || reportTypeNorm.Contains("RETENTION", StringComparison.Ordinal))
         )
         {
-            var policies = await retentionPolicyRepo.GetForReportAsync(report.TenantId, maxRows, ct);
+            var policies = await retentionPolicyRepo.GetForReportAsync(
+                report.TenantId,
+                maxRows,
+                ct
+            );
             retentionCount = policies.Count;
 
             sections.Add(
@@ -369,11 +474,42 @@ public sealed class ComplianceReportDatasetBuilder(
                     Title: isAr ? "سياسات الاحتفاظ بالبيانات" : "Retention Policies & Schedule",
                     Columns:
                     [
-                        new("name", "Policy Name", "اسم السياسة", ReportColumnKind.Text, RelativeWidth: 1.7f),
-                        new("category", "Category", "الفئة", ReportColumnKind.StatusBadge, RelativeWidth: 1.0f),
-                        new("retentionDays", "Retention (Days)", "أيام الاحتفاظ", ReportColumnKind.Number, RelativeWidth: 0.9f, AlignRight: true),
-                        new("expiryAction", "Expiry Action", "إجراء الانتهاء", ReportColumnKind.Text, RelativeWidth: 0.9f),
-                        new("isActive", "Active", "نشطة", ReportColumnKind.StatusBadge, RelativeWidth: 0.7f),
+                        new(
+                            "name",
+                            "Policy Name",
+                            "اسم السياسة",
+                            ReportColumnKind.Text,
+                            RelativeWidth: 1.7f
+                        ),
+                        new(
+                            "category",
+                            "Category",
+                            "الفئة",
+                            ReportColumnKind.StatusBadge,
+                            RelativeWidth: 1.0f
+                        ),
+                        new(
+                            "retentionDays",
+                            "Retention (Days)",
+                            "أيام الاحتفاظ",
+                            ReportColumnKind.Number,
+                            RelativeWidth: 0.9f,
+                            AlignRight: true
+                        ),
+                        new(
+                            "expiryAction",
+                            "Expiry Action",
+                            "إجراء الانتهاء",
+                            ReportColumnKind.Text,
+                            RelativeWidth: 0.9f
+                        ),
+                        new(
+                            "isActive",
+                            "Active",
+                            "نشطة",
+                            ReportColumnKind.StatusBadge,
+                            RelativeWidth: 0.7f
+                        ),
                     ],
                     Rows: policies
                         .Select(p =>
@@ -382,13 +518,17 @@ public sealed class ComplianceReportDatasetBuilder(
                                 {
                                     ["name"] = p.Name,
                                     ["category"] = p.Category.ToString(),
-                                    ["retentionDays"] = p.RetentionDays.ToString(CultureInfo.InvariantCulture),
+                                    ["retentionDays"] = p.RetentionDays.ToString(
+                                        CultureInfo.InvariantCulture
+                                    ),
                                     ["expiryAction"] = p.ExpiryAction,
                                     ["isActive"] = p.IsActive ? "Active" : "Inactive",
                                 }
                         )
                         .ToList(),
-                    EmptyMessage: isAr ? "لا توجد سياسات احتفاظ." : "No retention policies configured."
+                    EmptyMessage: isAr
+                        ? "لا توجد سياسات احتفاظ."
+                        : "No retention policies configured."
                 )
             );
 
@@ -407,26 +547,70 @@ public sealed class ComplianceReportDatasetBuilder(
                         Title: isAr ? "سجل تنفيذ الاحتفاظ" : "Retention Execution Runs",
                         Columns:
                         [
-                            new("startedAt", "Started (UTC)", "وقت البدء", ReportColumnKind.Date, RelativeWidth: 1.2f),
-                            new("processed", "Processed", "تم فحصها", ReportColumnKind.Number, RelativeWidth: 0.9f, AlignRight: true),
-                            new("anonymized", "Anonymized", "تم إخفاؤها", ReportColumnKind.Number, RelativeWidth: 0.9f, AlignRight: true),
-                            new("deleted", "Deleted", "تم حذفها", ReportColumnKind.Number, RelativeWidth: 0.9f, AlignRight: true),
-                            new("success", "Succeeded", "نجح", ReportColumnKind.StatusBadge, RelativeWidth: 0.8f),
+                            new(
+                                "startedAt",
+                                "Started (UTC)",
+                                "وقت البدء",
+                                ReportColumnKind.Date,
+                                RelativeWidth: 1.2f
+                            ),
+                            new(
+                                "processed",
+                                "Processed",
+                                "تم فحصها",
+                                ReportColumnKind.Number,
+                                RelativeWidth: 0.9f,
+                                AlignRight: true
+                            ),
+                            new(
+                                "anonymized",
+                                "Anonymized",
+                                "تم إخفاؤها",
+                                ReportColumnKind.Number,
+                                RelativeWidth: 0.9f,
+                                AlignRight: true
+                            ),
+                            new(
+                                "deleted",
+                                "Deleted",
+                                "تم حذفها",
+                                ReportColumnKind.Number,
+                                RelativeWidth: 0.9f,
+                                AlignRight: true
+                            ),
+                            new(
+                                "success",
+                                "Succeeded",
+                                "نجح",
+                                ReportColumnKind.StatusBadge,
+                                RelativeWidth: 0.8f
+                            ),
                         ],
                         Rows: executions
                             .Select(e =>
                                 (IReadOnlyDictionary<string, string?>)
                                     new Dictionary<string, string?>
                                     {
-                                        ["startedAt"] = e.StartedAt.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture),
-                                        ["processed"] = e.RecordsProcessed.ToString(CultureInfo.InvariantCulture),
-                                        ["anonymized"] = e.RecordsAnonymized.ToString(CultureInfo.InvariantCulture),
-                                        ["deleted"] = e.RecordsDeleted.ToString(CultureInfo.InvariantCulture),
+                                        ["startedAt"] = e.StartedAt.ToString(
+                                            "yyyy-MM-dd HH:mm",
+                                            CultureInfo.InvariantCulture
+                                        ),
+                                        ["processed"] = e.RecordsProcessed.ToString(
+                                            CultureInfo.InvariantCulture
+                                        ),
+                                        ["anonymized"] = e.RecordsAnonymized.ToString(
+                                            CultureInfo.InvariantCulture
+                                        ),
+                                        ["deleted"] = e.RecordsDeleted.ToString(
+                                            CultureInfo.InvariantCulture
+                                        ),
                                         ["success"] = e.IsSuccessful ? "Succeeded" : "Failed",
                                     }
                             )
                             .ToList(),
-                        EmptyMessage: isAr ? "لا توجد عمليات تنفيذ." : "No retention executions in period."
+                        EmptyMessage: isAr
+                            ? "لا توجد عمليات تنفيذ."
+                            : "No retention executions in period."
                     )
                 );
             }
@@ -447,15 +631,47 @@ public sealed class ComplianceReportDatasetBuilder(
 
             sections.Add(
                 new ReportTableSection(
-                    Title: isAr ? "مخزون البيانات (المادة 30 RoPA)" : "Data Inventory (GDPR Art. 30 RoPA)",
+                    Title: isAr
+                        ? "مخزون البيانات (المادة 30 RoPA)"
+                        : "Data Inventory (GDPR Art. 30 RoPA)",
                     Columns:
                     [
-                        new("module", "Module", "الوحدة", ReportColumnKind.Text, RelativeWidth: 1.0f),
-                        new("entity", "Entity", "الكيان", ReportColumnKind.Text, RelativeWidth: 1.1f),
+                        new(
+                            "module",
+                            "Module",
+                            "الوحدة",
+                            ReportColumnKind.Text,
+                            RelativeWidth: 1.0f
+                        ),
+                        new(
+                            "entity",
+                            "Entity",
+                            "الكيان",
+                            ReportColumnKind.Text,
+                            RelativeWidth: 1.1f
+                        ),
                         new("field", "Field", "الحقل", ReportColumnKind.Text, RelativeWidth: 1.1f),
-                        new("category", "Data Category", "فئة البيانات", ReportColumnKind.StatusBadge, RelativeWidth: 0.9f),
-                        new("legalBasis", "Legal Basis", "الأساس القانوني", ReportColumnKind.Text, RelativeWidth: 1.1f),
-                        new("flags", "Erasure / Export", "محو / تصدير", ReportColumnKind.Text, RelativeWidth: 1.0f),
+                        new(
+                            "category",
+                            "Data Category",
+                            "فئة البيانات",
+                            ReportColumnKind.StatusBadge,
+                            RelativeWidth: 0.9f
+                        ),
+                        new(
+                            "legalBasis",
+                            "Legal Basis",
+                            "الأساس القانوني",
+                            ReportColumnKind.Text,
+                            RelativeWidth: 1.1f
+                        ),
+                        new(
+                            "flags",
+                            "Erasure / Export",
+                            "محو / تصدير",
+                            ReportColumnKind.Text,
+                            RelativeWidth: 1.0f
+                        ),
                     ],
                     Rows: items
                         .Select(i =>
@@ -467,11 +683,14 @@ public sealed class ComplianceReportDatasetBuilder(
                                     ["field"] = i.FieldName,
                                     ["category"] = i.DataCategory,
                                     ["legalBasis"] = i.LegalBasis,
-                                    ["flags"] = $"Erasure={i.IsAnonymizedOnErasure};Export={i.IsIncludedInExport}",
+                                    ["flags"] =
+                                        $"Erasure={i.IsAnonymizedOnErasure};Export={i.IsIncludedInExport}",
                                 }
                         )
                         .ToList(),
-                    EmptyMessage: isAr ? "لا توجد عناصر في مخزون البيانات." : "No data inventory entries found."
+                    EmptyMessage: isAr
+                        ? "لا توجد عناصر في مخزون البيانات."
+                        : "No data inventory entries found."
                 )
             );
         }
@@ -498,10 +717,18 @@ public sealed class ComplianceReportDatasetBuilder(
             ["reportType"] = projected.ReportType ?? redacted,
             ["title"] = projected.Title ?? redacted,
             ["regulation"] = projected.Regulation ?? redacted,
-            ["periodStart"] = projected.PeriodStart?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? redacted,
-            ["periodEnd"] = projected.PeriodEnd?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? redacted,
-            ["generatedAt"] = projected.GeneratedAt?.ToString("O", CultureInfo.InvariantCulture) ?? redacted,
-            ["exportedAt"] = projected.ExportedAt?.ToString("O", CultureInfo.InvariantCulture) ?? redacted,
+            ["periodStart"] = projected.PeriodStart?.ToString(
+                "yyyy-MM-dd",
+                CultureInfo.InvariantCulture
+            ) ?? redacted,
+            ["periodEnd"] = projected.PeriodEnd?.ToString(
+                "yyyy-MM-dd",
+                CultureInfo.InvariantCulture
+            ) ?? redacted,
+            ["generatedAt"] = projected.GeneratedAt?.ToString("O", CultureInfo.InvariantCulture)
+                ?? redacted,
+            ["exportedAt"] = projected.ExportedAt?.ToString("O", CultureInfo.InvariantCulture)
+                ?? redacted,
             ["tenantId"] = projected.TenantId ?? redacted,
             ["status"] = projected.Status ?? redacted,
         };
@@ -543,13 +770,22 @@ public sealed class ComplianceReportDatasetBuilder(
                 ["reportType"] = projected.ReportType ?? redacted,
                 ["title"] = projected.Title ?? redacted,
                 ["regulation"] = projected.Regulation ?? redacted,
-                ["periodStart"] = projected.PeriodStart?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? redacted,
-                ["periodEnd"] = projected.PeriodEnd?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? redacted,
-                ["generatedAt"] = projected.GeneratedAt?.ToString("O", CultureInfo.InvariantCulture) ?? redacted,
-                ["exportedAt"] = projected.ExportedAt?.ToString("O", CultureInfo.InvariantCulture) ?? redacted,
+                ["periodStart"] = projected.PeriodStart?.ToString(
+                    "yyyy-MM-dd",
+                    CultureInfo.InvariantCulture
+                ) ?? redacted,
+                ["periodEnd"] = projected.PeriodEnd?.ToString(
+                    "yyyy-MM-dd",
+                    CultureInfo.InvariantCulture
+                ) ?? redacted,
+                ["generatedAt"] = projected.GeneratedAt?.ToString("O", CultureInfo.InvariantCulture)
+                    ?? redacted,
+                ["exportedAt"] = projected.ExportedAt?.ToString("O", CultureInfo.InvariantCulture)
+                    ?? redacted,
                 ["tenantId"] = projected.TenantId ?? redacted,
                 ["status"] = projected.Status ?? redacted,
-                ["detailSummary"] = $"DSRs={domain.DsrRowCount};ConsentPurposes={domain.ConsentPurposeCount};RetentionPolicies={domain.RetentionPolicyCount};InventoryItems={domain.DataInventoryCount}",
+                ["detailSummary"] =
+                    $"DSRs={domain.DsrRowCount};ConsentPurposes={domain.ConsentPurposeCount};RetentionPolicies={domain.RetentionPolicyCount};InventoryItems={domain.DataInventoryCount}",
             },
         };
 
@@ -559,7 +795,8 @@ public sealed class ComplianceReportDatasetBuilder(
             {
                 var summary = string.Join(
                     " | ",
-                    r.Where(kv => !string.IsNullOrEmpty(kv.Value)).Select(kv => $"{kv.Key}={kv.Value}")
+                    r.Where(kv => !string.IsNullOrEmpty(kv.Value))
+                        .Select(kv => $"{kv.Key}={kv.Value}")
                 );
                 rows.Add(
                     new Dictionary<string, string?>
@@ -569,10 +806,22 @@ public sealed class ComplianceReportDatasetBuilder(
                         ["reportType"] = projected.ReportType ?? redacted,
                         ["title"] = projected.Title ?? redacted,
                         ["regulation"] = projected.Regulation ?? redacted,
-                        ["periodStart"] = projected.PeriodStart?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? redacted,
-                        ["periodEnd"] = projected.PeriodEnd?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? redacted,
-                        ["generatedAt"] = projected.GeneratedAt?.ToString("O", CultureInfo.InvariantCulture) ?? redacted,
-                        ["exportedAt"] = projected.ExportedAt?.ToString("O", CultureInfo.InvariantCulture) ?? redacted,
+                        ["periodStart"] = projected.PeriodStart?.ToString(
+                            "yyyy-MM-dd",
+                            CultureInfo.InvariantCulture
+                        ) ?? redacted,
+                        ["periodEnd"] = projected.PeriodEnd?.ToString(
+                            "yyyy-MM-dd",
+                            CultureInfo.InvariantCulture
+                        ) ?? redacted,
+                        ["generatedAt"] = projected.GeneratedAt?.ToString(
+                            "O",
+                            CultureInfo.InvariantCulture
+                        ) ?? redacted,
+                        ["exportedAt"] = projected.ExportedAt?.ToString(
+                            "O",
+                            CultureInfo.InvariantCulture
+                        ) ?? redacted,
                         ["tenantId"] = projected.TenantId ?? redacted,
                         ["status"] = projected.Status ?? redacted,
                         ["detailSummary"] = summary,
@@ -639,6 +888,8 @@ public sealed class ComplianceReportDatasetBuilder(
             ),
         ];
 
-    public Task<ComplianceReport?> FindReportByIdAsync(Guid reportId, CancellationToken ct = default) =>
-        reportRepo.GetByIdAsync(reportId, ct);
+    public Task<ComplianceReport?> FindReportByIdAsync(
+        Guid reportId,
+        CancellationToken ct = default
+    ) => reportRepo.GetByIdAsync(reportId, ct);
 }

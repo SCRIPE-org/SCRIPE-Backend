@@ -77,7 +77,9 @@ public sealed class RlsSqlServerAcceptanceTests
                 await crmMig.SaveChangesAsync();
             }
 
-            await using (var cfMig = _fixture.CreateMigratorContext<SqlServerCustomFieldsDbContext>())
+            await using (
+                var cfMig = _fixture.CreateMigratorContext<SqlServerCustomFieldsDbContext>()
+            )
             {
                 cfMig.CustomFields.AddRange(
                     new CustomField
@@ -206,8 +208,14 @@ public sealed class RlsSqlServerAcceptanceTests
 
                 await using var reader = await ctxCheck.ExecuteReaderAsync();
                 Assert.True(await reader.ReadAsync());
-                Assert.True(reader.IsDBNull(0), "SESSION_CONTEXT('scripe_tenant_id') leaked across pooled connection!");
-                Assert.True(reader.IsDBNull(1), "SESSION_CONTEXT('scripe_rls_bypass') leaked across pooled connection!");
+                Assert.True(
+                    reader.IsDBNull(0),
+                    "SESSION_CONTEXT('scripe_tenant_id') leaked across pooled connection!"
+                );
+                Assert.True(
+                    reader.IsDBNull(1),
+                    "SESSION_CONTEXT('scripe_rls_bypass') leaked across pooled connection!"
+                );
                 Assert.Equal(0, reader.GetInt32(2));
             }
 

@@ -1,8 +1,8 @@
 ﻿using AstraFlow.Mediator;
 using Core.Application.Common;
+using Entitlements.Application.Abstractions;
 using Entitlements.Application.Queries.Connect;
 using Entitlements.Application.Queries.Connect.GetConnectAccounts;
-using Entitlements.Application.Abstractions;
 
 namespace Entitlements.Application.Queries.Connect.GetConnectAccounts;
 
@@ -15,8 +15,7 @@ public sealed record GetConnectAccountsQuery(
     int PageSize = 20,
     string? Search = null,
     string? Status = null
-) : IQuery<Result<PagedResult<ConnectAccountListResponse>>>,
-        IPlatformEntitlementsRlsRequest
+) : IQuery<Result<PagedResult<ConnectAccountListResponse>>>, IPlatformEntitlementsRlsRequest
 {
     string IPlatformEntitlementsRlsRequest.RequiredPlatformPermission => "stripe_connect.view";
 }

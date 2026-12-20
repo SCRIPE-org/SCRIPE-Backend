@@ -225,7 +225,9 @@ public sealed class DownloadComplianceReportFlsTests
         {
             using var ms = new MemoryStream(result.Value.Content);
             using var doc = SpreadsheetDocument.Open(ms, false);
-            var errors = new OpenXmlValidator(FileFormatVersions.Microsoft365).Validate(doc).ToList();
+            var errors = new OpenXmlValidator(FileFormatVersions.Microsoft365)
+                .Validate(doc)
+                .ToList();
             errors.Should().BeEmpty("exported compliance XLSX must pass OpenXmlValidator");
 
             var serializedModel = JsonSerializer.Serialize(capturedModels.Single());

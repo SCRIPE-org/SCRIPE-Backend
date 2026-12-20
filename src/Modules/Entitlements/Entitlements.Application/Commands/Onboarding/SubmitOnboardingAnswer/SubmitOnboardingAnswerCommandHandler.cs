@@ -48,12 +48,13 @@ public sealed class SubmitOnboardingAnswerCommandHandler
 
         // SignupSessionAnswer is PlatformOnly under DB-RLS; elevate strictly for anonymous
         // pre-signup onboarding questionnaire submissions.
-        using var rlsScope = _currentUser?.IsAuthenticated == true
-            ? null
-            : _rlsElevation?.Begin(
-                RlsElevationReason.PreAuthLookup,
-                "SubmitOnboardingAnswerCommandHandler.Handle"
-            );
+        using var rlsScope =
+            _currentUser?.IsAuthenticated == true
+                ? null
+                : _rlsElevation?.Begin(
+                    RlsElevationReason.PreAuthLookup,
+                    "SubmitOnboardingAnswerCommandHandler.Handle"
+                );
 
         await _answerRepository.UpsertAnswerAsync(
             request.SessionRef,

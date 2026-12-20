@@ -1,8 +1,8 @@
 using AstraFlow.Mediator;
 using Core.Application.Common;
 using Core.Application.DTOs;
-using Entitlements.Application.Queries.Receipts.GenerateSubscriptionReceipt;
 using Entitlements.Application.Abstractions;
+using Entitlements.Application.Queries.Receipts.GenerateSubscriptionReceipt;
 
 namespace Entitlements.Application.Queries.Receipts.GenerateSubscriptionReceipt;
 

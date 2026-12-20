@@ -84,7 +84,9 @@ public sealed class RlsConnectionPoolPoisoningTortureTests
                 await crmMig.SaveChangesAsync();
             }
 
-            await using (var entMig = _fixture.CreateMigratorContext<PostgreSqlEntitlementsDbContext>())
+            await using (
+                var entMig = _fixture.CreateMigratorContext<PostgreSqlEntitlementsDbContext>()
+            )
             {
                 entMig.Invoices.AddRange(
                     new Invoice
@@ -138,8 +140,18 @@ public sealed class RlsConnectionPoolPoisoningTortureTests
             await using (var idMig = _fixture.CreateMigratorContext<PostgreSqlIdentityDbContext>())
             {
                 idMig.Tenants.AddRange(
-                    new Tenant { Id = tenantA, Name = $"TorA-{suffix}", Code = $"tora-{suffix}" },
-                    new Tenant { Id = tenantB, Name = $"TorB-{suffix}", Code = $"torb-{suffix}" }
+                    new Tenant
+                    {
+                        Id = tenantA,
+                        Name = $"TorA-{suffix}",
+                        Code = $"tora-{suffix}",
+                    },
+                    new Tenant
+                    {
+                        Id = tenantB,
+                        Name = $"TorB-{suffix}",
+                        Code = $"torb-{suffix}",
+                    }
                 );
                 idMig.Admins.AddRange(
                     new Admin
@@ -171,8 +183,14 @@ public sealed class RlsConnectionPoolPoisoningTortureTests
                 await idMig.SaveChangesAsync();
             }
 
-            var tenantAUser = FakeCurrentUser.Authenticated().WithUsername("torture-a").ForTenant(tenantA);
-            var tenantBUser = FakeCurrentUser.Authenticated().WithUsername("torture-b").ForTenant(tenantB);
+            var tenantAUser = FakeCurrentUser
+                .Authenticated()
+                .WithUsername("torture-a")
+                .ForTenant(tenantA);
+            var tenantBUser = FakeCurrentUser
+                .Authenticated()
+                .WithUsername("torture-b")
+                .ForTenant(tenantB);
             var platformUser = FakeCurrentUser
                 .SystemProtectedAdmin()
                 .WithUsername("torture-platform")
@@ -209,9 +227,15 @@ public sealed class RlsConnectionPoolPoisoningTortureTests
                                             .Where(l => l.Id == leadAId || l.Id == leadBId)
                                             .Select(l => new { l.Id, l.TenantId })
                                             .ToListAsync();
-                                        if (rows.Count != 1 || rows[0].Id != leadAId || rows[0].TenantId != tenantA)
+                                        if (
+                                            rows.Count != 1
+                                            || rows[0].Id != leadAId
+                                            || rows[0].TenantId != tenantA
+                                        )
                                         {
-                                            violations.Add($"Op0 TenantA saw {rows.Count} rows ({string.Join(",", rows.Select(r => r.TenantId))})");
+                                            violations.Add(
+                                                $"Op0 TenantA saw {rows.Count} rows ({string.Join(",", rows.Select(r => r.TenantId))})"
+                                            );
                                         }
                                         break;
                                     }
@@ -228,9 +252,15 @@ public sealed class RlsConnectionPoolPoisoningTortureTests
                                             .Where(l => l.Id == leadAId || l.Id == leadBId)
                                             .Select(l => new { l.Id, l.TenantId })
                                             .ToListAsync();
-                                        if (rows.Count != 1 || rows[0].Id != leadBId || rows[0].TenantId != tenantB)
+                                        if (
+                                            rows.Count != 1
+                                            || rows[0].Id != leadBId
+                                            || rows[0].TenantId != tenantB
+                                        )
                                         {
-                                            violations.Add($"Op1 TenantB saw {rows.Count} rows ({string.Join(",", rows.Select(r => r.TenantId))})");
+                                            violations.Add(
+                                                $"Op1 TenantB saw {rows.Count} rows ({string.Join(",", rows.Select(r => r.TenantId))})"
+                                            );
                                         }
                                         break;
                                     }
@@ -244,12 +274,22 @@ public sealed class RlsConnectionPoolPoisoningTortureTests
                                         var rows = await ctx
                                             .Admins.IgnoreQueryFilters()
                                             .AsNoTracking()
-                                            .Where(a => a.Id == adminAId || a.Id == adminBId || a.Id == adminPlatformId)
+                                            .Where(a =>
+                                                a.Id == adminAId
+                                                || a.Id == adminBId
+                                                || a.Id == adminPlatformId
+                                            )
                                             .Select(a => new { a.Id, a.TenantId })
                                             .ToListAsync();
-                                        if (rows.Count != 1 || rows[0].Id != adminPlatformId || rows[0].TenantId is not null)
+                                        if (
+                                            rows.Count != 1
+                                            || rows[0].Id != adminPlatformId
+                                            || rows[0].TenantId is not null
+                                        )
                                         {
-                                            violations.Add($"Op2 Platform saw {rows.Count} rows ({string.Join(",", rows.Select(r => r.Id))})");
+                                            violations.Add(
+                                                $"Op2 Platform saw {rows.Count} rows ({string.Join(",", rows.Select(r => r.Id))})"
+                                            );
                                         }
                                         break;
                                     }
@@ -278,7 +318,8 @@ public sealed class RlsConnectionPoolPoisoningTortureTests
                                                 tenantAUser,
                                                 customConnectionString: pooledConnStr
                                             );
-                                        await using var tx = await ctx.Database.BeginTransactionAsync();
+                                        await using var tx =
+                                            await ctx.Database.BeginTransactionAsync();
                                         var tempId = Guid.NewGuid();
                                         createdTempLeadIds.Add(tempId);
                                         ctx.Leads.Add(
@@ -308,7 +349,8 @@ public sealed class RlsConnectionPoolPoisoningTortureTests
                                                 tenantBUser,
                                                 customConnectionString: pooledConnStr
                                             );
-                                        await using var tx = await ctx.Database.BeginTransactionAsync();
+                                        await using var tx =
+                                            await ctx.Database.BeginTransactionAsync();
                                         ctx.Leads.Add(
                                             new CrmLead
                                             {
@@ -324,7 +366,9 @@ public sealed class RlsConnectionPoolPoisoningTortureTests
                                             .AnyAsync(l => l.Id == leadAId);
                                         if (seenForeign)
                                         {
-                                            violations.Add("Op5 ExplicitRollback saw Tenant A row!");
+                                            violations.Add(
+                                                "Op5 ExplicitRollback saw Tenant A row!"
+                                            );
                                         }
                                         await tx.RollbackAsync();
                                         break;
@@ -350,7 +394,9 @@ public sealed class RlsConnectionPoolPoisoningTortureTests
                                             || invoices[0].LineItems.First().Id != lineItemAId
                                         )
                                         {
-                                            violations.Add($"Op6 SplitQuery mismatch: count={invoices.Count}");
+                                            violations.Add(
+                                                $"Op6 SplitQuery mismatch: count={invoices.Count}"
+                                            );
                                         }
                                         break;
                                     }
@@ -364,10 +410,14 @@ public sealed class RlsConnectionPoolPoisoningTortureTests
                                         var affectedForeign = await ctx
                                             .Leads.IgnoreQueryFilters()
                                             .Where(l => l.Id == leadAId)
-                                            .ExecuteUpdateAsync(s => s.SetProperty(l => l.Title, "POISONED"));
+                                            .ExecuteUpdateAsync(s =>
+                                                s.SetProperty(l => l.Title, "POISONED")
+                                            );
                                         if (affectedForeign != 0)
                                         {
-                                            violations.Add($"Op7 ExecuteUpdate modified {affectedForeign} foreign rows!");
+                                            violations.Add(
+                                                $"Op7 ExecuteUpdate modified {affectedForeign} foreign rows!"
+                                            );
                                         }
                                         break;
                                     }
@@ -383,8 +433,12 @@ public sealed class RlsConnectionPoolPoisoningTortureTests
                                             await ctx
                                                 .Leads.IgnoreQueryFilters()
                                                 .Where(l => l.Id == leadAId)
-                                                .ExecuteUpdateAsync(s => s.SetProperty(l => l.TenantId, tenantB));
-                                            violations.Add("Op8 expected 42501 fault did not throw!");
+                                                .ExecuteUpdateAsync(s =>
+                                                    s.SetProperty(l => l.TenantId, tenantB)
+                                                );
+                                            violations.Add(
+                                                "Op8 expected 42501 fault did not throw!"
+                                            );
                                         }
                                         catch (PostgresException ex) when (ex.SqlState == "42501")
                                         {
@@ -398,7 +452,9 @@ public sealed class RlsConnectionPoolPoisoningTortureTests
                             }
                             catch (Exception ex)
                             {
-                                violations.Add($"Worker {workerId} iter {iter} op {op} threw {ex.GetType().Name}: {ex.Message}");
+                                violations.Add(
+                                    $"Worker {workerId} iter {iter} op {op} threw {ex.GetType().Name}: {ex.Message}"
+                                );
                             }
                         }
                     })

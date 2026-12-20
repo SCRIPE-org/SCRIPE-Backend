@@ -53,9 +53,15 @@ public sealed class UpsertPipelineAccessCommandHandler
         var tenantId = _currentUser.EffectiveTenantId;
         var callerUserId = _currentUser.Id;
         if (!tenantId.HasValue || tenantId.Value == Guid.Empty)
-            return Error.Forbidden("CRM_TENANT_CONTEXT_REQUIRED", "A valid tenant context is required.");
+            return Error.Forbidden(
+                "CRM_TENANT_CONTEXT_REQUIRED",
+                "A valid tenant context is required."
+            );
         if (!callerUserId.HasValue || callerUserId.Value == Guid.Empty)
-            return Error.Unauthorized("NotAuthenticated", "An authenticated user context is required.");
+            return Error.Unauthorized(
+                "NotAuthenticated",
+                "An authenticated user context is required."
+            );
 
         var pipeline = await PipelineCommandResolutionHelper.ResolvePipelineAsync(
             _pipelineRepository,
@@ -79,7 +85,10 @@ public sealed class UpsertPipelineAccessCommandHandler
                 CrmGrantEntityType.Opportunity,
                 ct
             );
-            if (grants.ManagedPipelineIds is null || !grants.ManagedPipelineIds.Contains(pipeline.Id))
+            if (
+                grants.ManagedPipelineIds is null
+                || !grants.ManagedPipelineIds.Contains(pipeline.Id)
+            )
             {
                 return Error.Forbidden(
                     "CRM_FORBIDDEN",
@@ -88,36 +97,71 @@ public sealed class UpsertPipelineAccessCommandHandler
             }
         }
 
-        var normalizedKind = string.Equals(request.PrincipalKind?.Trim(), "Team", StringComparison.OrdinalIgnoreCase)
-            ? "Team"
-            : string.Equals(request.PrincipalKind?.Trim(), "User", StringComparison.OrdinalIgnoreCase)
+        var normalizedKind =
+            string.Equals(request.PrincipalKind?.Trim(), "Team", StringComparison.OrdinalIgnoreCase)
+                ? "Team"
+            : string.Equals(
+                request.PrincipalKind?.Trim(),
+                "User",
+                StringComparison.OrdinalIgnoreCase
+            )
                 ? "User"
-                : null;
+            : null;
         if (normalizedKind is null)
-            return Error.Validation("CRM_INVALID_PRINCIPAL_KIND", "PrincipalKind must be 'User' or 'Team'.");
+            return Error.Validation(
+                "CRM_INVALID_PRINCIPAL_KIND",
+                "PrincipalKind must be 'User' or 'Team'."
+            );
 
-        if (!CrmViewNarrowingComposer.TryResolveWireGuid(request.PrincipalId, _idEncryption, out var principalGuid))
+        if (
+            !CrmViewNarrowingComposer.TryResolveWireGuid(
+                request.PrincipalId,
+                _idEncryption,
+                out var principalGuid
+            )
+        )
             return Error.Validation("CRM_INVALID_PRINCIPAL_ID", "Invalid PrincipalId.");
 
         if (
-            !Enum.TryParse<CrmPipelineAccessLevel>(request.AccessLevel?.Trim(), ignoreCase: true, out var level)
+            !Enum.TryParse<CrmPipelineAccessLevel>(
+                request.AccessLevel?.Trim(),
+                ignoreCase: true,
+                out var level
+            )
             || level == CrmPipelineAccessLevel.None
         )
         {
-            return Error.Validation("CRM_INVALID_ACCESS_LEVEL", "AccessLevel must be Viewer, Participant, or Manager.");
+            return Error.Validation(
+                "CRM_INVALID_ACCESS_LEVEL",
+                "AccessLevel must be Viewer, Participant, or Manager."
+            );
         }
 
         if (normalizedKind == "User" && _userLookupReader is not null)
         {
-            var validUser = await _userLookupReader.IsActiveUserInTenantAsync(tenantId.Value, principalGuid, ct);
+            var validUser = await _userLookupReader.IsActiveUserInTenantAsync(
+                tenantId.Value,
+                principalGuid,
+                ct
+            );
             if (!validUser)
-                return Error.Validation("CRM_INVALID_USER", "Principal user is not active in this tenant.");
+                return Error.Validation(
+                    "CRM_INVALID_USER",
+                    "Principal user is not active in this tenant."
+                );
         }
         else if (normalizedKind == "Team" && _teamLookupReader is not null)
         {
-            var validTeam = await _teamLookupReader.IsActiveTeamInTenantAsync(tenantId.Value, principalGuid, ct);
+            var validTeam = await _teamLookupReader.IsActiveTeamInTenantAsync(
+                tenantId.Value,
+                principalGuid,
+                ct
+            );
             if (!validTeam)
-                return Error.Validation("CRM_INVALID_TEAM", "Principal team is not active in this tenant.");
+                return Error.Validation(
+                    "CRM_INVALID_TEAM",
+                    "Principal team is not active in this tenant."
+                );
         }
 
         var utcNow = DateTime.UtcNow;

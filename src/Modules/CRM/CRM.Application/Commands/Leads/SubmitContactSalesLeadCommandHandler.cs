@@ -100,9 +100,7 @@ public sealed partial class SubmitContactSalesLeadCommandHandler
 
         var hqTenantId = await ResolveHqTenantIdAsync(ct);
         var tenantSettings =
-            hqTenantId.HasValue
-            && hqTenantId.Value != Guid.Empty
-            && _settingsRepository != null
+            hqTenantId.HasValue && hqTenantId.Value != Guid.Empty && _settingsRepository != null
                 ? await _settingsRepository.GetOrCreateTenantSettingsAsync(hqTenantId.Value, ct)
                 : null;
         var isAdvisoryDuplicateMode = string.Equals(

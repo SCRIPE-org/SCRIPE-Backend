@@ -55,7 +55,9 @@ public sealed class CrmRecordVisibilityPolicyBoundGrantTests
         user.BoundGrants.Returns(grants);
         user.PermissionRecordScopes.Returns(new Dictionary<string, string>());
         user.HasPermission(Arg.Any<string>())
-            .Returns(ci => permissions.Contains(ci.Arg<string>(), StringComparer.OrdinalIgnoreCase));
+            .Returns(ci =>
+                permissions.Contains(ci.Arg<string>(), StringComparer.OrdinalIgnoreCase)
+            );
         return user;
     }
 
@@ -71,7 +73,12 @@ public sealed class CrmRecordVisibilityPolicyBoundGrantTests
             scope,
             OrgConstraintSet.Unrestricted,
             ResourceConstraintSet.Unrestricted,
-            new GrantProvenance(GrantSourceKind.RolePermission, Guid.NewGuid(), sourceLabel, tenantId)
+            new GrantProvenance(
+                GrantSourceKind.RolePermission,
+                Guid.NewGuid(),
+                sourceLabel,
+                tenantId
+            )
         );
 
     [Fact]
@@ -103,9 +110,14 @@ public sealed class CrmRecordVisibilityPolicyBoundGrantTests
         );
         await db.SaveChangesAsync();
 
-        var currentUser = CreateCurrentUser(
-            [MakeGrant("crm.opportunities.read", _tenantId, RecordScopeKind.TenantAll, "Sales Director")]
-        );
+        var currentUser = CreateCurrentUser([
+            MakeGrant(
+                "crm.opportunities.read",
+                _tenantId,
+                RecordScopeKind.TenantAll,
+                "Sales Director"
+            ),
+        ]);
         var policy = new CrmRecordVisibilityPolicy(db, currentUser, new BoundGrantEvaluator());
 
         var activeGrants = await policy.ResolveActiveGrantsAsync(
@@ -144,7 +156,10 @@ public sealed class CrmRecordVisibilityPolicyBoundGrantTests
         predicate(standardDeal).Should().BeTrue();
 
         // Section 2B Mandatory Restricted Pipeline Gate: TenantAll MUST NOT bypass Restricted pipeline
-        policy.IsVisible(restrictedDeal, _tenantId, _callerId, [], activeGrants).Should().BeFalse();
+        policy
+            .IsVisible(restrictedDeal, _tenantId, _callerId, [], activeGrants)
+            .Should()
+            .BeFalse();
         predicate(restrictedDeal).Should().BeFalse();
     }
 
@@ -180,9 +195,14 @@ public sealed class CrmRecordVisibilityPolicyBoundGrantTests
         );
         await db.SaveChangesAsync();
 
-        var repUser = CreateCurrentUser(
-            [MakeGrant("crm.opportunities.read", _tenantId, RecordScopeKind.Own, "Private Sales Rep")]
-        );
+        var repUser = CreateCurrentUser([
+            MakeGrant(
+                "crm.opportunities.read",
+                _tenantId,
+                RecordScopeKind.Own,
+                "Private Sales Rep"
+            ),
+        ]);
         var policy = new CrmRecordVisibilityPolicy(db, repUser, new BoundGrantEvaluator());
 
         var activeGrants = await policy.ResolveActiveGrantsAsync(
@@ -214,12 +234,15 @@ public sealed class CrmRecordVisibilityPolicyBoundGrantTests
     {
         await using var db = CreateDbContext();
 
-        var user = CreateCurrentUser(
-            [
-                MakeGrant("crm.opportunities.read", _foreignTenantId, RecordScopeKind.TenantAll, "Foreign Admin"),
-                MakeGrant("crm.opportunities.read", _tenantId, RecordScopeKind.Own, "Local Rep"),
-            ]
-        );
+        var user = CreateCurrentUser([
+            MakeGrant(
+                "crm.opportunities.read",
+                _foreignTenantId,
+                RecordScopeKind.TenantAll,
+                "Foreign Admin"
+            ),
+            MakeGrant("crm.opportunities.read", _tenantId, RecordScopeKind.Own, "Local Rep"),
+        ]);
         var policy = new CrmRecordVisibilityPolicy(db, user, new BoundGrantEvaluator());
 
         var activeGrants = await policy.ResolveActiveGrantsAsync(
@@ -241,21 +264,22 @@ public sealed class CrmRecordVisibilityPolicyBoundGrantTests
         var directReportId = Guid.NewGuid();
 
         var teamReader = Substitute.For<ITeamMembershipReader>();
-        teamReader.GetMemberTeamIdsAsync(_tenantId, _callerId, Arg.Any<CancellationToken>())
+        teamReader
+            .GetMemberTeamIdsAsync(_tenantId, _callerId, Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlySet<Guid>>(new HashSet<Guid>()));
-        teamReader.GetLedTeamIdsAsync(_tenantId, _callerId, Arg.Any<CancellationToken>())
+        teamReader
+            .GetLedTeamIdsAsync(_tenantId, _callerId, Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlySet<Guid>>(new HashSet<Guid> { ledTeamId }));
 
         var staffReader = Substitute.For<IStaffReader>();
-        staffReader.GetSubordinateUserIdsAsync(_tenantId, _callerId, 1, Arg.Any<CancellationToken>())
+        staffReader
+            .GetSubordinateUserIdsAsync(_tenantId, _callerId, 1, Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlySet<Guid>>(new HashSet<Guid> { directReportId }));
 
-        var managerUser = CreateCurrentUser(
-            [
-                MakeGrant("crm.leads.read", _tenantId, RecordScopeKind.ManagedTeams, "Sales Manager"),
-                MakeGrant("crm.leads.read", _tenantId, RecordScopeKind.DirectReports, "People Manager"),
-            ]
-        );
+        var managerUser = CreateCurrentUser([
+            MakeGrant("crm.leads.read", _tenantId, RecordScopeKind.ManagedTeams, "Sales Manager"),
+            MakeGrant("crm.leads.read", _tenantId, RecordScopeKind.DirectReports, "People Manager"),
+        ]);
 
         var policy = new CrmRecordVisibilityPolicy(
             db,
@@ -298,12 +322,10 @@ public sealed class CrmRecordVisibilityPolicyBoundGrantTests
         );
         await db.SaveChangesAsync();
 
-        var user = CreateCurrentUser(
-            [
-                MakeGrant("crm.leads.read", _tenantId, RecordScopeKind.Own),
-                MakeGrant("crm.opportunities.read", _tenantId, RecordScopeKind.Own),
-            ]
-        );
+        var user = CreateCurrentUser([
+            MakeGrant("crm.leads.read", _tenantId, RecordScopeKind.Own),
+            MakeGrant("crm.opportunities.read", _tenantId, RecordScopeKind.Own),
+        ]);
         var policy = new CrmRecordVisibilityPolicy(db, user, new BoundGrantEvaluator());
 
         var leadGrants = await policy.ResolveActiveGrantsAsync(

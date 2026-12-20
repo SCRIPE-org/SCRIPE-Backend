@@ -272,14 +272,18 @@ public sealed partial class UniversalWorkflowEngine
             return true;
         }
 
-        var bare = token.StartsWith("pipe_role:", StringComparison.OrdinalIgnoreCase)
-            ? token.Substring("pipe_role:".Length)
+        var bare =
+            token.StartsWith("pipe_role:", StringComparison.OrdinalIgnoreCase)
+                ? token.Substring("pipe_role:".Length)
             : token.StartsWith("role:", StringComparison.OrdinalIgnoreCase)
                 ? token.Substring("role:".Length)
-                : token;
+            : token;
 
         return context.ApprovedByRoles.Contains(bare, StringComparer.OrdinalIgnoreCase)
             || context.ApprovedByRoles.Contains($"role:{bare}", StringComparer.OrdinalIgnoreCase)
-            || context.ApprovedByRoles.Contains($"pipe_role:{bare}", StringComparer.OrdinalIgnoreCase);
+            || context.ApprovedByRoles.Contains(
+                $"pipe_role:{bare}",
+                StringComparer.OrdinalIgnoreCase
+            );
     }
 }

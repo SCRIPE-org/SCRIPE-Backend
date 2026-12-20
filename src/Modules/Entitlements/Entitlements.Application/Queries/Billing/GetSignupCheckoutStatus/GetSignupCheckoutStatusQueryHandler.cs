@@ -41,12 +41,13 @@ public sealed class GetSignupCheckoutStatusQueryHandler
 
         // PendingSignupSession is PlatformOnly under DB-RLS; elevate strictly for anonymous
         // checkout status polling keyed by opaque gateway SessionId.
-        using var rlsScope = _currentUser?.IsAuthenticated == true
-            ? null
-            : _rlsElevation?.Begin(
-                RlsElevationReason.PreAuthLookup,
-                "GetSignupCheckoutStatusQueryHandler.Handle"
-            );
+        using var rlsScope =
+            _currentUser?.IsAuthenticated == true
+                ? null
+                : _rlsElevation?.Begin(
+                    RlsElevationReason.PreAuthLookup,
+                    "GetSignupCheckoutStatusQueryHandler.Handle"
+                );
 
         var session = await _pendingSessions.GetBySessionIdAsync(request.SessionId.Trim(), ct);
         if (session is null)

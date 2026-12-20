@@ -17,7 +17,8 @@ namespace Identity.Infrastructure.Migrations.Oracle
                 type: "VARCHAR2(4000)",
                 unicode: false,
                 maxLength: 4000,
-                nullable: true);
+                nullable: true
+            );
         }
 
         /// <inheritdoc />
@@ -26,7 +27,8 @@ namespace Identity.Infrastructure.Migrations.Oracle
             migrationBuilder.DropColumn(
                 name: "RECORD_DISPLAY_PREFERENCES_JSON",
                 schema: "IDENTITY",
-                table: "ADMIN_PREFERENCES");
+                table: "ADMIN_PREFERENCES"
+            );
         }
     }
 }

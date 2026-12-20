@@ -44,7 +44,10 @@ public sealed partial class RefreshTokenCommandHandler
                     {
                         // Persist the access-token cutoff before UnitOfWork saves and commits the
                         // refresh-token revocations. Cache failure therefore rolls back the transaction.
-                        await _accountRevocationCache.MarkRevokedAsync(accountId.Value, transactionCt);
+                        await _accountRevocationCache.MarkRevokedAsync(
+                            accountId.Value,
+                            transactionCt
+                        );
                     }
                 },
                 ct

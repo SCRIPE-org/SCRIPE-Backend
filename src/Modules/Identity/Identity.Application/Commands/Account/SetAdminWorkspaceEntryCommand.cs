@@ -1,8 +1,8 @@
-using Identity.Application.Abstractions;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using Core.Application.Common;
 using Core.Application.Idempotency;
+using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Account;
 
 namespace Identity.Application.Commands.Account;
@@ -15,8 +15,11 @@ namespace Identity.Application.Commands.Account;
 public sealed record SetAdminWorkspaceEntryCommand(
     string WorkspaceKey,
     SetAdminWorkspaceEntryRequest Payload
-) : ICommand<AdminWorkspaceEntryPreferenceDto>, IIdempotentCommand, IInvalidatesCache,
-    ISovereignSelfAccountRequest
+)
+    : ICommand<AdminWorkspaceEntryPreferenceDto>,
+        IIdempotentCommand,
+        IInvalidatesCache,
+        ISovereignSelfAccountRequest
 {
     /// <summary>Gets the idempotency key for this request.</summary>
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();

@@ -242,11 +242,12 @@ public partial class IdentityDevDataSeeder
             "CRM_SALES_MANAGER" => "managed_teams",
             "CRM_SALES_REP_COLLAB" => isRead ? "tenant_all" : "own",
             "CRM_SALES_REP_TEAM" => isRead ? "team" : "own",
-            "CRM_SALES_REP_PRIVATE" or "CRM_SALES_REP" =>
-                perm.Resource.Equals("crm.accounts", StringComparison.OrdinalIgnoreCase)
-                || perm.Resource.Equals("crm.contacts", StringComparison.OrdinalIgnoreCase)
-                    ? (isRead ? "team" : "own")
-                    : "own",
+            "CRM_SALES_REP_PRIVATE" or "CRM_SALES_REP" => perm.Resource.Equals(
+                "crm.accounts",
+                StringComparison.OrdinalIgnoreCase
+            ) || perm.Resource.Equals("crm.contacts", StringComparison.OrdinalIgnoreCase)
+                ? (isRead ? "team" : "own")
+                : "own",
             _ => null,
         };
     }

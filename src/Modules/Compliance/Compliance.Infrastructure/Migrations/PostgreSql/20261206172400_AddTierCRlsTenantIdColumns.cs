@@ -16,26 +16,30 @@ namespace Compliance.Infrastructure.Migrations.PostgreSql
                 schema: "compliance",
                 table: "dsr_status_histories",
                 type: "uuid",
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<Guid>(
                 name: "tenant_id",
                 schema: "compliance",
                 table: "dsr_module_executions",
                 type: "uuid",
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_dsr_status_hist_tenant_id",
                 schema: "compliance",
                 table: "dsr_status_histories",
-                column: "tenant_id");
+                column: "tenant_id"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_dsr_mod_exec_tenant_id",
                 schema: "compliance",
                 table: "dsr_module_executions",
-                column: "tenant_id");
+                column: "tenant_id"
+            );
         }
 
         /// <inheritdoc />
@@ -44,22 +48,26 @@ namespace Compliance.Infrastructure.Migrations.PostgreSql
             migrationBuilder.DropIndex(
                 name: "IX_dsr_status_hist_tenant_id",
                 schema: "compliance",
-                table: "dsr_status_histories");
+                table: "dsr_status_histories"
+            );
 
             migrationBuilder.DropIndex(
                 name: "IX_dsr_mod_exec_tenant_id",
                 schema: "compliance",
-                table: "dsr_module_executions");
+                table: "dsr_module_executions"
+            );
 
             migrationBuilder.DropColumn(
                 name: "tenant_id",
                 schema: "compliance",
-                table: "dsr_status_histories");
+                table: "dsr_status_histories"
+            );
 
             migrationBuilder.DropColumn(
                 name: "tenant_id",
                 schema: "compliance",
-                table: "dsr_module_executions");
+                table: "dsr_module_executions"
+            );
         }
     }
 }

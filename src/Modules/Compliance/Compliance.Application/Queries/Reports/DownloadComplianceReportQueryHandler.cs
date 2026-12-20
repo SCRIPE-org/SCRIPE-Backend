@@ -131,10 +131,8 @@ public sealed class DownloadComplianceReportQueryHandler(
             ? $"compliance-report-{now:yyyyMMdd}"
             : $"compliance-report-{SanitizeSlug(report.ReportType)}-{now:yyyyMMdd}";
 
-        var builder = datasetBuilder ?? new ComplianceReportDatasetBuilder(
-            reportRepo,
-            idEncryption: idEncryption
-        );
+        var builder = datasetBuilder
+            ?? new ComplianceReportDatasetBuilder(reportRepo, idEncryption: idEncryption);
 
         var normalizedFormat = request.Format?.Trim().ToLowerInvariant() ?? "csv";
         if (normalizedFormat == "json")
@@ -208,8 +206,7 @@ public sealed class DownloadComplianceReportQueryHandler(
             return "report";
         }
 
-        var chars = raw
-            .Trim()
+        var chars = raw.Trim()
             .Select(ch => char.IsLetterOrDigit(ch) || ch is '-' or '_' ? ch : '-')
             .ToArray();
         return new string(chars);

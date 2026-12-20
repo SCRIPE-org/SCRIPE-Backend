@@ -1,5 +1,5 @@
-using Identity.Application.Abstractions;
 using Core.Application.Common;
+using Identity.Application.Abstractions;
 
 namespace Identity.Application.Queries.ValidateOidcTokenPrincipal;
 
@@ -12,5 +12,4 @@ public sealed record ValidateOidcTokenPrincipalQuery(
     Guid SubjectId,
     bool IsAdmin,
     string? ClientId = null
-) : IQuery<Result>,
-    IPreAuthRlsRequest;
+) : IQuery<Result>, IPreAuthRlsRequest;

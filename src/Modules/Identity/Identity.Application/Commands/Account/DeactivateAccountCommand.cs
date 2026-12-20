@@ -1,7 +1,7 @@
-using Identity.Application.Abstractions;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using Core.Application.Idempotency;
+using Identity.Application.Abstractions;
 using Identity.Application.Behaviors;
 
 namespace Identity.Application.Commands.Account;
@@ -16,7 +16,7 @@ public sealed record DeactivateAccountCommand(Guid AdminId)
         IIdempotentCommand,
         IInvalidatesCache,
         ISovereignSudoProtectedCommand,
-    ISovereignSelfAccountRequest
+        ISovereignSelfAccountRequest
 {
     /// <summary>Gets the idempotency key for this request.</summary>
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();

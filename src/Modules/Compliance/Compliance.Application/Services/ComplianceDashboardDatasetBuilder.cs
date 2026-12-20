@@ -103,7 +103,11 @@ public sealed class ComplianceDashboardDatasetBuilder(
                 summary.OverdueCount.ToString("N0", CultureInfo.InvariantCulture),
                 isAr
                     ? (summary.OverdueCount > 0 ? "تتطلب معالجة فورية" : "ضمن المواعيد القانونية")
-                    : (summary.OverdueCount > 0 ? "Requires immediate action" : "Within statutory SLA"),
+                    : (
+                        summary.OverdueCount > 0
+                            ? "Requires immediate action"
+                            : "Within statutory SLA"
+                    ),
                 summary.OverdueCount > 0
                     ? NexusDocumentPalette.DestructiveHex
                     : NexusDocumentPalette.SuccessHex,
@@ -124,7 +128,9 @@ public sealed class ComplianceDashboardDatasetBuilder(
                 isAr ? "معدل الموافقة وإعادة التأكيد" : "Consent & Re-Consent",
                 scopedTenantId.HasValue
                     ? consentOptInRate.ToString("N0", CultureInfo.InvariantCulture)
-                    : purposeSummaries.Sum(p => p.GrantedCount).ToString("N0", CultureInfo.InvariantCulture),
+                    : purposeSummaries
+                        .Sum(p => p.GrantedCount)
+                        .ToString("N0", CultureInfo.InvariantCulture),
                 isAr
                     ? $"{subjectsRequiringReConsent:N0} بحاجة لإعادة الموافقة"
                     : $"{subjectsRequiringReConsent:N0} require re-consent",
@@ -161,7 +167,9 @@ public sealed class ComplianceDashboardDatasetBuilder(
                         ColorHex: NexusDocumentPalette.CvdChartPalette[1]
                     ),
                 ],
-                isAr ? "ملخص صف الطلبات والامتثال للمهلة القانونية" : "Active queue vs SLA completions",
+                isAr
+                    ? "ملخص صف الطلبات والامتثال للمهلة القانونية"
+                    : "Active queue vs SLA completions",
                 ValueFormat: "N0"
             ),
         };
@@ -174,19 +182,22 @@ public sealed class ComplianceDashboardDatasetBuilder(
                     ReportChartKind.Bar,
                     purposeSummaries
                         .Take(8)
-                        .Select((p, idx) =>
-                            new ReportChartPoint(
-                                string.IsNullOrWhiteSpace(p.PurposeName)
-                                    ? p.PurposeKey
-                                    : p.PurposeName,
-                                p.GrantedCount,
-                                ColorHex: NexusDocumentPalette.CvdChartPalette[
-                                    idx % NexusDocumentPalette.CvdChartPalette.Count
-                                ]
-                            )
+                        .Select(
+                            (p, idx) =>
+                                new ReportChartPoint(
+                                    string.IsNullOrWhiteSpace(p.PurposeName)
+                                        ? p.PurposeKey
+                                        : p.PurposeName,
+                                    p.GrantedCount,
+                                    ColorHex: NexusDocumentPalette.CvdChartPalette[
+                                        idx % NexusDocumentPalette.CvdChartPalette.Count
+                                    ]
+                                )
                         )
                         .ToList(),
-                    isAr ? "عدد الموافقات الممنوحة لكل غرض" : "Granted consent snapshots per purpose",
+                    isAr
+                        ? "عدد الموافقات الممنوحة لكل غرض"
+                        : "Granted consent snapshots per purpose",
                     ValueFormat: "N0"
                 )
             );
@@ -196,7 +207,11 @@ public sealed class ComplianceDashboardDatasetBuilder(
             .RecentDsrs.Select(d =>
             {
                 var tenantName = d.TenantId.HasValue
-                    ? (tenantInfoMap.TryGetValue(d.TenantId.Value, out var info) ? info.Name : "Unknown")
+                    ? (
+                        tenantInfoMap.TryGetValue(d.TenantId.Value, out var info)
+                            ? info.Name
+                            : "Unknown"
+                    )
                     : (isAr ? "على مستوى المنصة" : "Platform");
 
                 return (IReadOnlyDictionary<string, string?>)
@@ -208,23 +223,64 @@ public sealed class ComplianceDashboardDatasetBuilder(
                         ["requestType"] = d.RequestType.ToString(),
                         ["status"] = d.Status.ToString(),
                         ["regulation"] = d.RegulationCode,
-                        ["deadlineUtc"] = d.Deadline.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                        ["deadlineUtc"] = d.Deadline.ToString(
+                            "yyyy-MM-dd",
+                            CultureInfo.InvariantCulture
+                        ),
                         ["tenant"] = tenantName,
                     };
             })
             .ToList();
 
         var dsrSection = new ReportTableSection(
-            Title: isAr ? "أحدث طلبات أصحاب البيانات المفتوحة" : "Recent Open Data Subject Requests",
+            Title: isAr
+                ? "أحدث طلبات أصحاب البيانات المفتوحة"
+                : "Recent Open Data Subject Requests",
             Columns:
             [
                 new("dsrId", "DSR ID", "معرف الطلب", ReportColumnKind.Text, RelativeWidth: 1.2f),
-                new("subjectEmail", "Subject Email", "بريد صاحب البيانات", ReportColumnKind.Text, RelativeWidth: 1.8f),
-                new("subjectType", "Subject Type", "نوع صاحب البيانات", ReportColumnKind.StatusBadge, RelativeWidth: 0.9f),
-                new("requestType", "Request Type", "نوع الطلب", ReportColumnKind.StatusBadge, RelativeWidth: 0.9f),
-                new("status", "Status", "الحالة", ReportColumnKind.StatusBadge, RelativeWidth: 0.9f),
-                new("regulation", "Regulation", "اللائحة", ReportColumnKind.Text, RelativeWidth: 0.9f),
-                new("deadlineUtc", "Deadline (UTC)", "الموعد النهائي", ReportColumnKind.Date, RelativeWidth: 1.0f),
+                new(
+                    "subjectEmail",
+                    "Subject Email",
+                    "بريد صاحب البيانات",
+                    ReportColumnKind.Text,
+                    RelativeWidth: 1.8f
+                ),
+                new(
+                    "subjectType",
+                    "Subject Type",
+                    "نوع صاحب البيانات",
+                    ReportColumnKind.StatusBadge,
+                    RelativeWidth: 0.9f
+                ),
+                new(
+                    "requestType",
+                    "Request Type",
+                    "نوع الطلب",
+                    ReportColumnKind.StatusBadge,
+                    RelativeWidth: 0.9f
+                ),
+                new(
+                    "status",
+                    "Status",
+                    "الحالة",
+                    ReportColumnKind.StatusBadge,
+                    RelativeWidth: 0.9f
+                ),
+                new(
+                    "regulation",
+                    "Regulation",
+                    "اللائحة",
+                    ReportColumnKind.Text,
+                    RelativeWidth: 0.9f
+                ),
+                new(
+                    "deadlineUtc",
+                    "Deadline (UTC)",
+                    "الموعد النهائي",
+                    ReportColumnKind.Date,
+                    RelativeWidth: 1.0f
+                ),
                 new("tenant", "Tenant", "المستأجر", ReportColumnKind.Text, RelativeWidth: 1.2f),
             ],
             Rows: dsrRows,
@@ -237,11 +293,44 @@ public sealed class ComplianceDashboardDatasetBuilder(
             Title: isAr ? "ملخص أغراض الموافقة" : "Consent Purpose Summary",
             Columns:
             [
-                new("purposeKey", "Purpose Key", "مفتاح الغرض", ReportColumnKind.Text, RelativeWidth: 1.4f),
-                new("purposeName", "Purpose Name", "اسم الغرض", ReportColumnKind.Text, RelativeWidth: 1.8f),
-                new("granted", "Granted", "ممنوحة", ReportColumnKind.Number, RelativeWidth: 0.8f, AlignRight: true),
-                new("withdrawn", "Withdrawn", "مسحوبة", ReportColumnKind.Number, RelativeWidth: 0.8f, AlignRight: true),
-                new("reConsent", "Requires Re-Consent", "يتطلب إعادة موافقة", ReportColumnKind.Number, RelativeWidth: 1.0f, AlignRight: true),
+                new(
+                    "purposeKey",
+                    "Purpose Key",
+                    "مفتاح الغرض",
+                    ReportColumnKind.Text,
+                    RelativeWidth: 1.4f
+                ),
+                new(
+                    "purposeName",
+                    "Purpose Name",
+                    "اسم الغرض",
+                    ReportColumnKind.Text,
+                    RelativeWidth: 1.8f
+                ),
+                new(
+                    "granted",
+                    "Granted",
+                    "ممنوحة",
+                    ReportColumnKind.Number,
+                    RelativeWidth: 0.8f,
+                    AlignRight: true
+                ),
+                new(
+                    "withdrawn",
+                    "Withdrawn",
+                    "مسحوبة",
+                    ReportColumnKind.Number,
+                    RelativeWidth: 0.8f,
+                    AlignRight: true
+                ),
+                new(
+                    "reConsent",
+                    "Requires Re-Consent",
+                    "يتطلب إعادة موافقة",
+                    ReportColumnKind.Number,
+                    RelativeWidth: 1.0f,
+                    AlignRight: true
+                ),
             ],
             Rows: purposeSummaries
                 .Select(p =>
@@ -252,7 +341,9 @@ public sealed class ComplianceDashboardDatasetBuilder(
                             ["purposeName"] = p.PurposeName,
                             ["granted"] = p.GrantedCount.ToString(CultureInfo.InvariantCulture),
                             ["withdrawn"] = p.WithdrawnCount.ToString(CultureInfo.InvariantCulture),
-                            ["reConsent"] = p.RequiresReConsentCount.ToString(CultureInfo.InvariantCulture),
+                            ["reConsent"] = p.RequiresReConsentCount.ToString(
+                                CultureInfo.InvariantCulture
+                            ),
                         }
                 )
                 .ToList(),
@@ -267,9 +358,28 @@ public sealed class ComplianceDashboardDatasetBuilder(
             [
                 new("code", "Code", "الرمز", ReportColumnKind.StatusBadge, RelativeWidth: 0.9f),
                 new("name", "Regulation", "اللائحة", ReportColumnKind.Text, RelativeWidth: 1.8f),
-                new("jurisdiction", "Jurisdiction", "النطاق القضائي", ReportColumnKind.Text, RelativeWidth: 1.3f),
-                new("dsrDays", "DSR SLA (Days)", "مهلة الطلب (أيام)", ReportColumnKind.Number, RelativeWidth: 0.9f, AlignRight: true),
-                new("consentVersion", "Consent Version", "إصدار الموافقة", ReportColumnKind.Text, RelativeWidth: 1.0f),
+                new(
+                    "jurisdiction",
+                    "Jurisdiction",
+                    "النطاق القضائي",
+                    ReportColumnKind.Text,
+                    RelativeWidth: 1.3f
+                ),
+                new(
+                    "dsrDays",
+                    "DSR SLA (Days)",
+                    "مهلة الطلب (أيام)",
+                    ReportColumnKind.Number,
+                    RelativeWidth: 0.9f,
+                    AlignRight: true
+                ),
+                new(
+                    "consentVersion",
+                    "Consent Version",
+                    "إصدار الموافقة",
+                    ReportColumnKind.Text,
+                    RelativeWidth: 1.0f
+                ),
             ],
             Rows: regulations
                 .Select(r =>
@@ -287,10 +397,22 @@ public sealed class ComplianceDashboardDatasetBuilder(
             EmptyMessage: isAr ? "لا توجد لوائح نشطة." : "No active regulation profiles configured."
         );
 
-        IReadOnlyList<ReportTableSection> sections =
-            requestedFormat is DocumentFormat.Csv or DocumentFormat.Tsv
-                ? [BuildUnifiedCsvSection(summary, slaPercent, consentOptInRate, subjectsRequiringReConsent, regulations.Count, dsrRows, isAr)]
-                : [dsrSection, consentSection, regSection];
+        IReadOnlyList<ReportTableSection> sections = requestedFormat
+            is DocumentFormat.Csv
+                or DocumentFormat.Tsv
+            ?
+            [
+                BuildUnifiedCsvSection(
+                    summary,
+                    slaPercent,
+                    consentOptInRate,
+                    subjectsRequiringReConsent,
+                    regulations.Count,
+                    dsrRows,
+                    isAr
+                ),
+            ]
+            : [dsrSection, consentSection, regSection];
 
         var scopeLabel = isAr
             ? (
@@ -301,14 +423,20 @@ public sealed class ComplianceDashboardDatasetBuilder(
             : (
                 !string.IsNullOrWhiteSpace(scopeSummaryEn)
                     ? scopeSummaryEn
-                    : (scopedTenantId.HasValue ? "Tenant-Scoped Compliance" : "Platform-Wide Compliance")
+                    : (
+                        scopedTenantId.HasValue
+                            ? "Tenant-Scoped Compliance"
+                            : "Platform-Wide Compliance"
+                    )
             );
 
         var filters = new List<KeyValuePair<string, string>>
         {
             new(
                 isAr ? "النطاق" : "Scope",
-                scopedTenantId.HasValue ? idEncryption.Encrypt(scopedTenantId.Value) : (isAr ? "الكل" : "All Tenants")
+                scopedTenantId.HasValue
+                    ? idEncryption.Encrypt(scopedTenantId.Value)
+                    : (isAr ? "الكل" : "All Tenants")
             ),
         };
         if (periodFromUtc.HasValue)
@@ -333,7 +461,9 @@ public sealed class ComplianceDashboardDatasetBuilder(
         return new ReportDocumentModel(
             ReportKey: "compliance.dashboard",
             ArtifactClass: DocumentArtifactClass.ExecutiveReport,
-            Title: isAr ? "تقرير لوحة الامتثال والحوكمة" : "Compliance Posture & Governance Dashboard",
+            Title: isAr
+                ? "تقرير لوحة الامتثال والحوكمة"
+                : "Compliance Posture & Governance Dashboard",
             GeneratedAtUtc: now,
             Subtitle: isAr
                 ? "مؤشرات طلبات أصحاب البيانات (DSR) والالتزام بالمهل والموافقات واللوائح"
@@ -373,7 +503,8 @@ public sealed class ComplianceDashboardDatasetBuilder(
             {
                 ["recordKind"] = "KPI_SUMMARY",
                 ["metricOrDsrId"] = "ComplianceDashboardSummary",
-                ["statusOrType"] = $"SLA={slaPercent:F1}% | ActiveRegulations={activeRegulationsCount}",
+                ["statusOrType"] =
+                    $"SLA={slaPercent:F1}% | ActiveRegulations={activeRegulationsCount}",
                 ["subjectEmail"] = string.Empty,
                 ["detail"] =
                     $"Open={summary.OpenCount};Pending={summary.PendingCount};Overdue={summary.OverdueCount};Completed={summary.TotalCompletedCount};OnTime={summary.CompletedOnTimeCount};OptInRate={consentOptInRate};ReConsent={subjectsRequiringReConsent}",
@@ -390,7 +521,8 @@ public sealed class ComplianceDashboardDatasetBuilder(
                 {
                     ["recordKind"] = "OPEN_DSR",
                     ["metricOrDsrId"] = d.GetValueOrDefault("dsrId"),
-                    ["statusOrType"] = $"{d.GetValueOrDefault("requestType")} / {d.GetValueOrDefault("status")}",
+                    ["statusOrType"] =
+                        $"{d.GetValueOrDefault("requestType")} / {d.GetValueOrDefault("status")}",
                     ["subjectEmail"] = d.GetValueOrDefault("subjectEmail"),
                     ["detail"] = d.GetValueOrDefault("subjectType"),
                     ["regulation"] = d.GetValueOrDefault("regulation"),
@@ -401,7 +533,9 @@ public sealed class ComplianceDashboardDatasetBuilder(
         }
 
         return new ReportTableSection(
-            Title: isAr ? "ملخص لوحة الامتثال والطلبات المفتوحة" : "Compliance Dashboard Summary & Open DSRs",
+            Title: isAr
+                ? "ملخص لوحة الامتثال والطلبات المفتوحة"
+                : "Compliance Dashboard Summary & Open DSRs",
             Columns:
             [
                 new("recordKind", "Record Kind", "نوع السجل"),

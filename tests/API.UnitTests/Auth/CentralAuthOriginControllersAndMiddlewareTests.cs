@@ -146,9 +146,8 @@ public sealed class CentralAuthOriginControllersAndMiddlewareTests
             .BeFalse();
 
         var corsOptions = new CorsOptions();
-        corsOptions.AddPolicy(
-            "AuthPolicy",
-            b => b.WithOrigins(allowedOrigins).AllowAnyHeader().AllowAnyMethod().AllowCredentials()
+        corsOptions.AddPolicy("AuthPolicy", b =>
+            b.WithOrigins(allowedOrigins).AllowAnyHeader().AllowAnyMethod().AllowCredentials()
         );
 
         var verifiedEvaluator = Substitute.For<IVerifiedOriginEvaluator>();

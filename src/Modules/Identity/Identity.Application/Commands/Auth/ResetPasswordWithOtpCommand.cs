@@ -1,8 +1,8 @@
-using Identity.Application.Abstractions;
 using AstraFlow.Mediator;
 using Core.Application.Caching;
 using Core.Application.Common;
 using Core.Application.Idempotency;
+using Identity.Application.Abstractions;
 
 namespace Identity.Application.Commands.Auth;
 
@@ -15,8 +15,7 @@ public sealed record ResetPasswordWithOtpCommand(
     string NewPassword,
     string? TenantId = null,
     string? TenantCode = null
-) : ICommand, IInvalidatesCache, IIdempotentCommand,
-    IPreAuthRlsRequest
+) : ICommand, IInvalidatesCache, IIdempotentCommand, IPreAuthRlsRequest
 {
     /// <summary>Gets or sets the optimistic concurrency token for the user record.</summary>
     public byte[]? RowVersion { get; set; }

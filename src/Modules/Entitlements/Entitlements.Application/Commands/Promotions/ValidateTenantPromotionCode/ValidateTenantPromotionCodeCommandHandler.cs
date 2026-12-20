@@ -65,7 +65,11 @@ public sealed class ValidateTenantPromotionCodeCommandHandler
                 return Error.Validation(ErrorCodes.InvalidId, "Invalid tenant ID.");
             tenantId = decryptedTenantId.Value;
         }
-        else if (isAnonymousStorefront && !string.IsNullOrWhiteSpace(request.TenantCode) && _tenantInfo is not null)
+        else if (
+            isAnonymousStorefront
+            && !string.IsNullOrWhiteSpace(request.TenantCode)
+            && _tenantInfo is not null
+        )
         {
             var tenant = await _tenantInfo.GetByCodeAsync(request.TenantCode.Trim(), ct);
             if (tenant is null)

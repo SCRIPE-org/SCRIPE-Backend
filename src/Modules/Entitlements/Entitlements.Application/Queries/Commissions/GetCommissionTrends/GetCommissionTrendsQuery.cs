@@ -1,8 +1,8 @@
 ﻿using AstraFlow.Mediator;
 using Core.Application.Common;
+using Entitlements.Application.Abstractions;
 using Entitlements.Application.Queries.Commissions.GetCommissionTrends;
 using Entitlements.Application.Queries.Connect;
-using Entitlements.Application.Abstractions;
 
 namespace Entitlements.Application.Queries.Commissions.GetCommissionTrends;
 

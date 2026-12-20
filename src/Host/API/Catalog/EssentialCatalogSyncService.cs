@@ -74,18 +74,21 @@ public sealed class EssentialCatalogSyncService
             var identityDb = scope.ServiceProvider.GetRequiredService<IdentityDbContext>();
             var entitlementsDb = scope.ServiceProvider.GetRequiredService<EntitlementsDbContext>();
             var passwordHasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher>();
-            var permissionProviders = scope.ServiceProvider.GetServices<IModulePermissionProvider>().ToList();
+            var permissionProviders = scope
+                .ServiceProvider.GetServices<IModulePermissionProvider>()
+                .ToList();
             var menuProviders = scope.ServiceProvider.GetServices<IModuleMenuProvider>().ToList();
 
-            var activePermissions = permissionProviders.Count > 0
-                ? await PermissionSeeder.SyncFromProvidersAsync(
-                    identityDb,
-                    permissionProviders,
-                    _logger,
-                    ct,
-                    pruneOrphans
-                )
-                : [];
+            var activePermissions =
+                permissionProviders.Count > 0
+                    ? await PermissionSeeder.SyncFromProvidersAsync(
+                        identityDb,
+                        permissionProviders,
+                        _logger,
+                        ct,
+                        pruneOrphans
+                    )
+                    : [];
 
             await ScripeInternalTenantSeeder.SyncAsync(
                 identityDb,
@@ -109,8 +112,20 @@ public sealed class EssentialCatalogSyncService
 
             if (menuProviders.Count > 0)
             {
-                await WorkspaceSeeder.SyncAsync(identityDb, menuProviders, _logger, ct, pruneOrphans);
-                await MenuItemSeeder.SyncFromProvidersAsync(identityDb, menuProviders, _logger, ct, pruneOrphans);
+                await WorkspaceSeeder.SyncAsync(
+                    identityDb,
+                    menuProviders,
+                    _logger,
+                    ct,
+                    pruneOrphans
+                );
+                await MenuItemSeeder.SyncFromProvidersAsync(
+                    identityDb,
+                    menuProviders,
+                    _logger,
+                    ct,
+                    pruneOrphans
+                );
             }
 
             await FeatureSeeder.SeedAsync(scope.ServiceProvider, pruneOrphans, ct);
@@ -119,9 +134,11 @@ public sealed class EssentialCatalogSyncService
 
             // Run remaining production baseline module seeders (skip EntitlementsStartupSeeder
             // so its explicit pruneOrphans pass above is preserved cleanly).
-            var moduleSeeders = scope.ServiceProvider
-                .GetServices<IModuleSeeder>()
-                .Where(s => !string.Equals(s.ModuleName, "Entitlements", StringComparison.OrdinalIgnoreCase))
+            var moduleSeeders = scope
+                .ServiceProvider.GetServices<IModuleSeeder>()
+                .Where(s =>
+                    !string.Equals(s.ModuleName, "Entitlements", StringComparison.OrdinalIgnoreCase)
+                )
                 .OrderBy(s => s.Order)
                 .ThenBy(s => s.ModuleName, StringComparer.OrdinalIgnoreCase)
                 .ToList();
@@ -141,7 +158,8 @@ public sealed class EssentialCatalogSyncService
         var postScope = _serviceProvider.CreateScope();
         try
         {
-            var postDiffService = postScope.ServiceProvider.GetRequiredService<EssentialCatalogDiffService>();
+            var postDiffService =
+                postScope.ServiceProvider.GetRequiredService<EssentialCatalogDiffService>();
             var after = await postDiffService.ComputeDiffAsync(ct);
 
             return new CatalogSyncReport(
@@ -176,7 +194,12 @@ public sealed class EssentialCatalogSyncService
             var identityDb = sp.GetService<IdentityDbContext>();
             if (identityDb is not null)
             {
-                foreach (var tid in identityDb.Tenants.AsNoTracking().Where(t => !t.IsDeleted).Select(t => t.Id))
+                foreach (
+                    var tid in identityDb
+                        .Tenants.AsNoTracking()
+                        .Where(t => !t.IsDeleted)
+                        .Select(t => t.Id)
+                )
                 {
                     featureCache.InvalidateTenant(tid);
                 }

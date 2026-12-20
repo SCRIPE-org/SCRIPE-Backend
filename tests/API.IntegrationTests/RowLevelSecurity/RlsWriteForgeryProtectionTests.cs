@@ -72,7 +72,9 @@ public sealed class RlsWriteForgeryProtectionTests
                 .ForTenant(tenantA);
 
             // 1. EF INSERT with foreign TenantId -> TenantIsolationViolationException
-            await using (var appCtx = _fixture.CreateAppContext<PostgreSqlCRMDbContext>(tenantAUser))
+            await using (
+                var appCtx = _fixture.CreateAppContext<PostgreSqlCRMDbContext>(tenantAUser)
+            )
             {
                 appCtx.Leads.Add(
                     new CrmLead
@@ -89,7 +91,9 @@ public sealed class RlsWriteForgeryProtectionTests
             }
 
             // 2. EF UPDATE re-parenting own row to Tenant B -> TenantIsolationViolationException
-            await using (var appCtx = _fixture.CreateAppContext<PostgreSqlCRMDbContext>(tenantAUser))
+            await using (
+                var appCtx = _fixture.CreateAppContext<PostgreSqlCRMDbContext>(tenantAUser)
+            )
             {
                 var leadA = await appCtx.Leads.SingleAsync(l => l.Id == leadAId);
                 leadA.TenantId = tenantB;
@@ -99,7 +103,9 @@ public sealed class RlsWriteForgeryProtectionTests
             }
 
             // 3. EF DELETE forged against Tenant B entity -> TenantIsolationViolationException
-            await using (var appCtx = _fixture.CreateAppContext<PostgreSqlCRMDbContext>(tenantAUser))
+            await using (
+                var appCtx = _fixture.CreateAppContext<PostgreSqlCRMDbContext>(tenantAUser)
+            )
             {
                 var forgedStub = new CrmLead
                 {
@@ -174,7 +180,9 @@ public sealed class RlsWriteForgeryProtectionTests
                 .ForTenant(tenantA);
 
             // 1. EF ExecuteUpdateAsync re-parenting own row to Tenant B -> PostgreSQL 42501
-            await using (var appCtx = _fixture.CreateAppContext<PostgreSqlCRMDbContext>(tenantAUser))
+            await using (
+                var appCtx = _fixture.CreateAppContext<PostgreSqlCRMDbContext>(tenantAUser)
+            )
             {
                 var pgEx = await Assert.ThrowsAsync<PostgresException>(() =>
                     appCtx
@@ -206,7 +214,13 @@ public sealed class RlsWriteForgeryProtectionTests
                 await RlsPostgreSqlFixture.StampSessionAsync(
                     rawApp,
                     tx,
-                    new RlsSessionContextSnapshot(tenantA, tenantA, [], false, RlsElevationReason.None)
+                    new RlsSessionContextSnapshot(
+                        tenantA,
+                        tenantA,
+                        [],
+                        false,
+                        RlsElevationReason.None
+                    )
                 );
 
                 await using var insertCmd = rawApp.CreateCommand();
@@ -231,7 +245,13 @@ public sealed class RlsWriteForgeryProtectionTests
                 await RlsPostgreSqlFixture.StampSessionAsync(
                     rawApp,
                     tx,
-                    new RlsSessionContextSnapshot(tenantA, tenantA, [], false, RlsElevationReason.None)
+                    new RlsSessionContextSnapshot(
+                        tenantA,
+                        tenantA,
+                        [],
+                        false,
+                        RlsElevationReason.None
+                    )
                 );
 
                 await using var updCmd = rawApp.CreateCommand();
@@ -284,7 +304,9 @@ public sealed class RlsWriteForgeryProtectionTests
         try
         {
             // Seed global (TenantId = NULL) Tier B2 rows via scripe_migrator
-            await using (var cfMig = _fixture.CreateMigratorContext<PostgreSqlCustomFieldsDbContext>())
+            await using (
+                var cfMig = _fixture.CreateMigratorContext<PostgreSqlCustomFieldsDbContext>()
+            )
             {
                 cfMig.CustomFields.Add(
                     new CustomField
@@ -301,7 +323,9 @@ public sealed class RlsWriteForgeryProtectionTests
                 await cfMig.SaveChangesAsync();
             }
 
-            await using (var commMig = _fixture.CreateMigratorContext<PostgreSqlCommunicationDbContext>())
+            await using (
+                var commMig = _fixture.CreateMigratorContext<PostgreSqlCommunicationDbContext>()
+            )
             {
                 commMig.MessageTemplates.Add(
                     new MessageTemplate
@@ -321,7 +345,12 @@ public sealed class RlsWriteForgeryProtectionTests
             await using (var idMig = _fixture.CreateMigratorContext<PostgreSqlIdentityDbContext>())
             {
                 idMig.Tenants.Add(
-                    new Tenant { Id = tenantA, Name = $"B2TenantA-{suffix}", Code = $"b2-{suffix}" }
+                    new Tenant
+                    {
+                        Id = tenantA,
+                        Name = $"B2TenantA-{suffix}",
+                        Code = $"b2-{suffix}",
+                    }
                 );
                 idMig.Roles.Add(
                     new Role
@@ -343,7 +372,9 @@ public sealed class RlsWriteForgeryProtectionTests
                 .ForTenant(tenantA);
 
             // 1. CustomField: Tenant A CAN read global row, CANNOT update/delete it, CANNOT insert TenantId=NULL
-            await using (var cfApp = _fixture.CreateAppContext<PostgreSqlCustomFieldsDbContext>(tenantAUser))
+            await using (
+                var cfApp = _fixture.CreateAppContext<PostgreSqlCustomFieldsDbContext>(tenantAUser)
+            )
             {
                 var readGlobal = await cfApp
                     .CustomFields.IgnoreQueryFilters()
@@ -365,7 +396,11 @@ public sealed class RlsWriteForgeryProtectionTests
             }
 
             // 2. MessageTemplate: Tenant A CAN read global row, CANNOT update/delete it
-            await using (var commApp = _fixture.CreateAppContext<PostgreSqlCommunicationDbContext>(tenantAUser))
+            await using (
+                var commApp = _fixture.CreateAppContext<PostgreSqlCommunicationDbContext>(
+                    tenantAUser
+                )
+            )
             {
                 var readTmpl = await commApp
                     .MessageTemplates.IgnoreQueryFilters()
@@ -387,7 +422,9 @@ public sealed class RlsWriteForgeryProtectionTests
             }
 
             // 3. Role: Tenant A CAN read global row, CANNOT update/delete it
-            await using (var idApp = _fixture.CreateAppContext<PostgreSqlIdentityDbContext>(tenantAUser))
+            await using (
+                var idApp = _fixture.CreateAppContext<PostgreSqlIdentityDbContext>(tenantAUser)
+            )
             {
                 var readRole = await idApp
                     .Roles.IgnoreQueryFilters()
@@ -424,13 +461,21 @@ public sealed class RlsWriteForgeryProtectionTests
                 await RlsPostgreSqlFixture.StampSessionAsync(
                     rawApp,
                     tx,
-                    new RlsSessionContextSnapshot(tenantA, tenantA, [], false, RlsElevationReason.None)
+                    new RlsSessionContextSnapshot(
+                        tenantA,
+                        tenantA,
+                        [],
+                        false,
+                        RlsElevationReason.None
+                    )
                 );
 
                 await using var cmd = rawApp.CreateCommand();
                 cmd.Transaction = tx;
                 cmd.CommandText = sql;
-                var ex = await Assert.ThrowsAsync<PostgresException>(() => cmd.ExecuteNonQueryAsync());
+                var ex = await Assert.ThrowsAsync<PostgresException>(() =>
+                    cmd.ExecuteNonQueryAsync()
+                );
                 ex.SqlState.Should().Be("42501");
                 await tx.RollbackAsync();
             }
